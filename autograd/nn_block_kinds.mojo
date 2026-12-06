@@ -191,6 +191,24 @@ def nbk_ints(code: Int, xargs: List[Int], i: Int, f: Float32, b: Int, length: In
     return ints^
 
 
+def nbk_check_fit(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN) raises:
+    """A fit's refusal of a block layer it cannot train, before any work (lane audit-t2misc, 2026-12-06): the
+    decoder layer's backward exists only for the default block (autograd/rules_transformer.mojo, the tape's
+    `llama backward` refusal), which a fit used to reach only after its first forward. The options record is the
+    one the step op runs with (`nbk_ints`, the same `_tf_options` at the sample's length). Once per layer per fit."""
+    if code != LAYER_TRANSFORMER_BLOCK:
+        return
+    var dm = cur.d[1]
+    var nh = _x(xargs, i, 0)
+    var o = _tf_options(xargs, i, f, dm // nh, cur.d[0])
+    if not o.is_default():
+        raise Error("model fit: layer " + String(i) + " (transformer_block) has no backward for its options: fit "
+                    + "trains the default decoder block only (RMSNorm at eps 1e-6, SwiGLU, full rotary at theta "
+                    + "10000, no biases, no qk norm, no softcap, sequences up to "
+                    + String(DEFAULT_MAX_POSITIONS) + " tokens); a block with other options runs forward and "
+                    + "predict")
+
+
 def nbk_floats(code: Int, xargs: List[Int], i: Int, f: Float32) -> List[Float32]:
     """Mamba-2's dt clamp (lo, hi); no float arguments for the others."""
     var out = List[Float32]()

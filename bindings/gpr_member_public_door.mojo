@@ -55,6 +55,7 @@ from bindings.member_held_view_door import (
     member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_native_array
+from bindings.gp_svm_gp_state_door import gp_state_forget
 from core.operation_names_gp import (
     GP_OPN_FAMILY_GP_GPR_FIT, GP_OPN_FAMILY_GP_GPR_PREDICT, GP_OPN_FAMILY_GP_GPR_SAMPLE_Y,
     GP_OPN_FAMILY_GP_GPR_LML, GP_OPN_FAMILY_GP_GPR_SCORE,
@@ -724,6 +725,14 @@ def _gpr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     var y_lent = PythonObject(None)
     var state = _gpr_state(fields, context, plan, True, True, strict_ridge, True, x_lent, y_lent)
     var owner = _gpr_pack_views(model, fields, context, binding, plan, state, route_pins, x_lent, y_lent, False)
+    # THE MISS RELEASE (lane audit-t2misc, 2026-12-06; the GP twin of AUDIT-T2NEIGH's ALS `_refit_release_device`):
+    # this call's public door admitted the fields BEFORE this import and recorded them (`gp_state_remember`: its key
+    # pins every field's value), so the record still held the replaced state's views (X_train_, L_, y_train_) and
+    # through their `_pin` its owner, and that state's device lease stayed open beside the new one until the next
+    # call (test_gp_svm_resident_lifecycle GPR/GPC: live2 + 1). The fields were just re-pointed, so the record can
+    # never hit again: it is dropped here, once per import. The next call admits in full and records the new views,
+    # as it already did on the key miss. A hit pays nothing.
+    gp_state_forget(model)
     held.plan = plan^
     held.state = state
     held.keeper = owner

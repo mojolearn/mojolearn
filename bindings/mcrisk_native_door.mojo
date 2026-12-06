@@ -10,9 +10,8 @@ from `numeric_mode` and `device` (`estimator_binding_device`). RUN: mcrisk/api.m
 PACK: the result arrays, a Python float for an all-scalar call, or a SimpleNamespace of named results."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from bindings.native_loaded_module_door import NativeModules
+from bindings.native_loaded_module_door import NativeModules, native_loaded_module
 from bindings.py_balanced import py_call, py_type
-from bindings.boundary_read_door import read_index
 from bindings.admitted_input_unpack import AdmittedBuf, admit_typed, admitted_zeros
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.mcrisk_opnames import (
@@ -100,23 +99,21 @@ def _seed(v: PythonObject, where: String, b: PythonObject) raises -> Int:
         return 0
     if py_type(v) is b.bool:
         raise Error("TypeError: " + where + ": random_state must be None or a non-negative int")
+    var exact = v
     if not (py_type(v) is b.int):
-        # A NumPy integer seed (np.int64(7)), as scikit-learn's check_random_state takes any numbers.Integral: read
-        # once by `operator.index` (read_index; lane tfix2-misc, the conformal seed's sibling); anything else is
-        # refused in the same words.
-        var word = 0
+        # A NumPy integer seed (np.int64(7), np.uint64(2**64 - 1)), as scikit-learn's check_random_state takes any
+        # numbers.Integral: turned into its exact int once by `operator.index` (lane tfix2-misc, the conformal
+        # seed's sibling; lane audit-t2misc: as the exact int, so a np.uint64 above 2^63 gets the int's range and
+        # words, not a 64-bit read's overflow); anything else is refused in the same words.
         try:
-            word = read_index(v)
+            exact = py_call(native_loaded_module("operator").index, v)
         except:
             raise Error("TypeError: " + where + ": random_state must be None or a non-negative int")
-        if word < 0:
-            raise Error("ValueError: " + where + ": random_state must be a non-negative int")
-        return word
-    if Int(py=py_call(v.bit_length)) > 64:
+    if Int(py=py_call(exact.bit_length)) > 64:
         raise Error("ValueError: " + where + ": random_state must be below 2**64")
     # the two 32-bit words through Python's exact integers (divmod: no dunder attribute, an int above 2^63 is fine)
     var two32 = PythonObject(4294967296)
-    var lo_split = py_call(b.divmod, v, two32)
+    var lo_split = py_call(b.divmod, exact, two32)
     var hi_split = py_call(b.divmod, lo_split[0], two32)
     if Int(py=hi_split[0]) != 0:
         raise Error("ValueError: " + where + ": random_state must be a non-negative int")

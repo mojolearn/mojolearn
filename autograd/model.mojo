@@ -57,6 +57,7 @@ from autograd.nn_graph_kinds import ngk_has_graph_layer  # nf-leftovers-2
 from autograd.nn_block_kinds import (
     BlockKindRuntime, nbk_runtime_wanted, nbk_runtime_setup, is_nn_block_kind, nbk_init, nbk_check_tie, lm_head_tie,
     nbk_graph_input,  # nf-leftovers-2
+    nbk_check_fit,  # audit-t2misc: a transformer_block with options is refused before the fit's first forward
 )
 # nn-conv begin
 from autograd.nn_conv_blocks import nnc_is_projection
@@ -911,6 +912,12 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
     # description's parse refuses such a model again (parse_model_v2, SPEC2_SEG_OUTPUT), as at 0f0842675b.
     if N < 1 or N >= MODEL_MAX_ROWS:
         raise Error("model fit: the number of samples must be between 1 and 2^24 - 1")
+    # audit-t2misc (2026-12-06): a block layer the fit cannot train is refused here, before any work, not by the
+    # backward after the first forward (once per layer per fit; a model without block kinds tests one code a layer)
+    if spec.version == SPEC2_VERSION:
+        for i in range(spec.n_layers()):  # driver-loop: over layers, once per fit
+            if is_nn_block_kind(spec.kinds[i]):
+                nbk_check_fit(spec.kinds[i], spec.xargs, i, spec.farg[i], spec.in_shape[i])
     # nn-unet-2: the range test of every older code (LOSS_CTC was LOSS_LAST); the dice codes are admitted inside it
     if cfg.loss < LOSS_MSE or cfg.loss > LOSS_CTC:
         if cfg.loss < LOSS_MSE or cfg.loss > LOSS_LAST:
