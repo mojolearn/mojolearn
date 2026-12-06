@@ -102,7 +102,13 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
       fitted <- fit(model, X, Y)
       p <- predict(fitted, X)
       expect_equal(dim(p), c(fx$rows, 2L))
-      expect_length(attribute(fitted, "intercept_"), 2L)
+      # one intercept per target, where the estimator has an intercept_ (KernelRidge has none, as in scikit-learn)
+      if ("intercept_" %in% mojolearn:::.ml_estimators[[est]]$attributes) {
+        expect_length(attribute(fitted, "intercept_"), 2L)
+      } else {
+        expect_error(attribute(fitted, "intercept_"),
+                     paste0("AttributeError: '", est, "' object has no attribute 'intercept_'"), fixed = TRUE)
+      }
     }
   }
 })
