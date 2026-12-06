@@ -17,7 +17,10 @@ THE RULE. A local `x` made by a function that returns `AdmittedBuf` (or the cons
 statement passes `x.addr` inside a call's arguments and no later statement of the function names `x` (the same
 statement after the field included). It is not flagged when its maker hands the array to a holder (a body that
 passes `<buf>.keep` to a call, `py_call(job.keep, buf.keep)`, or that returns another such maker's buffer), or when
-an earlier statement of the function handed `x.keep` to anything. Fix: name the buffer after the call that reads it
+an earlier statement of the function handed `x.keep` to anything. The same holds for the address KEPT IN A LOCAL
+(AUDIT-PYE, 2026-12-05: `var at = x.addr` and then `f(at)` after x's last named use reads the same freed array; the
+first version passed it): a local assigned from an expression naming `x.addr` / `x.address` is flagged when a
+statement after x's last named use names it. Fix: name the buffer after the call that reads it
 (`_ = colid^` after the copy), or hand its `keep` to the operation's holder. A proven false alarm gets one line in
 tools/admitted_addr_allow.txt: `<path>:<function>:<name>  # <reason>`; allow lines that match nothing are STALE.
 
@@ -44,7 +47,15 @@ _STRUCT = re.compile(r"^struct (\w+)[^\n]*:\n((?:[ \t]+[^\n]*\n|\n)+?)(?=^\S|\Z)
 _SFIELD = re.compile(r"^\s{4}var (\w+):\s*([\w\[\], ]+)", re.M)
 _MAKER = re.compile(r"def\s+(\w+)\s*(?:\[[^\]\n]*\])?\((?:[^()]|\([^()]*\))*\)\s*(?:raises\s*)?->\s*(\w+)")
 _VAR = re.compile(r"^\s*var\s+(\w+)\s*(?::\s*(\w+))?\s*=\s*(\w+)\s*[\[(]")
+_HELD = re.compile(r"^\s*var\s+(\w+)\s*(?::\s*[\w\[\], ]+)?\s*=(?!=)(.*)$")
 _FIELD = re.compile(r"(?<![\w.])([a-z_]\w*)\.(addr|address)\b(?!\s*\()")
+
+
+def _addr_rhs(rhs, x, field):
+    """RHS is the address itself: the bare field, an offset of it, or a pointer / Int built around it."""
+    return re.fullmatch(r"\s*(?:(?:Int|UInt|[A-Z]\w*P|MutPointer\[[^\]]*\]|UnsafePointer\[[^\]]*\])\(\s*"
+                        r"(?:unsafe_from_address\s*=\s*)?)?" + re.escape(x) + r"\." + field
+                        + r"\s*(?:[+-][^=<>!()]*)?\)?\s*", rhs) is not None
 
 
 def owners(files):
@@ -128,6 +139,27 @@ def _scan(items):
                     if any(re.search(r"(?<![\w.])" + re.escape(x) + r"\.(?:" + held + r")\b", t) for _, t in body[:n]):
                         continue  # its Python object was read (aliased or handed to a holder) before
                     hits.append((path, i + 1, fname, x + "." + m.group(2), s.strip()[:160]))
+            # the address kept in a local: `var at = x.addr` ... `f(at)` after x's last named use
+            for n, (i, s) in enumerate(body):
+                held_m = _HELD.match(s)
+                if held_m is None:
+                    continue
+                for m in _FIELD.finditer(held_m.group(2)):
+                    x = m.group(1)
+                    if not _addr_rhs(held_m.group(2), x, m.group(2)):
+                        continue  # the local holds a value read through the address (a call's result), not it
+                    if x not in owned or owned[x][0] in keeping or own[owned[x][1]][0] != m.group(2):
+                        continue
+                    word = re.compile(r"(?<![\w.])" + re.escape(x) + r"\b")
+                    last = max([k for k, (_, t) in enumerate(body) if word.search(t)] + [n])
+                    held = "|".join(map(re.escape, own[owned[x][1]][1]))
+                    if any(re.search(r"(?<![\w.])" + re.escape(x) + r"\.(?:" + held + r")\b", t) for _, t in body[:n]):
+                        continue
+                    alias = re.compile(r"(?<![\w.])" + re.escape(held_m.group(1)) + r"\b")
+                    later = [(j, t) for j, t in body[last + 1:] if alias.search(t)]
+                    if later:
+                        hits.append((path, later[0][0] + 1, fname, x + "." + m.group(2) + " via " + held_m.group(1),
+                                     later[0][1].strip()[:160]))
     return hits
 
 

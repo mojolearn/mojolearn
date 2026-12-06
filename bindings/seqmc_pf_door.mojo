@@ -69,16 +69,23 @@ def _scalar32(model: PythonObject, name: String, who: String, b: PythonObject) r
 
 def _matrix(model: PythonObject, name: String, rows: Int, cols: Int, mut dst: List[Float32], at: Int, who: String,
             context: PythonObject) raises:
-    """A (rows, cols) parameter (a (rows,) vector when cols is 0) into the words at `at`, row stride SEQ_PF_DIM."""
+    """A (rows, cols) parameter into the words at `at`, row stride SEQ_PF_DIM; a (rows,) vector when cols is 0, into
+    `rows` consecutive words (the layout of PM_MU0, seqmc/pf_run.mojo `pf_prepare`).
+
+    AUDIT-PYE (2026-12-05): a vector was written at the matrix row stride, so x0 / mu0[i] went to word at + 4 i: the
+    mean kept only its first coordinate and x0 / mu0 coordinates 1-3 landed in cov0's first column (PM_COV0 = 40 is
+    PM_MU0 + 4). BearingsOnly's default x0 put -0.05 at cov0[2, 0], whose Cholesky then refused "a covariance matrix
+    of the model is not positive definite" (test_seqmc_pf.py::test_batch_and_models, every run since 71f364bf2a)."""
     var p = seq_f64(family_raw_get(model, name), who, name, context)
     var want = cols if cols > 0 else 1
     if p.rows != rows or p.cols != want or (cols == 0 and p.nd > 1):
         raise Error("ValueError: " + who + ": " + name + " must have shape (" + String(rows)
                     + (",)" if cols == 0 else ", " + String(cols) + ")"))
+    var stride = SEQ_PF_DIM if cols > 0 else 1
     var src = p.f64()
     for i in range(rows):  # small-loop(a model parameter's rows, at most SEQ_PF_DIM)
         for j in range(want):  # small-loop(its columns)
-            dst[at + i * SEQ_PF_DIM + j] = Float32(src[i * want + j])
+            dst[at + i * stride + j] = Float32(src[i * want + j])
     _ = p^
 
 
