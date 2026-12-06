@@ -131,7 +131,7 @@ static void fam2c_classifier(const char *est, int64_t n, const char *const *keys
     }
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, FAM2C_N, FAM2C_D,
                              MOJOLEARN_DTYPE_F32, labels, FAM2C_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, &score));
-    /* a member may count in float32 (gbdt/gbdt_member.mojo `_score_accuracy`'s form): equal to 1e-6 */
+    /* a member may divide in float32 (gbdt/gbdt_member.mojo `_score`: Float32(hits) / Float32(rows)): equal to 1e-6 */
     CHECK(fabs(score - (double)hits / FAM2C_N) <= 1e-6, "%s.score %g (its predict matches %d of %d)", est, score, hits,
           (int)FAM2C_N);
     CHECK(fam2c_attr_i64(est, state, "n_features_in_") == FAM2C_D, "%s.n_features_in_", est);
