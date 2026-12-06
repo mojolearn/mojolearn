@@ -9,17 +9,17 @@
       "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "identical", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 0, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 0, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ra": null, "ca": null, "rb": null, "cb": null, "m": null, "n": null},
       "dim_select": {"m": {"int": 0, "of": ["ra", "ca"]}, "n": {"int": 1, "of": ["cb", "rb"]}},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand (m x k, or k x m with transpose_a), float32."},
-        {"name": "b", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The right operand (k x n, or n x k with transpose_b), float32."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand (m x k, or k x m with transpose_a), float32."},
+        {"name": "b", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The right operand (k x n, or n x k with transpose_b), float32."}
       ],
       "params": [
         {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand (OP_TN)."},
         {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand (OP_NT); both flags together are refused."},
-        {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
+        {"name": "out", "dst_of": "product", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
         {"name": "identical", "type": "truthy", "default": true, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Require the identical build (refused in another); False uses this library's build with no identity claim."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -34,12 +34,12 @@
       "doc": "The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 1, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 1, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "arrays": [],
       "params": [],
       "outputs": [
-        {"name": "numeric_mode", "kind": "entry", "dtype": "TEXT", "doc": "'identical' or 'fast'."}
+        {"name": "numeric_mode", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "'identical' or 'fast'."}
       ]
     },
     {
@@ -48,28 +48,28 @@
       "doc": "The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 2, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 2, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "result_object": true,
       "arrays": [],
       "params": [],
       "outputs": [
-        {"name": "profile", "kind": "entry", "dtype": "TEXT", "doc": "The profile name, e.g. mojolearn.identical.gemm.fp32.v1."},
-        {"name": "profile_version", "kind": "entry", "dtype": "I64", "doc": "The profile version."},
-        {"name": "numeric_mode", "kind": "entry", "dtype": "TEXT", "doc": "'identical' or 'fast'."},
-        {"name": "identity_claimed", "kind": "entry", "dtype": "I64", "doc": "1 only for the identical build of a certified profile."},
-        {"name": "dtype", "kind": "entry", "dtype": "TEXT", "doc": "'float32'."},
-        {"name": "ops", "kind": "entry", "dtype": "TEXT", "doc": "'OP_NN', 'OP_NT', 'OP_TN' (three NUL-ended values)."},
-        {"name": "contract", "kind": "entry", "dtype": "TEXT", "doc": "The contract document."},
-        {"name": "kernel", "kind": "entry", "dtype": "TEXT", "doc": "The kernel source."},
-        {"name": "oracle", "kind": "entry", "dtype": "TEXT", "doc": "The host oracle."},
-        {"name": "certified_shapes", "kind": "entry", "dtype": "I64", "doc": "The certified sweep's shape count (0 for an experiment)."},
-        {"name": "certified_vendors", "kind": "entry", "dtype": "TEXT", "doc": "The certified vendors (NUL-ended values; none for an experiment)."},
-        {"name": "certification_source", "kind": "entry", "dtype": "TEXT", "doc": "Where the certification is recorded (absent for an experiment: Python's None)."},
-        {"name": "binary", "kind": "entry", "dtype": "TEXT", "doc": "The loaded library (its column in C)."},
-        {"name": "identity_required", "kind": "entry", "dtype": "I64", "doc": "An experimental profile only: 1."},
-        {"name": "qualification", "kind": "entry", "dtype": "TEXT", "doc": "An experimental profile only: 'UNVERIFIED_EXPERIMENT'."},
-        {"name": "experiment_source", "kind": "entry", "dtype": "TEXT", "doc": "An experimental profile only: its record."}
+        {"name": "profile", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The profile name, e.g. mojolearn.identical.gemm.fp32.v1."},
+        {"name": "profile_version", "kind": "data", "entry": true, "dtype": "I64", "doc": "The profile version."},
+        {"name": "numeric_mode", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "'identical' or 'fast'."},
+        {"name": "identity_claimed", "kind": "data", "entry": true, "dtype": "I64", "doc": "1 only for the identical build of a certified profile."},
+        {"name": "dtype", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "'float32'."},
+        {"name": "ops", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "'OP_NN', 'OP_NT', 'OP_TN' (three NUL-ended values)."},
+        {"name": "contract", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The contract document."},
+        {"name": "kernel", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The kernel source."},
+        {"name": "oracle", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The host oracle."},
+        {"name": "certified_shapes", "kind": "data", "entry": true, "dtype": "I64", "doc": "The certified sweep's shape count (0 for an experiment)."},
+        {"name": "certified_vendors", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The certified vendors (NUL-ended values; none for an experiment)."},
+        {"name": "certification_source", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "Where the certification is recorded (absent for an experiment: Python's None)."},
+        {"name": "binary", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The loaded library (its column in C)."},
+        {"name": "identity_required", "kind": "data", "entry": true, "dtype": "I64", "doc": "An experimental profile only: 1."},
+        {"name": "qualification", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "An experimental profile only: 'UNVERIFIED_EXPERIMENT'."},
+        {"name": "experiment_source", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "An experimental profile only: its record."}
       ]
     },
     {
@@ -78,7 +78,7 @@
       "doc": "Refuse (RuntimeError) unless this library is the identical build.",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 3, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 3, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "arrays": [],
       "params": [],
       "outputs": []
@@ -89,17 +89,16 @@
       "doc": "Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.",
       "signature": ["x", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 4, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 4, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: to_bf16(): x of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "Values of any shape, converted to float32 once."}
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: to_bf16(): x of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "Values of any shape, converted to float32 once."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "bits", "kind": "entry", "dtype": "BF16", "doc": "The bfloat16 bits, x's shape."}
+        {"name": "bits", "kind": "array", "dtype": "BF16", "shape_of": "x", "pack": {"address": 9}, "doc": "The bfloat16 bits, x's shape."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -109,17 +108,16 @@
       "doc": "Bfloat16 bits to float32, exactly.",
       "signature": ["bits", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 5, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 5, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
       "arrays": [
-        {"name": "bits", "role": "bits", "dtypes": ["BF16"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: from_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}", "doc": "Bfloat16 bits of any shape."}
+        {"name": "bits", "role": "bits", "dtypes": ["BF16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: from_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}", "doc": "Bfloat16 bits of any shape."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "values", "kind": "entry", "dtype": "F32", "doc": "The float32 values, the bits' shape."}
+        {"name": "values", "kind": "array", "dtype": "F32", "shape_of": "bits", "pack": {"address": 9}, "doc": "The float32 values, the bits' shape."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -129,10 +127,10 @@
       "doc": "A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).",
       "signature": ["x", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 6, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 6, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null},
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix."}
+        {"name": "x", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -149,11 +147,11 @@
       "doc": "Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.",
       "signature": ["codes", "exponents", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 7, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 7, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null, "re": null},
       "arrays": [
-        {"name": "codes", "role": "codes", "dtypes": ["I8"], "shape": "[r,c]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int8(): codes are int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}", "doc": "The int8 codes, 2-D."},
-        {"name": "exponents", "role": "exponents", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[re]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int8(): exponents are int32 (int64 is converted), not {dtype_name}", "doc": "One int32 exponent per row."}
+        {"name": "codes", "role": "codes", "dtypes": ["I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int8(): codes are int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}", "doc": "The int8 codes, 2-D."},
+        {"name": "exponents", "role": "exponents", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[re]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int8(): exponents are int32 (int64 is converted), not {dtype_name}", "doc": "One int32 exponent per row."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -169,17 +167,17 @@
       "doc": "Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 8, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 8, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ra": null, "ca": null, "rb": null, "cb": null, "m": null, "n": null},
       "dim_select": {"m": {"int": 0, "of": ["ra", "ca"]}, "n": {"int": 1, "of": ["cb", "rb"]}},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand: float32, or bfloat16 bits."},
-        {"name": "b", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}; the bf16 profile takes bf16 BITS in a uint16 buffer, which to_bf16() produces. Refused rather than reinterpreted.", "doc": "The right operand: bfloat16 bits."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand: float32, or bfloat16 bits."},
+        {"name": "b", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}; the bf16 profile takes bf16 BITS in a uint16 buffer, which to_bf16() produces. Refused rather than reinterpreted.", "doc": "The right operand: bfloat16 bits."}
       ],
       "params": [
         {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand."},
         {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
-        {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_bf16(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
+        {"name": "out", "dst_of": "product", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_bf16(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -193,16 +191,16 @@
       "doc": "Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.",
       "signature": ["a", "b", "*", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 9, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 9, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ma": null, "ka": null, "mae": null, "mb": null, "kb": null, "mbe": null},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ma,ka]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand (m, k): float32, or int8 codes (with a_exponents)."},
-        {"name": "a_exponents", "role": "exponents", "part_of": "a", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[mae]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "doc": "The exponents of a's int8 codes (Python's (codes, exponents) pair)."},
-        {"name": "b", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[mb,kb]", "any_rank": true, "shape_pack": {"address": 17}, "pack": {"address": 5}, "dtype_pack": {"int": 10}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The right operand (n, k): float32, or int8 codes (with b_exponents)."},
-        {"name": "b_exponents", "role": "exponents", "part_of": "b", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[mbe]", "any_rank": true, "shape_pack": {"address": 18}, "pack": {"address": 6}, "doc": "The exponents of b's int8 codes."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ma,ka]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand (m, k): float32, or int8 codes (with a_exponents)."},
+        {"name": "a_exponents", "role": "exponents", "part_of": "a", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[mae]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "doc": "The exponents of a's int8 codes (Python's (codes, exponents) pair)."},
+        {"name": "b", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[mb,kb]", "any_rank": true, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "pack": {"address": 5}, "dtype_pack": {"int": 10}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The right operand (n, k): float32, or int8 codes (with b_exponents)."},
+        {"name": "b_exponents", "role": "exponents", "part_of": "b", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[mbe]", "any_rank": true, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "pack": {"address": 6}, "doc": "The exponents of b's int8 codes."}
       ],
       "params": [
-        {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_int8(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
+        {"name": "out", "dst_of": "product", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_int8(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -216,10 +214,10 @@
       "doc": "A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).",
       "signature": ["x", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 10, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 10, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null},
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix."}
+        {"name": "x", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -237,12 +235,12 @@
       "doc": "Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.",
       "signature": ["hi", "lo", "exponents", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 11, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 11, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null, "rl": null, "cl": null, "re": null},
       "arrays": [
-        {"name": "hi", "role": "codes", "dtypes": ["I8"], "shape": "[r,c]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int15(): hi is int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}", "doc": "The high plane."},
-        {"name": "lo", "role": "codes", "dtypes": ["I8"], "shape": "[rl,cl]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int15(): lo is int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}", "doc": "The low plane."},
-        {"name": "exponents", "role": "exponents", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[re]", "any_rank": true, "shape_pack": {"address": 17}, "pack": {"address": 5}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int15(): exponents are int32 (int64 is converted), not {dtype_name}", "doc": "One int32 exponent per row."}
+        {"name": "hi", "role": "codes", "dtypes": ["I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int15(): hi is int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}", "doc": "The high plane."},
+        {"name": "lo", "role": "codes", "dtypes": ["I8"], "shape": "[rl,cl]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int15(): lo is int8 (MOJOLEARN_DTYPE_I8), not {dtype_name}", "doc": "The low plane."},
+        {"name": "exponents", "role": "exponents", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[re]", "any_rank": true, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "pack": {"address": 5}, "dtype_text": "TypeError: mojolearn core C API: dequantize_int15(): exponents are int32 (int64 is converted), not {dtype_name}", "doc": "One int32 exponent per row."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -258,18 +256,18 @@
       "doc": "Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.",
       "signature": ["a", "b", "*", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 12, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 12, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ma": null, "ka": null, "mal": null, "kal": null, "mae": null, "mb": null, "kb": null, "mbl": null, "kbl": null, "mbe": null},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ma,ka]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand (m, k): float32, or the int8 hi plane (with a_lo and a_exponents)."},
-        {"name": "a_lo", "role": "codes", "part_of": "a", "optional": true, "dtypes": ["I8"], "shape": "[mal,kal]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "doc": "a's low plane (Python's (hi, lo, exponents) triple)."},
-        {"name": "a_exponents", "role": "exponents", "part_of": "a", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[mae]", "any_rank": true, "shape_pack": {"address": 17}, "pack": {"address": 5}, "doc": "a's exponents."},
-        {"name": "b", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[mb,kb]", "any_rank": true, "shape_pack": {"address": 18}, "pack": {"address": 6}, "dtype_pack": {"int": 11}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The right operand (n, k): float32, or the int8 hi plane (with b_lo and b_exponents)."},
-        {"name": "b_lo", "role": "codes", "part_of": "b", "optional": true, "dtypes": ["I8"], "shape": "[mbl,kbl]", "any_rank": true, "shape_pack": {"address": 19}, "pack": {"address": 7}, "doc": "b's low plane."},
-        {"name": "b_exponents", "role": "exponents", "part_of": "b", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[mbe]", "any_rank": true, "shape_pack": {"address": 20}, "pack": {"address": 8}, "doc": "b's exponents."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ma,ka]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand (m, k): float32, or the int8 hi plane (with a_lo and a_exponents)."},
+        {"name": "a_lo", "role": "codes", "part_of": "a", "optional": true, "dtypes": ["I8"], "shape": "[mal,kal]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "doc": "a's low plane (Python's (hi, lo, exponents) triple)."},
+        {"name": "a_exponents", "role": "exponents", "part_of": "a", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[mae]", "any_rank": true, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "pack": {"address": 5}, "doc": "a's exponents."},
+        {"name": "b", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[mb,kb]", "any_rank": true, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "pack": {"address": 6}, "dtype_pack": {"int": 11}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The right operand (n, k): float32, or the int8 hi plane (with b_lo and b_exponents)."},
+        {"name": "b_lo", "role": "codes", "part_of": "b", "optional": true, "dtypes": ["I8"], "shape": "[mbl,kbl]", "any_rank": true, "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "pack": {"address": 7}, "doc": "b's low plane."},
+        {"name": "b_exponents", "role": "exponents", "part_of": "b", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[mbe]", "any_rank": true, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "pack": {"address": 8}, "doc": "b's exponents."}
       ],
       "params": [
-        {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_int15(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
+        {"name": "out", "dst_of": "product", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_int15(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -283,22 +281,22 @@
       "doc": "QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).",
       "signature": ["a", "mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 13, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 13, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "result_object": true,
       "dims": {"r": null, "c": null},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
       ],
       "params": [
         {"name": "mode", "type": "enum", "default": "r", "pack": {"int": 0}, "spellings": {"r": 0, "reduced": 1, "complete": 2, "raw": 3}, "enum_text": "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "kind_texts": ["mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "", "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"], "stage": "construct", "value": "str", "doc": "'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "Q", "kind": "entry", "dtype": "F32", "doc": "Q: (M, K) for 'reduced', (M, M) for 'complete' (K = min(M, N))."},
-        {"name": "R", "kind": "entry", "dtype": "F32", "doc": "R: (N, N) for 'r' of a tall matrix, (M, N) of a wide one; (K, N) for 'reduced', (M, N) for 'complete'."},
-        {"name": "h", "kind": "entry", "dtype": "F32", "doc": "'raw': the factored matrix transposed, (N, M)."},
-        {"name": "tau", "kind": "entry", "dtype": "F32", "doc": "'raw': the reflectors' scales, (K,)."}
+        {"name": "Q", "kind": "data", "entry": true, "dtype": "F32", "doc": "Q: (M, K) for 'reduced', (M, M) for 'complete' (K = min(M, N))."},
+        {"name": "R", "kind": "data", "entry": true, "dtype": "F32", "doc": "R: (N, N) for 'r' of a tall matrix, (M, N) of a wide one; (K, N) for 'reduced', (M, N) for 'complete'."},
+        {"name": "h", "kind": "data", "entry": true, "dtype": "F32", "doc": "'raw': the factored matrix transposed, (N, M)."},
+        {"name": "tau", "kind": "data", "entry": true, "dtype": "F32", "doc": "'raw': the reflectors' scales, (K,)."}
       ],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "economic", "text": "mojolearn.linalg.qr: unrecognized mode 'economic'; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"}}
     },
@@ -308,10 +306,10 @@
       "doc": "Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).",
       "signature": ["a", "UPLO", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 14, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 14, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"r": null, "c": null},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 symmetric matrix (N, N)."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 symmetric matrix (N, N)."}
       ],
       "params": [
         {"name": "UPLO", "type": "enum", "default": "L", "pack": {"int": 0}, "spellings": {"L": 1, "U": 2}, "enum_text": "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'", "kind_texts": ["mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'", "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'", "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'", "", "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"], "stage": "fit_data", "value": "str", "doc": "Which triangle to read: 'L' or 'U'."},
@@ -329,17 +327,17 @@
       "doc": "Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).",
       "signature": ["a", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 15, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 15, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "dims": {"r": null, "c": null},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "values", "kind": "entry", "dtype": "F32", "doc": "The min(M, N) singular values, descending."}
+        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "The min(M, N) singular values, descending."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -349,12 +347,12 @@
       "doc": "Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.",
       "signature": ["a", "full_matrices", "compute_uv", "hermitian", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 16, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 16, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "result_object": true,
       "dims": {"r": null, "c": null},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
       ],
       "params": [
         {"name": "full_matrices", "type": "truthy", "default": true, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "U (M, M) and Vh (N, N) instead of the reduced shapes."},
@@ -363,9 +361,9 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "U", "kind": "entry", "dtype": "F32", "doc": "U (absent with compute_uv=False)."},
-        {"name": "S", "kind": "entry", "dtype": "F32", "doc": "The singular values, descending."},
-        {"name": "Vh", "kind": "entry", "dtype": "F32", "doc": "V transposed (absent with compute_uv=False)."}
+        {"name": "U", "kind": "data", "entry": true, "dtype": "F32", "doc": "U (absent with compute_uv=False)."},
+        {"name": "S", "kind": "data", "entry": true, "dtype": "F32", "doc": "The singular values, descending."},
+        {"name": "Vh", "kind": "data", "entry": true, "dtype": "F32", "doc": "V transposed (absent with compute_uv=False)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -375,18 +373,18 @@
       "doc": "Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.",
       "signature": ["A", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 17, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 17, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), converted to float32 once."}
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), converted to float32 once."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "expm", "kind": "entry", "dtype": "F32", "doc": "exp(A) for every matrix, A's shape."}
+        {"name": "expm", "kind": "data", "entry": true, "dtype": "F32", "doc": "exp(A) for every matrix, A's shape."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -396,19 +394,19 @@
       "doc": "The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.",
       "signature": ["A", "B", "start", "stop", "num", "endpoint", "traceA", "*", "t", "u", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 18, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 18, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "aux_counts": [{"address": 14, "count": {"int": 15}}],
       "dims": {"n": null, "nb": null, "nu": null},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), n up to 16."},
-        {"name": "B", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): B of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n,) or (b, n): the initial state of each matrix."},
-        {"name": "u", "role": "x", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nu]", "any_rank": true, "shape_pack": {"address": 17}, "pack": {"address": 5}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): u of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "A constant input rate of B's shape; None is zero."}
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), n up to 16."},
+        {"name": "B", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): B of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n,) or (b, n): the initial state of each matrix."},
+        {"name": "u", "role": "x", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nu]", "any_rank": true, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "pack": {"address": 5}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): u of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "A constant input rate of B's shape; None is zero."}
       ],
       "params": [
         {"name": "start", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"20": 0}}, {"accept": "number", "words": {"16": "value", "20": 1}}, {"accept": "bool", "words": {"16": "value", "20": 1}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): start takes a number or None, got {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The first time of an evenly spaced grid."},
         {"name": "stop", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"21": 0}}, {"accept": "number", "words": {"17": "value", "21": 1}}, {"accept": "bool", "words": {"17": "value", "21": 1}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): stop takes a number or None, got {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The last time of the grid."},
-        {"name": "num", "type": "union", "default": null, "pack": {"int": 0}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "The number of grid times."},
+        {"name": "num", "type": "union", "default": null, "pack": {"int": 0}, "none_flag_word": 70, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "The number of grid times."},
         {"name": "endpoint", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"22": 0}}, {"accept": "bool", "words": {"22": 1, "23": "value"}}, {"accept": "number", "words": {"22": 1, "23": "value"}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): endpoint takes a bool or None, got {repr}", ""], "stage": "fit_data", "value": "bool|None", "doc": "Whether stop is a grid time (None: True)."},
         {"name": "traceA", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "float|None", "doc": "Accepted for SciPy's signature; the result does not depend on it."},
         {"name": "t", "type": "union", "default": null, "pack": {"address": 14}, "forms": [{"accept": "none", "words": {"19": 0}}, {"accept": "number", "words": {"18": "value", "19": 1}}, {"accept": "array", "words": {"19": 2}}], "kind_texts": ["", "", "ValueError: expm_multiply: t must be a number or a 1-D array of times", "ValueError: expm_multiply: t must be a number or a 1-D array of times", ""], "stage": "fit_data", "value": "float|array|None", "doc": "The time, or a 1-D array of times, when no grid is given (None: 1)."},
@@ -416,7 +414,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "values", "kind": "entry", "dtype": "F32", "doc": "(n,) for one matrix and one time, (m, n) for several times, with a leading b for a stack."}
+        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "(n,) for one matrix and one time, (m, n) for several times, with a leading b for a stack."}
       ],
       "conformance": {"refusal": {"param": "num", "kind": "str", "value": "x", "text": "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got 'x'"}}
     }
