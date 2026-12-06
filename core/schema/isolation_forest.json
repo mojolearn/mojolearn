@@ -1,0 +1,360 @@
+{
+  "family": "ISOLATION_FOREST",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_iforest_impl.py IsolationForest.__init__ (stores its parameters verbatim; `device` is the keyword the shared constructor wrapper installs and checks where it is given: bindings/mojolearn/_mode.py:891 `install_device`); the fit's checks: bindings/member_isolation_forest_boundary_door.mojo:449 `iforest_validate` (bindings/trees_public_iforest_door.mojo:116, in its order and words, before X is read), then X (admit_f32 :472) and its finite test (:484, `_NONFINITE`); the 13 NEW words: isolation_forest/isolation_forest_member.mojo (module note), as bindings/trees_public_iforest_door.mojo:378 `iforest_member_words` writes them",
+  "estimators": [
+    {
+      "name": "IsolationForest",
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_iforest_impl.py",
+      "doc": "Isolation Forest anomaly detector with scikit-learn's interface.",
+      "signature": [
+        "*",
+        "n_estimators",
+        "max_samples",
+        "max_depth",
+        "max_features",
+        "bootstrap",
+        "contamination",
+        "random_state",
+        "warm_start",
+        "n_jobs",
+        "verbose",
+        "output_type",
+        "device"
+      ],
+      "signature_wrapper": ["device"],
+      "words": 13,
+      "fixed": {
+        "0": 0.0
+      },
+      "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and scores."
+        },
+        {
+          "name": "n_estimators",
+          "type": "number",
+          "truncate": true,
+          "default": 100,
+          "pack": {
+            "word": 1
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "min": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "mojolearn IsolationForest: n_estimators must be at least 1, got {int_repr}"
+          },
+          "stage": "fit",
+          "value": "int",
+          "doc": "Number of trees; at least 1."
+        },
+        {
+          "name": "max_samples",
+          "type": "auto_count_fraction",
+          "default": "auto",
+          "pack": {
+            "word": 2
+          },
+          "auto": {"mode": 0, "count": 256, "fraction": 1.0},
+          "auto_spelling_casefold": true,
+          "name_text": "mojolearn IsolationForest: max_samples={repr} is not a name; it is 'auto', a positive int, or a float in (0.0, 1.0]",
+          "count_mode": 1,
+          "count_low_text": "mojolearn IsolationForest: max_samples must be a positive integer, got {repr}",
+          "fraction_mode": 2,
+          "fraction_count": 256,
+          "fraction_range": {"low": 0.0, "low_inclusive": false, "high": 1.0, "high_inclusive": true},
+          "fraction_text": "mojolearn IsolationForest: float max_samples must be in (0.0, 1.0], got {repr}",
+          "kind_texts": [
+            "",
+            "",
+            "mojolearn IsolationForest: max_samples must be 'auto', an int, or a float, not a bool",
+            "",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit",
+          "value": "str|int|float",
+          "doc": "Rows per tree: 'auto' means min(256, n_samples), a positive int is clipped to n_samples, a float in (0, 1] is a fraction of n_samples."
+        },
+        {
+          "name": "max_depth",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": -1,
+          "pack": {
+            "word": 5
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "min": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "mojolearn IsolationForest: max_depth is None (their auto) or a positive int, got {repr}"
+          },
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Maximum tree depth; None means ceil(log2(max_samples_))."
+        },
+        {
+          "name": "max_features",
+          "type": "auto_count_fraction",
+          "default": 1.0,
+          "pack": {
+            "word": 6
+          },
+          "count_mode": 1,
+          "count_low_text": "mojolearn IsolationForest: max_features must be an int in [1, n_features] or a float in (0.0, 1.0], got {repr}",
+          "fraction_mode": 0,
+          "fraction_count": 0,
+          "fraction_range": {"low": 0.0, "low_inclusive": false, "high": 1.0, "high_inclusive": true},
+          "fraction_text": "mojolearn IsolationForest: max_features must be an int in [1, n_features] or a float in (0.0, 1.0], got {repr}",
+          "kind_texts": [
+            "",
+            "",
+            "mojolearn IsolationForest: max_features must be an int or a float, not a bool",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit",
+          "value": "int|float",
+          "doc": "Features per tree: an int in [1, n_features] or a float in (0, 1]."
+        },
+        {
+          "name": "contamination",
+          "type": "auto_or_fraction",
+          "default": "auto",
+          "pack": {
+            "word": 11
+          },
+          "auto_spelling_casefold": true,
+          "name_text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}",
+          "fraction_range": {"low": 0.0, "low_inclusive": false, "high": 0.5, "high_inclusive": true},
+          "fraction_text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit",
+          "value": "str|float",
+          "doc": "Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {
+            "word": 10
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "mojolearn IsolationForest: expected 0 <= random_state <= 2**32 - 1, got {repr}"
+          },
+          "max": {
+            "value": 4294967295.0,
+            "inclusive": true,
+            "text": "mojolearn IsolationForest: expected 0 <= random_state <= 2**32 - 1, got {repr}"
+          },
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Seed in [0, 2**32 - 1]; None means 0."
+        },
+        {
+          "name": "warm_start",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: mojolearn IsolationForest: warm_start=True is not supported (cuML raises UnsupportedOnGPU for it too)",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Only False is accepted."
+        },
+        {
+          "name": "n_jobs",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn IsolationForest: n_jobs is refused; it is scikit-learn's CPU thread count and there is no CPU path in this library to spread",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "None",
+          "doc": "Only None is accepted."
+        },
+        {
+          "name": "verbose",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: mojolearn IsolationForest: verbose is refused; this implementation prints no log lines, so accepting it would be accepting-and-ignoring",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Only False is accepted."
+        },
+        {
+          "name": "output_type",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: mojolearn IsolationForest: output_type is a cuML-internal array-type selector; this package returns mojolearn Arrays",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "None",
+          "doc": "Only None is accepted."
+        },
+        {
+          "name": "bootstrap",
+          "type": "truthy",
+          "default": false,
+          "pack": {
+            "word": 9
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Draw each tree's subsample with replacement."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "score_samples",
+          "op": "SCORE_SAMPLES",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n]"
+        },
+        {
+          "name": "decision_function",
+          "op": "DECISION",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n]"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "I32[n]"
+        },
+        {
+          "name": "fit_predict",
+          "op": "FIT",
+          "fit_output": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "I32[n]"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "offset_",
+          "block": "SCALARS",
+          "at": 0,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores."
+        },
+        {
+          "name": "max_samples_",
+          "block": "SCALARS",
+          "at": 1,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "The resolved per-tree subsample size."
+        },
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of features seen in `fit`."
+        }
+      ]
+    }
+  ],
+  "stages": "device: construct (the shared constructor wrapper's check, where it is given). Every other parameter: fit, before X is read (`iforest_validate`, the fit door's first step), in its order: n_estimators, max_samples, max_depth, max_features, contamination, random_state, warm_start, n_jobs, verbose, output_type, bootstrap (read last, never refused). The role is \"transformer\" only because the schema's roles have no outlier detector (a schema reader need)."
+}
