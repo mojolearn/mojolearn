@@ -1,0 +1,1752 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE GBDT SCHEMA'S HOOKS (lane M-GBDT, pass 3 wave 1, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 2.1 and 7.1 row
+M-GBDT; docs/plans/SCHEMA_READER_SPEC.md 4.2 "the GBDT validator pass"): the cross-parameter validator of the gradient
+boosting learner (`gbdt_store`, 36 rule groups), its packer (the member's NEW words, `gbdt_config_words`), the fit's
+own option-table and multi-target refusals, the subclasses' checks and words (OrderedRMSE, ExperimentalTwoLevel-
+FeatureFreq), HostGBDT's construction from a saved model's fields, and the CatBoost / XGBoost / LightGBM parameter
+names (the alias table). ONE BODY: everything the Python doors decide over these classes' named values is decided
+here; the doors (bindings/trees_public_gbdt_fit_door.mojo `_gbdt_store` / `gbdt_config` / `_gbdt_check_constraints`,
+bindings/trees_public_gbdt_door.mojo `ordered_option_values`, bindings/member_gbdt_boundary_door.mojo
+`_learner_admit`, bindings/host_tree_native_door.mojo `host_tree_initialize_gbdt`, bindings/trees_gbdt_parameter_
+names_unpack.mojo) switch to these functions in the Python pass (spec 7.4) and their copies are deleted then.
+
+SOURCE OF EVERY TEXT AND ORDER: ~/mojolearn-evidence/briefs-20261205/afam1-c-gbdt-rules.md (R1-R36, S1-S4, the
+tables T1-T23), each rule's door line named beside it below. The tables are bindings/mojolearn/ensemble.py:144-453
+(LOSSES ... OD_TYPES); their Python reprs are printed literally (one source: the same strings the schema's own
+enum texts in core/schema/gbdt.json carry).
+
+THE HOOKS (core/member_schema_table.mojo `schema_hook` calls them as `(e, at, finals, mut words, validate)`; `validate`
+False: pack only, never raise; the staged construction also packs with `validate` True and, on a refusal, packs
+again with False, so the packer is total over any values):
+
+  gbdt_learner_hook          param `reg_alpha` of GradientBoosting (stage construct: where `GradientBoosting.__init__`
+                             raises) and of GradientBoostingClassifier / Regressor (stage fit: where the adapters'
+                             `_validate_params` -> `_new_learner` -> `_gbdt_store` raises). VALIDATE: R2-R36 in the
+                             door's order (R1 is the `loss` enum before it; the adapters fix the loss). PACK: the
+                             whole NEW word list [kind, the learner's config words, cat, hot, C, H] from the learner's
+                             values (an adapter's learner: its parameters with GradientBoosting's defaults for the rest
+                             and its class's loss, `_GBDTAdapter._new_learner`).
+  gbdt_fit_hook              param `od_type` (stage fit) of the three: the fit's refusals before its readings
+                             (`_learner_admit`: a multi-target loss's three; `gbdt_check_option_tables`: od_type).
+  gbdt_names_hook            param `monotone_constraints` (stage fit_x): a constraint that names a feature by column
+                             name (a dict with str keys) is refused at the fit as Python refuses it for an X without
+                             column names (DOOR:308): the C path has no column names.
+  gbdt_ordered_hook          OrderedRMSE `learning_rate` (stage construct): S1's float32 positivity (the param's own
+                             range checks ran first) and the kind-4 words [4, config, n_estimators, max_depth,
+                             border_count, learning_rate, l2_leaf_reg, 0, 0].
+  gbdt_feature_freq_hook     ExperimentalTwoLevelFeatureFreq `sources` (stage construct): S2 and the kind-3 words
+                             [3, config, learning rate, l2_leaf_reg, random_state, the S source columns, S, 0, 0].
+  gbdt_host_hook             HostGBDT `text` (stage construct): `host_tree_initialize_gbdt`'s checks in its order and
+                             the words of NEW kind word 6 [6, config carrying the loss, THE SAVED MODEL, its count,
+                             0, 0] (gbdt/gbdt_member.mojo `_KIND_HOST_MODEL`): the member imports the model at NEW
+                             through `_import`; category_map exact (its 64-bit words as 32-bit halves; given as text,
+                             or as an array only of words |x| <= 2**53).
+
+THE NAMES (S4): `gbdt_schema_names` maps another library's spelling onto the parameter it means before the reader
+reads the keys (SHARED NEED: core/member_host_door.mojo `member_host_new_named` and W1's set_params call it); a
+spelling whose meaning differs is refused naming the parameter to use; two spellings of one parameter with different
+values are refused. GradientBoosting's rule is its positional one (a canonical value equal to its default yields to
+the other spelling: bindings/trees_gbdt_parameter_names_unpack.mojo:27-28); the adapters' the keyword one
+(bindings/parameter_names_unpack.mojo `resolve_parameter_names`).
+
+VALUE FORMS ON THE C PATH (what a C caller gives where Python takes an object): `monotone_constraints` a NUMBERS /
+ARRAY vector of signs, the text form "(1,0,-1)", or a DICT column index -> sign (str keys name features: refused at
+fit, above); `interaction_constraints` a rows x cols ARRAY (one group per row), or the text form "[[0, 1], [2, 3]]";
+`cat_features` / `one_hot_features` / `class_weights` / `sources` a NUMBERS or ARRAY vector.
+INT AGAINST FLOAT (audit lane AUDIT-P3-M-GBDT): a SCALAR is read by the KIND the caller gave (INT / FLOAT / BOOL),
+never by its value: the one scalar Python tells by type, fold_permutation_block (`isinstance(block, Integral)`, R32),
+refuses a FLOAT 2.0 as the door does; OrderedRMSE's three integers refuse any FLOAT by their kind texts. Every other
+scalar the door reads through int() / float() (max_depth 3.7 -> 3, as Python), so there the kind never decides.
+The ELEMENTS of a NUMBERS / ARRAY / DICT value are float64 in the ABI (capi/mojolearn_core.h MOJOLEARN_VALUE_NUMBERS
+/ _ARRAY / _DICT): no kind travels per element, so a whole element is read as Python reads an int (`_whole_value`).
+Of the element readers only `_constraint_feature` (a constraint's column index: `isinstance(key, Integral)`) tells
+the two apart in Python; cat_features / one_hot_features / sources go through int(), class_weights and the
+monotone signs through float(), where 2 and 2.0 are one value. So the one difference left is a column index given
+as a whole float in a constraint list, which Python refuses and C reads as the index (no element kind exists to
+read it by; an integer list kind in the ABI would close it: SHARED NEED of the audit's RESULT).
+
+Cost: a hook runs once per construction and once per fit stage of these estimators (the adapters: once per fit),
+never per row, tree or iteration. The learner's 51 values are matched by name once per hook call (51 x the
+estimator's ~52 parameters String compares). Serial by nature (one estimator's settings).
+"""
+from std.math import isfinite
+from std.memory import bitcast
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+)
+from core.member_schema_text import (
+    schema_hook_refuse, schema_text_repr, schema_text_str, schema_text_type, schema_param_index, schema_parse_int,
+    schema_parse_float, schema_characters, schema_float_repr,
+)
+from core.gbdt_config_run import (
+    GbdtConfig, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_config_words, gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
+)
+from gbdt.options.split_constraints_request import SplitConstraintsRequest
+from gbdt.trees_gbdt_fit_run import (
+    GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_check_ordered_options,
+    gbdt_validate_search_options, _sabotaged,
+)
+from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
+from core.host_archive_gbdt import host_archive_gbdt_text
+
+# ---- the member kinds (gbdt/gbdt_member.mojo `_KIND_*`; core/schema/gbdt.json "kind")
+comptime GBDT_KIND_CLASSIFIER = 0
+comptime GBDT_KIND_BOOSTER = 1
+comptime GBDT_KIND_REGRESSOR = 2
+comptime GBDT_KIND_FEATURE_FREQ = 3
+comptime GBDT_KIND_ORDERED = 4
+comptime GBDT_KIND_HOST = 5
+#: NEW's kind word of a HostGBDT whose saved model travels in its words (gbdt/gbdt_member.mojo `_KIND_HOST_MODEL`)
+comptime GBDT_KIND_HOST_MODEL = 6
+
+# ---- the learner's parameters (T23 `_INIT_NAMES` but `device`): their index in the value list a hook builds
+comptime _LOSS = 0
+comptime _N_EST = 1
+comptime _DEPTH = 2
+comptime _LR = 3
+comptime _L2 = 4
+comptime _BORDER_COUNT = 5
+comptime _SEED = 6
+comptime _LOSS_ALPHA = 7
+comptime _LOSS_Q = 8
+comptime _LOSS_DELTA = 9
+comptime _LOSS_POWER = 10
+comptime _LOSS_BORDER = 11
+comptime _METHOD = 12
+comptime _ITERS = 13
+comptime _BOOTSTRAP = 14
+comptime _BAGGING = 15
+comptime _SUBSAMPLE = 16
+comptime _CAT = 17
+comptime _HOT = 18
+comptime _OD_TYPE = 19
+comptime _OD_PVALUE = 20
+comptime _OD_WAIT = 21
+comptime _USE_BEST = 22
+comptime _BEST_MIN = 23
+comptime _SCORE = 24
+comptime _NAN_MODE = 25
+comptime _STRENGTH = 26
+comptime _POINTWISE = 27
+comptime _BFA = 28
+comptime _BORDER_ROWS = 29
+comptime _CLASS_WEIGHTS = 30
+comptime _PERM_COUNT = 31
+comptime _CTR_PERM = 32
+comptime _GROW = 33
+comptime _MAX_LEAVES = 34
+comptime _MIN_DATA = 35
+comptime _GAIN = 36
+comptime _HESSIAN = 37
+comptime _FRACTION = 38
+comptime _BORDER_TYPE = 39
+comptime _BOOSTING = 40
+comptime _FOLD_LEN = 41
+comptime _FOLD_BLOCK = 42
+comptime _COMPLEXITY = 43
+comptime _MONO = 44
+comptime _INTER = 45
+comptime _REG_ALPHA = 46
+comptime _MAX_DELTA = 47
+comptime _POS_WEIGHT = 48
+comptime _MONO_METHOD = 49
+comptime _MONO_PENALTY = 50
+comptime _LEARNER_PARAMS = 51
+
+# ---- the option tables (bindings/mojolearn/ensemble.py), their Python reprs as the refusals print them
+# (one literal each: a long line, never a comptime `+` of literals, which the tree never compiles)
+comptime _LOSSES_REPR = "('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax')"
+comptime _BOOTSTRAP_REPR = "('Bayesian', 'Bernoulli', 'Poisson', 'No')"
+comptime _LEAF_REPR = "('Gradient', 'Newton', 'Exact', 'Simple')"
+comptime _GROW_REPR = "('SymmetricTree', 'Depthwise', 'Lossguide')"
+comptime _SCORE_REPR = "('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')"
+comptime _NAN_REPR = "('Min', 'Max', 'Forbidden')"
+comptime _BORDER_REPR = "('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy')"
+comptime _BOOSTING_REPR = "('Plain', 'Ordered')"
+comptime _OD_REPR = "('None', 'IncToDec', 'Iter')"
+#: sorted(_NON_SYMMETRIC_LOSSES): a list (sorted() returns one)
+comptime _NON_SYMMETRIC_SORTED_REPR = "['CrossEntropy', 'Expectile', 'Huber', 'LogLinQuantile', 'Logloss', 'MAE', 'MAPE', 'Poisson', 'Quantile', 'RMSE', 'Tweedie', 'lambdarank', 'rank_xendcg']"
+#: _CATBOOST_ITERATIONS / _LEGACY_ITERATIONS, _CATBOOST_LEARNING_RATE / _LEGACY_LEARNING_RATE,
+#: _CATBOOST_RANDOM_STRENGTH / _LEGACY_RANDOM_STRENGTH, _ORDERED_MAX_ROWS / _ORDERED_MIN_ITERATIONS
+comptime _CATBOOST_ITERATIONS = 1000
+comptime _LEGACY_ITERATIONS = 100
+comptime _CATBOOST_LEARNING_RATE = 0.03
+comptime _LEGACY_LEARNING_RATE = 0.03
+comptime _CATBOOST_RANDOM_STRENGTH = 1.0
+comptime _LEGACY_RANDOM_STRENGTH = 0.0
+comptime _ORDERED_MAX_ROWS = 50000
+comptime _ORDERED_MIN_ITERATIONS = 500
+#: `_LEAF_ESTIMATION_NAMES["Newton"]`
+comptime _NEWTON_CODE = 1
+#: `_UNSUPPORTED_SCORE_FUNCTIONS`' reasons (T17), the two shapes of text
+comptime _SCORE_FALLS_THROUGH = " arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit"
+
+
+# ---------------------------------------------------------------- values, as Python reads them
+
+
+def _none() -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _text(s: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, s.copy())
+
+
+def _int_value(i: Int) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_INT, Float64(i), Int64(i), String(""))
+
+
+def _float_value(x: Float64) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_FLOAT, x, String(""))
+
+
+def _bool_value(b: Bool) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if b else 0.0, String(""))
+
+
+@always_inline
+def _is_none(v: SchemaValue) -> Bool:
+    return v.kind == SCHEMA_VALUE_NONE
+
+
+@always_inline
+def _is(v: SchemaValue, s: String) -> Bool:
+    """`v == 'text'` (only a str equals a str)."""
+    return v.kind == SCHEMA_VALUE_TEXT and v.text == s
+
+
+def _real(v: SchemaValue) -> Bool:
+    """`isinstance(v, numbers.Real) and not a bool` (the door's `_real`)."""
+    return v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT
+
+
+def _parsed_real(v: SchemaValue) -> Float64:
+    """The door's `_parsed_real`: float() of a real non-bool, NaN for anything else."""
+    if _real(v):
+        return v.number
+    return gbdt_nan()
+
+
+def _truthy(v: SchemaValue) -> Bool:
+    """Python's truthiness."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return False
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
+        return v.number != 0.0
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return v.text.byte_length() > 0
+    if v.kind == SCHEMA_VALUE_DICT:
+        return len(v.keys) > 0 or len(v.numbers) > 0
+    return len(v.numbers) > 0
+
+
+def _repr(v: SchemaValue) -> String:
+    return schema_text_repr(v)
+
+
+def _str(v: SchemaValue) -> String:
+    return schema_text_str(v)
+
+
+def _py_int(v: SchemaValue) raises -> Int:
+    """Python's int(v)."""
+    if v.kind == SCHEMA_VALUE_INT:
+        return Int(v.integer)
+    if v.kind == SCHEMA_VALUE_BOOL:
+        return 1 if v.number != 0.0 else 0
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        if v.number != v.number:
+            raise Error("ValueError: cannot convert float NaN to integer")
+        if not isfinite(v.number):
+            raise Error("OverflowError: cannot convert float infinity to integer")
+        if v.number >= 9.2e18:
+            return 9223372036854775807  # Python's int is unbounded: every check below reads it as too large
+        if v.number <= -9.2e18:
+            return -9223372036854775807
+        return Int(v.number)
+    if v.kind == SCHEMA_VALUE_TEXT:
+        var parsed = schema_parse_int(v.text)
+        if parsed.ok and not parsed.overflow:
+            return Int(parsed.integer)
+        raise Error("ValueError: invalid literal for int() with base 10: " + _repr(v))
+    raise Error("TypeError: int() argument must be a string, a bytes-like object or a real number, not '"
+        + schema_text_type(v) + "'")
+
+
+def _py_float(v: SchemaValue) raises -> Float64:
+    """Python's float(v)."""
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
+        return v.number
+    if v.kind == SCHEMA_VALUE_TEXT:
+        var parsed = schema_parse_float(v.text)
+        if parsed.ok:
+            return parsed.number
+        raise Error("ValueError: could not convert string to float: " + _repr(v))
+    raise Error("TypeError: float() argument must be a string or a real number, not '" + schema_text_type(v) + "'")
+
+
+def _int_or(v: SchemaValue, fallback: Int) -> Int:
+    """`_py_int` for the packer (never raises: a value a later stage refuses packs `fallback`)."""
+    try:
+        return _py_int(v)
+    except:
+        return fallback
+
+
+def _float_or(v: SchemaValue, fallback: Float64) -> Float64:
+    try:
+        return _py_float(v)
+    except:
+        return fallback
+
+
+def _py_len(v: SchemaValue) raises -> Int:
+    """Python's len(v)."""
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return len(schema_characters(v.text))
+    if v.kind == SCHEMA_VALUE_DICT:
+        return len(v.keys) if len(v.keys) > 0 else len(v.numbers) // 2
+    if v.kind == SCHEMA_VALUE_NUMBERS:
+        return len(v.numbers)
+    if v.kind == SCHEMA_VALUE_ARRAY:
+        if v.cols > 0:
+            return len(v.numbers) // v.cols
+        return len(v.numbers)
+    raise Error("TypeError: object of type '" + schema_text_type(v) + "' has no len()")
+
+
+def _whole_value(x: Float64) -> SchemaValue:
+    """An element of a C list: a whole finite float64 is read as the int a Python caller passes (module note)."""
+    if isfinite(x) and x == Float64(Int(x)) and x > -9.2e18 and x < 9.2e18:
+        return _int_value(Int(x))
+    return _float_value(x)
+
+
+def _items(v: SchemaValue) raises -> List[SchemaValue]:
+    """Python's list(v): a vector's elements, an array's rows, a str's characters, a dict's keys."""
+    var out = List[SchemaValue]()
+    if v.kind == SCHEMA_VALUE_NUMBERS or (v.kind == SCHEMA_VALUE_ARRAY and v.cols <= 0):
+        for k in range(len(v.numbers)):  # small-loop(the elements of one parameter value)
+            out.append(_whole_value(v.numbers[k]))
+        return out^
+    if v.kind == SCHEMA_VALUE_ARRAY:
+        var rows = len(v.numbers) // v.cols
+        for r in range(rows):  # small-loop(the rows of one parameter array)
+            var row = List[Float64](capacity=v.cols)
+            for c in range(v.cols):  # small-loop(one row's elements)
+                row.append(v.numbers[r * v.cols + c])
+            out.append(SchemaValue(row^))
+        return out^
+    if v.kind == SCHEMA_VALUE_TEXT:
+        var chars = schema_characters(v.text)
+        for k in range(len(chars)):  # small-loop(the characters of one parameter string)
+            out.append(_text(chars[k]))
+        return out^
+    if v.kind == SCHEMA_VALUE_DICT:
+        if len(v.keys) > 0:
+            for k in range(len(v.keys)):  # small-loop(the keys of one dict value)
+                out.append(_text(v.keys[k]))
+        else:
+            var n = len(v.numbers) // 2
+            for k in range(n):  # small-loop(the keys of one dict value)
+                out.append(_whole_value(v.numbers[k]))
+        return out^
+    raise Error("TypeError: '" + schema_text_type(v) + "' object is not iterable")
+
+
+def _same(a: SchemaValue, b: SchemaValue) -> Bool:
+    """bindings/parameter_names_unpack.mojo `same_parameter_value`: None is None; one type and equal for int,
+    float, str and bool; anything else differs."""
+    if a.kind != b.kind:
+        return False
+    if a.kind == SCHEMA_VALUE_NONE:
+        return True
+    if a.kind == SCHEMA_VALUE_INT:
+        return a.integer == b.integer
+    if a.kind == SCHEMA_VALUE_FLOAT or a.kind == SCHEMA_VALUE_BOOL:
+        return a.number == b.number
+    if a.kind == SCHEMA_VALUE_TEXT:
+        return a.text == b.text
+    return False
+
+
+def _equals_number(v: SchemaValue, x: Float64) -> Bool:
+    """Python's `v == x` for a float x (an int, float or bool compares by value; anything else is unequal)."""
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_BOOL:
+        return v.number == x
+    return False
+
+
+# ---------------------------------------------------------------- the tables (T1 ... T22)
+
+
+def _in(v: SchemaValue, table: List[String]) -> Bool:
+    if v.kind != SCHEMA_VALUE_TEXT:
+        return False
+    for k in range(len(table)):  # small-loop(one option table)
+        if table[k] == v.text:
+            return True
+    return False
+
+
+def _losses() -> List[String]:
+    var t: List[String] = ["MultiClass", "MultiClassOneVsAll", "RMSE", "Logloss", "CrossEntropy", "Quantile", "MAE",
+        "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit",
+        "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax"]
+    return t^
+
+
+def _multi_output_losses() -> List[String]:
+    var t: List[String] = ["MultiClass", "MultiClassOneVsAll"]
+    return t^
+
+
+def _multi_regression_losses() -> List[String]:
+    var t: List[String] = ["MultiRMSE"]
+    return t^
+
+
+def _querywise_losses() -> List[String]:
+    var t: List[String] = ["QueryRMSE", "PairLogit", "YetiRank", "lambdarank", "rank_xendcg", "QuerySoftMax"]
+    return t^
+
+
+def _boost_from_average_losses() -> List[String]:
+    var t: List[String] = ["RMSE", "MAE", "Quantile", "MAPE"]
+    return t^
+
+
+def _non_symmetric_losses() -> List[String]:
+    var t: List[String] = ["Poisson", "MAPE", "MAE", "Quantile", "LogLinQuantile", "RMSE", "Logloss",
+        "CrossEntropy", "Expectile", "Tweedie", "Huber", "lambdarank", "rank_xendcg"]
+    return t^
+
+
+def _bootstrap_types() -> List[String]:
+    var t: List[String] = ["Bayesian", "Bernoulli", "Poisson", "No"]
+    return t^
+
+
+def _nan_modes() -> List[String]:
+    var t: List[String] = ["Min", "Max", "Forbidden"]
+    return t^
+
+
+def _border_types() -> List[String]:
+    var t: List[String] = ["GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles", "MaxLogSum", "MinEntropy",
+        "GreedyMinEntropy"]
+    return t^
+
+
+def _boosting_types() -> List[String]:
+    var t: List[String] = ["Plain", "Ordered"]
+    return t^
+
+
+def _od_types() -> List[String]:
+    var t: List[String] = ["None", "IncToDec", "Iter"]
+    return t^
+
+
+def _leaf_code(v: SchemaValue) -> Int:
+    """`_LEAF_ESTIMATION_NAMES[v]`, -1 for a name it lacks."""
+    if _is(v, "Gradient"):
+        return 0
+    if _is(v, "Newton"):
+        return 1
+    if _is(v, "Exact"):
+        return 2
+    if _is(v, "Simple"):
+        return 3
+    return -1
+
+
+def _score_code(v: SchemaValue) -> Int:
+    """`_SCORE_FUNCTION_NAMES[v]` (SCORE_FUNCTION_COSINE 1, NEWTON_L2 2, NEWTON_COSINE 3, L2 6), -1 otherwise."""
+    if _is(v, "Cosine"):
+        return 1
+    if _is(v, "NewtonL2"):
+        return 2
+    if _is(v, "NewtonCosine"):
+        return 3
+    if _is(v, "L2"):
+        return 6
+    return -1
+
+
+def _grow_code(v: SchemaValue) -> Int:
+    """`_GROW_POLICY_CODES[v]`, -1 otherwise."""
+    if _is(v, "SymmetricTree"):
+        return 0
+    if _is(v, "Depthwise"):
+        return 1
+    if _is(v, "Lossguide"):
+        return 2
+    return -1
+
+
+def _unsupported_score(v: SchemaValue) -> String:
+    """`_UNSUPPORTED_SCORE_FUNCTIONS.get(v)`: the reason, "" for a score it does not list."""
+    if _is(v, "SolarL2"):
+        return ("the greedy searcher this implementation runs has no SolarL2" + _SCORE_FALLS_THROUGH
+            + ". Its calcer exists only on the pointwise searcher (pointwise_scores.mojo:1569)")
+    if _is(v, "LOOL2"):
+        return "the greedy searcher this implementation runs has no LOOL2" + _SCORE_FALLS_THROUGH
+    if _is(v, "SatL2"):
+        return "the greedy searcher this implementation runs has no SatL2" + _SCORE_FALLS_THROUGH
+    return String("")
+
+
+def _required_param(loss: SchemaValue, mut catboost: String, mut ours: Int) -> Bool:
+    """`_REQUIRED_PARAM.get(loss)` (T2): CatBoost's name and our parameter's index."""
+    if _is(loss, "Lq"):
+        catboost = String("q")
+        ours = _LOSS_Q
+        return True
+    if _is(loss, "Huber"):
+        catboost = String("delta")
+        ours = _LOSS_DELTA
+        return True
+    if _is(loss, "Tweedie"):
+        catboost = String("variance_power")
+        ours = _LOSS_POWER
+        return True
+    if _is(loss, "Expectile"):
+        catboost = String("alpha")
+        ours = _LOSS_ALPHA
+        return True
+    return False
+
+
+# ---------------------------------------------------------------- the learner's values
+
+
+def _learner_names() -> List[String]:
+    """The learner's parameter names in `_LOSS` ... `_MONO_PENALTY` order."""
+    var t: List[String] = ["loss", "n_estimators", "max_depth", "learning_rate", "l2_leaf_reg", "border_count",
+        "random_state", "loss_alpha", "loss_q", "loss_delta", "loss_variance_power", "loss_border",
+        "leaf_estimation_method", "leaf_estimation_iterations", "bootstrap_type", "bagging_temperature", "subsample",
+        "cat_features", "one_hot_features", "od_type", "od_pvalue", "od_wait", "use_best_model",
+        "best_model_min_trees", "score_function", "nan_mode", "random_strength", "use_pointwise_searcher",
+        "boost_from_average", "border_build_max_samples", "class_weights", "permutation_count",
+        "ctr_estimation_permutation_id", "grow_policy", "max_leaves", "min_data_in_leaf", "min_split_gain",
+        "min_child_hessian", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier",
+        "fold_permutation_block", "max_ctr_complexity", "monotone_constraints", "interaction_constraints",
+        "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty"]
+    return t^
+
+
+def _learner_defaults() -> List[SchemaValue]:
+    """`GradientBoosting.__init__`'s defaults (bindings/mojolearn/ensemble.py:971; core/schema/gbdt.json)."""
+    var v = List[SchemaValue](capacity=_LEARNER_PARAMS)
+    for _ in range(_LEARNER_PARAMS):  # small-loop(the learner's parameters)
+        v.append(_none())
+    v[_LOSS] = _text("RMSE")
+    v[_DEPTH] = _int_value(6)
+    v[_BORDER_COUNT] = _int_value(128)
+    v[_SEED] = _int_value(0)
+    v[_BAGGING] = _float_value(1.0)
+    v[_BEST_MIN] = _int_value(1)
+    v[_NAN_MODE] = _text("Min")
+    v[_POINTWISE] = _bool_value(False)
+    v[_BORDER_ROWS] = _int_value(200000)
+    v[_MIN_DATA] = _int_value(1)
+    v[_FRACTION] = _float_value(1.0)
+    v[_BORDER_TYPE] = _text("GreedyLogSum")
+    v[_FOLD_LEN] = _float_value(2.0)
+    v[_MONO_METHOD] = _text("basic")
+    v[_MONO_PENALTY] = _float_value(0.0)
+    return v^
+
+
+def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]:
+    """The learner's 51 values for estimator `e`: its own parameters' final values by name, GradientBoosting's
+    defaults for the rest (an adapter's `_new_learner`), then the class's fixed settings: the adapters' loss
+    (`_GBDTAdapter._loss`), OrderedRMSE's and FeatureFreq's overrides (`gbdt_ordered_construct` /
+    `gbdt_feature_freq_construct`)."""
+    var names = _learner_names()
+    var v = _learner_defaults()
+    for i in range(_LEARNER_PARAMS):  # small-loop(the learner's parameters, once per hook call)
+        var j = schema_param_index(e, names[i])
+        if j >= 0 and j < len(finals):
+            v[i] = finals[j].copy()
+    if e.kind == GBDT_KIND_CLASSIFIER:
+        v[_LOSS] = _text("Logloss")
+    elif e.kind == GBDT_KIND_REGRESSOR:
+        v[_LOSS] = _text("RMSE")
+    elif e.kind == GBDT_KIND_ORDERED:
+        v[_LOSS] = _text("RMSE")
+        v[_BFA] = _bool_value(False)
+        v[_NAN_MODE] = _text("Forbidden")
+    elif e.kind == GBDT_KIND_FEATURE_FREQ:
+        v[_LOSS] = _text("RMSE")
+        v[_N_EST] = _int_value(1)
+        v[_DEPTH] = _int_value(2)
+    return v^
+
+
+# ---------------------------------------------------------------- the split constraints (DOOR:254-438)
+
+
+def _scan_int_text(text: String, name: String, mut values: List[Int], mut offsets: List[Int]) raises:
+    """DOOR:254 `_scan_int_text`, word for word: the integers of a constraint given as text, and the index at which
+    each bracketed group starts."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var k = 0
+    var in_group = False
+    while k < n:  # small-loop(the characters of one parameter string)
+        var ch = Int(bytes[k])
+        if ch == 32 or ch == 44 or ch == 40 or ch == 41:
+            k += 1
+        elif ch == 91:
+            if not (in_group and len(offsets) > 0 and offsets[len(offsets) - 1] == len(values)):
+                offsets.append(len(values))
+            in_group = True
+            k += 1
+        elif ch == 93:
+            in_group = False
+            k += 1
+        elif ch == 45 or ch == 43 or (ch >= 48 and ch <= 57):
+            var negative = ch == 45
+            if ch == 45 or ch == 43:
+                k += 1
+            if k >= n or Int(bytes[k]) < 48 or Int(bytes[k]) > 57:
+                raise Error("mojolearn: " + name + " given as text must hold integers, got " + text)
+            var x = 0
+            while k < n and Int(bytes[k]) >= 48 and Int(bytes[k]) <= 57:  # small-loop(the digits of one integer)
+                x = x * 10 + (Int(bytes[k]) - 48)
+                if x > 1000000000:
+                    raise Error("mojolearn: " + name + " holds an integer that is too large")
+                k += 1
+            values.append(-x if negative else x)
+        else:
+            raise Error("mojolearn: " + name + " given as text must hold integers, got " + text)
+
+
+def _constraint_feature(key: SchemaValue, what: String) raises -> Int:
+    """DOOR:295 `_constraint_feature` with no X (`resolve` False): a column name stands as column 0 (the fit refuses
+    it: `gbdt_names_hook`); an integer is the index."""
+    if key.kind == SCHEMA_VALUE_TEXT:
+        return 0
+    if key.kind != SCHEMA_VALUE_INT:
+        raise Error("TypeError: " + what + " takes column indices or column names, got " + _repr(key))
+    var index = Int(key.integer)
+    if index < 0:
+        raise Error("mojolearn: " + what + " column indices must be nonnegative, got " + _repr(key))
+    return index
+
+
+def _constraint_sign(value: SchemaValue) raises -> Int:
+    """DOOR:322."""
+    var x = _parsed_real(value)
+    if x == 1.0:
+        return 1
+    if x == -1.0:
+        return -1
+    if x == 0.0:
+        return 0
+    raise Error("mojolearn: monotone_constraints entries must be -1, 0 or 1, got " + _repr(value))
+
+
+def _constraint_request(mono: SchemaValue, inter: SchemaValue, reg_alpha: Float64, max_delta_step: Float64,
+                        monotone_penalty: Float64) raises -> SplitConstraintsRequest:
+    """DOOR:335 `gbdt_constraint_request` over the C value forms (module note), names standing as column 0."""
+    var r = SplitConstraintsRequest()
+    r.reg_alpha = reg_alpha
+    r.max_delta_step = max_delta_step
+    r.monotone_penalty = monotone_penalty
+    if not _is_none(mono):
+        if mono.kind == SCHEMA_VALUE_TEXT:
+            var signs = List[Int]()
+            var unused = List[Int]()
+            _scan_int_text(mono.text, "monotone_constraints", signs, unused)
+            r.monotone_length = len(signs)
+            for i in range(len(signs)):  # small-loop(the signs of the text form)
+                if signs[i] < -1 or signs[i] > 1:
+                    raise Error("mojolearn: monotone_constraints entries must be -1, 0 or 1, got " + String(signs[i]))
+                if signs[i] != 0:
+                    r.monotone_features.append(i)
+                    r.monotone_signs.append(signs[i])
+        elif mono.kind == SCHEMA_VALUE_DICT:
+            var keys = _items(mono)
+            var n = len(keys)
+            for i in range(n):  # small-loop(the constrained features of the dict form)
+                var at = i if len(mono.keys) > 0 else n + i
+                var sign = _constraint_sign(_whole_value(mono.numbers[at]))
+                var feature = _constraint_feature(keys[i], "monotone_constraints")
+                if sign != 0:
+                    r.monotone_features.append(feature)
+                    r.monotone_signs.append(sign)
+        else:
+            var listed = _items(mono)
+            r.monotone_length = len(listed)
+            for i in range(len(listed)):  # small-loop(the signs given by position)
+                var sign = _constraint_sign(listed[i])
+                if sign != 0:
+                    r.monotone_features.append(i)
+                    r.monotone_signs.append(sign)
+    if not _is_none(inter):
+        if inter.kind == SCHEMA_VALUE_TEXT:
+            var members = List[Int]()
+            var starts = List[Int]()
+            _scan_int_text(inter.text, "interaction_constraints", members, starts)
+            for g in range(len(starts)):  # small-loop(the groups of the text form)
+                var first = starts[g]
+                var last = starts[g + 1] if g + 1 < len(starts) else len(members)
+                if last == first:
+                    continue
+                if len(r.group_offsets) == 0:
+                    r.group_offsets.append(0)
+                for m in range(first, last):  # small-loop(one group's features)
+                    if members[m] < 0:
+                        raise Error("mojolearn: interaction_constraints column indices must be nonnegative")
+                    r.group_features.append(members[m])
+                r.group_offsets.append(len(r.group_features))
+        else:
+            var groups = _items(inter)
+            for g in range(len(groups)):  # small-loop(the interaction groups)
+                ref group = groups[g]
+                if group.kind == SCHEMA_VALUE_TEXT or group.kind == SCHEMA_VALUE_DICT:
+                    raise Error("TypeError: interaction_constraints takes a list of groups, each a list of "
+                        + "column indices or column names, got the group " + _repr(group))
+                var listed = _items(group)
+                if len(listed) == 0:
+                    continue
+                if len(r.group_offsets) == 0:
+                    r.group_offsets.append(0)
+                for m in range(len(listed)):  # small-loop(one group's features)
+                    r.group_features.append(_constraint_feature(listed[m], "interaction_constraints"))
+                r.group_offsets.append(len(r.group_features))
+    return r^
+
+
+def _constraint_scalar(v: SchemaValue, name: String) raises -> Float64:
+    """DOOR:416: None is 0, else a finite nonnegative real a float32 holds."""
+    if _is_none(v):
+        return 0.0
+    var x = _parsed_real(v)
+    if not isfinite(x) or not (x >= 0.0 and x <= GBDT_F32_MAX):
+        raise Error("mojolearn: " + name + " must be a finite nonnegative number or None, got " + _repr(v))
+    return x
+
+
+def _constraint_real(v: SchemaValue, name: String) raises -> Float64:
+    """DOOR:429: None is 0, else any finite real a float32 holds."""
+    if _is_none(v):
+        return 0.0
+    var x = _parsed_real(v)
+    if not isfinite(x) or not (x >= -GBDT_F32_MAX and x <= GBDT_F32_MAX):
+        raise Error("mojolearn: " + name + " must be a finite number or None, got " + _repr(v))
+    return x
+
+
+@always_inline
+def _step_limit(max_delta_step: Float64) -> Float64:
+    """DOOR:487: at or below 0 is no limit, sent as 0."""
+    if max_delta_step > 0.0:
+        return max_delta_step
+    return 0.0
+
+
+comptime _CONSTRAINT_NONE = 0
+comptime _CONSTRAINT_SHAPED = 1
+comptime _CONSTRAINT_MONOTONE = 2
+
+
+def _request_kind(r: SplitConstraintsRequest) -> Int:
+    if len(r.monotone_features) > 0:
+        return _CONSTRAINT_MONOTONE
+    if r.active():
+        return _CONSTRAINT_SHAPED
+    return _CONSTRAINT_NONE
+
+
+def _grow_resolved(grow: SchemaValue, kind: Int) -> SchemaValue:
+    """DOOR:513."""
+    if not _is_none(grow):
+        return grow.copy()
+    if kind != _CONSTRAINT_NONE:
+        return _text("Depthwise")
+    return _text("SymmetricTree")
+
+
+def _score_resolved(score: SchemaValue, loss: SchemaValue, grow: SchemaValue, kind: Int) -> SchemaValue:
+    """DOOR:523."""
+    if not _is_none(score):
+        return score.copy()
+    if kind == _CONSTRAINT_MONOTONE or _is(loss, "lambdarank") or _is(loss, "rank_xendcg") or _is(grow, "Lossguide"):
+        return _text("NewtonL2")
+    return _text("Cosine")
+
+
+def _search_facts(v: List[SchemaValue], grow: SchemaValue, score: SchemaValue) -> GbdtSearchFacts:
+    """DOOR:204 `_validate_search_options`' facts (the texts built only on a refusal, as the door does)."""
+    ref rs = v[_STRENGTH]
+    return GbdtSearchFacts(_truthy(v[_POINTWISE]), _is(grow, "SymmetricTree"), _repr(grow),
+        _is(score, "L2") or _is(score, "NewtonL2"), _repr(score), _is_none(rs), _parsed_real(rs),
+        schema_float_repr(_parsed_real(rs)), _CATBOOST_RANDOM_STRENGTH, _LEGACY_RANDOM_STRENGTH)
+
+
+def _ordered_facts(v: List[SchemaValue], grow: SchemaValue, score: SchemaValue, fraction: Float64) -> GbdtOrderedFacts:
+    ref loss = v[_LOSS]
+    return GbdtOrderedFacts(_is(grow, "SymmetricTree"), _in(loss, _multi_output_losses()),
+        _in(loss, _multi_regression_losses()), _in(loss, _querywise_losses()),
+        _is(score, "Cosine") or _is(score, "NewtonCosine"), _is(v[_METHOD], "Exact"), _truthy(v[_POINTWISE]),
+        fraction < 1.0, _str(loss), _repr(loss), _str(score))
+
+
+# ---------------------------------------------------------------- R1-R36: the constructor's refusals (DOOR:1839)
+
+
+def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsRequest, monotone: Bool,
+                            symmetric: Bool, score: SchemaValue) raises:
+    """R36, DOOR:1750 `_gbdt_check_constraints`, in its order and words."""
+    ref how = v[_MONO_METHOD]
+    if not _is_none(how) and not _is(how, "basic"):
+        if _is(how, "intermediate") or _is(how, "advanced"):
+            raise Error("NotImplementedError: mojolearn: monotone_constraints_method=" + _repr(how)
+                + " is not implemented; use 'basic' (each split's two sides are bounded by "
+                + "their mid-point, XGBoost's method and LightGBM's 'basic')")
+        raise Error("mojolearn: monotone_constraints_method must be 'basic', got " + _repr(how))
+    if constraints.monotone_penalty > 0.0 and not monotone:
+        raise Error("mojolearn: monotone_penalty is read only with monotone_constraints; without "
+            + "them it would be accepted and ignored")
+    ref pos_weight = v[_POS_WEIGHT]
+    if not _is_none(pos_weight):
+        var w = _parsed_real(pos_weight)
+        if not isfinite(w) or not (w > 0.0 and w <= GBDT_F32_MAX):
+            raise Error("mojolearn: scale_pos_weight must be a finite number above 0 or None, got " + _repr(pos_weight))
+        if not _is(v[_LOSS], "Logloss"):
+            raise Error("mojolearn: scale_pos_weight weights the positive class of a binary "
+                + "classification and requires loss='Logloss', got loss=" + _repr(v[_LOSS]))
+        if not _is_none(v[_CLASS_WEIGHTS]):
+            raise Error("mojolearn: scale_pos_weight and class_weights are two spellings of the class "
+                + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
+    if not constraints.active():
+        return
+    ref method = v[_METHOD]
+    if symmetric:
+        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
+            + "max_delta_step require grow_policy='Depthwise' or 'Lossguide' (the constrained "
+            + "learner chooses one split per leaf); got grow_policy='SymmetricTree'. Leave "
+            + "grow_policy unset (None resolves to 'Depthwise' with these parameters)")
+    if not _is_none(method) and not (_is(method, "Newton") or _is(method, "Gradient")):
+        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "
+            + "max_delta_step require leaf_estimation_method 'Newton' or 'Gradient' (None "
+            + "resolves to 'Newton'), got " + _repr(method))
+    if monotone:
+        if not (_is(score, "NewtonL2") or _is(score, "NewtonCosine")):
+            raise Error("mojolearn: monotone_constraints requires score_function 'NewtonL2' or "
+                + "'NewtonCosine' (the value bounds are Newton steps), got " + _repr(score)
+                + "; leave score_function unset (it resolves to 'NewtonL2') or pass one of the two")
+        if not _is_none(method) and not _is(method, "Newton"):
+            raise Error("mojolearn: monotone_constraints requires leaf_estimation_method 'Newton' "
+                + "(None resolves to it), got " + _repr(method))
+    if constraints.reg_alpha > 0.0:
+        ref iters = v[_ITERS]
+        if not _is_none(iters) and _py_int(iters) != 1:
+            raise Error("mojolearn: reg_alpha requires leaf_estimation_iterations=1 (the one-step soft "
+                + "threshold; None resolves to 1), got " + _repr(iters))
+
+
+def gbdt_store(v: List[SchemaValue]) raises:
+    """The constructor's refusals R1-R36 over the learner's values, in DOOR:1839 `_gbdt_store`'s order and words
+    (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own."""
+    ref loss = v[_LOSS]
+    if not _in(loss, _losses()):
+        raise Error("mojolearn: loss must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1 :1855
+    var catboost = String("")
+    var ours = -1
+    if _required_param(loss, catboost, ours) and _is_none(v[ours]):  # R2 :1858
+        raise Error("mojolearn: " + _str(loss) + " requires " + _learner_names()[ours] + "= (CatBoost's '" + catboost
+            + "', which it makes mandatory)")
+    var reg_alpha = _constraint_scalar(v[_REG_ALPHA], "reg_alpha")  # R3 :1866
+    var max_delta_step = _step_limit(_constraint_real(v[_MAX_DELTA], "max_delta_step"))  # R4 :1867
+    var monotone_penalty = _constraint_scalar(v[_MONO_PENALTY], "monotone_penalty")  # R5 :1868
+    var constraints = _constraint_request(v[_MONO], v[_INTER], reg_alpha, max_delta_step, monotone_penalty)  # R6
+    var monotone = len(constraints.monotone_features) > 0
+    var kind = _request_kind(constraints)
+    if kind != _CONSTRAINT_NONE and not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
+        raise Error("mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "  # R7 :1874
+            + "max_delta_step support loss 'RMSE', 'Logloss' and 'CrossEntropy', got loss=" + _repr(loss))
+    var grow = _grow_resolved(v[_GROW], kind)
+    var symmetric = _is(grow, "SymmetricTree")
+    var lightgbm_rank = _is(loss, "lambdarank") or _is(loss, "rank_xendcg")
+    var bootstrap = v[_BOOTSTRAP].copy()
+    var bootstrap_defaulted = _is_none(bootstrap) and symmetric
+    if _is_none(bootstrap) and symmetric:
+        bootstrap = _text("No") if lightgbm_rank else _text("Bayesian")
+    if not _is_none(bootstrap) and not _in(bootstrap, _bootstrap_types()):  # R8 :1893
+        raise Error("mojolearn: bootstrap_type must be one of " + _BOOTSTRAP_REPR + ", got " + _repr(bootstrap))
+    ref subsample = v[_SUBSAMPLE]
+    if _is(bootstrap, "Bayesian") and not _is_none(subsample):  # R9 :1896
+        if bootstrap_defaulted:
+            raise Error("mojolearn: the default bootstrap_type='Bayesian' "
+                + "(CatBoost's GPU default, bootstrap_options.h:18) does "
+                + "not support subsample; pass bootstrap_type='Bernoulli' "
+                + "or 'Poisson' with it")
+        raise Error("mojolearn: bootstrap_type='Bayesian' does not support "
+            + "subsample; it takes bagging_temperature")
+    if not _equals_number(v[_BAGGING], 1.0) and not _is(bootstrap, "Bayesian"):  # R10 :1904
+        raise Error("mojolearn: bagging_temperature is read only by "
+            + "bootstrap_type='Bayesian'; with bootstrap_type="
+            + _repr(bootstrap) + " it would be ignored, so it is refused")
+    if not _is_none(subsample) and not (_is(bootstrap, "Bernoulli") or _is(bootstrap, "Poisson")):  # R11 :1908
+        raise Error("mojolearn: subsample is read only by bootstrap_type="
+            + "'Bernoulli' or 'Poisson'; with bootstrap_type="
+            + _repr(bootstrap) + " it would be ignored, so it is refused")
+    ref method = v[_METHOD]
+    if not _is_none(method) and _leaf_code(method) < 0:  # R12 :1913
+        raise Error("mojolearn: leaf_estimation_method must be one of " + _LEAF_REPR + ", got " + _repr(method))
+    if _is(grow, "Region"):  # R13 :1916
+        raise Error("NotImplementedError: mojolearn: grow_policy='Region' is EGrowPolicy::Region, "
+            + "which no lane implements (greedy_search_helper.cpp:325-350); "
+            + "reachable values are " + _GROW_REPR)
+    if _grow_code(grow) < 0:  # R14 :1920
+        raise Error("mojolearn: grow_policy must be one of " + _GROW_REPR + ", got " + _repr(grow))
+    var fraction = _parsed_real(v[_FRACTION])
+    if not isfinite(fraction) or not (fraction > 0.0 and fraction <= 1.0):  # R15 :1924
+        raise Error("mojolearn: feature_fraction must be finite and in (0, 1]")
+    ref cat = v[_CAT]
+    ref hot = v[_HOT]
+    if fraction < 1.0 and ((not _is_none(cat) and _py_len(cat) > 0) or (not _is_none(hot) and _py_len(hot) > 0)):
+        raise Error("NotImplementedError: mojolearn: feature_fraction < 1 requires numeric features; "  # R16 :1928
+            + "categorical, one-hot and CTR features are unsupported")
+    ref gain = v[_GAIN]
+    if not _is_none(gain):  # R17 :1934
+        var parsed = _parsed_real(gain)
+        if not isfinite(parsed) or parsed < 0:
+            raise Error("mojolearn: min_split_gain must be finite and nonnegative or None")
+        if symmetric:
+            raise Error("mojolearn: min_split_gain is only supported for Depthwise and Lossguide")
+    if not symmetric and not _in(loss, _non_symmetric_losses()):  # R18 :1941
+        if _is(loss, "QuerySoftMax"):
+            raise Error("QuerySoftMax requires grow_policy='SymmetricTree'")
+        raise Error("NotImplementedError: mojolearn: Error: optimization scheme is not supported for "
+            + "GPU learning Loss=" + _str(loss) + ";OptimizationScheme=" + _str(grow) + " "
+            + "supported non-symmetric objectives: " + _NON_SYMMETRIC_SORTED_REPR)
+    ref max_leaves = v[_MAX_LEAVES]
+    ref depth = v[_DEPTH]
+    if not _is_none(depth):  # R19 :1956
+        var depth_int = _py_int(depth)
+        if depth_int < 0 or depth_int > 16:
+            raise Error("mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got " + _str(depth))
+    if not _is_none(max_leaves):  # R20 :1961
+        var leaves = _py_int(max_leaves)
+        if leaves < 2:
+            raise Error("mojolearn: max_leaves must be at least 2, got " + _str(max_leaves))
+        var shift = _py_int(depth)
+        var pinned = 1 << shift if shift >= 0 and shift < 63 else 0
+        if not _is(grow, "Lossguide") and leaves != pinned:
+            raise Error("mojolearn: max_leaves option works only with lossguide "
+                + "tree growing (catboost_options.cpp:998); under "
+                + "grow_policy=" + _repr(grow) + " CatBoost pins it to "
+                + "2 ** max_depth == " + String(pinned) + ", got " + _str(max_leaves))
+        if _is(grow, "Lossguide") and leaves > 65536:
+            raise Error("mojolearn: Maximum leaves count for Lossguide grow "
+                + "policy is 65536, got " + _str(max_leaves))
+    ref min_data = v[_MIN_DATA]
+    var min_data_int = _py_int(min_data)  # R21 :1971
+    if min_data_int < 0:
+        raise Error("mojolearn: min_data_in_leaf must be >= 0, got " + _str(min_data))
+    if symmetric and min_data_int != 1:
+        raise Error("mojolearn: min_data_in_leaf=" + _str(min_data) + " does "
+            + "nothing under grow_policy='SymmetricTree' -- CatBoost's "
+            + "IsTerminalLeaf tests the leaf size only for Depthwise and "
+            + "Lossguide (greedy_search_helper.cpp:685) and discards the "
+            + "value on oblivious trees. Use a non-symmetric grow_policy "
+            + "or leave it at 1.")
+    var score = _score_resolved(v[_SCORE], loss, grow, kind)
+    var unsupported = _unsupported_score(score)
+    if unsupported.byte_length() > 0:  # R22 :1989
+        raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not "
+            + "honored here -- " + unsupported + ". Reachable values are " + _SCORE_REPR + ".")
+    if _score_code(score) < 0:
+        raise Error("mojolearn: score_function must be one of " + _SCORE_REPR + ", got " + _repr(score))
+    ref hessian = v[_HESSIAN]
+    if not _is_none(hessian):  # R23 :1998
+        var parsed = _parsed_real(hessian)
+        if not isfinite(parsed) or not (parsed >= 0 and parsed <= GBDT_F32_MAX):
+            raise Error("mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None")
+        if symmetric:
+            raise Error("mojolearn: min_child_hessian requires Depthwise or Lossguide")
+        if not (_is(score, "NewtonL2") or _is(score, "NewtonCosine")):
+            raise Error("mojolearn: min_child_hessian requires NewtonL2 or NewtonCosine")
+        if not (_is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy") or lightgbm_rank):
+            raise Error("mojolearn: min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
+    if not _in(v[_NAN_MODE], _nan_modes()):  # R24 :2008
+        raise Error("mojolearn: nan_mode must be one of " + _NAN_REPR + ", got " + _repr(v[_NAN_MODE]))
+    if not _in(v[_BORDER_TYPE], _border_types()):  # R25 :2011
+        raise Error("mojolearn: feature_border_type must be one of " + _BORDER_REPR + ", got "
+            + _repr(v[_BORDER_TYPE]))
+    var facts = _search_facts(v, grow, score)  # R26 :2016 (RUN:123)
+    _ = gbdt_validate_search_options(facts)
+    ref border_rows = v[_BORDER_ROWS]  # R27 :2022
+    if not _real(border_rows) and border_rows.kind != SCHEMA_VALUE_BOOL:
+        raise Error("TypeError: '<' not supported between instances of '" + schema_text_type(border_rows)
+            + "' and 'int'")
+    if border_rows.number < 0.0:
+        raise Error("mojolearn: border_build_max_samples must be >= 0 (0 means "
+            + "every row), got " + _str(border_rows))
+    ref class_weights = v[_CLASS_WEIGHTS]
+    if not _is_none(class_weights):  # R28 :2028
+        if _py_len(class_weights) == 0:
+            raise Error("mojolearn: class_weights is empty; pass None for none")
+        var listed = _items(class_weights)
+        for i in range(len(listed)):  # small-loop(the class_weights argument)
+            var w = _py_float(listed[i])
+            if not isfinite(w) or w < 0:
+                raise Error("mojolearn: class_weights must have finite nonnegative entries")
+        if _is(loss, "RMSE"):
+            raise Error("mojolearn: class_weights is not accepted with "
+                + "loss='RMSE', which has no class structure to weight")
+    ref boosting = v[_BOOSTING]
+    if not _is_none(boosting) and not _in(boosting, _boosting_types()):  # R29 :2043
+        raise Error("mojolearn: boosting_type must be one of " + _BOOSTING_REPR + " or None, got " + _repr(boosting))
+    gbdt_check_ordered_options(  # R30 :2053 (RUN:73)
+        boosting.text.copy() if boosting.kind == SCHEMA_VALUE_TEXT else String(""),
+        _ordered_facts(v, grow, score, fraction))
+    ref fold_len = v[_FOLD_LEN]
+    var fold_ok = _real(fold_len) and isfinite(fold_len.number) and fold_len.number > 1.0
+    if not fold_ok:  # R31 :2061
+        raise Error("mojolearn: fold len multiplier should be greater than 1, got " + _repr(fold_len))
+    ref block = v[_FOLD_BLOCK]
+    if not _is_none(block):  # R32 :2064
+        var ok = block.kind == SCHEMA_VALUE_INT and block.integer >= 0 and block.integer <= 256
+        if not ok:
+            raise Error("mojolearn: fold_permutation_block must be an integer in "
+                + "0..256 or None, got " + _repr(block))
+    if _is(boosting, "Plain") and (fold_len.number != 2.0 or not _is_none(block)):  # R33 :2070
+        raise Error("mojolearn: fold_len_multiplier and fold_permutation_block are "
+            + "read only by Ordered boosting (dynamic_boosting.h:115-223); "
+            + "with boosting_type='Plain' they would be accepted and ignored")
+    for i in range(2):  # small-loop(the two permutation arguments) R34 :2075
+        var name = String("permutation_count") if i == 0 else String("ctr_estimation_permutation_id")
+        var which = _PERM_COUNT if i == 0 else _CTR_PERM
+        ref value = v[which]
+        if _is_none(value):
+            continue
+        if _py_int(value) < 0:
+            raise Error("mojolearn: " + name + " must be >= 0 when given, got " + _str(value))
+        var may_be_ordered = i == 0 and not _is(boosting, "Plain") and symmetric
+        if not _truthy(cat) and not may_be_ordered:
+            raise Error("mojolearn: " + name + " is read only by the categorical "
+                + "path (doc_parallel_dataset_builder.cpp:190-262)"
+                + (" and by Ordered boosting" if i == 0 else "")
+                + "; with no cat_features it would be accepted and "
+                + "ignored. Pass cat_features= or leave it unset.")
+    ref complexity = v[_COMPLEXITY]
+    var complexity_int = 0
+    if not _is_none(complexity):  # R35 :2091
+        complexity_int = _py_int(complexity)
+        if complexity_int < 1:
+            raise Error("mojolearn: max_ctr_complexity must be >= 1 or None, got " + _str(complexity))
+    if complexity_int > 1:
+        if not _truthy(cat):
+            raise Error("mojolearn: max_ctr_complexity is read only by the categorical "
+                + "path (it combines categorical features); with no cat_features "
+                + "it would be accepted and ignored. Pass cat_features= or leave it unset.")
+        if not symmetric:
+            raise Error("mojolearn: max_ctr_complexity above 1 requires "
+                + "grow_policy='SymmetricTree', got " + _repr(grow))
+        if _truthy(v[_POINTWISE]):
+            raise Error("mojolearn: max_ctr_complexity above 1 is not available with "
+                + "use_pointwise_searcher=True")
+        if fraction < 1.0:
+            raise Error("mojolearn: max_ctr_complexity above 1 is not available with "
+                + "feature_fraction below 1")
+    _gbdt_check_constraints(v, constraints, monotone, symmetric, score)  # R36 :2111
+
+
+# ---------------------------------------------------------------- the packer (DOOR:536 `gbdt_config`)
+
+
+def _unset_or(v: SchemaValue) -> Float64:
+    if _is_none(v):
+        return GBDT_UNSET
+    return _float_or(v, GBDT_UNSET)
+
+
+def _int_unset(v: SchemaValue) -> Int:
+    if _is_none(v):
+        return -1
+    return _int_or(v, -1)
+
+
+def _tri_word(v: SchemaValue) -> Int:
+    if _is_none(v):
+        return -1
+    return 1 if _truthy(v) else 0
+
+
+def gbdt_learner_config(v: List[SchemaValue]) -> GbdtConfig:
+    """DOOR:536 `gbdt_config(fields, model, texts=True)` over the learner's values: the member's config, in the
+    door's order. Total: a value its stage refuses packs a value the member accepts (the refusal comes at that
+    stage); a constraint's column name stands as column 0 (refused at the fit: `gbdt_names_hook`)."""
+    var c = GbdtConfig()
+    ref loss = v[_LOSS]
+    var reg_alpha = 0.0 if _is_none(v[_REG_ALPHA]) else _float_or(v[_REG_ALPHA], 0.0)
+    var max_delta_step = _step_limit(0.0 if _is_none(v[_MAX_DELTA]) else _float_or(v[_MAX_DELTA], 0.0))
+    var constrained = (not _is_none(v[_MONO]) or not _is_none(v[_INTER]) or reg_alpha > 0.0
+                       or max_delta_step > 0.0)
+    var request = SplitConstraintsRequest()
+    if constrained:
+        try:
+            request = _constraint_request(v[_MONO], v[_INTER], reg_alpha, max_delta_step,
+                0.0 if _is_none(v[_MONO_PENALTY]) else _float_or(v[_MONO_PENALTY], 0.0))
+        except:
+            request = SplitConstraintsRequest()
+    var kind = _request_kind(request)
+    c.loss = loss.text.copy() if loss.kind == SCHEMA_VALUE_TEXT else String("RMSE")
+    var grow = _grow_resolved(v[_GROW], kind)
+    var score = _score_resolved(v[_SCORE], loss, grow, kind)
+    try:
+        c.strength = gbdt_validate_search_options(_search_facts(v, grow, score))
+    except:
+        c.strength = _LEGACY_RANDOM_STRENGTH
+    c.grow_symmetric = _is(grow, "SymmetricTree")
+    ref cw = v[_CLASS_WEIGHTS]
+    if not _is_none(cw) and _truthy(cw):
+        try:
+            var listed = _items(cw)
+            for k in range(len(listed)):  # small-loop(class weights): one per class, once per pack
+                c.class_weights.append(_float_or(listed[k], 0.0))
+        except:
+            c.class_weights = List[Float64]()
+    ref method = v[_METHOD]
+    c.method_code = -1 if _is_none(method) else _leaf_code(method)
+    c.leaf_iters = _int_unset(v[_ITERS])
+    var n_est = v[_N_EST].copy()
+    if _is_none(n_est):
+        n_est = _int_value(_CATBOOST_ITERATIONS if c.grow_symmetric else _LEGACY_ITERATIONS)
+    c.n_estimators = _int_or(n_est, _CATBOOST_ITERATIONS if c.grow_symmetric else _LEGACY_ITERATIONS)
+    ref l2 = v[_L2]
+    ref lr = v[_LR]
+    if not _is_none(lr):
+        c.rate = _float_or(lr, _CATBOOST_LEARNING_RATE)
+    elif not c.grow_symmetric:
+        c.rate = _LEGACY_LEARNING_RATE
+    elif not _is_none(l2) or not _is_none(method) or not _is_none(v[_ITERS]):
+        c.rate = _CATBOOST_LEARNING_RATE
+    else:
+        c.rate_form = GBDT_RATE_AUTO
+        c.catboost_rate = _CATBOOST_LEARNING_RATE
+        if _is(loss, "Logloss") or _is(loss, "MultiClass") or _is(loss, "RMSE"):
+            var bfa = _in(loss, _boost_from_average_losses()) if _is_none(v[_BFA]) else _truthy(v[_BFA])
+            var cpu_rows = _sabotaged()
+            for u in range(2):  # small-loop(use_best_model): the two table rows
+                var row = gbdt_auto_rate_row(cpu_rows, loss.text, u == 1, bfa)
+                if row.found:
+                    c.auto_have[u] = True
+                    c.auto_coef[4 * u] = row.a
+                    c.auto_coef[4 * u + 1] = row.b
+                    c.auto_coef[4 * u + 2] = row.c
+                    c.auto_coef[4 * u + 3] = row.d
+    ref fraction_value = v[_FRACTION]
+    ref gain = v[_GAIN]
+    ref hessian = v[_HESSIAN]
+    if not _equals_number(fraction_value, 1.0):
+        c.tail.append(GBDT_UNSET if _is_none(gain) else _float_or(gain, GBDT_UNSET))
+        c.tail.append(GBDT_UNSET if _is_none(hessian) else _float_or(hessian, GBDT_UNSET))
+        c.tail.append(_float_or(fraction_value, 1.0))
+    elif not _is_none(hessian):
+        c.tail.append(GBDT_UNSET if _is_none(gain) else _float_or(gain, GBDT_UNSET))
+        c.tail.append(_float_or(hessian, GBDT_UNSET))
+    elif not _is_none(gain):
+        c.tail.append(_float_or(gain, GBDT_UNSET))
+    c.l2 = (0.0 if _is(loss, "YetiRank") else 3.0) if _is_none(l2) else _float_or(l2, 3.0)
+    c.border_count = _int_or(v[_BORDER_COUNT], 128)
+    c.max_depth = _int_or(v[_DEPTH], 6)
+    c.random_state = _int_or(v[_SEED], 0)
+    var score_code = _score_code(score)
+    c.score_code = score_code if score_code >= 0 else 1
+    c.loss_alpha = _unset_or(v[_LOSS_ALPHA])
+    c.loss_q = _unset_or(v[_LOSS_Q])
+    c.loss_delta = _unset_or(v[_LOSS_DELTA])
+    c.loss_variance_power = _unset_or(v[_LOSS_POWER])
+    c.loss_border = _unset_or(v[_LOSS_BORDER])
+    c.bagging_temperature = _float_or(v[_BAGGING], 1.0)
+    c.subsample = _unset_or(v[_SUBSAMPLE])
+    c.od_pvalue = _unset_or(v[_OD_PVALUE])
+    c.od_wait = _int_unset(v[_OD_WAIT])
+    c.use_best = _tri_word(v[_USE_BEST])
+    c.best_model_min_trees = _int_or(v[_BEST_MIN], 1)
+    c.pointwise = _truthy(v[_POINTWISE])
+    c.border_build_max_samples = _int_or(v[_BORDER_ROWS], 200000)
+    c.permutation_set = not _is_none(v[_PERM_COUNT])
+    c.permutation_count = _int_unset(v[_PERM_COUNT])
+    c.ctr_permutation_id = _int_unset(v[_CTR_PERM])
+    c.boost_from_average = _tri_word(v[_BFA])
+    var grow_code = _grow_code(grow)
+    c.grow_code = grow_code if grow_code >= 0 else 0
+    c.max_leaves = _int_unset(v[_MAX_LEAVES])
+    c.min_data_in_leaf = _int_or(v[_MIN_DATA], 1)
+    var multi_output = _in(loss, _multi_output_losses())
+    var multi_regression = _in(loss, _multi_regression_losses())
+    var cosine = _is(score, "Cosine") or _is(score, "NewtonCosine")
+    var below_one = _real(fraction_value) and fraction_value.number < 1.0
+    ref explicit = v[_BOOSTING]
+    if not _is_none(explicit):
+        c.explicit = _str(explicit)
+    c.plain_forced = (not c.grow_symmetric or multi_output or multi_regression or not cosine or c.pointwise
+                      or below_one or _is(loss, "QuerySoftMax") or _is(loss, "lambdarank") or _is(loss, "rank_xendcg"))
+    c.ordered_max_rows = _ORDERED_MAX_ROWS
+    c.ordered_min_iterations = _ORDERED_MIN_ITERATIONS
+    c.fold_len = _float_or(v[_FOLD_LEN], 2.0)
+    c.fold_block_set = not _is_none(v[_FOLD_BLOCK])
+    if c.fold_block_set:
+        c.fold_block = _int_or(v[_FOLD_BLOCK], 0)
+    c.has_cat = _truthy(v[_CAT])
+    ref complexity = v[_COMPLEXITY]
+    if not _is_none(complexity):
+        c.max_ctr_complexity = _int_or(complexity, 1)
+    elif (c.has_cat and c.grow_symmetric and not c.pointwise and not below_one
+          and not _in(loss, _querywise_losses())):
+        c.max_ctr_complexity = 4
+    else:
+        c.max_ctr_complexity = 1
+    var bootstrap = v[_BOOTSTRAP].copy()
+    if _is_none(bootstrap) and c.grow_symmetric:
+        bootstrap = _text("No") if _is(loss, "lambdarank") or _is(loss, "rank_xendcg") else _text("Bayesian")
+    c.bootstrap = String("") if not _truthy(bootstrap) else _str(bootstrap)
+    ref od = v[_OD_TYPE]
+    c.od = String("") if not _truthy(od) else _str(od)
+    c.nan_mode = _str(v[_NAN_MODE])
+    c.border = _str(v[_BORDER_TYPE])
+    c.ordered_texts = True
+    c.ordered = _ordered_facts(v, grow, score, _parsed_real(fraction_value))
+    if constrained:
+        gbdt_apply_constraints(c, request, _NEWTON_CODE)
+    ref pos_weight = v[_POS_WEIGHT]
+    if not _is_none(pos_weight):
+        try:
+            gbdt_apply_scale_pos_weight(c, _float_or(pos_weight, 1.0))
+        except:
+            pass  # both spellings given: R36 refuses it at its stage; the class weights stay as given
+    return c^
+
+
+def _feature_lists(v: List[SchemaValue], mut words: List[Float64]):
+    """NEW's feature-list tail (gbdt/gbdt_member.mojo `_feature_tail`; bindings/member_gbdt_boundary_door.mojo
+    `_learner_admit`): int() of each cat_features, then each one_hot_features index, then their two counts."""
+    var counts = List[Int](length=2, fill=0)
+    for which in range(2):  # small-loop(the two feature-list arguments)
+        var index = _CAT if which == 0 else _HOT
+        ref values = v[index]
+        if not _truthy(values):
+            continue
+        try:
+            var listed = _items(values)
+            for k in range(len(listed)):  # small-loop(the feature-list argument indices)
+                words.append(Float64(_int_or(listed[k], 0)))
+            counts[which] = len(listed)
+        except:
+            counts[which] = 0
+    words.append(Float64(counts[0]))
+    words.append(Float64(counts[1]))
+
+
+def _put_words(mut words: List[Float64], kind: Int, config: GbdtConfig):
+    """words = [kind, the config words]; the caller appends the kind's settings and the feature-list tail."""
+    words.resize(1, 0.0)
+    words[0] = Float64(kind)
+    words.extend(gbdt_config_words(config))
+
+
+# ---------------------------------------------------------------- the hooks
+
+
+def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                      validate: Bool) raises:
+    """GradientBoosting / GradientBoostingClassifier / GradientBoostingRegressor `reg_alpha` (module note): R2-R36,
+    then the NEW words [kind, config, cat, hot, C, H]."""
+    var v = _learner(e, finals)
+    if validate:
+        gbdt_store(v)
+    var config = gbdt_learner_config(v)
+    _put_words(words, e.kind, config)
+    _feature_lists(v, words)
+    _ = at
+
+
+def _multi_target_refusals(v: List[SchemaValue]) raises:
+    """bindings/member_gbdt_boundary_door.mojo `_learner_admit` (:262-280): a multi-target loss's refusals that read
+    no rows."""
+    ref loss = v[_LOSS]
+    if not _in(loss, _multi_regression_losses()):
+        return
+    if not _is_none(v[_CLASS_WEIGHTS]):
+        raise Error("mojolearn: class_weights do not apply to loss=" + _repr(loss))
+    if _truthy(v[_CAT]) or _truthy(v[_HOT]):
+        raise Error("NotImplementedError: mojolearn: loss=" + _repr(loss) + " with cat_features or "
+            + "one_hot_features is not carried: the CTR target "
+            + "binarization reads one target per row")
+    if _truthy(v[_BFA]):
+        raise Error("NotImplementedError: mojolearn: boost_from_average=True with loss="
+            + _repr(loss) + " is not carried: its StartingPoint is "
+            + "per-dimension (optimal_const_for_loss.h:230-239) and "
+            + "this model's bias is one value (DEVIATION 5951)")
+
+
+def gbdt_fit_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                  validate: Bool) raises:
+    """The three learners' `od_type` (stage fit): the fit's refusals before its readings, in `_learner_admit`'s
+    order: the multi-target ones, then `gbdt_check_option_tables` (DOOR:738: od_type; feature_border_type, which
+    the constructor checked, never refuses here). Packs nothing."""
+    if not validate:
+        return
+    var v = _learner(e, finals)
+    _multi_target_refusals(v)
+    ref od = v[_OD_TYPE]
+    if not _is_none(od) and not _in(od, _od_types()):
+        raise Error("mojolearn: od_type must be one of " + _OD_REPR + ", got " + _repr(od))
+    if not _in(v[_BORDER_TYPE], _border_types()):
+        raise Error("mojolearn: feature_border_type must be one of " + _BORDER_REPR + ", got "
+            + _repr(v[_BORDER_TYPE]))
+    # the feature-list tail's int() of each cat_features / one_hot_features element (`_learner_admit` :309-318,
+    # Python's int() words: NaN, an infinity or a text that is no integer); the packer reads them as int() too, and
+    # packed 0 for a refused one, so without this a NaN index was read as column 0 (audit lane AUDIT-P3-M-GBDT)
+    for which in range(2):  # small-loop(the two feature-list arguments)
+        ref values = v[_CAT if which == 0 else _HOT]
+        if not _truthy(values):
+            continue
+        var listed = _items(values)
+        for k in range(len(listed)):  # small-loop(one feature-list argument's indices, once per fit)
+            _ = _py_int(listed[k])
+    _ = at
+    _ = len(words)
+
+
+def gbdt_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                    validate: Bool) raises:
+    """`monotone_constraints` (stage fit_x): a feature named by column name is refused as Python's fit refuses it
+    for an X without column names (DOOR:308); the C path's X has none. Packs nothing."""
+    if not validate or at < 0 or at >= len(finals):
+        return
+    ref mono = finals[at]
+    if mono.kind == SCHEMA_VALUE_DICT and len(mono.keys) > 0:
+        raise Error("mojolearn: monotone_constraints names feature " + _repr(_text(mono.keys[0]))
+            + ", but X has no column names; fit a pandas DataFrame with string column names or give column indices")
+    _ = e.kind
+    _ = len(words)
+
+
+def gbdt_ordered_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                      validate: Bool) raises:
+    """OrderedRMSE `learning_rate` (stage construct): S1's last rule the param's own range does not hold (the float32
+    cast of a tiny rate is 0: refused as non-positive, bindings/trees_public_gbdt_door.mojo:438), then the kind-4
+    words. The five settings' other checks are the schema's (core/schema/gbdt.json), in `ordered_option_values`'
+    order."""
+    var v = _learner(e, finals)
+    if validate and at >= 0 and at < len(finals):
+        var rate = _parsed_real(finals[at])
+        if _real(finals[at]) and (not isfinite(rate) or Float32(rate) <= 0):
+            raise Error("mojolearn: learning_rate must be finite float32 and positive")
+    var config = gbdt_learner_config(v)
+    _put_words(words, GBDT_KIND_ORDERED, config)
+    words.append(Float64(_int_or(v[_N_EST], 100)))
+    words.append(Float64(_int_or(v[_DEPTH], 6)))
+    words.append(Float64(_int_or(v[_BORDER_COUNT], 128)))
+    words.append(_float_or(v[_LR], 0.03))
+    words.append(_float_or(v[_L2], 3.0))
+    words.append(0.0)  # the feature-list tail: no cat_features, no one_hot_features
+    words.append(0.0)
+
+
+def _source_columns(value: SchemaValue) raises -> List[Int]:
+    """S2 (DOOR:2280-2291): int() of each element of tuple(sources); a TypeError or ValueError is the door's own
+    words; fewer than two, or a repeated index, refused."""
+    var parsed = List[Int]()
+    try:
+        var items = _items(value)
+        for i in range(len(items)):  # small-loop(the sources argument's column indices)
+            parsed.append(_py_int(items[i]))
+    except error:
+        var message = String(error)
+        if message.startswith("TypeError:") or message.startswith("ValueError:"):
+            raise Error("mojolearn: sources must be integer indices")
+        raise error^
+    var unique = True
+    for i in range(len(parsed)):  # small-loop(the source columns)
+        for k in range(i):  # small-loop(the source columns before i)
+            if parsed[k] == parsed[i]:
+                unique = False
+    if len(parsed) < 2 or not unique:
+        raise Error("mojolearn: sources need at least two unique indices")
+    return parsed^
+
+
+def gbdt_feature_freq_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                           validate: Bool) raises:
+    """ExperimentalTwoLevelFeatureFreq `sources` (stage construct): S2, then the kind-3 words (the FeatureFreq fit's
+    settings as `feature_freq_unpack` reads them: float(learning_rate), float(l2_leaf_reg), int(random_state), the
+    source columns and their count)."""
+    var v = _learner(e, finals)
+    var sources = List[Int]()
+    if at >= 0 and at < len(finals):
+        if validate:
+            sources = _source_columns(finals[at])
+        else:
+            try:
+                sources = _source_columns(finals[at])
+            except:
+                sources = List[Int]()
+    if len(sources) < 2:
+        sources = [0, 1]  # a refused value packs words the member's NEW accepts (its refusal is the stage's)
+    var config = gbdt_learner_config(v)
+    _put_words(words, GBDT_KIND_FEATURE_FREQ, config)
+    words.append(_float_or(v[_LR], 0.03))
+    words.append(_float_or(v[_L2], 3.0))
+    words.append(Float64(_int_or(v[_SEED], 0)))
+    for i in range(len(sources)):  # small-loop(the source columns)
+        words.append(Float64(sources[i]))
+    words.append(Float64(len(sources)))
+    words.append(0.0)  # the feature-list tail
+    words.append(0.0)
+
+
+# ---------------------------------------------------------------- HostGBDT (bindings/host_tree_native_door.mojo:287)
+
+
+def _host_value(e: SchemaEstimator, finals: List[SchemaValue], name: String) -> SchemaValue:
+    var j = schema_param_index(e, name)
+    if j >= 0 and j < len(finals):
+        return finals[j].copy()
+    return _none()
+
+
+def _host_loss_allowed(estimator: String, loss: String) -> Bool:
+    """`GBDT_ESTIMATORS[estimator]` (bindings/mojolearn/_gbdt_host.py:37): None (any loss) for GradientBoosting,
+    ('RMSE',) for its two subclasses."""
+    if estimator == "GradientBoosting":
+        return True
+    return loss == "RMSE"
+
+
+comptime _MAP_TEXT_HINT = "; give category_map as text: its int64 (or uint64) words in decimal, separated by spaces or commas"
+
+
+def _category_map_text(text: String) raises -> List[UInt64]:
+    """The category map given as TEXT: its 64-bit words in decimal (a signed int64, as the saved `<i8` member holds
+    them, or the same word unsigned), separated by spaces, commas, brackets or parentheses. Exact for every word.
+    One pass over the text, once per construction."""
+    var out = List[UInt64]()
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var k = 0
+    while k < n:  # small-loop(the characters of the map's text, once per construction)
+        var ch = Int(bytes[k])
+        if ch == 32 or ch == 9 or ch == 10 or ch == 13 or ch == 44 or ch == 91 or ch == 93 or ch == 40 or ch == 41:
+            k += 1
+            continue
+        var negative = ch == 45
+        if ch == 45 or ch == 43:
+            k += 1
+        if k >= n or Int(bytes[k]) < 48 or Int(bytes[k]) > 57:
+            raise Error("ValueError: mojolearn core C API: category_map given as text holds no integer at byte "
+                + String(k) + _MAP_TEXT_HINT)
+        var magnitude = UInt64(0)
+        var limit = (UInt64(1) << 63) if negative else ~UInt64(0)  # 2**63 for a negative int64, else 2**64 - 1
+        while k < n and Int(bytes[k]) >= 48 and Int(bytes[k]) <= 57:  # small-loop(the digits of one word)
+            var digit = UInt64(Int(bytes[k]) - 48)
+            if magnitude > (limit - digit) // 10:
+                raise Error("ValueError: mojolearn core C API: category_map given as text holds a word outside 64 bits"
+                    + _MAP_TEXT_HINT)
+            magnitude = magnitude * 10 + digit
+            k += 1
+        out.append(UInt64(0) - magnitude if negative else magnitude)
+    return out^
+
+
+def _category_map_words(v: SchemaValue) raises -> List[UInt64]:
+    """HostGBDT's `category_map` as the map's exact 64-bit words (bindings/host_archive_helpers_door.mojo:115: the
+    saved `<i8` words, never cast): None no map; TEXT the words in decimal (`_category_map_text`); an ARRAY / NUMBERS
+    only when every element is a whole number a float64 holds exactly (|x| <= 2**53), else refused in words naming
+    the text form: a map's keys are 64-bit words above 2**53 (gbdt/data/category_map.mojo THE KEY), which a float64
+    rounds, and a rounded key codes a category as another (audit lane AUDIT-P3-M-GBDT). Once per construction."""
+    if _is_none(v):
+        return List[UInt64]()
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return _category_map_text(v.text)
+    if v.kind != SCHEMA_VALUE_ARRAY and v.kind != SCHEMA_VALUE_NUMBERS:
+        raise Error("TypeError: mojolearn core C API: category_map is the model's int64 words (an array, or their "
+            + "text in decimal), got " + schema_text_type(v))
+    var out = List[UInt64](capacity=len(v.numbers))
+    for i in range(len(v.numbers)):  # small-loop(the category map's words, once per construction)
+        var x = v.numbers[i]
+        if not isfinite(x) or x > 9007199254740992.0 or x < -9007199254740992.0 or x != Float64(Int(x)):
+            raise Error("ValueError: mojolearn core C API: category_map word " + String(i) + " is "
+                + schema_float_repr(x) + ", which a float64 array cannot hold exactly (a map's keys are 64-bit words "
+                + "above 2**53)" + _MAP_TEXT_HINT)
+        out.append(bitcast[DType.uint64](Int64(Int(x))))
+    return out^
+
+
+def gbdt_host_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                   validate: Bool) raises:
+    """HostGBDT `text` (stage construct): `host_tree_initialize_gbdt`'s checks in its order and words (the estimator
+    name, the scalar conversions, the class's losses, the parse of the text, the three agreements), then the kind-5
+    words [6, a config carrying the loss, THE SAVED MODEL, its word count, 0, 0] (gbdt/gbdt_member.mojo
+    `_KIND_HOST_MODEL`: the member imports it at NEW through its one import body: text bytes, features, approx_dim,
+    n_classes (0 None), bias, the category map's words as exact 32-bit halves). The model travels in the setup words:
+    a copy of the text per construction (the record keeps the named values and the words for its life: MERGE NOTE
+    of ~/mojolearn-evidence/briefs-20261206/audit-p3-m-gbdt-RESULT.md)."""
+    var estimator = _host_value(e, finals, "estimator")
+    var loss_value = _host_value(e, finals, "loss")
+    var features = _host_value(e, finals, "n_features_in")
+    var dim = _host_value(e, finals, "approx_dim")
+    var classes = _host_value(e, finals, "n_classes")
+    var bias = _host_value(e, finals, "bias")
+    var category_map = _host_value(e, finals, "category_map")
+    var loss = _str(loss_value)
+    # the model text: str() of the value read in place (one copy of the text, not two: audit lane AUDIT-P3-M-GBDT)
+    var text_at = schema_param_index(e, "text")
+    var text_kind = finals[text_at].kind if text_at >= 0 and text_at < len(finals) else SCHEMA_VALUE_NONE
+    var text = _str(finals[text_at]) if text_at >= 0 and text_at < len(finals) else String("None")
+    var parsed_features = 0
+    var parsed_dim = 0
+    var parsed_bias = 0.0
+    var parsed = False
+    var map_words = List[UInt64]()
+    try:
+        if estimator.kind != SCHEMA_VALUE_TEXT or not (estimator.text == "GradientBoosting"
+                or estimator.text == "OrderedRMSE" or estimator.text == "ExperimentalTwoLevelFeatureFreq"):
+            raise Error("not a gradient boosting class this loader reads")
+        # `host_tree_scalar` of args 0..4 and 6 (bindings/host_input_native_door.mojo:140): a value that is no
+        # native scalar is refused in its words (audit lane AUDIT-P3-M-GBDT: the check was missing)
+        var scalar_kinds: List[Int] = [loss_value.kind, text_kind, features.kind, dim.kind, classes.kind, bias.kind]
+        for i in range(len(scalar_kinds)):  # small-loop(the six scalar arguments, once per construction)
+            var k = scalar_kinds[i]
+            if not (k == SCHEMA_VALUE_INT or k == SCHEMA_VALUE_FLOAT or k == SCHEMA_VALUE_BOOL
+                    or k == SCHEMA_VALUE_TEXT or k == SCHEMA_VALUE_NONE):
+                raise Error("TypeError: tree scalar options require native scalar values without Python conversion "
+                    + "hooks")
+        if not _host_loss_allowed(estimator.text, loss):
+            raise Error("a " + estimator.text + " archive with loss " + loss + "; that class saves RMSE only")
+        var state = host_archive_gbdt_text(text)
+        parsed_features = state.metadata["n_input_features"]
+        parsed_dim = state.metadata["dim"]
+        parsed_bias = state.bias
+        parsed = True
+        if _py_int(features) != parsed_features:
+            raise Error("archive feature count disagrees with model text")
+        if _py_int(dim) != parsed_dim:
+            raise Error("archive approx_dim disagrees with model text")
+        if not _is_none(bias) and _py_float(bias) != parsed_bias:
+            raise Error("archive bias disagrees with model text")
+        if not _is_none(classes):
+            _ = _py_int(classes)
+        map_words = _category_map_words(category_map)
+    except error:
+        if validate:
+            raise error^
+        map_words = List[UInt64]()
+    var config = GbdtConfig()
+    config.loss = loss.copy()
+    _put_words(words, GBDT_KIND_HOST_MODEL, config)
+    # THE SAVED MODEL (gbdt/gbdt_member.mojo GB_HOST_MODEL): [the text's byte count B, ceil(B / 4) words of four bytes
+    # each (little-endian, zero padded: the export's text block form, exact in a float64), features, approx_dim,
+    # n_classes (0: None), bias, the category map's word count M, its 2 M halves, then the model word count]; a text the
+    # parse refused packs a count of 0 (no model: the construct stage refused it, or the staged path packs a state
+    # the member makes unfitted)
+    var model = List[Float64]()
+    if parsed:
+        var bytes = text.as_bytes()
+        var n = len(bytes)
+        model.append(Float64(n))
+        var k = 0
+        while k < n:  # small-loop(the model text's bytes, four per word, once per construction)
+            var word = 0
+            for b in range(4):  # small-loop(the four bytes of one word)
+                if k + b < n:
+                    word |= Int(bytes[k + b]) << (8 * b)
+            model.append(Float64(word))
+            k += 4
+        model.append(Float64(parsed_features))
+        model.append(Float64(parsed_dim))
+        model.append(Float64(_int_or(classes, 0)) if not _is_none(classes) else 0.0)
+        model.append(parsed_bias)
+        # the map's M words, each as two exact 32-bit halves (low, high): a key is a 64-bit word far above 2**53
+        # (gbdt/data/category_map.mojo THE KEY: v + 2**61, or a hash with the top bit set), which one float64
+        # cannot hold (audit lane AUDIT-P3-M-GBDT: the lane packed each word as one float64, so every key was
+        # rounded and the codes of a saved CTR model were silently wrong)
+        model.append(Float64(len(map_words)))
+        for i in range(len(map_words)):  # small-loop(the category map's words, once per construction)
+            model.append(Float64(Int(map_words[i] & UInt64(0xFFFFFFFF))))
+            model.append(Float64(Int(map_words[i] >> 32)))
+    var count = len(model)
+    words.extend(model^)
+    words.append(Float64(count))
+    words.append(0.0)  # the feature-list tail
+    words.append(0.0)
+    _ = at
+
+
+# ---------------------------------------------------------------- S4: the other libraries' parameter names
+
+
+struct GbdtNames(Movable):
+    """`gbdt_schema_names`' answer: `changed` False keeps the caller's keys and values (the common call: no copy)."""
+    var changed: Bool
+    var keys: List[String]
+    var values: List[SchemaValue]
+
+    def __init__(out self):
+        self.changed = False
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+
+
+def _row(mut table: List[String], name: String, canonical: String, libraries: String, note: String):
+    table.append(name.copy())
+    table.append(canonical.copy())
+    table.append(libraries.copy())
+    table.append(note.copy())
+
+
+def _alias_row(name: String, mut canonical: String, mut libraries: String, mut note: String) -> Bool:
+    """One row of bindings/mojolearn/_boosting_param_names.py BOOSTING_PARAMETER_NAMES: its canonical name and,
+    for a name whose meaning differs (`same` False), its libraries and note ("" for a same-meaning name)."""
+    var same: List[String] = ["iterations", "n_estimators", "num_boost_round", "n_estimators", "num_trees",
+        "n_estimators", "num_tree", "n_estimators", "num_iterations", "n_estimators", "num_iteration", "n_estimators",
+        "n_iter", "n_estimators", "num_round", "n_estimators", "num_rounds", "n_estimators", "nrounds", "n_estimators",
+        "max_iter", "n_estimators", "eta", "learning_rate", "shrinkage_rate", "learning_rate", "depth", "max_depth",
+        "num_leaves", "max_leaves", "max_leaf", "max_leaves", "max_leaf_nodes", "max_leaves", "reg_lambda",
+        "l2_leaf_reg", "lambda", "l2_leaf_reg", "lambda_l2", "l2_leaf_reg", "l2_regularization", "l2_leaf_reg",
+        "random_seed", "random_state", "seed", "random_state", "bagging_fraction", "subsample", "sub_row", "subsample",
+        "colsample_bytree", "feature_fraction", "sub_feature", "feature_fraction", "min_child_weight",
+        "min_child_hessian", "min_sum_hessian_in_leaf", "min_child_hessian", "min_sum_hessian_per_leaf",
+        "min_child_hessian", "min_sum_hessian", "min_child_hessian", "min_hessian", "min_child_hessian", "lambda_l1",
+        "reg_alpha", "l1_regularization", "reg_alpha", "max_tree_output", "max_delta_step", "max_leaf_output",
+        "max_delta_step", "mc", "monotone_constraints", "monotone_constraint", "monotone_constraints",
+        "monotonic_cst", "monotone_constraints", "monotone_constraining_method", "monotone_constraints_method",
+        "mc_method", "monotone_constraints_method", "monotone_splits_penalty", "monotone_penalty", "ms_penalty",
+        "monotone_penalty", "mc_penalty", "monotone_penalty", "bin_construct_sample_cnt", "border_build_max_samples",
+        "subsample_for_bin", "border_build_max_samples", "od_pval", "od_pvalue", "loss_function", "loss", "objective",
+        "loss", "categorical_feature", "cat_features", "categorical_features", "cat_features", "cat_feature",
+        "cat_features", "categorical_column", "cat_features", "cat_column", "cat_features", "device_type", "device"]
+    for k in range(0, len(same), 2):  # small-loop(the table's same-meaning rows), only for a key no param holds
+        if same[k] == name:
+            canonical = same[k + 1].copy()
+            note = String("")
+            return True
+    # (name, canonical, libraries, note) of the rows whose meaning differs
+    # (the notes as runtime Strings: their shared tails are joined once per lookup of an unknown key, never per
+    # call that uses the canonical names)
+    var keep = String("use min_data_in_leaf, CatBoost's meaning: a leaf with at most that many rows is not split")
+    var gain = String("is a loss reduction; use min_split_gain, whose units follow score_function")
+    var once = String("use feature_fraction, which samples features once per tree")
+    var od = String("early stopping here is the overfitting detector: use od_type='Iter' and od_wait=<rounds>, with eval_set in fit")
+    var pos = String("computes the weight from the labels; use scale_pos_weight=<negative rows / positive rows>")
+    var boost = String("picks gbdt, dart, goss or rf; boosting_type here is CatBoost's 'Plain' or 'Ordered' (LightGBM's gbdt is 'Plain')")
+    var hot = String("is a cardinality threshold; use one_hot_features, the column indices to one-hot encode")
+    var other = List[String]()
+    _row(other, "max_bin", "border_count", "CatBoost, XGBoost, LightGBM",
+         "max_bin counts bins in XGBoost and LightGBM but split borders in CatBoost; use border_count, the number of split borders per numeric feature")
+    _row(other, "min_child_samples", "min_data_in_leaf", "CatBoost, LightGBM",
+         String("min_child_samples bounds each child's rows in LightGBM; ") + keep)
+    _row(other, "min_data_per_leaf", "min_data_in_leaf", "LightGBM",
+         String("LightGBM's min_data_per_leaf bounds each child's rows; ") + keep)
+    _row(other, "min_data", "min_data_in_leaf", "LightGBM", String("LightGBM's min_data bounds each child's rows; ") + keep)
+    _row(other, "min_samples_leaf", "min_data_in_leaf", "LightGBM",
+         String("LightGBM's min_samples_leaf bounds each child's rows; ") + keep)
+    _row(other, "gamma", "min_split_gain", "XGBoost", String("XGBoost's gamma ") + gain)
+    _row(other, "min_split_loss", "min_split_gain", "XGBoost", String("XGBoost's min_split_loss ") + gain)
+    _row(other, "min_gain_to_split", "min_split_gain", "LightGBM", String("LightGBM's min_gain_to_split ") + gain)
+    _row(other, "min_gain_split", "min_split_gain", "LightGBM", String("LightGBM's min_gain_split ") + gain)
+    _row(other, "rsm", "feature_fraction", "CatBoost", String("CatBoost's rsm samples features at each split; ") + once)
+    _row(other, "colsample_bylevel", "feature_fraction", "CatBoost, XGBoost",
+         String("colsample_bylevel samples features per level; ") + once)
+    _row(other, "colsample_bynode", "feature_fraction", "XGBoost",
+         String("colsample_bynode samples features per node; ") + once)
+    _row(other, "feature_fraction_bynode", "feature_fraction", "LightGBM",
+         String("feature_fraction_bynode samples features per node; ") + once)
+    _row(other, "early_stopping_rounds", "od_wait", "CatBoost, XGBoost, LightGBM", od)
+    _row(other, "early_stopping_round", "od_wait", "LightGBM", od)
+    _row(other, "early_stopping", "od_wait", "LightGBM", od)
+    _row(other, "n_iter_no_change", "od_wait", "LightGBM", od)
+    _row(other, "one_hot_max_size", "one_hot_features", "CatBoost", String("one_hot_max_size ") + hot)
+    _row(other, "max_cat_to_onehot", "one_hot_features", "XGBoost, LightGBM", String("max_cat_to_onehot ") + hot)
+    _row(other, "class_weight", "class_weights", "LightGBM",
+         "LightGBM's class_weight takes a dict or 'balanced'; use class_weights, one weight per class in label order")
+    _row(other, "auto_class_weights", "class_weights", "CatBoost",
+         "auto_class_weights computes weights; use class_weights, one weight per class in label order")
+    _row(other, "is_unbalance", "scale_pos_weight", "LightGBM", String("LightGBM's is_unbalance ") + pos)
+    _row(other, "unbalance", "scale_pos_weight", "LightGBM", String("LightGBM's unbalance ") + pos)
+    _row(other, "unbalanced_sets", "scale_pos_weight", "LightGBM", String("LightGBM's unbalanced_sets ") + pos)
+    _row(other, "alpha", "reg_alpha", "XGBoost, LightGBM",
+         "alpha is the L1 penalty in XGBoost but the Huber and quantile level in LightGBM; use reg_alpha for the L1 penalty, or loss_alpha / loss_delta for the loss")
+    _row(other, "boosting", "boosting_type", "LightGBM", String("LightGBM's boosting ") + boost)
+    _row(other, "boost", "boosting_type", "LightGBM", String("LightGBM's boost ") + boost)
+    _row(other, "task_type", "device", "CatBoost",
+         "CatBoost's task_type takes 'CPU' or 'GPU'; use device='cpu' or device='gpu'")
+    for k in range(0, len(other), 4):  # small-loop(the table's different-meaning rows)
+        if other[k] == name:
+            canonical = other[k + 1].copy()
+            libraries = other[k + 2].copy()
+            note = other[k + 3].copy()
+            return True
+    return False
+
+
+def gbdt_schema_names(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> GbdtNames:
+    """S4: another library's spelling of a parameter of GradientBoosting, GradientBoostingClassifier or
+    GradientBoostingRegressor onto the parameter (module note). A name the class holds is never looked up (the
+    common call: one index scan per key, nothing copied); a name the table lacks is left for the reader, which
+    refuses it in Python's words. Once per construction or set_params."""
+    var out = GbdtNames()
+    if e.kind != GBDT_KIND_CLASSIFIER and e.kind != GBDT_KIND_BOOSTER and e.kind != GBDT_KIND_REGRESSOR:
+        return out^
+    var extra = False
+    for k in range(len(keys)):  # small-loop(the caller's named parameters)
+        if schema_param_index(e, keys[k]) < 0:
+            extra = True
+    if not extra:
+        return out^
+    out.changed = True
+    var given_as = List[String]()  # per output key: the spelling it came as
+    for k in range(len(keys)):  # small-loop(canonical and unknown names first, unchanged)
+        var canonical = String("")
+        var libraries = String("")
+        var note = String("")
+        if (schema_param_index(e, keys[k]) >= 0 or not _alias_row(keys[k], canonical, libraries, note)
+                or schema_param_index(e, canonical) < 0):
+            out.keys.append(keys[k].copy())
+            out.values.append(values[k].copy())
+            given_as.append(keys[k].copy())
+    for k in range(len(keys)):  # small-loop(then the other libraries' names, onto their canonical names)
+        var canonical = String("")
+        var libraries = String("")
+        var note = String("")
+        if (schema_param_index(e, keys[k]) >= 0 or not _alias_row(keys[k], canonical, libraries, note)
+                or schema_param_index(e, canonical) < 0):
+            continue
+        if note.byte_length() > 0:
+            raise Error("ValueError: " + keys[k] + " (" + libraries + ") is not accepted: " + note)
+        var at = -1
+        for i in range(len(out.keys)):  # small-loop(the keys kept so far)
+            if out.keys[i] == canonical:
+                at = i
+        if at >= 0:
+            var first = given_as[at].copy()
+            var yields = False
+            if first == canonical and e.kind == GBDT_KIND_BOOSTER:
+                # GradientBoosting's positional rule: a canonical value equal to its default yields to the other
+                # spelling (bindings/trees_gbdt_parameter_names_unpack.mojo:51-56)
+                var j = schema_param_index(e, canonical)
+                yields = _same(out.values[at], e.params[j].default_value)
+            if _same(out.values[at], values[k]):
+                continue
+            if not yields:
+                raise Error("ValueError: " + canonical + " was given twice with different values, as " + first
+                    + " and " + keys[k] + "; give one of them")
+            out.values[at] = values[k].copy()
+            given_as[at] = keys[k].copy()
+            continue
+        out.keys.append(canonical.copy())
+        out.values.append(values[k].copy())
+        given_as.append(keys[k].copy())
+    return out^
