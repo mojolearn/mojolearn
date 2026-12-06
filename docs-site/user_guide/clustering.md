@@ -153,8 +153,8 @@ solver in single precision.
 
 ## Saving a model
 
-`KMeans`, `DBSCAN`, `HDBSCAN`, `AgglomerativeClustering`, `SpectralClustering` and `GaussianMixture`
-save to a file and load back:
+`KMeans`, `DBSCAN`, `HDBSCAN`, `AgglomerativeClustering` (fitted with `linkage='single'` and
+`prediction_data=True`), `SpectralClustering` and `GaussianMixture` save to a file and load back:
 
 ```python
 km.save("kmeans.npz")
