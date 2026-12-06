@@ -1055,7 +1055,6 @@ comptime CLS_OP_DA_POOL = 82
 comptime CLS_OP_SYM_FN = 83
 comptime CLS_OP_DA_INTERCEPT = 84
 comptime CLS_OP_EVR = 85
-comptime CLS_OP_CENTERED_MATMUL = 178
 comptime CLS_OP_GB_PART = 236
 comptime CLS_OP_GB_PART_ROW = 237
 comptime CLS_OP_GB_FOLD = 238
@@ -1438,19 +1437,18 @@ def cls_lda_cov_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
     return ClsLdaFit(cnt, mean, priors, xbar, coef, inter, cd, ci, ev, evr, sw, CLS_NONE, e)
 
 
-def cls_lda_transform_program(mut program: ClsProgram, n: Int, d: Int, mc: Int, eigen: Bool, centered: Bool) -> Int:
+def cls_lda_transform_program(mut program: ClsProgram, n: Int, d: Int, mc: Int, eigen: Bool) -> Int:
     """LinearDiscriminantAnalysis.transform -> the offset of its n x mc
     answer. Buffer records, in order: X (n * d float32), xbar_ (d), the
-    (d, d) scalings. `centered`: the image's C04 bit (the center_rows ->
-    matmul arithmetic in one consumer; solver 'svd')."""
+    (d, d) scalings."""
+    # TOMBSTONE: MOJOLEARN_CLASSICAL_C04_LDA (opt-in arm, EXP:1532 DROPPED-serial) deleted 2026-11-15 by
+    # lane/expdel2-02-base; its leftover `centered` argument and CLS_OP_CENTERED_MATMUL stage (op 178, whose kernel
+    # went with the arm: x_prep/units.mojo) removed 2026-12-06 by lane fam2-b (1c5a987ff2); recoverable at 1c5a987ff2^.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_C04_LDA.expdel2-02-base.patch
     var xo = cls_buffer(program, n * d)
     var xb = cls_buffer(program, d)
     var sc = cls_buffer(program, d * d)
     var dst = program.alloc(n * max(mc, 1))
-    if not eigen and centered:
-        var one: List[Int] = [xo, n, d, xb, CLS_NONE, CLS_NONE, sc, d, 1, dst, mc, CLS_NONE, CLS_NONE]
-        program.stage(CLS_OP_CENTERED_MATMUL, n * mc, one)
-        return dst
     var cen = xo
     if not eigen:
         cen = program.alloc(n * d)

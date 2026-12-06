@@ -135,6 +135,9 @@ from core.prep_classify_prog_run import (
     ClsCounts, ClsScore, ClsBorrowedDone, CLS_OP_ADD_ARRAYS, cls_buffer, cls_prior_stages, cls_tail_stages,
 )
 from x_prep.fastnb_csr import NB_TEXT_CSR, IDN_NB_CSR, nb_csr_fit, nb_csr_fit_int, nb_csr_jll, nb_csr_jll_chk
+from x_prep.blocked import IDN_NB_ONEPASS, IDN_CLASS_ONEPASS, IDN_NB_CSR_DENSE
+from x_prep.proba64 import PROBA64
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -207,6 +210,47 @@ comptime NB_ROUTE_NB_ONEPASS = 128
 # builds the dense block from the CSR arrays on the device).
 comptime NB_ROUTE_CSR = 256
 comptime NB_ROUTE_CSR_DENSE = 512
+
+
+def naive_bayes_route_image_flags[device_column: Bool]() -> Int:
+    """THE ROUTE FLAGS OF AN x_prep IMAGE, from the compile-time switches of the binary this member is compiled
+    into (lane fam2-b, 2026-12-06; afam1-b need N30): the words the Python door's `_route`
+    (bindings/member_naive_bayes_boundary_door.mojo:67-113) reads from the loaded x_prep image's exports, given
+    here by the switches that decide those exports (bindings/_mojolearn_x_prep.mojo and _mojolearn_x_prep_host.mojo
+    `build__*`), so the C library's NaiveBayes / Discriminant route carries exactly what the Python door's does
+    on the same column and mode (BITS: the one-pass and CSR choices change the fold order):
+
+      flag                    the door's source                         device image               host image
+      OUT, SCRATCH, RANGES,   x_prep_run_out / _scratch / _ranges,      always exported            never
+      DEV_STORE, TAKE_ROWS    x_prep_dev_put + _free, _dev_take_rows
+      PROBA64                 x_prep_proba64                            PROBA64                    PROBA64
+      CLASS_ONEPASS           x_prep_idn_fam & 2, identical mode only   IDN_CLASS_ONEPASS          IDN_CLASS_ONEPASS
+      NB_ONEPASS              x_prep_idn_int & 2, identical mode only   IDN_NB_ONEPASS             IDN_NB_ONEPASS
+      CSR (identical)         x_prep_idn_int & 4                        IDN_NB_CSR                 never (no bit 4)
+      CSR (fast)              x_prep_nb_csr_fit exported                NB_TEXT_CSR or IDN_NB_CSR  never
+      CSR_DENSE               x_prep_idn_int & 8, identical mode only   IDN_NB_CSR_DENSE           never
+
+    (The door's `_bits` answers 0 for the idn words unless the mode is identical, so a fast binary carries
+    neither one-pass flag even where CF_IDN_NB_ONEPASS compiles the stage in: the same answer here.)
+    `device_column`: the binary is a GPU column (core/member_route_rule.mojo MEMBER_ROUTE_COLUMN_HOST is
+    False). A compile-time constant: nothing is read at run time."""
+    comptime identical = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    var flags = 0
+    comptime if device_column:
+        flags |= NB_ROUTE_OUT | NB_ROUTE_SCRATCH | NB_ROUTE_RANGES | NB_ROUTE_DEV_STORE | NB_ROUTE_TAKE_ROWS
+    comptime if PROBA64:
+        flags |= NB_ROUTE_PROBA64
+    comptime if identical and IDN_CLASS_ONEPASS:
+        flags |= NB_ROUTE_CLASS_ONEPASS
+    comptime if identical and IDN_NB_ONEPASS:
+        flags |= NB_ROUTE_NB_ONEPASS
+    comptime if device_column and identical and IDN_NB_CSR:
+        flags |= NB_ROUTE_CSR
+    comptime if device_column and (not identical) and (NB_TEXT_CSR or IDN_NB_CSR):
+        flags |= NB_ROUTE_CSR
+    comptime if device_column and identical and IDN_NB_CSR_DENSE:
+        flags |= NB_ROUTE_CSR_DENSE
+    return flags
 # `call.flags` word (a shared flag value given to this lane, family-local
 # meaning): X is CSR, described by `call.column_index`, a dense host int64
 # 6 x 1 record [indptr address (n + 1 int32), indices address (nnz int32),
