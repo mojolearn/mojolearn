@@ -54,7 +54,9 @@ fast library is refused. Every refusal names the library that serves the request
 
 On a GPU column the member's device kernels upload the caller's host buffers once per call, on the library's
 process-lifetime device context (`process_ctx[...]`, created at the first GPU member, never per call), as under the
-Python door; the input cast and the admission scans run before the member call, as the Python door's UNPACK does;
+Python door; the input cast and the admission scans run before the member call, as the Python door's UNPACK does
+(on a GPU column X's finite test is made where the Python GPU door makes it: by the member or its device entry,
+`member_host_x_deferred` in core/member_host_surface.mojo);
 a family with no kernel on the column is refused, never run on the CPU.
 
 ## Build and test

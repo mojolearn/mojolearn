@@ -79,7 +79,9 @@
  * On a GPU column the member's device kernels upload the caller's host buffers ONCE per call (inside the call,
  * as under the Python door) on the library's process-lifetime device context (created at the first GPU member,
  * never per call); no host step runs inside the GPU fit, transform or predict (the input cast and the admission
- * scans below run before the member call, as the Python door's UNPACK does).
+ * scans below run before the member call, as the Python door's UNPACK does; on a GPU column X's finite test is made
+ * where the Python GPU door makes it: by the member or its device entry, core/member_host_surface.mojo
+ * `member_host_x_deferred`).
  *
  * THREADS. Independent states may be used on different threads at once for the families whose
  * capability mask has MOJOLEARN_GIL_FREE (the core's word for "traced: no global lock needed"); a
