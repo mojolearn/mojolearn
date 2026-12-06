@@ -49,7 +49,11 @@ def schema_find(name: String) -> Int:
 
 
 def schema_repr(value: SchemaValue) -> String:
-    """Python's repr of the value (the {repr} of a refusal)."""
+    """Python's repr of the value (the {repr} of a refusal). A number with a nonempty `text` is a Python
+    door's value whose own display the door gave (its str(), or the repr of an object of another type): it is
+    used as it is, so both paths print what Python prints."""
+    if value.kind != SCHEMA_VALUE_TEXT and value.text.byte_length() > 0:
+        return value.text.copy()
     if value.kind == SCHEMA_VALUE_INT:
         return String(Int(value.number))
     if value.kind == SCHEMA_VALUE_FLOAT:
@@ -82,8 +86,14 @@ def schema_type_name(value: SchemaValue) -> String:
 
 def schema_format(text: String, value: SchemaValue, estimator: String) -> String:
     """A refusal text with its placeholders filled."""
-    return (text.replace("{repr}", schema_repr(value)).replace("{str}", schema_str(value))
-        .replace("{type}", schema_type_name(value)).replace("{estimator}", estimator))
+    return schema_fill(text, schema_repr(value), schema_str(value), schema_type_name(value), estimator)
+
+
+def schema_fill(text: String, repr_text: String, str_text: String, type_name: String, estimator: String) -> String:
+    """A refusal text (a generated SCHEMA_TEXT_* constant) with its placeholders filled from displays a Python
+    door already holds (Python's repr / str of the object): the door raises the schema's own text."""
+    return (text.replace("{repr}", repr_text).replace("{str}", str_text).replace("{type}", type_name)
+        .replace("{estimator}", estimator))
 
 
 def _truthy(value: SchemaValue) -> Bool:
@@ -219,9 +229,8 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
         + String(p.reads))
 
 
-def schema_pack(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
-    """The NEW words (and the device) of estimator `index` from named values (module note)."""
-    var e = schema_estimator(index)
+def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> List[Int]:
+    """For each parameter, the index of its given value in `values` (-1: not given), after the key checks."""
     var given = List[Int](length=len(e.params), fill=-1)
     for k in range(len(keys)):  # small-loop(the caller's named parameters, once per construction)
         var at = -1
@@ -237,6 +246,12 @@ def schema_pack(index: Int, keys: List[String], values: List[SchemaValue]) raise
             raise Error("ValueError: mojolearn core: value kind " + String(values[k].kind) + " of " + keys[k]
                 + " is not one of MOJOLEARN_VALUE_*")
         given[at] = k
+    return given^
+
+
+def _run(index: Int, keys: List[String], values: List[SchemaValue], only_given: Bool) raises -> SchemaPacked:
+    var e = schema_estimator(index)
+    var given = _given(e, keys, values)
     var finals = List[SchemaValue](capacity=len(e.params))
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
         finals.append(values[given[j]].copy() if given[j] >= 0 else e.params[j].default_value.copy())
@@ -252,5 +267,19 @@ def schema_pack(index: Int, keys: List[String], values: List[SchemaValue]) raise
             words[at + 2] = 0.0
     var device = DEVICE_CPU
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, in the door's order)
+        if only_given and given[j] < 0:
+            continue
         _param(e, e.params[j], finals[j], finals, words, device)
     return SchemaPacked(words^, device)
+
+
+def schema_pack(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
+    """The NEW words (and the device) of estimator `index` from named values (module note): every parameter,
+    given or defaulted, is checked in the door's order and packed."""
+    return _run(index, keys, values, False)
+
+
+def schema_check(index: Int, keys: List[String], values: List[SchemaValue]) raises:
+    """Check ONLY the given parameters, in the door's order, with the same texts (a Python door that reads
+    its parameters in stages, around Python-only work, calls it once per stage, so its refusal order holds)."""
+    _ = _run(index, keys, values, True)

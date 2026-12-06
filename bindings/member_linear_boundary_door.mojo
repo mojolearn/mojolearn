@@ -51,7 +51,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_X_UNTESTED,
 )
 from bindings.linear_entry_boundary_door import linear_entry_connection
-from bindings.linear_parameter_boundary_unpack import linear_ridge_parameters_values
+from bindings.linear_parameter_boundary_unpack import linear_ridge_parameters_values, linear_member_words
 from bindings.linear_route_boundary_door import linear_route_call, LinearRouteCall, linear_route_decomp_refuse
 from x_decomp.descriptor_schema import xd_vendor_code
 from core.device_route import DeviceRoute
@@ -75,8 +75,7 @@ def linear_member_admit(model: PythonObject, fields: PythonObject, kind: Int, co
     var route = held.route
     var metric_pins = linear_member_metrics(route, context, b)
     owner.plan.route = route
-    var words: List[Float64] = [1.0 if ridge else 0.0, 1.0 if intercept else 0.0, alpha]
-    owner.plan.params = words^
+    owner.plan.params = linear_member_words(ridge, intercept, alpha)
     owner.pins = Python.tuple(held.owner, metric_pins)
     return True
 
@@ -326,8 +325,7 @@ def _linear_public_plan(model: PythonObject, routed: LinearRouteCall, context: P
         plan.kind = 1 if ridge else 0
         plan.route = routed.route
         plan.member = member_resolve_family(MEMBER_FAMILY_LINEAR, plan.route)
-    var words: List[Float64] = [1.0 if ridge else 0.0, 1.0 if intercept else 0.0, alpha]
-    plan.params = words^
+    plan.params = linear_member_words(ridge, intercept, alpha)
     return plan^
 
 

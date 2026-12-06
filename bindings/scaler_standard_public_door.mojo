@@ -77,12 +77,25 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_SCALER
 from core.scaler_member import SCALER_KIND_STANDARD, SCALER_BLOCK_STATS
+from core.member_schema import schema_pack
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_BOOL
+from core.member_schema_table import SCHEMA_INDEX_STANDARDSCALER
 
 
 def _words(with_mean: Bool, with_std: Bool, mode: PythonObject) raises -> List[Float64]:
-    """The member's six parameter words (core/scaler_member.mojo header): kind 0, with_mean, with_std, -, -, mode."""
-    var words: List[Float64] = [Float64(SCALER_KIND_STANDARD), 1.0 if with_mean else 0.0, 1.0 if with_std else 0.0,
-                                0.0, 0.0, 1.0 if String(mode) == "identical" else 0.0]
+    """The member's six parameter words (core/scaler_member.mojo header): kind 0, with_mean, with_std, -, -, mode,
+    packed by the core schema (core/schema/scaler.json, core/member_schema.mojo `schema_pack`: the one packing the
+    C path uses too; the two bools were admitted by `_bool` already, so it refuses nothing). The numeric mode word
+    is this door's answered mode (the C library is identical-only): written over word 5. Once per fit / plan."""
+    var keys = List[String]()
+    keys.append(String("with_mean"))
+    keys.append(String("with_std"))
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if with_mean else 0.0, String("")))
+    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if with_std else 0.0, String("")))
+    var packed = schema_pack(SCHEMA_INDEX_STANDARDSCALER, keys, values)
+    var words = packed.words.copy()
+    words[5] = 1.0 if String(mode) == "identical" else 0.0
     return words^
 
 

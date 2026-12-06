@@ -5,6 +5,7 @@
 # nor the public adapters or the member boundary, so those import it without a
 # cycle (AGENTS.md part 6: mutual recursion on the host bindings' import path
 # deadlocks the compiler). The existing statistics kernels are unchanged.
+from core.member_schema_table import SCHEMA_TEXT_STANDARDSCALER_COPY_KIND0
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_SCALER
 from std.memory import unsafe_memcpy
@@ -296,7 +297,8 @@ def _bool(value: PythonObject, context: PythonObject) raises -> Bool:
         var nk = scaler_keys()
         var numpy = py_get(context, nk[].k_bool_types)
         if numpy is None or py_type(value) is not numpy[1]:
-            raise Error("copy, with_mean and with_std must be bools")
+            # The text is the schema's (core/schema/scaler.json; the C path raises the same constant).
+            raise Error(String(SCHEMA_TEXT_STANDARDSCALER_COPY_KIND0))
     return Bool(py=value)
 
 

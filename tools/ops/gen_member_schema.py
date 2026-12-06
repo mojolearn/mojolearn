@@ -150,13 +150,36 @@ from core.member_schema_types import (
 '''
 
 
-def mojo_param(lines, p, v_name):
+def const_name(e, p, what):
+    return "SCHEMA_TEXT_%s_%s_%s" % (c_name(e["name"]), re.sub(r"[^A-Z0-9]", "_", p["name"].upper()), what)
+
+
+def param_texts(e, p):
+    """[(constant name, text)] of every refusal text of a parameter: the constants the Python doors raise too."""
+    out = []
+    for k, t in enumerate(p["kind_texts"]):
+        if t:
+            out.append((const_name(e, p, "KIND%d" % k), t))
+    for key, what in (("min", "LOW"), ("max", "HIGH")):
+        if key in p:
+            out.append((const_name(e, p, what), p[key]["text"]))
+    for spelling, refusal in p.get("refused", {}).items():
+        out.append((const_name(e, p, "REFUSED_" + re.sub(r"[^A-Z0-9]", "_", spelling.upper())), refusal))
+    for key, what in (("enum_text", "ENUM"), ("refuse_text", "REFUSE")):
+        if key in p:
+            out.append((const_name(e, p, what), p[key]))
+    if "requires" in p:
+        out.append((const_name(e, p, "REQUIRES"), p["requires"]["text"]))
+    return out
+
+
+def mojo_param(lines, p, v_name, e):
     v = value_words(p.get("default"))
     lines.append("    var " + v_name + " = SchemaParam(%s, %s)" % (mojo_str(p["name"]), READS[p["type"]]))
     lines.append("    " + v_name + ".default_value = SchemaValue(%s, %s, String(%s))" % (v[0], mojo_float(v[1]), mojo_str(v[2])))
     for k, t in enumerate(p["kind_texts"]):
         if t:
-            lines.append("    " + v_name + ".kind_texts[%d] = %s" % (k, mojo_str(t)))
+            lines.append("    " + v_name + ".kind_texts[%d] = String(%s)" % (k, const_name(e, p, "KIND%d" % k)))
     pack = p.get("pack", {})
     for kind, index in pack.items():
         lines.append("    " + v_name + ".pack = %s" % PACKS[kind])
@@ -171,27 +194,36 @@ def mojo_param(lines, p, v_name):
             lines.append("    " + v_name + ".has_%s = True" % field)
             lines.append("    " + v_name + ".%s = %s" % (field, mojo_float(p[key]["value"])))
             lines.append("    " + v_name + ".%s_inclusive = %s" % (field, "True" if p[key]["inclusive"] else "False"))
-            lines.append("    " + v_name + ".%s_text = %s" % (field, mojo_str(p[key]["text"])))
+            lines.append("    " + v_name + ".%s_text = String(%s)" % (field, const_name(e, p, field.upper())))
     for text, code in p.get("spellings", {}).items():
         lines.append("    " + v_name + ".spellings.append(%s)" % mojo_str(text))
         lines.append("    " + v_name + ".codes.append(%s)" % mojo_float(code))
     for text, refusal in p.get("refused", {}).items():
         lines.append("    " + v_name + ".refused.append(%s)" % mojo_str(text))
-        lines.append("    " + v_name + ".refused_texts.append(%s)" % mojo_str(refusal))
+        lines.append("    " + v_name + ".refused_texts.append(String(%s))" % const_name(e, p, "REFUSED_" + re.sub(r"[^A-Z0-9]", "_", text.upper())))
     if "enum_text" in p:
-        lines.append("    " + v_name + ".enum_text = %s" % mojo_str(p["enum_text"]))
+        lines.append("    " + v_name + ".enum_text = String(%s)" % const_name(e, p, "ENUM"))
     if p.get("refuse_if") == "truthy":
         lines.append("    " + v_name + ".refuse_truthy = True")
     if "refuse_text" in p:
-        lines.append("    " + v_name + ".refuse_text = %s" % mojo_str(p["refuse_text"]))
+        lines.append("    " + v_name + ".refuse_text = String(%s)" % const_name(e, p, "REFUSE"))
     if "requires" in p:
         lines.append("    " + v_name + ".requires = %s" % mojo_str(p["requires"]["param"]))
-        lines.append("    " + v_name + ".requires_text = %s" % mojo_str(p["requires"]["text"]))
+        lines.append("    " + v_name + ".requires_text = String(%s)" % const_name(e, p, "REQUIRES"))
     lines.append("    e.params.append(" + v_name + "^)")
 
 
 def mojo_text(estimators):
-    out = [HEAD, "comptime SCHEMA_ESTIMATOR_COUNT = %d" % len(estimators), "", ""]
+    out = [HEAD, "comptime SCHEMA_ESTIMATOR_COUNT = %d" % len(estimators)]
+    out.append("# The table index of each estimator (a door names its estimator by it: no name search).")
+    for i, e in enumerate(estimators):
+        out.append("comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i))
+    out.append("# Every refusal text, once (the C path's schema and the Python doors raise these same constants).")
+    for e in estimators:
+        for p in e["params"]:
+            for name, text in param_texts(e, p):
+                out.append("comptime %s: StaticString = %s" % (name, mojo_str(text)))
+    out += ["", ""]
     out.append("def schema_estimator_name(index: Int) -> String:")
     for i, e in enumerate(estimators):
         out.append("    if index == %d:" % i)
@@ -220,7 +252,7 @@ def mojo_text(estimators):
                 out.append("    e.fixed_slot_value.append(%d)" % value)
         for j, p in enumerate(e["params"]):
             out.append("    # %s" % p["name"])
-            mojo_param(out, p, "p%d" % j)
+            mojo_param(out, p, "p%d" % j, e)
         out.append("    return e^")
     return "\n".join(out) + "\n"
 

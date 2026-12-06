@@ -10,6 +10,217 @@ from core.member_schema_types import (
 )
 
 comptime SCHEMA_ESTIMATOR_COUNT = 6
+# The table index of each estimator (a door names its estimator by it: no name search).
+comptime SCHEMA_INDEX_RANDOMFORESTCLASSIFIER = 0
+comptime SCHEMA_INDEX_RANDOMFORESTREGRESSOR = 1
+comptime SCHEMA_INDEX_KMEANS = 2
+comptime SCHEMA_INDEX_LINEARREGRESSION = 3
+comptime SCHEMA_INDEX_RIDGE = 4
+comptime SCHEMA_INDEX_STANDARDSCALER = 5
+# Every refusal text, once (the C path's schema and the Python doors raise these same constants).
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_KIND0: StaticString = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_KIND1: StaticString = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_KIND2: StaticString = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_KIND4: StaticString = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_REFUSED_ABSOLUTE_ERROR: StaticString = "NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_REFUSED_MAE: StaticString = "NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_REFUSED_FRIEDMAN_MSE: StaticString = "NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_ENUM: StaticString = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_KIND2: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_KIND3: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_KIND4: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_LOW: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_HIGH: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAF_NODES_REFUSE: StaticString = "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND0: StaticString = "oob_score must be a boolean; callable scoring is not supported"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND1: StaticString = "oob_score must be a boolean; callable scoring is not supported"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND3: StaticString = "oob_score must be a boolean; callable scoring is not supported"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND4: StaticString = "oob_score must be a boolean; callable scoring is not supported"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_REQUIRES: StaticString = "oob_score=True requires bootstrap=True"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_WARM_START_REFUSE: StaticString = "NotImplementedError: warm_start=True is not implemented: there is no incremental fit here, and accepting it would silently refit from scratch. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CCP_ALPHA_REFUSE: StaticString = "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND0: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND1: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND2: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_REFUSED_BALANCED: StaticString = "NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_ENUM: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MONOTONIC_CST_REFUSE: StaticString = "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_JOBS_REFUSE: StaticString = "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit is one host thread driving the GPU. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_VERBOSE_REFUSE: StaticString = "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_LOW: StaticString = "max_samples={str} is outside (0, 1]"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_HIGH: StaticString = "max_samples={str} is outside (0, 1]"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_ESTIMATORS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_ESTIMATORS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_DEPTH_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_KIND2: StaticString = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_KIND3: StaticString = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_LOW: StaticString = "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_ENUM: StaticString = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_HIGH: StaticString = "max_features={str} is outside (0, 1]"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_ENUM: StaticString = "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_BINS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_BINS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_SAMPLES_LEAF_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_SAMPLES_LEAF_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_SAMPLES_SPLIT_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_SAMPLES_SPLIT_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_IMPURITY_DECREASE_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_IMPURITY_DECREASE_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_RANDOM_STATE_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_STREAMS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_STREAMS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_BATCH_SIZE_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_BATCH_SIZE_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_KIND0: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_KIND1: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_KIND2: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_KIND4: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_ENUM: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_KIND0: StaticString = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_KIND1: StaticString = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_KIND2: StaticString = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_KIND4: StaticString = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_ABSOLUTE_ERROR: StaticString = "NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_MAE: StaticString = "NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_FRIEDMAN_MSE: StaticString = "NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_ENUM: StaticString = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_KIND2: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_KIND3: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_KIND4: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_LOW: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_HIGH: StaticString = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAF_NODES_REFUSE: StaticString = "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_KIND0: StaticString = "oob_score must be a boolean; callable scoring is not supported"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_KIND1: StaticString = "oob_score must be a boolean; callable scoring is not supported"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_KIND3: StaticString = "oob_score must be a boolean; callable scoring is not supported"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_KIND4: StaticString = "oob_score must be a boolean; callable scoring is not supported"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_REQUIRES: StaticString = "oob_score=True requires bootstrap=True"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_WARM_START_REFUSE: StaticString = "NotImplementedError: warm_start=True is not implemented: there is no incremental fit here, and accepting it would silently refit from scratch. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CCP_ALPHA_REFUSE: StaticString = "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MONOTONIC_CST_REFUSE: StaticString = "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_JOBS_REFUSE: StaticString = "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit is one host thread driving the GPU. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_VERBOSE_REFUSE: StaticString = "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored."
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_SAMPLES_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_SAMPLES_LOW: StaticString = "max_samples={str} is outside (0, 1]"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_SAMPLES_HIGH: StaticString = "max_samples={str} is outside (0, 1]"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_ESTIMATORS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_ESTIMATORS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_DEPTH_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_KIND2: StaticString = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_KIND3: StaticString = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_LOW: StaticString = "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_ENUM: StaticString = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_HIGH: StaticString = "max_features={str} is outside (0, 1]"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_ENUM: StaticString = "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_BINS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_BINS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_SAMPLES_LEAF_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_SAMPLES_LEAF_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_SAMPLES_SPLIT_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_SAMPLES_SPLIT_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_IMPURITY_DECREASE_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_IMPURITY_DECREASE_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_RANDOM_STATE_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_STREAMS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_STREAMS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_BATCH_SIZE_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_BATCH_SIZE_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_KIND0: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_KIND1: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_KIND2: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_KIND4: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_ENUM: StaticString = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KMEANS_INIT_KIND1: StaticString = "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
+comptime SCHEMA_TEXT_KMEANS_INIT_KIND2: StaticString = "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
+comptime SCHEMA_TEXT_KMEANS_INIT_KIND4: StaticString = "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
+comptime SCHEMA_TEXT_KMEANS_INIT_REFUSED_ARRAY: StaticString = "NotImplementedError: mojolearn core C API: init='array' (explicit initial centers) is not supported yet"
+comptime SCHEMA_TEXT_KMEANS_INIT_ENUM: StaticString = "mojolearn: init must be one of ['array', 'k-means++', 'random'], got {repr}"
+comptime SCHEMA_TEXT_KMEANS_INIT_CENTROIDS_REFUSE: StaticString = "NotImplementedError: mojolearn core C API: init_centroids (explicit initial centers) is not supported yet"
+comptime SCHEMA_TEXT_KMEANS_METRIC_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_KMEANS_METRIC_ENUM: StaticString = "mojolearn: metric must be one of ['euclidean', 'l2_expanded', 'l2_sqrt_expanded'], got {repr}"
+comptime SCHEMA_TEXT_KMEANS_OVERSAMPLING_FACTOR_KIND2: StaticString = "TypeError: mojolearn: oversampling_factor must be a float, got bool"
+comptime SCHEMA_TEXT_KMEANS_OVERSAMPLING_FACTOR_KIND3: StaticString = "TypeError: mojolearn: oversampling_factor must be a float, got str"
+comptime SCHEMA_TEXT_KMEANS_OVERSAMPLING_FACTOR_KIND4: StaticString = "TypeError: mojolearn: oversampling_factor must be a float, got NoneType"
+comptime SCHEMA_TEXT_KMEANS_TOL_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_KMEANS_TOL_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_KMEANS_RANDOM_STATE_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_KMEANS_RANDOM_STATE_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND1: StaticString = "TypeError: 'float' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND2: StaticString = "core host: integers expected, not booleans"
+comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND3: StaticString = "TypeError: 'str' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND4: StaticString = "TypeError: 'NoneType' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_MAX_ITER_KIND1: StaticString = "TypeError: 'float' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_MAX_ITER_KIND2: StaticString = "core host: integers expected, not booleans"
+comptime SCHEMA_TEXT_KMEANS_MAX_ITER_KIND3: StaticString = "TypeError: 'str' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_MAX_ITER_KIND4: StaticString = "TypeError: 'NoneType' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_N_INIT_KIND1: StaticString = "TypeError: 'float' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_N_INIT_KIND2: StaticString = "core host: integers expected, not booleans"
+comptime SCHEMA_TEXT_KMEANS_N_INIT_KIND3: StaticString = "TypeError: 'str' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_N_INIT_KIND4: StaticString = "TypeError: 'NoneType' object cannot be interpreted as an integer"
+comptime SCHEMA_TEXT_KMEANS_NUMERIC_MODE_KIND0: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_KMEANS_NUMERIC_MODE_KIND1: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_KMEANS_NUMERIC_MODE_KIND2: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_KMEANS_NUMERIC_MODE_ENUM: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_KMEANS_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KMEANS_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KMEANS_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KMEANS_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_LINEARREGRESSION_NUMERIC_MODE_KIND0: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_LINEARREGRESSION_NUMERIC_MODE_KIND1: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_LINEARREGRESSION_NUMERIC_MODE_KIND2: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_LINEARREGRESSION_NUMERIC_MODE_ENUM: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_LINEARREGRESSION_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RIDGE_ALPHA_KIND3: StaticString = "TypeError: '<' not supported between instances of 'str' and 'float'"
+comptime SCHEMA_TEXT_RIDGE_ALPHA_KIND4: StaticString = "TypeError: must be real number, not NoneType"
+comptime SCHEMA_TEXT_RIDGE_ALPHA_LOW: StaticString = "alpha must be non-negative, got {str}"
+comptime SCHEMA_TEXT_RIDGE_SOLVER_KIND0: StaticString = "TypeError: solver {repr} is not supported"
+comptime SCHEMA_TEXT_RIDGE_SOLVER_KIND1: StaticString = "TypeError: solver {repr} is not supported"
+comptime SCHEMA_TEXT_RIDGE_SOLVER_KIND2: StaticString = "TypeError: solver {repr} is not supported"
+comptime SCHEMA_TEXT_RIDGE_SOLVER_KIND4: StaticString = "TypeError: solver {repr} is not supported"
+comptime SCHEMA_TEXT_RIDGE_SOLVER_REFUSED_SVD: StaticString = "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv"
+comptime SCHEMA_TEXT_RIDGE_SOLVER_REFUSED_CD: StaticString = "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv"
+comptime SCHEMA_TEXT_RIDGE_SOLVER_ENUM: StaticString = "TypeError: solver {repr} is not supported"
+comptime SCHEMA_TEXT_RIDGE_NORMALIZE_REFUSE: StaticString = "NotImplementedError: mojolearn Ridge: normalize is not implemented (preprocess.cuh:76-108, the meanvar arm of preProcessData; glm/NOT_IMPLEMENTED.tsv)"
+comptime SCHEMA_TEXT_RIDGE_NUMERIC_MODE_KIND0: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_RIDGE_NUMERIC_MODE_KIND1: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_RIDGE_NUMERIC_MODE_KIND2: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_RIDGE_NUMERIC_MODE_ENUM: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_RIDGE_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RIDGE_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RIDGE_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RIDGE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_STANDARDSCALER_COPY_KIND0: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_COPY_KIND1: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_COPY_KIND3: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_COPY_KIND4: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_WITH_MEAN_KIND0: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_WITH_MEAN_KIND1: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_WITH_MEAN_KIND3: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_WITH_MEAN_KIND4: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_WITH_STD_KIND0: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_WITH_STD_KIND1: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_WITH_STD_KIND3: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_WITH_STD_KIND4: StaticString = "copy, with_mean and with_std must be bools"
+comptime SCHEMA_TEXT_STANDARDSCALER_NUMERIC_MODE_KIND0: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_STANDARDSCALER_NUMERIC_MODE_KIND1: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_STANDARDSCALER_NUMERIC_MODE_KIND2: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_STANDARDSCALER_NUMERIC_MODE_ENUM: StaticString = "numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_STANDARDSCALER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_STANDARDSCALER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_STANDARDSCALER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_STANDARDSCALER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 
 
 def schema_estimator_name(index: Int) -> String:
@@ -77,10 +288,10 @@ def _estimator_0() -> SchemaEstimator:
     # criterion
     var p0 = SchemaParam("criterion", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gini"))
-    p0.kind_texts[0] = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
-    p0.kind_texts[1] = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
-    p0.kind_texts[2] = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
-    p0.kind_texts[4] = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+    p0.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_KIND4)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 2
     p0.spellings.append("gini")
@@ -90,105 +301,105 @@ def _estimator_0() -> SchemaEstimator:
     p0.spellings.append("log_loss")
     p0.codes.append(1.0)
     p0.refused.append("absolute_error")
-    p0.refused_texts.append("NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.")
+    p0.refused_texts.append(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_REFUSED_ABSOLUTE_ERROR))
     p0.refused.append("mae")
-    p0.refused_texts.append("NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.")
+    p0.refused_texts.append(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_REFUSED_MAE))
     p0.refused.append("friedman_mse")
-    p0.refused_texts.append("NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored.")
-    p0.enum_text = "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+    p0.refused_texts.append(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_REFUSED_FRIEDMAN_MSE))
+    p0.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_ENUM)
     e.params.append(p0^)
     # min_weight_fraction_leaf
     var p1 = SchemaParam("min_weight_fraction_leaf", SCHEMA_NUMBER)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    p1.kind_texts[2] = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
-    p1.kind_texts[3] = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
-    p1.kind_texts[4] = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+    p1.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_KIND2)
+    p1.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_KIND3)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_KIND4)
     p1.pack = SCHEMA_PACK_APPEND_SLOT
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = True
-    p1.low_text = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+    p1.low_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_LOW)
     p1.has_high = True
     p1.high = 0.5
     p1.high_inclusive = True
-    p1.high_text = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+    p1.high_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_HIGH)
     e.params.append(p1^)
     # max_leaf_nodes
     var p2 = SchemaParam("max_leaf_nodes", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p2.refuse_text = "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored."
+    p2.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAF_NODES_REFUSE)
     e.params.append(p2^)
     # oob_score
     var p3 = SchemaParam("oob_score", SCHEMA_TRUTHY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    p3.kind_texts[0] = "oob_score must be a boolean; callable scoring is not supported"
-    p3.kind_texts[1] = "oob_score must be a boolean; callable scoring is not supported"
-    p3.kind_texts[3] = "oob_score must be a boolean; callable scoring is not supported"
-    p3.kind_texts[4] = "oob_score must be a boolean; callable scoring is not supported"
+    p3.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND0)
+    p3.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND1)
+    p3.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND3)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND4)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 11
     p3.requires = "bootstrap"
-    p3.requires_text = "oob_score=True requires bootstrap=True"
+    p3.requires_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_REQUIRES)
     e.params.append(p3^)
     # warm_start
     var p4 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p4.refuse_truthy = True
-    p4.refuse_text = "NotImplementedError: warm_start=True is not implemented: there is no incremental fit here, and accepting it would silently refit from scratch. Refused by name rather than accepted and ignored."
+    p4.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_WARM_START_REFUSE)
     e.params.append(p4^)
     # ccp_alpha
     var p5 = SchemaParam("ccp_alpha", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     p5.refuse_truthy = True
-    p5.refuse_text = "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored."
+    p5.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CCP_ALPHA_REFUSE)
     e.params.append(p5^)
     # class_weight
     var p6 = SchemaParam("class_weight", SCHEMA_ENUM)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p6.kind_texts[0] = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
-    p6.kind_texts[1] = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
-    p6.kind_texts[2] = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
+    p6.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND0)
+    p6.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND1)
+    p6.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND2)
     p6.refused.append("balanced")
-    p6.refused_texts.append("NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)")
-    p6.enum_text = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
+    p6.refused_texts.append(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_REFUSED_BALANCED))
+    p6.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_ENUM)
     e.params.append(p6^)
     # monotonic_cst
     var p7 = SchemaParam("monotonic_cst", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p7.refuse_text = "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored."
+    p7.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MONOTONIC_CST_REFUSE)
     e.params.append(p7^)
     # n_jobs
     var p8 = SchemaParam("n_jobs", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p8.refuse_text = "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit is one host thread driving the GPU. Refused by name rather than accepted and ignored."
+    p8.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_JOBS_REFUSE)
     e.params.append(p8^)
     # verbose
     var p9 = SchemaParam("verbose", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     p9.refuse_truthy = True
-    p9.refuse_text = "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored."
+    p9.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_VERBOSE_REFUSE)
     e.params.append(p9^)
     # max_samples
     var p10 = SchemaParam("max_samples", SCHEMA_NUMBER)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p10.kind_texts[3] = "ValueError: could not convert string to float: {repr}"
+    p10.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_KIND3)
     p10.pack = SCHEMA_PACK_SLOT
     p10.index = 12
     p10.none_number = 1.0
     p10.has_low = True
     p10.low = 0.0
     p10.low_inclusive = False
-    p10.low_text = "max_samples={str} is outside (0, 1]"
+    p10.low_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_LOW)
     p10.has_high = True
     p10.high = 1.0
     p10.high_inclusive = True
-    p10.high_text = "max_samples={str} is outside (0, 1]"
+    p10.high_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_HIGH)
     e.params.append(p10^)
     # n_estimators
     var p11 = SchemaParam("n_estimators", SCHEMA_NUMBER)
     p11.default_value = SchemaValue(SCHEMA_VALUE_INT, 100.0, String(""))
-    p11.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p11.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p11.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_ESTIMATORS_KIND3)
+    p11.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_ESTIMATORS_KIND4)
     p11.pack = SCHEMA_PACK_SLOT
     p11.index = 3
     p11.truncate = True
@@ -196,7 +407,7 @@ def _estimator_0() -> SchemaEstimator:
     # max_depth
     var p12 = SchemaParam("max_depth", SCHEMA_NUMBER)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p12.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
+    p12.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_DEPTH_KIND3)
     p12.pack = SCHEMA_PACK_SLOT
     p12.index = 4
     p12.truncate = True
@@ -205,15 +416,15 @@ def _estimator_0() -> SchemaEstimator:
     # max_leaves
     var p13 = SchemaParam("max_leaves", SCHEMA_MAX_LEAVES)
     p13.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
-    p13.kind_texts[2] = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
-    p13.kind_texts[3] = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+    p13.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_KIND2)
+    p13.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_KIND3)
     p13.pack = SCHEMA_PACK_SLOT
     p13.index = 5
     p13.has_low = True
     p13.low = 0.0
     p13.low_inclusive = False
-    p13.low_text = "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
-    p13.enum_text = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+    p13.low_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_LOW)
+    p13.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_ENUM)
     e.params.append(p13^)
     # max_features
     var p14 = SchemaParam("max_features", SCHEMA_MAX_FEATURES)
@@ -223,14 +434,14 @@ def _estimator_0() -> SchemaEstimator:
     p14.has_high = True
     p14.high = 1.0
     p14.high_inclusive = True
-    p14.high_text = "max_features={str} is outside (0, 1]"
-    p14.enum_text = "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count"
+    p14.high_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_HIGH)
+    p14.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_ENUM)
     e.params.append(p14^)
     # n_bins
     var p15 = SchemaParam("n_bins", SCHEMA_NUMBER)
     p15.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
-    p15.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p15.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p15.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_BINS_KIND3)
+    p15.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_BINS_KIND4)
     p15.pack = SCHEMA_PACK_SLOT
     p15.index = 7
     p15.truncate = True
@@ -238,8 +449,8 @@ def _estimator_0() -> SchemaEstimator:
     # min_samples_leaf
     var p16 = SchemaParam("min_samples_leaf", SCHEMA_NUMBER)
     p16.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    p16.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p16.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p16.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_SAMPLES_LEAF_KIND3)
+    p16.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_SAMPLES_LEAF_KIND4)
     p16.pack = SCHEMA_PACK_SLOT
     p16.index = 8
     p16.truncate = True
@@ -247,8 +458,8 @@ def _estimator_0() -> SchemaEstimator:
     # min_samples_split
     var p17 = SchemaParam("min_samples_split", SCHEMA_NUMBER)
     p17.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
-    p17.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p17.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p17.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_SAMPLES_SPLIT_KIND3)
+    p17.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_SAMPLES_SPLIT_KIND4)
     p17.pack = SCHEMA_PACK_SLOT
     p17.index = 9
     p17.truncate = True
@@ -256,8 +467,8 @@ def _estimator_0() -> SchemaEstimator:
     # min_impurity_decrease
     var p18 = SchemaParam("min_impurity_decrease", SCHEMA_NUMBER)
     p18.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    p18.kind_texts[3] = "ValueError: could not convert string to float: {repr}"
-    p18.kind_texts[4] = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+    p18.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_IMPURITY_DECREASE_KIND3)
+    p18.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_IMPURITY_DECREASE_KIND4)
     p18.pack = SCHEMA_PACK_SLOT
     p18.index = 10
     e.params.append(p18^)
@@ -270,7 +481,7 @@ def _estimator_0() -> SchemaEstimator:
     # random_state
     var p20 = SchemaParam("random_state", SCHEMA_NUMBER)
     p20.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p20.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
+    p20.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_RANDOM_STATE_KIND3)
     p20.pack = SCHEMA_PACK_SLOT
     p20.index = 13
     p20.truncate = True
@@ -279,8 +490,8 @@ def _estimator_0() -> SchemaEstimator:
     # n_streams
     var p21 = SchemaParam("n_streams", SCHEMA_NUMBER)
     p21.default_value = SchemaValue(SCHEMA_VALUE_INT, 4.0, String(""))
-    p21.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p21.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p21.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_STREAMS_KIND3)
+    p21.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_STREAMS_KIND4)
     p21.pack = SCHEMA_PACK_SLOT
     p21.index = 14
     p21.truncate = True
@@ -288,8 +499,8 @@ def _estimator_0() -> SchemaEstimator:
     # max_batch_size
     var p22 = SchemaParam("max_batch_size", SCHEMA_NUMBER)
     p22.default_value = SchemaValue(SCHEMA_VALUE_INT, 4096.0, String(""))
-    p22.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p22.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p22.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_BATCH_SIZE_KIND3)
+    p22.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_BATCH_SIZE_KIND4)
     p22.pack = SCHEMA_PACK_SLOT
     p22.index = 15
     p22.truncate = True
@@ -297,23 +508,23 @@ def _estimator_0() -> SchemaEstimator:
     # inference_engine
     var p23 = SchemaParam("inference_engine", SCHEMA_ENUM)
     p23.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    p23.kind_texts[0] = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
-    p23.kind_texts[1] = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
-    p23.kind_texts[2] = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
-    p23.kind_texts[4] = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+    p23.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_KIND0)
+    p23.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_KIND1)
+    p23.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_KIND2)
+    p23.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_KIND4)
     p23.pack = SCHEMA_PACK_WORD
     p23.index = 9
     p23.spellings.append("auto")
     p23.codes.append(0.0)
-    p23.enum_text = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+    p23.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_ENUM)
     e.params.append(p23^)
     # device
     var p24 = SchemaParam("device", SCHEMA_DEVICE)
     p24.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p24.kind_texts[0] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p24.kind_texts[1] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p24.kind_texts[2] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p24.enum_text = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+    p24.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_KIND0)
+    p24.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_KIND1)
+    p24.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_KIND2)
+    p24.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_ENUM)
     e.params.append(p24^)
     return e^
 
@@ -351,10 +562,10 @@ def _estimator_1() -> SchemaEstimator:
     # criterion
     var p0 = SchemaParam("criterion", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("squared_error"))
-    p0.kind_texts[0] = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
-    p0.kind_texts[1] = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
-    p0.kind_texts[2] = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
-    p0.kind_texts[4] = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+    p0.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_KIND4)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 2
     p0.spellings.append("squared_error")
@@ -368,95 +579,95 @@ def _estimator_1() -> SchemaEstimator:
     p0.spellings.append("inverse_gaussian")
     p0.codes.append(6.0)
     p0.refused.append("absolute_error")
-    p0.refused_texts.append("NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.")
+    p0.refused_texts.append(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_ABSOLUTE_ERROR))
     p0.refused.append("mae")
-    p0.refused_texts.append("NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.")
+    p0.refused_texts.append(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_MAE))
     p0.refused.append("friedman_mse")
-    p0.refused_texts.append("NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored.")
-    p0.enum_text = "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+    p0.refused_texts.append(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_FRIEDMAN_MSE))
+    p0.enum_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_ENUM)
     e.params.append(p0^)
     # min_weight_fraction_leaf
     var p1 = SchemaParam("min_weight_fraction_leaf", SCHEMA_NUMBER)
     p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    p1.kind_texts[2] = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
-    p1.kind_texts[3] = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
-    p1.kind_texts[4] = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+    p1.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_KIND2)
+    p1.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_KIND3)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_KIND4)
     p1.pack = SCHEMA_PACK_APPEND_SLOT
     p1.has_low = True
     p1.low = 0.0
     p1.low_inclusive = True
-    p1.low_text = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+    p1.low_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_LOW)
     p1.has_high = True
     p1.high = 0.5
     p1.high_inclusive = True
-    p1.high_text = "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+    p1.high_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_WEIGHT_FRACTION_LEAF_HIGH)
     e.params.append(p1^)
     # max_leaf_nodes
     var p2 = SchemaParam("max_leaf_nodes", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p2.refuse_text = "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored."
+    p2.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAF_NODES_REFUSE)
     e.params.append(p2^)
     # oob_score
     var p3 = SchemaParam("oob_score", SCHEMA_TRUTHY)
     p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    p3.kind_texts[0] = "oob_score must be a boolean; callable scoring is not supported"
-    p3.kind_texts[1] = "oob_score must be a boolean; callable scoring is not supported"
-    p3.kind_texts[3] = "oob_score must be a boolean; callable scoring is not supported"
-    p3.kind_texts[4] = "oob_score must be a boolean; callable scoring is not supported"
+    p3.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_KIND0)
+    p3.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_KIND1)
+    p3.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_KIND3)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_KIND4)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 11
     p3.requires = "bootstrap"
-    p3.requires_text = "oob_score=True requires bootstrap=True"
+    p3.requires_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_OOB_SCORE_REQUIRES)
     e.params.append(p3^)
     # warm_start
     var p4 = SchemaParam("warm_start", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p4.refuse_truthy = True
-    p4.refuse_text = "NotImplementedError: warm_start=True is not implemented: there is no incremental fit here, and accepting it would silently refit from scratch. Refused by name rather than accepted and ignored."
+    p4.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_WARM_START_REFUSE)
     e.params.append(p4^)
     # ccp_alpha
     var p5 = SchemaParam("ccp_alpha", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
     p5.refuse_truthy = True
-    p5.refuse_text = "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored."
+    p5.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CCP_ALPHA_REFUSE)
     e.params.append(p5^)
     # monotonic_cst
     var p6 = SchemaParam("monotonic_cst", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p6.refuse_text = "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored."
+    p6.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MONOTONIC_CST_REFUSE)
     e.params.append(p6^)
     # n_jobs
     var p7 = SchemaParam("n_jobs", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p7.refuse_text = "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit is one host thread driving the GPU. Refused by name rather than accepted and ignored."
+    p7.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_JOBS_REFUSE)
     e.params.append(p7^)
     # verbose
     var p8 = SchemaParam("verbose", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
     p8.refuse_truthy = True
-    p8.refuse_text = "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored."
+    p8.refuse_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_VERBOSE_REFUSE)
     e.params.append(p8^)
     # max_samples
     var p9 = SchemaParam("max_samples", SCHEMA_NUMBER)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p9.kind_texts[3] = "ValueError: could not convert string to float: {repr}"
+    p9.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_SAMPLES_KIND3)
     p9.pack = SCHEMA_PACK_SLOT
     p9.index = 12
     p9.none_number = 1.0
     p9.has_low = True
     p9.low = 0.0
     p9.low_inclusive = False
-    p9.low_text = "max_samples={str} is outside (0, 1]"
+    p9.low_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_SAMPLES_LOW)
     p9.has_high = True
     p9.high = 1.0
     p9.high_inclusive = True
-    p9.high_text = "max_samples={str} is outside (0, 1]"
+    p9.high_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_SAMPLES_HIGH)
     e.params.append(p9^)
     # n_estimators
     var p10 = SchemaParam("n_estimators", SCHEMA_NUMBER)
     p10.default_value = SchemaValue(SCHEMA_VALUE_INT, 100.0, String(""))
-    p10.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p10.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p10.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_ESTIMATORS_KIND3)
+    p10.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_ESTIMATORS_KIND4)
     p10.pack = SCHEMA_PACK_SLOT
     p10.index = 3
     p10.truncate = True
@@ -464,7 +675,7 @@ def _estimator_1() -> SchemaEstimator:
     # max_depth
     var p11 = SchemaParam("max_depth", SCHEMA_NUMBER)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p11.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
+    p11.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_DEPTH_KIND3)
     p11.pack = SCHEMA_PACK_SLOT
     p11.index = 4
     p11.truncate = True
@@ -473,15 +684,15 @@ def _estimator_1() -> SchemaEstimator:
     # max_leaves
     var p12 = SchemaParam("max_leaves", SCHEMA_MAX_LEAVES)
     p12.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
-    p12.kind_texts[2] = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
-    p12.kind_texts[3] = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+    p12.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_KIND2)
+    p12.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_KIND3)
     p12.pack = SCHEMA_PACK_SLOT
     p12.index = 5
     p12.has_low = True
     p12.low = 0.0
     p12.low_inclusive = False
-    p12.low_text = "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
-    p12.enum_text = "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count"
+    p12.low_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_LOW)
+    p12.enum_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_ENUM)
     e.params.append(p12^)
     # max_features
     var p13 = SchemaParam("max_features", SCHEMA_MAX_FEATURES)
@@ -491,14 +702,14 @@ def _estimator_1() -> SchemaEstimator:
     p13.has_high = True
     p13.high = 1.0
     p13.high_inclusive = True
-    p13.high_text = "max_features={str} is outside (0, 1]"
-    p13.enum_text = "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count"
+    p13.high_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_HIGH)
+    p13.enum_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_ENUM)
     e.params.append(p13^)
     # n_bins
     var p14 = SchemaParam("n_bins", SCHEMA_NUMBER)
     p14.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
-    p14.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p14.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p14.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_BINS_KIND3)
+    p14.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_BINS_KIND4)
     p14.pack = SCHEMA_PACK_SLOT
     p14.index = 7
     p14.truncate = True
@@ -506,8 +717,8 @@ def _estimator_1() -> SchemaEstimator:
     # min_samples_leaf
     var p15 = SchemaParam("min_samples_leaf", SCHEMA_NUMBER)
     p15.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    p15.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p15.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p15.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_SAMPLES_LEAF_KIND3)
+    p15.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_SAMPLES_LEAF_KIND4)
     p15.pack = SCHEMA_PACK_SLOT
     p15.index = 8
     p15.truncate = True
@@ -515,8 +726,8 @@ def _estimator_1() -> SchemaEstimator:
     # min_samples_split
     var p16 = SchemaParam("min_samples_split", SCHEMA_NUMBER)
     p16.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
-    p16.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p16.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p16.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_SAMPLES_SPLIT_KIND3)
+    p16.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_SAMPLES_SPLIT_KIND4)
     p16.pack = SCHEMA_PACK_SLOT
     p16.index = 9
     p16.truncate = True
@@ -524,8 +735,8 @@ def _estimator_1() -> SchemaEstimator:
     # min_impurity_decrease
     var p17 = SchemaParam("min_impurity_decrease", SCHEMA_NUMBER)
     p17.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    p17.kind_texts[3] = "ValueError: could not convert string to float: {repr}"
-    p17.kind_texts[4] = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+    p17.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_IMPURITY_DECREASE_KIND3)
+    p17.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MIN_IMPURITY_DECREASE_KIND4)
     p17.pack = SCHEMA_PACK_SLOT
     p17.index = 10
     e.params.append(p17^)
@@ -538,7 +749,7 @@ def _estimator_1() -> SchemaEstimator:
     # random_state
     var p19 = SchemaParam("random_state", SCHEMA_NUMBER)
     p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p19.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
+    p19.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_RANDOM_STATE_KIND3)
     p19.pack = SCHEMA_PACK_SLOT
     p19.index = 13
     p19.truncate = True
@@ -547,8 +758,8 @@ def _estimator_1() -> SchemaEstimator:
     # n_streams
     var p20 = SchemaParam("n_streams", SCHEMA_NUMBER)
     p20.default_value = SchemaValue(SCHEMA_VALUE_INT, 4.0, String(""))
-    p20.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p20.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p20.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_STREAMS_KIND3)
+    p20.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_STREAMS_KIND4)
     p20.pack = SCHEMA_PACK_SLOT
     p20.index = 14
     p20.truncate = True
@@ -556,8 +767,8 @@ def _estimator_1() -> SchemaEstimator:
     # max_batch_size
     var p21 = SchemaParam("max_batch_size", SCHEMA_NUMBER)
     p21.default_value = SchemaValue(SCHEMA_VALUE_INT, 4096.0, String(""))
-    p21.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p21.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p21.kind_texts[3] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_BATCH_SIZE_KIND3)
+    p21.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_BATCH_SIZE_KIND4)
     p21.pack = SCHEMA_PACK_SLOT
     p21.index = 15
     p21.truncate = True
@@ -565,23 +776,23 @@ def _estimator_1() -> SchemaEstimator:
     # inference_engine
     var p22 = SchemaParam("inference_engine", SCHEMA_ENUM)
     p22.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    p22.kind_texts[0] = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
-    p22.kind_texts[1] = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
-    p22.kind_texts[2] = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
-    p22.kind_texts[4] = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+    p22.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_KIND0)
+    p22.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_KIND1)
+    p22.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_KIND2)
+    p22.kind_texts[4] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_KIND4)
     p22.pack = SCHEMA_PACK_WORD
     p22.index = 9
     p22.spellings.append("auto")
     p22.codes.append(0.0)
-    p22.enum_text = "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+    p22.enum_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_ENUM)
     e.params.append(p22^)
     # device
     var p23 = SchemaParam("device", SCHEMA_DEVICE)
     p23.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p23.kind_texts[0] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p23.kind_texts[1] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p23.kind_texts[2] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p23.enum_text = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+    p23.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_KIND0)
+    p23.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_KIND1)
+    p23.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_KIND2)
+    p23.enum_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_ENUM)
     e.params.append(p23^)
     return e^
 
@@ -592,9 +803,9 @@ def _estimator_2() -> SchemaEstimator:
     # init
     var p0 = SchemaParam("init", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("k-means++"))
-    p0.kind_texts[1] = "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
-    p0.kind_texts[2] = "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
-    p0.kind_texts[4] = "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
+    p0.kind_texts[1] = String(SCHEMA_TEXT_KMEANS_INIT_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_KMEANS_INIT_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_INIT_KIND4)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 1
     p0.spellings.append("k-means++")
@@ -602,18 +813,18 @@ def _estimator_2() -> SchemaEstimator:
     p0.spellings.append("random")
     p0.codes.append(1.0)
     p0.refused.append("array")
-    p0.refused_texts.append("NotImplementedError: mojolearn core C API: init='array' (explicit initial centers) is not supported yet")
-    p0.enum_text = "mojolearn: init must be one of ['array', 'k-means++', 'random'], got {repr}"
+    p0.refused_texts.append(String(SCHEMA_TEXT_KMEANS_INIT_REFUSED_ARRAY))
+    p0.enum_text = String(SCHEMA_TEXT_KMEANS_INIT_ENUM)
     e.params.append(p0^)
     # init_centroids
     var p1 = SchemaParam("init_centroids", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p1.refuse_text = "NotImplementedError: mojolearn core C API: init_centroids (explicit initial centers) is not supported yet"
+    p1.refuse_text = String(SCHEMA_TEXT_KMEANS_INIT_CENTROIDS_REFUSE)
     e.params.append(p1^)
     # metric
     var p2 = SchemaParam("metric", SCHEMA_ENUM)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
-    p2.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p2.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_METRIC_KIND4)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 6
     p2.spellings.append("euclidean")
@@ -622,30 +833,30 @@ def _estimator_2() -> SchemaEstimator:
     p2.codes.append(0.0)
     p2.spellings.append("l2_sqrt_expanded")
     p2.codes.append(1.0)
-    p2.enum_text = "mojolearn: metric must be one of ['euclidean', 'l2_expanded', 'l2_sqrt_expanded'], got {repr}"
+    p2.enum_text = String(SCHEMA_TEXT_KMEANS_METRIC_ENUM)
     e.params.append(p2^)
     # oversampling_factor
     var p3 = SchemaParam("oversampling_factor", SCHEMA_NUMBER)
     p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String(""))
-    p3.kind_texts[2] = "TypeError: mojolearn: oversampling_factor must be a float, got bool"
-    p3.kind_texts[3] = "TypeError: mojolearn: oversampling_factor must be a float, got str"
-    p3.kind_texts[4] = "TypeError: mojolearn: oversampling_factor must be a float, got NoneType"
+    p3.kind_texts[2] = String(SCHEMA_TEXT_KMEANS_OVERSAMPLING_FACTOR_KIND2)
+    p3.kind_texts[3] = String(SCHEMA_TEXT_KMEANS_OVERSAMPLING_FACTOR_KIND3)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_OVERSAMPLING_FACTOR_KIND4)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 7
     e.params.append(p3^)
     # tol
     var p4 = SchemaParam("tol", SCHEMA_NUMBER)
     p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0001, String(""))
-    p4.kind_texts[3] = "ValueError: could not convert string to float: {repr}"
-    p4.kind_texts[4] = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+    p4.kind_texts[3] = String(SCHEMA_TEXT_KMEANS_TOL_KIND3)
+    p4.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_TOL_KIND4)
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 4
     e.params.append(p4^)
     # random_state
     var p5 = SchemaParam("random_state", SCHEMA_NUMBER)
     p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    p5.kind_texts[3] = "ValueError: invalid literal for int() with base 10: {repr}"
-    p5.kind_texts[4] = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    p5.kind_texts[3] = String(SCHEMA_TEXT_KMEANS_RANDOM_STATE_KIND3)
+    p5.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_RANDOM_STATE_KIND4)
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 5
     p5.truncate = True
@@ -653,30 +864,30 @@ def _estimator_2() -> SchemaEstimator:
     # n_clusters
     var p6 = SchemaParam("n_clusters", SCHEMA_NUMBER)
     p6.default_value = SchemaValue(SCHEMA_VALUE_INT, 8.0, String(""))
-    p6.kind_texts[1] = "TypeError: 'float' object cannot be interpreted as an integer"
-    p6.kind_texts[2] = "core host: integers expected, not booleans"
-    p6.kind_texts[3] = "TypeError: 'str' object cannot be interpreted as an integer"
-    p6.kind_texts[4] = "TypeError: 'NoneType' object cannot be interpreted as an integer"
+    p6.kind_texts[1] = String(SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND1)
+    p6.kind_texts[2] = String(SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND2)
+    p6.kind_texts[3] = String(SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND3)
+    p6.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_N_CLUSTERS_KIND4)
     p6.pack = SCHEMA_PACK_WORD
     p6.index = 0
     e.params.append(p6^)
     # max_iter
     var p7 = SchemaParam("max_iter", SCHEMA_NUMBER)
     p7.default_value = SchemaValue(SCHEMA_VALUE_INT, 300.0, String(""))
-    p7.kind_texts[1] = "TypeError: 'float' object cannot be interpreted as an integer"
-    p7.kind_texts[2] = "core host: integers expected, not booleans"
-    p7.kind_texts[3] = "TypeError: 'str' object cannot be interpreted as an integer"
-    p7.kind_texts[4] = "TypeError: 'NoneType' object cannot be interpreted as an integer"
+    p7.kind_texts[1] = String(SCHEMA_TEXT_KMEANS_MAX_ITER_KIND1)
+    p7.kind_texts[2] = String(SCHEMA_TEXT_KMEANS_MAX_ITER_KIND2)
+    p7.kind_texts[3] = String(SCHEMA_TEXT_KMEANS_MAX_ITER_KIND3)
+    p7.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_MAX_ITER_KIND4)
     p7.pack = SCHEMA_PACK_WORD
     p7.index = 3
     e.params.append(p7^)
     # n_init
     var p8 = SchemaParam("n_init", SCHEMA_NUMBER)
     p8.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    p8.kind_texts[1] = "TypeError: 'float' object cannot be interpreted as an integer"
-    p8.kind_texts[2] = "core host: integers expected, not booleans"
-    p8.kind_texts[3] = "TypeError: 'str' object cannot be interpreted as an integer"
-    p8.kind_texts[4] = "TypeError: 'NoneType' object cannot be interpreted as an integer"
+    p8.kind_texts[1] = String(SCHEMA_TEXT_KMEANS_N_INIT_KIND1)
+    p8.kind_texts[2] = String(SCHEMA_TEXT_KMEANS_N_INIT_KIND2)
+    p8.kind_texts[3] = String(SCHEMA_TEXT_KMEANS_N_INIT_KIND3)
+    p8.kind_texts[4] = String(SCHEMA_TEXT_KMEANS_N_INIT_KIND4)
     p8.pack = SCHEMA_PACK_WORD
     p8.index = 2
     e.params.append(p8^)
@@ -691,18 +902,18 @@ def _estimator_2() -> SchemaEstimator:
     # numeric_mode
     var p11 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p11.kind_texts[0] = "numeric_mode must be fast, identical or None"
-    p11.kind_texts[1] = "numeric_mode must be fast, identical or None"
-    p11.kind_texts[2] = "numeric_mode must be fast, identical or None"
-    p11.enum_text = "numeric_mode must be fast, identical or None"
+    p11.kind_texts[0] = String(SCHEMA_TEXT_KMEANS_NUMERIC_MODE_KIND0)
+    p11.kind_texts[1] = String(SCHEMA_TEXT_KMEANS_NUMERIC_MODE_KIND1)
+    p11.kind_texts[2] = String(SCHEMA_TEXT_KMEANS_NUMERIC_MODE_KIND2)
+    p11.enum_text = String(SCHEMA_TEXT_KMEANS_NUMERIC_MODE_ENUM)
     e.params.append(p11^)
     # device
     var p12 = SchemaParam("device", SCHEMA_DEVICE)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p12.kind_texts[0] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p12.kind_texts[1] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p12.kind_texts[2] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p12.enum_text = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+    p12.kind_texts[0] = String(SCHEMA_TEXT_KMEANS_DEVICE_KIND0)
+    p12.kind_texts[1] = String(SCHEMA_TEXT_KMEANS_DEVICE_KIND1)
+    p12.kind_texts[2] = String(SCHEMA_TEXT_KMEANS_DEVICE_KIND2)
+    p12.enum_text = String(SCHEMA_TEXT_KMEANS_DEVICE_ENUM)
     e.params.append(p12^)
     return e^
 
@@ -723,18 +934,18 @@ def _estimator_3() -> SchemaEstimator:
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p1.kind_texts[0] = "numeric_mode must be fast, identical or None"
-    p1.kind_texts[1] = "numeric_mode must be fast, identical or None"
-    p1.kind_texts[2] = "numeric_mode must be fast, identical or None"
-    p1.enum_text = "numeric_mode must be fast, identical or None"
+    p1.kind_texts[0] = String(SCHEMA_TEXT_LINEARREGRESSION_NUMERIC_MODE_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_LINEARREGRESSION_NUMERIC_MODE_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_LINEARREGRESSION_NUMERIC_MODE_KIND2)
+    p1.enum_text = String(SCHEMA_TEXT_LINEARREGRESSION_NUMERIC_MODE_ENUM)
     e.params.append(p1^)
     # device
     var p2 = SchemaParam("device", SCHEMA_DEVICE)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p2.kind_texts[0] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p2.kind_texts[1] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p2.kind_texts[2] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p2.enum_text = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+    p2.kind_texts[0] = String(SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND0)
+    p2.kind_texts[1] = String(SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND1)
+    p2.kind_texts[2] = String(SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND2)
+    p2.enum_text = String(SCHEMA_TEXT_LINEARREGRESSION_DEVICE_ENUM)
     e.params.append(p2^)
     return e^
 
@@ -747,37 +958,37 @@ def _estimator_4() -> SchemaEstimator:
     # alpha
     var p0 = SchemaParam("alpha", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    p0.kind_texts[3] = "TypeError: '<' not supported between instances of 'str' and 'float'"
-    p0.kind_texts[4] = "TypeError: must be real number, not NoneType"
+    p0.kind_texts[3] = String(SCHEMA_TEXT_RIDGE_ALPHA_KIND3)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_RIDGE_ALPHA_KIND4)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 2
     p0.has_low = True
     p0.low = 0.0
     p0.low_inclusive = True
-    p0.low_text = "alpha must be non-negative, got {str}"
+    p0.low_text = String(SCHEMA_TEXT_RIDGE_ALPHA_LOW)
     e.params.append(p0^)
     # solver
     var p1 = SchemaParam("solver", SCHEMA_ENUM)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    p1.kind_texts[0] = "TypeError: solver {repr} is not supported"
-    p1.kind_texts[1] = "TypeError: solver {repr} is not supported"
-    p1.kind_texts[2] = "TypeError: solver {repr} is not supported"
-    p1.kind_texts[4] = "TypeError: solver {repr} is not supported"
+    p1.kind_texts[0] = String(SCHEMA_TEXT_RIDGE_SOLVER_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_RIDGE_SOLVER_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_RIDGE_SOLVER_KIND2)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_RIDGE_SOLVER_KIND4)
     p1.spellings.append("auto")
     p1.codes.append(0.0)
     p1.spellings.append("eig")
     p1.codes.append(0.0)
     p1.refused.append("svd")
-    p1.refused_texts.append("NotImplementedError: mojolearn Ridge: solver='svd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv")
+    p1.refused_texts.append(String(SCHEMA_TEXT_RIDGE_SOLVER_REFUSED_SVD))
     p1.refused.append("cd")
-    p1.refused_texts.append("NotImplementedError: mojolearn Ridge: solver='cd' is not implemented (ridgeSVD is raft::linalg::svdQR -> cuSOLVER gesvd; 'cd' is cuml/solvers/cd.pyx); solver='eig' (cuML's 'auto') is the implemented arm. See glm/NOT_IMPLEMENTED.tsv")
-    p1.enum_text = "TypeError: solver {repr} is not supported"
+    p1.refused_texts.append(String(SCHEMA_TEXT_RIDGE_SOLVER_REFUSED_CD))
+    p1.enum_text = String(SCHEMA_TEXT_RIDGE_SOLVER_ENUM)
     e.params.append(p1^)
     # normalize
     var p2 = SchemaParam("normalize", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p2.refuse_truthy = True
-    p2.refuse_text = "NotImplementedError: mojolearn Ridge: normalize is not implemented (preprocess.cuh:76-108, the meanvar arm of preProcessData; glm/NOT_IMPLEMENTED.tsv)"
+    p2.refuse_text = String(SCHEMA_TEXT_RIDGE_NORMALIZE_REFUSE)
     e.params.append(p2^)
     # fit_intercept
     var p3 = SchemaParam("fit_intercept", SCHEMA_TRUTHY)
@@ -788,18 +999,18 @@ def _estimator_4() -> SchemaEstimator:
     # numeric_mode
     var p4 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p4.kind_texts[0] = "numeric_mode must be fast, identical or None"
-    p4.kind_texts[1] = "numeric_mode must be fast, identical or None"
-    p4.kind_texts[2] = "numeric_mode must be fast, identical or None"
-    p4.enum_text = "numeric_mode must be fast, identical or None"
+    p4.kind_texts[0] = String(SCHEMA_TEXT_RIDGE_NUMERIC_MODE_KIND0)
+    p4.kind_texts[1] = String(SCHEMA_TEXT_RIDGE_NUMERIC_MODE_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_RIDGE_NUMERIC_MODE_KIND2)
+    p4.enum_text = String(SCHEMA_TEXT_RIDGE_NUMERIC_MODE_ENUM)
     e.params.append(p4^)
     # device
     var p5 = SchemaParam("device", SCHEMA_DEVICE)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p5.kind_texts[0] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p5.kind_texts[1] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p5.kind_texts[2] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p5.enum_text = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+    p5.kind_texts[0] = String(SCHEMA_TEXT_RIDGE_DEVICE_KIND0)
+    p5.kind_texts[1] = String(SCHEMA_TEXT_RIDGE_DEVICE_KIND1)
+    p5.kind_texts[2] = String(SCHEMA_TEXT_RIDGE_DEVICE_KIND2)
+    p5.enum_text = String(SCHEMA_TEXT_RIDGE_DEVICE_ENUM)
     e.params.append(p5^)
     return e^
 
@@ -818,45 +1029,45 @@ def _estimator_5() -> SchemaEstimator:
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    p0.kind_texts[0] = "copy, with_mean and with_std must be bools"
-    p0.kind_texts[1] = "copy, with_mean and with_std must be bools"
-    p0.kind_texts[3] = "copy, with_mean and with_std must be bools"
-    p0.kind_texts[4] = "copy, with_mean and with_std must be bools"
+    p0.kind_texts[0] = String(SCHEMA_TEXT_STANDARDSCALER_COPY_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_STANDARDSCALER_COPY_KIND1)
+    p0.kind_texts[3] = String(SCHEMA_TEXT_STANDARDSCALER_COPY_KIND3)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_STANDARDSCALER_COPY_KIND4)
     e.params.append(p0^)
     # with_mean
     var p1 = SchemaParam("with_mean", SCHEMA_TRUTHY)
     p1.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    p1.kind_texts[0] = "copy, with_mean and with_std must be bools"
-    p1.kind_texts[1] = "copy, with_mean and with_std must be bools"
-    p1.kind_texts[3] = "copy, with_mean and with_std must be bools"
-    p1.kind_texts[4] = "copy, with_mean and with_std must be bools"
+    p1.kind_texts[0] = String(SCHEMA_TEXT_STANDARDSCALER_WITH_MEAN_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_STANDARDSCALER_WITH_MEAN_KIND1)
+    p1.kind_texts[3] = String(SCHEMA_TEXT_STANDARDSCALER_WITH_MEAN_KIND3)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_STANDARDSCALER_WITH_MEAN_KIND4)
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 1
     e.params.append(p1^)
     # with_std
     var p2 = SchemaParam("with_std", SCHEMA_TRUTHY)
     p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    p2.kind_texts[0] = "copy, with_mean and with_std must be bools"
-    p2.kind_texts[1] = "copy, with_mean and with_std must be bools"
-    p2.kind_texts[3] = "copy, with_mean and with_std must be bools"
-    p2.kind_texts[4] = "copy, with_mean and with_std must be bools"
+    p2.kind_texts[0] = String(SCHEMA_TEXT_STANDARDSCALER_WITH_STD_KIND0)
+    p2.kind_texts[1] = String(SCHEMA_TEXT_STANDARDSCALER_WITH_STD_KIND1)
+    p2.kind_texts[3] = String(SCHEMA_TEXT_STANDARDSCALER_WITH_STD_KIND3)
+    p2.kind_texts[4] = String(SCHEMA_TEXT_STANDARDSCALER_WITH_STD_KIND4)
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 2
     e.params.append(p2^)
     # numeric_mode
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p3.kind_texts[0] = "numeric_mode must be fast, identical or None"
-    p3.kind_texts[1] = "numeric_mode must be fast, identical or None"
-    p3.kind_texts[2] = "numeric_mode must be fast, identical or None"
-    p3.enum_text = "numeric_mode must be fast, identical or None"
+    p3.kind_texts[0] = String(SCHEMA_TEXT_STANDARDSCALER_NUMERIC_MODE_KIND0)
+    p3.kind_texts[1] = String(SCHEMA_TEXT_STANDARDSCALER_NUMERIC_MODE_KIND1)
+    p3.kind_texts[2] = String(SCHEMA_TEXT_STANDARDSCALER_NUMERIC_MODE_KIND2)
+    p3.enum_text = String(SCHEMA_TEXT_STANDARDSCALER_NUMERIC_MODE_ENUM)
     e.params.append(p3^)
     # device
     var p4 = SchemaParam("device", SCHEMA_DEVICE)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p4.kind_texts[0] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p4.kind_texts[1] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p4.kind_texts[2] = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-    p4.enum_text = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+    p4.kind_texts[0] = String(SCHEMA_TEXT_STANDARDSCALER_DEVICE_KIND0)
+    p4.kind_texts[1] = String(SCHEMA_TEXT_STANDARDSCALER_DEVICE_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_STANDARDSCALER_DEVICE_KIND2)
+    p4.enum_text = String(SCHEMA_TEXT_STANDARDSCALER_DEVICE_ENUM)
     e.params.append(p4^)
     return e^

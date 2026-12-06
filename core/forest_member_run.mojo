@@ -1423,9 +1423,19 @@ def _require_fitted(slot: _SlotPtr, estimator: String) raises:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
 
 
+def _public_name(slot: _SlotPtr, estimator: String) -> String:
+    """The public class name of the state's kind for a refusal the public surface also raises (lane CAPI,
+    2026-12-05: the schema's names, core/schema/forest.json; the family word "RandomForest" / "ExtraTrees" /
+    "DecisionTree" plus Classifier / Regressor). Built only on a refusal path: nothing on a call that passes.
+    A saved model (HostForest kinds) keeps the family word."""
+    if slot[].predict_only:
+        return estimator.copy()
+    return estimator + (String("Classifier") if slot[].classifier else String("Regressor"))
+
+
 def _width(slot: _SlotPtr, x: MemberMatrix, estimator: String) raises:
     if x.cols != slot[].features:
-        raise Error("ValueError: X has " + String(x.cols) + " features, but " + estimator
+        raise Error("ValueError: X has " + String(x.cols) + " features, but " + _public_name(slot, estimator)
             + " is expecting " + String(slot[].features) + " features as input.")
 
 

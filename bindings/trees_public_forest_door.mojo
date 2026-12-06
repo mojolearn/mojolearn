@@ -20,6 +20,20 @@
 # resident device snapshot is prepared and queried in the same call, and a
 # classifier `predict` decodes the resident labels (or the argmax of the
 # vote) without returning to Python between the vote and the decode.
+from core.member_schema import schema_fill
+from core.member_schema_table import (
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_ENUM, SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_ENUM,
+    SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_ABSOLUTE_ERROR, SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_MAE,
+    SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_FRIEDMAN_MSE,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_LOW, SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_ENUM,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_LOW, SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAF_NODES_REFUSE,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND0, SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_REQUIRES,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_WARM_START_REFUSE, SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CCP_ALPHA_REFUSE,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_ENUM, SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MONOTONIC_CST_REFUSE,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_JOBS_REFUSE, SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_VERBOSE_REFUSE,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_LOW, SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_ENUM,
+    SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_HIGH,
+)
 from bindings.mode_answer_door import answer_mode_object
 from bindings.labels_descriptor_boundary_door import labels_scope
 from core.mode_answer import MODE_FAMILY_FOREST
@@ -249,15 +263,27 @@ def _check_engine(engine: PythonObject) raises -> String:
     return name
 
 
+def _criterion_refused(spelling: String, shown: String) raises:
+    """A criterion the forests refuse by name (absolute_error, mae, friedman_mse): the schema's text, one copy
+    (core/schema/forest.json `refused`; the same texts in both RandomForest estimators)."""
+    if spelling == "absolute_error":
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_ABSOLUTE_ERROR))
+    if spelling == "mae":
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_MAE))
+    raise Error(String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_REFUSED_FRIEDMAN_MSE))
+
+
 def _criterion_code(criterion: PythonObject, table: PythonObject, unsupported: PythonObject, who: String) raises -> PythonObject:
     """`randomforest._criterion_code`."""
     var b = trees_builtins()
     if py_contains(table, criterion):
         return py_item(table, criterion)  # tail-call fix (2026-11-12): a std subscript returned directly is emitted as an LLVM tail call; LLVM may drop the borrowed key's stack store (Mojo 1.2.0). Read through the C API.
     if py_contains(unsupported, criterion):
-        _refuse("criterion=" + _repr(criterion), String(py_item(unsupported, criterion)))
-    raise Error("criterion=" + _repr(criterion) + " is not a " + who + " criterion here; accepted are "
-                + _repr(py_call(b.sorted, table)))
+        # The schema's text of this refused spelling (core/schema/forest.json; the C path raises it too).
+        _criterion_refused(String(py=criterion), _repr(criterion))
+    var shown = _repr(criterion)
+    raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CRITERION_ENUM if who == "classifier"
+                                   else SCHEMA_TEXT_RANDOMFORESTREGRESSOR_CRITERION_ENUM), shown, shown, String(""), who))
 
 
 def _float_or_absent(value: PythonObject) raises -> Optional[PythonObject]:
@@ -283,8 +309,8 @@ def _min_weight_fraction(value: PythonObject, who: String) raises -> PythonObjec
         var x = Float64(py=f.value())
         ok = x >= 0.0 and x <= 0.5
     if not ok:
-        raise Error("The 'min_weight_fraction_leaf' parameter of " + who + " must be a float"
-                    + " in the range [0.0, 0.5]. Got " + _repr(value) + " instead.")
+        var shown = _repr(value)
+        raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MIN_WEIGHT_FRACTION_LEAF_LOW), shown, shown, String(""), who))
     return f.value()
 
 
@@ -293,15 +319,14 @@ def _max_leaves_slot(value: PythonObject, context: PythonObject) raises -> Pytho
     if value is None:
         return PythonObject(-1)
     if _is_bool(value) or not _is_integral(value, context):
-        raise Error("max_leaves=" + _repr(value) + " must be None, -1 (cuML's sentinel"
-                    + " for unlimited) or a positive int count")
+        var shown = _repr(value)
+        raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_ENUM), shown, shown, String(""), String("")))
     var v = _int(value)
     var n = Int(py=v)
     if n == -1 or n > 0:
         return v
-    raise Error("max_leaves=" + _str(v) + " is not a leaf cap: cuML accepts -1 (unlimited) or"
-                + " a positive count, and ensemble/decisiontree/decisiontree.mojo"
-                + ":257-258 raises on anything else")
+    var cap = _str(v)
+    raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_LOW), cap, cap, String(""), String("")))
 
 
 def _rf_base(params: PythonObject, criterion_code: PythonObject, class_weight: PythonObject,
@@ -311,34 +336,31 @@ def _rf_base(params: PythonObject, criterion_code: PythonObject, class_weight: P
     var b = trees_builtins()
     var nk = trees_keys()
     if py_item(params, nk[].k_max_leaf_nodes) is not None:
-        _refuse("max_leaf_nodes", String(py_item(tables, nk[].k_max_leaf_nodes_why)))
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAF_NODES_REFUSE))
     var oob = py_item(params, nk[].k_oob_score)
     if not _is_bool(oob):
-        raise Error("oob_score must be a boolean; callable scoring is not supported")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_KIND0))
     if _truthy(oob) and not _truthy(py_item(params, nk[].k_bootstrap)):
-        raise Error("oob_score=True requires bootstrap=True")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_OOB_SCORE_REQUIRES))
     if _truthy(py_item(params, nk[].k_warm_start)):
-        _refuse("warm_start=True", "there is no incremental fit here,"
-                + " and accepting it would silently refit from scratch.")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_WARM_START_REFUSE))
     if _truthy(py_item(params, nk[].k_ccp_alpha)):
-        _refuse("ccp_alpha", "cost-complexity pruning is a"
-                + " post-processing pass neither cuML nor this implementation"
-                + " implements. Only 0.0 is accepted.")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CCP_ALPHA_REFUSE))
     if class_weight is not None and not Bool(py=py_call(b.isinstance, class_weight, b.dict)):
         if not Bool(py=py_call(b.isinstance, class_weight, b.str)) or not Bool(py=class_weight == PythonObject("balanced")):
-            raise Error("class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported")
+            raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_ENUM))
     if py_item(params, nk[].k_monotonic_cst) is not None:
-        _refuse("monotonic_cst", "no cuML counterpart.")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MONOTONIC_CST_REFUSE))
     if py_item(params, nk[].k_n_jobs) is not None:
-        _refuse("n_jobs", "there is no CPU thread pool here -- the fit"
-                + " is one host thread driving the GPU.")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_JOBS_REFUSE))
     if _truthy(py_item(params, nk[].k_verbose)):
-        _refuse("verbose", "nothing in the Mojo layer logs per-tree progress.")
+        raise Error(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_VERBOSE_REFUSE))
     var max_samples = py_item(params, nk[].k_max_samples)
     if max_samples is not None:
         var f = Float64(py=_float(max_samples))
         if not (f > 0.0 and f <= 1.0):
-            raise Error("max_samples=" + _str(max_samples) + " is outside (0, 1]")
+            var shown = _str(max_samples)
+            raise Error(schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_SAMPLES_LOW), shown, shown, String(""), String("")))
     var cfg = Python.dict()
     py_setitem(cfg, nk[].k_criterion, _int(criterion_code))
     py_setitem(cfg, nk[].k_n_estimators, _int(py_item(params, nk[].k_n_estimators)))
@@ -704,9 +726,8 @@ def _rf_features(max_features: PythonObject, context: PythonObject) raises -> Fo
             given.form = FOREST_FEATURES_LOG2
         else:
             given.form = FOREST_FEATURES_REFUSED
-            given.refusal = ("max_features=" + _repr(max_features) + " is not a recognised form;"
-                             + " accepted are 'sqrt', 'log2', None, a float fraction or an"
-                             + " int count")
+            var shown = _repr(max_features)
+            given.refusal = schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_ENUM), shown, shown, String(""), String(""))
         return given^
     try:
         if _is_integral(max_features, context) and not _is_bool(max_features):
@@ -718,7 +739,8 @@ def _rf_features(max_features: PythonObject, context: PythonObject) raises -> Fo
                 given.fraction = f
                 given.form = FOREST_FEATURES_FRACTION
             else:
-                given.refusal = "max_features=" + _str(PythonObject(f)) + " is outside (0, 1]"
+                var shown = _str(PythonObject(f))
+                given.refusal = schema_fill(String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_HIGH), shown, shown, String(""), String(""))
                 given.form = FOREST_FEATURES_REFUSED
     except error:
         given.refusal = String(error)
