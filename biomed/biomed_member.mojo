@@ -406,7 +406,8 @@ def _combat_blocks(slot: _SlotPtr, model: CombatModel):
     """The fitted blocks of kind 1 (neuroCombat's estimates dictionary; EXPORT order):
       SCALARS (1 x COMBAT_SCALAR_WORDS): combat/combat.mojo CombatModel.scalars (features, batches, design columns,
         categorical levels, continuous count, the fit's rows, the reference batch's index or -1, eb, parametric,
-        mean_only, the iterations of the parametric solve)
+        mean_only, the iterations of the parametric solve, the largest share of a covariate explained by the sites
+        and its design column: combat/combat_work.mojo `combat_rank_check`)
       FAMILY+0 batches (1 x b: the batch labels, ascending); +1 var.pooled (1 x d); +2 grand mean (1 x d: stand.mean
       without the covariates); +3 B.hat (design columns x d); +4 gamma.star, +5 delta.star, +6 gamma.hat,
       +7 delta.hat (b x d); +8 gamma.bar, +9 t2, +10 a.prior, +11 b.prior (1 x b); +12 the feature columns (1 x d,
@@ -441,7 +442,10 @@ def _combat_blocks(slot: _SlotPtr, model: CombatModel):
 
 
 def _combat_model(slot: _SlotPtr) -> CombatModel:
-    """The fitted model back from the blocks (TRANSFORM reads it; an IMPORT is a fit made elsewhere)."""
+    """The fitted words TRANSFORM reads, back from the blocks (an IMPORT is a fit made elsewhere): the scalars, the
+    batches, var.pooled, the grand mean, B.hat, gamma.star, delta.star and the categorical levels. Once per transform
+    call; the blocks a transform never reads (gamma.hat, delta.hat, the priors, the feature positions and the training
+    rows' mod.mean, n x d) are not copied."""
     var m = CombatModel()
     m.scalars = slot[].blocks[0].copy()
     m.d = Int(m.scalars[0])
@@ -454,16 +458,8 @@ def _combat_model(slot: _SlotPtr) -> CombatModel:
     m.b_hat = slot[].blocks[4].copy()
     m.gamma_star = slot[].blocks[5].copy()
     m.delta_star = slot[].blocks[6].copy()
-    m.gamma_hat = slot[].blocks[7].copy()
-    m.delta_hat = slot[].blocks[8].copy()
-    m.gamma_bar = slot[].blocks[9].copy()
-    m.t2 = slot[].blocks[10].copy()
-    m.a_prior = slot[].blocks[11].copy()
-    m.b_prior = slot[].blocks[12].copy()
-    m.features = slot[].blocks[13].copy()
     m.levels = slot[].blocks[14].copy()
     m.level_counts = slot[].blocks[15].copy()
-    m.mod_mean = slot[].blocks[16].copy()
     return m^
 
 
