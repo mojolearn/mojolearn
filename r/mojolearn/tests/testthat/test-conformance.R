@@ -98,3 +98,54 @@ test_that("KMeans accepts tol = Inf, as scikit-learn and the core do", {
   # threshold is +Inf on the host and the device, `kmeans_shift_threshold`), as scikit-learn's tol = Inf does
   expect_s3_class(fit(k_means(n_clusters = 2L, tol = Inf, random_state = 7L), smoke_kmeans_x()), "mojolearn_model")
 })
+
+test_that("the ABI 7 cases: the library's column, device and numeric_mode by its rule, the fitted digest", {
+  # every adapter replays these (capi/tests/conformance.json `column_cases`; lane CAPI-DEVICES)
+  col <- mojolearn_column()
+  expect_true(col$device %in% c("cpu", "gpu"))
+  expect_true(col$numeric_mode %in% c("identical", "fast"))
+  fx <- conformance_cases$fixture
+  X <- matrix(fx$x, nrow = fx$rows, ncol = fx$cols, byrow = TRUE)
+  for (case in conformance_cases$cases) {
+    est <- case$estimator
+    inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
+    y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
+      factor(fx$y_codes)
+    } else if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y"]])) {
+      fx$y
+    } else {
+      NULL
+    }
+    if (isTRUE(case$digest)) {
+      a <- fitted_digest(fit(mojolearn:::.ml_model(est, list()), X, y))
+      b <- fitted_digest(fit(mojolearn:::.ml_model(est, list()), X, y))
+      expect_match(a, "^[0-9a-f]{64}$")
+      expect_identical(a, b)  # the digest is a function of the fit (one column; the columns: the release's verify)
+    }
+    if (!is.null(case$device)) {
+      own <- stats::setNames(list(col$device), case$device$param)
+      expect_s3_class(mojolearn:::.ml_model(est, own), "mojolearn_model")
+      other <- if (identical(col$device, "cpu")) "gpu" else "cpu"
+      text <- if (identical(col$device, "cpu")) case$device$on_cpu else case$device$on_gpu
+      bad <- stats::setNames(list(other), case$device$param)
+      if (identical(case$device$stage, "construct")) {
+        expect_error(mojolearn:::.ml_model(est, bad), text, fixed = TRUE)
+      } else {
+        expect_error(fit(mojolearn:::.ml_model(est, bad), X, y), text, fixed = TRUE)
+      }
+    }
+    if (!is.null(case$mode)) {
+      other <- if (identical(col$numeric_mode, "fast")) "identical" else "fast"
+      params <- stats::setNames(list(other), case$mode$param)
+      macos <- identical(Sys.info()[["sysname"]], "Darwin")
+      if (identical(col$numeric_mode, "fast")) {
+        expect_error(fit(mojolearn:::.ml_model(est, params), X, y), case$mode$on_fast, fixed = TRUE)
+      } else if (macos) {
+        expect_error(fit(mojolearn:::.ml_model(est, params), X, y), case$mode$on_identical_macos, fixed = TRUE)
+      } else {
+        # off macOS an identical library answers `fast` with the identical kernels: the fit runs
+        expect_s3_class(fit(mojolearn:::.ml_model(est, params), X, y), "mojolearn_model")
+      }
+    }
+  }
+})

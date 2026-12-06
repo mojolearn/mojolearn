@@ -7,8 +7,12 @@
 #   MOJOLEARN_RUNTIME_LIB_DIR  the directory holding the Mojo runtime libraries libmojolearn_core
 #                       links by @rpath (libKGENCompilerRTShared, libAsyncRTMojoBindings): the pixi
 #                       environment's lib directory, e.g. <repo>/.pixi/envs/default/lib
-# The same three can be given as configure arguments instead:
-#   R CMD INSTALL --configure-args="--with-mojolearn-capi=DIR --with-mojolearn-lib=DIR --with-mojolearn-runtime=DIR" r/mojolearn
+#   MOJOLEARN_LIB_NAME  (optional, ABI 7) the core library to link: mojolearn_core (default: the CPU column) or
+#                       mojolearn_core_<target>_<mode> (a GPU column, tools/ops/capi_build.sh --target --mode):
+#                       the package runs every model on that library's column and mode (capi/mojolearn_core.h
+#                       "DEVICE AND NUMERIC MODE"); ml_column() answers which
+# The same can be given as configure arguments instead:
+#   R CMD INSTALL --configure-args="--with-mojolearn-capi=DIR --with-mojolearn-lib=DIR --with-mojolearn-runtime=DIR [--with-mojolearn-lib-name=NAME]" r/mojolearn
 # Both library directories are written into the package's shared object as rpaths: without the
 # runtime one, the core library's @rpath dependencies are not found and the package fails to load.
 for arg in "$@"; do
@@ -16,8 +20,14 @@ for arg in "$@"; do
     --with-mojolearn-capi=*) MOJOLEARN_CAPI_DIR="${arg#*=}" ;;
     --with-mojolearn-lib=*) MOJOLEARN_LIB_DIR="${arg#*=}" ;;
     --with-mojolearn-runtime=*) MOJOLEARN_RUNTIME_LIB_DIR="${arg#*=}" ;;
+    --with-mojolearn-lib-name=*) MOJOLEARN_LIB_NAME="${arg#*=}" ;;
   esac
 done
+MOJOLEARN_LIB_NAME=${MOJOLEARN_LIB_NAME:-mojolearn_core}
+case "$MOJOLEARN_LIB_NAME" in
+  mojolearn_core|mojolearn_core_metal_identical|mojolearn_core_metal_fast|mojolearn_core_sm_[0-9]*_identical|mojolearn_core_sm_[0-9]*_fast|mojolearn_core_gfx[0-9]*_identical|mojolearn_core_gfx[0-9]*_fast) ;;
+  *) echo "mojolearn configure: MOJOLEARN_LIB_NAME '$MOJOLEARN_LIB_NAME' is not a core library name (mojolearn_core, or mojolearn_core_<target>_<identical|fast>)" >&2; exit 1 ;;
+esac
 
 fail() {
   echo "mojolearn configure: $1" >&2
@@ -31,8 +41,8 @@ fail() {
 [ -n "$MOJOLEARN_LIB_DIR" ] || fail "MOJOLEARN_LIB_DIR is not set"
 [ -n "$MOJOLEARN_RUNTIME_LIB_DIR" ] || fail "MOJOLEARN_RUNTIME_LIB_DIR is not set"
 [ -f "$MOJOLEARN_CAPI_DIR/mojolearn_core.h" ] || fail "no mojolearn_core.h in $MOJOLEARN_CAPI_DIR"
-if [ ! -f "$MOJOLEARN_LIB_DIR/libmojolearn_core.so" ] && [ ! -f "$MOJOLEARN_LIB_DIR/libmojolearn_core.dylib" ]; then
-  fail "no libmojolearn_core.so or .dylib in $MOJOLEARN_LIB_DIR"
+if [ ! -f "$MOJOLEARN_LIB_DIR/lib$MOJOLEARN_LIB_NAME.so" ] && [ ! -f "$MOJOLEARN_LIB_DIR/lib$MOJOLEARN_LIB_NAME.dylib" ]; then
+  fail "no lib$MOJOLEARN_LIB_NAME.so or .dylib in $MOJOLEARN_LIB_DIR"
 fi
 for rt in libKGENCompilerRTShared libAsyncRTMojoBindings; do
   if [ ! -f "$MOJOLEARN_RUNTIME_LIB_DIR/$rt.dylib" ] && [ ! -f "$MOJOLEARN_RUNTIME_LIB_DIR/$rt.so" ]; then
@@ -48,5 +58,6 @@ MOJOLEARN_RUNTIME_LIB_DIR=$(cd "$MOJOLEARN_RUNTIME_LIB_DIR" && pwd)
 sed -e "s|@MOJOLEARN_CAPI_DIR@|$MOJOLEARN_CAPI_DIR|g" \
     -e "s|@MOJOLEARN_LIB_DIR@|$MOJOLEARN_LIB_DIR|g" \
     -e "s|@MOJOLEARN_RUNTIME_LIB_DIR@|$MOJOLEARN_RUNTIME_LIB_DIR|g" \
+    -e "s|@MOJOLEARN_LIB_NAME@|$MOJOLEARN_LIB_NAME|g" \
     src/Makevars.in > src/Makevars
-echo "mojolearn configure: header from $MOJOLEARN_CAPI_DIR, library from $MOJOLEARN_LIB_DIR, runtime from $MOJOLEARN_RUNTIME_LIB_DIR"
+echo "mojolearn configure: header from $MOJOLEARN_CAPI_DIR, library lib$MOJOLEARN_LIB_NAME from $MOJOLEARN_LIB_DIR, runtime from $MOJOLEARN_RUNTIME_LIB_DIR"

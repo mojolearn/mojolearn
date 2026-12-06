@@ -1,14 +1,37 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # tools/ops/capi_smoke.sh -- the plain C test of the core's C library (lane CAPI, 2026-12-05): compiles
-# capi/tests/capi_smoke.c with the system C compiler against build/capi/libmojolearn_core (tools/ops/capi_build.sh
-# first; no Python, no Mojo in the test) and runs it with an empty environment. It prints `capi_smoke: PASS`.
+# capi/tests/capi_smoke.c with the system C compiler against the library tools/ops/capi_build.sh built (no Python,
+# no Mojo in the test) and runs it with an empty environment. It prints `capi_smoke: PASS`.
+#
+#   tools/ops/capi_smoke.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
+#
+# The same arguments as tools/ops/capi_build.sh pick the library (lane CAPI-DEVICES, ABI 7): host (default) is
+# build/capi/libmojolearn_core, a GPU column build/capi/libmojolearn_core_<target>_<mode>. The test asks the library
+# its column (mojolearn_core_column) and runs every case there: on a GPU column every member it makes runs on the GPU
+# (MOJOLEARN_DEVICE_DEFAULT), so a GPU library needs a box with that GPU. It prints each case's fitted digest
+# (`capi_smoke: digest <estimator> <hex>`) so the columns' digests of one source can be compared (the release's one
+# verification compares them; nothing here compares across columns).
 # One small test program, serial by nature (its cases share one library load).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+target=host
+mode=identical
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
+        --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
+        *) echo "capi_smoke: unknown argument '$1' (--target T --mode M)" >&2; exit 2 ;;
+    esac
+done
 case "$(uname -s)" in Darwin) ext=dylib ;; *) ext=so ;; esac
-lib="$PWD/build/capi/libmojolearn_core.$ext"
-[ -f "$lib" ] || { echo "capi_smoke: $lib is missing: run tools/ops/capi_build.sh first"; exit 1; }
-cc -std=c11 -O1 -Wall -Wextra -I capi -o build/capi/capi_smoke capi/tests/capi_smoke.c \
-    -L build/capi -lmojolearn_core -Wl,-rpath,"$PWD/build/capi" -lm
-env -i PATH=/usr/bin:/bin build/capi/capi_smoke
+if [ "$target" = host ]; then
+    name=mojolearn_core
+else
+    name=mojolearn_core_${target}_$mode
+fi
+lib="$PWD/build/capi/lib$name.$ext"
+[ -f "$lib" ] || { echo "capi_smoke: $lib is missing: run tools/ops/capi_build.sh --target $target --mode $mode first"; exit 1; }
+cc -std=c11 -O1 -Wall -Wextra -I capi -o "build/capi/capi_smoke_$name" capi/tests/capi_smoke.c \
+    -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
+env -i PATH=/usr/bin:/bin "build/capi/capi_smoke_$name"

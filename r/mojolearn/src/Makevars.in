@@ -1,5 +1,7 @@
-# Written by ../configure from MOJOLEARN_CAPI_DIR, MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR.
-# Two rpaths: libmojolearn_core's directory, and the Mojo runtime's (libmojolearn_core loads
+# Written by ../configure from MOJOLEARN_CAPI_DIR, MOJOLEARN_LIB_DIR, MOJOLEARN_RUNTIME_LIB_DIR and MOJOLEARN_LIB_NAME.
+# Two rpaths: the core library's directory, and the Mojo runtime's (the core library loads
 # @rpath/libKGENCompilerRTShared and @rpath/libAsyncRTMojoBindings, resolved against the loading image's rpaths).
+# MOJOLEARN_LIB_NAME (ABI 7, lane CAPI-DEVICES): the column and mode the package runs on, one core library per
+# column and mode (mojolearn_core: the CPU; mojolearn_core_<target>_<mode>: a GPU column).
 PKG_CPPFLAGS = -I"@MOJOLEARN_CAPI_DIR@"
-PKG_LIBS = -L"@MOJOLEARN_LIB_DIR@" -Wl,-rpath,"@MOJOLEARN_LIB_DIR@" -Wl,-rpath,"@MOJOLEARN_RUNTIME_LIB_DIR@" -lmojolearn_core
+PKG_LIBS = -L"@MOJOLEARN_LIB_DIR@" -Wl,-rpath,"@MOJOLEARN_LIB_DIR@" -Wl,-rpath,"@MOJOLEARN_RUNTIME_LIB_DIR@" -l@MOJOLEARN_LIB_NAME@
