@@ -53,18 +53,42 @@ Keywords with(const Case &c, const char *param, const Value &value) {
     return k;
 }
 
+/// A column of ones, one per fixture row: X of a LABEL_COUNTS fit (MultiLabelBinarizer's ragged input: one label a
+/// row, the fixture's codes; capi/tests/capi_smoke.c `case_fit_of`).
+const std::vector<float> &ones_of(const Case &c) {
+    static thread_local std::vector<float> ones;
+    ones.assign(static_cast<std::size_t>(c.fixture->rows), 1.0f);
+    return ones;
+}
+
 /// The fit of a case: a classifier's y is the fixture's class codes 0 .. classes-1 given as NUMERIC int32 labels (the
-/// core encodes them: the same classes, in the same order), a regressor's y the fixture's targets, else no y.
+/// core encodes them: the same classes, in the same order), a regressor's y the fixture's targets, else no y. The fit's
+/// form (lane A3-CPP, the case's fit_form): y only (no X: a label transformer's labels; a forecaster's series, one row
+/// of targets as capi_smoke.c passes it), or the label counts of a column of ones.
 void fit_case(Estimator &m, const Case &c, const Keywords &keywords = Keywords()) {
-    const Input X = case_x(c);
+    Input X = case_x(c);
+    if (c.x3) {
+        // X of rank 3 (n x t x f): the fixture's rows x cols as n x cols x 1 (MOJOLEARN_X_STEPS(cols), as capi_smoke.c)
+        X = Input(c.fixture->x, {c.fixture->rows, c.fixture->cols, 1});
+    }
+    if (c.fit_form == conformance::FitForm::y_only) {
+        X = Input();
+    } else if (c.fit_form == conformance::FitForm::label_counts) {
+        X = Input(ones_of(c).data(), c.fixture->rows, 1);
+    }
     if (c.fit_y == FitY::labels) {
         m.fit(X, Input(c.fixture->y_codes, {c.fixture->n_codes}), Input(), keywords);
+    } else if (c.fit_y == FitY::targets && c.fit_form == conformance::FitForm::y_only) {
+        m.fit(X, Input(c.fixture->y, 1, c.fixture->n_y), Input(), keywords);
     } else if (c.fit_y == FitY::targets) {
         m.fit(X, Input(c.fixture->y, {c.fixture->n_y}), Input(), keywords);
     } else {
         m.fit(X, Input(), Input(), keywords);
     }
 }
+
+/// What the runner leaves out, with its reason (a skip is never silent): printed, never counted as a pass or a failure.
+void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
 
 void method_words(std::size_t shard, std::size_t count) {
     for (std::size_t k = shard; k < conformance::methods.size(); k += count) {
@@ -108,6 +132,29 @@ void one_case(const Case &c, const mojolearn::Column &col) {
     // every estimator constructs with its defaults
     check::expect_ok(__LINE__, [&] { Estimator m(est, c.construct); }, est + ": construct with defaults");
 
+    // a GPU-only estimator (IVFIndex) on a CPU library: constructed, its fit refused in words naming the GPU
+    // (capi/tests/capi_smoke.c `case_gpu_only_here`); nothing after a fit can be replayed here
+    if (c.gpu_only && col.device == "cpu") {
+        try {
+            Estimator m(est, c.construct);
+            fit_case(m, c);
+            check::fail(__LINE__, est + ": a GPU-only fit ran on a CPU library");
+        } catch (const mojolearn::Error &e) {
+            if (std::string(e.what()).find("needs a GPU") == std::string::npos) {
+                check::fail(__LINE__, est + ": a GPU-only fit on a CPU library: <" + e.what() + ">");
+            } else {
+                check::pass();
+            }
+        }
+        note(est + ": GPU-only; its fit cases need a GPU library");
+        return;
+    }
+    const bool xy = c.fit_form == conformance::FitForm::xy && !c.x3;
+    if (!xy && (c.labels || c.targets > 0)) {
+        note(est + ": its labels / target-axis cases fit and predict a matrix X, which its fit form (y only, label "
+                   "counts, or X of rank 3) does not take");
+    }
+
     // one invalid value, refused at its stage with the core's text
     if (c.has_refusal) {
         const Keywords bad = with(c, c.param, c.value);
@@ -134,7 +181,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
         c.unknown_keyword, est + ": an unknown fit keyword");
 
     // numeric labels: the core encodes them, predicts them back as numbers and keeps classes_
-    if (c.labels) {
+    if (c.labels && xy) {
         check::expect_ok(
             __LINE__,
             [&] {
@@ -204,7 +251,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
     // a target axis: the fit takes two targets; one prediction column per target where the estimator has a predict
     // (`targets` is set from the fit's y alone, tools/ops/gen_member_schema.py admit_cases: UMAP's supervised fit takes
     // a target axis and UMAP has no predict, as in Python); one intercept per target where there is an intercept_
-    if (c.targets > 0) {
+    if (c.targets > 0 && xy) {
         check::expect_ok(
             __LINE__,
             [&] {
@@ -305,9 +352,6 @@ void one_case(const Case &c, const mojolearn::Column &col) {
 }
 
 // ---- the function cases ----
-
-/// What the runner leaves out, with its reason (a skip is never silent): printed, never counted as a pass or a failure.
-void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
 
 template <class T>
 Input case_array(const T *data, const conformance::FunctionArray &a) {
@@ -510,7 +554,11 @@ int main(int argc, char **argv) {
     // an estimator the C path does not serve yet is refused by name, before any parameter is read
     for (std::size_t k = shard; k < conformance::skipped.size(); k += count) {
         const conformance::Skipped &s = conformance::skipped[k];
-        if (!s.refused_by_name) continue;
+        if (!s.refused_by_name) {
+            // a spec value (no fit), a nested-only or own-smoke case, or one C++ does not offer: never silent
+            note(std::string(s.estimator) + ": " + s.reason);
+            continue;
+        }
         if (s.text != nullptr) {
             check::expect_error(__LINE__, [&] { Estimator m(s.estimator); }, s.text,
                                 std::string(s.estimator) + ": refused by name in its c_pending words");

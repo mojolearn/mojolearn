@@ -446,6 +446,231 @@ void length_protocol() {
     CHECK(kind == MOJOLEARN_VALUE_INT && length == 0);
 }
 
+// ---- ABI 10 (lane A3-CPP): one test per capability; each fails if the capability is wrong ----
+
+/// An Error of any text (the core's words where no table holds them).
+template <class F>
+void expect_any_error(int line, F &&call, const std::string &what) {
+    try {
+        call();
+    } catch (const Error &) {
+        check::pass();
+        return;
+    } catch (const std::exception &e) {
+        check::fail(line, what + ": a non-mojolearn exception <" + e.what() + ">");
+        return;
+    }
+    check::fail(line, what + ": no error; expected a refusal");
+}
+
+bool is_hex64(const std::string &s) {
+    bool hex = s.size() == 64;
+    for (char ch : s) hex = hex && ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'));
+    return hex;
+}
+
+void digests_and_column() {
+    const Input x(kX.data(), kRows, kCols);
+    mojolearn::KMeans::Params p;
+    p.n_clusters = 2;
+    p.random_state = 0;
+    mojolearn::KMeans a(p), b(p);
+    a.fit(x);
+    b.fit(x);
+    const mojolearn::Column col = mojolearn::column();
+    // the column a model runs on is the library's (mojolearn_member_used): Python's numeric_mode_used / vendor_used
+    CHECK(a.numeric_mode_used() == col.numeric_mode);
+    CHECK(a.vendor_used() == col.vendor);
+    if (col.numeric_mode == "identical") {
+        // the training digest: a function of the fit, and not the fitted digest (other records, another class tag)
+        const std::string t = a.training_digest();
+        CHECK(is_hex64(t));
+        CHECK(t == b.training_digest());
+        CHECK(t != a.fitted_digest());
+    } else {
+        expect_any_error(__LINE__, [&] { (void)a.training_digest(); }, "no training digest in fast mode");
+    }
+}
+
+void params_and_clone() {
+    const Input x(kX.data(), kRows, kCols);
+    // get_param: a value given, a default, and a tuple's elements (MinMaxScaler's feature_range)
+    mojolearn::Estimator km("KMeans", Keywords{{"n_clusters", 3}});
+    const Value n = km.get_param("n_clusters");
+    CHECK(n.kind() == MOJOLEARN_VALUE_INT && n.integer() == 3);
+    const Value init = km.get_param("init");
+    CHECK(init.kind() == MOJOLEARN_VALUE_TEXT && init.text() == "k-means++");
+    mojolearn::Estimator mm("MinMaxScaler", Keywords{{"feature_range", Value::numbers({-1.0, 2.0})}});
+    const Value range = mm.get_param("feature_range");
+    CHECK(range.kind() == MOJOLEARN_VALUE_NUMBERS && range.integer() == 2);
+    CHECK(range.elements() == (std::vector<double>{-1.0, 2.0}));
+
+    // set_params on an unfitted model: the core makes it again (get_param reads the new value)
+    km.set_params(Keywords{{"n_clusters", 2}, {"random_state", 0}});
+    CHECK(km.get_param("n_clusters").integer() == 2);
+    // ... and on a FITTED one: the fit is kept (ABI 10), so transform answers what it answered
+    mojolearn::StandardScaler s;
+    s.fit(x);
+    const Matrix<float> before = s.transform(x);
+    s.set_params(Keywords{{"copy", true}});
+    const Matrix<float> after = s.transform(x);
+    CHECK(before.size() == after.size() &&
+          std::memcmp(before.data(), after.data(), static_cast<std::size_t>(before.size()) * sizeof(float)) == 0);
+    // an unknown key in scikit-learn's words (a ValueError), the model left as it was
+    expect_any_error(__LINE__, [&] { s.set_params(Keywords{{"with_maen", false}}); }, "an unknown set_params key");
+    CHECK(s.transform(x).size() == before.size());
+
+    // clone: a NEW UNFITTED model with the same parameters, owned by the caller; typed or generic
+    km.fit(x);
+    mojolearn::Estimator twin = km.clone();
+    CHECK(twin.valid() && twin.handle() != km.handle());
+    CHECK(std::string(twin.estimator()) == "KMeans");
+    CHECK(twin.get_param("n_clusters").integer() == 2);
+    expect_any_error(__LINE__, [&] { (void)twin.attribute<double>("cluster_centers_"); }, "a clone is unfitted");
+    mojolearn::KMeans typed = km.clone<mojolearn::KMeans>();
+    typed.fit(x);
+    CHECK(typed.predict(x).size() == kRows);
+    check::expect_error(__LINE__, [&] { (void)km.clone<mojolearn::LogisticRegression>(); },
+                        "TypeError: mojolearn: a KMeans state is not a LogisticRegression model",
+                        "a clone as another class");
+    const std::int64_t family = twin.family(), handle = twin.handle();
+    twin.reset();
+    CHECK(freed(family, handle));
+}
+
+void model_files() {
+    const Input x(kX.data(), kRows, kCols);
+    mojolearn::KMeans::Params p;
+    p.n_clusters = 2;
+    p.random_state = 0;
+    mojolearn::KMeans km(p);
+    // an unfitted model has no file (the Python save's words)
+    expect_any_error(__LINE__, [&] { (void)km.save_bytes(); }, "an unfitted model's file");
+    km.fit(x);
+    const Matrix<std::int32_t> expected = km.predict(x);
+    const std::vector<unsigned char> bytes = km.save_bytes();
+    CHECK(!bytes.empty());
+    const std::string tag = mojolearn::model_format(bytes);
+    CHECK(tag.rfind("mojolearn-", 0) == 0);
+    // the bytes load as a fitted model that predicts what the saved one predicts (typed, then by class name)
+    mojolearn::KMeans back = mojolearn::load_bytes<mojolearn::KMeans>(bytes);
+    const Matrix<std::int32_t> got = back.predict(x);
+    CHECK(got.size() == expected.size() &&
+          std::memcmp(got.data(), expected.data(), static_cast<std::size_t>(got.size()) * sizeof(std::int32_t)) == 0);
+    const std::string path = "mojolearn_cpp_runtime_model.bin";
+    km.save(path);
+    mojolearn::Estimator named = mojolearn::load(path, "KMeans");
+    CHECK(named.call<std::int32_t>("predict", x).size() == kRows);
+    (void)std::remove(path.c_str());
+    // the class is checked against the state's family; an Estimator without a class name is refused before any call
+    expect_any_error(__LINE__, [&] { (void)mojolearn::load_bytes<mojolearn::LogisticRegression>(bytes); },
+                     "a KMeans file loaded as a LogisticRegression");
+    expect_any_error(__LINE__, [&] { (void)mojolearn::load_bytes(bytes); }, "an Estimator load without its class");
+    // bytes that are no model file: the core's reader refuses them
+    const std::vector<unsigned char> junk = {1, 2, 3, 4};
+    expect_any_error(__LINE__, [&] { (void)mojolearn::load_bytes<mojolearn::KMeans>(junk); }, "bytes of no model");
+}
+
+void shapes_and_handles() {
+    const Input x(kX.data(), kRows, kCols);
+    // an attribute whose rank a setting decides: GaussianMixture's covariances_ by covariance_type
+    mojolearn::Estimator full("GaussianMixture", Keywords{{"n_components", 2}, {"covariance_type", "full"},
+                                                          {"random_state", 0}});
+    full.fit(x);
+    CHECK(full.attribute_shape("covariances_") == (std::vector<std::int64_t>{2, kCols, kCols}));
+    const mojolearn::AnyArray cov = full.shaped_attribute("covariances_");
+    CHECK(cov.rank() == 3 && cov.extent(0) == 2 && cov.extent(1) == kCols && cov.extent(2) == kCols);
+    CHECK(cov.dtype() == MOJOLEARN_DTYPE_F64 && cov.size() == 2 * kCols * kCols);
+    mojolearn::Estimator diag("GaussianMixture", Keywords{{"n_components", 2}, {"covariance_type", "diag"},
+                                                          {"random_state", 0}});
+    diag.fit(x);
+    CHECK(diag.attribute_shape("covariances_") == (std::vector<std::int64_t>{2, kCols}));
+    CHECK(diag.shaped_attribute("covariances_").rank() == 2);
+    // an attribute that is no handle is refused by the core in words (no schema attribute is handle-valued yet: the
+    // handles path is exercised by the header check and waits for the first "state" attribute)
+    mojolearn::LinearRegression lr;
+    lr.fit(x, kY);
+    expect_any_error(__LINE__, [&] { (void)lr.estimators_attribute("coef_", {"LinearRegression"}); },
+                     "a non-handle attribute through estimators_attribute");
+}
+
+void result_outputs() {
+    const Input x(kX.data(), kRows, kCols);
+    // a splitter (no fit): split's data-sized outputs from a RESULT, read by name; get_n_splits the same way
+    mojolearn::Estimator kfold("KFold", Keywords{{"n_splits", 3}});
+    const mojolearn::Outputs split = kfold.call_outputs("split", x);
+    const mojolearn::AnyArray &train = split.array("train");
+    const mojolearn::AnyArray &test = split.array("test");
+    CHECK(train.dtype() == MOJOLEARN_DTYPE_I64 && test.dtype() == MOJOLEARN_DTYPE_I64);
+    CHECK(train.size() + test.size() == 3 * kRows);  // every row is in one test fold and two train folds
+    CHECK(kfold.call_outputs("get_n_splits").scalar("n_splits") == 3.0);
+    // a TEXT y through call_named (ABI 10): StratifiedKFold splits on text labels
+    std::vector<std::string> labels;
+    for (std::int64_t i = 0; i < kRows; ++i) labels.push_back(i % 2 == 0 ? "a" : "b");
+    mojolearn::Estimator strat("StratifiedKFold", Keywords{{"n_splits", 2}});
+    const mojolearn::Outputs folds = strat.call_outputs("split", x, labels);
+    CHECK(folds.array("test").size() == kRows);
+    // a method without X answering one number (a tree's depth): mojolearn_member_call_named with x NULL
+    mojolearn::Estimator tree("DecisionTreeClassifier", Keywords{{"random_state", 0}});
+    std::vector<double> two;
+    for (std::int64_t i = 0; i < kRows; ++i) two.push_back(i < kRows / 2 ? 0.0 : 1.0);
+    tree.fit(x, two);
+    CHECK(tree.call_number("get_depth", Input()) == 1.0);
+    // two array outputs sized by the core: PLS transform's x_scores and y_scores, one component each
+    mojolearn::PLSRegression::Params one;
+    one.n_components = 1;
+    mojolearn::PLSRegression pls(one);
+    pls.fit(x, kY);
+    const mojolearn::Outputs scores = pls.transform(x, kY);
+    CHECK(scores.array("x_scores").extent(0) == kRows && scores.array("x_scores").size() == kRows);
+    CHECK(scores.array("y_scores").size() == kRows);
+}
+
+void partial_fit_labels() {
+    // a partial fit on TEXT labels with its classes (ABI 10): the first call's classes hold for the next ones
+    const Input x(kX.data(), kRows, kCols);
+    std::vector<std::string> labels;
+    for (std::int64_t i = 0; i < kRows; ++i) labels.push_back(i < kRows / 2 ? "b" : "a");
+    mojolearn::GaussianNB nb;
+    nb.partial_fit(x, labels, Value::texts({"a", "b"}));
+    CHECK(nb.classes_text() == (std::vector<std::string>{"a", "b"}));
+    nb.partial_fit(x, labels);
+    CHECK(nb.predict_text(x) == labels);
+}
+
+void sparse_and_values() {
+    // the sparse descriptor is the caller's arrays, viewed: nothing copied, the logical shape kept
+    const std::vector<std::int64_t> indptr = {0, 1, 2}, indices = {1, 0};
+    const std::vector<double> values = {0.5, 2.0};
+    const mojolearn::SparseMatrix csr =
+        mojolearn::SparseMatrix::csr(2, 3, values.data(), indices.data(), indptr.data(), 2);
+    const Input in(csr);
+    CHECK(in.dtype() == MOJOLEARN_LAYOUT_SPARSE && in.rows() == 2 && in.cols() == 3);
+    CHECK(in.data() == static_cast<const void *>(&csr.descriptor()));
+    CHECK(csr.descriptor().layout == MOJOLEARN_SPARSE_CSR && csr.descriptor().nnz == 2 &&
+          csr.descriptor().data == values.data() && csr.descriptor().data_dtype == MOJOLEARN_DTYPE_F64 &&
+          csr.descriptor().index_dtype == MOJOLEARN_DTYPE_I64 && csr.descriptor().pointers == indptr.data());
+    // a method that takes no sparse X refuses it in the core's words
+    mojolearn::StandardScaler s;
+    expect_any_error(__LINE__, [&] { s.fit(in); }, "a sparse X where none is taken");
+
+    // INTEGERS: every bit of an int64 (above 2^53), its elements pointed at by tuples[i]; TEXTS: NUL-ended values
+    const Value ints = Value::integers({9007199254740993, -1, 7});
+    CHECK(ints.kind() == MOJOLEARN_VALUE_INTEGERS && ints.integer() == 3 && ints.exact()[0] == 9007199254740993);
+    const Value texts = Value::texts({"alpha", "", "b"});
+    CHECK(texts.kind() == MOJOLEARN_VALUE_TEXTS && texts.integer() == 3);
+    CHECK(texts.items() == (std::vector<std::string>{"alpha", "", "b"}));
+    const Keywords kw{{"i", ints}, {"t", texts}};
+    const mojolearn::detail::Pack p = mojolearn::detail::pack(kw);
+    CHECK(p.kinds()[0] == MOJOLEARN_VALUE_INTEGERS && p.integers()[0] == 3);
+    CHECK(reinterpret_cast<const std::int64_t *>(p.tuples()[0]) == kw.items()[0].second.exact().data());
+    CHECK(p.kinds()[1] == MOJOLEARN_VALUE_TEXTS && std::memcmp(p.texts()[1], "alpha\0\0b\0", 9) == 0);
+    check::expect_error(__LINE__, [] { (void)Value::texts({std::string("a\0b", 3)}); },
+                        "ValueError: mojolearn: text 0 of a texts value holds a NUL byte, which a text passed to the "
+                        "library cannot hold",
+                        "a text holding a NUL");
+}
+
 void threads() {
     // two models of one family on two threads at once: the runtime's process-wide lock (a kind without
     // MOJOLEARN_GIL_FREE) or the core's tracing (a kind with it) keeps them apart; each gives the serial answer
@@ -496,5 +721,12 @@ int main() {
     check::expect_ok(__LINE__, output_sizes, "output sizes");
     check::expect_ok(__LINE__, length_protocol, "length protocol");
     check::expect_ok(__LINE__, threads, "threads");
+    check::expect_ok(__LINE__, digests_and_column, "training digest and the column used");
+    check::expect_ok(__LINE__, params_and_clone, "set_params, get_param and clone");
+    check::expect_ok(__LINE__, model_files, "model files");
+    check::expect_ok(__LINE__, shapes_and_handles, "run-time shapes and handle-valued attributes");
+    check::expect_ok(__LINE__, result_outputs, "RESULT, X-less and two-output methods");
+    check::expect_ok(__LINE__, partial_fit_labels, "a partial fit on text labels with its classes");
+    check::expect_ok(__LINE__, sparse_and_values, "a sparse X, INTEGERS and TEXTS values");
     return check::summary("runtime");
 }
