@@ -1045,7 +1045,8 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             if not active:
                 # a scalar that does not exist in this call keeps its place in `values` (static order), as NaN
                 if not lay.result_object:
-                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = nan[DType.float64]()
+                    var absent = nan[DType.float64]()
+                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = absent
                     scalar += 1
                 continue
             var value: Float64
