@@ -61,16 +61,16 @@
          "note": "bindings/trees_public_meta_door.mojo:2229 `_voting_predict_proba` (the class's predict_proba is plain, refused at the call under voting='hard')."},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,m]",
-         "c_pending": "NotImplementedError: mojolearn core C API: VotingClassifier.transform is not served yet (the members' outputs side by side: bindings/trees_public_meta_door.mojo `_meta_transform` has no MEMBER_OP_TRANSFORM in the META member, core/ensemble_member.mojo)"},
+         "note": "lane p3-e0b (audit-p3-e1a SHARED NEED 3): core/ensemble_member.mojo `_transform_meta`: soft voting each member's probabilities at its class columns (m * classes columns), hard voting each member's predicted class codes (m columns), float64."},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64[n,m]",
-         "c_pending": "NotImplementedError: mojolearn core C API: VotingClassifier.fit_transform is not served yet (fit, then transform: the META member has no MEMBER_OP_TRANSFORM, core/ensemble_member.mojo)"}
+         "note": "lane p3-e0b: fit, then transform (core/ensemble_member.mojo `_ensemble_member`); sized before the fit from the members and the class count (`_outputs_transform`)."}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (the fitted clones: the META state's nested states, core/ensemble_member.mojo META_BLOCK_NESTED, handed out as state handles of this library; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, in order (fitted on integer class codes)."},
-        {"name": "named_estimators_", "c_pending": "AttributeError: mojolearn core C API: named_estimators_ is not served yet (the fitted clones by name: the nested states of META_BLOCK_NESTED with the estimators' names; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones by name."}
+        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, in order (fitted on integer class codes)."},
+        {"name": "named_estimators_", "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones by name."}
       ]
     },
     {
@@ -116,14 +116,14 @@
         {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
          "note": "The Python public score (bindings/trees_public_meta_door.mojo `_regressor_score`): the float64 vote rounded to float32 (`admit_f32`), then the R^2 table (`trees_r2`: MR_R2 / MR_R2_WEIGHTED), the composed SCORE's r2_weighted. The member writes predict only as float64 (core/ensemble_member.mojo `_predict_vote`), so the composed SCORE predicts in the member's own dtype and rounds once: RESULT audit-p3-e1a SHARED NEED 2 (core/member_host_door.mojo `_score_composed`), applied with this file."},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,m]",
-         "c_pending": "NotImplementedError: mojolearn core C API: VotingRegressor.transform is not served yet (every member's prediction side by side: bindings/trees_public_meta_door.mojo `_meta_transform` has no MEMBER_OP_TRANSFORM in the META member, core/ensemble_member.mojo)"},
+         "note": "lane p3-e0b: core/ensemble_member.mojo `_transform_meta`, each member's prediction rounded to float32 (`vote_transform_run`, the door's block), m columns of float64."},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64[n,m]",
-         "c_pending": "NotImplementedError: mojolearn core C API: VotingRegressor.fit_transform is not served yet (fit, then transform: the META member has no MEMBER_OP_TRANSFORM, core/ensemble_member.mojo)"}
+         "note": "lane p3-e0b: fit, then transform; sized before the fit (m columns, `_outputs_transform`)."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (the fitted clones: the META state's nested states, core/ensemble_member.mojo META_BLOCK_NESTED, handed out as state handles of this library; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, in order."},
-        {"name": "named_estimators_", "c_pending": "AttributeError: mojolearn core C API: named_estimators_ is not served yet (the fitted clones by name: the nested states of META_BLOCK_NESTED with the estimators' names; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones by name."}
+        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, in order."},
+        {"name": "named_estimators_", "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones by name."}
       ]
     },
     {
@@ -161,7 +161,7 @@
          "kind_texts": ["", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", ""],
          "stage": "fit", "value": "int|estimator|None",
          "doc": "An int is the number of unshuffled stratified folds (>= 2); None means 5.",
-         "note": "A splitter state (the SPLIT family) and explicit folds (mojolearn_estimator_folds) are not served yet: refused in words (c_pending, core/meta_admit_vote.mojo `_SPLITTER_PENDING`; the folds: RESULT p3-e1a SHARED NEED 2)."},
+         "note": "lane p3-e0b: a splitter state (the SPLIT family) is read at construction and again at each fit while its handle lives (core/meta_admit_vote.mojo `_split_of`, `meta_vote_renew`); explicit folds given with mojolearn_estimator_folds are read by the fit-time admission (core/meta_admit_named.mojo `meta_admit_renew`)."},
         {"name": "estimators", "type": "estimator_list", "required": true, "default": null, "named": true, "allow": ["drop", "passthrough"],
          "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "estimators must be a non-empty list of (name, estimator)", "estimators must be a non-empty list of (name, estimator)"],
          "stage": "fit", "value": "estimator_list",
@@ -186,17 +186,17 @@
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,m]",
-         "c_pending": "NotImplementedError: mojolearn core C API: StackingClassifier.transform is not served yet (the meta features the final estimator reads: bindings/trees_public_meta_door.mojo `_meta_transform` has no MEMBER_OP_TRANSFORM in the META member, core/ensemble_member.mojo)"},
+         "note": "lane p3-e0b: core/ensemble_member.mojo `_transform_meta`: the meta features the final estimator reads (`_stack_meta`, float64, before its float32 rounding), passthrough's X after them."},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64[n,m]",
-         "c_pending": "NotImplementedError: mojolearn core C API: StackingClassifier.fit_transform is not served yet (fit, then transform: the META member has no MEMBER_OP_TRANSFORM, core/ensemble_member.mojo)"}
+         "note": "lane p3-e0b: fit, then transform; sized before the fit from the stack methods and the class count (`_outputs_transform`)."}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (the members refitted on all rows: the META state's nested states, core/ensemble_member.mojo META_BLOCK_NESTED, handed out as state handles of this library; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The members refitted on all rows (fitted on integer class codes)."},
-        {"name": "named_estimators_", "c_pending": "AttributeError: mojolearn core C API: named_estimators_ is not served yet (the fitted members by name: the nested states of META_BLOCK_NESTED with the estimators' names; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The fitted members by name."},
-        {"name": "final_estimator_", "c_pending": "AttributeError: mojolearn core C API: final_estimator_ is not served yet (the fitted final classifier: the last nested state of META_BLOCK_NESTED, handed out as a state handle of this library; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "scalar", "dtype": "I64", "doc": "The fitted final classifier."},
-        {"name": "stack_method_", "c_pending": "AttributeError: mojolearn core C API: stack_method_ is not served yet (the method stacked for each member: the plan's stack kinds, xtrees/trees_meta_vote_run.mojo STACK_*, exported by no META block yet)", "shape": "[m]", "dtype": "I64", "doc": "The method stacked for each member."}
+        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The members refitted on all rows (fitted on integer class codes)."},
+        {"name": "named_estimators_", "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted members by name."},
+        {"name": "final_estimator_", "c_pending": "NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted final classifier."},
+        {"name": "stack_method_", "block": "FAMILY+14", "shape": "[m]", "dtype": "text", "text_codes": ["predict", "predict_proba", "decision_function"], "note": "lane p3-e0b: core/ensemble_member.mojo META_BLOCK_STACK_METHODS, the plan's stack kinds as int32 codes (xtrees/trees_meta_vote_run.mojo STACK_PREDICT 0 / STACK_PROBA 1 / STACK_DECISION 2)", "doc": "The method stacked for each member."}
       ]
     },
     {
@@ -251,16 +251,16 @@
          "note": "The final estimator's predictions in its own dtype; F64 is the wide request, written by the core's one conversion."},
         {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,m]",
-         "c_pending": "NotImplementedError: mojolearn core C API: StackingRegressor.transform is not served yet (the meta features the final estimator reads: bindings/trees_public_meta_door.mojo `_meta_transform` has no MEMBER_OP_TRANSFORM in the META member, core/ensemble_member.mojo)"},
+         "note": "lane p3-e0b: core/ensemble_member.mojo `_transform_meta`: the meta features the final estimator reads, passthrough's X after them."},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64[n,m]",
-         "c_pending": "NotImplementedError: mojolearn core C API: StackingRegressor.fit_transform is not served yet (fit, then transform: the META member has no MEMBER_OP_TRANSFORM, core/ensemble_member.mojo)"}
+         "note": "lane p3-e0b: fit, then transform; sized before the fit (one column per member, `_outputs_transform`)."}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (the members refitted on all rows: the META state's nested states, core/ensemble_member.mojo META_BLOCK_NESTED, handed out as state handles of this library; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The members refitted on all rows."},
-        {"name": "named_estimators_", "c_pending": "AttributeError: mojolearn core C API: named_estimators_ is not served yet (the fitted members by name: the nested states of META_BLOCK_NESTED with the estimators' names; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The fitted members by name."},
-        {"name": "final_estimator_", "c_pending": "AttributeError: mojolearn core C API: final_estimator_ is not served yet (the fitted final regressor: the last nested state of META_BLOCK_NESTED, handed out as a state handle of this library; docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "scalar", "dtype": "I64", "doc": "The fitted final regressor."},
-        {"name": "stack_method_", "c_pending": "AttributeError: mojolearn core C API: stack_method_ is not served yet (the method stacked for each member, 'predict' for a regressor: the plan's stack kinds, exported by no META block yet)", "shape": "[m]", "dtype": "I64", "doc": "The method stacked for each member."}
+        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The members refitted on all rows."},
+        {"name": "named_estimators_", "c_pending": "NotImplementedError: mojolearn core C API: named_estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'named_estimators_'): one NEW state handle per entry of estimators, in their order (0 for an entry 'drop'), the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted members by name."},
+        {"name": "final_estimator_", "c_pending": "NotImplementedError: mojolearn core C API: final_estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'final_estimator_'): its field final_estimator_ is a NEW state handle the caller owns (free it with mojolearn_member_free), its field family its family (core/meta_admit_result.mojo)", "shape": "scalar", "dtype": "I64", "doc": "The fitted final regressor."},
+        {"name": "stack_method_", "block": "FAMILY+14", "shape": "[m]", "dtype": "text", "text_codes": ["predict", "predict_proba", "decision_function"], "note": "lane p3-e0b: core/ensemble_member.mojo META_BLOCK_STACK_METHODS ('predict' for every member of a regressor)", "doc": "The method stacked for each member."}
       ]
     },
     {
@@ -305,7 +305,7 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (one fitted clone per class: the META state's unit states, core/ensemble_member.mojo META_BLOCK_NESTED, handed out as state handles of this library; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, one per class (one in total for two classes)."}
+        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted clones, one per class (one in total for two classes)."}
       ]
     },
     {
@@ -346,7 +346,7 @@
          "kind_texts": ["", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", "TypeError: cv requires an integer, native splitter or list of index pairs; Python callbacks cannot execute", ""],
          "stage": "fit", "value": "int|estimator|None",
          "doc": "An int is the number of unshuffled stratified folds (>= 2); None means 5.",
-         "note": "cv='prefit' is a str: the door's TypeError (bindings/trees_meta_validate_unpack.mojo:76). A splitter state and explicit folds: c_pending, as StackingClassifier's."},
+         "note": "cv='prefit' is a str: the door's TypeError (bindings/trees_meta_validate_unpack.mojo:76). A splitter state and explicit folds: served as StackingClassifier's (lane p3-e0b)."},
         {"name": "estimator", "type": "estimator", "default": null,
          "default_estimator": {"name": "LinearSVC", "params": {}},
          "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", ""],
@@ -366,7 +366,7 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The class labels seen in fit, sorted."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "calibrated_classifiers_", "c_pending": "AttributeError: mojolearn core C API: calibrated_classifiers_ is not served yet (the (fitted classifier, calibrators) pairs: the unit states of META_BLOCK_NESTED with the pairs' words of META_BLOCK_CAL, core/ensemble_member.mojo `_unit_views`; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False."}
+        {"name": "calibrated_classifiers_", "c_pending": "NotImplementedError: mojolearn core C API: calibrated_classifiers_ is a RESULT: read it with mojolearn_estimator_result(state, 'calibrated_classifiers_'): its field calibrated_classifiers_ holds each kept pair's fitted classifier as a NEW state handle the caller owns (its calibrators stay in the state, which predict_proba reads), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False."}
       ]
     },
     {
@@ -407,7 +407,7 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (one fitted clone per output: the META state's unit states, core/ensemble_member.mojo META_BLOCK_NESTED, handed out as state handles of this library; owed with the adapters' estimator-list form, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.3)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y."}
+        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): its field estimators_ holds NEW state handles the caller owns (free each with mojolearn_member_free), its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y."}
       ]
     },
     {
@@ -416,7 +416,7 @@
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_multioutput.py",
       "doc": "Fit one classifier per label column.",
-      "c_pending": "NotImplementedError: mojolearn core C API: MultiOutputClassifier is not served yet: its fit encodes each output column's labels on its own and hands the META member each output's class count (core/ensemble_member.mojo `_fit_multi` reads `call.class_counts`, and THE UNIT CLASSES of `MetaMultiHeld`), which the core's host fit does not do (core/member_host_door.mojo `_fit_steps` encodes one label column and passes one class count); its admission is written (core/meta_admit_vote.mojo `_admit_multi`)",
+      "note": "lane p3-e0b (was c_pending as a whole): the fit-time admission encodes each output column's labels on its own (core/meta_admit.mojo `meta_admit_encode_outputs`, called by core/meta_admit_vote.mojo `meta_vote_renew`) and the fit hands the META member rows x outputs class codes with each output's class count (`MemberCall.class_counts`); the host door decodes each predict column with its output's labels and scores per output (RESULT p3-e0b SHARED NEEDS: they land with this file); a base that is a meta-estimator stays refused in words (`_MULTI_META_PENDING`).",
       "signature": ["estimator", "*", "n_jobs", "numeric_mode", "device"],
       "added_at_import": ["numeric_mode", "device"],
       "words": 6,
@@ -448,8 +448,8 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "classes_", "c_pending": "AttributeError: mojolearn core C API: classes_ is not served yet (a list of each output's sorted labels; the fit itself is c_pending)", "shape": "[t]", "dtype": "F64", "doc": "The sorted class labels of each output column."},
-        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (one fitted clone per output: the META state's unit states, core/ensemble_member.mojo META_BLOCK_NESTED; the fit itself is c_pending)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y (fitted on integer class codes)."}
+        {"name": "classes_", "c_pending": "NotImplementedError: mojolearn core C API: classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)", "shape": "[t]", "dtype": "F64", "doc": "The sorted class labels of each output column."},
+        {"name": "estimators_", "c_pending": "NotImplementedError: mojolearn core C API: estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y."}
       ]
     }
   ]

@@ -309,6 +309,8 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                 handles.append(_clone_unit(record, view, u))
                 families.append(view.plans[u].family)
             return _handles_result(String("calibrated_classifiers_"), handles, families)
+        if name == "classes_" and kind == META_MULTI_CLASSIFIER:
+            return _multi_classes(record, view)
         if name == "estimator_" and (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR):
             handles.append(_clone_unit(record, view, 0))
             families.append(view.plans[0].family)
@@ -317,6 +319,38 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
         _release_all(handles, families)
         raise error^
     raise Error("AttributeError: '" + record.name + "' object has no attribute '" + name + "'")
+
+
+def _multi_classes(record: MemberSchemaRecord, view: MetaStateView) raises -> List[ResultArray]:
+    """MultiOutputClassifier.classes_ (a list of each output's sorted labels, `_trees_multioutput.py`): `classes_`
+    float64, every output's labels one output after the other, and `class_counts` int64 [t]. A fit given class
+    codes (no labels kept) answers each output's codes 0 .. count-1; TEXT labels are one column only (refused at fit)."""
+    var values = List[Float64]()
+    var counts = List[Int]()
+    var outputs = len(view.states)
+    for j in range(outputs):  # small-loop(the outputs)
+        var count = view.plans[j].classes if j < len(view.plans) else 0
+        if j < len(record.labels) and not record.labels[j].is_text():
+            ref labels = record.labels[j]
+            count = labels.count()
+            for c in range(count):  # small-loop(one output's classes)
+                if labels.dtype == MEMBER_I64:
+                    values.append(Float64(Int(bitcast[DType.int64](labels.words[c]))))
+                else:
+                    values.append(bitcast[DType.float64](labels.words[c]))
+        else:
+            for c in range(count):  # small-loop(one output's class codes)
+                values.append(Float64(c))
+        counts.append(count)
+    var data = List[UInt8](capacity=8 * len(values))
+    for i in range(len(values)):  # driver-loop: over the labels (once per read)
+        var bits = bitcast[DType.uint64](values[i])
+        for b in range(8):  # small-loop(one float64's bytes, little-endian)
+            data.append(UInt8((bits >> UInt64(8 * b)) & 255))
+    var out = List[ResultArray]()
+    out.append(ResultArray(String("classes_"), MEMBER_F64, 1, len(values), 0, data^))
+    out.append(_i64_field(String("class_counts"), counts))
+    return out^
 
 
 def _nested_of(view: MetaStateView, u: Int) -> Int:

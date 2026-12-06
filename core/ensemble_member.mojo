@@ -419,7 +419,7 @@ comptime META_BLOCK_OOB_OUT = MEMBER_BLOCK_FAMILY + 10
 comptime META_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 11
 comptime META_BLOCK_ADA_WEIGHTS = MEMBER_BLOCK_FAMILY + 12
 comptime META_BLOCK_ADA_ERRORS = MEMBER_BLOCK_FAMILY + 13
-#: Export only (lane p3-e0b, the number audit-p3-e1a reserved): a Stacking's `stack_method_`, int64 1 x stacked
+#: Export only (lane p3-e0b, the number audit-p3-e1a reserved): a Stacking's `stack_method_`, int32 1 x stacked
 #: members, each member's stack method code (xtrees/trees_meta_vote_run.mojo STACK_PREDICT 0 / STACK_PROBA 1 /
 #: STACK_DECISION 2; core/schema/ensemble_vote.json turns the codes into the method names).
 comptime META_BLOCK_STACK_METHODS = MEMBER_BLOCK_FAMILY + 14
@@ -1436,7 +1436,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # (META_BLOCK_STACK_METHODS).
     var loop_words: List[Float64]
     var feature_iota: List[Int32]
-    var stack_words: List[Int64]
+    var stack_words: List[Int32]
     # THE GATHERED ROWS (lane vdf-meta2, `_fit`): a kind that hands no row index on (`_indexed_kind`) fitted
     # on a caller's row index fits on these gathered X / y / weights / given-y words (8-byte storage), owned
     # by the slot because its nested states may borrow them (THE LIFETIME RULE) until the next fit or FREE.
@@ -1559,7 +1559,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.bag_targets = List[Int]()
         self.loop_words = List[Float64]()
         self.feature_iota = List[Int32]()
-        self.stack_words = List[Int64]()
+        self.stack_words = List[Int32]()
         self.ii_steps = List[IterImpHeldStep]()
         self.ii_member = False
         self.ii_gil = 0
@@ -1746,7 +1746,7 @@ def _drop_states(slot: _SlotPtr):
     # lane p3-e0b: the C attributes' views (a fit that records no loop leaves `fit_loop_` absent, as the doors do)
     slot[].loop_words = List[Float64]()
     slot[].feature_iota = List[Int32]()
-    slot[].stack_words = List[Int64]()
+    slot[].stack_words = List[Int32]()
     # Lane ENS2, THE ITERATIVEIMPUTER KIND: its borrowed step states (forgotten, never freed here: audit lane
     # AIMP) and its kept run words (freed).
     slot[].ii_steps = List[IterImpHeldStep]()
@@ -2180,9 +2180,9 @@ def _nested_outputs(slot: _SlotPtr) raises:
             slot[].feature_iota[j] = Int32(j)
     if _stack_kind_code(slot[].kind):
         # META_BLOCK_STACK_METHODS (lane p3-e0b): `stack_method_`'s codes, one per stacked member
-        slot[].stack_words = List[Int64](length=len(slot[].stack_kinds), fill=Int64(0))
+        slot[].stack_words = List[Int32](length=len(slot[].stack_kinds), fill=Int32(0))
         for j in range(len(slot[].stack_kinds)):  # small-loop(the stacked members)
-            slot[].stack_words[j] = Int64(slot[].stack_kinds[j])
+            slot[].stack_words[j] = Int32(slot[].stack_kinds[j])
     slot[].width_words = List[Int64](length=len(slot[].widths), fill=Int64(0))
     for j in range(len(slot[].widths)):  # driver-loop: over the stacked members (the export view)
         slot[].width_words[j] = Int64(slot[].widths[j])
@@ -6942,7 +6942,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(slot[].ada_words.unsafe_ptr()) + (2 + na) * size_of[Float64](), 1,
                                       len(slot[].ada_errors), MEMBER_F64)
     elif block == META_BLOCK_STACK_METHODS and _stack_kind_code(slot[].kind):
-        call[].dst = MemberMatrix(Int(slot[].stack_words.unsafe_ptr()), 1, len(slot[].stack_words), MEMBER_I64)
+        call[].dst = MemberMatrix(Int(slot[].stack_words.unsafe_ptr()), 1, len(slot[].stack_words), MEMBER_I32)
     elif block == META_BLOCK_FIT_LOOP and (_bag_kind(slot[].kind) or _ada_kind(slot[].kind)):
         if len(slot[].loop_words) < 2:
             # the Python doors remove `fit_loop_` when the fit recorded no loop (an imported state has none)
