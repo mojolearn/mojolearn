@@ -38,15 +38,17 @@ GBDT (16) needs none here: its member repeats every data check of its doors in t
 the targets, the class codes, the weights, nan_mode='Forbidden'). DART's targets and weights: its member's
 (`dart_starts`, "a DART member reads no sample weights").
 
-Cost: each scan is one pass split over the host's cores (core/host_finite_scan.mojo, core/admitted_ids.mojo,
-core/family_cast_impl.mojo), once per public call, where the Python door makes the same pass; the criterion is
-two word reads. Nothing here runs inside a member's loop.
+Cost: each scan is one pass split over the host's cores (core/host_finite_scan.mojo, core/admitted_ids.mojo, and
+`_target_scan` here: y's finiteness, minimum and maximum, or the weights' finiteness and minimum, in ONE pass where
+the door makes two or three), once per public call; the criterion is two word reads. Nothing here runs inside a
+member's loop.
 """
 from std.memory import bitcast
 from core.admitted_refusals import admitted_finite_wording
 from core.admitted_ids import admitted_codes_in_range
 from core.host_finite_scan import host_all_finite_f32
-from core.family_cast_impl import family_min_f32, family_max_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.forest_config_run import ForestConfig, forest_target_check
 from core.forest_member_run import FM_HEAD
 from core.member_abi import (
@@ -115,10 +117,82 @@ def _criterion(params: List[Float64]) -> Int:
     return Int(bitcast[DType.int64](params[at]))
 
 
+@always_inline
+def _finite_bits(v: Float32) -> Bool:
+    """Not a NaN and not an infinity: the exponent bits are not all ones (core/host_finite_scan.mojo's test)."""
+    return (bitcast[DType.uint32](v) & UInt32(0x7F800000)) != UInt32(0x7F800000)
+
+
+def _target_scan(words: _F32P, n: Int) -> Tuple[Bool, Float32, Float32]:
+    """(every value finite, the smallest, the largest) of the `n` (>= 1) float32 words of y in ONE pass split into
+    contiguous row tasks across the host's cores (core/family_cast_impl.mojo `_family_extreme`'s split). The door
+    makes the same three readings as three passes (bindings/trees_public_forest_door.mojo `_target_check`: the finite
+    scan, then the minimum, then for Poisson the maximum); min and max are exact, so the answers are the three passes'
+    for any split. The extremes are meaningful only when every value is finite (the caller reads them only then)."""
+    # parallel: finiteness, minimum and maximum of y in one pass over row tasks across host cores
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var lows = List[Float32](length=tasks, fill=Float32(0))
+    var highs = List[Float32](length=tasks, fill=Float32(0))
+    # per task: 0 owns no row, 1 every value finite, 2 a NaN or an infinity seen
+    var flags = List[UInt8](length=tasks, fill=UInt8(0))
+    var low_ptr = rebind[_F32P](lows.unsafe_ptr())
+    var high_ptr = rebind[_F32P](highs.unsafe_ptr())
+    var flag_ptr = rebind[MutPointer[UInt8, MutUntrackedOrigin]](flags.unsafe_ptr())
+
+    def _task(t: Int) {imm words, imm n, imm chunk, imm low_ptr, imm high_ptr, imm flag_ptr}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        if lo >= hi:
+            return
+        var low = words[lo]
+        var high = low
+        var verdict = UInt8(1)
+        for i in range(lo, hi):  # native input marshaling: this task's words
+            var v = words[i]
+            if not _finite_bits(v):
+                verdict = UInt8(2)
+                break
+            if v < low:
+                low = v
+            if v > high:
+                high = v
+        low_ptr.unsafe_store(t, low)
+        high_ptr.unsafe_store(t, high)
+        flag_ptr.unsafe_store(t, verdict)
+
+    if tasks <= 1:
+        _task(0)
+    else:
+        host_parallelize(_task, tasks)
+    var finite = True
+    var seen = False
+    var lowest = Float32(0)
+    var highest = Float32(0)
+    for t in range(tasks):  # driver-loop: over the row tasks' partials (at most one per core)
+        if flags[t] == UInt8(2):
+            finite = False
+        elif flags[t] == UInt8(1):
+            if not seen:
+                lowest = lows[t]
+                highest = highs[t]
+                seen = True
+            else:
+                if lows[t] < lowest:
+                    lowest = lows[t]
+                if highs[t] > highest:
+                    highest = highs[t]
+    # the partials are read above: keep their storage alive past the tasks' last write
+    _ = lows^
+    _ = highs^
+    _ = flags^
+    return (finite, lowest, highest)
+
+
 def trees_member_admit_targets(family: Int, kind_mask: Int, y: MemberMatrix, params: List[Float64]) raises:
     """The deviance criteria's target refusals of a forest-family regressor fit (module note), after the fit_xy
     stage: what the door's `_target_check` reads of y (every value finite; the smallest, and for Poisson the
-    largest, each only when the one before passed), then `forest_target_check` in the RF or ET words. Nothing for
+    largest), in ONE parallel pass (`_target_scan`), then `forest_target_check` in the RF or ET words. Nothing for
     any other criterion, family or a classifier (one compare)."""
     if not (_forest_like(family) or family == MEMBER_FAMILY_FOREST) or (kind_mask & MEMBER_CAN_CLASSIFIER) != 0:
         return
@@ -132,25 +206,25 @@ def trees_member_admit_targets(family: Int, kind_mask: Int, y: MemberMatrix, par
     config.poisson = _POISSON
     config.gamma = _GAMMA
     config.inverse_gaussian = _INVERSE_GAUSSIAN
-    var words = _F32P(unsafe_from_address=y.data)
-    var n = y.rows * y.cols
-    var finite = host_all_finite_f32(words, n)
+    var scan = _target_scan(_F32P(unsafe_from_address=y.data), y.rows * y.cols)
+    var finite = scan[0]
     var lowest = 0.0
     var highest = 1.0
     if finite:
-        lowest = Float64(family_min_f32(words, n))
+        lowest = Float64(scan[1])
         if code == _POISSON and not lowest < 0.0:
-            highest = Float64(family_max_f32(words, n))
+            highest = Float64(scan[2])
     forest_target_check(config, finite, lowest, highest)
 
 
 def trees_member_admit_weights(family: Int, weights: MemberMatrix) raises:
     """The sample weights of a Tree or ExtraTrees fit (module note): finite, then non-negative, in the doors'
-    words. FOREST's are member_host_admit_weights' own."""
+    words, read in ONE parallel pass (`_target_scan`: the finiteness verdict, then the smallest value: the readings
+    the two passes made). FOREST's are member_host_admit_weights' own."""
     if not _forest_like(family) or not weights.dense_host(MEMBER_F32):
         return
-    var words = _F32P(unsafe_from_address=weights.data)
-    if not host_all_finite_f32(words, weights.rows):
+    var scan = _target_scan(_F32P(unsafe_from_address=weights.data), weights.rows)
+    if not scan[0]:
         raise Error(String(TREES_NONFINITE_WEIGHTS))
-    if family_min_f32(words, weights.rows) < 0:
+    if scan[1] < 0:
         raise Error(String(TREES_NEGATIVE_WEIGHTS))
