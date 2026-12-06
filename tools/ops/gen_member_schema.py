@@ -1775,10 +1775,25 @@ def _python_value(node, consts):
     raise ValueError("not a constant expression: %s" % ast.unparse(node))
 
 
-def _module_values(tree):
-    """{name: value} of every module-level `NAME = <constant expression>` in order (a later one sees the earlier)."""
+def _module_values(tree, path=None, depth=0):
+    """{name: value} of every module-level `NAME = <constant expression>` in order (a later one sees the earlier).
+    A module-level relative `from .mod import A as B` binds B to mod's own constant A when `path` (the module's
+    file) is given: a table that moved into a generated module (bindings/mojolearn/_import_formats.py, lane
+    FORMATS) is still checked against the schema's value, through the import, one level deep."""
     consts = {}
     for node in tree.body:
+        if (isinstance(node, ast.ImportFrom) and node.level > 0 and node.module and path is not None
+                and depth == 0):
+            base = path.parent
+            for _ in range(node.level - 1):
+                base = base.parent
+            source = base.joinpath(*node.module.split(".")).with_suffix(".py")
+            if source.exists():
+                theirs = _module_values(ast.parse(source.read_text()), source, depth + 1)
+                for alias in node.names:
+                    if alias.name in theirs:
+                        consts[alias.asname or alias.name] = theirs[alias.name]
+            continue
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             try:
                 consts[node.targets[0].id] = _python_value(node.value, consts)
@@ -1816,7 +1831,7 @@ def constant_problems(constants):
             if not path.exists():
                 problems.append("%s.%s: python module %s does not exist" % (c["module"], c["name"], c["python"]))
                 continue
-            trees[c["python"]] = _module_values(ast.parse(path.read_text()))
+            trees[c["python"]] = _module_values(ast.parse(path.read_text()), path)
         values = trees[c["python"]]
         if c["name"] not in values:
             problems.append("%s.%s: %s binds no module-level %s to a constant expression" % (
