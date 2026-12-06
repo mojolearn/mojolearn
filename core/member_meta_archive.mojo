@@ -466,8 +466,8 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         ref labels = record.labels[j]
         w.word(labels.dtype)
         w.word(len(labels.words))
-        for c in range(len(labels.words)):  # small-loop(the classes of one output)
-            w.bits(labels.words[c])
+        for q in range(len(labels.words)):  # small-loop(the classes of one output)
+            w.bits(labels.words[q])
         w.raw(Int(labels.text.unsafe_ptr()), len(labels.text))
     _save_member(w, plan, state, depth + 1)
 
@@ -620,8 +620,8 @@ def _save_view(mut w: _Writer, block: MemberMatrix, plan: MemberPlan, name: Int)
     if count > 0 and (eb == 0 or block.data == 0):
         raise Error("RuntimeError: mojolearn core C API: block " + String(name) + " of a nested " + _shown(plan)
             + " has no element bytes (dtype " + String(block.dtype) + ")")
-    w.word(block.rows)
-    w.word(block.cols)
+    w.word(rows)
+    w.word(cols)
     w.word(block.dtype)
     var nbytes = count * eb
     if count == 0:
