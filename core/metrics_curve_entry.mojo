@@ -76,7 +76,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from core.metrics_exp_curve_run import (
     curve_request_run, curve_sized_run, top_k_threshold, top_k_reads_scores, CV_PROGRAMS, CV_AUC, CV_AP_BINARY,
-    CV_AP_OVR, CV_TOP_K, CV_ROC, CV_DET, CV_REPORT,
+    CV_AP_OVR, CV_TOP_K, CV_ROC, CV_DET, CV_REPORT, CV_RESULT_NOT_MONOTONIC,
 )
 
 comptime METRICS_CURVE_ABI = "mojolearn.metrics.curves.v1"
@@ -96,6 +96,15 @@ comptime METRICS_CURVE_FLAG_VALUES_ADMITTED = 64
 
 #: The operation list a later tool reads to generate adapters.
 comptime METRICS_CURVE_OPERATIONS = "0 auc -;1 average_precision_score -;2 average_precision_score -;3 average_precision_score -;4 top_k_accuracy_score threshold;5 roc_curve -;6 det_curve -;7 ranking_report -"
+
+
+def _float_list_text(at: Int, n: Int) -> String:
+    """`str(list_of_floats)` of n binary64 words, as this core formats a float64 (refusals only; lane P3-F1)."""
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
+    var text = String("[")
+    for i in range(n):  # small-loop(auc's x, refusal only)
+        text += (", " if i > 0 else "") + String(src[i])
+    return text + "]"
 
 
 def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -191,6 +200,11 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         else:
             word = curve_request_run(route, program, a[0], a[1], w, n, k, form, topk, q[4] != 0, threshold, slots,
                                      a[3], a[4])
+        if not admitted and program == CV_AUC and word == CV_RESULT_NOT_MONOTONIC:
+            # An outside caller (the C function call, lane P3-F1) gets the door's refusal itself
+            # (bindings/metrics_exp_curve_door.mojo `_auc`: x printed as Python prints the float list); the door,
+            # admitted, raises it from the result word as before.
+            raise Error("x is neither increasing nor decreasing : " + _float_list_text(a[0], n) + ".")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         _ = call
         return 0

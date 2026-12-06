@@ -51,7 +51,7 @@ from core.arena_prog_run import MetricRoute
 from core.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
 from core.linear_score_run import MetricR2Sums
 from core.metrics_reg_run import (
-    reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM,
+    reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM, REG_TWEEDIE, REG_D2_TWEEDIE,
 )
 
 comptime METRICS_REG_ABI = "mojolearn.metrics.regression.v1"
@@ -181,6 +181,11 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 for i in range(q[4]):  # driver-loop: over the shown power's bytes
                     bytes.append(src[i])
                 shown = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+            elif not admitted and (metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE):
+                # An outside caller (the C function call, lane P3-F1) lends no shown text: the Tweedie domain words
+                # print the power as this core formats a float64 ("1.5"; an integer power reads "3.0" where Python's
+                # `str(3)` reads "3"). Only an unadmitted Tweedie request reaches this; the door's path is unchanged.
+                shown = String(f[0])
             var per_output = List[Float64]()
             var value = reg_metric_request_run(route, metric, a[0], a[1], n, d, w, mo, custom^, force_finite,
                 f[0], (flags & METRICS_REG_FLAG_PARAM) != 0, shown, admitted, not admitted, slots, per_output, warn)
