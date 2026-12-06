@@ -22,6 +22,7 @@ from core.xseq_entry_table import (
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH,
 )
 from sequence.xseq_door_run import xseq_run_glue
+from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
 
 comptime ForecastF32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime ForecastU8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -244,6 +245,39 @@ def forecast_run_garch_stall(mut words: List[Int], iterations: Int, drop: Float6
     parts per 1e9 (Python's round of it, ties to even)."""
     words.append(iterations)
     words.append(forecast_run_round_half_even(drop * 1e9))
+
+
+def forecast_run_garch_dist_code(dist: String) raises -> Int:
+    """arch's `arch_model(dist=...)` spelling (lower-cased, as arch lower-cases it) as the fit's innovation word
+    (sequence/garch.mojo GARCH_DIST_*): 'normal' / 'gaussian' 0, 't' / 'studentst' 1; arch's other densities are
+    refused naming what is served; any other text is arch's own refusal (lane new-finance, 2026-12-06)."""
+    var d = dist.lower()
+    if d == "normal" or d == "gaussian":
+        return GARCH_DIST_NORMAL
+    if d == "t" or d == "studentst":
+        return GARCH_DIST_T
+    if d == "skewstudent" or d == "skewt" or d == "ged" or d == "generalized error":
+        raise Error("NotImplementedError: GARCH: dist='" + dist + "' is not implemented (served: 'normal', "
+                    + "'gaussian', 't', 'studentst')")
+    raise Error("ValueError: Unknown model type in dist")
+
+
+def forecast_run_garch_dist(mut words: List[Int], dist: Int):
+    """The fit words' tenth word, the innovation density (sequence/ops_impl.mojo `garch_impl`): appended after the
+    stall words, which are filled with -1 (the default stop) when the caller gave none. Nothing is appended for
+    the normal density without stall words (the 7-word form, the Python door's)."""
+    if dist == GARCH_DIST_NORMAL and len(words) == 7:
+        return
+    if len(words) == 7:
+        words.append(-1)
+        words.append(-1)
+    words.append(dist)
+
+
+def forecast_run_garch_width(p: Int, o: Int, q: Int, dist: Int) -> Int:
+    """The params row of one series: mu, omega, alpha[p], gamma[o], beta[q] and, with Student-t innovations, nu
+    (arch's parameter order)."""
+    return 2 + p + o + q + (1 if dist == GARCH_DIST_T else 0)
 
 
 def forecast_run_garch(entry: EntryRef, y: Int, params: Int, info: Int, sigma: Int, forecast: Int,

@@ -29,7 +29,8 @@ from autograd.route_ops import moe_tape_train_step
 from autograd.profile import ag_profile_on, ag_profile_report, ag_profile_reset
 from autograd.profile import ag_profile_fit_begin, ag_profile_fit_end
 from sequence.ets import ets_scratch
-from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP
+from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP, garch_words_dist, garch_words_stall_given
+from sequence.garch_words import GARCH_DIST_T
 from sequence.moe_tiled import TILE_P, TILE_Q
 from sequence.moe_reg import MOE_DEVGROUP
 from sequence.moe_group import moe_group_blocks
@@ -1425,9 +1426,12 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
     sigma (B, n) out, variance forecast (B, h) out];
     ip = [B, n, h, p, o, q, constant mean]. FAST: an optional 8th and 9th
     override the Nelder-Mead stall stop (iterations, relative drop in units
-    of 1e-9; GARCH_FAST_STALL_*; 0 iterations: off)."""
-    if len(addrs) != 5 or (len(ip) != 7 and len(ip) != 9):
-        raise Error("garch: requires 5 addresses and 7 (or 9) integer parameters")
+    of 1e-9; GARCH_FAST_STALL_*; 0 iterations: off). An optional 10th (lane
+    new-finance) is the innovation density (sequence/garch.mojo
+    GARCH_DIST_NORMAL 0, GARCH_DIST_T 1: params gains nu as its last column);
+    with it, an 8th word < 0 keeps the default stall stop."""
+    if len(addrs) != 5 or (len(ip) != 7 and len(ip) != 9 and len(ip) != 10):
+        raise Error("garch: requires 5 addresses and 7, 9 or 10 integer parameters")
     var B = ival(ip, 0)
     var n = ival(ip, 1)
     var h = ival(ip, 2)
@@ -1435,13 +1439,16 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
     var o = ival(ip, 4)
     var q = ival(ip, 5)
     var cm = ival(ip, 6)
-    if B < 1 or n < 10 or h < 1 or p < 0 or o < 0 or q < 0 or p + o + q < 1 or 1 + p + o + q + cm > 8:
+    var dist = garch_words_dist(ip)
+    var tw = 1 if dist == GARCH_DIST_T else 0
+    if B < 1 or n < 10 or h < 1 or p < 0 or o < 0 or q < 0 or p + o + q < 1 or 1 + p + o + q + cm + tw > 8:
         raise Error("garch: B >= 1, n >= 10, h >= 1, p + o + q >= 1 and at most 8 parameters")
     var m = max(p, max(o, q))
     var stride = 4 * n + 64 + max(128, 3 * (m + h)) + GARCH_SNAP
+    var width = 1 + 1 + p + o + q + tw
     var Y = ex.alloc(B * n)
     ex.upload(Y, fptr(addrs[0], "y"), B * n)
-    var P = ex.alloc(B * (1 + 1 + p + o + q))
+    var P = ex.alloc(B * width)
     var I = ex.alloc(B * 4)
     var Sg = ex.alloc(B * n)
     var F = ex.alloc(B * h)
@@ -1460,8 +1467,10 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
     a.i4 = q
     a.i5 = cm
     a.i6 = stride
-    a.i7 = ival(ip, 7) if len(ip) == 9 else GARCH_FAST_STALL_ITERS
-    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if len(ip) == 9 else GARCH_FAST_STALL_REL
+    var stall = garch_words_stall_given(ip)
+    a.i7 = ival(ip, 7) if stall else GARCH_FAST_STALL_ITERS
+    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if stall else GARCH_FAST_STALL_REL
+    a.f1 = Float32(dist)
     comptime if GARCH_GRID:
         if m <= 1:
             # lane/apple-fast-seq: the starting-value grid as one element per
@@ -1474,7 +1483,7 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
             a.i8 = 2
     ex.launch[OP_GARCH](a, B)
     ex.sync()
-    ex.download(fptr(addrs[1], "params"), P, B * (1 + 1 + p + o + q))
+    ex.download(fptr(addrs[1], "params"), P, B * width)
     ex.download(fptr(addrs[2], "info"), I, B * 4)
     ex.download(fptr(addrs[3], "sigma"), Sg, B * n)
     ex.download(fptr(addrs[4], "forecast"), F, B * h)
