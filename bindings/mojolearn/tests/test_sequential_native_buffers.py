@@ -204,6 +204,11 @@ def test_native_half_labels_preserve_every_non_nan_encoding():
     # unstable sort may choose either signed-zero representative otherwise.
     _, first, expected = np.unique(labels, return_index=True, return_inverse=True)
     classes = labels[first]
+    # cross_entropy's ignore_index is PyTorch's -100 when compile is given none (torch.nn.CrossEntropyLoss:
+    # "Specifies a target value that is ignored"; Sequential.compile's docstring, lane p090n-loss2 8a405c4cf7,
+    # 2026-12-01: the label is compared with y's own values and is not a class of classes_). -100.0 is a binary16
+    # encoding, so the fitted classes are every other non-NaN encoding (lane AUDIT-T3: 63488 = 63489 - 1).
+    classes = classes[classes != np.float16(-100.0)]
     fitted = _fitted_classes(labels, len(classes))
     assert fitted.dtype == np.dtype("f2")
     assert fitted.tobytes() == classes.tobytes()
