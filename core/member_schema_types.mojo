@@ -257,9 +257,11 @@ comptime SCHEMA_SHAPE_ROWS = 3             # the fit's sample count (n_samples_f
 struct SchemaNested(Copyable, Movable):
     """What a nested estimator's STATE HANDLE names (C_LIBRARY_PASS3_SPEC.md 3.3; lane R1 READER-3): filled ONCE per
     construction by the adapter that resolves the handle (the C library: its state table's entry and record,
-    core/member_host_door.mojo `member_host_nested`), read by the reader's ESTIMATOR checks (role, needs) and by the
-    META admission (core/meta_admit.mojo, lane E0: the family, kind, schema index and named values to clone).
-    `family` -1: no estimator (a list's 'drop' / 'passthrough', `handle` -1 / -2)."""
+    core/member_host_door.mojo `member_host_nested`), read by the reader's ESTIMATOR checks (role, needs, prefit).
+    The META admission does NOT read it: it resolves each handle itself through the state table and clones the
+    state's plan and record (core/meta_admit.mojo `meta_nested_of_handle`, lane E0; lane P3-R1-AUDIT corrected this
+    note). A description is taken once, at construction: a nested handle freed (or fitted) afterwards does not change
+    it. `family` -1: no estimator (a list's 'drop' / 'passthrough', `handle` -1 / -2)."""
     var handle: Int64
     var family: Int
     var kind: Int
