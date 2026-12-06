@@ -110,8 +110,34 @@ test_that("a method of RESULT outputs: a splitter's split and get_n_splits, with
   folds <- split_model(k_fold(n_splits = 3L), x)
   expect_named(folds, c("train", "train_ends", "test", "test_ends"), ignore.order = TRUE)
   expect_length(folds$test, nrow(x))                   # every row is tested once
-  expect_setequal(folds$test, seq_len(nrow(x)) - 1L)   # the core's row numbers (from 0)
+  # ROW POSITIONS FROM 1, as R counts (orchestrator decision, audit-a3-r): x[folds$test, ] subscripts R's rows.
+  # Deciding: fails until the schema marks train / test "positions" (audit-a3-r SHARED NEED 3)
+  expect_setequal(folds$test, seq_len(nrow(x)))
   expect_identical(as.numeric(get_n_splits(k_fold(n_splits = 3L))), 3)
+})
+
+test_that("row positions come back from 1: DBSCAN's core_sample_indices_ subscript R's rows", {
+  # deciding (audit-a3-r SHARED NEED 3: the schema's "positions" mark): every row is a core sample at this eps, so
+  # x[core_sample_indices_, ] is components_; from 0 the first row would be dropped and the last one shifted
+  x <- smoke_kmeans_x()
+  m <- fit(dbscan(eps = 1e6, min_samples = 2L), x)
+  idx <- attribute(m, "core_sample_indices_")
+  expect_true(all(idx >= 1L & idx <= nrow(x)))
+  expect_equal(unname(x[idx, , drop = FALSE]), unname(attribute(m, "components_")), tolerance = 1e-5)
+})
+
+test_that("a refit of a fitted meta-estimator remakes it from its values (the core refuses a META clone)", {
+  if (is.null(mojolearn:::.ml_estimators[["VotingClassifier"]])) skip("the manifest has no VotingClassifier yet")
+  d <- two_groups()
+  v <- fit(voting_classifier(estimators = list(a = gaussian_nb(), b = gaussian_nb(var_smoothing = 1e-3))), d$x, d$y)
+  again <- fit(v, d$x, d$y)  # was mojolearn_estimator_clone: "a clone of the meta-estimator ... META core"
+  expect_identical(predict(again, d$x), predict(v, d$x))
+})
+
+test_that("a given empty y is given: X's empty refusal, not the missing-y one (Python's order)", {
+  # deciding (audit-a3-r SHARED NEED 1): the glue passes numeric(0) as a non-NULL y of 0 rows
+  x0 <- smoke_kmeans_x()[0, , drop = FALSE]
+  expect_error(fit(linear_regression(), x0, numeric(0)), "0 sample(s)", fixed = TRUE)
 })
 
 test_that("a method without X: a tree's get_depth (mojolearn_member_call_named, x NULL)", {

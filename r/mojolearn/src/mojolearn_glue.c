@@ -308,6 +308,13 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
         *cols = INTEGER(dim)[1];
     }
     *dtype = ML_R_MATRIX; /* a vector's layout is the same either way */
+    /* A GIVEN EMPTY y (numeric(0): Python's y=[]) is passed as a non-NULL pointer with 0 rows, so the core can tell it
+     * from no y (NULL) once its missing-y test reads the pointer (audit-a3-r SHARED NEED 1); R does not promise a
+     * non-NULL REAL() for a vector of length 0 */
+    if (*n == 0) {
+        static const double ml_no_rows = 0.0;
+        return (const void *)&ml_no_rows;
+    }
     return (const void *)REAL(y);
 }
 
@@ -1561,12 +1568,16 @@ static int64_t ml_whole(SEXP x, const char *arg) {
     return (int64_t)v;
 }
 
-/* RESTORE = NEW from the saved named values, then import every saved block, the last with MOJOLEARN_IMPORT_DONE. */
+/* RESTORE = NEW from the saved named values, then import every saved block, the last with MOJOLEARN_IMPORT_DONE.
+ * `handles` (audit-a3-r): the nested estimators' states of the values (R/model.R `.ml_values`' handles, as at
+ * ml_new_named), or NULL: a model with a nested estimator (an ESTIMATOR value travels as its handle) was made with
+ * integers[i] 0 before, which the core refuses ("0 is refused"), so set_params of such a fitted model (a save /
+ * restore copy) and its restore failed. */
 SEXP ml_restore(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
-                SEXP tuples, SEXP classes, SEXP blocks) {
+                SEXP tuples, SEXP handles, SEXP classes, SEXP blocks) {
     if (TYPEOF(blocks) != VECSXP || XLENGTH(blocks) < 1) Rf_error("mojolearn: the saved state has no blocks");
     int64_t cls = ml_whole(classes, "classes");
-    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples, R_NilValue);
+    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples, handles);
     ml_handle *h = (ml_handle *)R_ExternalPtrAddr(ptr);
     R_xlen_t n = XLENGTH(blocks);
     for (R_xlen_t i = 0; i < n; i++) {

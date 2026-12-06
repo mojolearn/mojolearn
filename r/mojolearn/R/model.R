@@ -176,6 +176,16 @@ centers <- function(model, ...) UseMethod("centers")
 
 .ml_values <- function(estimator, params, types = .ml_estimators[[estimator]]$values,
                        readings = .ml_estimators[[estimator]]$readings) {
+  # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r): a parameter whose integers are positions (the manifest's
+  # "positions": a GBDT's categorical_features column indices) is given from 1, as R counts, and reaches the core from
+  # 0: one subtraction per such value, here at the boundary (a logical mask is not positions and is passed as it is)
+  pos_params <- .ml_estimators[[estimator]]$position_params
+  if (length(pos_params) > 0L) {
+    for (key in intersect(names(params), pos_params)) {
+      p <- params[[key]]
+      if (!is.logical(p) && (is.numeric(p) || inherits(p, "integer64"))) params[[key]] <- p - 1L
+    }
+  }
   n <- length(params)
   # names() of an empty list is NULL; the glue takes a character vector for every n, zero included
   keys <- if (n == 0L) character(0) else names(params)
@@ -519,6 +529,8 @@ is_live <- function(model) {
     names(v) <- rownames(X)
     return(v)
   }
+  # a method whose output is row / node positions (the manifest's "positions": a tree's apply): from 1, as R counts
+  if (method %in% .ml_estimators[[model$estimator]]$positions) out <- .ml_positions(out)
   shape <- .ml_estimators[[model$estimator]]$methods[[method]]$shape
   if (is.null(shape) || !is.matrix(out)) return(out)
   dims <- strsplit(gsub("[][]", "", shape), ",", fixed = TRUE)[[1L]]
@@ -592,9 +604,12 @@ is_live <- function(model) {
   live <- !is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))
   state <- if (.partial && live) {
     model$state  # partial_fit: one more batch over the SAME state (Python's in-place update; the model shares it)
-  } else if (live && !("param_grid" %in% .ml_estimators[[model$estimator]]$readings)) {
+  } else if (live && !("param_grid" %in% .ml_estimators[[model$estimator]]$readings) &&
+             !identical(.ml_estimators[[model$estimator]]$family, "ENSEMBLE")) {
     # ABI 10 (decision (e)): a refit of a fitted model's settings is the core's clone of its state (no named values
-    # re-sorted, no nested state remade); an estimator with nested readings (a search's grid) is remade from its values
+    # re-sorted, no nested state remade); an estimator with nested readings (a search's grid) is remade from its values,
+    # and so is a meta-estimator (family ENSEMBLE: the core refuses its clone, core/member_host_door.mojo
+    # member_host_clone "is made by the META core"; audit-a3-r)
     .Call(C_ml_clone, model$state)
   } else {
     .ml_state_new(model)
@@ -606,7 +621,7 @@ is_live <- function(model) {
     r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
                             .ml_named_keywords(keywords), m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE),
                       X = X, y = y, sample_weight = sample_weight)
-    out <- .ml_result_value(r$fields)
+    out <- .ml_result_value(r$fields, .ml_estimators[[model$estimator]]$positions)
   } else {
     out <- .ml_na_words(.Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], m[[5L]], keywords, flags),
                         X = X, y = y, sample_weight = sample_weight)
@@ -634,10 +649,25 @@ is_live <- function(model) {
 
 # The fields of a method's RESULT (the glue copied each out: R/model.R reshapes a rank above 2): one field as itself,
 # several as a named list.
-.ml_result_value <- function(fields) {
+.ml_result_value <- function(fields, positions = character(0)) {
   if (is.null(fields)) return(NULL)
   f <- lapply(fields, .ml_function_output)
+  # the fields that are row positions (a splitter's train / test, radius_neighbors' indices): from 1 (`.ml_positions`)
+  for (k in intersect(names(f), positions)) f[[k]] <- .ml_positions(f[[k]])
   if (length(f) == 1L) f[[1L]] else f
+}
+
+# ROW / COLUMN / NODE POSITIONS AS R COUNTS THEM (orchestrator decision, audit-a3-r): the core's positions count from
+# 0; an R user subscripts R data with them, so every output, attribute or result field the manifest marks
+# "positions" (the generated `positions` of its estimator or function) comes back from 1, as R's cluster numbers do.
+# A negative word is the core's "none" (OPTICS' predecessor_ of the first row, a search's missing neighbour): NA. One
+# vectorized pass per read, at the boundary; identifiers (a hash index, a class code) are not marked and stay as they
+# are.
+.ml_positions <- function(x) {
+  if (is.list(x)) return(lapply(x, .ml_positions))
+  if (!is.numeric(x)) return(x)
+  x[!is.na(x) & x < 0] <- NA
+  x + 1L
 }
 
 # The core's operation words this runtime names (capi/mojolearn_core.h MOJOLEARN_OP_FIT / _PARTIAL_FIT).
@@ -708,11 +738,20 @@ is_live <- function(model) {
   r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst, as.integer(dtypes),
                           ranks, result),
                     newdata = X, y = y, sample_weight = sample_weight)
-  if (result) return(.ml_result_value(r$fields))
+  positions <- .ml_estimators[[model$estimator]]$positions
+  if (result) return(.ml_result_value(r$fields, positions))
   if (form != .ml_outputs[["rows"]]) return(r$value)
-  if (n_dst == 1L) return(.ml_output(model, method, m[[6L]], r$outputs[[1L]], X))
+  if (n_dst == 1L) {
+    one <- r$outputs[[1L]]
+    # (one output named as the method, or by its own name: kneighbors(return_distance = FALSE)'s indices)
+    if (length(outs$names) >= 1L && outs$names[[1L]] %in% positions && !(method %in% positions)) {
+      one <- .ml_positions(one)
+    }
+    return(.ml_output(model, method, m[[6L]], one, X))
+  }
   out <- r$outputs
   names(out) <- outs$names[seq_len(n_dst)]
+  for (k in intersect(names(out), positions)) out[[k]] <- .ml_positions(out[[k]])  # kneighbors' indices, from 1
   out
 }
 
@@ -787,7 +826,9 @@ partial_fit.mojolearn_model <- function(model, X = NULL, y = NULL, classes = NUL
 attribute <- function(model, name) {
   info <- .ml_estimators[[model$estimator]]
   if (name %in% info$states) return(.ml_attribute_models(model, name, name %in% info$lists))
-  .ml_function_output(.Call(C_ml_attribute, .state(model), name, name %in% info$lists))
+  value <- .ml_function_output(.Call(C_ml_attribute, .state(model), name, name %in% info$lists))
+  # an attribute of row positions (support_, core_sample_indices_, ...: the manifest's "positions"): from 1
+  if (name %in% info$positions) .ml_positions(value) else value
 }
 
 # The models of a handle-valued attribute (mojolearn_estimator_result: every state a NEW one, adopted by the glue).
@@ -883,13 +924,23 @@ vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
   if (k == kinds[["float"]]) return(p$number)
   if (k == kinds[["bool"]]) return(p$number != 0)
   if (k == kinds[["str"]]) return(p$text)
-  if (k == kinds[["tuple"]] || k == kinds[["array"]]) return(p$numbers)
+  if (k == kinds[["tuple"]]) return(p$numbers)
+  # an ARRAY: a matrix when get_param answers its columns in *number (0: a vector; audit-a3-rust SHARED NEED 2 makes
+  # the core answer them), its elements row-major
+  if (k == kinds[["array"]]) {
+    return(if (isTRUE(p$number > 0)) matrix(p$numbers, ncol = as.integer(p$number), byrow = TRUE) else p$numbers)
+  }
   if (k == kinds[["dict"]]) {
     if (!is.null(p$texts)) return(stats::setNames(p$numbers, strsplit(p$texts, "\x1f", fixed = TRUE)[[1L]]))
     n <- length(p$numbers) %/% 2L
     return(stats::setNames(p$numbers[seq_len(n) + n], format(p$numbers[seq_len(n)])))
   }
-  if (k == kinds[["integers"]]) return(big(p$integers, p$integer_bits))
+  if (k == kinds[["integers"]]) {
+    v <- big(p$integers, p$integer_bits)
+    # (a matrix as ARRAY above, when the core answers its columns and R's integers hold it)
+    if (isTRUE(p$number > 0) && !inherits(v, "integer64")) v <- matrix(v, ncol = as.integer(p$number), byrow = TRUE)
+    return(v)
+  }
   if (k == kinds[["texts"]]) return(if (is.null(p$texts)) character(0) else strsplit(p$texts, "\x1f", fixed = TRUE)[[1L]])
   if (k == kinds[["estimator"]] || k == kinds[["estimator_list"]]) return(params[[key]])
   stop(sprintf("%s: a parameter value of kind %d, which this package does not read", key, k), call. = FALSE)
@@ -900,9 +951,18 @@ vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
 #' Every parameter of the estimator, its value as the model was made with, else its default (the core's).
 get_params <- function(model) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
-  state <- .ml_used_state(model)
-  keys <- names(.ml_estimators[[model$estimator]]$values)
-  out <- lapply(keys, function(k) .ml_param_value(.Call(C_ml_get_param, state, k), k, model$params))
+  .ml_param_values(.ml_used_state(model), model$estimator, model$params)
+}
+
+# get_params() of a state: every parameter of `estimator` read from the core (`.ml_param_value`), a position parameter
+# (the manifest's "positions") from 1 as it was given (`.ml_values` took 1 off).
+.ml_param_values <- function(state, estimator, params) {
+  keys <- names(.ml_estimators[[estimator]]$values)
+  pos <- .ml_estimators[[estimator]]$position_params
+  out <- lapply(keys, function(k) {
+    v <- .ml_param_value(.Call(C_ml_get_param, state, k), k, params)
+    if (k %in% pos) .ml_positions(v) else v
+  })
   names(out) <- keys
   out
 }
@@ -973,9 +1033,7 @@ load_model <- function(file, estimator) {
          call. = FALSE)
   }
   state <- .Call(C_ml_model_load, .ml_file_bytes(file), name)
-  keys <- names(.ml_estimators[[name]]$values)
-  params <- lapply(keys, function(k) .ml_param_value(.Call(C_ml_get_param, state, k), k, list()))
-  names(params) <- keys
+  params <- .ml_param_values(state, name, list())
   model <- structure(list(estimator = name, params = params, state = state, n_features_in = NA_integer_,
                           n_samples_fit = NA_integer_),
                      class = c(.ml_estimators[[name]]$r_class, "mojolearn_model"))
@@ -1111,6 +1169,10 @@ print.mojolearn_model <- function(x, ...) {
   out <- .Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples, v$handles,
                array_keys, lapply(arrays, .ml_function_array))
   out <- lapply(out, .ml_function_output)
+  # outputs of row positions (the manifest's "positions"): from 1 (`.ml_positions`)
+  for (k in intersect(names(out), .ml_functions[[path]]$positions)) {
+    if (!is.null(out[[k]])) out[[k]] <- .ml_positions(out[[k]])
+  }
   out[!vapply(out, is.null, logical(1))]
 }
 
@@ -1177,8 +1239,9 @@ mojolearn_restore_state <- function(saved) {
   }
   model <- saved$model
   v <- .ml_values(model$estimator, model$params)
+  # (v$handles: a nested estimator's state, as at construction; audit-a3-r)
   model$state <- .Call(C_ml_restore, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
-                       v$tuples, n$classes, n$blocks)
+                       v$tuples, v$handles, n$classes, n$blocks)
   # the labels the saved fit took (numbers, or text as TEXT), given back to the core (else the restored model would
   # predict codes and serve no classes_)
   if (!is.null(saved$labels)) .Call(C_ml_labels_restore, model$state, saved$labels)

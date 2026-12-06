@@ -358,10 +358,16 @@ def estimator_data(e):
     # ABI 7: the devices and numeric modes its family has kernels for (the manifest's)
     served = "devices = c(%s), modes = c(%s)" % (", ".join(json.dumps(d) for d in e["devices"]),
                                                   ", ".join(json.dumps(m) for m in e["modes"]))
-    return ("  %s = list(r_class = %s, role = %s, %s,\n    values = c(%s),\n    methods = list(%s),\n"
+    # audit-a3-r: the member family (R/model.R `.ml_fit` refits a fitted model on the core's clone except for the META
+    # family, whose clone the core refuses: core/member_host_door.mojo member_host_clone) and the position parameters
+    family = ", family = %s" % json.dumps(e["family"]) if e.get("family") else ""
+    pos_params = position_params(e["params"])
+    if pos_params:
+        family += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos_params)
+    return ("  %s = list(r_class = %s, role = %s, %s%s,\n    values = c(%s),\n    methods = list(%s),\n"
             "    attributes = c(%s)%s%s)" % (e["name"], json.dumps("mojolearn_" + snake(e["name"])),
-                                             json.dumps(e["role"]), served, values, methods, attrs, readings_data(e),
-                                             attribute_forms(e)))
+                                             json.dumps(e["role"]), served, family, values, methods, attrs,
+                                             readings_data(e), attribute_forms(e)))
 
 
 def attribute_forms(e):
@@ -375,7 +381,33 @@ def attribute_forms(e):
         out += ",\n    lists = c(%s)" % ", ".join(json.dumps(n) for n in lists)
     if states:
         out += ",\n    states = c(%s)" % ", ".join(json.dumps(n) for n in states)
+    positions = positions_of(e)
+    if positions:
+        out += ",\n    positions = c(%s)" % ", ".join(json.dumps(n) for n in positions)
     return out
+
+
+def positions_of(e):
+    """ROW / COLUMN / NODE POSITIONS (orchestrator decision, audit-a3-r): the names of the estimator's attributes and of
+    its methods' outputs (a method's `output`, each of its `outputs`, a RESULT's fields) whose integers are 0-based
+    positions in the manifest's mark `"positions": true` (kneighbors' indices, a splitter's train / test, support_,
+    core_sample_indices_, ...). R counts from 1: R/model.R `.ml_positions` adds 1 to each (a negative "none" word
+    becomes NA), once per read, at the boundary, as R's cluster numbers. Empty (nothing written) until the schema marks
+    them (audit-a3-r SHARED NEED: the mark)."""
+    names = [a["name"] for a in e["attributes"] if a.get("positions")]
+    for m in e["methods"]:
+        if (m.get("output") or {}).get("positions") and m["name"] not in names:
+            names.append(m["name"])
+        for o in m.get("outputs") or []:
+            if o.get("positions") and o["name"] not in names:
+                names.append(o["name"])
+    return names
+
+
+def position_params(params):
+    """The parameters whose integers are 0-based positions (the manifest's `"positions": true`: a GBDT's
+    categorical_features column indices, ...): R takes them from 1 and R/model.R `.ml_values` subtracts 1 once."""
+    return [p["name"] for p in params if p.get("positions")]
 
 
 def readings_data(e):
@@ -477,10 +509,14 @@ def functions_r(manifest):
            "", ".ml_functions <- list("]
     rows = []
     for f in functions:
-        rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s))" % (
+        # audit-a3-r: the outputs whose integers are 0-based positions (the manifest's `"positions": true`), from 1
+        # in R (R/model.R `.ml_function_outputs`); nothing written until the schema marks them
+        positions = [o["name"] for o in f["outputs"] if o.get("positions")]
+        rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s)%s)" % (
             json.dumps(f["path"]), ", ".join(json.dumps(a["name"]) for a in f["arrays"]),
             ", ".join("%s = %s" % (p["name"], json.dumps(p["value"])) for p in f["params"]),
-            ", ".join("%s = %s" % (o["name"], json.dumps(o["kind"])) for o in f["outputs"])))
+            ", ".join("%s = %s" % (o["name"], json.dumps(o["kind"])) for o in f["outputs"]),
+            (", positions = c(%s)" % ", ".join(json.dumps(n) for n in positions)) if positions else ""))
     out += [",\n".join(rows), ")", ""]
     for env in envs:
         out.append("%s <- new.env(parent = emptyenv())" % module_env(env))
