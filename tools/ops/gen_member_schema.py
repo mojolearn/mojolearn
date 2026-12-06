@@ -185,7 +185,10 @@ SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the fit's own label dtype (-1)
 # attribute "as": a float64 word handed to the adapter as an int64 or a bool. "I64" is MEMBER_I64; there is no
 # MEMBER_ bool word, so "BOOL" is -2 (CONTRACT DEVIATION recorded in the lane RESULT: 2.2 gives the field only).
-AS_DTYPES = {"I64": None, "BOOL": -2}
+# "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 WORDS (HighlyVariableGenes' highly_variable_, the
+# Prep member's `_hvg_i32_block`), served as the int32 words they are: MEMBER_I32, the same 4 bytes relabelled (no
+# copy, no conversion; core/member_schema_run.mojo `_converted`). Only on a dtype "F32" attribute.
+AS_DTYPES = {"I64": None, "BOOL": -2, "I32": None}
 INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels)\[([a-z,]+)\](\??)$")
 SCALAR_RE = re.compile(r"^(h|steps|start|end):(int|int\|None)$")
 OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels)(?:\[([a-z,]+)\])?$")
@@ -2050,8 +2053,13 @@ def attribute_words(a, abi):
     block = _block_number(a.get("block"), abi)
     if "as" in a:
         if a["as"] not in AS_DTYPES:
-            raise SchemaError("as %r (I64 | BOOL)" % (a["as"],))
-        extra["as_dtype"] = (abi["I64"] if abi is not None else 0) if a["as"] == "I64" else AS_DTYPES[a["as"]]
+            raise SchemaError("as %r (I64 | BOOL | I32)" % (a["as"],))
+        if a["as"] == "I32" and dtype_name != "F32":
+            raise SchemaError("as \"I32\" relabels a float32 block's int32 words: dtype \"F32\" only")
+        if a["as"] in ("I64", "I32"):
+            extra["as_dtype"] = abi[a["as"]] if abi is not None else 0
+        else:
+            extra["as_dtype"] = AS_DTYPES[a["as"]]
     if "refuse_unless_zero" in a:
         extra["zero_at"] = a["refuse_unless_zero"].get("at", -1)
         extra["zero_text"] = a["refuse_unless_zero"].get("text", "")

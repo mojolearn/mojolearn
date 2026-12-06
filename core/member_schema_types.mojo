@@ -242,9 +242,10 @@ comptime SCHEMA_ATTR_LIST = 15
 # a TEXT attribute (Theta's model_, MLP out_activation_): the block's codes (float64 or int32 words) printed as
 # `texts[code]`, every value followed by a NUL byte, dtype SCHEMA_DTYPE_TEXT (a code outside `texts`: refused)
 comptime SCHEMA_ATTR_TEXT_CODES = 16
-#: SchemaAttribute.as_dtype: -1 none, MEMBER_I64 (a float64 word given as a Python int), or this (a float64 word, or a
-#: float32 0 / 1 word, given as a Python bool: one byte 0 / 1). The generator writes -2 for "as": "BOOL"
-#: (tools/ops/gen_member_schema.py AS_DTYPES); lane AUDIT-READER: the reader tested MEMBER_U8 and missed it.
+#: SchemaAttribute.as_dtype: -1 none, MEMBER_I64 (a float64 word given as a Python int), MEMBER_I32 (a float32
+#: block's slots holding int32 words, relabelled: lane AUDIT-RSCE, HighlyVariableGenes' highly_variable_), or this (a
+#: float64 word, or a float32 0 / 1 word, given as a Python bool: one byte 0 / 1). The generator writes -2 for "as":
+#: "BOOL" (tools/ops/gen_member_schema.py AS_DTYPES); lane AUDIT-READER: the reader tested MEMBER_U8 and missed it.
 comptime SCHEMA_AS_BOOL = -2
 
 #: Fitted-shape queries (SchemaAttribute.index of SCHEMA_ATTR_SHAPE).
@@ -901,7 +902,8 @@ struct SchemaAttribute(Copyable, Movable):
     var index: Int
     var rank: Int
     var dtype: Int
-    var as_dtype: Int          # C26: -1, MEMBER_I64 or SCHEMA_AS_BOOL (-2): a float64 word given as an int / a bool
+    var as_dtype: Int          # C26: -1, MEMBER_I64 or SCHEMA_AS_BOOL (-2): a float64 word given as an int / a bool;
+                               # MEMBER_I32: a float32 block's int32 words, relabelled (lane AUDIT-RSCE)
     var negate: Bool           # C26
     var arg0: Int              # C26: the column / offset / part i / SCALARS k / block_dim (0 rows, 1 cols)
     var arg1: Int              # C26: the step / part count n

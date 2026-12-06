@@ -172,7 +172,9 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     call.block = a.block
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var view = call.dst
-    var converted = a.as_dtype != -1 or a.negate or a.source == SCHEMA_ATTR_CODES_AS_LABELS
+    # "as": "I32" is a relabel of float32 slots (`_converted`): its block must still be stored as the schema's F32
+    var converted = ((a.as_dtype != -1 and a.as_dtype != MEMBER_I32) or a.negate
+                     or a.source == SCHEMA_ATTR_CODES_AS_LABELS)
     # a block_dim attribute is the block's row or column count (below), whatever the block's dtype: its schema
     # dtype is the count's (lane cfix-d SHARED FIX 2: LocalOutlierFactor.n_neighbors_, the cols of a float32 block)
     if (view.dtype != a.dtype and not converted and a.source != SCHEMA_ATTR_BLOCK_DIM
@@ -379,10 +381,17 @@ def _element(view: SchemaAttributeRead, i: Int, j: Int) -> Float64:
 
 def _converted(a: SchemaAttribute, var view: SchemaAttributeRead) -> SchemaAttributeRead:
     """The C26 modifiers of a view: `negate` (float64 words, negated), `as_dtype` MEMBER_I64 (a float64 word
-    given as a Python int) or MEMBER_U8 (as a bool, one byte 0 / 1); none: the view as it is. One copy of the
-    attribute's elements, once per attribute read."""
+    given as a Python int) or MEMBER_U8 (as a bool, one byte 0 / 1), or MEMBER_I32 (int32 words in float32 slots:
+    the view relabelled, no copy); none: the view as it is. One copy of the attribute's elements, once per
+    attribute read (none for MEMBER_I32)."""
     if not a.negate and a.as_dtype == -1:
         return view^
+    if a.as_dtype == MEMBER_I32 and not a.negate:
+        # "as": "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 words (HighlyVariableGenes'
+        # highly_variable_ and highly_variable_nbatches_, core/prep_member.mojo `_hvg_i32_block`): the same words,
+        # relabelled; no copy. The generator allows it on a dtype "F32" attribute only, and `schema_attribute_read`
+        # refuses a block not stored as float32 (same element width) before this.
+        return SchemaAttributeRead(view.rows, view.cols, MEMBER_I32, view.data, view.stride)
     var n = view.rows * view.cols
     # "as": "BOOL" is SCHEMA_AS_BOOL (-2) in the generated table (lane AUDIT-READER: this tested MEMBER_U8 only, so a
     # BOOL attribute fell through to the dtype refusal); MEMBER_U8 is read the same way
