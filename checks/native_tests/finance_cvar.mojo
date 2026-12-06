@@ -235,5 +235,18 @@ def test_constraints() raises:
     require(w[0] != w[0], "lo > hi: the weights are NaN")
 
 
+def test_unreachable_target_not_solved() raises:
+    """audit-new-finance: a return target no long-only portfolio reaches (0.05 > max mu = 0.02) has no feasible point;
+    PDLP certifies nothing then, so the table must NOT report it solved (the entry, portfolio/cvar_fn_entry.mojo,
+    refuses every portfolio whose status is not PS_SOLVED: no approximate answer)."""
+    var c = CvarCase(2, 4, _pair_returns())
+    c.mu = [0.02, 0.01]
+    c.target = [0.05]
+    var w = List[Float32](length=2, fill=-7.0)
+    var info = List[Float32](length=CI_LEN, fill=-7.0)
+    _run(c, True, True, w, info)
+    require(Int(info[CI_STATUS]) != PS_SOLVED, "an unreachable target reported solved")
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
