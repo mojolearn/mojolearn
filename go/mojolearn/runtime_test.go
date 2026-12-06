@@ -985,29 +985,32 @@ func TestWriteFileLeavesNoCutFile(t *testing.T) {
 // pinned with a pin of its own; a name given twice lends the last only; another holder (a clone, a meta-estimator, a
 // handed-out state) pins the same buffer under its own pin (pinLent).
 func TestLentValuesAreFlaggedAndPinned(t *testing.T) {
-	keys := []string{"a", "b", "c"}
-	values := []Value{VectorValue([]float64{1, 2, 3}), Str("x"), Integers(4, 5)}
+	// lane LENT's rule: only a float64 ARRAY of >= 64 elements is lent (the caller's own row-major slice); a smaller
+	// array and an INTEGERS value go without the flag (the core copies them)
+	big := make([]float64, 64)
+	keys := []string{"a", "b", "c", "d"}
+	values := []Value{VectorValue(big), Str("x"), Integers(4, 5), VectorValue([]float64{1, 2, 3})}
 	p, err := pack(keys, values)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer p.free()
 	lent := lend(p, keys, values)
-	if int64(p.kinds[0]) != 6|256 || int64(p.kinds[1]) != 3 || int64(p.kinds[2]) != 11|256 {
-		t.Errorf("kinds %v; want ARRAY|LENT, TEXT, INTEGERS|LENT", p.kinds)
+	if int64(p.kinds[0]) != 6|256 || int64(p.kinds[1]) != 3 || int64(p.kinds[2]) != 11 || int64(p.kinds[3]) != 6 {
+		t.Errorf("kinds %v; want ARRAY|LENT, TEXT, INTEGERS, ARRAY", p.kinds)
 	}
-	if len(lent) != 2 || lent["a"] == nil || lent["c"] == nil {
-		t.Fatalf("lent %v; want a and c", lent)
+	if len(lent) != 1 || lent["a"] == nil || &lent["a"].value.tuple[0] != &big[0] {
+		t.Fatalf("lent %v; want a alone, the caller's own slice", lent)
 	}
 	held := pinLent(nil, lent, "nested:")
-	if len(held) != 2 || held["nested:a"] == nil || held["nested:a"].pin == lent["a"].pin {
+	if len(held) != 1 || held["nested:a"] == nil || held["nested:a"].pin == lent["a"].pin {
 		t.Errorf("pinLent %v; want its own pin per value under the prefix", held)
 	}
 	unpinAll(held)
 	unpinAll(lent)
 
 	twice := []string{"a", "a"}
-	again := []Value{VectorValue([]float64{1}), VectorValue([]float64{2})}
+	again := []Value{VectorValue(make([]float64, 64)), VectorValue(make([]float64, 64))}
 	q, err := pack(twice, again)
 	if err != nil {
 		t.Fatal(err)

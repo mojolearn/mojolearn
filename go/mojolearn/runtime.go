@@ -23,8 +23,8 @@
 //     array parameter a member lends as an auxiliary buffer is copied
 //     by the core at construction (docs/plans/C_LIBRARY_PASS3_SPEC.md 9.1 D11, core/member_host_door.mojo
 //     `_aux_copy`). So no entry borrows a Go buffer beyond its call, and this runtime never copies into C memory to
-//     outlive one. THE ONE EXCEPTION (ABI 11, decision (q), MOJOLEARN_VALUE_LENT): an ARRAY / INTEGERS / DATETIMES
-//     value given to a constructor or SetParams is LENT for the state's life (no copy); the Model pins its buffer
+//     outlive one. THE ONE EXCEPTION (ABI 11, decision (q), MOJOLEARN_VALUE_LENT): a float64 ARRAY of >= 64 elements
+//     (lane LENT's rule: Value.lendable) given to a constructor or SetParams is LENT for the state's life (no copy); the Model pins its buffer
 //     with a runtime.Pinner of its own (Go 1.21: C may keep a PINNED Go pointer until it is unpinned) and unpins it
 //     when the state is freed or SetParams replaces that value (Model.lent).
 //   - an argument that is an ARRAY OF POINTERS (a value's tuple, an estimator list's handles, a function's arrays,
@@ -982,15 +982,18 @@ func valueOptions(what string, opts []Option, grids *[]*gridEntry) ([]string, []
 // lendable: a value the core may keep for the state's life (decision (q)): an ARRAY, INTEGERS or DATETIMES value
 // with elements. Its elements are the caller's own slice (a contiguous array of the core's dtype: float64 or int64),
 // so nothing is copied to lend it.
+//
+// THE LENT RULE as lane LENT wrote it (wiring-contracts.md "## LENT" (1)): the core makes a view only of a float64
+// ARRAY of at least MOJOLEARN_LENT_MIN_ELEMENTS (64) contiguous row-major elements; a Value's tuple is exactly that (the
+// caller's []float64 / Matrix[float64].Data, row-major, no conversion), so it is lent as it is. A smaller array, and an
+// INTEGERS / DATETIMES value (the flag would mean a copy: the int64 conversion), go WITHOUT the flag: the core copies
+// them once and nothing is pinned for them.
 func (v Value) lendable() bool {
-	switch v.kind {
-	case C.MOJOLEARN_VALUE_ARRAY:
-		return len(v.tuple) > 0
-	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_DATETIMES:
-		return len(v.ints) > 0
-	}
-	return false
+	return v.kind == C.MOJOLEARN_VALUE_ARRAY && len(v.tuple) >= lentMinElements
 }
+
+// lentMinElements is MOJOLEARN_LENT_MIN_ELEMENTS of the header (lane LENT; 64 until the define lands there).
+const lentMinElements = 64
 
 // lentValue is one lent value a Model keeps: the value (its slice referenced) and the pin that keeps its buffer in
 // place for the C library until the state is freed or the value replaced.
