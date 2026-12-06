@@ -40,13 +40,15 @@ from core.native_archive_span import ArchiveSpan
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read
 from core.native_archive_reader import (
     NativeArchivePlan, ArchiveClass, archive_mark, archive_text_points, archive_array_dtype, archive_dtype_shown,
-    archive_join, ARCHIVE_MODE_FAST, ARCHIVE_MODE_IDENTICAL,
+    archive_join, archive_i64, archive_f64, archive_i32, ARCHIVE_MODE_FAST, ARCHIVE_MODE_IDENTICAL,
 )
 from core.native_archive_unicode import archive_text_string
 from core.native_archive_write import (
     NativeArchiveMember, NativeZipRecord, archive_prepare, archive_local, archive_central, archive_footer,
-    archive_append, archive_uint, archive_owned,
+    archive_append, archive_uint, archive_owned, archive_unicode,
 )
+from core.member_labels import MEMBER_LABELS_TEXT
+from core.member_host_surface import member_host_shape
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE,
     MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
@@ -531,7 +533,8 @@ struct ArchiveLoad(Movable):
     var blocks: List[ArchiveBlock]
     var classes: Int
     var labels_dtype: Int
-    var labels: List[UInt64]
+    var labels_count: Int
+    var labels: List[UInt8]
     var shape: List[Int]
     var mode: Int
 
@@ -542,7 +545,8 @@ struct ArchiveLoad(Movable):
         self.blocks = List[ArchiveBlock]()
         self.classes = 0
         self.labels_dtype = -1
-        self.labels = List[UInt64]()
+        self.labels_count = 0
+        self.labels = List[UInt8]()
         self.shape = List[Int]()
         self.mode = 1
 
@@ -563,16 +567,101 @@ struct ArchiveLoad(Movable):
     def labels_i64(mut self, words: List[Int]):
         """Integer class labels (the saved class table)."""
         self.labels_dtype = MEMBER_I64
-        self.labels = List[UInt64](capacity=len(words))
+        self.labels_count = len(words)
+        self.labels = List[UInt8](capacity=8 * len(words))
         for i in range(len(words)):  # small-loop(the classes, once per load)
-            self.labels.append(bitcast[DType.uint64](Int64(words[i])))
+            archive_uint(self.labels, bitcast[DType.uint64](Int64(words[i])), 8)
 
     def labels_f64(mut self, words: List[Float64]):
         """Real class labels (the saved class table)."""
         self.labels_dtype = MEMBER_F64
-        self.labels = List[UInt64](capacity=len(words))
+        self.labels_count = len(words)
+        self.labels = List[UInt8](capacity=8 * len(words))
         for i in range(len(words)):  # small-loop(the classes, once per load)
-            self.labels.append(bitcast[DType.uint64](words[i]))
+            archive_uint(self.labels, bitcast[DType.uint64](words[i]), 8)
+
+    def labels_text(mut self, values: List[String]):
+        """Text class labels (a saved list of str): NUL-ended UTF-8 values, as mojolearn_member_labels_restore takes
+        MOJOLEARN_DTYPE_TEXT."""
+        self.labels_dtype = MEMBER_LABELS_TEXT
+        self.labels_count = len(values)
+        self.labels = List[UInt8]()
+        for i in range(len(values)):  # small-loop(the classes, once per load)
+            var bytes = values[i].as_bytes()
+            for b in range(len(bytes)):  # small-loop(one class name's bytes)
+                self.labels.append(bytes[b])
+            self.labels.append(UInt8(0))
+
+
+def archive_classes_member(plan: MemberPlan, record: MemberSchemaRecord, state: Int,
+                           name: String) raises -> NativeArchiveMember:
+    """The class table a save writes (the save schema's `class_table` step, `_labels.classes_member`): the fit's
+    numeric labels as int64 or float64 words (as the record keeps them), its TEXT labels as a list of str (`<U`),
+    or for a fit on class codes 0 .. k-1 the int64 codes (the classes_ of those integer labels)."""
+    if len(record.labels) > 0:
+        ref labels = record.labels[0]
+        var n = labels.count()
+        if labels.is_text():
+            var values = List[List[UInt32]]()
+            for c in range(n):  # small-loop(the fit's classes, once per save)
+                var start = Int(labels.words[c])
+                var stop = start
+                while stop < len(labels.text) and labels.text[stop] != 0:
+                    stop += 1
+                var one = String(from_utf8=Span(labels.text)[start:stop])
+                var points = List[UInt32]()
+                for point in one.codepoints():  # small-loop(one class name's code points)
+                    points.append(UInt32(Int(point)))
+                values.append(points^)
+            return archive_unicode(name, values)
+        var bytes = List[UInt8](length=8 * n, fill=0)
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels.address())
+        for b in range(8 * n):  # small-loop(the fit's classes, 8 bytes each, once per save)
+            bytes[b] = src[b]
+        return archive_owned(name, archive_dtype_word(labels.dtype), List[Int](length=1, fill=n), 8, bytes^)
+    var k = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[2]
+    var codes = List[Int]()
+    for c in range(k):  # small-loop(the fit's class codes, once per save)
+        codes.append(c)
+    return archive_i64_vector(name, codes)
+
+
+def archive_load_classes(mut load: ArchiveLoad, member: NativeArchiveDecoded) raises:
+    """The saved class table as the labels the loaded classifier restores: int64 / float64 words, or a list of str
+    (TEXT labels), refused in words for any other form."""
+    ref layout = member.layout
+    var n = layout.count
+    if layout.kind == 1:
+        var values = List[String]()
+        for c in range(n):  # small-loop(the saved classes, once per load)
+            values.append(archive_text_string(member.texts[c].points))
+        load.labels_text(values)
+        return
+    if layout.kind == 0 and layout.dtype == "<i8":
+        var words = List[Int]()
+        for c in range(n):  # small-loop(the saved classes, once per load)
+            words.append(archive_i64(member, c))
+        load.labels_i64(words)
+        return
+    if layout.kind == 0 and layout.dtype == "<f8":
+        var reals = List[Float64]()
+        for c in range(n):  # small-loop(the saved classes, once per load)
+            reals.append(archive_f64(member, c))
+        load.labels_f64(reals)
+        return
+    if layout.kind == 0 and layout.dtype == "<i4":
+        var words = List[Int]()
+        for c in range(n):  # small-loop(the saved classes, once per load)
+            words.append(archive_i32(member, c))
+        load.labels_i64(words)
+        return
+    raise Error("TypeError: mojolearn: the saved classes have dtype " + archive_dtype_shown(member)
+        + "; a model file's classes are int64 or float64 numbers or a list of str")
+
+
+def archive_schema_has(index: Int, name: String) -> Bool:
+    """Schema estimator `index` has a parameter `name`."""
+    return _schema_has_param(index, name)
 
 
 def _schema_has_param(index: Int, name: String) -> Bool:
@@ -637,9 +726,9 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
         made.record.forget_fit()
         if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
             made.record.fitted_shape = load.shape.copy()
-        if load.labels_dtype >= 0 and len(load.labels) > 0:
+        if load.labels_dtype >= 0 and load.labels_count > 0:
             var restored = member_host_labels_restore(made.plan, made.record, made.state, load.labels_dtype,
-                                                      Int(load.labels.unsafe_ptr()), len(load.labels))
+                                                      Int(load.labels.unsafe_ptr()), load.labels_count)
             made.record.keep_labels(restored^)
         _ = load.labels
     except error:
