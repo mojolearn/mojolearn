@@ -164,11 +164,16 @@ def _columns_into(src: Int, wide: Bool, count: Int, shift: Int, mut dst: List[In
     return ok
 
 
-def member_csr_admit(view: MemberMatrix, est: String) raises -> MemberCsr:
+def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, read_values: Bool = True) raises -> MemberCsr:
     """The C form of `view` (module docstring) admitted into a `MemberCsr`: the descriptor's layout, flags, shape and
     dtypes refused in words, the three vectors borrowed or converted once. The offsets' first and last words are
     `member_csr_offsets_check`'s, after the member's own shape tests (the Python unpack's order). Once per public
-    call."""
+    call.
+    `pattern` (audit-p3-n-graph): a NULL data array is the design's pattern form (every stored entry weight 1), taken
+    as the member's unweighted graph (words[2] 0): PageRank, Louvain and Leiden read Python's (indptr, indices, n)
+    tuple so (bindings/neighbors_graph_native_door.mojo `_csr_lists`, vals None). `read_values` False: the member
+    never reads the values (PAGA, PhenoGraph: the door's `_csr_of(A)` admits no data), so they are neither required,
+    checked nor cast (words[2] 0). UMAP keeps both defaults (a distance graph needs its values)."""
     if view.data == 0 or view.home != MEMBER_HOME_HOST:
         raise Error("TypeError: mojolearn core C API: a sparse X is one host mojolearn_sparse descriptor (twelve int64 "
             + "words: layout, rows, cols, nnz, data, its dtype, indices, its dtype, pointers, their dtype, flags, 0)")
@@ -207,7 +212,9 @@ def member_csr_admit(view: MemberMatrix, est: String) raises -> MemberCsr:
     var indptr_dtype = Int(w[9]) & 255
     if indptr_at == 0 or (nnz > 0 and indices_at == 0):
         raise Error("TypeError: mojolearn core C API: a CSR X names its pointers and indices arrays (NULL given)")
-    if nnz > 0 and data_at == 0:
+    if not read_values or (pattern and data_at == 0):
+        data_at = 0  # nothing read below: words[2] stays 0 (the unweighted / unread form)
+    elif nnz > 0 and data_at == 0:
         # the design's pattern form (every stored value 1) is no distance graph
         raise Error("ValueError: " + est + " " + noun + " needs its stored values (data is NULL, a pattern matrix)")
     # the offsets, as the unpack admits them first: zero-based int64 borrowed; int32 widened, one-based shifted
@@ -232,7 +239,9 @@ def member_csr_admit(view: MemberMatrix, est: String) raises -> MemberCsr:
     var values = data_at
     var item = 0
     var kind = CAST_KIND_FLOAT
-    if data_dtype == MEMBER_F64:
+    if data_at == 0:
+        pass  # no values (`pattern` / `read_values`, or nnz 0 with a NULL data array): nothing to check or cast
+    elif data_dtype == MEMBER_F64:
         item = 8
     elif data_dtype == MEMBER_I32:
         item = 4

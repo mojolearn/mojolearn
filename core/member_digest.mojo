@@ -41,9 +41,10 @@ that silently skips a field it should hold.
 
 THE NAMES (the meaning of `bindings/mojolearn/_digest_fields.py` TRAINING and NOT_STATE, which the existing Python
 `digest_` uses; written here once for the core, plus the member schemas' own training records that list lacks:
-elbo_, sweeps_, test_loss_curve_, validation_loss_, reconstruction_error_, and the run records numeric_mode_ /
-numerical_profile_ and GaussianProcessRegressor's clamped_ / n_clamped_ (the last predict_std call's clamp flags)):
-a TRAINING name records how the model was trained (counters, losses, histories, convergence,
+elbo_, sweeps_, test_loss_curve_, validation_loss_, reconstruction_error_, the GRAPH family's level and iteration
+counters n_levels_ (Louvain) and n_iterations_ (Leiden, PhenoGraph; audit-p3-n-graph: no other schema has either name),
+and the run records numeric_mode_ / numerical_profile_ and GaussianProcessRegressor's clamped_ / n_clamped_ (the last
+predict_std call's clamp flags)): a TRAINING name records how the model was trained (counters, losses, histories, convergence,
 optimizer state); a RUN name records how a call ran (whether the input was copied, the fit loop's time, the route's
 round count). Neither decides an answer, so `digest_` hashes neither; `training_digest_` hashes the first.
 
@@ -97,7 +98,7 @@ def _training_names() -> String:
         + "|stress_|lower_bound_|converged_|stopped_early_|retcode_|info_|sse_|criterion_"
         + "|log_marginal_likelihood_value_|validation_curve_|n_epochs_|history_|optimizer_m_|optimizer_v_"
         + "|optimizer_runs_|optimizer_w_|cv_results_|best_score_|scores_|coefs_paths_|mse_path_"
-        + "|elbo_|sweeps_|test_loss_curve_|validation_loss_|reconstruction_error_|")
+        + "|elbo_|sweeps_|test_loss_curve_|validation_loss_|reconstruction_error_|n_levels_|n_iterations_|")
 
 
 def _run_names() -> String:
