@@ -42,7 +42,8 @@
           "nonnegative_text": "mojolearn: GaussianNB: priors must be non-negative",
           "sum_one_text": "mojolearn: GaussianNB: the sum of the priors should be 1",
           "pack": {"count_word": 4, "tail": true},
-          "kind_texts": ["TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: priors is a list of numbers or None, got {repr}", "", ""],
+          "scalar_as_list": true,
+          "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
           "stage": "fit_data", "value": "array|None",
           "doc": "Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data."
         }
@@ -103,7 +104,8 @@
           "length_text": "mojolearn: MultinomialNB: number of priors must match number of classes",
           "nonnegative_text": "mojolearn: MultinomialNB: priors must be non-negative",
           "pack": {"count_word": 4, "tail": true},
-          "kind_texts": ["TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "", ""],
+          "scalar_as_list": true,
+          "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
           "stage": "fit_data", "value": "array|None",
           "doc": "Given class priors (nonnegative); overrides fit_prior."
         },
@@ -165,7 +167,7 @@
           "doc": "When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given."
         },
         {
-          "name": "binarize", "type": "number_or_spelling", "default": 0.0, "given_word": 6, "pack": {"word": 7},
+          "name": "binarize", "type": "number_or_spelling", "default": 0.0, "given_word": 6, "pack": {"word": 7}, "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit_data", "value": "float|None",
           "doc": "Threshold for binarizing X; None means X is already binary."
@@ -175,7 +177,8 @@
           "length_text": "mojolearn: BernoulliNB: number of priors must match number of classes",
           "nonnegative_text": "mojolearn: BernoulliNB: priors must be non-negative",
           "pack": {"count_word": 4, "tail": true},
-          "kind_texts": ["TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "", ""],
+          "scalar_as_list": true,
+          "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
           "stage": "fit_data", "value": "array|None",
           "doc": "Given class priors (nonnegative); overrides fit_prior."
         },
@@ -241,7 +244,8 @@
           "length_text": "mojolearn: ComplementNB: number of priors must match number of classes",
           "nonnegative_text": "mojolearn: ComplementNB: priors must be non-negative",
           "pack": {"count_word": 4, "tail": true},
-          "kind_texts": ["TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "", ""],
+          "scalar_as_list": true,
+          "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
           "stage": "fit_data", "value": "array|None",
           "doc": "Given class priors (nonnegative); overrides fit_prior."
         },
@@ -313,14 +317,16 @@
           "length_text": "mojolearn: CategoricalNB: number of priors must match number of classes",
           "nonnegative_text": "mojolearn: CategoricalNB: priors must be non-negative",
           "pack": {"count_word": 4, "tail": true},
-          "kind_texts": ["TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "TypeError: mojolearn core C API: class_prior is a list of numbers or None, got {repr}", "", ""],
+          "scalar_as_list": true,
+          "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
           "stage": "fit_data", "value": "array|None",
           "doc": "Given class priors (nonnegative); overrides fit_prior."
         },
         {
           "name": "min_categories", "type": "int_or_number_list", "default": null,
           "pack": {"mode_word": 6, "value_word": 7, "count_word": 8, "tail": true},
-          "kind_texts": ["", "TypeError: mojolearn core C API: min_categories is an int, a list of ints or None, got {repr}", "", "TypeError: mojolearn core C API: min_categories is an int, a list of ints or None, got {repr}", "", ""],
+          "scalar_as_list": true,
+          "kind_texts": ["", "", "", "TypeError: the values must be a sequence of real numbers", "", ""],
           "stage": "fit_data", "value": "int|array|None",
           "doc": "Minimum number of categories per feature; the count of categories is the larger of this and the largest index seen plus one."
         },
