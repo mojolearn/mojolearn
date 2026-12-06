@@ -344,6 +344,18 @@ public:
         detail::check_size(v.size(), rows, cols);
     }
 
+    // A view of a TEMPORARY vector or array would dangle as soon as the statement ends: refused at compile time. (An
+    // Input, the generated methods' parameter, may be made from a temporary: it lives for the call only and is never
+    // stored by the runtime or the core: capi/mojolearn_core.h "BORROWED FOR THE CALL ONLY".)
+    template <class U, class A>
+    MatrixView(std::vector<U, A> &&) = delete;
+    template <class U, class A>
+    MatrixView(std::vector<U, A> &&, std::int64_t, std::int64_t, Layout = Layout::row_major) = delete;
+    template <class U, std::size_t N>
+    MatrixView(std::array<U, N> &&) = delete;
+    template <class U, std::size_t N>
+    MatrixView(std::array<U, N> &&, std::int64_t, std::int64_t, Layout = Layout::row_major) = delete;
+
     template <class U, std::size_t N, compatible<U> = 0>
     MatrixView(std::array<U, N> &a) noexcept : data_(a.data()), rows_(static_cast<std::int64_t>(N)), cols_(1) {}
 
@@ -372,6 +384,9 @@ public:
         detail::check_size(s.size(), rows, cols);
     }
 #endif
+
+    template <class U>
+    MatrixView(Matrix<U> &&) = delete;
 
     template <class U, compatible<U> = 0>
     MatrixView(Matrix<U> &m) noexcept : data_(m.data()), rows_(m.rows()), cols_(m.cols()) {}
@@ -454,8 +469,10 @@ public:
     T &operator[](std::int64_t k) noexcept { return data_[static_cast<std::size_t>(k)]; }
     const T &operator[](std::int64_t k) const noexcept { return data_[static_cast<std::size_t>(k)]; }
 
-    MatrixView<T> view() noexcept { return MatrixView<T>(*this); }
-    MatrixView<const T> view() const noexcept { return MatrixView<const T>(*this); }
+    MatrixView<T> view() & noexcept { return MatrixView<T>(*this); }
+    MatrixView<const T> view() const & noexcept { return MatrixView<const T>(*this); }
+    /// A view of a temporary Matrix would dangle at the end of the statement: refused at compile time.
+    void view() && = delete;
 
 private:
     static std::unique_ptr<T[]> allocate(std::int64_t rows, std::int64_t cols) {
