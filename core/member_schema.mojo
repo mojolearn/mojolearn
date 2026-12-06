@@ -121,6 +121,9 @@ struct SchemaPacked(Movable):
     var aux_index: List[Int]
     var aux: List[SchemaValue]
     var fit_flags: Int
+    # a CHECKING sink (`schema_check_given`: its words are thrown away): an array's elements are not copied into it
+    # (audit-p3-m-mix S3: every fit stage re-packed each *_init start and copied each aux value only to drop them)
+    var check_only: Bool
 
     def __init__(out self, var words: List[Float64], device: Int):
         self.words = words^
@@ -130,6 +133,7 @@ struct SchemaPacked(Movable):
         self.aux_index = List[Int]()
         self.aux = List[SchemaValue]()
         self.fit_flags = 0
+        self.check_only = False
 
 
 struct SchemaAt(Copyable, Movable):
@@ -144,6 +148,13 @@ struct SchemaAt(Copyable, Movable):
     # a read_when that reads the data (y given, X's rows) is not known yet, so a given value is READ and packed and
     # its check waits for its stage, where the condition is known (`_read_when`; lane AUDIT-CFIX)
     var packing: Bool
+    # False on a LATER partial_fit step (core/member_host_door.mojo `_fit_steps`: a state the member has fitted): a
+    # parameter's rows_text is the first step's check only (scikit-learn's partial_fit checks n_clusters against the
+    # rows without a fit; audit-p3-m-xcl X1)
+    var rows_checked: Bool
+    # the stages of a partial_fit: a `fit_only` parameter (Python's fit reads it, its partial_fit does not: LDA's
+    # learning_method) is not checked there (audit-p3-m-xdec S1)
+    var partial: Bool
 
     def __init__(out self):
         self.n_samples = -1
@@ -152,6 +163,8 @@ struct SchemaAt(Copyable, Movable):
         self.classes = -1
         self.input_y = False
         self.packing = False
+        self.rows_checked = True
+        self.partial = False
 
 
 def schema_find(name: String) -> Int:
@@ -687,7 +700,9 @@ def _rows_checks(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals:
     if not _is_number(value) and value.kind != SCHEMA_VALUE_ARRAY:
         return False
     if value.kind != SCHEMA_VALUE_ARRAY:
-        if p.rows_text.byte_length() > 0 and at.n_samples >= 0 and value.number > Float64(at.n_samples):
+        # audit-p3-m-xcl X1: the first partial_fit step's check only (`at.rows_checked` False on a later step)
+        if (p.rows_text.byte_length() > 0 and at.rows_checked and at.n_samples >= 0
+                and value.number > Float64(at.n_samples)):
             return _refuse(validate, schema_format_at(p.rows_text, value, e, finals, at))
         if (p.fitted_rows_text.byte_length() > 0 and at.n_samples_fit >= 0
                 and value.number > Float64(at.n_samples_fit)):
@@ -1056,6 +1071,10 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
     var count = len(value.numbers)
     var cols = value.cols if value.cols > 0 else count
     var rows = count // cols if cols > 0 else 0
+    if sink.check_only and (p.pack == SCHEMA_PACK_MATRIX_WORDS or p.pack == SCHEMA_PACK_AUX):
+        # a checking sink is thrown away (`schema_check_given`): the array's checks ran before this; its copy is
+        # not made (audit-p3-m-mix S3: once per fit stage per array, up to k*d*d floats of a precisions_init)
+        return
     if p.pack == SCHEMA_PACK_MATRIX_WORDS:
         _put_at(sink, p.index, 1.0)
         _put_at(sink, p.index + 1, Float64(rows))
@@ -1078,6 +1097,12 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
     elif p.pack == SCHEMA_PACK_COUNT_TAIL:
         _put_at(sink, p.index, Float64(count))
         for k in range(count):  # small-loop(the elements of one list value, appended after the words)
+            sink.words.append(value.numbers[k])
+    elif p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST:
+        # a METHOD KEYWORD's int list (its {"option": k} pack; lane M-GBDT S-A as narrowed by its audit, OrderedRMSE
+        # .fit's permutation): the element count at word k, the elements appended after the option words
+        _put_at(sink, p.index, Float64(count))
+        for k in range(count):  # small-loop(the elements of one keyword list, once per fit)
             sink.words.append(value.numbers[k])
 
 
@@ -1103,7 +1128,16 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     if value.kind != SCHEMA_VALUE_NUMBERS and value.kind != SCHEMA_VALUE_ARRAY:
         if value.kind == SCHEMA_VALUE_NONE:
             _put(e, p, sink, p.none_number, _int64_of(p.none_number))
-        return False  # an accepted other kind: nothing to pack
+        elif value.kind == SCHEMA_VALUE_TEXT and p.pack == SCHEMA_PACK_COUNT_TAIL:
+            # text labels (lane AUDIT-N-SPLIT R1-6: a splitter's groups): the labels joined by chr(31), packed as their
+            # UTF-8 bytes one per word after a count word of MINUS the byte count (the member tells them by the sign).
+            # Only a param whose kind_texts[TEXT] is "" reaches here (split.json `groups`); every other count_tail
+            # param refuses a str first, unchanged
+            var raw = value.text.as_bytes()
+            _put_at(sink, p.index, -Float64(len(raw)))
+            for k in range(len(raw)):  # small-loop(the bytes of one text value, once per call)
+                sink.words.append(Float64(Int(raw[k])))
+        return False  # an accepted other kind: nothing more to pack
     var n = len(value.numbers)
     if p.length_rule == 1:
         if at.classes >= 0 and n != at.classes:
@@ -1288,7 +1322,16 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                 _put_at(sink, p.index + 1, 0.0)
                 _put_at(sink, p.index + 2, 0.0)
         else:
-            refused = validate and _rows_checks(e, p, value, finals, at, validate)
+            if validate and p.ndim_text.byte_length() > 0 and value.cols == 0:
+                # Python's 2-D admission (bindings/admitted_family_door.mojo:167-172): a vector is refused first, its
+                # rank before its emptiness (audit-p3-m-xnb SN2: SVGP's 1-D inducing_points fitted one inducing row)
+                refused = _refuse(validate, schema_format_at(p.ndim_text, value, e, finals, at))
+            elif (validate and p.ndim_text.byte_length() > 0 and p.empty_text.byte_length() > 0
+                    and len(value.numbers) == 0):
+                # then its emptiness (:134-142 `admit_family_refuse_empty`)
+                refused = _refuse(validate, schema_format_at(p.empty_text, value, e, finals, at))
+            else:
+                refused = validate and _rows_checks(e, p, value, finals, at, validate)
             if not refused:
                 _array_pack(e, p, value, sink)
     elif p.reads == SCHEMA_DICT:
@@ -1557,7 +1600,16 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
         if value.kind != SCHEMA_VALUE_ESTIMATOR:
             return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
                 + " takes an estimator (a state handle of this library) or None, got {repr}"), value, e, finals, at))
-        return _nested_one(e, p, value, 0, finals, at, validate, p.est_roles)
+        if _nested_one(e, p, value, 0, finals, at, validate, p.est_roles):
+            return True
+        if p.pack == SCHEMA_PACK_COUNT_TAIL and len(value.nested) > 0:
+            # a SPECIFICATION's words packed (C_LIBRARY_PASS3_SPEC.md 5.1 SPEC values; lane M-GP R1-3: the GP kernels,
+            # core/gp_schema.mojo): its word count at the pack word, its words appended after the words
+            ref spec = value.nested[0].words
+            _put_at(sink, p.index, Float64(len(spec)))
+            for k in range(len(spec)):  # small-loop(one specification's words, once per construction)
+                sink.words.append(spec[k])
+        return False
     if p.reads == SCHEMA_ESTIMATOR_LIST:
         if value.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
             var what = String("(name, estimator) pairs") if p.est_named else String("estimators")
@@ -1877,6 +1929,7 @@ def schema_check_given(e: SchemaEstimator, readv: SchemaGiven, stage: Int, c_pat
     ref given = readv.given
     ref finals = readv.finals
     var sink = _layout(e)
+    sink.check_only = True  # thrown away below: arrays are checked, not copied into it (audit-p3-m-mix S3)
     var deferred = False
     for k in range(len(e.params)):  # small-loop(the estimator's parameters: any deferred value phase?)
         deferred = deferred or e.params[k].range_after >= 0 or e.params[k].truncate_stage >= 0
@@ -1884,7 +1937,8 @@ def schema_check_given(e: SchemaEstimator, readv: SchemaGiven, stage: Int, c_pat
         ref p = e.params[j]
         var kind_here = stage < 0 or p.stage == stage
         var value_here = (stage < 0 or _value_stage(p) == stage) and p.range_after < 0
-        if kind_here or value_here:
+        # audit-p3-m-xdec S1: a parameter only Python's fit reads is not checked at a partial_fit's stages
+        if (kind_here or value_here) and not (p.fit_only and at.partial):
             var phase = _PHASE_ALL if (kind_here and value_here) else (_PHASE_KIND if kind_here else _PHASE_VALUE)
             _ = _param(e, j, finals[j], finals, at, sink, True, c_path, phase, given[j] >= 0)
         if not deferred:

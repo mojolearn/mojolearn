@@ -178,7 +178,11 @@ def schema_method_view(e: SchemaEstimator, which: Int) raises -> SchemaEstimator
     method's option words; it keeps `e`'s conditions (a method param's cond indexes the estimator's table)."""
     if which < 0 or which >= len(e.methods):
         raise Error("ValueError: mojolearn core: " + e.name + " has no method " + String(which))
-    var view = SchemaEstimator(e.name.copy(), e.family, e.kind, e.methods[which].options)
+    # an inherited method's view is named by its defining class: Python's argument TypeErrors name it ("AutoTheta.
+    # predict() missing ...", "... got an unexpected keyword argument"; audit-p3-m-fcst SN3). Built once per binary
+    ref method_at = e.methods[which]
+    var owner = method_at.defined_in.copy() if method_at.defined_in.byte_length() > 0 else e.name.copy()
+    var view = SchemaEstimator(owner^, e.family, e.kind, e.methods[which].options)
     view.function = e.methods[which].name.copy()
     for k in range(len(e.methods[which].params)):  # small-loop(the method's keyword parameters)
         view.params.append(e.methods[which].params[k].copy())
