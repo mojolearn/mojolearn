@@ -1725,7 +1725,8 @@ the HF planner's per-family branches, the tokenizer's pattern codes) the generat
 checks/native_tests/import_formats_drift.mojo hold code and table together. Through C: the function
 `supported_formats` (no arguments; one DATA output `manifest`, UTF-8 bytes, read through the RESULT handle) over the
 typed entry core/import_formats_entry.mojo (`mojolearn.import.formats.v1`), route row core/function_rows_formats.mojo;
-its schema and wiring lines are in ~/mojolearn-evidence/briefs-20261205/p3-formats-RESULT.md (SHARED NEEDS).
+its schema and wiring lines, restated against section 9's contract by the audit, are in
+~/mojolearn-evidence/briefs-20261205/audit-formats-RESULT.md (SHARED NEEDS; they supersede p3-formats-RESULT.md's).
 
 ---------------------------------------------------------------------------------------------------------------------
 
