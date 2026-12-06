@@ -24,10 +24,9 @@ THE CONTRACT FOR OTHER LANES (E1c's searches, F8's check_cv / split_descriptor, 
                                           once); RepeatedKFold's seed and n_splits refused here in the door's order
                                           (the Python admission's strict reader, msel_split_spec_unpack.mojo:136-157)
   split_spec_of_words(words, route)       the one body that turns a SPLIT state's NEW words into its spec (no draw)
-  split_grid_words(dicts, keys, counts)   a parameter grid's shape as call words (a ParameterGrid / Sampler call; the
-                                          SHARED NEED of member_host_call, RESULT "SHARED NEEDS" R1-3)
-  split_grid_layout(dicts, keys, counts)  the same as a SplitGridLayout (shape + each sorted key's grid entry) for a
-                                          search that expands its own record's grid (E1c), in the same order
+  core/split_grid.mojo                    a parameter grid's shape: `split_grid_words` (the call words member_host_call
+                                          writes for a grid state: SHARED NEED R1-3), `split_grid_layout` (the same for a
+                                          search that expands its own record's grid, E1c), the expansion
   split_sampler_order(route, seed, total, n_iter)
                                           ParameterSampler's candidate indexes (the first n_iter of a permutation of
                                           the expanded grid), the one body of `__iter__` and of a RandomizedSearchCV
@@ -96,7 +95,9 @@ from core.member_state_table import MemberStatePtr, member_state_find
 from core.member_route_rows_meta import meta_route_entries
 from core.arena_prog_run import MetricArenaOwner
 from core.msel_split_run import MselCounterRng
-from core.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
+from core.split_grid import (
+    SplitGridLayout, split_grid_layout_of_words, split_grid_candidate, split_grid_expand,
+)
 from core.msel_split_plan_run import (
     MselSeed, MselSplitRoute, MselSizeWord, msel_size_none, msel_repeated_check, msel_seed_refusal, msel_draw_rows,
     MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL, MSEL_SIZE_BAD,
@@ -427,147 +428,7 @@ def split_spec_of_handle(handle: Int) raises -> MselSplitSpec:
 # ---------------------------------------------------------------- parameter grids
 
 
-struct SplitGridLayout(Movable):
-    """A parameter grid's shape (`shape.widths[d]`: dict d's value counts, its keys in sorted order) and, per dict
-    and sorted key, the grid entry it came from (`entry_of[d][j]`: the index of the mojolearn_estimator_grid call).
-    `entries` the entry count. A grid of no entry is one empty dict (Python's ParameterGrid({}): one candidate)."""
-    var shape: ParameterGridShape
-    var entry_of: List[List[Int]]
-    var entries: Int
-
-    def __init__(out self):
-        self.shape = ParameterGridShape()
-        self.entry_of = List[List[Int]]()
-        self.entries = 0
-
-
-def _text_less(a: String, b: String) -> Bool:
-    """Python's str order (code points; UTF-8 byte order is the same order)."""
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    var n = min(len(x), len(y))
-    for i in range(n):  # small-loop(the bytes of two parameter names)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
-
-
-def _grid_ranks(dicts: List[Int], keys: List[String]) raises -> List[Int]:
-    """Each grid entry's rank among its dict's keys in sorted order (ParameterGrid sorts every dict's keys). Two
-    entries naming one key of one dict are refused (a dict has each key once). Once per call of a grid state."""
-    var count = len(dicts)
-    var ranks = List[Int](length=count, fill=0)
-    for e in range(count):  # small-loop(the grid entries: a handful)
-        for f in range(count):  # small-loop(the grid entries)
-            if f == e or dicts[f] != dicts[e]:
-                continue
-            if keys[f] == keys[e]:
-                raise Error("ValueError: mojolearn core C API: parameter grid dict " + String(dicts[e]) + " names "
-                            + keys[e] + " twice")
-            if _text_less(keys[f], keys[e]):
-                ranks[e] += 1
-    return ranks^
-
-
-def split_grid_words(dicts: List[Int], keys: List[String], counts: List[Int]) raises -> List[Float64]:
-    """A grid state's call words (SHARED NEED R1-3, core/member_host_door.mojo `member_host_call`): [0] a slot for
-    __getitem__'s ind (the method keyword packs option 0 and is summed in), [1] the entry count E, then per entry its
-    dict, its value count and its key's sorted rank in its dict. Once per call of a ParameterGrid / Sampler state."""
-    var ranks = _grid_ranks(dicts, keys)
-    var words = List[Float64](capacity=2 + 3 * len(dicts))
-    words.append(0.0)
-    words.append(Float64(len(dicts)))
-    for e in range(len(dicts)):  # small-loop(the grid entries)
-        words.append(Float64(dicts[e]))
-        words.append(Float64(counts[e]))
-        words.append(Float64(ranks[e]))
-    return words^
-
-
-def _layout_of(dicts: List[Int], counts: List[Int], ranks: List[Int]) raises -> SplitGridLayout:
-    """The layout from per-entry dict, count and rank: dicts 0 .. max (a dict index no entry names is an empty
-    dict), each dict's widths in sorted key order."""
-    var out = SplitGridLayout()
-    out.entries = len(dicts)
-    var top = 0
-    for e in range(len(dicts)):  # small-loop(the grid entries)
-        if dicts[e] < 0:
-            raise Error("ValueError: mojolearn core C API: grid " + String(dicts[e]) + " is not the index of a dict")
-        top = max(top, dicts[e] + 1)
-    top = max(top, 1)
-    for d in range(top):  # small-loop(the grid's dicts)
-        var size = 0
-        for e in range(len(dicts)):  # small-loop(the grid entries)
-            if dicts[e] == d:
-                size += 1
-        var widths = List[Int](length=size, fill=0)
-        var which = List[Int](length=size, fill=-1)
-        for e in range(len(dicts)):  # small-loop(the grid entries)
-            if dicts[e] == d:
-                if ranks[e] < 0 or ranks[e] >= size or which[ranks[e]] >= 0:
-                    raise Error("member ABI: a parameter grid's key ranks are not a permutation")
-                widths[ranks[e]] = counts[e]
-                which[ranks[e]] = e
-        out.shape.add(widths^)
-        out.entry_of.append(which^)
-    return out^
-
-
-def split_grid_layout(dicts: List[Int], keys: List[String], counts: List[Int]) raises -> SplitGridLayout:
-    """A record's grid (core/member_schema_state.mojo grid_dicts / grid_keys / grid_counts) as its layout: the
-    expansion order of bindings/msel_parameter_grid_door.mojo (the contract for lane E1c's searches)."""
-    return _layout_of(dicts, counts, _grid_ranks(dicts, keys))
-
-
-def _layout_of_words(words: Int, count: Int) raises -> SplitGridLayout:
-    """The layout from a grid call's words (`split_grid_words`); fewer than two words: no entry."""
-    var w = _F64P(unsafe_from_address=words)
-    var entries = Int(w[1]) if count >= 2 else 0
-    if entries < 0 or 2 + 3 * entries > count:
-        raise Error("member ABI: a parameter grid's call words are short")
-    var dicts = List[Int](length=entries, fill=0)
-    var counts = List[Int](length=entries, fill=0)
-    var ranks = List[Int](length=entries, fill=0)
-    for e in range(entries):  # small-loop(the grid entries)
-        dicts[e] = Int(w[2 + 3 * e])
-        counts[e] = Int(w[3 + 3 * e])
-        ranks[e] = Int(w[4 + 3 * e])
-    return _layout_of(dicts, counts, ranks)
-
-
-def _candidate(layout: SplitGridLayout, index: Int, mut dicts: List[Int64], mut choices: List[Int64]) raises:
-    """Candidate `index` of the expansion (negative counts from the end; IndexError's words past the end:
-    `ParameterGridShape.locate`, the door's `PreparedParameterGrid.item`) appended: its dict and one row of E
-    positions (-1 for an entry of another dict)."""
-    var positions = List[Int]()
-    var d = layout.shape.locate(index, positions)
-    dicts.append(Int64(d))
-    var first = len(choices)
-    for _ in range(layout.entries):  # small-loop(one candidate's row)
-        choices.append(Int64(-1))
-    for j in range(len(positions)):  # small-loop(the candidate's sorted keys)
-        choices[first + layout.entry_of[d][j]] = Int64(positions[j])
-
-
-def _expand(layout: SplitGridLayout, mut dicts: List[Int64], mut choices: List[Int64]):
-    """Every candidate in iteration order (`PreparedParameterGrid.expand`: the dicts in order, each by the odometer,
-    the rightmost sorted key fastest: `parameter_grid_advance`)."""
-    var total = layout.shape.count()
-    var width = layout.entries
-    dicts = List[Int64](capacity=max(total, 1))
-    choices = List[Int64](length=total * width, fill=Int64(-1))
-    var c = 0
-    for d in range(layout.shape.grids()):  # driver-loop: over the grid's dicts, in order
-        ref widths = layout.shape.widths[d]
-        var rank = len(widths)
-        var positions = List[Int](length=rank, fill=0)
-        while True:  # driver-loop: over one dict's candidates (the door's odometer)
-            dicts.append(Int64(d))
-            for j in range(rank):  # small-loop(one candidate's sorted keys)
-                choices[c * width + layout.entry_of[d][j]] = Int64(positions[j])
-            c += 1
-            if not parameter_grid_advance(widths, positions):
-                break
+# The grid's shape, its call words and its expansion: core/split_grid.mojo (kept apart: the host door imports it).
 
 
 def split_sampler_order(route: MselSplitRoute, seed: UInt64, total: Int, n_iter: Int) raises -> List[Int]:
@@ -1108,7 +969,8 @@ def _sampler_n_iter(words: List[Float64]) raises -> Int:
 
 
 def _grid_len(slot: _SlotPtr, call: _CallPtr) raises -> Float64:
-    var layout = _layout_of_words(call[].params, call[].param_count)
+    """__len__ of a ParameterGrid (its candidate count) or a ParameterSampler (`msel_sampler_len`)."""
+    var layout = split_grid_layout_of_words(call[].params, call[].param_count)
     var total = layout.shape.count()
     if slot[].kind == SPLIT_KIND_GRID:
         return Float64(total)
@@ -1121,18 +983,20 @@ def _grid_len(slot: _SlotPtr, call: _CallPtr) raises -> Float64:
 def _grid_iter(slot: _SlotPtr, call: _CallPtr) raises:
     """__iter__ (the whole expansion, or the sampler's candidates) and __getitem__ (query 0: one candidate)."""
     slot[].notices = List[Float64]()
-    var layout = _layout_of_words(call[].params, call[].param_count)
+    var layout = split_grid_layout_of_words(call[].params, call[].param_count)
     slot[].choice_cols = layout.entries
     var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if slot[].kind == SPLIT_KIND_GRID and query == 0:
+        if call[].params == 0 or call[].param_count < 1:
+            raise Error("member ABI: ParameterGrid.__getitem__ needs its ind word")
         slot[].dicts = List[Int64]()
         slot[].choices = List[Int64]()
-        _candidate(layout, Int(_F64P(unsafe_from_address=call[].params)[0]), slot[].dicts, slot[].choices)
+        split_grid_candidate(layout, Int(_F64P(unsafe_from_address=call[].params)[0]), slot[].dicts, slot[].choices)
         return
     if query >= 0:
         member_unsupported(split_kind_name(slot[].kind), MEMBER_OP_TRANSFORM)
     if slot[].kind == SPLIT_KIND_GRID:
-        _expand(layout, slot[].dicts, slot[].choices)
+        split_grid_expand(layout, slot[].dicts, slot[].choices)
         return
     # ParameterSampler (`msel_sampler_list` :124-146): n_iter, the seed's kind, the grid, the warning, the seed
     ref words = slot[].words
@@ -1155,7 +1019,7 @@ def _grid_iter(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].dicts = List[Int64](capacity=max(len(order), 1))
     slot[].choices = List[Int64](capacity=max(len(order) * layout.entries, 1))
     for k in range(len(order)):  # driver-loop: over the sampled candidates (one mixed-radix locate each)
-        _candidate(layout, order[k], slot[].dicts, slot[].choices)
+        split_grid_candidate(layout, order[k], slot[].dicts, slot[].choices)
 
 
 # ---------------------------------------------------------------- the entry
