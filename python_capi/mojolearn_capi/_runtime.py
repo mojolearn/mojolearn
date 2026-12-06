@@ -166,6 +166,7 @@ _SIGNATURES = {
     "mojolearn_member_free": (_I, _I),
     "mojolearn_member_capabilities": (_I, _I, _PI, _PI, _PI),
     "mojolearn_member_digest": (_I, _I, _V, _I, _PI),
+    "mojolearn_member_training_digest": (_I, _I, _V, _I, _PI),
     "mojolearn_member_fit": (_I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _I, _I, _V, _I, _I, _I,
                              _I, _PS, _PI, _PD, _PI, _PS, _V),
     "mojolearn_member_call": (_I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _V, _I, _I, _I, _I, _PD),
@@ -225,6 +226,7 @@ _core_column = _C["mojolearn_core_column"]
 _member_free = _C["mojolearn_member_free"]
 _member_capabilities = _C["mojolearn_member_capabilities"]
 _member_digest = _C["mojolearn_member_digest"]
+_member_training_digest = _C["mojolearn_member_training_digest"]
 _member_fit = _C["mojolearn_member_fit"]
 _member_call = _C["mojolearn_member_call"]
 _member_outputs = _C["mojolearn_member_outputs"]
@@ -1647,24 +1649,37 @@ class _Estimator:
 
     # ---- the identity digest (ABI 7)
 
-    def fitted_digest(self):
-        """The identity digest of the fitted estimator: 64 lowercase hex digits over its fitted state, the same
-        string as `mojolearn`'s `digest_` for the same fit. In `identical` mode, Mojolearn returns the same bits on
-        Apple, NVIDIA and AMD GPUs, so the same fit gives the same digest on the CPU and on every GPU. An estimator of a
-        `fast` library has none (refused in words)."""
+    def _digest_of(self, entry, what):
         d = self.__dict__
         buf = ctypes.create_string_buffer(65)
         length = c_int64(0)
         with d["_lock"]:
-            rc = _member_digest(d["_family"], self._live(), ctypes.addressof(buf), 65, byref(length))
+            rc = entry(d["_family"], self._live(), ctypes.addressof(buf), 65, byref(length))
         if rc:
-            _raise("member_digest", rc)
+            _raise(what, rc)
         return buf.raw[:length.value].decode("ascii")
+
+    def fitted_digest(self):
+        """The identity digest of the fitted estimator: 64 lowercase hex digits over the fitted attributes that
+        decide its answers and its settings. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA
+        and AMD GPUs, so the same fit gives the same digest on the CPU and on every GPU. An estimator of a `fast`
+        library has none (refused in words)."""
+        return self._digest_of(_member_digest, "member_digest")
+
+    def fitted_training_digest(self):
+        """The digest of how the estimator was trained: 64 lowercase hex digits over its training records
+        (iteration counts, losses, convergence records). The same fit gives the same value on every column."""
+        return self._digest_of(_member_training_digest, "member_training_digest")
 
     @property
     def digest_(self):
         """The identity digest of the fitted estimator (fitted_digest())."""
         return self.fitted_digest()
+
+    @property
+    def training_digest_(self):
+        """The digest of the fitted estimator's training records (fitted_training_digest())."""
+        return self.fitted_training_digest()
 
 
 _EMPTY = _Named()

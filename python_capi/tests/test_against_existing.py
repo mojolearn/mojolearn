@@ -22,7 +22,9 @@ OP_FIT = 3  # capi/mojolearn_core.h MOJOLEARN_OP_FIT
 
 # (estimator or "*", output or attribute name) -> the recorded defect that makes the old package differ
 KNOWN = {
-    ("*", "digest_"): "P34: digest_ and the C digest hash different fields (one digest: lane M-DIGEST)",
+    ("*", "digest_"): "P34: the digest is the core's (Andrew, 2026-12-06; lane M-DIGEST, core/member_digest.mojo); the "
+                      "existing package's digest_ switches to it in the Python pass",
+    ("*", "training_digest_"): "P34: as digest_ (the core's training digest)",
     ("EllipticEnvelope", "score_samples"): "P43: the old package returns float32 where it documents float64",
     ("EllipticEnvelope", "decision_function"): "P43: the old package returns float32 where it documents float64",
     ("GaussianRandomProjection", "inverse_transform"): "P36: the pseudo-inverse is computed in core for both "
