@@ -220,9 +220,14 @@ say "import_probe=$(tail -1 "$OUT/logs/import_probe.log" 2>/dev/null)"
 #   gp-*, gpc-* -> _mojolearn_gp          ivf-extend   -> _mojolearn_ivf
 #   svc-poly    -> _mojolearn_svm
 #   kernel-ridge-*, nystroem-* -> _mojolearn_kernel_methods
+# One compiler thread per unit (2026-12-06): the builds run side by side (tools/units_side_by_side.sh), each with
+# its own log and status line through `run`; they were one after another.
+. tools/units_side_by_side.sh
+units_resolve /root/mojolearn || exit 2
 for b in build build_gbdt build_mixture build_gp build_ivf build_kernel_methods build_svm; do
-    build "$b"
+    unit_start build "$b"
 done
+units_wait
 sha256sum bindings/mojolearn/identical/*.so >> "$G" 2>/dev/null
 say "vendor_readback=$(env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings pixi run python -c 'import mojolearn; print(mojolearn.vendor())' 2>&1 | tail -1)"
 
@@ -245,11 +250,12 @@ cp "$OUT/logs/column-a.log" "$OUT/column-a.log" 2>/dev/null
 # that carries one; `env FOO=1 -u BAR` does NOT unset BAR, because env stops
 # parsing options at the first assignment.
 for b in build_linalg build_mamba build_transformer build_training; do
-    build "$b"
+    unit_start build "$b"
 done
 # shellcheck disable=SC2086  # $BINCACHE is one word or three, split on purpose
-run build_neural_host timeout 420 env -u MOJOLEARN_GPU_ARCHS MOJOLEARN_TARGET_COLUMN=cpu \
+unit_start run build_neural_host timeout 420 env -u MOJOLEARN_GPU_ARCHS MOJOLEARN_TARGET_COLUMN=cpu \
     MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_BUILD_JOBS="$JOBS" $BINCACHE bindings/build_neural_host.sh
+units_wait
 sha256sum bindings/mojolearn/identical/*.so >> "$G" 2>/dev/null
 
 run column-b timeout 900 env MOJOLEARN_NUMERIC_MODE=identical PYTHONPATH=/root/mojolearn/bindings \

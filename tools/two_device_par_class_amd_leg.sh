@@ -100,7 +100,9 @@ cd /root/mojolearn || exit 9
 OUT=/root/gemm_leg_out/two-device-par
 mkdir -p "$OUT/logs"
 G="$OUT/gate.txt"
-JOBS="${MOJOLEARN_BUILD_JOBS:-8}"  # compiler threads per unit: MOJOLEARN_COMPILE_JOBS, default 1 (2026-12-06)
+# Recorded only: the units at once are tools/units_side_by_side.sh's (MOJOLEARN_BUILD_JOBS, else this box's cores
+# and memory), each at one compiler thread (MOJOLEARN_COMPILE_JOBS, default 1: AGENTS.md "Compiles", 2026-12-06).
+JOBS="${MOJOLEARN_BUILD_JOBS:-auto}"
 # rocminfo and rocm-smi live in /opt/rocm/bin, which the ROCm images do not
 # always put on a non-login shell's PATH.
 PATH="$PATH:/opt/rocm/bin"
@@ -269,10 +271,15 @@ say "libm_probe=$(tail -1 "$OUT/logs/libm_probe.log" 2>/dev/null)"
 # green on 2026-09-17 (its extra_body.sh, same lane family), plus
 # build_kernel_methods for par-rbf-sampler, whose RBFSampler lives in
 # bindings/mojolearn/kernel_methods.py and is in no other family.
+# One compiler thread per unit (2026-12-06): the builds run side by side (tools/units_side_by_side.sh), each with
+# its own log and status line through `run`; they were one after another.
+. tools/units_side_by_side.sh
+units_resolve /root/mojolearn || exit 2
 for b in build build_linalg build_estimators build_trees build_rf build_gbdt \
          build_solver build_svm build_preprocessing build_metrics build_kernel_methods; do
-    build "$b"
+    unit_start build "$b"
 done
+units_wait
 say "builds_done=$(awk -F'	' '$1 ~ /^build/ && $2==0' "$OUT/status.tsv" | wc -l)"
 sha256sum bindings/mojolearn/identical/*.so >> "$G" 2>/dev/null
 # NOW the import is a real question, and the answer is the backend this column

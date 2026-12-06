@@ -155,7 +155,10 @@ SLUG="${MOJOLEARN_GAP_SLUG:-gap-column}"
 OUT="/root/gemm_leg_out/$SLUG"
 mkdir -p "$OUT/logs"
 G="$OUT/gate.txt"
-JOBS="${MOJOLEARN_BUILD_JOBS:-8}"  # compiler threads per unit: MOJOLEARN_COMPILE_JOBS, default 1 (2026-12-06)
+# Recorded only (the host builds below pass it on and do not read it): the units at once are
+# tools/units_side_by_side.sh's (MOJOLEARN_BUILD_JOBS, else this box's cores and memory), each at one compiler
+# thread (MOJOLEARN_COMPILE_JOBS, default 1: AGENTS.md "Compiles", 2026-12-06).
+JOBS="${MOJOLEARN_BUILD_JOBS:-auto}"
 # rocminfo and rocm-smi live in /opt/rocm/bin, which the ROCm images do not
 # always put on a non-login shell's PATH.
 PATH="$PATH:/opt/rocm/bin"
@@ -447,18 +450,28 @@ if [ "${MOJOLEARN_GAP_TWO_DEVICE:-0}" = 1 ]; then
     say "two_device_gpu_families=$DECL_GPU"
     say "two_device_host_families=$DECL_HOST"
 fi
+# One compiler thread per unit (2026-12-06): the builds run side by side (tools/units_side_by_side.sh), each with
+# its own log and status.tsv line through `run`; they were one after another. built / failed are read back from
+# each build's own status line once all are done.
+. tools/units_side_by_side.sh
+units_resolve /root/mojolearn || exit 2
 built=0; failed=""; DONE=""
 for b in build $DECL_GPU; do
     [ -f "bindings/$b.sh" ] || { say "derived a GPU build that does not exist: $b"; continue; }
     case " $DONE " in *" $b "*) continue ;; esac
     DONE="$DONE $b"
-    if build "$b"; then built=$(( built + 1 )); else failed="$failed $b"; fi
+    unit_start build "$b"
 done
 for b in $DECL_HOST; do
     [ -f "bindings/$b.sh" ] || { say "derived a host build that does not exist: $b"; continue; }
     case " $DONE " in *" $b "*) continue ;; esac
     DONE="$DONE $b"
-    if build_host "$b"; then built=$(( built + 1 )); else failed="$failed $b"; fi
+    unit_start build_host "$b"
+done
+units_wait
+for b in $DONE; do
+    if [ "$(awk -F'	' -v n="$b" '$1==n {e=$2} END {print e}' "$OUT/status.tsv")" = 0 ]; then
+        built=$(( built + 1 )); else failed="$failed $b"; fi
 done
 say "declared_families_built=$built failed=${failed:-none}"
 
@@ -539,10 +552,11 @@ if [ -n "$MISSING" ]; then
     for b in $MISSING; do
         [ -f "bindings/$b.sh" ] || { say "backstop: no such build script: $b"; continue; }
         case "$b" in
-            *_host) build_host "$b" ;;
-            *)      build "$b" ;;
+            *_host) unit_start build_host "$b" ;;
+            *)      unit_start build "$b" ;;
         esac
     done
+    units_wait
     sha256sum bindings/mojolearn/identical/*.so bindings/mojolearn/host/*.so >> "$G" 2>/dev/null
     column column-after-backstop
 fi

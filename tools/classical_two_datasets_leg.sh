@@ -82,7 +82,9 @@ fi
 BODY_SECONDS=${MOJOLEARN_CTD_BODY_SECONDS:-2100}
 MIN_RACE=${MOJOLEARN_CTD_MIN_RACE:-240}
 RACE_SECONDS=${MOJOLEARN_CTD_RACE_SECONDS:-900}
-JOBS=${MOJOLEARN_BUILD_JOBS:-8}  # compiler threads per unit: MOJOLEARN_COMPILE_JOBS, default 1 (2026-12-06)
+# Recorded only: the units at once are tools/units_side_by_side.sh's (MOJOLEARN_BUILD_JOBS, else this box's cores
+# and memory), each at one compiler thread (MOJOLEARN_COMPILE_JOBS, default 1: AGENTS.md "Compiles", 2026-12-06).
+JOBS=${MOJOLEARN_BUILD_JOBS:-auto}
 EXTRA_ARMS=${MOJOLEARN_CTD_EXTRA_ARMS:-}
 # One deadline across several calls of this file in one body (DEVIATION 2572).
 BODY_START=${MOJOLEARN_CTD_BODY_START:-$(date +%s)}
@@ -410,10 +412,15 @@ PYV
     BUILDS="build.sh"
     wants pca ols kde && BUILDS="$BUILDS build_estimators.sh"
     wants svc && BUILDS="$BUILDS build_svm.sh"
+    # One compiler thread per unit (2026-12-06): the builds run side by side (tools/units_side_by_side.sh), each
+    # with its own log and status line through `run`; they were one after another.
+    . tools/units_side_by_side.sh
+    units_resolve "$ROOT" || exit 2
     for b in $BUILDS; do
-        run "build-${b%.sh}" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
+        unit_start run "build-${b%.sh}" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
             MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}" timeout -k 30 1500 sh "bindings/$b"
     done
+    units_wait
     ls -la bindings/mojolearn/identical > "$OUT/identical_bindings.txt" 2>&1
     for so in bindings/mojolearn/identical/*.so; do
         [ -f "$so" ] || continue
