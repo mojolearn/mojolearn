@@ -77,7 +77,7 @@ from core.member_convert import member_convert
 from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
-    member_host_admit_after_xy, member_host_x_deferred_kernel_svm,
+    member_host_admit_after_xy, member_host_x_deferred_kernel_svm, member_host_shape_from_fit,
 )
 from core.kernel_family_admit import kernel_family_fit_flags
 from core.member_families import (
@@ -87,7 +87,7 @@ from core.member_families import (
 )
 from core.member_schema_state import (
     MemberSchemaRecord, MemberSchemaPeek, member_schema_state_put, member_schema_state_get, member_schema_state_peek,
-    member_schema_state_refusal, member_schema_state_drop,
+    member_schema_state_refusal, member_schema_state_drop, member_schema_state_shape_put,
 )
 from core.member_score import (
     member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
@@ -466,6 +466,15 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
         member_labels_put(plan.family, call.state, classes[0])
     elif (mask & MEMBER_CAN_CLASSIFIER) != 0 and not partial:
         member_labels_drop(plan.family, call.state)  # a refit on codes: the state's older labels go
+    if named >= 0 and member_host_shape_from_fit(plan.family):
+        # the fitted shape of a family with no shape reading of its own (lane PASS2-WIRE: n_features_in_,
+        # n_outputs_, n_classes_ by name), the shape this fit saw; once per fit of those families only
+        var features = call.x.cols if call.x.cols > 0 else 0
+        if call.x.steps > 0 and features % call.x.steps == 0:
+            features = features // call.x.steps
+        var outputs = call.y.cols if call.y.given() else 0
+        var fitted: List[Int] = [features, outputs, call.classes if call.classes > 0 else 0]
+        member_schema_state_shape_put(plan.family, call.state, fitted)
     # THE LIFETIME RULE. The forecast members answer MEMBER_BORROWS_FIT state-exactly (only while a series-major fit
     # borrows: lane PASS2-WIRE, afam2-g W5, so a meta path that never borrows holds no gathered block), so they are
     # asked again AFTER the fit (one metadata call per fit of those two families); every other family's mask is
@@ -755,6 +764,7 @@ def member_host_release(family: Int, state: Int):
     member_labels_drop(family, state)
     try:
         member_schema_state_refusal(family, state, String(""))
+        member_schema_state_shape_put(family, state, List[Int]())  # the fit's shape goes with its fit (PASS2-WIRE)
     except:
         pass
 

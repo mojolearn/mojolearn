@@ -68,6 +68,8 @@ from core.decomp_families_host_admit import (
 from core.prep_admit import prep_host_admit_x, prep_host_admit_data
 from x_cluster.xcluster_admit import xcluster_check_finite
 from core.kmeans_variants_api import VARIANTS_CAP_DEVSCAN
+from core.member_host_shape_fam2g import fam2g_host_shape_serves, fam2g_host_shape
+from core.member_schema_state import member_schema_state_shape
 from hdbscan.hdbscan_admit import hdbscan_fit_rows
 from spectral.spectral_admit import spectral_check_matrix_square
 from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
@@ -559,6 +561,19 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int) r
         shape[0] = Int(_F64P(unsafe_from_address=p.data)[0])
         shape[1] = shape[0]
         return shape^
+    if fam2g_host_shape_serves(family):
+        # Mlp, Sequence, Cnn, Forecast, ForecastSeq (lane fam2-g's reading, wired by lane PASS2-WIRE)
+        return fam2g_host_shape(plan, state)
+    if member_host_shape_from_fit(family):
+        # lane PASS2-WIRE: a family whose member has no shape reading here: the shape its last fit saw, kept by the
+        # door for a state made by name (core/member_host_door.mojo `_fit_steps`); an imported or raw state has
+        # none and is refused below (kept only after a fit that succeeded, forgotten at an import).
+        var kept = member_schema_state_shape(family, state)
+        if len(kept) == 3:
+            shape[0] = kept[0]
+            shape[1] = kept[1]
+            shape[2] = kept[2]
+            return shape^
     if family == MEMBER_FAMILY_SCALER:
         var s = _export_view(plan, state, MEMBER_BLOCK_SCALARS)
         shape[0] = Int(_F64P(unsafe_from_address=s.data)[0])
@@ -579,5 +594,20 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int) r
         shape[2] = Int(words[4]) if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else 0
     else:
         raise Error("NotImplementedError: mojolearn core: no fitted-shape reading for the "
-            + member_family_name(family) + " member family")
+            + member_family_name(family) + " member family (a state made by name answers the shape of its last fit; "
+            + "this state has none: not made by name, not fitted, or imported)")
     return shape^
+
+
+def member_host_shape_from_fit(family: Int) -> Bool:
+    """The families whose fitted shape is the one their last fit saw, kept by the door (lane PASS2-WIRE): every
+    routed family without a reading of its own in `member_host_shape` (Scaler, KMeans, Linear, Forest, Prep, Select,
+    the decomposition families and lane fam2-g's five read their members' blocks). One compare chain, once per fit
+    and per shape read."""
+    if (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_LINEAR
+            or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT
+            or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_DECOMPOSITION
+            or family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_MANIFOLD
+            or family == MEMBER_FAMILY_CHOLESKY or family == MEMBER_FAMILY_TSNE):
+        return False
+    return not fam2g_host_shape_serves(family)
