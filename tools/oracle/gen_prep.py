@@ -543,8 +543,8 @@ def gen_ks_2samp():
     alts = ["two-sided", "less", "greater"]
     methods = ["auto", "exact", "asymp"]
     why = ("D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word"
-           " (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the"
-           " float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7")
+           " (exact); the sign exact; the exact p-value is the float32 lattice recurrence; the asymptotic two-sided one"
+           " scipy's kstwo.sf in the software double, the one-sided the float32 Hodges tail: rtol 2e-4 plus 1e-7")
     rows = [("exact_two_sided", 30, 25, 1, "two-sided", "exact", False),
             ("exact_less", 18, 22, 1, "less", "exact", False),
             ("exact_greater", 15, 15, 1, "greater", "exact", False),

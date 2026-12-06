@@ -32,13 +32,14 @@ from x_prep.scorecard_table import (
     sc_ops_check_spans,
 )
 from x_prep.host.scorecard_host import scorecard_ops_host_v1
+from core.d64_words import dw, dv
 from x_prep.scorecard import sc_iv_rank_unit, sc_iv_count_unit
 from x_prep.scorecard import (
     ScF, ScI, SC_PREBIN_QUANTILE, SC_TREND_ASCENDING, SC_TREND_DESCENDING, SC_STATUS_OPTIMAL, SC_STATUS_INFEASIBLE,
     SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_HEAD, SCF_IV, SCF_HEAD, SC_METRIC_INDICES, SC_PSI_GIVEN, SC_KS_TWO_SIDED,
     SC_KS_LESS, SC_KS_GREATER, SC_KS_EXACT, SC_KS_OF, SC_KS_OI, SC_KS_TILE, sc_ks_k, SC_COV_NONROBUST, SC_LOGIT_SCALARS, SC_SCALE_PDO_ODDS,
     sc_round_half_even, sc_key_value, sc_row_stats, sc_oi_stride, sc_of_stride, sc_psi_oi_stride, sc_psi_of_stride,
-    sc_points_scale_unit, sc_ndtri, sc_kolmogorov_sf, sc_logit_conf_int,
+    sc_points_scale_unit, sc_ndtri, sc_kstwo_sf, sc_logit_conf_int,
 )
 
 
@@ -279,8 +280,19 @@ def test_scales_and_tails() raises:
     var factor = 20.0 / log(2.0)
     require(_near(scale[0], factor, 1e-3) and _near(scale[1], 600.0 - factor * log(50.0), 1e-2), "pdo_odds")
     require(_near(sc_ndtri(Float32(0.975)), 1.959963985, 2e-5), "the normal quantile at 0.975")
-    require(_near(sc_kolmogorov_sf(Float32(1.0)), 0.2699996, 2e-5), "Kolmogorov Q(1)")
-    require(_near(sc_kolmogorov_sf(Float32(0.5)), 0.9639452, 2e-5), "Kolmogorov Q(0.5)")
+    # ks_2samp's asymptotic two-sided p-value is scipy's kstwo.sf(x, n) (oracle-1, 2026-12-05; it was the Kolmogorov
+    # limit Q(z)). The values are scipy 1.18.1's, one per branch of `_kolmogn`: Pomeranz (n <= 140, n x^2 <= 4),
+    # 2 smirnov (x >= 0.5; n > 140 and n x^2 >= 2.2) and 1 - Pelz-Good (n > 140, n x^2 < 2.2).
+    # The port runs scipy's statements in the double, so it agrees to rounding (1e-9 relative leaves room for the
+    # direct convolution's and the Smirnov sum's order).
+    var kstwo_n: List[Int] = [86, 20, 500, 1000]
+    var kstwo_x: List[Float64] = [0.155, 0.6, 0.07, 0.03]
+    var kstwo_want: List[Float64] = [0.028591167314677368, 2.0483011649719853e-07, 0.01416832020019071,
+                                     0.3226902143914636]
+    for i in range(len(kstwo_n)):  # small-loop(four literal cases)
+        var got = dv(sc_kstwo_sf(kstwo_n[i], dw(kstwo_x[i])))
+        require(abs(got - kstwo_want[i]) <= 1e-9 * kstwo_want[i], "kstwo.sf(" + String(kstwo_x[i]) + ", "
+                + String(kstwo_n[i]) + ") = " + String(got) + ", scipy " + String(kstwo_want[i]))
     _ = dummy_f^
     _ = dummy_i^
 
