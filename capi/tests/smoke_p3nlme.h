@@ -180,6 +180,17 @@ static void smoke_p3nlme_estimator(void) {
     p3n_attr(m, "theta_", theta_a, 2, &rows, &cols);
     p3n_attr(r2, "theta_", theta_b, 2, &rows, &cols);
     CHECK(memcmp(theta_a, theta_b, sizeof theta_a) == 0, "theta_ of the reversed records differs (:72)");
+    /* the digest of two equal fits is one digest (core/member_digest.mojo, lane M-DIGEST: the core's one rule) */
+    {
+        int64_t s3 = 0, len_a = 0, len_b = 0;
+        char da[80], db[80];
+        OK(p3n_new(NULL, 0, NULL, 0, &s3));
+        OK(p3n_fit(s3, p3n_x, dv));
+        OK(mojolearn_member_digest(MOJOLEARN_FAMILY_NLME, m, da, (int64_t)sizeof da, &len_a));
+        OK(mojolearn_member_digest(MOJOLEARN_FAMILY_NLME, s3, db, (int64_t)sizeof db, &len_b));
+        CHECK(len_a == 64 && len_b == 64 && strcmp(da, db) == 0, "two equal fits give two digests: %s / %s", da, db);
+        OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, s3));
+    }
     /* simulate's seed (test_nlme_boundary.py:77-81) */
     float a[P3N_N], b[P3N_N], c[P3N_N];
     OK(p3n_simulate(m, p3n_x, 4, a));
