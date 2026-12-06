@@ -42,6 +42,7 @@
     {
       "name": "SelectKBest",
       "conformance_construct": {"k": 2},
+      "fixture": "class_y",
       "kind": 1,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",

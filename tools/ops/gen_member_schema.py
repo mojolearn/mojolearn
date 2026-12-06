@@ -110,8 +110,9 @@ ESTIMATOR_ROLES = {"transformer": 0, "clusterer": 1, "regressor": 2, "classifier
                    "forecaster": 5}
 SCORES = {"member": 0, "accuracy": 1, "r2": 2, "r2_weighted": 3}
 # C29 fixtures (lane cfix-shared: positive_y, one_feature, square and series beside shared and counts; their values
-# are `fixtures()`): the code is the index of capi/tests/conformance.h MOJOLEARN_CONFORMANCE_FIXTURES
-FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square": 4, "series": 5}
+# are `fixtures()`; lane AUDIT-CFIX: class_y): the code is the index of capi/tests/conformance.h
+# MOJOLEARN_CONFORMANCE_FIXTURES
+FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square": 4, "series": 5, "class_y": 6}
 # C29 skip kinds (lane cfix-shared): the conformance entry's "skip" word and its code in conformance.h `skip_kind`
 # (the C smoke and the R replay read the word or the code, never a text). c_pending / unrouted: refused by name at
 # NEW; no_refusal: served (every case runs) but no parameter refusal the generic case can state
@@ -2361,7 +2362,11 @@ def fixtures():
     "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; its 3 rows carry y 1, 2, 3 and codes 0, 0, 1,
     never read); "series": the shared X (a forecaster's fit reads none) with y one POSITIVE, non-degenerate series of
     12 observations, mean-reverting around 10.5 (not a line through 0: ARIMA(1,0,0) by maximum likelihood, the
-    multiplicative Theta decomposition and ETS fit it; every value a multiple of 0.25, exact in float32)."""
+    multiplicative Theta decomposition and ETS fit it; every value a multiple of 0.25, exact in float32).
+    Lane AUDIT-CFIX: "class_y": the shared X with y the row's group as a float (0.0 x 6, 1.0 x 6), for an estimator
+    whose fit reads a FLOAT y as class labels (SelectKBest's default f_classif, C41): on the shared y (the row
+    number) every row is its own class, each class's variance is 0 and its degrees of freedom n - k are 0, so every
+    F score is NaN and the selection ties; with two classes of six rows the F scores are finite."""
     rows, cols, group = 12, 3, 6
     shared = [float(g * 10) + float(((i + j) % 3) - 1) * 0.25 for g in range(2) for i in range(group)
               for j in range(cols)]
@@ -2376,7 +2381,8 @@ def fixtures():
             "positive_y": dict(common, x=shared, y=[float(r) + 1.0 for r in range(rows)]),
             "one_feature": dict(common, cols=1, x=[shared[i * cols] for i in range(rows)]),
             "square": {"rows": 3, "cols": 3, "x": square, "y": [1.0, 2.0, 3.0], "y_codes": [0, 0, 1], "classes": 2},
-            "series": dict(common, x=shared, y=series)}
+            "series": dict(common, x=shared, y=series),
+            "class_y": dict(common, x=shared, y=[float(r // group) for r in range(rows)])}
 
 
 CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array")

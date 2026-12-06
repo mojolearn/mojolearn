@@ -57,7 +57,7 @@ The file is no longer refused when its family has no route row (C31).
 | route_words | {"<word>": FREE} | {} | C20 (filled by pass 2's route row) |
 | c_pending | text | none | C27: the C path refuses the estimator in these words |
 | devices | list (subset of the file's) | the file's | C35 (IVFIndex: ["gpu"]) |
-| fixture | "shared" / "counts" / "positive_y" / "one_feature" / "square" / "series" | "shared" | C29 ("series": every forecaster's, and only theirs) |
+| fixture | "shared" / "counts" / "positive_y" / "one_feature" / "square" / "series" / "class_y" | "shared" | C29 ("series": every forecaster's, and only theirs) |
 | conformance_construct | {param: value} (a constructor param, not device / numeric_mode; at most 8; the value one of the param's value types: a JSON list of numbers a tuple / list, or an array; a list of equal lists an array) | none | C29 (lane cfix-shared) |
 | note | FREE | | |
 
@@ -691,6 +691,9 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
   y + 1: GammaRegressor), "one_feature" (the shared X's first column: IsotonicRegression), "square" (a 3 x 3 symmetric
   positive definite matrix: Cholesky) and "series" (the forecasters': no X, the fixture's y as ONE positive,
   non-degenerate series of 12 observations). conformance.h carries them as MOJOLEARN_CONFORMANCE_FIXTURES[code].
+  Lane AUDIT-CFIX: "class_y" (code 6; the shared X, y = the row's group as a float, two classes of six rows):
+  SelectKBest, whose default f_classif reads a float y as labels (C41); on the shared y every row was its own class
+  and every F score NaN.
   "skip" is a KIND word with a code (conformance.h `skip_kind`): c_pending 1 and unrouted 2 (the library refuses the
   estimator by name at NEW: the whole case), no_refusal 3 (served: every case runs but the parameter refusal; the
   refusal now also tries the params of stage fit_x / fit_xy / fit_data after construct / fit, so few remain). A

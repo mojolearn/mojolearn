@@ -445,7 +445,12 @@ def test_refusal_case_skips_kinds_a_form_takes():
 def test_fixtures():
     # C29 (lane cfix-shared): one fixture per FIXTURES code, each X rows x cols, y and codes one per row
     fx = gen.fixtures()
-    assert set(fx) == set(gen.FIXTURES) == {"shared", "counts", "positive_y", "one_feature", "square", "series"}
+    assert set(fx) == set(gen.FIXTURES) == {"shared", "counts", "positive_y", "one_feature", "square", "series",
+                                             "class_y"}
+    # class_y (lane AUDIT-CFIX): a float y read as labels has repeated classes (two classes of six rows), so
+    # f_classif's within-class variance and degrees of freedom are not 0
+    cy = fx["class_y"]["y"]
+    assert sorted(set(cy)) == [0.0, 1.0] and cy.count(0.0) == cy.count(1.0) == 6
     assert sorted(gen.FIXTURES.values()) == list(range(len(gen.FIXTURES)))
     for name, f in fx.items():
         assert len(f["x"]) == f["rows"] * f["cols"], name
@@ -602,6 +607,8 @@ def test_conformance_c_text_rows():
     assert "static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {" in text
     assert '{"square", 3, 3, MOJOLEARN_CONFORMANCE_SQUARE_X,' in text
     assert '{"positive_y", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_POSITIVE_Y_Y,' in text
+    assert '{"class_y", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_CLASS_Y_Y, MOJOLEARN_CONFORMANCE_Y_CODES,' \
+        in text
     rows = [line for line in text.split("\n") if line.startswith('    {"A"') or line.startswith('    {"B"')
             or line.startswith('    {"C"')]
     assert rows[0].endswith('0, 0, 0, 1, MOJOLEARN_CC0_KEYS, MOJOLEARN_CC0_KINDS, MOJOLEARN_CC0_NUMBERS, '
