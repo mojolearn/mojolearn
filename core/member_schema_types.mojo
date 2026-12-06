@@ -1176,6 +1176,11 @@ struct SchemaEstimator(Movable):
     # M-MANI SN3 (JSON "aux_slot": "eval_x"): the aux words are lent in `call.eval_x` though the estimator is
     # unsupervised (UMAP's init array: its member reads y as the categorical target); False: by the role (`_aux_lend`)
     var aux_eval_x: Bool
+    # a FUNCTION's params (lane W2-CORE, audit-p3-f1b ONE LIST row 6 / F1 S4 / F2a's extension): words 0 .. int_words - 1
+    # are the request's INT slots, so a union form's word written there holds the Int64 BITS of its value (an INT
+    # value's exact integer, a spelling's code, a constant), as every {"int": k} pack does; 0 (every estimator): every
+    # form word is a plain float64, as before. GEN emits `e.int_words = <ints>` for a function's params
+    var int_words: Int
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -1216,3 +1221,4 @@ struct SchemaEstimator(Movable):
         self.unlabeled = False
         self.aux_lent = False
         self.aux_eval_x = False
+        self.int_words = 0
