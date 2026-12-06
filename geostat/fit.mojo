@@ -8,7 +8,10 @@ in one thread of `k_fit` / `k_expfit_fit` (geostat/device.mojo), the host column
 (geostat/run.mojo). A single fit is one thread (its iterations are sequential by nature); a kriging object's fit
 follows the device's pair pass on the device with no download between. Same statements on every column, every one a
 pinned spelling (geostat/items.mojo), so every machine returns the same parameters. The arithmetic is the former
-List form's, statement for statement: bits unchanged.
+List form's, statement for statement: bits unchanged. Lane oracle-3 (2026-12-05) added the scaling memory and the
+bound hold to the schedule below (bits change on every column): without them a fit whose psill reached 0 stopped on a
+singular system 6.9 times above SciPy's optimum, and one with two parameters on their bounds crept by clipped steps
+until the decrease test stopped it 3 % above (checks/oracle_fixtures/geostat/OrdinaryKriging.oracle fit_exponential).
 
 THE OBJECTIVE (PyKrige's): residual r_i = w_i (gamma(h_i; theta) - s_i) with theta = (psill, range, nugget),
 w_i = 1 or PyKrige's logistic weights (`weight=True`) or the caller's weights; loss 'linear' sums r_i^2, loss
@@ -22,8 +25,11 @@ PyKrige's in their last digits or where the objective is flat):
   * Jacobian by forward differences with step 2^-10 max(|theta_j|, upper_j) (a backward step where the forward
     step leaves the upper bound);
   * soft_l1 by iteratively reweighted least squares: each row of J and r weighted by (1 + r_i^2)^-1/4;
-  * the step solves (J^T J + lambda diag(J^T J)) delta = -J^T r by the tree-fold Cholesky (`small_chol`), then
-    theta + delta is clipped to the bounds;
+  * the step solves (J^T J + lambda D) delta = -J^T r by the tree-fold Cholesky (`small_chol`), D the largest
+    diag(J^T J) of every iteration so far (MINPACK's scaling: a column that vanishes at a bound, the range's when
+    the psill reaches 0, keeps its damping and the system stays solvable); a parameter on a bound whose descent
+    direction leaves the box is held there for the step (its row and column of the system the identity, its
+    right side 0), so the step is the free parameters' own; then theta + delta is clipped to the bounds;
   * ACCEPT when the new objective is strictly smaller (a tie rejects); lambda /10 on accept (floor 2^-20), x10 on
     reject or a failed factor;
   * STOP (converged) on an accepted step whose decrease is <= 2^-20 F or whose largest relative move is
@@ -59,8 +65,8 @@ comptime _LAM_MIN = Float32(9.5367431640625e-07)
 @always_inline
 def fit_words(nl: Int) -> Int:
     """Workspace words of one fit of nl lags: r, tmp, the weighted Jacobian (3 nl), sr, the weights (nl each), the
-    normal matrix (9), the gradient, trial, theta, lower and upper bounds (3 each)."""
-    return 7 * nl + 24
+    normal matrix (9), the gradient, trial, theta, lower and upper bounds and the damping scale (3 each)."""
+    return 7 * nl + 27
 
 
 @always_inline
@@ -145,6 +151,7 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
     var theta = trial + 3
     var lo = theta + 3
     var hi = lo + 3
+    var dmax = hi + 3  # the damping scale: the largest diag(J^T J) of every iteration so far
     if wmode == GEO_W_GIVEN:
         for i in range(nl):
             w.unsafe_store(i, wgiven.unsafe_load(i))
@@ -188,6 +195,7 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
         a.unsafe_store(i, Float32(0.0))
     for jj in range(3):
         trial.unsafe_store(jj, theta.unsafe_load(jj))
+        dmax.unsafe_store(jj, Float32(0.0))
     _residuals(kind, nu, theta, lags, sv, w, r, nl)
     var f = _objective(loss, r, tmp, nl)
     var lam = Float32(0.001)
@@ -230,7 +238,19 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
             g.unsafe_store(q, -tree_dot(sj, q * nl, 1, sr, 0, 1, nl))
         for q in range(p):
             var dq = a.unsafe_load(q * p + q)
-            a.unsafe_store(q * p + q, gfma(lam, dq, dq))
+            if dq > dmax.unsafe_load(q):
+                dmax.unsafe_store(q, dq)
+            a.unsafe_store(q * p + q, gfma(lam, dmax.unsafe_load(q), dq))
+        for q in range(p):  # hold a parameter on a bound whose descent direction g leaves the box
+            var j = _free(q, p)
+            var tj = theta.unsafe_load(j)
+            var gq = g.unsafe_load(q)
+            if (tj <= lo.unsafe_load(j) and gq < Float32(0.0)) or (tj >= hi.unsafe_load(j) and gq > Float32(0.0)):
+                for q2 in range(p):
+                    a.unsafe_store(q * p + q2, Float32(0.0))
+                    a.unsafe_store(q2 * p + q, Float32(0.0))
+                a.unsafe_store(q * p + q, Float32(1.0))
+                g.unsafe_store(q, Float32(0.0))
         var info = small_chol(a, 0, p)
         if info != 0:
             lam = gmul(lam, Float32(10.0))
