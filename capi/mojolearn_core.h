@@ -30,10 +30,11 @@
  *     no pointer into it after the call returns (a fit of a kind that would keep one, MEMBER_BORROWS_FIT,
  *     is made to copy its rows before mojolearn_member_fit returns). An output (dst) is written during
  *     the call only.
- *   - The STATE is an integer handle minted by mojolearn_member_new and OWNED BY THE CORE (the family's
- *     state store) until mojolearn_member_free. A handle that was freed, or that another family minted,
- *     is refused in words by the store's generation check; it is never a dangling pointer. Free each
- *     state exactly once (an R finalizer). A state may be used from one thread at a time.
+ *   - The STATE is an OPAQUE integer handle (never 0) minted by mojolearn_member_new or
+ *     mojolearn_estimator_new_named and OWNED BY THE CORE (its state table, which keeps the state's route,
+ *     resolved once when the state is made) until mojolearn_member_free. A handle that was freed, or that
+ *     another family minted, is refused in words by the table's generation check; it is never a dangling
+ *     pointer. Free each state exactly once (an R finalizer). A state may be used from one thread at a time.
  *   - mojolearn_member_export COPIES a fitted block into the caller's buffer: the copy is the caller's.
  *
  * DTYPES (MOJOLEARN_DTYPE_*). The members take: X float32; y float32 (a regressor's targets) or int32 class
@@ -115,7 +116,18 @@ extern "C" {
  * call); mojolearn_estimator_new_named refuses FIRST an estimator the C path does not serve yet (its manifest
  * "c_pending" words) and an estimator whose family this library has no route for ("routed": false), before any
  * argument or parameter; a SCORE method whose member has no score is answered by the core (predict, then accuracy
- * or R^2); a numeric string is read as Python's int() / float() read it where the Python parameter is. */
+ * or R^2); a numeric string is read as Python's int() / float() read it where the Python parameter is.
+ * ADDED TO 8 before it was built or shipped (lane PASS2-WIRE, 2026-12-06; no further bump): the state handle is the
+ * core's state-table word, still opaque, with the state's route resolved ONCE when it is made (the estimator's kind
+ * included) and kept with it; the caller's FIELDS of `flags` on mojolearn_member_fit and mojolearn_member_call: bits
+ * 0-15 the operation field (fit: 0 FIT or MOJOLEARN_OP_PARTIAL_FIT; call: the query + 1), bits 16-47 X's STEP COUNT
+ * (MOJOLEARN_X_STEPS(t): X of rank 3, n x t x f, passed as n rows of t * f columns, MOJOLEARN_INPUT_X3; 0 a matrix);
+ * mojolearn_member_call takes `weights, weights_len, weights_dtype` after y_dtype (SCORE's sample_weight: the weighted
+ * accuracy or R^2 the class's score computes). */
+/* The caller's fields of a `flags` word (ABI 8, above). */
+#define MOJOLEARN_QUERY_MASK 65535
+#define MOJOLEARN_X_STEPS_SHIFT 16
+#define MOJOLEARN_X_STEPS(t) ((int64_t)(t) << MOJOLEARN_X_STEPS_SHIFT)
 /* 7 (2026-12-06, lane CAPI-DEVICES, ONE BUMP for all of it): one library per column and mode ("DEVICE AND NUMERIC
  * MODE" above: GPU columns and `fast`); MOJOLEARN_DEVICE_DEFAULT; MOJOLEARN_MODE_*; MOJOLEARN_VENDOR_*;
  * mojolearn_core_column; mojolearn_member_route_check takes `mode`; mojolearn_member_capabilities answers `devices`
@@ -243,11 +255,10 @@ extern "C" {
 #define MOJOLEARN_GIL_FREE 268435456
 
 /* ---- families (core/member_families.mojo MEMBER_FAMILY_*; numbers are never reused) ----------- */
-/* Routed by every library, on its column (core/member_route_resolve.mojo): LINEAR, FOREST, KMEANS, SCALER (by name
- * through the schema: the six of capi/mojolearn_estimators.h); twelve more rows wait in
- * core/member_route_rows_more.mojo for their family lanes (capi-family-brief.md). Every other family is
- * refused at mojolearn_member_new with a text naming it until its route row is added to
- * core/member_route_resolve.mojo; the numbers are here so a caller is written once. */
+/* Routed by every library, on its column (core/member_route_resolve.mojo MEMBER_ROUTE_FAMILIES): every family
+ * below except ENSEMBLE, SEARCH, PIPELINE and the spares, and GBDT on a GPU library (its estimators wait for the
+ * GBDT validator pass). An unrouted family is refused at mojolearn_member_new with a text naming the routed
+ * ones; the numbers are here so a caller is written once. */
 
 #define MOJOLEARN_FAMILY_LINEAR 0
 #define MOJOLEARN_FAMILY_LOGISTIC 1
@@ -404,7 +415,10 @@ int64_t mojolearn_member_digest(int64_t family, int64_t state, char *buf, int64_
  * transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
  * _F64, cast once by the core; NULL / 0: none); classes is a classifier's class count (y holds int32 codes
  * 0 .. classes-1), MOJOLEARN_CLASSES_LABELS (y holds the caller's numeric labels: the core encodes them, ABI 6), 0
- * otherwise; flags 0 (ABI 8: the core sets a fit's flags itself; any other value is refused in words). fit_output 0, or the
+ * otherwise; flags (ABI 8: the caller's fields only; the core sets a fit's own flags; any other bit is refused in
+ * words): 0 for FIT, or MOJOLEARN_OP_PARTIAL_FIT (partial_fit: one more batch over the state, after the same
+ * admission and weights; fit_output 0; y a classifier's class codes, numeric labels refused), plus
+ * MOJOLEARN_X_STEPS(t) when X is rank 3 (n x t x f, cols = t * f). fit_output 0, or the
  * operation whose output for the training rows the fit also writes into dst (dst_rows x dst_cols of dst_dtype, in
  * that dtype and layout: "DTYPES") in the same call: MOJOLEARN_OP_PREDICT (KMeans labels, LinearRegression / Ridge
  * predictions) or MOJOLEARN_OP_TRANSFORM (the scalers); a family without the form refuses it (the forests). The
@@ -425,13 +439,16 @@ int64_t mojolearn_member_fit(int64_t family, int64_t state,
 
 /* One operation over a fitted state: op is MOJOLEARN_OP_PREDICT, _PREDICT_PROBA, _DECISION, _SCORE,
  * _TRANSFORM, _INVERSE_TRANSFORM, _PREDICT_STD or _SCORE_SAMPLES (NEW, FREE, FIT, OUTPUTS, EXPORT and
- * IMPORT have their own functions and are refused here). x as for fit; y only for SCORE (else NULL /
+ * IMPORT have their own functions and are refused here; PARTIAL_FIT is mojolearn_member_fit's flags
+ * MOJOLEARN_OP_PARTIAL_FIT). x as for fit; y only for SCORE (else NULL /
  * 0; the labels themselves for a classifier fitted on numeric labels: a label the fit did not see is a miss);
+ * weights (ABI 8) SCORE's sample_weight, weights_len of weights_dtype (MOJOLEARN_DTYPE_F32 or _F64, cast once; NULL /
+ * 0: none; refused for every other op);
  * dst is dst_rows x dst_cols of dst_dtype (its dtype and layout as the caller wants them: "DTYPES"; a classifier
  * fitted on numeric labels predicts the labels), written by the call (NULL / 0 for SCORE); *value receives SCORE's
- * value (value may be NULL for every other op). flags (ABI 8) is the method's QUERY field: its *query from
+ * value (value may be NULL for every other op). flags (ABI 8): bits 0-15 the method's QUERY field: its *query from
  * mojolearn_estimator_method plus 1 (predict_log_proba, kneighbors, sample, ...: the base op with a query word), 0 for
- * a method without one; any other value is refused in words. A state whose call-stage parameters were refused after
+ * a method without one; plus MOJOLEARN_X_STEPS(t) when X is rank 3; any other bit is refused in words. A state whose call-stage parameters were refused after
  * its fit (the CALL stage) is refused here with that text, as Python's first predict / transform refuses it; a method
  * the C path does not serve yet (its manifest "c_pending" words) is refused here in those words. x is never written
  * (const): an in-place transform (StandardScaler(copy=False)) is the caller passing its own X buffer as dst, of the
@@ -439,6 +456,7 @@ int64_t mojolearn_member_fit(int64_t family, int64_t state,
 int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
                               const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
                               const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
+                              const void *weights, int64_t weights_len, int64_t weights_dtype,
                               void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype,
                               int64_t flags, double *value);
 

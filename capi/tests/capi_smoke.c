@@ -104,7 +104,7 @@ static void scaler_case(void) {
     OK(mojolearn_member_outputs(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, SD, 0, &cols, &dtype));
     CHECK(cols == SD, "StandardScaler transform width %lld", (long long)cols);
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD, MOJOLEARN_DTYPE_F32,
-                             NULL, 0, 0, 0, dst, SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             NULL, 0, 0, 0, NULL, 0, 0, dst, SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL));
     for (int j = 0; j < SD; j++) {
         double mean = 0.0, var = 0.0;
         for (int i = 0; i < SN; i++) mean += x[i * SD + j];
@@ -117,11 +117,11 @@ static void scaler_case(void) {
         }
     }
     REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD - 1,
-                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, dst, SN, SD - 1, MOJOLEARN_DTYPE_F32, 0, NULL),
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, dst, SN, SD - 1, MOJOLEARN_DTYPE_F32, 0, NULL),
             "StandardScaler transform with 2 columns after a 3-column fit");
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_SCALER, state));
     REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD,
-                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, dst, SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL),
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, dst, SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL),
             "a freed StandardScaler state");
 }
 
@@ -153,7 +153,7 @@ static void kmeans_case(void) {
     float query[2 * KD] = {9.5f, 10.25f, 10.0f, 0.25f, -0.5f, 0.0f};
     int32_t predicted[2] = {-1, -1};
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, query, 2, KD, MOJOLEARN_DTYPE_F32,
-                             NULL, 0, 0, 0, predicted, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+                             NULL, 0, 0, 0, NULL, 0, 0, predicted, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
     CHECK(predicted[0] == second && predicted[1] == first, "KMeans predict: %d, %d", predicted[0], predicted[1]);
     int64_t crow = 0, ccol = 0, cdt = -1;
     OK(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, NULL, 0, &crow, &ccol, &cdt, NULL, NULL));
@@ -178,7 +178,7 @@ static void kmeans_case(void) {
     OK(mojolearn_member_shape(MOJOLEARN_FAMILY_KMEANS, state, &kf, &ko, &kc));
     CHECK(kf == KD && ko == 1 && kc == 0, "KMeans shape %lld %lld %lld", (long long)kf, (long long)ko, (long long)kc);
     REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, query, 3, KD - 1,
-                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, predicted, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, predicted, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
             "KMeans predict with 2 columns after a 3-column fit");
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_KMEANS, state));
 }
@@ -198,7 +198,7 @@ static void linear_case(void) {
                             y, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     float query[4] = {2, 2, 3, 0}, got[2] = {0, 0};
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, query, 2, d, MOJOLEARN_DTYPE_F32,
-                             NULL, 0, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             NULL, 0, 0, 0, NULL, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     CHECK(fabs(got[0] - (-1.0)) <= 1e-4 && fabs(got[1] - 7.0) <= 1e-4, "LinearRegression predict %g, %g (expected -1, 7)",
           got[0], got[1]);
     float coef[d];
@@ -236,7 +236,7 @@ static void linear_case(void) {
         }
         float again[2] = {0, 0};
         OK(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, restored, MOJOLEARN_OP_PREDICT, query, 2, d, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, again, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                                 NULL, 0, 0, 0, NULL, 0, 0, again, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
         CHECK(again[0] == got[0] && again[1] == got[1], "restored LinearRegression predicts %g, %g (saved %g, %g)",
               again[0], again[1], got[0], got[1]);
         OK(mojolearn_member_free(MOJOLEARN_FAMILY_LINEAR, restored));
@@ -245,12 +245,12 @@ static void linear_case(void) {
     {
         float bad[4] = {1.0f, NAN, 0.0f, 1.0f};
         REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, bad, 2, d, MOJOLEARN_DTYPE_F32,
-                                      NULL, 0, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL), "a NaN in X");
+                                      NULL, 0, 0, 0, NULL, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL), "a NaN in X");
         CHECK(strstr(last_error(), "Input X contains NaN or infinity (LinearRegression).") != NULL,
               "NaN refusal text: %s", last_error());
     }
     REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, query, 1, 3,
-                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, 1, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, got, 1, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
             "LinearRegression predict with 3 columns after a 2-column fit");
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_LINEAR, state));
 
@@ -263,7 +263,7 @@ static void linear_case(void) {
                             ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     float rq[4] = {1, 0, 0, 1}, rgot[2] = {0, 0};
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, rq, 2, 2, MOJOLEARN_DTYPE_F32,
-                             NULL, 0, 0, 0, rgot, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             NULL, 0, 0, 0, NULL, 0, 0, rgot, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     CHECK(fabs(rgot[0] - 0.875) <= 1e-5 && fabs(rgot[1] - 1.375) <= 1e-5, "Ridge predict %g, %g (expected 0.875, 1.375)",
           rgot[0], rgot[1]);
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_LINEAR, state));
@@ -297,13 +297,13 @@ static void forest_case(void) {
     float query[4] = {1.0f, 2.0f, 18.0f, 2.0f};
     int32_t got[2] = {-1, -1};
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_FOREST, state, MOJOLEARN_OP_PREDICT, query, 2, d, MOJOLEARN_DTYPE_F32,
-                             NULL, 0, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+                             NULL, 0, 0, 0, NULL, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
     CHECK(got[0] == 0 && got[1] == 1, "RandomForest predict %d, %d (expected 0, 1)", got[0], got[1]);
     int64_t ff = 0, fo = 0, fc = -1;
     OK(mojolearn_member_shape(MOJOLEARN_FAMILY_FOREST, state, &ff, &fo, &fc));
     CHECK(ff == d && fc == 2, "RandomForest shape features %lld classes %lld", (long long)ff, (long long)fc);
     REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_FOREST, state, MOJOLEARN_OP_PREDICT, query, 1, 3,
-                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, 1, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, got, 1, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
             "RandomForest predict with 3 columns after a 2-column fit");
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_FOREST, state));
 }
@@ -408,7 +408,7 @@ static void named_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, lx, n, d, MOJOLEARN_DTYPE_F32, ly, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0,
                                 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 1, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, 1,
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 1, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, got, 1,
                                  1, MOJOLEARN_DTYPE_F32, 0, NULL));
         CHECK(fabs(got[0] + 1.0) <= 1e-4, "LinearRegression by name predicts %g (expected -1)", got[0]);
         OK(mojolearn_member_free(family, state));
@@ -429,7 +429,7 @@ static void named_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 2, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, rx, 3, 2, MOJOLEARN_DTYPE_F32, ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0,
                                 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, rq, 1, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, rgot, 1,
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, rq, 1, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, rgot, 1,
                                  1, MOJOLEARN_DTYPE_F32, 0, NULL));
         CHECK(fabs(rgot[0] - 0.875) <= 1e-5, "Ridge by name predicts %g (expected 0.875)", rgot[0]);
         OK(mojolearn_member_free(family, state));
@@ -460,7 +460,7 @@ static void named_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fy, n, 1, MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0,
                                 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, codes, 2,
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, codes, 2,
                                  1, MOJOLEARN_DTYPE_I32, 0, NULL));
         CHECK(codes[0] == 0 && codes[1] == 1, "RandomForestClassifier by name predicts %d, %d", codes[0], codes[1]);
         OK(mojolearn_member_free(family, state));
@@ -468,7 +468,7 @@ static void named_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fyr, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0,
                                 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, values, 2,
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, values, 2,
                                  1, MOJOLEARN_DTYPE_F32, 0, NULL));
         CHECK(values[0] < 6.0f && values[1] > 13.0f, "RandomForestRegressor by name predicts %g, %g", values[0], values[1]);
         OK(mojolearn_member_free(family, state));
@@ -666,7 +666,7 @@ static void schema_case(void) {
                                          &state));
         OK(mojolearn_member_fit(family, state, cx, n, d, MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, cy, n, 1,
                                 MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, cq, 1, d, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, cgot, 1,
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, cq, 1, d, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, NULL, 0, 0, cgot, 1,
                                  1, MOJOLEARN_DTYPE_F32, 0, NULL));
         CHECK(fabs(cgot[0] + 1.0) <= 1e-4, "LinearRegression on a column-major float64 X predicts %g (expected -1)",
               cgot[0]);
@@ -735,7 +735,7 @@ static void minmax_case(void) {
     OK(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0,
                             0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                             MOJOLEARN_DTYPE_F32, z, n, d, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, z, n, d, MOJOLEARN_DTYPE_F32, 0, NULL));
     CHECK(fabs(z[0] - 2.0) <= 1e-6 && fabs(z[1] - 2.0) <= 1e-6 && fabs(z[6] - 3.0) <= 1e-6 && fabs(z[7] - 3.0) <= 1e-6,
           "MinMaxScaler(feature_range=(2, 3)).transform: [%g, %g ... %g, %g]", z[0], z[1], z[6], z[7]);
     float dmax[d];
@@ -808,7 +808,7 @@ static void core_admit_case(void) {
     CHECK(oc == 1 && od == MOJOLEARN_DTYPE_F64, "labelled RandomForestClassifier predict: %lld cols dtype %lld",
           (long long)oc, (long long)od);
     double got[2] = {0, 0};
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, 2, 1,
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, got, 2, 1,
                              MOJOLEARN_DTYPE_F64, 0, NULL));
     CHECK(got[0] == 10.0 && got[1] == 20.0, "labelled predict %g, %g (expected 10, 20)", got[0], got[1]);
     double classes[2] = {0, 0};
@@ -820,7 +820,7 @@ static void core_admit_case(void) {
        accuracy_score(y, self.predict(X))). A bootstrapped 10-tree forest need not fit every training row, so the
        expected value is counted from predict, never assumed 1 (the first ABI 6 run scored 0.95: 19 of 20). */
     double fitted[n];
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, fitted,
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, fitted,
                              n, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
     int hits = 0, valid = 1;
     for (int i = 0; i < n; i++) {
@@ -830,12 +830,12 @@ static void core_admit_case(void) {
     CHECK(valid, "labelled predict on the fit rows returned a value that is not a class label");
     double score = -1;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, fx, n, d, MOJOLEARN_DTYPE_F32, labels, n, 1,
-                             MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, &score));
+                             MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0, &score));
     CHECK(score == (double)hits / n && hits >= n - 2, "labelled score %g (predict matches %d of %d)", score, hits,
           (int)n);
     double unseen[2] = {10.0, 99.0}; /* 99 was never a class: a miss, as scikit-learn's accuracy counts it */
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, q, 2, d, MOJOLEARN_DTYPE_F32, unseen, 2, 1,
-                             MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, &score));
+                             MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0, &score));
     CHECK(score == 0.5, "score with an unseen label %g (expected 0.5)", score);
     /* SAVE / RESTORE of a labelled classifier (lane AUDIT-ADMIT): the blocks hold codes only, so the save keeps
        classes_ and the restore hands it back after the import; until then the restored state predicts codes */
@@ -857,19 +857,19 @@ static void core_admit_case(void) {
         }
         int32_t before[2] = {-1, -1};
         double after[2] = {0, 0};
-        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, before,
+        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, before,
                                  2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
         CHECK(before[0] == 0 && before[1] == 1, "restored before its labels: codes %d, %d", before[0], before[1]);
         double three[3] = {10.0, 20.0, 30.0}, falling[2] = {20.0, 10.0};
         REFUSED(mojolearn_member_labels_restore(rf, restored, three, 3, MOJOLEARN_DTYPE_F64), "three labels for 2 classes");
         REFUSED(mojolearn_member_labels_restore(rf, restored, falling, 2, MOJOLEARN_DTYPE_F64), "labels not increasing");
         OK(mojolearn_member_labels_restore(rf, restored, classes, 2, MOJOLEARN_DTYPE_F64));
-        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, after,
+        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, after,
                                  2, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
         CHECK(after[0] == 10.0 && after[1] == 20.0, "restored labelled predict %g, %g (expected 10, 20)", after[0],
               after[1]);
         int32_t narrow[2] = {0, 0};
-        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, narrow,
+        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, narrow,
                                  2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
         CHECK(narrow[0] == 10 && narrow[1] == 20, "labelled predict as int32 %d, %d", narrow[0], narrow[1]);
         OK(mojolearn_member_free(rf, restored));
@@ -881,7 +881,7 @@ static void core_admit_case(void) {
                             MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL,
                             NULL, NULL));
     int64_t igot[2] = {0, 0}, iclasses[2] = {0, 0};
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, igot, 2, 1,
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, igot, 2, 1,
                              MOJOLEARN_DTYPE_I64, 0, NULL));
     CHECK(igot[0] == -3 && igot[1] == 7, "int64-labelled predict %lld, %lld", (long long)igot[0], (long long)igot[1]);
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, state, "classes_", iclasses,
@@ -897,7 +897,7 @@ static void core_admit_case(void) {
                                 MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
                                 NULL, NULL, NULL));
         REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                                      i32got, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL), "an int64 label 5e9 written as int32");
+                                      NULL, 0, 0, i32got, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL), "an int64 label 5e9 written as int32");
         EXPECT_TEXT("OverflowError: mojolearn core: a value does not fit the integer dtype the caller asked for "
                     "(refused, never wrapped): ask int64 or float64");
     }
@@ -952,11 +952,11 @@ static void core_admit_case(void) {
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, k, kk, nn, ii, NULL, NULL, &family, &state));
     OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fyr, n, 1, MOJOLEARN_DTYPE_F64, w32, n,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, p32, 2, 1,
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, p32, 2, 1,
                              MOJOLEARN_DTYPE_F32, 0, NULL));
     OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fyr, n, 1, MOJOLEARN_DTYPE_F64, w64, n,
                             MOJOLEARN_DTYPE_F64, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, p64, 2, 1,
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, p64, 2, 1,
                              MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, 0, NULL));
     CHECK(p64[0] == (double)p32[0] && p64[1] == (double)p32[1], "float64 weights / float64 output %g, %g vs %g, %g",
           p64[0], p64[1], p32[0], p32[1]);
@@ -975,7 +975,7 @@ static void core_admit_case(void) {
         OK(mojolearn_member_fit(family, state, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32,
                                 0, 0, MOJOLEARN_OP_TRANSFORM, z64, SN, SD, MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
                                 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, z32,
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, z32,
                                  SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL));
         for (int i = 0; i < SN; i++)
             for (int j = 0; j < SD; j++)
@@ -992,7 +992,7 @@ static void core_admit_case(void) {
                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
         OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 2, 2, &oc, &od));
         CHECK(oc == 2, "multi-target Ridge predict width %lld (expected 2)", (long long)oc);
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, rq, 1, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, rp, 1,
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, rq, 1, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, rp, 1,
                                  2, MOJOLEARN_DTYPE_F32, 0, NULL));
         CHECK(fabs(rp[1] - 10.0 * rp[0]) <= 1e-3 * fabs(rp[1]), "multi-target Ridge predict [%g, %g] (the second is 10x)",
               rp[0], rp[1]);
@@ -1102,9 +1102,12 @@ static void conformance_case(void) {
             y = MOJOLEARN_CONFORMANCE_Y;
             y_rows = MOJOLEARN_CONFORMANCE_ROWS;
         }
+        /* ABI 8 (lane PASS2-WIRE): an X of rank 3 (the recurrent estimators) reads the fixture as n sequences of
+         * cols steps of one feature: its step count in the flags of every fit and call */
+        int64_t x_flags = (inputs & MOJOLEARN_INPUT_X3) ? MOJOLEARN_X_STEPS(MOJOLEARN_CONFORMANCE_COLS) : 0;
         REFUSED(mojolearn_member_fit(family, state, fx, MOJOLEARN_CONFORMANCE_ROWS,
                                      MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0, y_dtype,
-                                     NULL, 0, MOJOLEARN_DTYPE_F32, classes, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), k->estimator);
+                                     NULL, 0, MOJOLEARN_DTYPE_F32, classes, x_flags, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), k->estimator);
         EXPECT_TEXT(k->refusal);
         OK(mojolearn_member_free(family, state));
         /* ABI 6: an unknown fit keyword, refused with Python's words, before anything is read */
@@ -1114,7 +1117,7 @@ static void conformance_case(void) {
         double yes[1] = {1};
         REFUSED(mojolearn_member_fit(family, state, fx, MOJOLEARN_CONFORMANCE_ROWS,
                                      MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0, y_dtype,
-                                     NULL, 0, MOJOLEARN_DTYPE_F32, classes, 0, 0, NULL, 0, 0, 0, 1, bogus, bool_kind, yes,
+                                     NULL, 0, MOJOLEARN_DTYPE_F32, classes, x_flags, 0, NULL, 0, 0, 0, 1, bogus, bool_kind, yes,
                                      NULL, NULL, NULL), k->estimator);
         EXPECT_TEXT(k->unknown_keyword);
         /* ABI 6: numeric labels (the codes x 10, float64): predicted back as labels, classes_ [0, 10] */
@@ -1123,11 +1126,11 @@ static void conformance_case(void) {
             for (int i = 0; i < MOJOLEARN_CONFORMANCE_ROWS; i++) labels[i] = 10.0 * MOJOLEARN_CONFORMANCE_Y_CODES[i];
             OK(mojolearn_member_fit(family, state, fx, MOJOLEARN_CONFORMANCE_ROWS,
                                     MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, labels, MOJOLEARN_CONFORMANCE_ROWS, 1,
-                                    MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL,
-                                    0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+                                    MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, x_flags, 0,
+                                    NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
             OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, MOJOLEARN_CONFORMANCE_ROWS,
-                                     MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, predicted,
-                                     MOJOLEARN_CONFORMANCE_ROWS, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
+                                     MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, predicted,
+                                     MOJOLEARN_CONFORMANCE_ROWS, 1, MOJOLEARN_DTYPE_F64, x_flags, NULL));
             for (int i = 0; i < MOJOLEARN_CONFORMANCE_ROWS; i++)
                 CHECK(predicted[i] == 0.0 || predicted[i] == 10.0, "%s labelled predict row %d: %g", k->estimator, i,
                       predicted[i]);
@@ -1146,7 +1149,7 @@ static void conformance_case(void) {
             }
             OK(mojolearn_member_fit(family, state, fx, MOJOLEARN_CONFORMANCE_ROWS,
                                     MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, y2, MOJOLEARN_CONFORMANCE_ROWS,
-                                    k->targets, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0,
+                                    k->targets, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, x_flags, 0, NULL, 0, 0, 0,
                                     0, NULL, NULL, NULL, NULL, NULL, NULL));
             int64_t oc = -1, od = -1;
             OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_COLS, k->targets, &oc,
@@ -1208,10 +1211,11 @@ static void column_conformance_case(void) {
                 y = MOJOLEARN_CONFORMANCE_Y;
                 y_rows = MOJOLEARN_CONFORMANCE_ROWS;
             }
+            int64_t x_flags = (inputs & MOJOLEARN_INPUT_X3) ? MOJOLEARN_X_STEPS(MOJOLEARN_CONFORMANCE_COLS) : 0;
             int64_t rc = mojolearn_member_fit(family, state, fx, MOJOLEARN_CONFORMANCE_ROWS,
                                               MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0,
-                                              y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, classes, 0, 0, NULL, 0, 0, 0, 0, NULL,
-                                              NULL, NULL, NULL, NULL, NULL);
+                                              y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, classes, x_flags, 0, NULL, 0, 0, 0, 0,
+                                              NULL, NULL, NULL, NULL, NULL, NULL);
             if (refused) {
                 CHECK(rc != 0, "%s numeric_mode='%s' was not refused on this column", k->estimator, other[0]);
                 if (rc != 0) EXPECT_TEXT(want);
@@ -1248,9 +1252,10 @@ static void fixture_digest(const char *estimator, const float *fx, char *text) {
         y = MOJOLEARN_CONFORMANCE_Y;
         y_rows = MOJOLEARN_CONFORMANCE_ROWS;
     }
+    int64_t x_flags = (inputs & MOJOLEARN_INPUT_X3) ? MOJOLEARN_X_STEPS(MOJOLEARN_CONFORMANCE_COLS) : 0;
     OK(mojolearn_member_fit(family, state, fx, MOJOLEARN_CONFORMANCE_ROWS,
                             MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0, y_dtype, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, classes, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+                            MOJOLEARN_DTYPE_F32, classes, x_flags, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_digest(family, state, text, 65, &length));
     CHECK(is_hex64(text, length), "%s digest '%s' (length %lld) is not 64 lowercase hex digits", estimator, text,
           (long long)length);
@@ -1288,7 +1293,8 @@ static void devices_case(void) {
     CHECK(devices == ((int64_t)1 << column_device), "scaler devices mask %lld", (long long)devices);
     CHECK((modes & ((int64_t)1 << column_mode)) != 0, "scaler modes mask %lld", (long long)modes);
     CHECK((mask & MOJOLEARN_CAN_FIT) != 0, "scaler capability mask %lld", (long long)mask);
-    OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_GBDT, 0, NULL, &devices, &modes));
+    /* Ensemble (39): unrouted on every column after pass 2 (afam2-c item 6; Gbdt routes on the CPU column) */
+    OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_ENSEMBLE, 0, NULL, &devices, &modes));
     CHECK(devices == 0 && modes == 0, "an unrouted family serves devices %lld modes %lld", (long long)devices,
           (long long)modes);
     int64_t family = -1, length = 0;
@@ -1332,6 +1338,16 @@ static void devices_case(void) {
     OK(mojolearn_member_free(family, state));
 }
 
+/* the pass 2 family lanes' cases (each uses OK / CHECK / REFUSED / EXPECT_TEXT / last_error / is_hex64 / attr_i64 /
+ * column_mode defined above, and conformance.h) */
+#include "smoke_fam2a.h"
+#include "smoke_fam2b.h"
+#include "smoke_fam2c.h"
+#include "smoke_fam2d.h"
+#include "smoke_fam2e.h"
+#include "smoke_fam2f.h"
+#include "smoke_fam2g.h"
+
 int main(void) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
        (the ABI 6 log split a "refused as expected" line at the 4 KiB buffer boundary around a FAIL) */
@@ -1340,7 +1356,7 @@ int main(void) {
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
     int64_t state = 0;
     double none[1] = {0.0};
-    REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_GBDT, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state), "an unrouted family");
+    REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_ENSEMBLE, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state), "an unrouted family");
     devices_case();
     scaler_case();
     kmeans_case();
@@ -1352,6 +1368,14 @@ int main(void) {
     core_admit_case();
     conformance_case();
     column_conformance_case();
+    /* pass 2 (lane PASS2-WIRE): every family lane's cases (capi/tests/smoke_fam2<x>.h, included above main) */
+    smoke_fam2a();
+    smoke_fam2b();
+    smoke_fam2c();
+    smoke_fam2d();
+    smoke_fam2e();
+    smoke_fam2f();
+    smoke_fam2g();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

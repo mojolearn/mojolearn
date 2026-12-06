@@ -131,7 +131,8 @@ static int64_t f2f_call(int64_t family, int64_t state, int64_t op, const float *
                         float *dst, int64_t dst_cols) {
     const void *y = dt->transform_y ? dt->y : NULL;
     return mojolearn_member_call(family, state, op, x, F2F_N, x_cols, MOJOLEARN_DTYPE_F32, y, y ? F2F_N : 0,
-                                 y ? dt->y_cols : 0, dt->y_dtype, dst, F2F_N, dst_cols, MOJOLEARN_DTYPE_F32, 0, NULL);
+                                 y ? dt->y_cols : 0, dt->y_dtype, NULL, 0, 0, dst, F2F_N, dst_cols, MOJOLEARN_DTYPE_F32, 0,
+                                 NULL);
 }
 
 /* NEW by name, FIT, TRANSFORM into out (*width from mojolearn_member_outputs, finite), then a second state's

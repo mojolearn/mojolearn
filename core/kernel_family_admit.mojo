@@ -35,9 +35,9 @@ THE DOORS' ORDER:
 
 Cost (AGENTS.md "Care"): each scan is one pass split over the host's cores (core/host_finite_scan.mojo,
 core/admitted_weights.mojo, core/admitted_ids.mojo), once per public call, where the Python door makes the same
-pass on the host route. On a GPU route the Python door tests X inside the device entry (its status words); the C
-path tests it here on the host once instead: one parallel host pass per call that only the C / R / Mojo callers
-pay (the Python path does not call this file). Nothing runs inside a member's loop.
+pass on the host route. On a GPU column a KernelSvm QUERY's X is tested inside the device entry, as the Python door
+does (lane PASS2-WIRE: core/member_host_surface.mojo `member_host_x_deferred_kernel_svm` skips the host scan here; a
+precomputed kernel keeps it). Nothing runs inside a member's loop.
 """
 from core.member_abi import MemberMatrix, MEMBER_OP_FIT, MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE

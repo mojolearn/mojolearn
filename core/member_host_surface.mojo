@@ -67,6 +67,9 @@ from core.decomp_families_host_admit import (
 )
 from core.prep_admit import prep_host_admit_x, prep_host_admit_data
 from x_cluster.xcluster_admit import xcluster_check_finite
+from core.kmeans_variants_api import VARIANTS_CAP_DEVSCAN
+from core.member_host_shape_fam2g import fam2g_host_shape_serves, fam2g_host_shape
+from core.member_schema_state import member_schema_state_shape
 from hdbscan.hdbscan_admit import hdbscan_fit_rows
 from spectral.spectral_admit import spectral_check_matrix_square
 from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
@@ -142,6 +145,14 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
         return operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
     if plan.family == MEMBER_FAMILY_ISOLATION_FOREST:
         return (if_entry_caps(plan.route.entry) & IF_CAP_DEVICE_SCAN) != 0
+    if plan.family == MEMBER_FAMILY_XCLUSTER:
+        # lane PASS2-WIRE (brief step 6): MiniBatchKMeans' fit (kind 0) on an image whose variants entry scans X on the
+        # device (VARIANTS_CAP_DEVSCAN in the route's flags, the entry's capability word): the Python door then
+        # admits X with no host test (bindings/member_xcluster_public_door.mojo:625-628) and the member hands the
+        # device scan to the fit request (x_cluster/xcluster_member.mojo:672). The plan's kind is the state's
+        # (resolved once at its construction). Every other kind's fit keeps the door's host scan.
+        return (operation == MEMBER_OP_FIT and plan.kind == 0
+                and (plan.route.flags & VARIANTS_CAP_DEVSCAN) != 0)
     if (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_TREE
             or plan.family == MEMBER_FAMILY_EXTRA_TREES):
         var caps = xf_caps(plan.route.entry)
@@ -152,6 +163,24 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
             # with the ordered snapshot; parallel groves always)
             return forest_route(False, caps) == FOREST_ROUTE_RESIDENT
     return False
+
+
+def member_host_x_deferred_kernel_svm(plan: MemberPlan, operation: Int, precomputed: Bool) -> Bool:
+    """THE GPU PATH RULE FOR X's FINITE TEST of a KernelSvm QUERY (lane PASS2-WIRE, brief step 6; the rule of
+    `member_host_x_deferred`): on a GPU column a fitted SVC / SVR query (predict, predict_proba, decision_function, the
+    composed score's predict) runs every machine on the resident device entry, which tests the X words it uploads and
+    the member refuses them in the door's words ("Input X contains NaN or infinity (SVC)."; svm/kernel_svm_member.mojo
+    `_svc_query` / `_svr_query`: `plan.resident = route.has_second and pairs > 0`); the Python GPU door then makes no
+    host pass (bindings/kernel_svm_member_public_door.mojo:1019-1020 `svm_device_ok`). A precomputed kernel reads the
+    cross-kernel's columns on the host and keeps the host scan, as the door does. The fit keeps the host scan (the door
+    scans the fit X on the routes whose entry returns no status word; `kernel_family_host_admit`). `precomputed`: the
+    state's kernel is 'precomputed' (a state not made by name passes True: its kernel is not known here, so its scan is
+    kept). Always False on the CPU column (compile time)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    if plan.family != MEMBER_FAMILY_KERNEL_SVM or operation == MEMBER_OP_FIT or precomputed:
+        return False
+    return plan.route.has_second
 
 
 def member_host_x_flags(family: Int, deferred: Bool) -> Int:
@@ -176,6 +205,14 @@ def member_host_entry_refuse(error: Error, est: String, family: Int) raises:
         if "Input X contains" in text or "does not accept non-finite" in text:
             raise Error(String(TREES_IFOREST_NONFINITE))
         return
+    if family == MEMBER_FAMILY_KERNEL_SVM:
+        # lane PASS2-WIRE: the member's query refusal ("ValueError: Input X contains NaN or infinity (SVC).") in the
+        # words the host column's scan and the Python GPU door give (`admitted_finite_refuse`)
+        if "Input X contains NaN or infinity" in text:
+            raise Error(admitted_finite_wording(est, "X"))
+        return
+    if family == MEMBER_FAMILY_XCLUSTER:
+        return  # MiniBatchKMeans' device scan: the member's own words, as the Python door passes them
     if admitted_entry_nonfinite(text, "X"):
         raise Error(admitted_finite_wording(est, "X"))
     if admitted_entry_nonfinite(text, "y"):
@@ -227,6 +264,9 @@ def member_host_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMat
         return
     if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_CNN:
         var shape: List[Int] = [x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0]
+        if x.steps > 0 and x.cols > 0 and x.cols % x.steps == 0:
+            # a rank-3 X (ABI 8's step count, lane PASS2-WIRE): the door's (n, T, F) shape in its words
+            shape = [x.rows if x.rows > 0 else 0, x.steps, x.cols // x.steps]
         xseq_run_as_f32_check(shape, 0, "X")
         return
     if x.rows <= 0 or x.cols <= 0:
@@ -277,7 +317,10 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         linear_models_host_admit(family, kind, operation == MEMBER_OP_FIT, y)
         return
     if family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE:
-        kernel_family_host_admit(family, kind, operation, x, y, classes, est)
+        # a KernelSvm query with X deferred (`member_host_x_deferred_kernel_svm`: the GPU entry tests X) has nothing
+        # else here: its value part is X's host scan
+        if not (family == MEMBER_FAMILY_KERNEL_SVM and operation != MEMBER_OP_FIT and x_deferred):
+            kernel_family_host_admit(family, kind, operation, x, y, classes, est)
         return
     if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
         xprep_classify_host_admit(family, kind, operation, x, y, classes, est)
@@ -301,7 +344,8 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
     # (`member_host_admit_after_xy`, afam1-e2 A12)
     if family == MEMBER_FAMILY_XCLUSTER:
         if x.dense_host(MEMBER_F32):
-            xcluster_check_finite("X", x.data, x.rows * x.cols, False)
+            # `x_deferred`: MiniBatchKMeans' device scan (`member_host_x_deferred`), the door's `tested`
+            xcluster_check_finite("X", x.data, x.rows * x.cols, x_deferred)
         return
     if family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
         # the y and finite parts of the X admission (its shape part ran in member_host_admit_shape, the same body)
@@ -517,6 +561,19 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int) r
         shape[0] = Int(_F64P(unsafe_from_address=p.data)[0])
         shape[1] = shape[0]
         return shape^
+    if fam2g_host_shape_serves(family):
+        # Mlp, Sequence, Cnn, Forecast, ForecastSeq (lane fam2-g's reading, wired by lane PASS2-WIRE)
+        return fam2g_host_shape(plan, state)
+    if member_host_shape_from_fit(family):
+        # lane PASS2-WIRE: a family whose member has no shape reading here: the shape its last fit saw, kept by the
+        # door for a state made by name (core/member_host_door.mojo `_fit_steps`); an imported or raw state has
+        # none and is refused below (kept only after a fit that succeeded, forgotten at an import).
+        var kept = member_schema_state_shape(family, state)
+        if len(kept) == 3:
+            shape[0] = kept[0]
+            shape[1] = kept[1]
+            shape[2] = kept[2]
+            return shape^
     if family == MEMBER_FAMILY_SCALER:
         var s = _export_view(plan, state, MEMBER_BLOCK_SCALARS)
         shape[0] = Int(_F64P(unsafe_from_address=s.data)[0])
@@ -537,5 +594,20 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int) r
         shape[2] = Int(words[4]) if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else 0
     else:
         raise Error("NotImplementedError: mojolearn core: no fitted-shape reading for the "
-            + member_family_name(family) + " member family")
+            + member_family_name(family) + " member family (a state made by name answers the shape of its last fit; "
+            + "this state has none: not made by name, not fitted, or imported)")
     return shape^
+
+
+def member_host_shape_from_fit(family: Int) -> Bool:
+    """The families whose fitted shape is the one their last fit saw, kept by the door (lane PASS2-WIRE): every
+    routed family without a reading of its own in `member_host_shape` (Scaler, KMeans, Linear, Forest, Prep, Select,
+    the decomposition families and lane fam2-g's five read their members' blocks). One compare chain, once per fit
+    and per shape read."""
+    if (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_LINEAR
+            or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT
+            or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_DECOMPOSITION
+            or family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_MANIFOLD
+            or family == MEMBER_FAMILY_CHOLESKY or family == MEMBER_FAMILY_TSNE):
+        return False
+    return not fam2g_host_shape_serves(family)

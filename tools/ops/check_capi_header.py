@@ -22,6 +22,8 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_LAYOUT_<N>   == MEMBER_LAYOUT_<N>   core/member_host_door.mojo (the cast's layout flag)
     MOJOLEARN_CLASSES_<N>  == MEMBER_CLASSES_<N>  core/member_labels.mojo (numeric labels the core encodes)
     MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
+    MOJOLEARN_QUERY_MASK / _X_STEPS_SHIFT == CAPI_QUERY_MASK / CAPI_X_STEPS_SHIFT capi/capi_abi.mojo (ABI 8: the
+                           caller's fields of a fit's / call's flags)
     MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == SCHEMA_HASH core/member_schema_table.mojo
 
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
@@ -75,7 +77,10 @@ def mojo_name(define):
     named = {"MOJOLEARN_DEVICE_DEFAULT": ("device", "DEVICE_INSTALL"),
              "MOJOLEARN_MODE_FAST": ("numerics", "NUMERIC_FAST"),
              "MOJOLEARN_MODE_IDENTICAL": ("numerics", "NUMERIC_IDENTICAL"),
-             "MOJOLEARN_MODE_DEFAULT": ("rule", "MEMBER_ROUTE_MODE_DEFAULT")}
+             "MOJOLEARN_MODE_DEFAULT": ("rule", "MEMBER_ROUTE_MODE_DEFAULT"),
+             # ABI 8 (lane PASS2-WIRE): the caller's fields of a fit's / call's `flags`
+             "MOJOLEARN_QUERY_MASK": ("capi", "CAPI_QUERY_MASK"),
+             "MOJOLEARN_X_STEPS_SHIFT": ("capi", "CAPI_X_STEPS_SHIFT")}
     if define in named:
         return named[define]
     for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),

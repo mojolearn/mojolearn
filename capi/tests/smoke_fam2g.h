@@ -22,9 +22,10 @@
  *   CNNClassifier    input_shape=(1, 1, 3), kernel_size=1, pool_size=1, max_iter=2: predict / predict_proba as
  *                    above; fit_loop_ two words; n_features_in_ 3; optimizer='rmsprop' refused at construction
  *                    (cnn.json optimizer enum_text).
- *   The six recurrent classes (LSTM / GRU / RNN Regressor and Classifier) are c_pending on the C path
- *                    (core/schema/sequence.json: the C ABI carries no X step count): no case here (fam2-audit item 6);
- *                    capi_smoke.c conformance_case refuses each by name at NEW (its "skip" cases).
+ *   The six recurrent classes (LSTM / GRU / RNN Regressor and Classifier) are served since lane PASS2-WIRE (ABI 8:
+ *                    X's step count in the flags of mojolearn_member_fit / _call, MOJOLEARN_X_STEPS): capi_smoke.c's
+ *                    conformance replay fits each on the fixture as 12 sequences of 3 steps of one feature (defaults,
+ *                    its refusal, the labels, the targets, the mode rule, two equal digests); no case of their own here.
  *   ARIMA            order (1, 0, 0), maxiter=200, on two series of 30 observations (series-major, y only):
  *                    batch_size_ 2, n_obs_ 30, complexity_ 3 (p 1 + intercept 1 + sigma2 1), params_ 2 x 3 finite;
  *                    the state's series block is still y after the caller overwrites its buffer (THE LIFETIME RULE);
@@ -103,7 +104,7 @@ static void fam2g_mlp_regressor_case(void) {
     float got[F2G_N];
     for (int i = 0; i < F2G_N; i++) got[i] = NAN;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, F2G_N, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, got, F2G_N, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     int finite = 1;
     for (int i = 0; i < F2G_N; i++) finite = finite && isfinite(got[i]);
     CHECK(finite, "MLPRegressor predict is not finite");
@@ -118,8 +119,8 @@ static void fam2g_mlp_regressor_case(void) {
     /* the member's R^2 (the route's metrics entry) is the R^2 of its own predict */
     double value = NAN;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
-                             MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y, F2G_N, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                             0, &value));
+                             MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y, F2G_N, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                             NULL, 0, 0, 0, 0, &value));
     double want = fam2g_r2(MOJOLEARN_CONFORMANCE_Y, got, F2G_N);
     CHECK(fabs(value - want) <= 1e-4 * (1.0 + fabs(want)), "MLPRegressor score %g, R^2 of its predict %g", value, want);
     if (column_mode == MOJOLEARN_MODE_IDENTICAL) {
@@ -152,12 +153,12 @@ static void fam2g_classifier_checks(const char *est, int64_t family, int64_t sta
     int32_t codes[F2G_N];
     float proba[F2G_N * 2];
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, codes, F2G_N, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, codes, F2G_N, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
     int valid = 1;
     for (int i = 0; i < F2G_N; i++) valid = valid && (codes[i] == 0 || codes[i] == 1);
     CHECK(valid, "%s predict codes outside {0, 1}", est);
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, proba, F2G_N, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, F2G_N, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
     for (int i = 0; i < F2G_N; i++)
         CHECK(fabs((double)proba[2 * i] + proba[2 * i + 1] - 1.0) <= 1e-5, "%s predict_proba row %d sums to %g", est, i,
               (double)proba[2 * i] + proba[2 * i + 1]);
@@ -178,13 +179,13 @@ static void fam2g_mlp_classifier_case(void) {
     /* score: accuracy composed through predict (core/schema/mlp.json "score": "accuracy", spec C25) */
     int32_t codes[F2G_N];
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, codes, F2G_N, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, codes, F2G_N, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
     int hits = 0;
     for (int i = 0; i < F2G_N; i++) hits += codes[i] == MOJOLEARN_CONFORMANCE_Y_CODES[i];
     double value = NAN;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
                              MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y_CODES, F2G_N, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 0,
-                             0, 0, &value));
+                             NULL, 0, 0, 0, 0, &value));
     CHECK(fabs(value - (double)hits / F2G_N) <= 1e-12, "MLPClassifier score %g, accuracy of its predict %g", value,
           (double)hits / F2G_N);
     OK(mojolearn_member_free(family, state));
@@ -283,7 +284,7 @@ static void fam2g_arima_case(void) {
     /* forecast / predict take scalar arguments the C call does not carry yet: refused in the manifest's words */
     float out[S * 3];
     REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                                  out, S, 3, MOJOLEARN_DTYPE_F32, 0, NULL), "ARIMA forecast (c_pending)");
+                                  NULL, 0, 0, out, S, 3, MOJOLEARN_DTYPE_F32, 0, NULL), "ARIMA forecast (c_pending)");
     CHECK(strncmp(last_error(), "NotImplementedError: mojolearn core C API: ARIMA.", 49) == 0, "ARIMA predict text: %s",
           last_error());
     OK(mojolearn_member_free(family, state));

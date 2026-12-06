@@ -18,7 +18,7 @@ calls, so the staged fit and every later call of the state read it once instead 
 (lane AUDIT-READER removed `in_place`: StandardScaler(copy=False) is the caller passing its X as the transform's
 dst, an explicit output; the core never writes the caller's const X: capi/mojolearn_core.h mojolearn_member_call.)
 
-ONE process-wide slot (`MojolearnMemberSchemaStatesV1`, core/shared_slot.mojo), as core/member_labels.mojo keeps the
+ONE process-wide slot (`MojolearnMemberSchemaStatesV2`, core/shared_slot.mojo), as core/member_labels.mojo keeps the
 labels: put at construction (`member_host_new_named`), the call refusal set after each fit, dropped at free. A
 non-fit call reads `member_schema_state_peek` (a fixed-size answer, no heap copy) and copies the call words or the
 refusal text only when the state has them.
@@ -45,6 +45,10 @@ struct MemberSchemaRecord(Copyable, Movable):
     var pending_ops: List[Int]
     var pending_queries: List[Int]
     var pending_texts: List[String]
+    # lane PASS2-WIRE: [features, outputs, classes] the last fit of the state saw (empty: none, or an import replaced
+    # it): the fitted shape of a family whose member has no shape reading of its own (core/member_host_surface.mojo
+    # `member_host_shape`)
+    var fitted_shape: List[Int]
 
     def __init__(out self, family: Int, state: Int, index: Int, kind: Int):
         self.family = family
@@ -62,6 +66,7 @@ struct MemberSchemaRecord(Copyable, Movable):
         self.pending_ops = List[Int]()
         self.pending_queries = List[Int]()
         self.pending_texts = List[String]()
+        self.fitted_shape = List[Int]()
 
 
 struct MemberSchemaPeek(Copyable, Movable):
@@ -74,6 +79,7 @@ struct MemberSchemaPeek(Copyable, Movable):
     var call_words: Int
     var y_labels: Bool
     var pending: Int
+    var precomputed: Bool  # the record's `precomputed` (lane PASS2-WIRE: KernelSvm's GPU query rule)
 
     def __init__(out self):
         self.found = False
@@ -84,6 +90,7 @@ struct MemberSchemaPeek(Copyable, Movable):
         self.call_words = 0
         self.y_labels = False
         self.pending = 0
+        self.precomputed = False
 
 
 struct MemberSchemaStates(Defaultable, Movable):
@@ -96,7 +103,9 @@ struct MemberSchemaStates(Defaultable, Movable):
         self.records = List[MemberSchemaRecord]()
 
 
-comptime MEMBER_SCHEMA_STATES = SharedSlot[MemberSchemaStates, "MojolearnMemberSchemaStatesV1", 1]
+# V2 (lane PASS2-WIRE): MemberSchemaRecord gained `fitted_shape`; a new name, so no image built with the V1 record
+# layout ever shares this store (the slot's own word cannot see a field added to the records it holds)
+comptime MEMBER_SCHEMA_STATES = SharedSlot[MemberSchemaStates, "MojolearnMemberSchemaStatesV2", 2]
 
 
 def member_schema_state_put(record: MemberSchemaRecord) raises:
@@ -143,6 +152,7 @@ def member_schema_state_peek(family: Int, state: Int) raises -> MemberSchemaPeek
             peek.call_words = len(slot[].records[i].call_words)
             peek.y_labels = slot[].records[i].y_labels
             peek.pending = len(slot[].records[i].pending_ops)
+            peek.precomputed = slot[].records[i].precomputed
             break
     shared_slot_unlock(word)
     return peek^
@@ -158,6 +168,32 @@ def member_schema_state_refusal(family: Int, state: Int, text: String) raises:
             slot[].records[i].call_refusal = text.copy()
             break
     shared_slot_unlock(word)
+
+
+def member_schema_state_shape_put(family: Int, state: Int, shape: List[Int]) raises:
+    """Keep (empty: forget) the fitted shape [features, outputs, classes] of `family`'s `state`. Once per fit / import."""
+    var slot = MEMBER_SCHEMA_STATES.get_or_create_ptr()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
+    shared_slot_lock(word)
+    for i in range(len(slot[].records)):  # small-loop(the live named states, once per fit)
+        if slot[].records[i].state == state and slot[].records[i].family == family:
+            slot[].records[i].fitted_shape = shape.copy()
+            break
+    shared_slot_unlock(word)
+
+
+def member_schema_state_shape(family: Int, state: Int) raises -> List[Int]:
+    """The fitted shape kept for `family`'s `state` (empty: none). Once per shape read."""
+    var found = List[Int]()
+    var slot = MEMBER_SCHEMA_STATES.get_or_create_ptr()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
+    shared_slot_lock(word)
+    for i in range(len(slot[].records)):  # small-loop(the live named states, once per shape read)
+        if slot[].records[i].state == state and slot[].records[i].family == family:
+            found = slot[].records[i].fitted_shape.copy()
+            break
+    shared_slot_unlock(word)
+    return found^
 
 
 def member_schema_state_drop(family: Int, state: Int):

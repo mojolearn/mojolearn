@@ -143,10 +143,11 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
         } else if (op == MOJOLEARN_OP_SCORE) {
             rc = mojolearn_member_call(family, state, op, x, n, cols, MOJOLEARN_DTYPE_F32,
                                        labelled ? (const void *)MOJOLEARN_CONFORMANCE_Y_CODES : (const void *)y, n, 1,
-                                       labelled ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                       labelled ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0, 0, 0,
                                        query >= 0 ? query + 1 : 0, &value);
         } else {
-            rc = mojolearn_member_call(family, state, op, x, n, cols, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, dst, n, oc, dtype,
+            rc = mojolearn_member_call(family, state, op, x, n, cols, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, dst, n,
+                                       oc, dtype,
                                        query >= 0 ? query + 1 : 0, NULL);
         }
         CHECK(rc == 0, "%s.%s: %s", k->est, name, last_error());
