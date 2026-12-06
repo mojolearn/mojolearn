@@ -31,10 +31,11 @@
         },
         {
           "name": "quantile_range", "type": "numbers", "default": [25.0, 75.0], "length": 2,
-          "kind_texts": ["TypeError: RobustScaler quantile_range requires native sequence metadata", "TypeError: RobustScaler quantile_range requires native sequence metadata", "TypeError: RobustScaler quantile_range requires native sequence metadata", "RobustScaler quantile_range must contain two values", "TypeError: RobustScaler quantile_range requires native sequence metadata", ""],
+          "kind_texts": ["TypeError: RobustScaler quantile_range requires native sequence metadata", "TypeError: RobustScaler quantile_range requires native sequence metadata", "TypeError: RobustScaler quantile_range requires native sequence metadata", "", "TypeError: RobustScaler quantile_range requires native sequence metadata", ""],
           "length_text": "RobustScaler quantile_range must contain two values",
           "element_range": {"min": 0.0, "max": 100.0, "nondecreasing": true, "nan_refused": true, "text": "mojolearn: invalid quantile range {repr}", "text_no_repr": "mojolearn: invalid quantile range"},
-          "str_as_sequence": {"element": "float", "length_text": "RobustScaler quantile_range must contain two values", "element_text": "ValueError: could not convert string to float: {char_repr}", "range_text": "mojolearn: invalid quantile range", "source": "bindings/robust_native_unpack.mojo:138-146 `_quantiles`: a str is a sequence of its characters, len != 2 -> length_text, else float() of each character (`_number` :61; '19' is (1.0, 9.0) and accepted); a range refusal of a str (or of any value but an exact tuple / list of float, int, bool, str or bytes elements) has no repr: `robust_range_refuse` :169-181"},
+          "str_as_sequence": {"element": "float", "length": 2, "length_text": "RobustScaler quantile_range must contain two values", "element_text": "ValueError: could not convert string to float: {char_repr}", "then": "value"},
+          "note": "FILE FIX str_as_sequence range_text -> element_range.text_no_repr; source: bindings/robust_native_unpack.mojo:138-146 `_quantiles`: a str is a sequence of its characters, len != 2 -> length_text, else float() of each character (`_number` :61; '19' is (1.0, 9.0) and accepted); a range refusal of a str (or of any value but an exact tuple / list of float, int, bool, str or bytes elements) has no repr: `robust_range_refuse` :169-181"},
           "pack": {"words": 3},
           "stage": "fit_xy", "value": "tuple",
           "doc": "``(q_min, q_max)`` percentiles, with ``0 <= q_min <= q_max <= 100``; otherwise fit raises ``ValueError``."
@@ -140,8 +141,8 @@
         {
           "name": "threshold", "type": "number", "default": 0.0, "pack": {"word": 1},
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "python_stage": "transform",
-          "stage": "fit", "value": "float",
+          "stage": "call", "value": "float",
+          "note": "FILE FIX python_stage transform -> stage call (Python reads it at transform; C11).",
           "doc": "Values above this become 1."
         },
         {
@@ -153,7 +154,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "call_params": [{"name": "copy", "default": null, "value": "bool|None", "read": "ignored"}]},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "params": [{"name": "copy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
@@ -194,7 +195,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "call_params": [{"name": "copy", "default": null, "value": "bool|None", "read": "ignored"}]},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "params": [{"name": "copy", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; transform always returns a new array."}]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]"}
       ],
       "attributes": [
@@ -227,10 +228,16 @@
           "doc": "Memory order of the output array; ``'F'`` returns the same values column-major."
         },
         {
-          "name": "degree", "type": "int_or_pair", "default": 2, "pack": {"words": 1},
-          "pair_text": "mojolearn: invalid degree {repr}",
-          "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "mojolearn: invalid degree {repr}", "TypeError: 'NoneType' object is not iterable", ""],
-          "str_as_sequence": {"element": "int", "length_text": "mojolearn: invalid degree {repr}", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "range_text": "mojolearn: invalid degree {repr}", "source": "bindings/prep_stateless_words_unpack.mojo:30-45 `_degrees`: a str is not int-like, so tuple(str) is its characters; len != 2 -> 'invalid degree' with the str's repr; else int() of the first, then the second character (the first failing one's repr); two digits are a pair ('13' is (1, 3), accepted; '31' refused by lo > hi with the str's repr). A pair's elements go through int() (a float element truncates: (1.5, 3) is (1, 3)), a bool degree is int-like (True is degree 1)"},
+          "name": "degree", "type": "union", "default": 2, "pack": {"words": 1},
+          "forms": [
+            {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "mojolearn: invalid degree {repr}"}, "words": {"1": 0, "2": "value"}},
+            {"accept": "bool", "words": {"1": 0, "2": "value"}},
+            {"accept": "array"}
+          ],
+          "element_range": {"min": 0, "nondecreasing": true, "text": "mojolearn: invalid degree {repr}"},
+          "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable", ""],
+          "str_as_sequence": {"element": "int", "length": 2, "length_text": "mojolearn: invalid degree {repr}", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "value"},
+          "note": "FILE FIX int_or_pair (pair_text): an int >= 0 (a bool is int-like) is (0, value) in words 1, 2; a pair (min_degree, max_degree) is packed by the param's words pack, its elements int()'d, lo <= hi (element_range nondecreasing; a pair of another length: the door's 'mojolearn: invalid degree {repr}', pass 2 adds the length check to the union); a str is its characters (str_as_sequence). source: bindings/prep_stateless_words_unpack.mojo:30-45 `_degrees`: a str is not int-like, so tuple(str) is its characters; len != 2 -> 'invalid degree' with the str's repr; else int() of the first, then the second character (the first failing one's repr); two digits are a pair ('13' is (1, 3), accepted; '31' refused by lo > hi with the str's repr). A pair's elements go through int() (a float element truncates: (1.5, 3) is (1, 3)), a bool degree is int-like (True is degree 1)"},
           "stage": "fit_xy", "value": "int|tuple",
           "doc": "Largest degree, or ``(min_degree, max_degree)``."
         },
@@ -291,8 +298,9 @@
           "doc": "Above this many rows, fit uses ``subsample`` rows drawn without replacement."
         },
         {
-          "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"seed32": 4},
-          "only_when": "the fit subsamples (rows > subsample): the door reads random_state only then",
+          "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"split32": 4},
+          "read_when": {"param": "subsample", "below_rows": true},
+          "note": "FILE FIX only_when: the fit subsamples (rows > subsample): the door reads random_state only then (bindings/member_prep_route_unpack.mojo:516).",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_xy", "value": "int|None",
           "doc": "Seed for the subsample."
@@ -409,13 +417,16 @@
         },
         {
           "name": "fill_value", "type": "number", "default": null, "none": 0, "pack": {"word": 6},
-          "only_when": {"param": "strategy", "is": ["constant"], "note": "the door checks the kind and packs the value only under strategy='constant'; any other strategy accepts any fill_value and packs 0"},
+          "read_when": {"param": "strategy", "in": ["constant"]},
+          "note": "FILE FIX only_when: the door checks the kind and packs the value only under strategy='constant'; any other strategy accepts any fill_value and packs 0 (the default None's 0).",
           "kind_texts": ["", "", "", "TypeError: mojolearn: SimpleImputer fill_value must be numeric", ""],
           "stage": "fit", "value": "float|None",
           "doc": "Value used by ``strategy='constant'``; None means 0."
         },
         {
-          "name": "missing_values", "type": "number", "default": null, "pack": {"mark": 2},
+          "name": "missing_values", "type": "union", "default": null,
+          "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {"2": 1, "3": "value"}}],
+          "note": "FILE FIX mark 2: None (and the default NaN, the JSON null) marks NaN entries (word 2 = 0); a number marks itself (1, the value in word 3). DOUBT: an explicitly given NaN packs (1, NaN) where the door packs 0: no cond tests NaN (open in the lane RESULT).",
           "default_python": "float('nan')",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "stage": "fit_xy", "value": "float|None",
@@ -477,22 +488,27 @@
           "doc": "Output encoding."
         },
         {
-          "name": "strategy", "type": "enum", "default": "quantile", "pack": {"composite": 2},
-          "spellings": {"uniform": 0, "kmeans": 3, "quantile": -1},
-          "composite_note": "word 2 is the strategy's code, or for 'quantile' quantile_method's code (bindings/prep_encode_words_unpack.mojo:155 `_kbins_strategy`)",
-          "enum_text": "mojolearn: invalid strategy {repr}",
-          "kind_texts": ["mojolearn: invalid strategy {repr}", "mojolearn: invalid strategy {repr}", "mojolearn: invalid strategy {repr}", "", "mojolearn: invalid strategy {repr}"],
-          "stage": "fit", "value": "str",
-          "doc": "``'uniform'``: equal-width bins."
-        },
-        {
-          "name": "quantile_method", "type": "enum", "default": "averaged_inverted_cdf", "pack": {"composite": 2},
-          "only_when": {"param": "strategy", "is": ["quantile"]},
+          "name": "quantile_method", "type": "enum", "default": "averaged_inverted_cdf",
+          "read_when": {"param": "strategy", "in": ["quantile"]},
+          "pack": {"word": 2},
+          "note": "FILE FIX composite + only_when {strategy is quantile}: listed BEFORE strategy: it packs its code into word 2 (read only under strategy='quantile'; unread, its default), and strategy's 'uniform' / 'kmeans' forms overwrite word 2 with their own code while 'quantile' writes nothing (bindings/prep_encode_words_unpack.mojo:155 `_kbins_strategy`). An invalid strategy leaves this unread, so the door's refusal order holds.",
           "spellings": {"averaged_inverted_cdf": 1, "linear": 2, "inverted_cdf": 4, "closest_observation": 5, "interpolated_inverted_cdf": 6, "hazen": 7, "weibull": 8, "median_unbiased": 9, "normal_unbiased": 10},
           "enum_text": "mojolearn: invalid quantile_method {repr}",
           "kind_texts": ["mojolearn: invalid quantile_method {repr}", "mojolearn: invalid quantile_method {repr}", "mojolearn: invalid quantile_method {repr}", "", "mojolearn: invalid quantile_method {repr}"],
           "stage": "fit", "value": "str",
           "doc": "numpy quantile method for ``strategy='quantile'``."
+        },
+        {
+          "name": "strategy", "type": "union", "default": "quantile",
+          "forms": [
+            {"accept": "spelling", "spellings": {"uniform": 0, "kmeans": 3}, "enum_text": "mojolearn: invalid strategy {repr}", "words": {"2": "code"}},
+            {"accept": "spelling", "spellings": {"quantile": -1}}
+          ],
+          "note": "FILE FIX composite (composite_note): word 2 is the strategy's code, or for 'quantile' quantile_method's (written by quantile_method, listed before).",
+          "enum_text": "mojolearn: invalid strategy {repr}",
+          "kind_texts": ["mojolearn: invalid strategy {repr}", "mojolearn: invalid strategy {repr}", "mojolearn: invalid strategy {repr}", "", "mojolearn: invalid strategy {repr}"],
+          "stage": "fit", "value": "str",
+          "doc": "``'uniform'``: equal-width bins."
         },
         {
           "name": "subsample", "type": "number", "default": 200000, "none": -1, "pack": {"word": 3},
@@ -502,8 +518,9 @@
           "doc": "Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement."
         },
         {
-          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"seed32": 4},
-          "only_when": {"param": "subsample", "is_not": [null], "note": "the door reads random_state only when subsample is not None"},
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"split32": 4},
+          "read_when": {"param": "subsample", "none": false},
+          "note": "FILE FIX only_when: the door reads random_state only when subsample is not None (prep_encode_words_unpack.mojo:139).",
           "kind_texts": ["", "ValueError: The 'random_state' parameter of KBinsDiscretizer must be an int in the range [0, 4294967295], an instance of 'numpy.random.mtrand.RandomState' or None. Got {repr} instead.", "", "ValueError: The 'random_state' parameter of KBinsDiscretizer must be an int in the range [0, 4294967295], an instance of 'numpy.random.mtrand.RandomState' or None. Got {repr} instead.", ""],
           "stage": "fit_xy", "value": "int|None",
           "doc": "Seed for the resample."
@@ -511,7 +528,8 @@
         {
           "name": "n_bins", "type": "number", "default": 5, "pack": {"word": 9},
           "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "NotImplementedError: mojolearn core C API: n_bins given per column is not supported yet", "TypeError: 'NoneType' object is not iterable", "NotImplementedError: mojolearn core C API: n_bins given per column is not supported yet"],
-          "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "kind_texts[3]", "source": "bindings/member_prep_route_unpack.mojo:799-806: a str is not int-like, so list(str) is its characters, one n_bins per column: int() of each character in order (the first non-digit refuses with ITS repr, not the str's); a str of digits is per-column n_bins in Python ('55' is [5, 5]), which the C path refuses as any per-column value (kind_texts[3], the c-refused text); '' is an empty per-column list (the same text)"},
+          "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "kind_text"},
+          "note": "source: bindings/member_prep_route_unpack.mojo:799-806: a str is not int-like, so list(str) is its characters, one n_bins per column: int() of each character in order (the first non-digit refuses with ITS repr, not the str's); a str of digits is per-column n_bins in Python ('55' is [5, 5]), which the C path refuses as any per-column value (kind_texts[3], the c-refused text); '' is an empty per-column list (the same text)"},
           "stage": "fit_xy", "value": "int|array",
           "doc": "Number of bins, one value for all columns or one per column; each must be ``>= 2``."
         },
@@ -551,9 +569,12 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "extrapolation", "type": "enum", "default": "constant", "pack": {"words_by_spelling": 4},
-          "spellings": {"constant": 0, "continue": 1, "error": 1, "linear": 2, "periodic": 3},
-          "spelling_words": {"error": {"5": 1.0}},
+          "name": "extrapolation", "type": "union", "default": "constant",
+          "forms": [
+            {"accept": "spelling", "spellings": {"constant": 0, "continue": 1, "linear": 2, "periodic": 3}, "enum_text": "mojolearn: invalid extrapolation {repr}", "words": {"4": "code", "5": 0.0}},
+            {"accept": "spelling", "spellings": {"error": 1}, "words": {"4": "code", "5": 1.0}}
+          ],
+          "note": "FILE FIX words_by_spelling 4 + spelling_words {error: {5: 1}}: the code into word 4, and 'error' also 1 into word 5.",
           "enum_text": "mojolearn: invalid extrapolation {repr}",
           "kind_texts": ["mojolearn: invalid extrapolation {repr}", "mojolearn: invalid extrapolation {repr}", "mojolearn: invalid extrapolation {repr}", "", "mojolearn: invalid extrapolation {repr}"],
           "stage": "fit", "value": "str",
@@ -606,7 +627,7 @@
         },
         {
           "name": "n_knots", "type": "number", "truncate": true, "default": 5, "pack": {"word": 3},
-          "only_when": {"param": "knots", "is": ["uniform", "quantile"]},
+          "read_when": {"param": "knots", "in": ["uniform", "quantile"]},
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_xy", "value": "int",
           "doc": "Number of base knots, at least 2 (``ValueError`` otherwise)."
@@ -642,10 +663,13 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "min_frequency", "type": "number", "default": null, "pack": {"kind_code": 11},
-          "kind_ranges": {"int": {"min": 1, "inclusive": true}, "float": {"min": 0, "max": 1, "inclusive": false}},
-          "kind_codes": {"None": 0, "int": 1, "float": 2},
-          "range_text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}",
+          "name": "min_frequency", "type": "union", "default": null,
+          "forms": [
+            {"accept": "none", "words": {"11": 0, "12": 0}},
+            {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "words": {"11": 1, "12": "value"}},
+            {"accept": "float", "min": {"value": 0, "inclusive": false, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "max": {"value": 1, "inclusive": false, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "nan_refused": true, "words": {"11": 2, "12": "value"}}
+          ],
+          "note": "FILE FIX kind_code 11 + kind_ranges + kind_codes: None (0, 0), an int >= 1 (1, value), a float in (0, 1) (2, value) into words 11, 12; a bool is the kind text.",
           "kind_texts": ["", "", "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}", "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}", ""],
           "stage": "fit", "value": "int|float|None",
           "doc": "Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent code placed after the frequent ones."
@@ -666,18 +690,30 @@
           "doc": "``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories."
         },
         {
-          "name": "unknown_value", "type": "number", "default": null, "pack": {"word": 5},
-          "int_flag_word": 6,
-          "only_when": {"param": "handle_unknown", "is": ["use_encoded_value"], "note": "checked and packed only then; under 'error' any value is accepted"},
+          "name": "unknown_value", "type": "union", "default": null,
+          "forms": [
+            {"accept": "none"},
+            {"accept": "int", "words": {"5": "value", "6": 1}},
+            {"accept": "bool", "words": {"5": "value", "6": 1}},
+            {"accept": "float", "words": {"5": "value", "6": 0}}
+          ],
+          "read_when": {"param": "handle_unknown", "in": ["use_encoded_value"]},
+          "when": [{"if": {"param": "handle_unknown", "in": ["use_encoded_value"]}, "kind_texts": ["", "", "", "", "TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'"]}],
+          "note": "FILE FIX int_flag_word 6 + only_when (+ only_when_kind_texts None): read only under handle_unknown='use_encoded_value' (under 'error' any value is accepted); then None is refused (the when entry); the value in word 5, word 6 = 1 for an int (a bool), 0 for a float.",
           "kind_texts": ["", "", "", "TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'", ""],
-          "only_when_kind_texts": {"None": "TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'"},
           "stage": "fit", "value": "float|None",
           "doc": "Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``)."
         },
         {
-          "name": "encoded_missing_value", "type": "number", "default": null, "pack": {"word": 7},
+          "name": "encoded_missing_value", "type": "union", "default": null,
           "default_python": "float('nan')",
-          "int_flag_word": 8,
+          "forms": [
+            {"accept": "none", "words": {"7": "nan", "8": 0}},
+            {"accept": "int", "words": {"7": "value", "8": 1}},
+            {"accept": "bool", "words": {"7": "value", "8": 1}},
+            {"accept": "float", "words": {"7": "value", "8": 0}}
+          ],
+          "note": "FILE FIX int_flag_word 8: the code in word 7, word 8 = 1 for an int (a bool), 0 for a float; the default NaN (the JSON null) packs NaN.",
           "kind_texts": ["", "", "", "TypeError: mojolearn: encoded_missing_value must be a number (or NaN)", ""],
           "stage": "fit", "value": "float",
           "doc": "Code written for NaN."
@@ -727,10 +763,13 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "min_frequency", "type": "number", "default": null, "pack": {"kind_code": 8},
-          "kind_ranges": {"int": {"min": 1, "inclusive": true}, "float": {"min": 0, "max": 1, "inclusive": false}},
-          "kind_codes": {"None": 0, "int": 1, "float": 2},
-          "range_text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}",
+          "name": "min_frequency", "type": "union", "default": null,
+          "forms": [
+            {"accept": "none", "words": {"8": 0, "9": 0}},
+            {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "words": {"8": 1, "9": "value"}},
+            {"accept": "float", "min": {"value": 0, "inclusive": false, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "max": {"value": 1, "inclusive": false, "text": "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}"}, "nan_refused": true, "words": {"8": 2, "9": "value"}}
+          ],
+          "note": "FILE FIX kind_code 8 + kind_ranges + kind_codes: as OneHotEncoder's, into words 8, 9.",
           "kind_texts": ["", "", "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}", "mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got {repr}", ""],
           "stage": "fit", "value": "int|float|None",
           "doc": "Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block."
@@ -805,7 +844,8 @@
       "words": 17,
       "fixed": {"0": 12.0, "1": 0.0, "2": 0.0, "3": 1.0, "4": 0.0, "5": 0.0, "12": -1.0, "15": -1.0, "16": 0.0},
       "route_words": {"1": "the category fit route (`_encoder_route`)", "2": "the C08 route: x_prep_c08_routes bit 1 on the identical image", "3": "R3 work region: xprep_r3(\"work\")", "4": "codes kept in device scratch: x_prep_target_scratch on the fast image (bindings/prep_target_unpack.mojo `prep_target_scratch`)", "5": "1 on the host column (x_prep_host_column), else 0"},
-      "two_call_fit": "the member's FIT is two calls (core/prep_member.mojo PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN with the 7 per-call words [y kind, T, K, folds kind, n_folds, apply, C08 codes]); words 7..10 (cv, the seed, shuffle) are read by fit_transform only",
+      "c_pending": "NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls: pass 2)",
+      "note": "two_call_fit: the member's FIT is two calls (core/prep_member.mojo PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN with the 7 per-call words [y kind, T, K, folds kind, n_folds, apply, C08 codes]); words 7..10 (cv, the seed, shuffle) are read by fit_transform only",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -831,9 +871,13 @@
           "doc": "Type of the target; ``'auto'`` infers it from ``y``."
         },
         {
-          "name": "smooth", "type": "auto_or_number", "default": "auto", "pack": {"word": 6},
-          "auto_number": -1,
-          "min": {"value": 0, "inclusive": true, "text": "mojolearn: invalid smooth {repr}"},
+          "name": "smooth", "type": "union", "default": "auto", "pack": {"word": 6},
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": -1}, "enum_text": "mojolearn: invalid smooth {repr}"},
+            {"accept": "number", "min": {"value": 0, "inclusive": true, "text": "mojolearn: invalid smooth {repr}"}},
+            {"accept": "bool", "min": {"value": 0, "inclusive": true, "text": "mojolearn: invalid smooth {repr}"}}
+          ],
+          "note": "FILE FIX auto_or_number (auto_number -1): 'auto' packs -1, a number >= 0 itself (a bool as its number), both by the param's pack into word 6.",
           "enum_text": "mojolearn: invalid smooth {repr}",
           "kind_texts": ["", "", "", "", "mojolearn: invalid smooth {repr}"],
           "stage": "fit", "value": "str|float",
@@ -853,7 +897,7 @@
           "doc": "Shuffle the rows before splitting into folds."
         },
         {
-          "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"seed32": 8},
+          "name": "random_state", "type": "number", "truncate": true, "default": null, "none": 0, "pack": {"split32": 8},
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "stage": "fit_xy", "value": "int|None",
           "doc": "Seed for the shuffle."
@@ -887,10 +931,10 @@
           "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
         },
         {
-          "name": "base", "type": "number", "default": null, "pack": {"none_flag_and_word": [2, 3]},
+          "name": "base", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 2,
           "min": {"value": 0, "inclusive": false, "text": "ValueError: base must be above zero and not 1, or None, got {repr}"},
           "nan_refused": true,
-          "not_equal": {"value": 1.0, "text": "ValueError: base must be above zero and not 1, or None, got {repr}"},
+          "excluded": {"values": [1.0], "text": "ValueError: base must be above zero and not 1, or None, got {repr}"},
           "kind_texts": ["", "", "TypeError: base must be a real number, got {repr}", "TypeError: base must be a real number, got {repr}", ""],
           "stage": "fit", "value": "float|None",
           "doc": "The logarithm's base; None is the natural logarithm."
@@ -962,7 +1006,7 @@
           "doc": "Where the transformer runs: ``'cpu'``, a GPU, or None for the default device."
         },
         {
-          "name": "target_sum", "type": "number", "default": null, "pack": {"none_flag_and_word": [1, 2]},
+          "name": "target_sum", "type": "number", "default": null, "pack": {"word": 2}, "none_flag_word": 1,
           "none_flag_value": 1,
           "min": {"value": 0, "inclusive": false, "text": "ValueError: target_sum must be above zero or None, got {repr}"},
           "nan_refused": true,
@@ -978,7 +1022,8 @@
         },
         {
           "name": "max_fraction", "type": "number", "default": 0.05, "pack": {"word": 4},
-          "only_when": {"param": "exclude_highly_expressed", "truthy": true, "note": "the kind is always checked (float()); the range only when exclude_highly_expressed is truthy"},
+          "range_when": {"param": "exclude_highly_expressed", "truthy": true},
+          "note": "FILE FIX only_when: the kind is always checked (float()); the range only when exclude_highly_expressed is truthy.",
           "min": {"value": 0, "inclusive": false, "text": "ValueError: max_fraction must be in (0, 1], got {repr}"},
           "max": {"value": 1, "inclusive": true, "text": "ValueError: max_fraction must be in (0, 1], got {repr}"},
           "nan_refused": true,
@@ -1030,7 +1075,7 @@
           "doc": "Subtract each column's mean before scaling."
         },
         {
-          "name": "max_value", "type": "number", "default": null, "pack": {"none_flag_and_word": [2, 3]},
+          "name": "max_value", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 2,
           "min": {"value": 0, "inclusive": false, "text": "ValueError: max_value must be above zero or None, got {repr}"},
           "nan_refused": true,
           "kind_texts": ["", "", "TypeError: max_value must be a real number, got {repr}", "TypeError: max_value must be a real number, got {repr}", ""],
@@ -1095,7 +1140,7 @@
       "words": 11,
       "fixed": {"0": 17.0, "9": 1.0, "10": 1.0},
       "route_words": {"10": "R3 work region: xprep_r3(\"work\")"},
-      "data_words": {"9": "the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: bindings/prep_scprep_native_door.mojo:556-563 `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (core/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)"},
+      "note": "data_words (C33, READER): word 9 is the number of batches: len(classes) of y's labels, y re-encoded to the codes 0 .. K-1 (Python: bindings/prep_scprep_native_door.mojo:556-563 `classical_encode_labels`); 1 without y. REQUIRED, not a hint: the member sizes its batch blocks by word 9 and reads y's codes against it (core/prep_member.mojo:4771-4783), so the fixed 1 with a y of several batches is wrong. The C path must encode y as a classifier's labels are (core/member_host_door.mojo:293-299 encodes labels for classifiers only today: a transformer's labels y is a reader need) and write call.classes here (lane afam1-f)"},
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1114,9 +1159,10 @@
           "doc": "``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean."
         },
         {
-          "name": "n_top_genes", "type": "number_none_by", "default": null, "pack": {"word": 2},
+          "name": "n_top_genes", "type": "number", "default": null, "pack": {"word": 2},
           "none": -1,
-          "none_by": {"param": "flavor", "values": {"seurat_v3": 2000}},
+          "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "flavor", "in": ["seurat_v3"]}]}, "words": {"2": 2000}}],
+          "note": "FILE FIX number_none_by {flavor: {seurat_v3: 2000}}: None is -1, or 2000 under flavor='seurat_v3' (the when entry).",
           "min": {"value": 1, "inclusive": true, "text": "ValueError: n_top_genes must be a positive integer or None"},
           "kind_texts": ["", "TypeError: n_top_genes must be an integer, got {repr}", "TypeError: n_top_genes must be an integer, got {repr}", "TypeError: n_top_genes must be an integer, got {repr}", ""],
           "stage": "fit", "value": "int|None",
@@ -1236,15 +1282,15 @@
         },
         {
           "name": "neg_label", "type": "number", "default": 0,
-          "transform_word": "the per-call words after the NEW words: [K, W, neg_label, pos_label] (core/prep_member.mojo PREP_LABEL_BINARIZE)",
-          "less_than": {"param": "pos_label", "text": "mojolearn: neg_label must be an integer below pos_label"},
+          "note": "transform_word: the per-call words after the NEW words: [K, W, neg_label, pos_label] (core/prep_member.mojo PREP_LABEL_BINARIZE): the member's call words are pass 2's (C22).",
+          "refuse_when": [{"if": {"param": "@self", "ge_param": "pos_label"}, "text": "mojolearn: neg_label must be an integer below pos_label"}],
           "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
           "stage": "fit", "value": "int",
           "doc": "Value for negative entries."
         },
         {
           "name": "pos_label", "type": "number", "default": 1,
-          "transform_word": "the per-call words after the NEW words: [K, W, neg_label, pos_label]",
+          "note": "transform_word: the per-call words after the NEW words: [K, W, neg_label, pos_label] (pass 2, C22).",
           "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
           "stage": "fit", "value": "int",
           "doc": "Value for positive entries; must be greater than ``neg_label`` (``ValueError`` otherwise)."
@@ -1254,7 +1300,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "call_params": [{"name": "threshold", "default": null, "value": "float|None", "read": "float() or None: halfway between neg_label and pos_label"}]}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None (None: halfway between neg_label and pos_label, the member's; None packs 0 here and the member's call word reading is pass 2's, C22)."}]}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."}
