@@ -733,7 +733,13 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
     var spec = MselSplitSpec()
     var folds = Int(p[3])
     var int_cv = True
-    if not direct:
+    if direct:
+        # THE C PATH (lane fam2-a, 2026-12-06): an integer cv comes as word 3 > 0 (core/schema/xlinear.json packs
+        # it; the Python door always mints a spec, word 3 < 0, so it never reaches this arm). Its range first, in
+        # the words the spec arm below raises for the same integer cv.
+        if not (2 <= folds and folds <= n):
+            raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
+    else:
         spec = msel_spec_copy(Int(-p[3]))
         folds = spec.k
         int_cv = spec.int_cv
@@ -759,7 +765,13 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         slot[].fitted = True
         return
     if direct:
-        raise Error("member ABI: RidgeCV word 3 > 0 is the unweighted k-fold path of at least two rows a fold only")
+        # THE C PATH (lane fam2-a): a weighted integer cv, or fewer than two rows a fold, is the split path, which
+        # splits through the model-selection splitter entries and the base helper table a Python image publishes
+        # (bindings/member_xlinear_boundary_door.mojo `_xl_int_spec`); the C library routes neither yet. Refused
+        # in words naming what runs (the former text named the member ABI, not the caller's parameters).
+        raise Error("NotImplementedError: mojolearn core C API: RidgeCV(cv=" + String(folds) + ") with sample_weight, "
+            + "or with fewer than two rows a fold, runs the split path, whose splitter entries the C library does not "
+            + "route yet; fit without sample_weight with at least two rows a fold, or with cv=None")
     if spec.int_cv and not (2 <= folds and folds <= n):
         raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
     _ridge_cv_splits(slot, call, spec, alphas^, intercept, n, d, y, has_sw)
