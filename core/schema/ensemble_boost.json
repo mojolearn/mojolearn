@@ -1,0 +1,341 @@
+{
+  "family": "ENSEMBLE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_trees_bagging.py BaggingClassifier / BaggingRegressor.__init__ (estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None; `device` installed at import, _mojolearn_device) and bindings/mojolearn/_trees_adaboost.py AdaBoostClassifier.__init__ (estimator=None, *, n_estimators=50, learning_rate=1.0, algorithm='SAMME', random_state=None, numeric_mode=None) / AdaBoostRegressor.__init__ (the same with loss='linear'); every value is stored as given and checked at fit. The C admission is core/meta_admit_boost.mojo (lane p3-e1b), the C form of bindings/member_ensemble_boundary_door.mojo `_admit_unit` (Bagging) and `_admit_ada`: the settings' refusals (bindings/trees_meta_validate_unpack.mojo `meta_bagging_validate`, `meta_ada_validate`, `meta_seed`, `meta_count_reading`, `meta_require_tree`, `boost_member_device`; bindings/native_unit_threads_unpack.mojo `native_unit_jobs`) are raised by the state's FIT in their words and order (THE DOOR'S REFUSAL, core/ensemble_member.mojo `meta_plan_refuse`), so the params here accept every value and pack nothing: the six NEW words are the admission's (core/meta_admit_named.mojo, core/member_host_door.mojo `member_host_new_admitted`). The member: core/ensemble_member.mojo (THE UNIT KINDS, THE ADABOOST KIND), kinds 6 / 7 / 8 / 9.",
+  "estimators": [
+    {
+      "name": "BaggingClassifier",
+      "kind": 6,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_trees_bagging.py",
+      "doc": "A bagging ensemble of classifiers.",
+      "signature": ["estimator", "n_estimators", "*", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device"],
+      "added_at_import": ["device"],
+      "words": 6,
+      "params": [
+        {
+          "name": "estimator",
+          "type": "estimator",
+          "default": null,
+          "default_estimator": {"name": "DecisionTreeClassifier", "params": {}},
+          "kind_texts": [
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            ""
+          ],
+          "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+          "stage": "fit",
+          "value": "estimator|None",
+          "note": "bindings/trees_meta_validate_unpack.mojo:272 `meta_require_tree` words for a value that is no estimator; an estimator of another family is refused in the same words by core/meta_admit_boost.mojo `_require_tree` (the class repr: its changed parameters); no roles: the admission decides what it serves (a base the C path does not serve is refused at construction in the C library's words, core/meta_admit_boost.mojo C_PENDING)",
+          "doc": "The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
+        },
+        {"name": "n_estimators", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Number of members; must be at least 1."},
+        {"name": "max_samples", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|None", "doc": "Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given."},
+        {"name": "max_features", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float", "doc": "Features drawn for each member: an int count, or a fraction in (0, 1] of the features."},
+        {"name": "bootstrap", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Draw rows with replacement."},
+        {"name": "bootstrap_features", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Draw features with replacement."},
+        {"name": "oob_score", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Score the ensemble on the rows each member did not draw. Requires bootstrap=True."},
+        {"name": "warm_start", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is accepted; True raises NotImplementedError."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "The most members fitted at the same time. None and -1 use every core; the results do not depend on it."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Only 0 is accepted."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator. None uses the process default."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (bindings/mojolearn/_trees_common.py:102): the accuracy of predict, weighted with sample_weight"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels seen in fit."},
+        {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "oob_score_", "block": "FAMILY+11", "at": 0, "shape": "scalar", "dtype": "F64", "note": "META_BLOCK_OOB_SCORE (lane p3-e1b SHARED NEED 2 in core/ensemble_member.mojo: a view of the last word of META_BLOCK_OOB)", "doc": "Out-of-bag accuracy; present when oob_score=True."},
+        {"name": "oob_decision_function_", "block": "FAMILY+10", "shape": "[n,c]", "dtype": "F64", "note": "META_BLOCK_OOB_OUT (lane p3-e1b SHARED NEED 2: the n x classes view of META_BLOCK_OOB without its score word)", "doc": "Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes."},
+        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (the fitted members are nested states the meta-estimator owns, META_BLOCK_NESTED; handing each out as an estimator handle of its own needs the ESTIMATOR result form of a list attribute: lane W2)", "shape": "[k]", "dtype": "I64", "doc": "The fitted members."},
+        {"name": "estimators_features_", "c_pending": "AttributeError: mojolearn core C API: estimators_features_ is not served yet (each member's feature indices are a ragged part of META_BLOCK_DRAWS: units, then per unit its feature count and columns, held classes, out-of-bag rows; a list attribute needs one block per member: core/ensemble_member.mojo `_unit_views`)", "shape": "[k]", "dtype": "I32", "doc": "The feature indices each member was fitted on."},
+        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the member count and the member loop's milliseconds, measured by the Python door; the member keeps no clock: core/ensemble_member.mojo `_fit_bag`)", "shape": "[k]", "dtype": "F64", "doc": "The number of members the last fit built and the time in milliseconds its member loop took."}
+      ]
+    },
+    {
+      "name": "BaggingRegressor",
+      "kind": 7,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_trees_bagging.py",
+      "doc": "A bagging ensemble of regressors.",
+      "signature": ["estimator", "n_estimators", "*", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device"],
+      "added_at_import": ["device"],
+      "words": 6,
+      "params": [
+        {
+          "name": "estimator",
+          "type": "estimator",
+          "default": null,
+          "default_estimator": {"name": "DecisionTreeRegressor", "params": {}},
+          "kind_texts": [
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            ""
+          ],
+          "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+          "stage": "fit",
+          "value": "estimator|None",
+          "note": "as BaggingClassifier's estimator",
+          "doc": "The member to clone. None uses DecisionTreeRegressor(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
+        },
+        {"name": "n_estimators", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Number of members; must be at least 1."},
+        {"name": "max_samples", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|None", "doc": "Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given."},
+        {"name": "max_features", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float", "doc": "Features drawn for each member: an int count, or a fraction in (0, 1] of the features."},
+        {"name": "bootstrap", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Draw rows with replacement."},
+        {"name": "bootstrap_features", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Draw features with replacement."},
+        {"name": "oob_score", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Score the ensemble on the rows each member did not draw. Requires bootstrap=True."},
+        {"name": "warm_start", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Only False is accepted; True raises NotImplementedError."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "The most members fitted at the same time. None and -1 use every core; the results do not depend on it."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Only 0 is accepted."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator. None uses the process default."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "_BoostRegressorScore.score (bindings/mojolearn/_trees_common.py:130): R^2 of predict, weighted with sample_weight"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "oob_score_", "block": "FAMILY+11", "at": 0, "shape": "scalar", "dtype": "F64", "note": "META_BLOCK_OOB_SCORE (lane p3-e1b SHARED NEED 2)", "doc": "Out-of-bag R^2; present when oob_score=True."},
+        {"name": "oob_prediction_", "block": "FAMILY+10", "shape": "[n]", "dtype": "F64", "note": "META_BLOCK_OOB_OUT (lane p3-e1b SHARED NEED 2: the n x 1 view of META_BLOCK_OOB without its score word)", "doc": "Out-of-bag prediction of each row; present when oob_score=True."},
+        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (the fitted members are nested states the meta-estimator owns, META_BLOCK_NESTED; handing each out as an estimator handle of its own needs the ESTIMATOR result form of a list attribute: lane W2)", "shape": "[k]", "dtype": "I64", "doc": "The fitted members."},
+        {"name": "estimators_features_", "c_pending": "AttributeError: mojolearn core C API: estimators_features_ is not served yet (each member's feature indices are a ragged part of META_BLOCK_DRAWS: units, then per unit its feature count and columns, held classes, out-of-bag rows; a list attribute needs one block per member: core/ensemble_member.mojo `_unit_views`)", "shape": "[k]", "dtype": "I32", "doc": "The feature indices each member was fitted on."},
+        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the member count and the member loop's milliseconds, measured by the Python door; the member keeps no clock: core/ensemble_member.mojo `_fit_bag`)", "shape": "[k]", "dtype": "F64", "doc": "The number of members the last fit built and the time in milliseconds its member loop took."}
+      ]
+    },
+    {
+      "name": "AdaBoostClassifier",
+      "kind": 8,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_trees_adaboost.py",
+      "doc": "An AdaBoost classifier (SAMME).",
+      "signature": ["estimator", "*", "n_estimators", "learning_rate", "algorithm", "random_state", "numeric_mode", "device"],
+      "added_at_import": ["device"],
+      "words": 6,
+      "params": [
+        {
+          "name": "estimator",
+          "type": "estimator",
+          "default": null,
+          "default_estimator": {"name": "DecisionTreeClassifier", "params": {"max_depth": 1}},
+          "kind_texts": [
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            ""
+          ],
+          "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+          "stage": "fit",
+          "value": "estimator|None",
+          "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (bindings/member_ensemble_boundary_door.mojo:2681)",
+          "doc": "The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
+        },
+        {"name": "n_estimators", "type": "ignored", "default": 50, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier."},
+        {"name": "learning_rate", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Shrinks each member's weight; must be > 0."},
+        {"name": "algorithm", "type": "ignored", "default": "SAMME", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Only SAMME is supported; 'SAMME.R' raises NotImplementedError."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the members' seeds. None means seed 0, so repeated fits are the same."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator. None uses the process default."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "the member answers ONE column for two classes (core/ensemble_member.mojo `_outputs_ada`); Python returns shape (n,) then (bindings/mojolearn/_trees_adaboost.py:139)"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (bindings/mojolearn/_trees_common.py:102)"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels seen in fit."},
+        {"name": "n_classes_", "shape_query": "classes", "shape": "scalar", "dtype": "I64", "doc": "Number of classes."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "estimator_weights_", "block": "FAMILY+12", "shape": "[k]", "dtype": "F64", "note": "META_BLOCK_ADA_WEIGHTS (lane p3-e1b SHARED NEED 3: the weights part of META_BLOCK_ADA)", "doc": "Weight of each member."},
+        {"name": "estimator_errors_", "block": "FAMILY+13", "shape": "[k]", "dtype": "F64", "note": "META_BLOCK_ADA_ERRORS (lane p3-e1b SHARED NEED 3: the errors part of META_BLOCK_ADA)", "doc": "Weighted training error of each member."},
+        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (the kept rounds are nested states the meta-estimator owns, META_BLOCK_NESTED; handing each out as an estimator handle of its own needs the ESTIMATOR result form of a list attribute: lane W2)", "shape": "[k]", "dtype": "I64", "doc": "The fitted members."},
+        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (the round count and the boosting loop's milliseconds: xtrees/trees_ada_fit_run.mojo `ada_fit_run` measures them, AdaFitResult.loop, and core/ensemble_member.mojo `_fit_ada` does not keep them in the state)", "shape": "[k]", "dtype": "F64", "doc": "The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took."}
+      ]
+    },
+    {
+      "name": "AdaBoostRegressor",
+      "kind": 9,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_trees_adaboost.py",
+      "doc": "An AdaBoost regressor (AdaBoost.R2).",
+      "signature": ["estimator", "*", "n_estimators", "learning_rate", "loss", "random_state", "numeric_mode", "device"],
+      "added_at_import": ["device"],
+      "words": 6,
+      "params": [
+        {
+          "name": "estimator",
+          "type": "estimator",
+          "default": null,
+          "default_estimator": {"name": "DecisionTreeRegressor", "params": {"max_depth": 3}},
+          "kind_texts": [
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            ""
+          ],
+          "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+          "stage": "fit",
+          "value": "estimator|None",
+          "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (bindings/member_ensemble_boundary_door.mojo:2681)",
+          "doc": "The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
+        },
+        {"name": "n_estimators", "type": "ignored", "default": 50, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier."},
+        {"name": "learning_rate", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Shrinks each member's weight; must be > 0."},
+        {"name": "loss", "type": "ignored", "default": "linear", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Loss used to update the row weights after each round: 'linear', 'square' or 'exponential'."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "ValueError: numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator. None uses the process default."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "note": "the weighted median, float32 (core/ensemble_member.mojo `_outputs_ada`: the door's dtype)"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "_BoostRegressorScore.score (bindings/mojolearn/_trees_common.py:130)"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
+        {"name": "estimator_weights_", "block": "FAMILY+12", "shape": "[k]", "dtype": "F64", "note": "META_BLOCK_ADA_WEIGHTS (lane p3-e1b SHARED NEED 3)", "doc": "Weight of each member."},
+        {"name": "estimator_errors_", "block": "FAMILY+13", "shape": "[k]", "dtype": "F64", "note": "META_BLOCK_ADA_ERRORS (lane p3-e1b SHARED NEED 3)", "doc": "Weighted average loss of each member."},
+        {"name": "estimators_", "c_pending": "AttributeError: mojolearn core C API: estimators_ is not served yet (the kept rounds are nested states the meta-estimator owns, META_BLOCK_NESTED; handing each out as an estimator handle of its own needs the ESTIMATOR result form of a list attribute: lane W2)", "shape": "[k]", "dtype": "I64", "doc": "The fitted members."},
+        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (the round count and the boosting loop's milliseconds: xtrees/trees_ada_fit_run.mojo `ada_fit_run` measures them, AdaFitResult.loop, and core/ensemble_member.mojo `_fit_ada` does not keep them in the state)", "shape": "[k]", "dtype": "F64", "doc": "The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took."}
+      ]
+    }
+  ]
+}
