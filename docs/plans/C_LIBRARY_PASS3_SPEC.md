@@ -1042,7 +1042,7 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 | ensemble.SCORE_FUNCTION_SOLAR_L2 | CONST | 344 | | | |
 | ensemble.SCORE_FUNCTION_COSINE | CONST | 345 | | | |
 
-**HDBX** (3, FN; hdbscan.py): served in C as HDBSCAN member queries (section 2, M3)
+**HDBX** (3, FN; hdbscan.py): served in C as HDBSCAN member queries (section 2, M-HDB)
 
 | public name | line |
 |---|---|
@@ -1373,7 +1373,7 @@ MeanShift, AffinityPropagation, BayesianGaussianMixture), M-MIX (GaussianMixture
 |---|---|---|
 | scikit-learn's meaning | the meta-estimator holds estimator OBJECTS and clones them at fit; every language adapter already holds each estimator as a handle | the adapter must serialize each object into a tree |
 | prefit models (CalibratedClassifierCV's base fitted beforehand, the conformal estimators' `prefit=True` (_conformal_estimators.py:112), TreeExplainer / KernelExplainer of a FITTED model) | a fitted handle carries its fitted state | a tree cannot carry fitted state |
-| validation | the handle was made by `mojolearn_estimator_new_named`: its construct-stage checks already ran, and its finals are kept (the named record) | every nested value is re-read and re-checked, recursively |
+| validation | the handle was made by `mojolearn_estimator_new_named`: its construct-stage checks already ran, and its given (key, value) pairs are kept (the named record, capi/capi_named.mojo:46 `capi_named_put`; the schema record core/member_schema_state.mojo:111) | every nested value is re-read and re-checked, recursively |
 | nested META (a Stacking inside a search, RFE over a search: the Python work-list, :431-453) | a META handle is one more handle: no recursion in the ABI | a recursive encoding in flat C arrays (parent indices) |
 | the ABI | one value kind, one int64 vector argument | a recursive value grammar in every adapter |
 | `estimator__C` in a search grid, set_params | the core clones the record with overrides | the same, in the tree |
@@ -1418,14 +1418,15 @@ checks each candidate through the nested schema (the search's construct-stage re
 call). `param_distributions` values that are scipy.stats distributions have no C form: whether Mojolearn accepts them
 today was not established by reading (Q6).
 
-The schema grammar addition (READER and GEN, the C45-C50 of section 7 R1 / R2):
+The schema grammar addition (READER and GEN, C46-C51 of section 7 R1 / R2, one number per row below in order;
+SCHEMA_READER_SPEC.md defines C1-C44 and C45 is `available_when` of 2.2: audit, this line said C45-C50):
 
 | key | value | meaning |
 |---|---|---|
 | `"type": "estimator"` | with `roles` (list of role words), `needs` (capability names: predict_proba, decision_function, sample_weight, ...), `default_estimator` ({"name", "params"} used for None), `fitted` ("clone" default / "prefit") and `prefit_when` (a cond) | an ESTIMATOR value; refusals by role / need in the Python class's words |
 | `"type": "estimator_list"` | `named` (bool), `allow` (["drop", "passthrough"]), `roles`, `needs` | an ESTIMATOR_LIST value |
 | `"type": "param_grid"` | `distributions` (bool) | filled by `mojolearn_estimator_grid`; given in new_named it is refused with the text "pass param_grid through mojolearn_estimator_grid" |
-| `"type": "scorer"` | `multi` (bool) | TEXT (a name of get_scorer_names), a NUMBERS-free list of names (multi-metric) or a DICT of name -> name; a callable is refused (the core makes no call into a language: AGENTS.md:214-216) |
+| `"type": "scorer"` | `multi` (bool) | TEXT (a name of get_scorer_names), a NUMBERS-free list of names (multi-metric), a DICT of name -> name, or ESTIMATOR (a `make_scorer` specification handle: metric name, response_method, greater_is_better, keywords; audit: make_scorer takes only Mojolearn's metrics, model_selection.py:1247-1248); a callable is refused (the core makes no call into a language: AGENTS.md:214-216) |
 | `"type": "cv"` | | INT, NONE, ESTIMATOR (a splitter handle: the 15 splitter classes become schema estimators of a new SPLIT family with the method `split`), or explicit folds through `mojolearn_estimator_folds(state, k, train, n_train, test, n_test)` |
 | `"type": "program"` | | a captured ops program (section 5.3): TEXT path or a PROGRAM handle |
 
@@ -1487,22 +1488,23 @@ parallel_gaussian_process (2), parallel_graph (2), parallel_preprocessing (2), p
 
 ---------------------------------------------------------------------------------------------------------------------
 
-## 4. FUNCTIONS (456)
+## 4. FUNCTIONS (459)
 
 ### 4.1 The count
 
-By module: section 1.7 (metrics 69 is the largest; 456 in all). By the state of their core entry (table 1.5):
+By module: section 1.7 (metrics 69 is the largest; 459 in all; audit: + importers.onnx.read (E,
+autograd/import_reader_dispatch.mojo:58) and models.tokenizer.pattern_name / pretokenize (R, tokenizer/ bodies)). By the state of their core entry (table 1.5):
 - an entry exists on both columns (E): metrics 68 (all but log_loss), astro 28, signal 26, medimg 21, mcrisk 20,
   fft 18, neuralops 16, scorecard 10, pde 7, image 7, resample 5, pharmacometrics 5 (read_nmtran not), pharmadev 4,
   portfolio 4, optimize 3, hdbscan 3, ann 3, host 3, graph 12 (the per-name coverage of `xn_native_v1` was not
   established), linalg kernel functions 26 of 33 (qr, eigh, svdvals, svd, profile, require_identical, linalg.numeric_mode
   are sequenced or answered by the door), the neural training primitives and functions 21 (training/host/
-  native_primitive_dispatch.mojo:74 and the sequence ops), lm_corpus 3, models 3;
+  native_primitive_dispatch.mojo:74 and the sequence ops), importers.onnx.read 1, lm_corpus 3, models 3;
 - a device entry and a host word RUN (Ed): survival 8, conformal 10, causal 9 (host R), bayes 4, chem 6, geostat 2;
 - RUN only, the door sequences it (R): log_loss, pharmacometrics.read_nmtran, stats 8, prep functions 8,
   decomposition functions 7, linalg decompositions 7, manifold 2, model_selection 12, tsa 2, multi-GPU 42, runtime 10
-  (process state; digest has a core body), ensemble.catboost_auto_learning_rate.
-Sum: 316 (E) + 39 (Ed) + 101 (R) = 456.
+  (process state; digest has a core body), ensemble.catboost_auto_learning_rate, models.tokenizer 2.
+Sum: 317 (E) + 39 (Ed) + 103 (R) = 459.
 The function families of capi-family-brief-v2.md:205-220 (their "380" was the 0.9.1 snapshot's 382 functions less
 two) are this set.
 
@@ -1561,7 +1563,7 @@ The estimator grammar (SCHEMA_READER_SPEC.md section 0) at the function level, w
 
 | level | key | value |
 |---|---|---|
-| file | `module`, `functions` | the public module (`metrics`, `astro`, `` for top level) |
+| file | `module`, `functions` | the public module (`metrics`, `astro`, `` for top level). Audit: the file is named by its GROUP, not its module (core/schema/functions/<group>.json): several files may carry one `module` (the top level's 89 functions are split over F2a, F2b, F3b, F6a, F9, E2, NN2's files, so no two lanes write one file); GEN merges by `module` and refuses a public path given twice |
 | function | `name`, `python` (the public path), `doc`, `signature` (the Python signature text), `devices`, `modes` | as the estimator level |
 | function | `entry` | {"table": the entry's ABI name (e.g. `mojolearn.metrics.regression.v1`), "operation": the code, "host": "<file>.mojo <function>", "device": "<file>.mojo <function>", "layout": "descriptor" or "words"} |
 | function | `arrays` | list of {"name", "role" (x, y_true, y_pred, labels, weights, data, ...), "dtypes" (["F32", "F64", "I32", "I64", "labels"]), "shape" ("[n]", "[n,d]", "[n] or [n,k]"), "optional", "cast" (the core's cast target)} |
@@ -1578,7 +1580,7 @@ refuses a pack index outside them.
 
 | entry form today | example | the function call routes to it by |
 |---|---|---|
-| a family descriptor entry, operation codes, fixed address / int / float counts | core/metrics_reg_entry.mojo:90 (18 codes :87), metrics_cls / cluster / curve / rank entries, the cluster table metrics/host/cluster_entry_host.mojo:189 | `entry.operation` and the pack indices; the C library compiles the host entry (CPU column) or the device entry (GPU column) in, as core/member_route_resolve.mojo does for members, in a new core/function_route.mojo |
+| a family descriptor entry, operation codes, fixed address / int / float counts | core/metrics_reg_entry.mojo:90 (18 codes :87), metrics_cls / cluster / curve / rank entries, the cluster table metrics/host/cluster_entry_host.mojo:189 | `entry.operation` and the pack indices; the C library compiles the host entry (CPU column) or the device entry (GPU column) in, as core/member_route_resolve.mojo does for members, in a new core/function_route.mojo (F0 writes it; each F lane writes its rows in a new core/function_rows_<lane>.mojo and W1 adds their dispatch lines, as for members) |
 | a family descriptor entry over a WORDS request (operation 0 = RUN, a: the words' address, p: their count) | astro/host/native.mojo:28, medimg, optimize, portfolio, mixedmodels, image, pde, signal, fft, neuralops, statespace, randstreams, mcrisk, pharmadev, pkpd, pmx; device-only ones: survival, survx, causal, conformal, bayes, seqmc, geostat, chem | `layout: "words"`: the schema packs the family's request words (its words.mojo / request.mojo layout); for the Ed families a host typed entry over the existing `run_host(address, count)` is written first (one small file each) |
 | a RUN the door sequences (R) | x_prep/stats_tests_run.mojo, core/linalg_decomp_run.mojo, core/linalg_ops_kit_run.mojo, core/msel_split_run.mojo, spectral/diffmap_words.mojo, core/mcls_classify_run.mojo (log_loss) | a new typed entry per family in the convention of docs/plans/PYTHON_OUT_OF_CORE.md:34-106, holding the sequence the door holds today (the door keeps its own until the Python pass) |
 | a RUN module still under bindings/ | bindings/msel_cv_run.mojo, bindings/prep_markers_run.mojo | moved to core first (no file outside bindings/ may import bindings/: commit 9bcc888f24's fifth rule of tools/python_free_dirs.sh) |
@@ -1653,7 +1655,7 @@ the schedulers when given as `lr_schedule`) become schema estimators with no fit
 `mojolearn_estimator_new_named` and passed as ESTIMATOR values: one mechanism, no second value grammar. Kernel algebra
 (scikit-learn's `k1 + k2`, `k1 * k2`): whether Mojolearn's kernels support it was not established by reading (Q7).
 
-### 5.2 The neural and language-model surface (NN 81 + LM 29): a design lane first
+### 5.2 The neural and language-model surface (NN 82 + LM 38): a design lane first
 
 Each of these already has Python-free entries (table 1.5 NN, LM), but the objects are not estimator-shaped:
 layers compose into models, optimizers and schedulers hold state that a trainer advances, sessions decode token by
@@ -1666,7 +1668,10 @@ programs, and optimizers / schedulers as SPEC values of a TRAINER member; and (b
 fused blocks stay ops of that runtime (AGENTS.md:314-318). Sizes: NN0 design M; then NN1 program surface L, NN2
 layers / Sequential / optimizers / schedulers L, NN3 blocks and decode sessions (Mamba, Transformer) L, LM1 tokenizer
 and corpus M, LM2 byte LM trainers and inference M, LM3 Hugging Face models (CausalLM, checkpoints, safetensors, plans,
-catalog, generation) L. ParallelCausalLM and ParallelByteLanguageModelTrainer go with the multi-GPU pass.
+catalog, generation) L. ParallelByteLanguageModelTrainer goes with the multi-GPU pass (P1c, with the cross-vendor
+Worker that drives it); ParallelCausalLM with LM3 (audit: this line gave it to the multi-GPU pass, whose scope did
+not list it, and its count sat in LM: no lane owned it). NN0 also names the files NN1-NN3 and LM1-LM3 own, one owner
+per file in wave 2, and the family numbers it needs after 61 (7.0).
 
 ### 5.3 User-supplied callables
 
@@ -1677,8 +1682,16 @@ optimize_usermodel_door.mojo). That form is already language-neutral: a C caller
 path as TEXT, or a PROGRAM handle once 5.2 (a) exists) as a `"type": "program"` value. A C function pointer plus
 context is NOT proposed: the core makes no call into a foreign language (AGENTS.md:214-216), a host callback cannot run
 inside a device kernel (AGENTS.md:203-210), and a callback would not give the same bits in every language. Other
-callables the Python surface meets are refused or ignored there today: make_scorer (AO), MiniBatchSparsePCA's
-`callback` accepted and never called (afam1-e2-RESULT.md F3: to be refused in words). Q2 asks Andrew to confirm.
+callables the Python surface meets are refused or ignored there today: MiniBatchSparsePCA's `callback` accepted and
+never called (afam1-e2-RESULT.md F3: to be refused in words). Audit (rg of every parameter documented as a callable
+or function over bindings/mojolearn, and of the doors that read them): NO public operation calls a live Python
+callable. The rest are refused before use: cross_vendor.Coordinator `on_step` and Worker `on_commit`
+(bindings/cross_vendor_native_door.mojo:360-361, :537), a callable `init` / `metric` / `kernel` / `fun` / dict
+default factory (cluster.py:129, neighbors.py:1319, _gp_impl.py:595, _decomp_owner.py:468, _training_impl.py:1165,
+...), or accepted by IDENTITY as one of Mojolearn's own functions and so named in C: SelectKBest `score_func`
+(core/schema/select.json:64-69, an enum of six names), `make_scorer(score_func)` (model_selection.py:1247-1248: a
+scorer value, 3.3), `resample.bootstrap` `statistic` and `monte_carlo_integrate` `integrand` (names or codes:
+resample.py:158-171, :311). Q2 asks Andrew to confirm.
 
 ### 5.4 Multi-GPU and mixed-vendor (PAR 53)
 
@@ -1694,7 +1707,7 @@ Size L.
 
 ### 5.5 What stays out of C
 
-The 10 AO names (each row of 1.6 says why), the 53 modules, and the 43 constants as symbols: a constant is data in the
+The 9 AO names (each row of 1.6 says why), the 53 modules, and the 49 constants as symbols: a constant is data in the
 manifest (capi/mojolearn_api.json "constants": name, module, value) that each adapter's generator turns into its
 language's constant; `__version__` becomes `mojolearn_core_version(buf, cap, *length)` (W1).
 
@@ -1704,7 +1717,7 @@ language's constant; `__version__` becomes `mojolearn_core_version(buf, cap, *le
 
 | fact | file:line |
 |---|---|
-| Python: 45 `save` methods in 34 product modules, 54 `load` (rg `def save\(` / `def load\(` over bindings/mojolearn less tests/ and the three _verify_* tooling files) | e.g. cluster.py:424 / :452, linear_model.py:359 / :380, preprocessing.py:282 / :302 |
+| Python: 45 `save` methods in 34 product modules, 48 `load` in 38 (rg `def save\(` / `def load\(` over bindings/mojolearn less tests/ and the _verify_* tooling files; audit: this row said 54 `load`) | e.g. cluster.py:424 / :452, linear_model.py:359 / :380, preprocessing.py:282 / :302 |
 | the format: a ZIP of .npy members per format tag ("mojolearn-kmeans-1", ...), each format a schema of member names, dtypes and word orders | core/native_archive_zip.mojo, core/native_archive_npy.mojo, core/native_archive_writer.mojo:1-25 |
 | the core READS and WRITES them Python-free: the reader checks a file against its format and hands out typed blocks; the writer builds the members from typed values; the adapter opens the file, unpacks the fitted Python attributes, and builds the estimator from the reader's plan | core/native_archive_reader.mojo:1-25, core/native_archive_writer.mojo:1-25; bindings/host_archive_native_door.mojo |
 | 33 format tags are in the core's reader and writer; 7 more appear only in bindings/mojolearn: mojolearn-cagra-2, -ivf-pq-1, -ivf-rabitq-1, -ivf-sq-1 (the ANN indices), -randomforest-1-parallel-groves-1, -extratrees-1-parallel-groves-1, -iforest-1 (the core has -iforest-2) | rg of the format strings in core/*.mojo and bindings/mojolearn/*.py, compared |
