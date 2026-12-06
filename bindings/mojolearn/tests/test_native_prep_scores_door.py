@@ -14,7 +14,7 @@ _SRC = pathlib.Path(__file__).resolve().parents[1] / "_prep_encode.py"
 _TREE = ast.Module(body=[node for name in ("_prep_common.py", "_prep_maxabs.py", "_prep_robust.py",
                                            "_prep_stateless.py", "_prep_classify.py", "_prep_encode.py")
                          for node in ast.parse((_SRC.parent / name).read_text()).body], type_ignores=[])
-_ORACLE_NAMES = ("_x2d", "encode_labels", "_Prog", "_cls", "_cs", "_mode", "_blocked", "_idn_fam",
+_ORACLE_NAMES = ("_x2d", "encode_labels", "_Prog", "_cls", "_cs", "_mode", "_idn_fam",
                  "_IDN_SELECT_BLOCKED", "_XB", "_NONE", "as_f32_c")
 
 
@@ -83,7 +83,7 @@ def _scores_classif(X, y, kind):
     if kind == "chi2":
         _cs(pr, mode, xo, n, d, st, var=False)
         pr.stage("chi2", d, sums, K, d, cnt, n, sc, pv)
-    elif _blocked() and _idn_fam(mode) & _IDN_SELECT_BLOCKED:
+    elif _idn_fam(mode) & _IDN_SELECT_BLOCKED:
         # x_prep/select_blocked.mojo: the within-class squares by row blocks, then the score
         nb = (n + _XB - 1) // _XB
         ps = pr.work(nb * d)
@@ -107,7 +107,7 @@ def _pearson(X, y, center, force_finite):
     xo, yo = pr.put(arr), pr.put(yv)
     sc, pv, co = pr.alloc(d), pr.alloc(d), pr.alloc(d)
     mode = _mode()
-    if _blocked() and _idn_fam(mode) & _IDN_SELECT_BLOCKED:
+    if _idn_fam(mode) & _IDN_SELECT_BLOCKED:
         # x_prep/select_blocked.mojo: the sums and the centred products by row blocks
         nb = (n + _XB - 1) // _XB
         mx = my = _NONE

@@ -229,9 +229,14 @@ def test_kpca_rebound_storage_and_borrowed_fit_source_remain_live(monkeypatch):
     model.eigenvectors_ = vectors
     model.eigenvalues_ = values
     np.testing.assert_array_equal(np.asarray(model.transform(query)), before)
+    # Accepted behaviour (TESTS_TO_UPDATE part b, "every converted estimator"):
+    # the assigned arrays were imported ONCE by the query above and the fields
+    # re-pointed to views of the native state; later in-place writes to the
+    # caller's originals are not seen (the former door re-read them per call).
+    assert model.eigenvectors_ is not vectors
+    np.testing.assert_array_equal(np.asarray(model.eigenvectors_), vectors)
     vectors *= 2
-    # Metamorphic public-storage seam: mutation must reach the next query.
-    np.testing.assert_allclose(np.asarray(model.transform(query)), before * 2, rtol=2e-5, atol=2e-5)
+    np.testing.assert_array_equal(np.asarray(model.transform(query)), before)
 
 
 def test_kpca_kernel_table_admits_keys_before_hash_collision_comparison(monkeypatch):

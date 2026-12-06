@@ -284,14 +284,21 @@ def test_fixed_h_transform_preserves_fitted_public_state():
     np.testing.assert_array_equal(np.asarray(model.components_), before[2])
 
 
-def test_inverse_observes_rebound_writable_components_in_place():
+def test_inverse_imports_rebound_components_once():
+    # Accepted behaviour (TESTS_TO_UPDATE part b, "every converted estimator"):
+    # an assigned fitted array is imported ONCE at the next call and the field
+    # is re-pointed to a view of the native state; later in-place writes to
+    # the caller's original are not seen (the former door re-read it per call).
     model = _model().fit(_data())
     components = np.asarray(model.components_).copy()
     model.components_ = components
     source = np.ones((2, 2), dtype=np.float32)
-    model.inverse_transform(source)
+    expected = source @ components
+    np.testing.assert_allclose(np.asarray(model.inverse_transform(source)), expected, rtol=2e-4, atol=2e-4)
+    assert model.components_ is not components
+    np.testing.assert_array_equal(np.asarray(model.components_), components)
     components[0, 0] += np.float32(0.5)
-    np.testing.assert_allclose(np.asarray(model.inverse_transform(source)), source @ components, rtol=2e-4, atol=2e-4)
+    np.testing.assert_allclose(np.asarray(model.inverse_transform(source)), expected, rtol=2e-4, atol=2e-4)
 
 
 @pytest.mark.parametrize("field", ["solver", "init"])

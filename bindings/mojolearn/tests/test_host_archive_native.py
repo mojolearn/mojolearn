@@ -284,7 +284,10 @@ def test_host_load_refuses_custom_finalizer_before_instantiation(tmp_path):
 
 # KernelDensity left this list: dfba3d8b00 removed its Python `__del__` (its
 # typed resident owner's native destructor releases the fit).
-@pytest.mark.parametrize("name", ["Embedding", "IVFIndex", "NearestNeighbors"])
+# IVFIndex left this list too: its loaded host model holds its native
+# resident index in a member owner freed with the model (no Python or native
+# `__del__`; w6-audit-IVF, TESTS_TO_UPDATE a1 rows 2-3), checked below.
+@pytest.mark.parametrize("name", ["Embedding", "NearestNeighbors"])
 def test_loaded_host_model_finalizes_without_python(tmp_path, name):
     cls = getattr(host, "Host" + name)
     obj = audit_native_call(cls.load, _archive(tmp_path, name)).assert_native()
@@ -292,25 +295,14 @@ def test_loaded_host_model_finalizes_without_python(tmp_path, name):
     assert cls.__del__ is not getattr(host, name).__del__
 
 
-def test_ivf_host_finalizer_releases_the_native_resident_index(tmp_path):
-    model = host.HostIVFIndex.load(_archive(tmp_path, "IVFIndex"))
-    state = vars(model)
-    native = host._backend.load_host_module("_mojolearn_ivf_search_host")
-    arrays = [state[key] for key in ("centers_", "center_norms_", "list_offsets_", "list_indices_", "list_data_")]
-    token = native.ivf_flat_index_prepare([a._addr for a in arrays],
-        [state["n_rows_"], state["n_features_in_"], state["n_lists_"], state["metric_code_"], 0])
-
-    class PoisonedCachedModule:
-        def ivf_flat_index_release(self, token):
-            raise AssertionError("cached Python release callback was invoked")
-
-    state["_resident"] = ((), token, PoisonedCachedModule())
-    audit_native_call(type(model).__del__, model).assert_native()
-    assert state["_resident"] is None
-    with pytest.raises(Exception, match="released resident") as released:
-        native.ivf_flat_index_release(token)
-    # The resident-index C ABI reports stale handles as a base Exception.
-    assert type(released.value) is Exception
+def test_loaded_host_ivf_has_no_finalizer(tmp_path):
+    # The host-token finalizer and its hand-written `(key, token, module)`
+    # `_resident` tuple were removed (w6-audit-IVF): a loaded HostIVFIndex
+    # loads natively and carries no `__del__` of its own or inherited.
+    obj = audit_native_call(host.HostIVFIndex.load, _archive(tmp_path, "IVFIndex")).assert_native()
+    assert isinstance(obj, host.HostIVFIndex)
+    assert not hasattr(host.HostIVFIndex, "__del__")
+    assert not hasattr(host.IVFIndex, "__del__")
 
 
 @pytest.mark.parametrize("labels", [np.asarray([2, 7], dtype="<i8"),

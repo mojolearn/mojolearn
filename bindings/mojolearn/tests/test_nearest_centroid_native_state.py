@@ -68,11 +68,15 @@ def test_centroid_query_outputs_detach_from_inputs_and_temporary_prior_state():
     np.testing.assert_array_equal(np.asarray(output), expected)
 
 
-def test_centroid_variance_refusal_retains_prior_publication_stage():
+def test_centroid_variance_refusal_publishes_nothing():
+    # A refused fit publishes no part of the new fit (accepted behaviour
+    # change, TESTS_TO_UPDATE part b: the member fits whole or not at all;
+    # the former door had already written class_prior_ when the variance
+    # check refused).
     model = NearestCentroid(priors=[2.0, 1.0])
     with pytest.raises(ValueError, match="All features have zero variance"):
         model.fit(np.ones((4, 2), dtype="f4"), [0, 0, 1, 1])
-    np.testing.assert_array_equal(np.asarray(model.class_prior_), [2.0 / 3.0, 1.0 / 3.0])
+    assert not hasattr(model, "class_prior_")
     assert not hasattr(model, "centroids_")
 
 

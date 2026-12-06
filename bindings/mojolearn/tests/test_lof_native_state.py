@@ -74,10 +74,16 @@ def test_lof_decision_rereads_native_scalar_offset(offset):
     np.testing.assert_array_equal(actual, expected)
 
 
-def test_lof_negative_rebound_neighbor_count_keeps_array_shape_refusal():
+def test_lof_negative_rebound_neighbor_count_is_refused():
+    # A rebound n_neighbors_ re-enters the LocalOutlierFactor member, whose
+    # admission refuses it with core's n_neighbors refusal
+    # (neighbors/neighbors_local_run.mojo local_check_n_neighbors, the wave 4i
+    # LOF member). The former path failed later, on NumPy's "negative
+    # dimensions are not allowed"; scikit-learn refuses the same count by its
+    # meaning too (kneighbors: "Expected n_neighbors > 0"), as a ValueError.
     model = _model()
     model.n_neighbors_ = -1
-    with pytest.raises(ValueError, match="negative dimensions are not allowed"):
+    with pytest.raises(ValueError, match="n_neighbors must be >= 1"):
         model.score_samples(_query())
 
 

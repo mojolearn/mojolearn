@@ -380,9 +380,17 @@ _PLS_CALL, _PLS_CONTEXT = _connect_decomp_kit("pls_native_call", pls_regression_
 # import-time connection tables `connect_bindings` wrote into the shared context; the kit context is its own
 # `_state_context()`, so they are named here, the same dict objects (lane verify-fix, 2026-12-04: every PLS score
 # refused with "ValueError: 'family_binding_connections'" since untangle-bridges-2; lane x-decomp-pls).
+# A 2-D target's R^2 (or any non-default option) runs the x_metrics program, which reads the metrics tables
+# (`family_metrics_prog_context`, `family_metrics_undefined`) from this context too: `_metrics_common` writes them
+# into the shared context at its import (the estimator hub imports it for every estimator anyway, so this adds no
+# module load), and they are named here with the connection tables (lane TFIX2-NEIGH, 2026-12-05: every 2-D PLS
+# score refused with "ValueError: 'family_metrics_prog_context'" since untangle-bridges-2, 1dd0222eee, moved the
+# score off the metrics owner's own context).
+from . import _metrics_common  # noqa: E402,F401 - its import writes the metrics tables into the shared context
 _PLS_SHARED = _native_family_bridge.shared_context()
 for _pls_key in ("family_binding_connections", "family_binding_offerings", "family_binding_readers",  # glue: import
-                 "family_binding_connections_cpu", "family_mode_set_type", "family_mode_set_fields"):
+                 "family_binding_connections_cpu", "family_mode_set_type", "family_mode_set_fields",
+                 "family_metrics_prog_context", "family_metrics_undefined"):
     if _pls_key in _PLS_SHARED:
         _PLS_CONTEXT[_pls_key] = _PLS_SHARED[_pls_key]
 del _PLS_SHARED, _pls_key

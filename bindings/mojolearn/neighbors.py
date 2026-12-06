@@ -1659,6 +1659,12 @@ _native_archive_bridge.lifetime(NearestNeighbors, "knn_index_release", "_residen
 # so a k-NN lane no longer loads the metrics family.
 _native_family_bridge.connect_bindings("_mojolearn", "_mojolearn_x_neighbors", "_mojolearn_score")
 
+# The query context below is a copy of the shared context taken now; the radius regressor's `score` runs a 2-D
+# target's R^2 (or any non-default option) on the x_metrics program, which reads the metrics tables
+# (`family_metrics_prog_context`, `family_metrics_undefined`) from that copy. `_metrics_common` writes them at its
+# import, which the estimator hub runs only after this module, so it is imported first (no extra module load: the
+# hub imports it for every estimator; lane TFIX2-NEIGH, the sibling of PLS score's missing tables).
+from . import _metrics_common  # noqa: E402,F401 - its import writes the metrics tables into the shared context
 from ._native_neighbor_queries import connect as _connect_queries
 _NATIVE_QUERY, _QUERY_CONTEXT = _connect_queries(
     {NearestNeighbors: "knn", KNeighborsClassifier: "knn", KNeighborsRegressor: "knn", RadiusNeighbors: "radius",

@@ -56,7 +56,7 @@ from bindings.prep_encode_words_unpack import enc_caps, _seed64, _truth
 from bindings.prep_encode_cats_unpack import (
     _category_record, _check_width, encode_record_owner, encode_record_kept, encode_record_hold,
 )
-from bindings.prep_encode_cats_pack import encode_state_of, encode_categories_record, prep_block_export, _f32_array
+from bindings.prep_encode_cats_pack import encode_categories_of, encode_categories_record, prep_block_export, _f32_array
 from core.prep_encode_target_run import TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN
 from bindings.prep_target_unpack import TargetInfo, TargetY, TARGET_Y_READY, target_y_admit, target_y_finish
 from bindings.member_held_field_unpack import held_field_address
@@ -206,7 +206,7 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var kmax = Int(sw[1])
     var T = Int(sw[2])
     var cmax = Int(sw[3])
-    var cats = encode_state_of(plan, call, d, kmax)
+    var cats = encode_categories_of(plan, call, d, kmax)  # block 3 is `_enc` here, not the NaN slots
     var enc = _block(plan, state, PREP_BLOCK_EXTRA)
     var meta = _block(plan, state, PREP_BLOCK_ANCHOR)
     if member_held_type_ready():

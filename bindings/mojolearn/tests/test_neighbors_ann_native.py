@@ -25,6 +25,9 @@ def _built(make):
         pytest.skip(f"compiled binding unavailable: {error}")
 
 
+_HELD = ("held member owner",)
+
+
 def _state(est):
     """The instance dict with arrays as (dtype, shape, bytes) and the
     resident handle reduced to its key's shape (ids and addresses differ
@@ -32,15 +35,36 @@ def _state(est):
     out = {}
     for name, value in vars(est).items():
         if name == "_resident":
-            key = value[0]
-            arrays = key[0]
-            out[name] = (len(key), tuple(a if a == ("device",) else (len(a), tuple(a[2])) for a in arrays), key[1:-1])
+            # The held device index. A (key, handle, binding) tuple is reduced
+            # to its key's shape. IVFIndex's native fit keeps one
+            # _MemberHeldOwner in the estimator's record instead (w6-audit-IVF;
+            # TESTS_TO_UPDATE a1 row 4), whose key words are not Python-visible:
+            # it reduces to _HELD, and `_former_state` reduces the former
+            # tuple the same way. The key's inputs (n_rows_, n_features_in_,
+            # n_lists_, metric_code_ and the index arrays) are compared as
+            # their own fields.
+            if isinstance(value, tuple):
+                key = value[0]
+                arrays = key[0]
+                out[name] = (len(key), tuple(a if a == ("device",) else (len(a), tuple(a[2])) for a in arrays),
+                             key[1:-1])
+            else:
+                out[name] = _HELD if value is not None else None
         elif hasattr(value, "__array__") or isinstance(value, np.ndarray):
             a = np.asarray(value)
             out[name] = (type(value).__name__, a.dtype.str, a.shape, a.tobytes())
         else:
             out[name] = value
     return out
+
+
+def _former_state(former, native):
+    """`_state(former)`, its held tuple reduced to _HELD where the native fit
+    holds a member owner (the one representation that differs by design)."""
+    want = _state(former)
+    if _state(native).get("_resident") == _HELD and want.get("_resident") is not None:
+        want["_resident"] = _HELD
+    return want
 
 
 _MAKERS = {
@@ -70,11 +94,17 @@ def test_fit_state_equals_former_path(which, data):
     # the frozen former helpers are the inner fit only, so the marker is
     # checked on its own and the rest of the state must be equal.
     assert vars(native).get("_mojolearn_fitted") is True
-    assert _state(native) == dict(_state(former), _mojolearn_fitted=True)
+    assert _state(native) == dict(_former_state(former, native), _mojolearn_fitted=True)
     # a refit drops the previous handle and builds the same state again
     native.fit(x)
-    assert _state(native) == dict(_state(former), _mojolearn_fitted=True)
-    # and the fitted index answers the same queries identically
+    assert _state(native) == dict(_former_state(former, native), _mojolearn_fitted=True)
+    # and the fitted index answers the same queries identically. Where the
+    # native fit holds a member owner (IVFIndex on a device), the public search
+    # refuses the former path's hand-made tuple, so the former index's answers
+    # are those of a fresh native index built from the same, bit-equal state
+    # (asserted above).
+    if _state(native).get("_resident") == _HELD:
+        former = make().fit(x)
     got, want = native.search(Q), former.search(Q)
     for g, w in zip(got, want):
         assert np.asarray(g).tobytes() == np.asarray(w).tobytes()
@@ -155,11 +185,16 @@ def test_refine_equals_former_path(metric, cands, k):
         pytest.skip(f"compiled binding unavailable: {error}")
     if c is not None and np.shape(c)[1] < k:
         # The refine kernel admits 1 <= k <= n_candidates only
-        # (bindings/_mojolearn_x_ann.mojo refine_binding); both paths refuse
-        # alike, with the same class and wording.
+        # (x_ann/ops_entry_host.mojo / ops_entry_device.mojo ann_refine_*_run);
+        # both paths refuse with the same wording. The class is the native
+        # boundary's ValueError for an unprefixed refusal
+        # (bindings/py_error_raise.mojo fallthrough) since refine calls the
+        # ANN operations table (7c3a48b88f); the former path called the
+        # image's by-name export, whose raw error surfaced as a bare Exception.
         got = _outcome(ml.refine, X, Q, c, k, None, metric)
         want = _outcome(legacy.refine, X, Q, c, k, None, metric)
-        assert got is not None and got == want
+        assert want is not None and want[0] == "Exception"
+        assert got == ("ValueError", want[1])
         return
     got = ml.refine(X, Q, c, k, metric=metric)
     want = legacy.refine(X, Q, c, k, metric=metric)
