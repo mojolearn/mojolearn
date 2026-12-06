@@ -321,11 +321,17 @@ def _is_num(v):
 
 
 def _keys(obj, allowed, where):
-    """Rule zero at one level: an object whose every key is in `allowed`."""
+    """Rule zero at one level: an object whose every key is in `allowed`. A key starting with "_" is the generator's
+    own (`_file`, `_conds`, `_request`, `_methods`, ...: written into the loaded dict by `load` / the checks, and
+    present when a dict is checked again); an AUTHORED key never starts with "_" (`parse_json` refuses one, the one
+    place a schema file is read), so this skip accepts nothing a file wrote. Lane P3-W1-AUDIT: before, each level
+    listed some internal keys and not others, and a second check of one dict refused `_conds` / `_request`."""
     if not isinstance(obj, dict):
         problem(where, "is %r, not an object" % (obj,))
         return False
     for k in obj:
+        if isinstance(k, str) and k.startswith("_"):
+            continue
         if k not in allowed:
             problem(where, "unknown key %r (rule zero; this level takes: %s)" % (k, ", ".join(sorted(allowed))))
     return True
@@ -1303,7 +1309,7 @@ def check_estimator_refs(estimators, functions=()):
 def check_estimator(e, file_doc):
     """Every rule of one estimator (aliases are resolved before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
-    if not _keys(e, ESTIMATOR_KEYS | {"_file", "_family", "_family_name", "_devices", "_modes", "_alias"}, where):
+    if not _keys(e, ESTIMATOR_KEYS, where):
         return
     for key in ESTIMATOR_REQUIRED:
         if key not in e:
@@ -1636,7 +1642,7 @@ def resolve_aliases(estimators):
             out.append(e)
             continue
         where = "%s %s" % (e["_file"], e.get("name"))
-        if not _keys(e, ALIAS_KEYS | {"_file"}, where):
+        if not _keys(e, ALIAS_KEYS, where):
             continue
         parent = by_name.get(e["alias_of"])
         fixed = e.get("fixed_params")
@@ -1674,6 +1680,9 @@ def parse_json(path):
         for key, value in pairs:
             if key in out:
                 problem(path.name, "the key %r appears twice in one object (rule zero)" % key)
+            if key.startswith("_"):
+                # keys starting with "_" are the generator's own (`_keys` skips them on every later check)
+                problem(path.name, "the key %r starts with '_', which only the generator writes (rule zero)" % key)
             out[key] = value
         return out
     try:
@@ -1687,10 +1696,18 @@ def parse_json(path):
 
 CONSTANTS_DIR = SCHEMA_DIR / "constants"
 CONSTANT_FILE_KEYS = {"source", "constants"}
-CONSTANT_KEYS = {"module", "name", "python", "doc", "value", "form", "omitted", "note"}
+CONSTANT_KEYS = {"module", "name", "python", "doc", "value", "form", "omitted", "note", "rows"}
 #: "value" (the default): the JSON value as Python has it (a tuple a list); "pairs": a dict whose keys JSON cannot
 #: hold (None), as a list of [key, value]
 CONSTANT_FORMS = ("value", "pairs")
+#: "rows" (lane P3-W1-AUDIT): a dict constant BUILT FROM a table another schema file already holds (the HF families of
+#: core/schema/imports/hf_architectures.json, which tools/ops/gen_import_formats.py also writes into
+#: bindings/mojolearn/_import_formats.py FAMILY_ROWS): {"file": <path under core/schema>, "list": <its list key>,
+#: "key": <the row field that is the dict key>, "fields": [<the row fields of each value, in order>]}. The value is
+#: {row[key]: [row[f] for f in fields]} in row order, made at load: ONE source, never a second copy in constants.json
+#: ("value" and "rows" are not both given). Python's side is read as before (`_python_value` evaluates the dict
+#: comprehension over the generated rows; an element bound to no literal, the plan callable, is "omitted").
+CONSTANT_ROWS_KEYS = {"file", "list", "key", "fields"}
 
 
 def load_constants():
@@ -1708,6 +1725,11 @@ def load_constants():
         for k, c in enumerate(doc["constants"]):
             w = "%s constant %s" % (where, c.get("name", k) if isinstance(c, dict) else k)
             if check_constant(c, w):
+                if "rows" in c:
+                    value = constant_rows_value(c["rows"], w)
+                    if value is None:
+                        continue
+                    c = dict(c, value=value)
                 out.append(dict(c, _file=path.name))
     seen = set()
     for c in out:
@@ -1736,8 +1758,14 @@ def check_constant(c, w):
         ok = False
     if not isinstance(c.get("doc"), str) or not c["doc"]:
         problem(w, "a doc line is required")
-    if "value" not in c:
+    if "value" not in c and "rows" not in c:
         problem(w, "no value")
+        ok = False
+    if "value" in c and "rows" in c:
+        problem(w, "value and rows are two sources of one value: give one")
+        ok = False
+    if "rows" in c and c.get("form", "value") != "value":
+        problem(w, "a \"rows\" constant is a dict: no form")
         ok = False
     if c.get("form", "value") not in CONSTANT_FORMS:
         problem(w, "form %r (%s)" % (c.get("form"), " | ".join(CONSTANT_FORMS)))
@@ -1750,6 +1778,40 @@ def check_constant(c, w):
         if key in c and not isinstance(c[key], str):
             problem(w, "%s is text" % key)
     return ok
+
+
+def constant_rows_value(rows, w):
+    """The value of a "rows" constant (CONSTANT_ROWS_KEYS) from the schema file it names, rule zero applied; None
+    (with a problem) when it cannot be made."""
+    if not _keys(rows, CONSTANT_ROWS_KEYS, w + " rows"):
+        return None
+    w = w + " rows"
+    fields = rows.get("fields")
+    if not all(isinstance(rows.get(k), str) and rows[k] for k in ("file", "list", "key")) \
+            or not isinstance(fields, list) or not fields or not all(isinstance(f, str) and f for f in fields):
+        problem(w, "file, list and key are text; fields a non-empty list of row field names")
+        return None
+    path = SCHEMA_DIR / rows["file"]
+    if ".." in Path(rows["file"]).parts or not rows["file"].endswith(".json") or not path.exists():
+        problem(w, "file %r is not a .json file under core/schema" % rows["file"])
+        return None
+    doc = parse_json(path)
+    if doc is None:
+        return None
+    table = doc.get(rows["list"]) if isinstance(doc, dict) else None
+    if not isinstance(table, list) or not table:
+        problem(w, "%s has no non-empty list %r" % (rows["file"], rows["list"]))
+        return None
+    value = {}
+    for i, row in enumerate(table):
+        if not isinstance(row, dict) or any(k not in row for k in [rows["key"]] + fields):
+            problem(w, "%s %s[%d] lacks %s or one of %s" % (rows["file"], rows["list"], i, rows["key"], fields))
+            return None
+        if row[rows["key"]] in value:
+            problem(w, "%s %s: the key %r is given twice" % (rows["file"], rows["list"], row[rows["key"]]))
+            return None
+        value[row[rows["key"]]] = [row[f] for f in fields]
+    return value
 
 
 #: an element of a Python constant that no JSON value can hold (a callable, a name not bound to a literal): left out
@@ -1778,6 +1840,25 @@ def _python_value(node, consts):
         return "".join(parts)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         return -_python_value(node.operand, consts)
+    if (isinstance(node, ast.DictComp) and len(node.generators) == 1 and not node.generators[0].ifs
+            and not node.generators[0].is_async and isinstance(node.generators[0].iter, ast.Name)
+            and isinstance(node.generators[0].target, ast.Tuple)
+            and all(isinstance(t, ast.Name) for t in node.generators[0].target.elts)):
+        # {k: (...) for a, b, c in ROWS} over a module-level table of literal rows (lane P3-W1-AUDIT: config.py's
+        # FAMILIES over the generated FAMILY_ROWS); a name bound to no literal (a callable) is `_UNHELD`, as above
+        source = consts.get(node.generators[0].iter.id, _UNHELD)
+        names = [t.id for t in node.generators[0].target.elts]
+        if not isinstance(source, tuple):
+            raise ValueError("a comprehension over %s, which is no literal table" % node.generators[0].iter.id)
+        out = {}
+        for row in source:
+            if not isinstance(row, tuple) or len(row) != len(names):
+                raise ValueError("a comprehension row of %s does not unpack into %s" % (
+                    node.generators[0].iter.id, ", ".join(names)))
+            scope = dict(consts)
+            scope.update(zip(names, row))
+            out[_python_value(node.key, scope)] = _python_value(node.value, scope)
+        return out
     raise ValueError("not a constant expression: %s" % ast.unparse(node))
 
 

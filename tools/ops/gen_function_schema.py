@@ -188,7 +188,7 @@ def as_estimator(f):
 def check_function(gen, f):
     """Every rule of one function; True when it may be emitted (problems are collected either way)."""
     where = "functions/%s %s" % (f.get("_file"), f.get("_path"))
-    if not gen._keys(f, FUNCTION_KEYS | {"_file", "_module", "_path", "_conds"}, where):
+    if not gen._keys(f, FUNCTION_KEYS, where):
         return False
     for key in FUNCTION_REQUIRED:
         if key not in f:
