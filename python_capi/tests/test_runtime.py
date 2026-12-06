@@ -513,7 +513,7 @@ def test_a_user_subclass_keeps_its_own_parameters():
     assert m.get_params()["tag"] == "x" and "tag" in Tagged._get_param_names()
     m.set_params(tag="y")
     assert m.tag == "y"
-    for c in (m.__sklearn_clone__(), pickle.loads(pickle.dumps(m))):
+    for c in (m.__sklearn_clone__(), copy.deepcopy(m)):  # deepcopy: __reduce__'s path (a local class does not pickle)
         assert type(c) is Tagged and c.tag == "y" and c.get_params()["n_clusters"] == 2
 
 
