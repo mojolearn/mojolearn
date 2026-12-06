@@ -27,7 +27,8 @@ THE DOOR'S ORDER (bindings/prep_classify_common_door.mojo `cls_x2d`, `encode_y`;
                     door makes them BEFORE its fit_data-stage parameter reads on a refusal (`_da_count_refusal`),
                     so the staged path makes them here, after X and y and before the FIT_XY / FIT_DATA stages
   weights (NaiveBayes fit / partial_fit) bindings/admitted_input_unpack.mojo `admit_weights`: shape, finite,
-                    sign, all-zero (core/admitted_f32_plan.mojo `admitted_weight_shape`, `admitted_weights_run`)
+                    sign, all-zero (core/admitted_f32_plan.mojo `admitted_weight_shape`; the other three in one
+                    pass, core/admitted_weights.mojo `admitted_weight_status`)
 
 Cost (AGENTS.md "Care"): each scan is one pass split over the host's cores (core/host_finite_scan.mojo,
 core/admitted_ids.mojo, core/admitted_input.mojo), once per public call, where the Python door makes the same
@@ -37,7 +38,8 @@ from core.member_abi import MemberMatrix, MEMBER_OP_FIT, MEMBER_F32, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT
 from core.host_finite_scan import host_all_finite_f32
 from core.admitted_ids import admitted_codes_in_range
-from core.admitted_f32_plan import admitted_empty_refuse, admitted_weight_shape, admitted_weights_run
+from core.admitted_f32_plan import admitted_empty_refuse, admitted_weight_shape
+from core.admitted_weights import admitted_weight_status, WEIGHTS_NONFINITE, WEIGHTS_NEGATIVE, WEIGHTS_ALL_ZERO
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _INT32_MAX = 2147483647
@@ -115,17 +117,22 @@ def discriminant_admit_counts(kind: Int, rows: Int, classes: Int) raises:
 
 def naive_bayes_admit_weights(weights: MemberMatrix, rows: Int) raises:
     """A NaiveBayes fit's sample weights as `nb_weights` -> `admit_weights` admits them: the shape (one column of
-    `rows` words), finite, then the sign and the all-zero rule (`admitted_weights_run`: one parallel pass). Not
-    given (rows 0): nothing (the unweighted fit)."""
+    `rows` words), then finite, the sign and the all-zero rule in that precedence. ONE parallel pass
+    (core/admitted_weights.mojo `admitted_weight_status`: non-finite before negative before all zero, the order of
+    the door's finite scan then `admitted_weights_run`; lane afam1-b replaced the lane's two passes, a finite scan
+    and a sign pass, by this one). Not given (rows 0): nothing (the unweighted fit)."""
     if not weights.given():
         return
     _ = admitted_weight_shape(1 if weights.cols <= 1 else 2, weights.rows, rows)
     if not weights.dense_host(MEMBER_F32):
         return  # another dtype: the member's own view refusal
-    if not host_all_finite_f32(_F32P(unsafe_from_address=weights.data), weights.rows):
+    var status = admitted_weight_status[DType.float32](_F32P(unsafe_from_address=weights.data), weights.rows, False)
+    if status == WEIGHTS_NONFINITE:
         raise Error("Input sample_weight contains NaN or infinity.")
-    # scalar False: the weights are only tested (the destination is not written)
-    admitted_weights_run(weights.data, weights.data, weights.rows, False)
+    if status == WEIGHTS_NEGATIVE:
+        raise Error("Negative values in data passed to `sample_weight`")
+    if status == WEIGHTS_ALL_ZERO:
+        raise Error("Sample weights must contain at least one non-zero number.")
 
 
 def xprep_classify_host_admit(family: Int, kind: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
