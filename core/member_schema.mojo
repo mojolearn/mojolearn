@@ -1880,6 +1880,31 @@ def schema_names_check(e: SchemaEstimator, keys: List[String], values: List[Sche
     _ = _given(e, keys, values)
 
 
+def schema_check_param(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], j: Int, c_path: Bool,
+                       at: SchemaAt) raises:
+    """Both phases of ONE parameter `j` (given or not), with every other parameter's final value as its conds read
+    them: a check a door makes ahead of its stage (SelectKBest's score_func before y is read: the parameter that
+    chooses y's form, spec C41; lane R1 READER-3, C_LIBRARY_PASS3_SPEC.md P35). The stage check of `j` later gives
+    the same verdict. Once per fit of such an estimator."""
+    if j < 0 or j >= len(e.params):
+        return
+    var given = _given(e, keys, values)
+    var finals = _finals(e, given, values)
+    var sink = _layout(e)
+    _ = _param(e, j, finals[j], finals, at, sink, True, c_path, _PHASE_ALL, given[j] >= 0)
+
+
+def schema_cond_holds(e: SchemaEstimator, which: Int, keys: List[String], values: List[SchemaValue]) raises -> Bool:
+    """Whether cond node `which` of `e` holds for the named values (given, else the defaults) before any data (a
+    method's `available_when`: LocalOutlierFactor's predict exists only with novelty=True; C_LIBRARY_PASS3_SPEC.md
+    2.2, lane R1 READER-3). -1 holds. Once per construction."""
+    if which < 0:
+        return True
+    var given = _given(e, keys, values)
+    var finals = _finals(e, given, values)
+    return _cond(e, which, finals, SchemaAt())
+
+
 def schema_method_estimator(e: SchemaEstimator, which: Int) raises -> SchemaEstimator:
     """The keyword view of method `which` of `e` (lane CORE-ADMIT; any method, spec C24): an estimator named as
     `e` whose parameters are the method's keyword parameters, whose `function` is the method's name (Python's words

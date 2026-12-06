@@ -1082,6 +1082,11 @@ struct SchemaEstimator(Movable):
     # lane AUDIT-STATE: the params (indexes of `params`) whose value given as text makes Python's digest_ hash the
     # public fitted attributes (its save schema's int() refuses a str field): the C digest is then refused
     var digest_refuse_text: List[Int]
+    # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.5): the estimator's member reads the C path's aux lending (JSON
+    # "aux_lent": true, set by the member's lane with its reading): its array parameters packed {"aux": k} are copied
+    # into the state once and lent at every fit (core/member_host_door.mojo `_aux_lend`); False: such a value is
+    # refused at construction, as before
+    var aux_lent: Bool
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -1124,3 +1129,4 @@ struct SchemaEstimator(Movable):
         self.digest_guards = List[SchemaDigestGuard]()
         self.digest_refused = String("")
         self.digest_refuse_text = List[Int]()
+        self.aux_lent = False

@@ -37,6 +37,7 @@ the state, so no call looks it up:
                      (`aux_parts`: per array its aux index, first word, rows, cols); `member_host_fit` lends them
   no_x_*             the (operation, query) of the methods that take no X (a forecaster's predict(h), sample,
                      log_marginal_likelihood: spec 2.6), so their calls skip X's cast and admission
+  result_*           the (operation, query) of the methods whose outputs are data-sized (a RESULT the core keeps)
   grid_*             param_grid / param_distributions entries given through mojolearn_estimator_grid (spec 3.3): the
                      dict index, the key and its candidate values (`grid_counts` per entry, the values end to end)
   fold_*             explicit folds given through mojolearn_estimator_folds (spec 3.3 "cv"): each fold's train and test
@@ -78,6 +79,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var aux_parts: List[Int]
     var no_x_ops: List[Int]
     var no_x_queries: List[Int]
+    var result_ops: List[Int]
+    var result_queries: List[Int]
     var grid_dicts: List[Int]
     var grid_keys: List[String]
     var grid_counts: List[Int]
@@ -113,6 +116,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.aux_parts = List[Int]()
         self.no_x_ops = List[Int]()
         self.no_x_queries = List[Int]()
+        self.result_ops = List[Int]()
+        self.result_queries = List[Int]()
         self.grid_dicts = List[Int]()
         self.grid_keys = List[String]()
         self.grid_counts = List[Int]()
@@ -148,6 +153,13 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         keywords). A state with no such method pays one length test."""
         for k in range(len(self.no_x_ops)):  # small-loop(the X-less methods of one estimator: none to three)
             if self.no_x_ops[k] == operation and self.no_x_queries[k] == query:
+                return True
+        return False
+
+    def returns_result(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` returns a RESULT (spec 2.6: data-sized outputs the core keeps)."""
+        for k in range(len(self.result_ops)):  # small-loop(the RESULT methods of one estimator: none to three)
+            if self.result_ops[k] == operation and self.result_queries[k] == query:
                 return True
         return False
 

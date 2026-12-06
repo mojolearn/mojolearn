@@ -131,6 +131,57 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32]) r
     return MemberLabels(MEMBER_F64 if code < 2 else MEMBER_I64, classes^)
 
 
+def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List[Int32]) raises -> MemberLabels:
+    """`member_labels_encode` of a semi-supervised target (LabelPropagation / LabelSpreading: docs/plans/
+    SCHEMA_READER_SPEC.md C43, C_LIBRARY_PASS3_SPEC.md 2.1; lane R1 READER-3): the label -1 marks an UNLABELED row,
+    so it is no class (scikit-learn: `classes = np.unique(y); classes = classes[classes != -1]`) and its rows keep
+    the code -1, which the member reads as unlabeled; every other label is encoded as `member_labels_encode`
+    encodes it, its code counted among the classes without -1. One pass over the codes after the encoder, once
+    per fit of such an estimator only (no other caller pays anything)."""
+    var labels = member_labels_encode(y, est, codes)
+    var k = labels.count()
+    var unlabeled = -1
+    for i in range(k):  # small-loop(the fit's classes: find -1, once per fit)
+        var is_minus_one: Bool
+        if labels.dtype == MEMBER_I64:
+            is_minus_one = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels.address())[i] == Int64(-1)
+        else:
+            is_minus_one = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.address())[i] == -1.0
+        if is_minus_one:
+            unlabeled = i
+            break
+    if unlabeled < 0:
+        return labels^
+    var kept = List[UInt64](capacity=k - 1)
+    for i in range(k):  # small-loop(the fit's classes, once per fit)
+        if i != unlabeled:
+            kept.append(labels.words[i])
+    var n = len(codes)
+    var at = Int(codes.unsafe_ptr())
+    var u = Int32(unlabeled)
+    var tasks = host_predict_task_count_work(n, n * 4)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _rows(t: Int) {imm at, imm n, imm u, imm chunk}:
+        var cs = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for r in range(lo, hi):  # native input marshaling: this task's codes
+            var c = cs[r]
+            if c == u:
+                cs[r] = Int32(-1)
+            elif c > u:
+                cs[r] = c - 1
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    _ = len(codes)  # rewritten through `at` above
+    _ = len(labels.words)
+    return MemberLabels(labels.dtype, kept^)
+
+
 def _decode[C: DType, D: DType, W: DType](codes: Int, classes: Int, count: Int, dst: Int, rows: Int, cols: Int,
                                           column_major: Bool) raises:
     """dst (dtype D, row- or column-major) <- the class (dtype C) of each code (dtype W: int32, or int64 from a member
