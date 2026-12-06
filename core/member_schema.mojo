@@ -1559,14 +1559,14 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
         return _refuse(validate, "TypeError: mojolearn core C API: pass " + p.name + " through mojolearn_estimator_grid")
     if p.reads == SCHEMA_ESTIMATOR:
         if value.kind != SCHEMA_VALUE_ESTIMATOR:
-            return _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + " takes an estimator (a "
-                + "state handle of this library) or None, got {repr}", value, e, finals, at))
+            return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
+                + " takes an estimator (a state handle of this library) or None, got {repr}"), value, e, finals, at))
         return _nested_one(e, p, value, 0, finals, at, validate, p.est_roles)
     if p.reads == SCHEMA_ESTIMATOR_LIST:
         if value.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
             var what = String("(name, estimator) pairs") if p.est_named else String("estimators")
-            return _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + " takes a list of "
-                + what + ", got {repr}", value, e, finals, at))
+            return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name
+                + " takes a list of " + what + ", got {repr}"), value, e, finals, at))
         var n = len(value.handles)
         if p.est_named and len(value.keys) != n:
             return _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + " takes a list of (name, "
@@ -1606,9 +1606,9 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                 if _nested_one(e, p, value, k, finals, at, validate, spec):
                     return True
             return False
-        return _refuse(validate, schema_format_at("ValueError: {estimator}: " + p.name + "={repr} is not a scorer "
-            + "name, a list of names, a make_scorer specification or a dict of them (a callable is not supported)",
-            value, e, finals, at))
+        return _refuse(validate, schema_format_at(_kind_words(p, "ValueError: {estimator}: " + p.name + "={repr} is "
+            + "not a scorer name, a list of names, a make_scorer specification or a dict of them (a callable is not "
+            + "supported)"), value, e, finals, at))
     if p.reads == SCHEMA_CV:
         # an int (the fold count, checked as a number), a splitter (an ESTIMATOR of role splitter), a spelling the
         # parameter lists ('prefit'); explicit folds come through mojolearn_estimator_folds (never a value)
@@ -1634,15 +1634,24 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                     if p.pack != SCHEMA_PACK_NONE:
                         _put(e, p, sink, p.codes[k], _int64_of(p.codes[k]))
                     return False
-        # scikit-learn's check_cv words (model_selection/_split.py)
-        return _refuse(validate, schema_format_at("ValueError: Expected cv as an integer, cross-validation object (from "
-            + "sklearn.model_selection) or an iterable. Got {repr}.", value, e, finals, at))
+        # the estimator's own words (its door's: bindings/member_ensemble_boundary_door.mojo `_split_cv` raises the
+        # `words` its caller gives) through `enum_text`; else scikit-learn's check_cv words (model_selection/_split.py)
+        return _refuse(validate, schema_format_at(_kind_words(p, "ValueError: Expected cv as an integer, cross-"
+            + "validation object (from sklearn.model_selection) or an iterable. Got {repr}."), value, e, finals, at))
     # SCHEMA_PROGRAM: a captured ops program, given as its saved file's path (C_LIBRARY_PASS3_SPEC.md 5.3; a PROGRAM
     # handle comes with the program surface, lane NN1)
     if value.kind == SCHEMA_VALUE_TEXT and value.text.byte_length() > 0:
         return False
-    return _refuse(validate, schema_format_at("TypeError: {estimator}: " + p.name + " takes a captured program (the path "
-        + "of its saved file), got {repr}", value, e, finals, at))
+    return _refuse(validate, schema_format_at(_kind_words(p, "TypeError: {estimator}: " + p.name + " takes a captured "
+        + "program (the path of its saved file), got {repr}"), value, e, finals, at))
+
+
+def _kind_words(p: SchemaParam, generic: String) -> String:
+    """The refusal of a value of a kind a nested reading does not take: the parameter's `enum_text` (the Python
+    class's own words, which the schema gives), else the reader's `generic` words."""
+    if p.enum_text.byte_length() > 0:
+        return p.enum_text.copy()
+    return generic.copy()
 
 
 def _max_leaves(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
