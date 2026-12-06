@@ -3,6 +3,7 @@
 
 import os
 import unittest
+import warnings
 
 import numpy as np
 
@@ -121,8 +122,10 @@ class UMAPSurfaceTests(unittest.TestCase):
         for x in (self.x.ravel(), np.empty((0, 1)), self.x[:4]):
             with self.assertRaises(ValueError):
                 self.estimator().fit(x)
-        with self.assertRaisesRegex(ValueError, "exceeds"):
-            UMAP().fit(self.x)
+        # n_neighbors above the rows is truncated with umap-learn's warning, not refused (Andrew 2026-12-06;
+        # test_n_neighbors_truncated_as_umap_learn below): the old ValueError "exceeds" is gone.
+        with self.assertWarnsRegex(UserWarning, "n_neighbors is larger than the dataset size"):
+            UMAP(numeric_mode=self.mode).fit(self.x)
         with self.assertRaises(ValueError):
             self.estimator().fit(self.x, np.zeros(7))
         model = self.estimator()
@@ -142,6 +145,32 @@ class UMAPSurfaceTests(unittest.TestCase):
         model = self.estimator().fit(self.x, np.zeros(8))
         self.assertEqual(model.embedding_.shape, (8, 2))
         self.assertTrue(np.isfinite(model.embedding_).all())
+
+    def test_n_neighbors_truncated_as_umap_learn(self):
+        # umap-learn's UMAP.fit: `X.shape[0] <= n_neighbors` warns and uses X.shape[0] - 1 (`_n_neighbors`).
+        # The truncated fit is the fit with n_neighbors = n - 1 (same words to the kernels), and its transform
+        # uses the same value.
+        def fitted(k):
+            return UMAP(n_neighbors=k, n_epochs=4, random_state=19, numeric_mode=self.mode)
+
+        reference = fitted(7).fit(self.x)
+        self.assertEqual(reference._n_neighbors, 7)
+        for k in (8, 20):
+            with self.subTest(n_neighbors=k):
+                model = fitted(k)
+                with self.assertWarnsRegex(UserWarning, r"n_neighbors is larger than the dataset size; "
+                                           r"truncating to 7 \(n_neighbors=%d, 8 samples\)" % k):
+                    model.fit(self.x)
+                self.assertEqual(model.n_neighbors, k)
+                self.assertEqual(model._n_neighbors, 7)
+                np.testing.assert_array_equal(np.asarray(model.embedding_).view(np.uint32),
+                                              np.asarray(reference.embedding_).view(np.uint32))
+                query = self.x[:3] + np.float32(0.25)
+                np.testing.assert_array_equal(np.asarray(model.transform(query)).view(np.uint32),
+                                              np.asarray(reference.transform(query)).view(np.uint32))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            self.assertEqual(fitted(3).fit(self.x)._n_neighbors, 3)
 
 
 if __name__ == "__main__":

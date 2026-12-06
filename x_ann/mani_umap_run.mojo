@@ -37,8 +37,12 @@ def umap_check_input(address: Int, count: Int) raises:
 
 
 def umap_check_neighbors(n_neighbors: Int, n: Int) raises:
-    if n_neighbors > n:
-        raise Error("UMAP n_neighbors exceeds n_samples")
+    """A neighbor graph needs two rows (the kernels' own refusal, umap/params.mojo `validate`). An n_neighbors
+    at or above the row count is not refused: it is truncated (`umap_neighbors_kept`, Andrew 2026-12-06: do
+    what umap-learn does; umap/spectral_init_notice.mojo, a leaf the notices PACK also reads). Before
+    2026-12-06 `n_neighbors > n` was refused here ("UMAP n_neighbors exceeds n_samples")."""
+    if n < 2:
+        raise Error("UMAP requires at least two samples")
 
 
 def umap_check_spectral_samples(has_initial: Bool, n: Int, nc: Int) raises:

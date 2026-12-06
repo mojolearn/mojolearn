@@ -67,7 +67,10 @@ class UMAP(NumericModeMixin):
     Parameters
     ----------
     n_neighbors : int, default 15
-        Size of the local neighborhood; at least 2 and at most ``n_samples``.
+        Size of the local neighborhood; at least 2. When it is not smaller
+        than the number of training rows, ``fit`` uses ``n_samples - 1``
+        (at least 2) and raises a ``UserWarning``, as umap-learn does; the
+        value used is ``_n_neighbors``.
     n_components : int, default 2
         Dimension of the embedding, 1 to 32.
     min_dist : float, default 0.1
@@ -167,6 +170,9 @@ class UMAP(NumericModeMixin):
     a_, b_ : float
         Curve parameters the layout optimizer used: `a` and `b` when given,
         otherwise the values derived from `min_dist` and `spread`.
+    _n_neighbors : int
+        The ``n_neighbors`` the fit used (umap-learn's name): ``n_neighbors``,
+        or ``n_samples - 1`` (at least 2) when that is smaller.
 
     Notes
     -----
@@ -274,9 +280,15 @@ class UMAP(NumericModeMixin):
         Raises
         ------
         ValueError
-            If ``X`` is not finite, ``n_neighbors`` exceeds ``n_samples``,
-            there are too few samples for spectral initialization, or a
-            parameter is out of range.
+            If ``X`` is not finite, has fewer than two rows, there are too
+            few samples for spectral initialization, or a parameter is out of
+            range.
+
+        Warns
+        -----
+        UserWarning
+            If ``n_neighbors`` is not smaller than the number of rows: it is
+            truncated (see ``n_neighbors``).
         NotImplementedError
             For ``densmap=True``, a non-euclidean ``output_metric`` or an
             unsupported ``target_metric``.

@@ -17,6 +17,7 @@ from x_ann.mani_umap_run import (
     umap_check_embedding, umap_check_transform_state, umap_check_transform_input, umap_transform_reuses_fit,
     umap_check_transform_output,
 )
+from umap.spectral_init_notice import umap_neighbors_kept, umap_neighbors_truncated_words
 
 comptime MANI_UMAP_RUN_FIXTURES = 18
 
@@ -44,11 +45,23 @@ def fixture(unit: Int) raises:
         require(umap_mode_code("fast") == UMAP_MODE_FAST and umap_mode_code("identical") == UMAP_MODE_IDENTICAL
                 and umap_mode_code("Fast") == -1, "mode codes")
     elif unit == 1:
+        # Andrew 2026-12-06 (do what umap-learn does): n_neighbors at or above the rows is truncated, not refused
+        # (the refusal "UMAP n_neighbors exceeds n_samples" is gone); one row is still refused, as the kernels do.
+        umap_check_neighbors(11, 10)
+        umap_check_neighbors(15, 2)
         try:
-            umap_check_neighbors(11, 10)
+            umap_check_neighbors(15, 1)
             raise Error("accepted")
         except e:
-            require(String(e) == "UMAP n_neighbors exceeds n_samples", "n_neighbors refusal wording")
+            require(String(e) == "UMAP requires at least two samples", "one-row refusal wording")
+        # umap-learn: `X.shape[0] <= n_neighbors` keeps X.shape[0] - 1; the kernels' floor of 2 for two rows
+        require(umap_neighbors_kept(15, 10) == 9 and umap_neighbors_kept(10, 10) == 9, "truncated to n - 1")
+        require(umap_neighbors_kept(9, 10) == 9 and umap_neighbors_kept(5, 10) == 5, "below n: unchanged")
+        require(umap_neighbors_kept(15, 3) == 2 and umap_neighbors_kept(15, 2) == 2 and umap_neighbors_kept(2, 2) == 2,
+                "at least the kernels' 2")
+        require(umap_neighbors_truncated_words(15, 10)
+                == "n_neighbors is larger than the dataset size; truncating to 9 (n_neighbors=15, 10 samples)",
+                "truncation warning words")
     elif unit == 2:
         try:
             umap_check_spectral_samples(False, 9, 3)

@@ -5,8 +5,31 @@
 (umap/spectral_components_math.mojo `sc_fallback_message`) and the door's
 UserWarning (bindings/mani_umap_native_door.mojo) are this one text.
 
+Also (Andrew, 2026-12-06) the truncated-n_neighbors rule and its warning
+words: the member's fit and transform (core/manifold_member.mojo), the
+public door (bindings/member_manifold_boundary_door.mojo) and the notices
+PACK (bindings/member_fit_notices_pack.mojo) read this one copy.
+
 A leaf with no imports, so the door does not take the numeric kernels'
 modules for a string. No module state."""
+
+
+def umap_neighbors_kept(n_neighbors: Int, n: Int) -> Int:
+    """The n_neighbors a fit (and its transform) over `n` training rows uses. umap-learn (umap_.py `UMAP.fit`):
+    `if X.shape[0] <= self.n_neighbors: warn(...); self._n_neighbors = X.shape[0] - 1`. The one difference:
+    the graph kernels take at least 2 neighbors (self and one other, umap/params.mojo `validate`), so two rows
+    keep 2 (= n, which the kernels accept, as every release before this one did) where umap-learn's 1 builds
+    a graph with no edges. One compare, once per fit or transform call; never in a loop."""
+    if n <= n_neighbors:
+        return max(n - 1, 2)
+    return n_neighbors
+
+
+def umap_neighbors_truncated_words(n_neighbors: Int, n: Int) -> String:
+    """The UserWarning of a truncated n_neighbors: umap-learn's words ("n_neighbors is larger than the dataset
+    size; truncating to ..."), with the value used, the value given and the row count."""
+    return ("n_neighbors is larger than the dataset size; truncating to " + String(umap_neighbors_kept(n_neighbors, n))
+            + " (n_neighbors=" + String(n_neighbors) + ", " + String(n) + " samples)")
 
 
 def umap_init_fallback_words(n_fallback: Int, n_graph_components: Int) -> String:

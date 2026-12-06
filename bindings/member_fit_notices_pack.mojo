@@ -14,14 +14,14 @@ from bindings.metrics_native_support_door import metric_warn, metric_undefined
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call
 from bindings.rf_fit_notices_pack import rf_fit_notices_word
-from umap.spectral_init_notice import umap_init_fallback_words
+from umap.spectral_init_notice import umap_init_fallback_words, umap_neighbors_truncated_words
 from core.member_notices import (
     MEMBER_NOTICE_WORDS, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_NYSTROEM_COMPONENTS, MEMBER_NOTICE_GP_RIDGE,
     MEMBER_NOTICE_PLS_RESIDUAL, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_METRIC_PRF, MEMBER_NOTICE_METRIC_JACCARD,
     MEMBER_NOTICE_METRIC_BALANCED, MEMBER_NOTICE_METRIC_FEW, MEMBER_NOTICE_METRIC_TOP_K, MEMBER_NOTICE_R2_FEW,
     MEMBER_NOTICE_FOLD_LACKING, MEMBER_NOTICE_ONEHOT_UNKNOWN, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
     MEMBER_NOTICE_METRIC_ROC_ONE, member_lacking_warning, MEMBER_NOTICE_BAG_NO_BOOTSTRAP,
-    member_bag_bootstrap_warning, MEMBER_NOTICE_UMAP_INIT,
+    member_bag_bootstrap_warning, MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_UMAP_NEIGHBORS,
 )
 from bindings.py_balanced import py_get
 
@@ -167,6 +167,11 @@ def member_fit_notices_raise_with(words: List[Float64], context: PythonObject,
             # `_umap_fit`), the same words. LAST in the chain (lane umap-optin-1, 2026-11-28): every other
             # family's notice makes the compares it made before this code existed.
             metric_warn(umap_init_fallback_words(Int(a), Int(b)),
+                        native_loaded_module("builtins").UserWarning, context)
+        elif code == MEMBER_NOTICE_UMAP_NEIGHBORS:
+            # UMAP's truncated n_neighbors (Andrew 2026-12-06, umap-learn's UserWarning): the public door's
+            # words. After every other code: no other family's notice pays a compare for it.
+            metric_warn(umap_neighbors_truncated_words(Int(a), Int(b)),
                         native_loaded_module("builtins").UserWarning, context)
         else:
             raise Error("member ABI: unknown fit notice code " + String(code))

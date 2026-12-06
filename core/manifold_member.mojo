@@ -113,7 +113,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR
 from core.member_families import MEMBER_FAMILY_MANIFOLD
-from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS
+from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
+from umap.spectral_init_notice import umap_neighbors_kept
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -200,6 +201,17 @@ comptime MANIFOLD_GRAPH_OUT_WORDS = 21
 #: The curve's two words in the state (past the thirty-three NEW words) and its block.
 comptime MF_CURVE_WORD = 33
 comptime MF_BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
+#: THE NEIGHBORS USED (Andrew 2026-12-06: do what umap-learn does): an n_neighbors at or above the fit's rows is
+#: truncated (umap/spectral_init_notice.mojo `umap_neighbors_kept`), not refused. Word 35, right after the curve,
+#: is the value the fit used (umap-learn's `_n_neighbors`), written by every fit and by an import's DONE; the
+#: curve block exports it as its third word (`_n_neighbors`, core/schema/manifold.json). Words 36 .. 38 are the
+#: fit's truncation NOTICE (`MEMBER_NOTICE_UMAP_NEIGHBORS`, the given n_neighbors, the rows; code 0: none), set by
+#: a fit that truncated and cleared by every fit and import; words 39 .. 41 hold a copy of the 'multi_component'
+#: notice (21 .. 23) when both are answered, so the notices block stays one contiguous view.
+comptime MF_NEIGHBORS_WORD = 35
+comptime MF_TRUNC_NOTICE_WORD = 36
+comptime MF_TRUNC_INIT_COPY_WORD = 39
+comptime MF_STATE_WORDS = 42
 #: THE GRAPH RECORD (lane LEFT, wave 6; moved from the public door's `_umap_graph_record`,
 #: bindings/mani_umap_native_door.mojo at 7b534421fe :336-352, a Python tuple the fit kept on the model for
 #: `UMAP.graph_`). A FIT with MANIFOLD_FIT_GRAPH_KEEP (the public door's whole-X fit; family-local, default off:
@@ -239,12 +251,13 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-# No MEMBER_CAN_NOTICES here (lane umap-optin-1, 2026-11-28): only a plan with init='multi_component' can have a
-# fit notice, and its route says so (`route.flags`, read in MEMBER_OP_CAPABILITIES). Every other UMAP plan answers
-# the 0f0842675b mask, so its callers make no notices call per fitted unit (core/member_notices.mojo
-# `member_notices_take` returns at its mask test).
+# MEMBER_CAN_NOTICES on every plan (Andrew 2026-12-06): any fit over no more rows than n_neighbors truncates it
+# and keeps umap-learn's warning as its notice (THE NEIGHBORS USED), so every caller takes the notices, one export
+# call per fitted unit (core/member_notices.mojo `member_notices_take`: per fit, never per row). Before, only an
+# init='multi_component' plan advertised it through its route (lane umap-optin-1, 2026-11-28); that route word is
+# still what the public door reads to ask the init notice (bindings/member_manifold_boundary_door.mojo `_umap_notice`).
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX)
+    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_NOTICES)
 comptime _EST = "UMAP"
 
 
@@ -335,8 +348,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].generation += 1
         slot[].live = True
         slot[].fitted = False
-        # the NEW words, then the curve's two (MF_CURVE_WORD: written by a MANIFOLD_FIT_CURVE fit)
-        var params = List[Float64](length=count + 2, fill=0.0)
+        # the NEW words, then the curve's two (MF_CURVE_WORD: written by a MANIFOLD_FIT_CURVE fit), the neighbors
+        # used and the truncation notice (MF_NEIGHBORS_WORD .. MF_STATE_WORDS - 1): one allocation per state, as before
+        var params = List[Float64](length=max(count + 2, MF_STATE_WORDS), fill=0.0)
         for i in range(count):  # small-loop(params: the thirty-three NEW words)
             params[i] = words[i]
         slot[].params = params^
@@ -444,12 +458,27 @@ def _exact(slot: _SlotPtr, index: Int) -> Int:
     return Int(bitcast[DType.int64](slot[].params[MF_EXACT_WORD + index]))
 
 
-def _config(slot: _SlotPtr) -> UmapConfigWords:
+def _config(slot: _SlotPtr, n: Int) -> UmapConfigWords:
     """The door's `_umap_config_words`, from the NEW words 1 .. 15 (n_neighbors,
-    n_epochs and the seed from their exact words 30 .. 32)."""
+    n_epochs and the seed from their exact words 30 .. 32), with n_neighbors as
+    a fit (or transform) over `n` training rows uses it (`umap_neighbors_kept`:
+    umap-learn's truncation; one compare per call)."""
     ref w = slot[].params
-    return UmapConfigWords(_exact(slot, 0), Int(w[2]), _exact(slot, 1), w[4], w[5], w[6], w[7], _exact(slot, 2),
-        w[9], w[10], Int(w[11]), Int(w[12]), w[13], w[14], w[15])
+    return UmapConfigWords(umap_neighbors_kept(_exact(slot, 0), n), Int(w[2]), _exact(slot, 1), w[4], w[5], w[6],
+        w[7], _exact(slot, 2), w[9], w[10], Int(w[11]), Int(w[12]), w[13], w[14], w[15])
+
+
+def _neighbors_notice(slot: _SlotPtr, n: Int, kept: Int):
+    """A fit's THE NEIGHBORS USED words (MF_NEIGHBORS_WORD): the value used, and the truncation notice when it
+    differs from the n_neighbors given (cleared otherwise). Once per fit."""
+    var given = _exact(slot, 0)
+    slot[].params[MF_NEIGHBORS_WORD] = Float64(kept)
+    if kept != given:
+        slot[].params[MF_TRUNC_NOTICE_WORD] = Float64(MEMBER_NOTICE_UMAP_NEIGHBORS)
+        slot[].params[MF_TRUNC_NOTICE_WORD + 1] = Float64(given)
+        slot[].params[MF_TRUNC_NOTICE_WORD + 2] = Float64(n)
+    else:
+        slot[].params[MF_TRUNC_NOTICE_WORD] = 0.0
 
 
 def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int, mut words: List[Float32]) raises -> Int:
@@ -562,7 +591,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         member_unsupported("UMAP", call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: a UMAP member fits no sample_weight")
-    var cfg = _config(slot)
+    var cfg = _config(slot, n)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the embedding buffer")
@@ -571,6 +600,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     if x_word >= 0 and (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it (old door's place)
         umap_check_input(x_word, n * d)
     umap_check_neighbors(cfg.n_neighbors, n)
+    _neighbors_notice(slot, n, cfg.n_neighbors)
     # The start (lane mf-nbr6): `_umap_initial`, then the spectral-sample check with its answer.
     # ('multi_component' counts as `initial` here: `_start` made its sample check, and it never takes the legacy layout.)
     var start_words = List[Float32]()
@@ -712,13 +742,14 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     var operation = g[0]
     var n = g[5]
     var has_x = g[9] != 0
-    var cfg = _config(slot)
+    var cfg = _config(slot, n)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the embedding buffer")
         if call[].dst.rows != n or call[].dst.cols != nc:
             raise Error("ValueError: the embedding buffer holds " + String(nc) + " components per row of X")
     umap_check_neighbors(cfg.n_neighbors, n)
+    _neighbors_notice(slot, n, cfg.n_neighbors)
     var x_word = 0
     var d = n
     if has_x:
@@ -799,7 +830,7 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
     """The door's checks, the same-input reuse of the fitted embedding, else the transform entry with the
     door's tail. With the training rows (or the queries) in the metrics store the entry takes the slot form and
     makes the finite and reuse tests on the device words itself."""
-    var cfg = _config(slot)
+    var cfg = _config(slot, slot[].n)   # the n_neighbors the fit used (umap-learn's transform reads `_n_neighbors`)
     var nc = cfg.n_components
     _dense(call[].dst, "the transform buffer")
     if call[].dst.rows != nq or call[].dst.cols != nc:
@@ -901,9 +932,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _export_curve(slot: _SlotPtr, call: _CallPtr):
-    """`MF_BLOCK_CURVE`: the curve's (a, b) a MANIFOLD_FIT_CURVE fit kept, float64 1 x 2 (zeros otherwise). Never
-    part of a block-by-index walk (an import needs the rows and the embedding only)."""
-    call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_CURVE_WORD * size_of[Float64](), 1, 2, MEMBER_F64)
+    """`MF_BLOCK_CURVE`: the curve's (a, b) a MANIFOLD_FIT_CURVE fit kept (zeros otherwise), then THE NEIGHBORS
+    USED (word 35, `_n_neighbors`; 2026-12-06: the block was 1 x 2), float64 1 x 3. Never part of a
+    block-by-index walk (an import needs the rows and the embedding only)."""
+    call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_CURVE_WORD * size_of[Float64](), 1, 3, MEMBER_F64)
 
 
 def _export_graph(slot: _SlotPtr, call: _CallPtr) raises:
@@ -948,14 +980,26 @@ def _export_notices(slot: _SlotPtr, call: _CallPtr, fitted: Bool):
     'multi_component' fit clears it at its start; the first read after that fit clears it here, so a later
     read (after an import, or a second take) answers no row whatever address the allocator reuses. The triple's
     own words (21 .. 23) stay as written until the state's next fit or free, so the view handed out stays valid
-    while the caller copies it. Reached only through `_export`'s refusal paths (a plan without
-    `MEMBER_CAN_NOTICES` is never asked: `member_notices_take`), so only an opt-in state pays for any of it."""
+    while the caller copies it. Reached only through `_export`'s refusal paths, after the fitted blocks'
+    compares. Since 2026-12-06 every plan advertises `MEMBER_CAN_NOTICES` (THE NEIGHBORS USED), so every caller
+    makes this one call per fitted unit: two compares when nothing was noticed."""
     var rows = 0
     if (fitted and Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_COMPONENTS
             and slot[].params[MF_NOTICE_PENDING_WORD] == 1.0
             and slot[].params[MF_NOTICE_WORD + 1] > 0.0):
         rows = 1
         slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
+    if fitted and slot[].params[MF_TRUNC_NOTICE_WORD] != 0.0:
+        # THE NEIGHBORS USED (2026-12-06): the truncation notice first (umap-learn warns it before the fit), then
+        # the 'multi_component' notice copied behind it, so the block is one contiguous view (module words 36 .. 41).
+        # The truncation notice is the fit's until its next fit or import (every take answers it, as the other
+        # families' notices); the 'multi_component' one keeps its answered-once rule above.
+        if rows == 1:
+            for i in range(MEMBER_NOTICE_WORDS):  # small-loop(notice: the three words of one notice)
+                slot[].params[MF_TRUNC_INIT_COPY_WORD + i] = slot[].params[MF_NOTICE_WORD + i]
+        call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_TRUNC_NOTICE_WORD * size_of[Float64](),
+                                  rows + 1, MEMBER_NOTICE_WORDS, MEMBER_F64)
+        return
     call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_NOTICE_WORD * size_of[Float64](), rows,
                               MEMBER_NOTICE_WORDS, MEMBER_F64)
 
@@ -973,6 +1017,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].block == MF_BLOCK_ROWS:
             _drop_rows_slot(slot)
             _drop_graph(slot)  # an imported state keeps no graph record
+            slot[].params[MF_TRUNC_NOTICE_WORD] = 0.0  # nor a fit's truncation notice
             slot[].rows = words^
             slot[].rows_addr = Int(slot[].rows.unsafe_ptr())
             slot[].n = call[].x.rows
@@ -993,6 +1038,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if embedding_rows * embedding_cols != len(slot[].embedding):
         raise Error("UMAP fitted embedding shape differs from fitted configuration")
     umap_check_transform_state(embedding_rows, embedding_cols, slot[].n, nc, slot[].features, slot[].features)
+    slot[].params[MF_NEIGHBORS_WORD] = Float64(umap_neighbors_kept(_exact(slot, 0), slot[].n))  # THE NEIGHBORS USED
     slot[].fitted = True
 
 
@@ -1013,7 +1059,9 @@ def _graph_out(call: _CallPtr) raises:
     if call[].dst.data == 0 or call[].dst.dtype != MEMBER_I64 or call[].dst.rows * call[].dst.cols != 4:
         raise Error("member ABI: a UMAP graph_ call's dst is the table of its three store addresses and capacity")
     var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    var cfg = UmapConfigWords(w[0], w[1], w[2], _word_f64(w[3]), _word_f64(w[4]), _word_f64(w[5]), _word_f64(w[6]),
+    # n_neighbors as the fit used it over these training rows (`umap_neighbors_kept`, as `_config`)
+    var cfg = UmapConfigWords(umap_neighbors_kept(w[0], call[].x.rows), w[1], w[2], _word_f64(w[3]), _word_f64(w[4]),
+        _word_f64(w[5]), _word_f64(w[6]),
         w[7], _word_f64(w[8]), _word_f64(w[9]), w[10], w[11], _word_f64(w[12]), _word_f64(w[13]), _word_f64(w[14]))
     var target = UmapTargetWords(w[15], w[16], w[17], _word_f64(w[18]), w[19])
     var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
@@ -1046,10 +1094,9 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         # (`umap_fit_call`, `umap_fit_ex_call`, `umap_transform_call`); the
         # `umap_check_*` helpers read the call's own words; the store has
         # its own lock. NOT `MEMBER_GIL_FREE` (the image is not traced).
-        # MEMBER_CAN_NOTICES (lane umap-optin-1): the route's own word, set only for init='multi_component'
-        # (the family resolver's `route.flags`, 0 for every other plan): one AND and one OR on the capability
-        # question, which is asked once per member class at UNPACK, never per fit.
-        var caps = _CAPABILITIES | borrows | MEMBER_GIL_DOOR | (call[].route.flags & MEMBER_CAN_NOTICES)
+        # MEMBER_CAN_NOTICES is in _CAPABILITIES for every plan (2026-12-06); the route's 'multi_component' word
+        # no longer adds it here (the AND and OR it cost are removed).
+        var caps = _CAPABILITIES | borrows | MEMBER_GIL_DOOR
         if metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
             caps |= MEMBER_CAN_SCOPE
         return caps

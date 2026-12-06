@@ -63,7 +63,8 @@ from std.python._cpython import GILReleased
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.neighbors_entry_table import NeighborsEntryKey
 from umap.graph_out import umap_graph_capacity
-from umap.spectral_init_notice import umap_init_fallback_words
+from umap.spectral_init_notice import umap_init_fallback_words, umap_neighbors_kept, umap_neighbors_truncated_words
+from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_type, py_contains
 from bindings.umap_parameters_native_door import (
@@ -463,7 +464,10 @@ def umap_public_graph(model: PythonObject, settings: ManifoldSettings, b: Python
             target_k = Int(py=target[2])
             target_words = UmapTargetWords(Int(py=target[0]), Int(py=target[1]), target_k, Float64(py=target[3]),
                                            Int(py=classical_address(target_values)))
-    var cap = umap_graph_capacity(n, cfg.n_neighbors, target_words.kind, target_k)
+    # the bound at the n_neighbors the fit used over these rows (THE NEIGHBORS USED; the member truncates words[0]
+    # the same way, core/manifold_member.mojo `_graph_out`)
+    var used = umap_neighbors_kept(cfg.n_neighbors, n)
+    var cap = umap_graph_capacity(n, used, target_words.kind, target_k)
     var g_stores = umap_graph_stores(n, cap)
     var table: List[Int] = [umap_store_address(g_stores[0]), umap_store_address(g_stores[1]),
                             umap_store_address(g_stores[2]), cap]
@@ -609,9 +613,24 @@ def _umap_notice(plan: MemberPlan, mut call: MemberCall, context: PythonObject, 
     call.block = MEMBER_BLOCK_NOTICES
     call.flags = 0
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    if call.dst.rows > 0:
-        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
-        metric_warn(umap_init_fallback_words(Int(w[1]), Int(w[2])), b.UserWarning, context)
+    # The block may lead with the truncation notice (MEMBER_NOTICE_UMAP_NEIGHBORS, 2026-12-06), which this door
+    # already raised before the fit (`_umap_warn_neighbors`): only the init notice's row is raised here.
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    for r in range(call.dst.rows):  # small-loop(notices: at most two rows)
+        if Int(w[r * MEMBER_NOTICE_WORDS]) == MEMBER_NOTICE_UMAP_INIT:
+            metric_warn(umap_init_fallback_words(Int(w[r * MEMBER_NOTICE_WORDS + 1]),
+                                                 Int(w[r * MEMBER_NOTICE_WORDS + 2])), b.UserWarning, context)
+
+
+def _umap_warn_neighbors(n_neighbors: Int, n: Int, b: PythonObject, context: PythonObject) raises -> Int:
+    """THE NEIGHBORS USED (Andrew 2026-12-06: do what umap-learn does): umap-learn's UserWarning, raised where the
+    old door refused (before the fit, GIL held: a warnings-as-errors filter leaves the model unfitted, as
+    umap-learn's `warn` before its fit), when the fit truncates n_neighbors; the rule and the words are core's
+    (umap/spectral_init_notice.mojo). Returns the value used (`_n_neighbors`). One compare per fit."""
+    var kept = umap_neighbors_kept(n_neighbors, n)
+    if kept != n_neighbors:
+        metric_warn(umap_neighbors_truncated_words(n_neighbors, n), b.UserWarning, context)
+    return kept
 
 
 def _umap_curve(plan: MemberPlan, mut call: MemberCall) raises -> Tuple[Float64, Float64]:
@@ -736,6 +755,7 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     var d = x.source.cols
     var nc = Int(py=config[1])
     umap_check_neighbors(Int(py=config[0]), n)
+    var neighbors_used = _umap_warn_neighbors(Int(py=config[0]), n, b, context)
     var init_pin = ArrayPin()
     var init_meta = Optional[ArrayMetadata]()
     _umap_fit_start_checks(settings, n, d, nc, context, init_pin, init_meta)
@@ -814,6 +834,7 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     py_setitem(settings.fields, nk[].k__umap_graph_cache, PythonObject(None))
     py_setitem(settings.fields, nk[].k_a_, PythonObject(curve[0]))
     py_setitem(settings.fields, nk[].k_b_, PythonObject(curve[1]))
+    py_setitem(settings.fields, PythonObject("_n_neighbors"), PythonObject(neighbors_used))  # umap-learn's name
     return embedding
 
 
@@ -854,6 +875,7 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     # skips X's finite scan under MANIFOLD_FIT_CHECKED): n_neighbors for the graph's n, X's admission, finite scan
     # (with the GIL held, as the old door) and rows, or init='pca' without X, then the start's checks.
     umap_check_neighbors(Int(py=config[0]), n)
+    var neighbors_used = _umap_warn_neighbors(Int(py=config[0]), n, b, context)
     var x_pin = ArrayPin()
     var x_meta = Optional[ArrayMetadata]()
     var x_view = MemberMatrix()
@@ -890,8 +912,8 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     # a distance graph's fuzzy set bounded as a fit's, a supplied fuzzy graph its own size.
     var cap = g.nnz if g.nnz > 0 else 1
     if precomputed:
-        var tkp = target_k if target_k > 0 else cfg.n_neighbors
-        cap = umap_graph_capacity(n, cfg.n_neighbors, target_kind, tkp)
+        var tkp = target_k if target_k > 0 else neighbors_used
+        cap = umap_graph_capacity(n, neighbors_used, target_kind, tkp)
     var g_stores = umap_graph_stores(n, cap)
     var pins = PythonObject(None)
     var plan = _umap_public_plan(model, settings, config, extras, key, mode, binding, _umap_target_words(target),
@@ -967,6 +989,7 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     py_setitem(settings.fields, nk[].k__umap_graph_cache, graph)
     py_setitem(settings.fields, nk[].k_a_, PythonObject(curve[0]))
     py_setitem(settings.fields, nk[].k_b_, PythonObject(curve[1]))
+    py_setitem(settings.fields, PythonObject("_n_neighbors"), PythonObject(neighbors_used))  # umap-learn's name
     return embedding
 
 

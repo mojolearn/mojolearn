@@ -103,6 +103,10 @@ comptime MEMBER_NOTICE_SCORE_FAILED = 18
 #: not advertise `MEMBER_CAN_NOTICES`): the spectral start fell back to the uniform draw for a of the graph's b
 #: connected components (umap/spectral_init.mojo; the door's UserWarning, umap/spectral_init_notice.mojo).
 comptime MEMBER_NOTICE_UMAP_INIT = 19
+#: UMAP (core/manifold_member.mojo, every plan; Andrew 2026-12-06): n_neighbors was at or above the fit's row
+#: count and was truncated, as umap-learn truncates it (a = the n_neighbors given, b = the rows; the value used
+#: is x_ann/mani_umap_run.mojo `umap_neighbors_kept(a, b)`, the words `umap_neighbors_truncated_words`).
+comptime MEMBER_NOTICE_UMAP_NEIGHBORS = 20
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py
