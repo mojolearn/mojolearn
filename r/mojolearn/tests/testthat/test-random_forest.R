@@ -25,6 +25,18 @@ test_that("the forest from the library's defaults matches the C smoke test's cas
   expect_error(predict(m, cbind(x, 0)[1, , drop = FALSE]), "X has 3 features, but RandomForest(Classifier)? is expecting 2 features")
 })
 
+test_that("a classifier fitted on numeric labels predicts them after save / restore (the core keeps no codes table in the blocks)", {
+  x <- cbind(0:19, ((0:19) * 7) %% 5)
+  y <- ifelse(0:19 >= 10, 20, 10)
+  m <- fit(random_forest("classifier", n_estimators = 10), x, y)
+  q <- rbind(c(1, 2), c(18, 2))
+  expect_equal(as.vector(predict(m, q)), c(10, 20))
+  back <- mojolearn_restore_state(mojolearn_save_state(m))
+  expect_equal(as.vector(predict(back, q)), c(10, 20))
+  expect_equal(as.vector(attribute(back, "classes_")), c(10, 20))
+  expect_equal(score(back, x, y), 1)
+})
+
 test_that("RandomForest argument checks", {
   # criterion is checked by the constructor (as Python's), max_features at fit after the data (as Python's)
   expect_error(random_forest("classifier", criterion = "squared_error"),

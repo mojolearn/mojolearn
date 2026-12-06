@@ -396,7 +396,7 @@ def lda_native_labels(value: PythonObject, context: PythonObject, fitting: Bool 
             if not isfinite(number):
                 raise Error("Input y contains NaN or infinity (" + name + ").")
             if floor(number) != number:
-                raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values.")
+                raise Error(LABELS_CONTINUOUS_WORDS)
 
 
 def lda_require_fitted(model: PythonObject, operation: String, context: PythonObject) raises:

@@ -112,7 +112,10 @@ mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE
   int labels; the core refuses what the Python door refuses of a classifier target (same words), encodes them with
   the Python door's own encoder (core/labels_prepare.mojo), keeps the sorted classes (`classes_`, by name, float64 or
   int64 as the labels were), predicts labels and scores labels (an unseen label is a miss). Text labels (R factors,
-  strings) stay the language's: it passes codes and their count.
+  strings) stay the language's: it passes codes and their count. The classes are not in the exported blocks: a SAVE
+  also reads `classes_`, and a RESTORE hands it back after the import with `mojolearn_member_labels_restore` (an
+  import forgets the state's labels). An integer output dtype that cannot hold a label or a value is refused, never
+  wrapped.
 - **A fit method's keywords are schema data (ABI 6).** core/schema JSON: the fit method's `"params"` (the constructor's
   format, packed into option words the member reads with MEMBER_FIT_OPTIONS); `mojolearn_member_fit` takes them by
   name; an unknown one is refused in Python's words. RandomForest's `feature_importances=True` serves

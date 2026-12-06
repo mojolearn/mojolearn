@@ -19,7 +19,12 @@ each:
   member_host_outputs(plan, state, op, features, targets)
                                            [columns, dtype] of `op`'s output (MEMBER_OP_OUTPUTS; the label dtype for a
                                            classifier fitted on labels)
-  member_host_release(family, state)       what the door keeps for a state (its labels), forgotten at FREE
+  member_host_release(family, state)       what the door keeps for a state (its labels), forgotten at FREE and at
+                                           an IMPORT (lane AUDIT-ADMIT)
+  member_host_labels_restore(plan, state, dtype, words, count)
+                                           a restored classifier's numeric classes given back (lane AUDIT-ADMIT:
+                                           the exported blocks hold codes only, so a save keeps classes_ beside
+                                           them and a restore hands them back after the import)
   member_host_new_named(index, keys, values)
                                            a state of schema estimator `index` from NAMED values (lane ADAPTER-GEN:
                                            the C library's `mojolearn_estimator_new_named` and the Mojo API share it):
@@ -65,7 +70,9 @@ from core.member_abi import (
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
-from core.member_host_surface import member_host_admit, member_host_admit_weights, member_host_estimator
+from core.member_host_surface import (
+    member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape,
+)
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_put, member_labels_get,
     member_labels_drop, member_labels_decode_rows, member_labels_codes,
@@ -177,12 +184,13 @@ def _out_open(dst: MemberMatrix, labels: Bool) raises -> _Out:
     """The member's view of the caller's `dst` (module note). `labels`: the member writes class codes the door
     decodes into the caller's labels. A float32 / int32 row-major dst (and a column-major one of one row or one
     column) of a call without labels is the member's own view: two compares, no buffer, no copy."""
-    var out = _Out(dst)
+    # `sink`, never `out`: `out` is an argument convention (AGENTS.md part 6; lane AUDIT-ADMIT renamed it here)
+    var sink = _Out(dst)
     var dtype = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
-    out.caller.dtype = dtype
-    out.member.dtype = dtype
+    sink.caller.dtype = dtype
+    sink.member.dtype = dtype
     if not dst.given():
-        return out^
+        return sink^
     var column_major = (dst.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and dst.rows > 1 and dst.cols > 1
     var native = dtype
     if labels:
@@ -192,35 +200,35 @@ def _out_open(dst: MemberMatrix, labels: Bool) raises -> _Out:
     elif dtype == MEMBER_I64:
         native = MEMBER_I32
     elif not column_major:
-        return out^  # the member writes the caller's dst itself (every caller before ABI 6)
+        return sink^  # the member writes the caller's dst itself (every caller before ABI 6)
     if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
         raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not dtype "
             + String(dtype))
     if dst.stride != dst.cols or dst.offset != 0:
         raise Error("ValueError: mojolearn core: an output the core converts (its dtype or layout) is dense")
-    out.convert = True
-    out.labels = labels
-    out.column_major = column_major
-    out.held = List[UInt32](unsafe_uninit_length=dst.rows * dst.cols)  # the member writes every element
-    out.member = MemberMatrix(Int(out.held.unsafe_ptr()), dst.rows, dst.cols, native)
-    return out^
+    sink.convert = True
+    sink.labels = labels
+    sink.column_major = column_major
+    sink.held = List[UInt32](unsafe_uninit_length=dst.rows * dst.cols)  # the member writes every element
+    sink.member = MemberMatrix(Int(sink.held.unsafe_ptr()), dst.rows, dst.cols, native)
+    return sink^
 
 
-def _out_close(out: _Out, labels: List[MemberLabels]) raises:
+def _out_close(sink: _Out, labels: List[MemberLabels]) raises:
     """Write what the member wrote into the caller's dst (once, over row tasks): widened, transposed to
     column-major, or (labels) decoded to the classes."""
-    if not out.convert:
+    if not sink.convert:
         return
-    var src = Int(out.held.unsafe_ptr())
-    var dst = out.caller.data
-    var rows = out.caller.rows
-    var cols = out.caller.cols
-    var dtype = out.caller.dtype
-    if out.labels:
-        member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, out.column_major)
+    var src = Int(sink.held.unsafe_ptr())
+    var dst = sink.caller.data
+    var rows = sink.caller.rows
+    var cols = sink.caller.cols
+    var dtype = sink.caller.dtype
+    if sink.labels:
+        member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major)
     else:
-        member_convert(src, out.member.dtype, cols, dst, dtype, rows, cols, out.column_major)
-    _ = len(out.held)  # read through `src` above
+        member_convert(src, sink.member.dtype, cols, dst, dtype, rows, cols, sink.column_major)
+    _ = len(sink.held)  # read through `src` above
 
 
 # ---- fit
@@ -251,7 +259,11 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
     var keywords = len(fit_keys) > 0
     if named < 0 and keywords:
         raise Error("ValueError: mojolearn core: fit keywords are read by the schema: make the state by name")
-    var e = schema_estimator(named) if named >= 0 else SchemaEstimator(String(""), plan.family, 0, 0)
+    # an if, not a conditional expression: SchemaEstimator is Movable only (lane AUDIT-ADMIT; the same
+    # move-assignment form as `fit_e` below, which the compiler takes for a Movable value)
+    var e = SchemaEstimator(String(""), plan.family, 0, 0)
+    if named >= 0:
+        e = schema_estimator(named)
     var fit_e = SchemaEstimator(String(""), plan.family, 0, 0)
     if keywords:
         # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
@@ -302,10 +314,10 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
             call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
             call.params = Int(options.unsafe_ptr())
             call.param_count = len(options)
-    var out = _out_open(call.dst, False)
-    call.dst = out.member
+    var sink = _out_open(call.dst, False)
+    call.dst = sink.member
     _ = member_call(plan.member, MEMBER_OP_FIT, call)
-    _out_close(out, classes)
+    _out_close(sink, classes)
     if labels:
         member_labels_put(plan.family, call.state, classes[0])
     elif (mask & MEMBER_CAN_CLASSIFIER) != 0:
@@ -362,10 +374,10 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
     else:
         call.y = member_host_cast(call.y, False, y_held)
     member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0, est)
-    var out = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
-    call.dst = out.member
+    var sink = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
+    call.dst = sink.member
     _ = member_call(plan.member, operation, call)
-    _out_close(out, classes)
+    _out_close(sink, classes)
     _ = len(x_held)  # read through call's views: keep them alive past the operation
     _ = len(y_held)
     _ = len(codes)
@@ -389,8 +401,50 @@ def member_host_outputs(plan: MemberPlan, state: Int, operation: Int, features: 
 
 
 def member_host_release(family: Int, state: Int):
-    """Forget what the door keeps for `family`'s `state` (its labels): at FREE, after the member's. Never raises."""
+    """Forget what the door keeps for `family`'s `state` (its labels): at FREE, after the member's, and at an IMPORT
+    (the imported blocks replace the fit the labels belonged to). Never raises."""
     member_labels_drop(family, state)
+
+
+def member_host_labels_restore(plan: MemberPlan, state: Int, dtype: Int, words: Int, count: Int) raises:
+    """Give a fitted CLASSIFIER `state` back the classes of a fit on numeric labels (lane AUDIT-ADMIT): an adapter
+    that saved a state (its exported blocks, which hold class codes only) saves its `classes_` beside them and,
+    after importing the blocks into a new state, hands them back here, so the restored state predicts, scores and
+    serves `classes_` in labels as the saved one did. `words`: `count` 8-byte words of `dtype` (MEMBER_F64 or
+    MEMBER_I64: the dtype `classes_` answered), strictly increasing (the encoder's order), as many as the state's
+    classes. Refused in words otherwise, nothing kept. Once per restore; nothing here runs on a fit or a call."""
+    var mask = member_host_mask(plan, state)
+    var est = member_host_estimator(plan.family, mask)
+    if (mask & MEMBER_CAN_CLASSIFIER) == 0:
+        raise Error("ValueError: mojolearn core: " + est + " is not a classifier: it keeps no class labels")
+    var shape = member_host_shape(plan, state, mask)  # an unfitted state is refused here, in the member's words
+    if dtype != MEMBER_F64 and dtype != MEMBER_I64:
+        raise Error("TypeError: mojolearn core: the classes of a labelled fit are float64 or int64 words, not dtype "
+            + String(dtype))
+    if words == 0 or count != shape[2]:
+        raise Error("ValueError: mojolearn core: " + est + " was fitted on " + String(shape[2]) + " classes; "
+            + String(count) + " labels were given back")
+    var held = List[UInt64](capacity=count)
+    var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=words)
+    for i in range(count):  # small-loop(the fit's classes, once per restore)
+        held.append(src[i])
+    for i in range(1, count):  # small-loop(the fit's classes: the encoder's strictly increasing order)
+        var rising: Bool
+        if dtype == MEMBER_F64:
+            var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
+            rising = Bool(f[i - 1] < f[i])  # False for a NaN
+        else:
+            var g = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
+            rising = Bool(g[i - 1] < g[i])
+        if not rising:
+            raise Error("ValueError: mojolearn core: the labels given back to " + est + " are not the strictly "
+                + "increasing classes_ of a fit")
+    if dtype == MEMBER_F64 and count > 0:
+        var first = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))[0]
+        if first != first:
+            raise Error("ValueError: mojolearn core: the labels given back to " + est + " are not the strictly "
+                + "increasing classes_ of a fit")
+    member_labels_put(plan.family, state, MemberLabels(dtype, held^))
 
 
 def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:

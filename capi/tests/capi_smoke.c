@@ -806,6 +806,43 @@ static void core_admit_case(void) {
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, q, 2, d, MOJOLEARN_DTYPE_F32, unseen, 2, 1,
                              MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, &score));
     CHECK(score == 0.5, "score with an unseen label %g (expected 0.5)", score);
+    /* SAVE / RESTORE of a labelled classifier (lane AUDIT-ADMIT): the blocks hold codes only, so the save keeps
+       classes_ and the restore hands it back after the import; until then the restored state predicts codes */
+    {
+        int64_t count = 0, name = 0, br = 0, bc = 0, bt = 0, rf = -1, restored = 0;
+        OK(mojolearn_member_export(family, state, 0, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc, &bt, &name, &count));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 1, k, kk, nn, ii, NULL, NULL, &rf,
+                                         &restored));
+        for (int64_t i = 0; i < count && restored; i++) {
+            OK(mojolearn_member_export(family, state, i, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc, &bt, &name, NULL));
+            size_t bytes = (size_t)(br * bc) * (bt == MOJOLEARN_DTYPE_F64 || bt == MOJOLEARN_DTYPE_I64 ? 8
+                                                : (bt == MOJOLEARN_DTYPE_U8 ? 1 : 4));
+            void *block = malloc(bytes ? bytes : 1);
+            OK(mojolearn_member_export(family, state, i, MOJOLEARN_BLOCK_BY_INDEX, block, (int64_t)bytes, &br, &bc, &bt,
+                                       &name, NULL));
+            OK(mojolearn_member_import(rf, restored, name, i == count - 1 ? MOJOLEARN_IMPORT_DONE : 0, block, br, bc,
+                                       bt, i == count - 1 ? 2 : 0));
+            free(block);
+        }
+        int32_t before[2] = {-1, -1};
+        double after[2] = {0, 0};
+        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, before,
+                                 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+        CHECK(before[0] == 0 && before[1] == 1, "restored before its labels: codes %d, %d", before[0], before[1]);
+        double three[3] = {10.0, 20.0, 30.0}, falling[2] = {20.0, 10.0};
+        REFUSED(mojolearn_member_labels_restore(rf, restored, three, 3, MOJOLEARN_DTYPE_F64), "three labels for 2 classes");
+        REFUSED(mojolearn_member_labels_restore(rf, restored, falling, 2, MOJOLEARN_DTYPE_F64), "labels not increasing");
+        OK(mojolearn_member_labels_restore(rf, restored, classes, 2, MOJOLEARN_DTYPE_F64));
+        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, after,
+                                 2, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
+        CHECK(after[0] == 10.0 && after[1] == 20.0, "restored labelled predict %g, %g (expected 10, 20)", after[0],
+              after[1]);
+        int32_t narrow[2] = {0, 0};
+        OK(mojolearn_member_call(rf, restored, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, narrow,
+                                 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+        CHECK(narrow[0] == 10 && narrow[1] == 20, "labelled predict as int32 %d, %d", narrow[0], narrow[1]);
+        OK(mojolearn_member_free(rf, restored));
+    }
     OK(mojolearn_member_free(family, state));
     /* int64 labels: classes_ int64, predictions written as int64 */
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 1, k, kk, nn, ii, NULL, NULL, &family, &state));
@@ -820,6 +857,19 @@ static void core_admit_case(void) {
                                      (int64_t)sizeof iclasses, -1, &r, &c, &t));
     CHECK(t == MOJOLEARN_DTYPE_I64 && iclasses[0] == -3 && iclasses[1] == 7, "int64 classes_ dtype %lld [%lld, %lld]",
           (long long)t, (long long)iclasses[0], (long long)iclasses[1]);
+    /* an int64 label int32 cannot hold: an int32 predict is REFUSED, never wrapped (lane AUDIT-ADMIT) */
+    {
+        int64_t wide[n];
+        for (int i = 0; i < n; i++) wide[i] = i >= 10 ? 5000000000LL : -3;
+        int32_t i32got[2] = {0, 0};
+        OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, wide, n, 1, MOJOLEARN_DTYPE_I64, NULL, 0,
+                                MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
+                                NULL, NULL, NULL));
+        REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                      i32got, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL), "an int64 label 5e9 written as int32");
+        EXPECT_TEXT("OverflowError: mojolearn core: a value does not fit the integer dtype the caller asked for "
+                    "(refused, never wrapped): ask int64 or float64");
+    }
     OK(mojolearn_member_free(family, state));
     /* the classifier target checks, in the Python door's words: a non-integral label, then NaN */
     double bad[n];

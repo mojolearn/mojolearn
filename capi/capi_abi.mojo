@@ -9,7 +9,8 @@ comptime CAPI_ABI_VERSION = 6
 #:   integers, texts, tuples: RandomForest's feature_importances); `classes` MOJOLEARN_CLASSES_LABELS (y holds the
 #:   caller's numeric labels: the core encodes them, keeps classes_, predicts and scores labels); every output (a
 #:   fit output, a call's dst) is written in the dtype and layout the caller names (float64 / int64,
-#:   MOJOLEARN_LAYOUT_COLUMN_MAJOR); MOJOLEARN_INPUT_Y_LABELS.
+#:   MOJOLEARN_LAYOUT_COLUMN_MAJOR); MOJOLEARN_INPUT_Y_LABELS; mojolearn_member_labels_restore (lane AUDIT-ADMIT:
+#:   the classes of a labelled fit given back to a restored state; an import forgets them).
 #: 5 (2026-12-05, lane ADAPTER-GEN): methods and attributes by name (mojolearn_estimator_method / _attribute_info /
 #:   _attribute), exact integers (new_named's `integers`), mojolearn_core_schema_hash. ONE bump for both, built to
 #:   stop the churn: an adapter generated from capi/mojolearn_api.json calls only the generic functions.

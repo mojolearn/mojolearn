@@ -8,6 +8,7 @@
 from bindings.admitted_finite_wording import admitted_finite_wording
 from std.math import isfinite, floor
 from std.python import PythonObject
+from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.classical_pandas_door import classical_admit_value
@@ -105,7 +106,7 @@ def _gp_classifier_target(source: PythonObject, rows: Int, name: String, context
             if not isfinite(number):
                 raise Error(admitted_finite_wording(name, "y"))
             if floor(number) != number:
-                raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values.")
+                raise Error(LABELS_CONTINUOUS_WORDS)
         # The primitive number is for the checks above only: the encoder keeps
         # the first ORIGINAL label object of each class (gp_mixed_classes,
         # 48664c4c59); writing the converted number back replaced NumPy scalar
