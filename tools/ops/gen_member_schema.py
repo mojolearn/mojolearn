@@ -409,7 +409,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "positions",
                # an input's Python argument name(s) ({"X": ["ID", "TIME"]}, {"y": "durations"}): the signature check reads
                # them as data, the manifest lets an adapter take the keyword (audit-p3-n-surv G-2)
-               "input_names"}
+               "input_names",
+               # V2 validation: a method Python spells as a MODULE def taking the estimator first (hdbscan's
+               # approximate_predict); a method the Python class does not have yet (GARCH.simulate: served in C, the
+               # Python pass adds it): the signature check reads the def / skips the method
+               "python_function", "python_pending"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -1150,8 +1154,12 @@ def check_param(e, p, j, where, ctx):
         if not set(str(value).split("|")) & {"tuple", "list"}:
             problem(where, "a numbers param's value type includes tuple or list")
     if t in ("number_list", "int_list"):
-        if not set(str(value).split("|")) & {"list", "tuple"}:
-            problem(where, "a %s param's value type includes list (or tuple, a fixed length)" % t)
+        # (V2 validation, audit-p3-n-prophet R1-6: a TEXT packed as a count_tail list of its bytes: add_seasonality's
+        # name, value "str")
+        if not set(str(value).split("|")) & {"list", "tuple"} \
+                and not ("str" in str(value).split("|") and "count_tail" in kinds):
+            problem(where, "a %s param's value type includes list (or tuple, a fixed length), or str with a "
+                           "count_tail pack (a text's bytes)" % t)
         if "length" in p and (not _is_int(p["length"]) or p["length"] < -1):
             problem(where, "length is -1 (any) or a count")
     if "length" in p and t not in ("numbers", "number_list", "int_list"):
@@ -1737,6 +1745,11 @@ def check_method(e, m, where):
     if "python_positional" in m and (not isinstance(pp, list) or not pp or not all(x in own for x in pp)
                                      or len(set(pp)) != len(pp)):
         problem(w, "python_positional lists the method's own keyword names Python takes by position, each once")
+    if "python_function" in m and (not isinstance(m["python_function"], str)
+                                   or not re.match(r"^[a-z_][a-z0-9_]*$", m["python_function"])):
+        problem(w, "python_function is the module-level def (taking the estimator first) Python spells this method as")
+    if "python_pending" in m and m["python_pending"] is not True:
+        problem(w, "python_pending takes true (the Python class has no such method yet)")
     if "input_names" in m:
         names_in = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
         ina = m["input_names"]
@@ -3803,7 +3816,7 @@ def manifest_method(m):
     by_position = list(m.get("python_positional") or [])
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": positional_order(m, inputs) + by_position}
-    for key in ("python_name", "nested_result"):
+    for key in ("python_name", "nested_result", "python_function"):
         if key in m:
             out[key] = m[key]
     if "input_names" in m:
@@ -4915,6 +4928,10 @@ def signature_problems(estimators):
             continue
         args = init.args
         positional = args.args[1:]
+        if e.get("construct_input") == "data" and positional:
+            # V2 validation (audit-p3-n-sigspec T1): WaveletPacket(data, ...): the data is the constructor's input, not a
+            # parameter of the schema
+            positional = positional[1:]
         names = [a.arg for a in positional] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
         if (args.vararg is not None or args.kwarg is not None) and "c_pending" in e:
             continue  # an estimator the C path does not serve yet: its signature is settled by the pass that serves it
@@ -4961,14 +4978,24 @@ def signature_problems(estimators):
             if m.get("op") == "NAMES":
                 problems.extend(names_rule_problems(tree, cls, source, e, m))
                 continue
-            if not m.get("params"):
+            if not m.get("params") or m.get("python_pending"):
                 continue
             # (W2-GEN, audit-p3-n-mixbayes R2-F: the Python method is the method's python_name: MCMC.run; V1 validation:
-            # a method its "defined_in" class defines, mixedmodels' _Results.conf_int / predict, is read there first)
+            # a method its "defined_in" class defines, mixedmodels' _Results.conf_int / predict, is read there first; V2:
+            # a module-level def taking the estimator first, hdbscan's approximate_predict ("python_function"), is read
+            # as a method: its first argument stands for self)
             py_name = m.get("python_name", m["name"])
             fn, seen, todo = None, set(), [cls, source]
             if m.get("defined_in"):
                 todo.insert(0, _class(tree, m["defined_in"]))
+            if m.get("python_function"):
+                fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == m["python_function"]),
+                          None)
+                todo = []
+                if fn is None:
+                    problems.append("%s.%s: no module-level def %s in %s" % (e["name"], m["name"],
+                                                                             m["python_function"], rel))
+                    continue
             while todo and fn is None:  # the class, init_from, then their bases in this module (lane AUDIT-N-SPLIT R2-3)
                 n = todo.pop(0)
                 if n is None or n.name in seen:
@@ -4997,6 +5024,8 @@ def signature_problems(estimators):
             inputs = [n for i in inputs for n in ([aliases[i]] if isinstance(aliases.get(i), str)
                                                    else (aliases.get(i) or [i]))]
             data = {"self", "y", "Y"} | set(inputs)
+            if m.get("python_function") and fn.args.args:
+                data.add(fn.args.args[0].arg)  # the module def's estimator argument stands for self
             undefaulted = fn.args.args[:len(fn.args.args) - len(fn.args.defaults)]
             # (orchestrator, first run on wave 1: only the inputs Python does NOT name are matched by position:
             # ARIMA.forecast(self, steps, exog=None) names its one input `exog`, so `steps` is a required keyword,

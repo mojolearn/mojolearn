@@ -26,7 +26,7 @@
             "",
             "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'"
           ],
-          "stage": "construct", "value": "str",
+          "stage": "fit", "also_stage": "unfitted_call", "value": "str",
           "doc": "'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'.",
           "note": "The door reads it at fit and at variogram / covariance (bindings/geostat_door.mojo:387, :353, `geo_model_kind` with a non-str read as ''); the C path checks it at construction, the one stage before an unfitted variogram call (the C11 call stage is checked only after a fit)."
         },
@@ -34,27 +34,27 @@
           "name": "nu", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_nu_hook", "default": 1.5,
           "pack": {"word": 2},
           "kind_texts": ["", "", "", "", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "construct", "value": "float",
+          "stage": "fit", "also_stage": "unfitted_call", "value": "float",
           "doc": "Smoothness of the Matern model: 0.5, 1.5 or 2.5.",
           "note": "float(nu) then `geo_nu_code` (bindings/geostat_door.mojo:165, read at fit and at evaluation); at construction on the C path, as model."
         },
         {
           "name": "psill", "type": "number", "default": 1.0, "pack": {"word": 3}, "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "construct", "value": "float",
+          "stage": "unfitted_call", "value": "float",
           "doc": "Partial sill used before `fit`.",
           "note": "float() at an unfitted variogram / covariance (bindings/geostat_door.mojo:364); its value rule (`geo_check_params`) is the member's, at that call. Its kind at construction on the C path."
         },
         {
           "name": "range", "type": "number", "default": 1.0, "pack": {"word": 4}, "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "construct", "value": "float",
+          "stage": "unfitted_call", "value": "float",
           "doc": "Range used before `fit`."
         },
         {
           "name": "nugget", "type": "number", "default": 0.0, "pack": {"word": 5}, "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "stage": "construct", "value": "float",
+          "stage": "unfitted_call", "value": "float",
           "doc": "Nugget used before `fit`."
         },
         {
