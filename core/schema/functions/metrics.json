@@ -443,6 +443,230 @@
         {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.')."}
       ],
       "conformance": {"refusal": {"param": "alpha", "kind": "float", "value": -0.5, "text": "alpha must be a real number in [0, 1]"}}
+    },
+    {
+      "name": "dcg_score",
+      "python": "bindings/mojolearn/_metrics_ranking.py",
+      "doc": "Discounted cumulative gain (scikit-learn's dcg_score).",
+      "signature": ["y_true", "y_score", "*", "k", "log_base", "sample_weight", "ignore_ties", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 4, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}, "c": {"int": 1}},
+      "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "y_true", "role": "relevance", "dtypes": ["F32"], "cast": "F32", "shape": "[n,c]", "pack": {"address": 1}, "shape_text": "mojolearn dcg_score: y_true must be a 2-D (n_samples, n_labels) array"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,c]", "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn dcg_score: y_score must have dtype float32 or float64", "shape_text": "mojolearn dcg_score: y_score must be 2-D, got shape {got_shape}", "mismatch_text": {"n": "mojolearn dcg_score: y_score has {got} rows for {expected} samples", "c": "y_true and y_score have different shape"}},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn dcg_score: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn dcg_score: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "k", "type": "number", "default": null, "pack": {"int": 4}, "none": 0, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|float|bool|None", "doc": "Only the k highest scores count (None: all; int(k) of the value, as the door)."},
+        {"name": "log_base", "type": "number", "default": 2, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int|float", "doc": "Base of the logarithm of the discount (> 0, not 1)."},
+        {"name": "ignore_ties", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "True: ties in y_score are not averaged (faster)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The mean discounted cumulative gain."}
+      ],
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "two", "text": "ValueError: invalid literal for int() with base 10: 'two'"}}
+    },
+    {
+      "name": "ndcg_score",
+      "python": "bindings/mojolearn/_metrics_ranking.py",
+      "doc": "Normalized discounted cumulative gain (scikit-learn's ndcg_score).",
+      "signature": ["y_true", "y_score", "*", "k", "sample_weight", "ignore_ties", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 5, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}, "c": {"int": 1}},
+      "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "y_true", "role": "relevance", "dtypes": ["F32"], "cast": "F32", "shape": "[n,c]", "pack": {"address": 1}, "shape_text": "mojolearn ndcg_score: y_true must be a 2-D (n_samples, n_labels) array"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,c]", "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn ndcg_score: y_score must have dtype float32 or float64", "shape_text": "mojolearn ndcg_score: y_score must be 2-D, got shape {got_shape}", "mismatch_text": {"n": "mojolearn ndcg_score: y_score has {got} rows for {expected} samples", "c": "y_true and y_score have different shape"}},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn ndcg_score: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn ndcg_score: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "k", "type": "number", "default": null, "pack": {"int": 4}, "none": 0, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|float|bool|None", "doc": "Only the k highest scores count (None: all; int(k) of the value, as the door)."},
+        {"name": "ignore_ties", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "True: ties in y_score are not averaged (faster)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The mean normalized discounted cumulative gain."}
+      ],
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "two", "text": "ValueError: invalid literal for int() with base 10: 'two'"}}
+    },
+    {
+      "name": "coverage_error",
+      "python": "bindings/mojolearn/_metrics_ranking.py",
+      "doc": "Coverage error of a ranking of labels (scikit-learn's coverage_error).",
+      "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 6, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}, "c": {"int": 1}},
+      "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "y_true", "role": "relevance", "dtypes": ["F32"], "cast": "F32", "shape": "[n,c]", "pack": {"address": 1}, "shape_text": "mojolearn coverage_error: y_true must be a 2-D (n_samples, n_labels) array"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,c]", "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn coverage_error: y_score must have dtype float32 or float64", "shape_text": "mojolearn coverage_error: y_score must be 2-D, got shape {got_shape}", "mismatch_text": {"n": "mojolearn coverage_error: y_score has {got} rows for {expected} samples", "c": "y_true and y_score have different shape"}},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn coverage_error: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn coverage_error: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The coverage error."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "label_ranking_average_precision_score",
+      "python": "bindings/mojolearn/_metrics_ranking.py",
+      "doc": "Label ranking average precision (scikit-learn's label_ranking_average_precision_score).",
+      "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 7, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}, "c": {"int": 1}},
+      "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "y_true", "role": "relevance", "dtypes": ["F32"], "cast": "F32", "shape": "[n,c]", "pack": {"address": 1}, "shape_text": "mojolearn label_ranking_average_precision_score: y_true must be a 2-D (n_samples, n_labels) array"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,c]", "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn label_ranking_average_precision_score: y_score must have dtype float32 or float64", "shape_text": "mojolearn label_ranking_average_precision_score: y_score must be 2-D, got shape {got_shape}", "mismatch_text": {"n": "mojolearn label_ranking_average_precision_score: y_score has {got} rows for {expected} samples", "c": "y_true and y_score have different shape"}},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn label_ranking_average_precision_score: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn label_ranking_average_precision_score: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The label ranking average precision."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "label_ranking_loss",
+      "python": "bindings/mojolearn/_metrics_ranking.py",
+      "doc": "Label ranking loss (scikit-learn's label_ranking_loss).",
+      "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 8, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}, "c": {"int": 1}},
+      "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "y_true", "role": "relevance", "dtypes": ["F32"], "cast": "F32", "shape": "[n,c]", "pack": {"address": 1}, "shape_text": "mojolearn label_ranking_loss: y_true must be a 2-D (n_samples, n_labels) array"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n,c]", "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn label_ranking_loss: y_score must have dtype float32 or float64", "shape_text": "mojolearn label_ranking_loss: y_score must be 2-D, got shape {got_shape}", "mismatch_text": {"n": "mojolearn label_ranking_loss: y_score has {got} rows for {expected} samples", "c": "y_true and y_score have different shape"}},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn label_ranking_loss: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn label_ranking_loss: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The label ranking loss."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "auc",
+      "python": "bindings/mojolearn/_metrics_curves.py",
+      "doc": "Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.",
+      "signature": ["x", "y", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.curves.v1", "operation": 0, "host": "core/metrics_curve_entry.mojo metrics_curve_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}},
+      "mismatch_text": "x and y must have the same length",
+      "fixed": [{"int": 2, "value": 1}, {"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "x", "role": "x", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 0}, "shape_text": "TypeError: mojolearn core C API: auc(): x is given as one vector of points (Python flattens a nested x; flatten it before the call)"},
+        {"name": "y", "role": "y", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 1}, "shape_text": "TypeError: mojolearn core C API: auc(): y is given as one vector of points (Python flattens a nested y; flatten it before the call)"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "area", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The area under the curve."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "roc_curve",
+      "python": "bindings/mojolearn/_metrics_curves.py",
+      "doc": "Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).",
+      "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 1, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "dims": {"n": {"int": 0}, "c": {"int": 5}},
+      "arrays": [
+        {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}, "shape_text": "y_true must be one-dimensional single-label data"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,c]", "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn roc_curve: y_score must have dtype float32 or float64", "shape_text": "mojolearn roc_curve: y_score must be 1-D, got shape {got_shape}", "finite_text": "mojolearn roc_curve: y_score must be finite", "mismatch_text": "mojolearn roc_curve: y_score has {got} rows for {expected} samples"},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn roc_curve: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn roc_curve: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "pos_label", "type": "union", "default": null, "pack": {"int": 2}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}], "kind_texts": ["", "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported", "", "pos_label must use the same type as y_true", ""], "stage": "fit_xy", "value": "int|bool|str|None", "doc": "The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them."},
+        {"name": "drop_intermediate", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Drop the thresholds that do not change the curve's shape."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "fpr", "kind": "data", "dtype": "F64", "pack": {"address": 3}, "capacity": {"int": 6}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "False positive rates, increasing."},
+        {"name": "tpr", "kind": "data", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 8}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "True positive rates, increasing."},
+        {"name": "thresholds", "kind": "data", "dtype": "F64", "pack": {"address": 5}, "capacity": {"int": 9}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "Decreasing thresholds; the first is +inf."},
+        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The curve's length."},
+        {"name": "totals", "kind": "scalar", "dtype": "F64", "pack": {"address": 9}, "elements": 2, "hidden": true, "doc": "The negative and positive totals."},
+        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "doc": "Bit 1: 'No negative samples in y_true, false positive value should be meaningless'; bit 2: 'No positive samples in y_true, true positive value should be meaningless' (Python's UndefinedMetricWarnings)."}
+      ],
+      "conformance": {"refusal": {"param": "pos_label", "kind": "float", "value": 1.0, "text": "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported"}}
+    },
+    {
+      "name": "det_curve",
+      "python": "bindings/mojolearn/_metrics_curves.py",
+      "doc": "Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.",
+      "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 2, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "dims": {"n": {"int": 0}, "c": {"int": 5}},
+      "arrays": [
+        {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}, "shape_text": "y_true must be one-dimensional single-label data"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,c]", "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn det_curve: y_score must have dtype float32 or float64", "shape_text": "mojolearn det_curve: y_score must be 1-D, got shape {got_shape}", "finite_text": "mojolearn det_curve: y_score must be finite", "mismatch_text": "mojolearn det_curve: y_score has {got} rows for {expected} samples"},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn det_curve: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn det_curve: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "pos_label", "type": "union", "default": null, "pack": {"int": 2}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}], "kind_texts": ["", "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported", "", "pos_label must use the same type as y_true", ""], "stage": "fit_xy", "value": "int|bool|str|None", "doc": "The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them."},
+        {"name": "drop_intermediate", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Drop the thresholds that do not change the curve's shape."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "fpr", "kind": "data", "dtype": "F64", "pack": {"address": 3}, "capacity": {"int": 6}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "False positive rates."},
+        {"name": "fnr", "kind": "data", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 8}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "False negative rates."},
+        {"name": "thresholds", "kind": "data", "dtype": "F64", "pack": {"address": 5}, "capacity": {"int": 9}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "Increasing thresholds."},
+        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The curve's length."},
+        {"name": "totals", "kind": "scalar", "dtype": "F64", "pack": {"address": 9}, "elements": 2, "hidden": true, "doc": "The negative and positive totals."}
+      ],
+      "conformance": {"refusal": {"param": "pos_label", "kind": "str", "value": "spam", "text": "pos_label must use the same type as y_true"}}
+    },
+    {
+      "name": "log_loss",
+      "python": "bindings/mojolearn/_metrics_impl.py",
+      "doc": "Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).",
+      "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "labels", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 0, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 10, "floats": 2},
+      "dims": {"n": {"int": 0}, "c": {"int": 5}},
+      "aux_counts": [{"address": 8, "count": {"int": 7}}],
+      "arrays": [
+        {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}, "shape_text": "y_true must be one-dimensional single-label data"},
+        {"name": "y_pred", "role": "probabilities", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,c]", "pack": {"address": 1}, "dtype_text": "TypeError: log_loss probabilities must have dtype float32 or float64", "shape_text": "log_loss probabilities must have shape (n,), (n,1) or (n,k)", "mismatch_text": "y_true and probability row counts differ"},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn log_loss: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn log_loss: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "normalize", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["normalize must be a bool", "normalize must be a bool", "", "normalize must be a bool", "normalize must be a bool"], "stage": "construct", "value": "bool", "doc": "True: the mean loss per sample; False: the sum (a bool only)."},
+        {"name": "labels", "type": "number_list", "default": null, "pack": {"address": 8}, "empty_text": "labels must contain at least one label", "kind_texts": ["labels must be one-dimensional single-label data", "labels must be one-dimensional single-label data", "labels must be one-dimensional single-label data", "labels must be one-dimensional single-label data", "", ""], "stage": "fit_data", "value": "list|tuple|None", "doc": "The class labels (integers), unique, in column order; None: the sorted labels of y_true."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "loss", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "capacity": {"int": 6}, "elements": 1, "doc": "The log loss."}
+      ],
+      "conformance": {"refusal": {"param": "normalize", "kind": "int", "value": 1, "text": "normalize must be a bool"}}
     }
   ]
 }
