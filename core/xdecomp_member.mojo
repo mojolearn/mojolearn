@@ -456,6 +456,13 @@ comptime XDECOMP_BLOCK_MEAN = MEMBER_BLOCK_FAMILY + 2
 comptime XDECOMP_BLOCK_VAR = MEMBER_BLOCK_FAMILY + 3
 comptime XDECOMP_BLOCK_VARIANCE = MEMBER_BLOCK_FAMILY + 4
 comptime XDECOMP_BLOCK_RATIO = MEMBER_BLOCK_FAMILY + 5
+#: `fit_loop_` (lane P3-M-XDEC, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 2.3): EXPORT by name only, float64 1 x 2
+#: (iterations, milliseconds), the pair the Python door packs at fit (bindings/member_xdecomp_boundary_door.mojo
+#: `FitLoop(iterations, loop_ns, True)` -> (iterations, milliseconds())) from the scalars' iteration and nanosecond
+#: words of NMF (2, 4), FastICA (2, 5), FactorAnalysis (2, 3) and AlternatingLeastSquares (3, 4). Refused after an
+#: import (no loop ran). The same number as the sequence member's (sequence/fit_loop_words.mojo pattern, lane
+#: cfix-g); family-local, never an index block (a save and the digest do not read it).
+comptime XDECOMP_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 4097
 
 comptime XDECOMP_ROUTE_RESIDENT = 1
 comptime XDECOMP_ROUTE_NMF_INVERSE = 2
@@ -501,6 +508,13 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # one digest. Rebuilt at each by-index export of the scalars of NMF, FastICA, FactorAnalysis and ALS; empty
     # otherwise. The by-name export (every Python door read, the attributes) is the live `scalars`, unchanged.
     var saved: List[Float64]
+    # THE FIT LOOP RECORD (lane P3-M-XDEC, 2026-12-06): `looped` is True after a member FIT of NMF, FastICA,
+    # FactorAnalysis or AlternatingLeastSquares (its scalars hold the loop's iterations and nanoseconds), False
+    # after an import (a loaded model has no loop to report, as the Python door sets `fit_loop_` at fit only);
+    # `loop_ms` is the float64 (iterations, milliseconds) pair a by-name export of XDECOMP_BLOCK_FIT_LOOP
+    # lends (`_export_fit_loop`), valid until the state's next such export, fit, import or free.
+    var looped: Bool
+    var loop_ms: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -516,6 +530,8 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.users = 0
         self.release_owed = False
         self.saved = List[Float64]()
+        self.looped = False
+        self.loop_ms = List[Float64]()
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -529,6 +545,8 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.blocks = List[List[Float32]]()
         self.scalars = List[Float64]()
         self.saved = List[Float64]()
+        self.looped = False
+        self.loop_ms = List[Float64]()
 
 
 struct XDecompMemberStore(Defaultable, Movable):
@@ -545,7 +563,7 @@ struct XDecompMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV4", 4]  # V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
+comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV5", 5]  # V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1175,6 +1193,7 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # word 4 (wave 4c): the solver loop's nanoseconds, the door's `fit_loop_` (result.loop_ns)
     slot[].scalars = [Float64(nc), Float64(d), Float64(result.iterations), result.error, Float64(result.loop_ns)]
     slot[].fitted = True
+    slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 2 and 4
 
 
 def _query_nmf(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -1375,6 +1394,7 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].features = d
     slot[].scalars = [Float64(nc), Float64(d), Float64(iterations), Float64(code), Float64(cols), Float64(loop_ns[0])]
     slot[].fitted = True
+    slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 2 and 5
 
 
 def _query_ica(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -1564,6 +1584,7 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
+    slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 2 and 3
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _query_fa_rows(slot, call, _FA_TRANSFORM, held)
 
@@ -3618,6 +3639,7 @@ def _fit_als(slot: _Slot, call: _Call) raises:
         slot[].count = n
         slot[].features = Int(slot[].words[4])
         slot[].fitted = True
+        slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 3 and 4
     finally:
         kit.close()
 
@@ -3792,11 +3814,43 @@ def _import_als(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+def _export_fit_loop(slot: _Slot, call: _Call) raises:
+    """`fit_loop_` (XDECOMP_BLOCK_FIT_LOOP, by name; lane P3-M-XDEC): the float64 (iterations, milliseconds) pair
+    of the state's last member fit, from its scalars' iteration and nanosecond words, as the Python door packs it at
+    fit (core/fit_loop_clock.mojo `FitLoop.milliseconds`: the same division). A state that holds no loop record (an
+    import) refuses in Python's words for a loaded model, which has no `fit_loop_`. Once per attribute read: two
+    words written into the slot's own pair, nothing on a fit or a query."""
+    var kind = slot[].kind()
+    var at_iterations = 2
+    var at_ns = -1
+    if kind == XDECOMP_KIND_NMF:
+        at_ns = 4
+    elif kind == XDECOMP_KIND_ICA:
+        at_ns = 5
+    elif kind == XDECOMP_KIND_FA:
+        at_ns = 3
+    elif kind == XDECOMP_KIND_ALS:
+        at_iterations = 3
+        at_ns = 4
+    else:
+        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(call[].block))
+    if not slot[].looped or len(slot[].scalars) <= at_ns:
+        raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'fit_loop_'")
+    var loop = FitLoop(Int(slot[].scalars[at_iterations]), Int(slot[].scalars[at_ns]), True)
+    var pair: List[Float64] = [Float64(loop.iterations), loop.milliseconds()]
+    slot[].loop_ms = pair^
+    call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, 2, MEMBER_F64)
+    call[].block = XDECOMP_BLOCK_FIT_LOOP
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+    if call[].block == XDECOMP_BLOCK_FIT_LOOP and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _export_fit_loop(slot, call)  # `fit_loop_` by name (one compare on every other export)
+        return
     if slot[].kind() == XDECOMP_KIND_NMF:
         _export_nmf(slot, call)
         return

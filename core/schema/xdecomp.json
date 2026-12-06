@@ -145,7 +145,7 @@
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
         {"name": "reconstruction_err_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The beta divergence between X and W @ H."},
-        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -335,7 +335,7 @@
         {"name": "whitening_", "block": "FAMILY+2", "shape": "[c,d]", "dtype": "F32", "doc": "The whitening matrix (whitening only)."},
         {"name": "mean_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean (whitening only)."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
-        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -399,7 +399,7 @@
         {"name": "noise_variance_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Estimated noise variance per feature."},
         {"name": "mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of EM iterations run."},
-        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -1340,7 +1340,7 @@
         {"name": "user_factors_", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors (scikit-learn style name)."},
         {"name": "item_factors", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors."},
         {"name": "item_factors_", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors (scikit-learn style name)."},
-        {"name": "fit_loop_", "c_pending": "AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)", "shape": "[k]", "dtype": "F64", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
+        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
       ]
     }
   ],
