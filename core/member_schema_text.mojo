@@ -483,6 +483,64 @@ def schema_float_fixed(x: Float64, places: Int) -> String:
     return text
 
 
+def schema_float_g(x: Float64) -> String:
+    """PYTHON'S format(x, 'g') (precision 6; lane RECONCILE: the GaussianProcessRegressor ridge notice's words,
+    core/member_notice_text.mojo): the exact binary value rounded half to even to 6 significant digits, laid out in
+    exponent form "d.ddddde+XX" (at least two exponent digits) when the decimal exponent is below -4 or at least 6,
+    else in fixed form, with trailing zeros and a bare point removed ("0.001", "1e-05", "100", "1.23457e+08");
+    "nan", "inf", "-inf", "0", "-0". Integer arithmetic only, as `schema_float_fixed`. Once per notice text."""
+    if x != x:
+        return String("nan")
+    if x - x != x - x:
+        return String("inf") if x > 0.0 else String("-inf")
+    var negative = (bitcast[DType.uint64](x) >> UInt64(63)) != UInt64(0)
+    var text = String("-") if negative else String("")
+    if x == 0.0:
+        return text + "0"
+    var magnitude = -x if negative else x
+    var decpt = 0
+    var exact = _float_exact_digits(magnitude, decpt)
+    var precision = 6
+    var kept = List[UInt8]()
+    for i in range(precision):  # small-loop(six significant digits)
+        kept.append(exact[i] if i < len(exact) else UInt8(0))
+    var half = _rest_against_half(exact, precision)
+    if half > 0 or (half == 0 and (Int(kept[precision - 1]) % 2) == 1):
+        var i = precision - 1
+        while i >= 0:  # small-loop(the carry over six digits)
+            if kept[i] == UInt8(9):
+                kept[i] = UInt8(0)
+                i -= 1
+            else:
+                kept[i] = kept[i] + UInt8(1)
+                break
+        if i < 0:
+            kept[0] = UInt8(1)  # 999999.5 rounds to 1000000: one more digit before the point
+            decpt += 1
+    var e10 = decpt - 1
+    var n = precision
+    while n > 1 and kept[n - 1] == UInt8(0):  # small-loop(the trailing zeros of six digits)
+        n -= 1
+    if e10 < -4 or e10 >= precision:
+        text += _digit_text(kept, 0, 1)
+        if n > 1:
+            text += "." + _digit_text(kept, 1, n)
+        text += "e-" if e10 < 0 else "e+"
+        var a = -e10 if e10 < 0 else e10
+        if a < 10:
+            text += "0"
+        return text + String(a)
+    if e10 < 0:
+        text += "0."
+        for _ in range(-e10 - 1):  # small-loop(the zeros after the point: at most three)
+            text += "0"
+        return text + _digit_text(kept, 0, n)
+    var whole = e10 + 1
+    if n <= whole:
+        return text + _digit_text(kept, 0, whole)
+    return text + _digit_text(kept, 0, whole) + "." + _digit_text(kept, whole, n)
+
+
 def schema_text_repr(value: SchemaValue) -> String:
     """Python's repr of the value (the {repr} of a refusal). A number with a nonempty `text` is a Python
     door's value whose own display the door gave (its str(), or the repr of an object of another type): it is
