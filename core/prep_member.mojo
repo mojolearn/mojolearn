@@ -296,7 +296,7 @@ from core.prep_labels_prog_run import (
     lab_lookup_codes_of, LabelUnbinarize, lab_binarize, lab_buffer_codes, lab_indicator_stage, lab_unbinarize_stage,
     LAB_NONE, LAB_Y_MULTILABEL, lab_row_ones_stage, lab_scatter_ones_of,
 )
-from core.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
+from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_unique_native, _str_codes_native
 from core.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -1020,6 +1020,11 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     # TargetEncoder (kind 12) under PREP_TARGET_ENC_IN_ARENA: the address of its encodings in the caller's arena
     # (0: they are `extra`, the state's own words). Audit lane A6.
     var extra_at: Int
+    # Kind 18's TEXT classes (lane M-PREP): the CLASS TABLE as the lookup reads it and its sorted lookup form, built
+    # ONCE per fit (`_label_table_keep`); every TEXT transform reads them in place (they were a copy of the table and
+    # a sort of the K classes on every call). Empty for every other kind and form.
+    var label_table: StrTable
+    var label_lookup: StrClasses
     # THE STATE'S DEVICE COPY (lane pyout-w6-L6e; `_dev_source`): the device copies of the state's own fitted
     # blocks inside the caller's `resident()` scope. `dev_lock` the slot's own lock word (the build path and
     # `_dev_drop` only); `dev_scope` (acquire / release) the scope word + 1 the memo serves (0: none) and
@@ -1063,6 +1068,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
         self.extra_at = 0
+        self.label_table = StrTable()
+        self.label_lookup = StrClasses(List[Int](), List[Int]())
         self.dev_lock = 0
         self.dev_scope = 0
         self.dev_count = 0
@@ -1094,6 +1101,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
         self.extra_at = 0
+        self.label_table = StrTable()
+        self.label_lookup = StrClasses(List[Int](), List[Int]())
 
 
 struct PrepMemberStore(Defaultable, Movable):
@@ -1114,7 +1123,8 @@ struct PrepMemberStore(Defaultable, Movable):
 # on a field change of the stored type; the slot list's element layout changed though size_of[PrepMemberStore] did not).
 # V4 (lane pyout-w6-L6e): PrepMemberSlot gained the device-copy words `dev_*` (`_dev_source`).
 # V5 (audit lane L6f): PrepMemberSlot gained `dev_epoch`, `dev_epoch_at`, `dev_memo_route`.
-comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV5", 5]
+# V6 (lane M-PREP): PrepMemberSlot gained `label_table`, `label_lookup` (kind 18's TEXT classes, built once per fit).
+comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV6", 6]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -5051,6 +5061,9 @@ def _label_table_keep(slot: _Slot, rows: StrTable, firsts: List[Int]):
     var starts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].scale.unsafe_ptr()))
     var lengths = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))
     var at = 0
+    var known = StrTable()
+    known.starts = List[Int](capacity=k)
+    known.lengths = List[Int](capacity=k)
     for c in range(k):  # driver-loop: over the distinct classes (one code-point run each)
         var row = firsts[c]
         var length = rows.lengths[row]
@@ -5058,30 +5071,18 @@ def _label_table_keep(slot: _Slot, rows: StrTable, firsts: List[Int]):
             unsafe_memcpy(dest=points.unsafe_ptr() + at, src=rows.points.unsafe_ptr() + rows.starts[row], count=length)
         starts[c] = Int32(at)
         lengths[c] = Int32(length)
+        known.starts.append(at)
+        known.lengths.append(length)
         at += length
     slot[].extra = List[Float32](length=max(total, 1), fill=Float32(0))
     unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].extra.unsafe_ptr())),
                   src=points.unsafe_ptr(), count=max(total, 1))
-
-
-def _label_table(slot: _Slot) -> StrTable:
-    # The CLASS TABLE as the lookup reads it (one copy of the held words: the door re-read every class from
-    # `_classes` through the C API on each call).
-    var table = StrTable()
-    var k = len(slot[].scale)
-    var total = len(slot[].extra)
-    table.points = List[UInt32](length=total, fill=UInt32(0))
-    unsafe_memcpy(dest=table.points.unsafe_ptr(),
-                  src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].extra.unsafe_ptr())),
-                  count=total)
-    var starts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].scale.unsafe_ptr()))
-    var lengths = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))
-    table.starts = List[Int](capacity=k)
-    table.lengths = List[Int](capacity=k)
-    for c in range(k):  # driver-loop: over the classes
-        table.starts.append(Int(starts[c]))
-        table.lengths.append(Int(lengths[c]))
-    return table^
+    # THE LOOKUP FORM, ONCE PER FIT (lane M-PREP; loop-prep's kept item): the table as the lookup reads it and its
+    # sorted classes, which every TEXT transform read again (a copy of the table and a sort of the K classes per call,
+    # `_label_table` + `str_classes`, both deleted from the call path). The exported blocks above stay the adapter's.
+    known.points = points^
+    slot[].label_lookup = str_classes(known, k)
+    slot[].label_table = known^
 
 
 def _fit_label_text(slot: _Slot, call: _Call) raises:
@@ -5134,15 +5135,12 @@ def _transform_label_text(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a LabelEncoder text transform writes one int32 code per label into dst")
     if call[].y.rows < 5 or not call[].y.dense_host(MEMBER_I64):
         raise Error("member ABI: a LabelEncoder text transform writes the first five unseen rows into call.y")
-    var known = _label_table(slot)
-    var classes = str_classes(known, K)
-    var unseen = _str_codes_native(rows[], known, classes, call[].dst.data, False)
+    # the class table and its sorted lookup, built once per fit and read in place (lane M-PREP)
+    var unseen = _str_codes_native(rows[], slot[].label_table, slot[].label_lookup, call[].dst.data, False)
     var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
     for u in range(min(len(unseen.rows), 5)):  # driver-loop: over the first five unseen labels
         first[u] = unseen.rows[u]
     call[].value = Float64(unseen.count)
-    _ = known^
-    _ = classes^
 comptime _LABEL_UNSEEN = "mojolearn: y contains previously unseen labels"
 
 
@@ -5511,12 +5509,9 @@ def _binarize_label(slot: _Slot, call: _Call) raises:
         n = len(rows[].starts)
         per = 1
         text_codes = List[Float32](length=max(n, 1), fill=Float32(0))
-        var known = _label_table(slot)
-        var lookup = str_classes(known, kt)
-        _ = _str_codes_native(rows[], known, lookup, Int(text_codes.unsafe_ptr()), True)
+        # the class table and its sorted lookup, built once per fit and read in place (lane M-PREP)
+        _ = _str_codes_native(rows[], slot[].label_table, slot[].label_lookup, Int(text_codes.unsafe_ptr()), True)
         seconds.append(Int(text_codes.unsafe_ptr()))
-        _ = known^
-        _ = lookup^
     elif (form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0:
         if not call[].x.dense_host(MEMBER_F32) or per != 1:
             raise Error("member ABI: a LabelBinarizer code buffer is n float32 words")
