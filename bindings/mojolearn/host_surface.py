@@ -5652,6 +5652,10 @@ PUBLIC_PENDING_LANES = {
     # lane numfix (2026-12-05): LinearDiscriminantAnalysis(solver="svd") refines its SVDs on the data
     # (tools/identity_break.py LANE_REVISIONS "numfix-lda-svd-refine-1"); RECORD OWED at the release
     "x-prep-lda": "stale reference",
+    # lane audit-num (2026-12-05): QuadraticDiscriminantAnalysis(solver="svd") refines its eigenpairs on the rows
+    # (tools/identity_break.py LANE_REVISIONS "auditnum-qda-svd-refine-1"); RECORD OWED at the release
+    "x-prep-qda": "stale reference",
+    "x-prep-user-objects": "stale reference",
     "x-prep-nb-weights": "stale reference",
     "x-prep-priors": "stale reference",
     "x-prep-rfe": "stale reference",

@@ -54,7 +54,7 @@ from x_prep.pt_blocked import (
 )
 from x_prep.label_fast import IDN_LABEL
 from naive_bayes.da import (
-    lda_prep_unit, lda_w_unit, lda_stage2_unit, lda_stage3_unit, qda_cov_unit, qda_prep_unit, qda_dec_unit,
+    lda_prep_unit, lda_w_unit, lda_stage2_unit, lda_stage3_unit, qda_cov_unit, qda_prep_unit, qda_dec_unit, qda_rotate_unit,
     da_shrink_unit, da_pool_unit, sym_fn_unit, da_intercept_unit, evr_unit,
 )
 from x_prep.cat_cls2 import CAT_CLS2_PACK, CAT_PACK_OPS, cat_zero_unit, cat_present_unit, pres_count_unit, pres_write_unit, cat_pack_unit
@@ -309,6 +309,9 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP == 107:
         ii_rowabs_unit(t, f, q)
     # op 108 (te_bucket) is retired: TOMBSTONE in x_prep/target.mojo (MOJOLEARN_XPREP_FAST_TE_PBUCKET_OFF).
+    # op 108 reused (lane audit-num, 2026-12-05): QDA's svd refinement, naive_bayes/da.mojo `qda_rotate_unit`
+    comptime if OP == 108:
+        qda_rotate_unit(t, f, q)
     comptime if OP == 109:
         pt_log_unit(t, f, q)
     comptime if OP == 110:

@@ -1048,6 +1048,8 @@ comptime CLS_OP_LDA_STAGE2 = 38
 comptime CLS_OP_LDA_STAGE3 = 39
 comptime CLS_OP_QDA_COV = 40
 comptime CLS_OP_QDA_PREP = 41
+#: x_prep op 108 (te_bucket's retired id, reused by lane audit-num): naive_bayes/da.mojo `qda_rotate_unit`
+comptime CLS_OP_QDA_ROTATE = 108
 comptime CLS_OP_DA_SHRINK = 81
 comptime CLS_OP_DA_POOL = 82
 comptime CLS_OP_SYM_FN = 83
@@ -1531,6 +1533,35 @@ def cls_qda_fit_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
             program.stage(CLS_OP_DA_POOL, d * d, copy_words)
     var eigh: List[Int] = [cov, d, d * d, ev, evec]
     program.stage(CLS_OP_EIGH, K, eigh)
+    if not eigen:
+        # solver 'svd' (scikit-learn: the SVD of each class's centred rows, S^2 / count against `tol`, an ABSOLUTE
+        # threshold on a variance): the float32 covariance's eigenvalues are off by about eps32 max(S^2), past tol
+        # once the data's variance passes about 1e3, so a singular class was kept. Refined on the rows as
+        # `cls_svd_refine` refines LDA's (lane audit-num, 2026-12-05): P = (x - mean of its class) V of its class
+        # (`qda_rotate_unit`, op 108), H_k = the class covariance of P (the same stage and divisor as `cov`), whose
+        # eigenvalues keep each variance to about eps32 of its own size, eigh(H_k) with the pair-relative test, then
+        # V_k W_k. Two more passes over the rows (n d^2 each) and K small eighs, once per fit. 'eigen' takes the
+        # covariance's eigh as the reference's `_solve_eigen` does.
+        var z = program.work(n * d)
+        var center: List[Int] = [xo, n, d, mean, yo, CLS_NONE, z]
+        program.stage(CLS_OP_CENTER_ROWS, n * d, center)
+        var rows = program.work(n * d)
+        var rotate: List[Int] = [z, n, d, yo, evec, rows]
+        program.stage(CLS_OP_QDA_ROTATE, n * d, rotate)
+        var zeros = program.put_list(List[Float64](length=K * d, fill=0.0))
+        var h = program.alloc(K * d * d)
+        cls_qda_cov(program, mode, rows, n, d, yo, K, zeros, cnt, h)
+        var ev2 = program.alloc(K * d)
+        var w2 = program.alloc(K * d * d)
+        var eigh2: List[Int] = [h, d, d * d, ev2, w2, CLS_EIGH_RR_RELATIVE]
+        program.stage(CLS_OP_EIGH, K, eigh2)
+        var evec2 = program.alloc(K * d * d)
+        for k in range(K):  # driver-loop: one rotation V_k W_k per class (class count)
+            var turn: List[Int] = [evec + k * d * d, d, 1, w2 + k * d * d, d, 1, evec2 + k * d * d, d, d, CLS_NONE,
+                                   CLS_NONE]
+            program.stage(CLS_OP_MATMUL, d * d, turn)
+        ev = ev2
+        evec = evec2
     var qprep: List[Int] = [ev, evec, K, d, reg, cnt, n, rot, logc, s2, gflag, gofs]
     program.stage(CLS_OP_QDA_PREP, K, qprep)
     if store_covariance and not eigen:

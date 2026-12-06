@@ -458,6 +458,7 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
     for k in range(K):  # driver-loop: over the class counts (class count)
         if counts[k] < 2:
             raise Error("mojolearn: y has only 1 sample in a class, covariance is ill defined")
+    # scikit-learn's `scaling_class` (unfloored since lane audit-num: naive_bayes/da.mojo `qda_scal_class`)
     var scalings = done.arena.f32(o.s2)
     for k in range(K):  # driver-loop: rank check per class before raising (class count)
         var above = 0
@@ -465,6 +466,13 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
             if Float64(scalings[k * d + j]) > p[4]:
                 above += 1
         if above < d:
+            if not eigen and Int(counts[k]) <= d:
+                # scikit-learn 1.9's svd-solver text for a class with no more samples than features (lane audit-num)
+                raise Error("mojolearn: the covariance matrix of class code " + String(k) + " is not full rank. When "
+                            + "using `solver='svd'` the number of samples in each class should be more than the "
+                            + "number of features, but that class has " + String(Int(counts[k])) + " samples and "
+                            + String(d) + " features. Try using `solver='eigen'` and setting the parameter "
+                            + "`shrinkage` for regularization.")
             raise Error("mojolearn: the covariance matrix of class code " + String(k) + " is not full rank. Increase the value of `"
                         + (String("shrinkage") if eigen else String("reg_param")) + "` to reduce the collinearity.")
     slot[].clear()

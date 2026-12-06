@@ -2093,6 +2093,13 @@ LANE_REVISIONS = {
     # (x-prep-da-solvers, -priors, -rfe, -score-edges and m-gridsearch-methods fit svd LDAs too; their revisions
     # above already hold their shipped cells stale, and the release records them at the new bits)
     "x-prep-lda": "numfix-lda-svd-refine-1",
+    # lane audit-num (2026-12-05): QuadraticDiscriminantAnalysis(solver="svd") refines each class's eigenpairs on its
+    # rows (P = (x - mean) V, the covariance of P, its eigh), and the scalings are no longer floored (both solvers)
+    "x-prep-qda": "auditnum-qda-svd-refine-1",
+    "x-prep-qda-methods": "auditnum-qda-svd-refine-1",
+    # (x-prep-user-objects fits QuadraticDiscriminantAnalysis(reg_param=0.25), the svd solver, and hashes its
+    # covariance_ and predict_proba; x-prep-da-solvers and -priors fit svd QDAs too, already held stale above)
+    "x-prep-user-objects": "auditnum-qda-svd-refine-1",
     "x-prep-score-edges-rfe-fit-transform": "numfix-lda-svd-refine-1",
 }
 
@@ -2170,6 +2177,9 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "x-prep-qda": ("2026-12-05 (lane audit-num): QuadraticDiscriminantAnalysis(solver='svd') refines each class's eigenpairs on its centred rows (P = (x - mean) V, the class covariance of P, its eigh with the pair-relative stop) instead of taking them from the float32 covariance, and the scalings (both solvers) are no longer floored at max 2^-23 (the rank test reads them as scikit-learn does); rotations_, scalings_ and every read of an svd fit move; fixture unchanged"),
+    "x-prep-qda-methods": ("2026-12-05 (lane audit-num): QuadraticDiscriminantAnalysis(solver='svd') refines each class's eigenpairs on its centred rows (P = (x - mean) V, the class covariance of P, its eigh with the pair-relative stop) instead of taking them from the float32 covariance, and the scalings (both solvers) are no longer floored at max 2^-23 (the rank test reads them as scikit-learn does); rotations_, scalings_ and every read of an svd fit move; fixture unchanged"),
+    "x-prep-user-objects": ("2026-12-05 (lane audit-num): QuadraticDiscriminantAnalysis(solver='svd') refines each class's eigenpairs on its centred rows (P = (x - mean) V, the class covariance of P, its eigh with the pair-relative stop) instead of taking them from the float32 covariance, and the scalings (both solvers) are no longer floored at max 2^-23 (the rank test reads them as scikit-learn does); rotations_, scalings_ and every read of an svd fit move; fixture unchanged"),
     "chem-read": ("2026-12-05 (lane audit-num): read_smiles kekulises a molecule written aromatic and perceives aromaticity over the relevant cycles (RDKit's symmetrised SSSR), so an aromatic spelling of a system aromatic only as a whole (azulene) reads its fusion bond single and a cage or bridged graph takes RDKit's ring set; the words move only for such molecules; fixture unchanged"),
     "chem-morgan": ("2026-12-05 (lane audit-num): read_smiles kekulises a molecule written aromatic and perceives aromaticity over the relevant cycles (RDKit's symmetrised SSSR), so an aromatic spelling of a system aromatic only as a whole (azulene) reads its fusion bond single and a cage or bridged graph takes RDKit's ring set; the words move only for such molecules; fixture unchanged"),
     "chem-paths": ("2026-12-05 (lane audit-num): read_smiles kekulises a molecule written aromatic and perceives aromaticity over the relevant cycles (RDKit's symmetrised SSSR), so an aromatic spelling of a system aromatic only as a whole (azulene) reads its fusion bond single and a cage or bridged graph takes RDKit's ring set; the words move only for such molecules; fixture unchanged"),

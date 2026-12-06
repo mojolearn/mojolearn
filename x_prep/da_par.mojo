@@ -29,6 +29,7 @@ from max.gpu.sync import barrier
 
 from x_prep.common import FP, IP, p, ld, st
 from x_prep.prims import add, sub, mul, div, logf, sqrtf
+from naive_bayes.da import qda_scal_class
 
 comptime DA_TPB = 128
 comptime DT = 32
@@ -213,37 +214,12 @@ def lda3_dot_kernel(f: FP, q: IP):
 
 # ---------------------------------------------------------------- qda_prep
 def qda_prep_scal_kernel(f: FP, q: IP):
-    """t = k: S2 (floored) and LOGC[k], `qda_prep_unit` without R."""
+    """t = k: naive_bayes/da.mojo `qda_scal_class` (S2OUT, LOGC[k]), `qda_prep_unit` without R."""
     var k = _tid()
     var K = p(q, 2)
     if k >= K:
         return
-    var d = p(q, 3)
-    var reg = ld(f, p(q, 4))
-    var E = p(q, 0) + k * d
-    var smax = Float32(0)
-    for r in range(d):
-        var e = ld(f, E + r)
-        if e < Float32(0):
-            e = Float32(0)
-        var s2 = add(mul(sub(Float32(1), reg), e), reg)
-        st(f, p(q, 9) + k * d + r, s2)
-        if s2 > smax:
-            smax = s2
-    var floor = mul(smax, Float32(1.1920929e-07))
-    if smax <= Float32(0):
-        floor = Float32(1)
-    var sl = Float32(0)
-    for r in range(d):
-        var s2 = ld(f, p(q, 9) + k * d + r)
-        if s2 < floor:
-            s2 = floor
-            st(f, p(q, 9) + k * d + r, s2)
-        sl = add(sl, logf(s2))
-    var prior = div(ld(f, p(q, 5) + k), Float32(p(q, 6)))
-    if p(q, 10) != 0:
-        prior = ld(f, p(q, 11) + k)
-    st(f, p(q, 8) + k, sub(logf(prior), mul(Float32(0.5), sl)))
+    qda_scal_class(k, f, q)
 
 
 def qda_prep_rot_kernel(f: FP, q: IP):

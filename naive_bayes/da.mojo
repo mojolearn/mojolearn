@@ -187,44 +187,66 @@ def qda_cov_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 6) + t, div(s, ld(f, p(q, 5) + k)))
 
 
-def qda_prep_unit(t: Int, f: FP, q: IP):
-    """q = [EVAL, EVEC, K, d, REG, CNT, n, R, LOGC, S2OUT, GIVEN, PIN]; t = class k
-    (GIVEN: the prior is PIN[k], the `priors` option, instead of CNT[k] / n).
-    S2 = (1 - reg) max(E, 0) + reg, floored at max(S2) * 2^-23 (a singular
-    class covariance, where the reference divides by zero and returns NaN,
-    stays finite); R[k][c, r] = V[c, r] / sqrt(S2[r]);
-    LOGC[k] = log(CNT[k] / n) - 0.5 sum_r log S2[r]."""
+@always_inline
+def qda_scal_class(k: Int, f: FP, q: IP):
+    """`qda_prep_unit`'s scalings and LOGC of class k, the one body of the host unit and the device's
+    `qda_prep_scal_kernel` (x_prep/da_par.mojo; lane audit-num, 2026-12-05: the kernel held a copy of this math).
+    S2 = (1 - reg) max(E, 0) + reg into S2 (q[9]: scikit-learn's `scaling_class`, what the rank test against `tol`,
+    R and LOGC read); LOGC[k] = log(prior) - 0.5 sum_r log S2[r], r ascending.
+    Lane audit-num, 2026-12-05: S2 is no longer floored at max(S2) 2^-23. The floor kept a singular class finite,
+    but the rank test read the floored words, and the floor passes tol (1e-4) once max(S2) passes 839, so a
+    singular class of large-variance data was admitted; and an admitted class with a variance below the floor was
+    scored with the floor, not its own variance as scikit-learn scores it. Every caller now refuses a class with
+    any S2 <= tol (tol >= 0: scikit-learn's `rank < n_features` refusal, core/discriminant_member.mojo `_fit_qda`,
+    checks/native_tests/prep_da_host.mojo `qda_fit`) before R or LOGC is read, so an admitted S2 is > 0 and the
+    floor had no case left. (max(E, 0): the svd solver's S^2 / n is never negative; a rounding below 0 is refused
+    either way.)"""
     var d = p(q, 3)
-    var k = t
     var reg = ld(f, p(q, 4))
     var E = p(q, 0) + k * d
-    var V = p(q, 1) + k * d * d
-    var smax = Float32(0)
+    var sl = Float32(0)
     for r in range(d):
         var e = ld(f, E + r)
         if e < Float32(0):
             e = Float32(0)
         var s2 = add(mul(sub(Float32(1), reg), e), reg)
         st(f, p(q, 9) + k * d + r, s2)
-        if s2 > smax:
-            smax = s2
-    var floor = mul(smax, Float32(1.1920929e-07))
-    if smax <= Float32(0):
-        floor = Float32(1)
-    var sl = Float32(0)
-    for r in range(d):
-        var s2 = ld(f, p(q, 9) + k * d + r)
-        if s2 < floor:
-            s2 = floor
-            st(f, p(q, 9) + k * d + r, s2)
         sl = add(sl, logf(s2))
-        var inv = div(Float32(1), sqrtf(s2))
-        for c in range(d):
-            st(f, p(q, 7) + k * d * d + c * d + r, mul(ld(f, V + c * d + r), inv))
     var prior = div(ld(f, p(q, 5) + k), Float32(p(q, 6)))
     if p(q, 10) != 0:
         prior = ld(f, p(q, 11) + k)
     st(f, p(q, 8) + k, sub(logf(prior), mul(Float32(0.5), sl)))
+
+
+def qda_prep_unit(t: Int, f: FP, q: IP):
+    """q = [EVAL, EVEC, K, d, REG, CNT, n, R, LOGC, S2OUT, GIVEN, PIN]; t = class k
+    (GIVEN: the prior is PIN[k], the `priors` option, instead of CNT[k] / n).
+    `qda_scal_class` (S2OUT and LOGC[k]), then R[k][c, r] = V[c, r] / sqrt(S2OUT[r])."""
+    var d = p(q, 3)
+    var k = t
+    qda_scal_class(k, f, q)
+    var V = p(q, 1) + k * d * d
+    for r in range(d):
+        var inv = div(Float32(1), sqrtf(ld(f, p(q, 9) + k * d + r)))
+        for c in range(d):
+            st(f, p(q, 7) + k * d * d + c * d + r, mul(ld(f, V + c * d + r), inv))
+
+
+def qda_rotate_unit(t: Int, f: FP, q: IP):
+    """q = [Z, n, d, Y, V, P]; t = i * d + r: P[i, r] = sum_c Z[i, c] V[y_i][c, r], c ascending: row i (centred on
+    its class's mean) along its own class's covariance eigenvectors (V[k][c, r], component c of vector r, as
+    `eigh_unit` writes them). QuadraticDiscriminantAnalysis' svd refinement (core/prep_classify_prog_run.mojo
+    `cls_qda_fit_program`; lane audit-num, 2026-12-05). Y: the float class codes."""
+    var d = p(q, 2)
+    var i = t // d
+    var r = t % d
+    var k = Int(ftz(ld(f, p(q, 3) + i)))
+    var Z = p(q, 0) + i * d
+    var V = p(q, 4) + k * d * d
+    var s = Float32(0)
+    for c in range(d):
+        s = add(s, mul(ld(f, Z + c), ld(f, V + c * d + r)))
+    st(f, p(q, 5) + t, s)
 
 
 def qda_dec_unit(t: Int, f: FP, q: IP):
