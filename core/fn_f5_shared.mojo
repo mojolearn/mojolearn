@@ -23,7 +23,7 @@ core/pharmadev_fn_entry.mojo, core/pmx_fn_entry.mojo). Python-free; no state.
 Cost: once per call each (a text of a few bytes, a shape of at most a few axes, the output buffers at their real
 size, which the Python door allocates too). Nothing per element."""
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import MEMBER_F64, MEMBER_I64
+from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_U8
 from core.result_store import ResultArray, result_mint
 
 comptime F5IntPtr = MutPointer[Int, MutUntrackedOrigin]
@@ -97,6 +97,8 @@ def f5_count(shape: List[Int]) -> Int:
 def _item_bytes(dtype: Int) -> Int:
     if dtype == MEMBER_F64 or dtype == MEMBER_I64:
         return 8
+    if dtype == MEMBER_U8:
+        return 1  # a bool byte (Python's bool fields: OptimizeResult.success; result_item_bytes(MEMBER_U8) == 1)
     return 4
 
 
