@@ -358,7 +358,8 @@ def xd_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
     var want = xd_schema(op)
     if na != want[0] or ni != want[1] or nf != want[2]:
         raise Error("x_decomp native ABI: operation " + String(op) + " takes " + String(want[0])
-                    + " addresses, " + String(want[1]) + " integers and " + String(want[2]) + " floats")
+                    + " addresses, " + String(want[1]) + " integers and " + String(want[2]) + " floats"
+                    + " (got " + String(na) + ", " + String(ni) + ", " + String(nf) + ")")
     if result == 0:
         raise Error("x_decomp native ABI: null result address")
 
