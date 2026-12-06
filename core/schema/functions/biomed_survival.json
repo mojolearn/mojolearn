@@ -27,7 +27,6 @@
       "signature": ["long_form", "cv_id", "cv_time", "cv_values", "id_col", "event_col", "start_col", "stop_col", "add_enum", "overwrite", "cumulative_sum", "cumulative_sum_prefix", "delay"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "c_pending": "NotImplementedError: mojolearn core C API: survival.add_covariate_to_timeline is not served yet (its output rows are bounded by the sum of the two tables' rows, a data-output bound the function call has no form for: SHARED NEED of lane NEW-BIOMED)",
       "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 1, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 12, "floats": 1},
       "dims": {"n": {"int": 0}, "c": {"int": 1}, "m": {"int": 2}, "q": {"int": 3}, "r": null},
       "arrays": [
@@ -48,9 +47,9 @@
         {"name": "delay", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: delay must be a number, got {repr}", "TypeError: delay must be a number, got None"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: delay parameter must be equal to or greater than 0"}, "stage": "construct", "value": "float", "doc": "Each change takes effect this long after its time."}
       ],
       "outputs": [
-        {"name": "long_form", "kind": "data", "dtype": "F64", "shape": "[r,c]", "pack": {"address": 4}, "capacity": {"int": 11}, "bound": "n", "count": "result", "doc": "The split table: long_form's columns, start, stop and event rewritten per interval."},
-        {"name": "covariates", "kind": "data", "dtype": "F64", "shape": "[r,q]", "pack": {"address": 5}, "bound": "n", "count": "result", "doc": "The changed covariates in force on each interval (NaN before the first change; 0 with cumulative_sum)."},
-        {"name": "enum", "kind": "data", "dtype": "F64", "shape": "[r]", "pack": {"address": 6}, "bound": "n", "count": "result", "when": {"int": 9, "equals": 1}, "doc": "With add_enum: each interval's number within its subject."}
+        {"name": "long_form", "kind": "data", "dtype": "F64", "shape": "[r,c]", "pack": {"address": 4}, "capacity": {"int": 11}, "bound": "n", "bound_plus": "m", "count": "result", "doc": "The split table: long_form's columns, start, stop and event rewritten per interval."},
+        {"name": "covariates", "kind": "data", "dtype": "F64", "shape": "[r,q]", "pack": {"address": 5}, "bound": "n", "bound_plus": "m", "count": "result", "doc": "The changed covariates in force on each interval (NaN before the first change; 0 with cumulative_sum)."},
+        {"name": "enum", "kind": "data", "dtype": "F64", "shape": "[r]", "pack": {"address": 6}, "bound": "n", "bound_plus": "m", "count": "result", "when": {"int": 9, "equals": 1}, "doc": "With add_enum: each interval's number within its subject."}
       ]
     },
     {
