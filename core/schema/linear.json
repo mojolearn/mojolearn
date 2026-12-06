@@ -5,6 +5,15 @@
     {
       "name": "LinearRegression",
       "kind": 0,
+      "role": "regressor",
+      "python": "bindings/mojolearn/linear_model.py",
+      "doc": "Ordinary least squares linear regression.",
+      "signature": [
+        "*",
+        "fit_intercept",
+        "numeric_mode",
+        "device"
+      ],
       "words": 3,
       "fixed": {
         "0": 0.0,
@@ -25,7 +34,9 @@
             "",
             ""
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Whether to fit an intercept."
         },
         {
           "name": "numeric_mode",
@@ -39,7 +50,9 @@
             ""
           ],
           "enum_text": "numeric_mode must be fast, identical or None",
-          "stage": "fit"
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
         },
         {
           "name": "device",
@@ -53,7 +66,9 @@
             ""
           ],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         }
       ],
       "methods": [
@@ -81,26 +96,41 @@
           "name": "coef_",
           "block": "COEF",
           "shape": "[d]",
-          "dtype": "F32"
+          "dtype": "F32",
+          "doc": "The fitted coefficients."
         },
         {
           "name": "intercept_",
           "block": "SCALARS",
           "at": 0,
           "shape": "scalar",
-          "dtype": "F64"
+          "dtype": "F64",
+          "doc": "The fitted intercept; 0.0 when `fit_intercept` is False."
         },
         {
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",
-          "dtype": "I64"
+          "dtype": "I64",
+          "doc": "The number of features seen in `fit`."
         }
       ]
     },
     {
       "name": "Ridge",
       "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/linear_model.py",
+      "doc": "Linear least squares with l2 regularization.",
+      "signature": [
+        "alpha",
+        "*",
+        "solver",
+        "fit_intercept",
+        "normalize",
+        "numeric_mode",
+        "device"
+      ],
       "words": 3,
       "fixed": {
         "0": 1.0
@@ -125,7 +155,9 @@
             "inclusive": true,
             "text": "alpha must be non-negative, got {str}"
           },
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Regularization strength, non-negative."
         },
         {
           "name": "solver",
@@ -147,7 +179,9 @@
             "",
             "TypeError: solver {repr} is not supported"
           ],
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "`'auto'` means `'eig'`, the one solver implemented."
         },
         {
           "name": "normalize",
@@ -162,7 +196,9 @@
             "",
             ""
           ],
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Only False is supported; True raises `NotImplementedError`."
         },
         {
           "name": "fit_intercept",
@@ -178,7 +214,9 @@
             "",
             ""
           ],
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Whether to fit an intercept."
         },
         {
           "name": "numeric_mode",
@@ -192,7 +230,9 @@
             ""
           ],
           "enum_text": "numeric_mode must be fast, identical or None",
-          "stage": "fit"
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
         },
         {
           "name": "device",
@@ -206,7 +246,9 @@
             ""
           ],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         }
       ],
       "methods": [
@@ -234,20 +276,23 @@
           "name": "coef_",
           "block": "COEF",
           "shape": "[t,d]",
-          "dtype": "F32"
+          "dtype": "F32",
+          "doc": "The fitted coefficients, one row per target for a 2-D `y`."
         },
         {
           "name": "intercept_",
           "block": "SCALARS",
           "at": 0,
           "shape": "scalar",
-          "dtype": "F64"
+          "dtype": "F64",
+          "doc": "The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False."
         },
         {
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",
-          "dtype": "I64"
+          "dtype": "I64",
+          "doc": "The number of features seen in `fit`."
         }
       ]
     }

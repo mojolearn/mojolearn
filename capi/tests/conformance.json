@@ -1,0 +1,143 @@
+{
+  "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
+  "schema_hash": 192793805778674308,
+  "fixture": {
+    "rows": 12,
+    "cols": 3,
+    "x": [
+      -0.25,
+      0.0,
+      0.25,
+      0.0,
+      0.25,
+      -0.25,
+      0.25,
+      -0.25,
+      0.0,
+      -0.25,
+      0.0,
+      0.25,
+      0.0,
+      0.25,
+      -0.25,
+      0.25,
+      -0.25,
+      0.0,
+      9.75,
+      10.0,
+      10.25,
+      10.0,
+      10.25,
+      9.75,
+      10.25,
+      9.75,
+      10.0,
+      9.75,
+      10.0,
+      10.25,
+      10.0,
+      10.25,
+      9.75,
+      10.25,
+      9.75,
+      10.0
+    ],
+    "y": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      9.0,
+      10.0,
+      11.0
+    ],
+    "y_codes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "classes": 2
+  },
+  "estimators": [
+    {
+      "name": "RandomForestClassifier",
+      "construct_defaults": true,
+      "refusal": {
+        "param": "criterion",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "criterion=None is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+      }
+    },
+    {
+      "name": "RandomForestRegressor",
+      "construct_defaults": true,
+      "refusal": {
+        "param": "criterion",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "criterion=None is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+      }
+    },
+    {
+      "name": "KMeans",
+      "construct_defaults": true,
+      "refusal": {
+        "param": "init",
+        "kind": "None",
+        "value": null,
+        "stage": "fit",
+        "text": "TypeError: mojolearn core C API: init is a name or an int code, got None"
+      }
+    },
+    {
+      "name": "LinearRegression",
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "numeric_mode must be fast, identical or None"
+      }
+    },
+    {
+      "name": "Ridge",
+      "construct_defaults": true,
+      "refusal": {
+        "param": "alpha",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "fit_xy",
+        "text": "TypeError: '<' not supported between instances of 'str' and 'float'"
+      }
+    },
+    {
+      "name": "StandardScaler",
+      "construct_defaults": true,
+      "refusal": {
+        "param": "copy",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "fit",
+        "text": "copy, with_mean and with_std must be bools"
+      }
+    }
+  ]
+}

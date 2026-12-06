@@ -12,7 +12,7 @@ from core.member_schema_types import (
 
 comptime SCHEMA_ESTIMATOR_COUNT = 6
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 60962137960816825
+comptime SCHEMA_HASH = 192793805778674308
 # The table index of each estimator (a door names its estimator by it: no name search).
 comptime SCHEMA_INDEX_RANDOMFORESTCLASSIFIER = 0
 comptime SCHEMA_INDEX_RANDOMFORESTREGRESSOR = 1

@@ -5,6 +5,25 @@
     {
       "name": "KMeans",
       "kind": 0,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/cluster.py",
+      "doc": "K-means clustering.",
+      "signature": [
+        "n_clusters",
+        "init",
+        "n_init",
+        "max_iter",
+        "tol",
+        "random_state",
+        "init_centroids",
+        "metric",
+        "oversampling_factor",
+        "*",
+        "verbose",
+        "copy_x",
+        "numeric_mode",
+        "device"
+      ],
       "words": 8,
       "fixed": {},
       "params": [
@@ -30,7 +49,9 @@
             "",
             "TypeError: mojolearn core C API: init is a name or an int code, got {repr}"
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "str|array",
+          "doc": "How the starting centers are chosen."
         },
         {
           "name": "init_centroids",
@@ -45,7 +66,9 @@
             "",
             ""
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "array|None",
+          "doc": "Starting centers for `init='array'`."
         },
         {
           "name": "metric",
@@ -67,7 +90,9 @@
             "",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "str",
+          "doc": "'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances."
         },
         {
           "name": "oversampling_factor",
@@ -83,7 +108,9 @@
             "TypeError: mojolearn: oversampling_factor must be a float, got str",
             "TypeError: mojolearn: oversampling_factor must be a float, got NoneType"
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "float",
+          "doc": "Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling."
         },
         {
           "name": "tol",
@@ -99,7 +126,9 @@
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Stop when the centers move less than this between iterations."
         },
         {
           "name": "random_state",
@@ -116,7 +145,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Seed for the starting centers."
         },
         {
           "name": "n_clusters",
@@ -137,7 +168,9 @@
             "value": 1,
             "inclusive": true,
             "text": "ValueError: n_clusters must be at least 1, got {repr}"
-          }
+          },
+          "value": "int",
+          "doc": "Number of clusters."
         },
         {
           "name": "max_iter",
@@ -153,7 +186,9 @@
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Maximum number of iterations per restart."
         },
         {
           "name": "n_init",
@@ -169,7 +204,9 @@
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
-          "stage": "fit_xy"
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Number of restarts."
         },
         {
           "name": "verbose",
@@ -182,7 +219,9 @@
             "",
             ""
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for scikit-learn compatibility; ignored."
         },
         {
           "name": "copy_x",
@@ -195,7 +234,9 @@
             "",
             ""
           ],
-          "stage": "fit"
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; ignored."
         },
         {
           "name": "numeric_mode",
@@ -209,7 +250,9 @@
             ""
           ],
           "enum_text": "numeric_mode must be fast, identical or None",
-          "stage": "fit"
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
         },
         {
           "name": "device",
@@ -223,7 +266,9 @@
             ""
           ],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         }
       ],
       "methods": [
@@ -278,13 +323,15 @@
           "name": "cluster_centers_",
           "block": "FAMILY",
           "shape": "[k,d]",
-          "dtype": "F32"
+          "dtype": "F32",
+          "doc": "The fitted centers."
         },
         {
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",
-          "dtype": "I64"
+          "dtype": "I64",
+          "doc": "Number of features seen during `fit`."
         }
       ]
     }

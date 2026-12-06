@@ -9,6 +9,16 @@ This tool reads every file (imports nothing of the package, compiles nothing) an
     core/member_schema_table.mojo     the table core reads (core/member_schema.mojo packs named values with it)
     capi/mojolearn_estimators.h       the C section: one #define set per estimator, and its parameters,
                                       methods and attributes as a comment table (included by mojolearn_core.h)
+    capi/mojolearn_api.json           THE MANIFEST (lane ADAPTER-GEN): the adapter-facing view every language's
+                                      wrappers are generated from (tools/ops/gen_adapters.py): ABI version, schema
+                                      hash, per estimator its params in SIGNATURE order (value type, default,
+                                      choices, keyword-only, stage, doc), methods (operation, inputs, output dtype
+                                      / shape rule / role, fit_output) and attributes (shape rule, dtype, doc). No
+                                      door-internal text and no word number.
+    capi/tests/conformance.json       THE CONFORMANCE CASES (language-neutral): per estimator a construction with
+                                      the defaults and one refusal (parameter, value, stage, the core's exact text)
+                                      on a shared fixture; capi/tests/conformance.h is the same data for C. The C
+                                      smoke and the R tests replay them; a new adapter's runner replays them too.
 
     python3 tools/ops/gen_member_schema.py            write both
     python3 tools/ops/gen_member_schema.py --check    rc 1 when a file differs from what the JSON gives
@@ -16,7 +26,10 @@ This tool reads every file (imports nothing of the package, compiles nothing) an
 
 THE JSON (one file per family; core/schema/scaler.json is the smallest example, forest.json the largest):
   {"family": "<MEMBER_FAMILY_ suffix>", "source": "<where the truth was read: class signature, door unpack>",
-   "estimators": [{"name": <Python class>, "kind": <kind word>, "words": <NEW word count before any slots>,
+   "estimators": [{"name": <Python class>, "kind": <kind word>, "role": transformer | clusterer | regressor | classifier,
+                   "python": <bindings/mojolearn/<module>.py of the class>, "doc": <the class's first line>,
+                   "signature": [<the Python __init__'s names in order; "*" before the keyword-only ones>],
+                   "words": <NEW word count before any slots>,
                    "fixed": {"<word>": value}, "slots": {"head", "count", "count_word"} (forests only),
                    "fixed_slots": {"<slot>": int},
                    "params": [<in the order the Python door CHECKS them>],
@@ -39,12 +52,16 @@ THE JSON (one file per family; core/schema/scaler.json is the smallest example, 
             "min" / "max": {"value", "inclusive", "text"}, "nan_refused": true (the door's test is "inside the range", so
             NaN fails it with the low text; without it NaN passes, as an "outside" test such as alpha < 0), "spellings": {text: code}, "refused": {text: refusal},
             "enum_text", "refuse_if": "truthy" | "not_none", "refuse_text", "requires": {"param", "text"},
-            "c_refused": {text: refusal} (a spelling Python takes that the C path cannot serve yet)}
+            "c_refused": {text: refusal} (a spelling Python takes that the C path cannot serve yet),
+            "value": the adapter-facing value type ("bool", "int", "float", "str", "None", "array", "dict" joined
+            by "|": "int|None"), "doc": one line (the Python docstring's first sentence)}
+  an attribute also carries "doc" (one line).
   Texts take {repr} {str} {type} {estimator}.
 
 The families are independent units but there are four small files: serial by nature (well under a second).
 """
 import argparse
+import ast
 import hashlib
 import json
 import re
@@ -55,6 +72,10 @@ REPO = Path(__file__).resolve().parents[2]
 SCHEMA_DIR = REPO / "core" / "schema"
 MOJO_OUT = REPO / "core" / "member_schema_table.mojo"
 C_OUT = REPO / "capi" / "mojolearn_estimators.h"
+API_OUT = REPO / "capi" / "mojolearn_api.json"
+CONFORMANCE_OUT = REPO / "capi" / "tests" / "conformance.json"
+CONFORMANCE_C_OUT = REPO / "capi" / "tests" / "conformance.h"
+CAPI_ABI = REPO / "capi" / "capi_abi.mojo"
 FAMILIES = REPO / "core" / "member_families.mojo"
 MEMBER_ABI = REPO / "core" / "member_abi.mojo"
 
@@ -198,13 +219,28 @@ def load():
     return estimators, schema_hash(docs)
 
 
+VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict"}
+ROLES_OF_ESTIMATOR = {"transformer", "clusterer", "regressor", "classifier"}
+
+
 def check(e):
     where = "%s %s" % (e["_file"], e.get("name"))
-    for key in ("name", "kind", "words", "params", "methods", "attributes"):
+    for key in ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes"):
         if key not in e:
             raise SchemaError("%s: no %r" % (where, key))
+    if e["role"] not in ROLES_OF_ESTIMATOR:
+        raise SchemaError("%s: role %r (%s)" % (where, e["role"], " | ".join(sorted(ROLES_OF_ESTIMATOR))))
+    sig = [x for x in e["signature"] if x != "*"]
+    if e["signature"].count("*") > 1 or sorted(sig) != sorted(q["name"] for q in e["params"]) or len(set(sig)) != len(sig):
+        raise SchemaError("%s: signature %s names other parameters than params" % (where, e["signature"]))
+    for a in e["attributes"]:
+        if not a.get("doc"):
+            raise SchemaError("%s: attribute %s: no doc" % (where, a["name"]))
     seen = set()
     for p in e["params"]:
+        if not p.get("doc") or not set(p.get("value", "").split("|")) <= VALUE_PARTS:
+            raise SchemaError("%s: %s: a doc and a value type (%s joined by |) are required" % (
+                where, p["name"], ", ".join(sorted(VALUE_PARTS))))
         if p["name"] in seen:
             raise SchemaError("%s: parameter %s twice" % (where, p["name"]))
         seen.add(p["name"])
@@ -402,16 +438,180 @@ def c_text(estimators, digest):
     return "\n".join(out) + "\n"
 
 
+# ---- THE MANIFEST (capi/mojolearn_api.json)
+
+
+def abi_version():
+    m = re.search(r"^comptime CAPI_ABI_VERSION = (\d+)", CAPI_ABI.read_text(), re.M)
+    if not m:
+        raise SchemaError("capi/capi_abi.mojo has no CAPI_ABI_VERSION")
+    return int(m.group(1))
+
+
+def choices(p):
+    if p["type"] == "enum":
+        return list(p.get("spellings", {}))
+    if p["type"] == "mode":
+        return ["fast", "identical"]
+    if p["type"] == "device":
+        return ["gpu", "cpu"]
+    if p["type"] == "max_features":
+        return ["sqrt", "log2"]
+    return None
+
+
+def manifest_method(m):
+    inputs = []
+    for spec in m["inputs"]:
+        found = INPUT_RE.match(spec)
+        inputs.append({"name": found.group(1), "dtype": "I32" if found.group(2) == "I32codes" else found.group(2),
+                       "shape": "[%s]" % found.group(3), "optional": found.group(4) == "?",
+                       "class_codes": found.group(2) == "I32codes"})
+    if m["output"] == "self":
+        output = {"form": "self", "dtype": None, "shape": None}
+    else:
+        found = OUTPUT_RE.match(m["output"])
+        output = {"form": "rows" if found.group(2) else "scalar", "dtype": found.group(1),
+                  "shape": ("[%s]" % found.group(2)) if found.group(2) else None}
+    output["role"] = m.get("role", "values")
+    return {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output}
+
+
+def manifest_text(estimators, digest):
+    out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
+           "abi_version": abi_version(), "schema_hash": digest,
+           "value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4},
+           "stages": {"construct": 0, "fit": 1, "fit_xy": 2, "fit_data": 3},
+           "estimators": []}
+    for e in estimators:
+        by_name = {p["name"]: p for p in e["params"]}
+        params = []
+        keyword_only = False
+        for name in e["signature"]:
+            if name == "*":
+                keyword_only = True
+                continue
+            p = by_name[name]
+            entry = {"name": name, "value": p["value"], "default": p.get("default"), "keyword_only": keyword_only,
+                     "stage": p["stage"], "doc": p["doc"]}
+            c = choices(p)
+            if c is not None:
+                entry["choices"] = c
+            params.append(entry)
+        out["estimators"].append({
+            "name": e["name"], "family": e["_family_name"], "kind": e["kind"], "role": e["role"], "doc": e["doc"],
+            "params": params, "methods": [manifest_method(m) for m in e["methods"]],
+            "attributes": [{"name": a["name"], "shape": a["shape"], "rank": w[3],
+                            "dtype": a["dtype"], "doc": a["doc"]} for a, w in zip(e["attributes"], e["_attributes"])]})
+    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+
+
+# ---- THE CONFORMANCE CASES (capi/tests/conformance.json, conformance.h)
+
+KIND_NAMES = ["int", "float", "bool", "str", "None"]
+CASE_VALUES = [7, 0.5, True, "bogus", None]  # one value per kind; displays Python and Mojo print alike
+TYPE_NAMES = ["int", "float", "bool", "str", "NoneType"]
+
+
+def display(kind, value):
+    """(repr, str) as core/member_schema.mojo `schema_repr` / `schema_str` print them."""
+    if kind == 3:
+        return "'" + value + "'", value
+    if kind == 2:
+        return "True" if value else "False", "True" if value else "False"
+    if kind == 4:
+        return "None", "None"
+    return repr(value), repr(value)
+
+
+def refusal_case(e):
+    """The first parameter (in the door's check order) with a refused kind, its first refused kind in the order
+    str, None, bool, float, int: (param, kind, value, stage, text)."""
+    for p in e["params"]:
+        for k in (3, 4, 2, 1, 0):
+            text = p["kind_texts"][k]
+            if text:
+                shown, plain = display(k, CASE_VALUES[k])
+                text = (text.replace("{repr}", shown).replace("{str}", plain).replace("{type}", TYPE_NAMES[k])
+                        .replace("{estimator}", e["name"]))
+                return {"param": p["name"], "kind": KIND_NAMES[k], "value": CASE_VALUES[k], "stage": p["stage"],
+                        "text": text}
+    raise SchemaError("%s: no parameter refuses any kind: give the estimator a conformance refusal" % e["name"])
+
+
+def fixture():
+    """12 rows x 3 features in two groups (core/tests/core_member_smoke.mojo kmeans_case), float targets (the row
+    number) and class codes (the group): enough for every estimator's admission and fit."""
+    rows, cols, group = 12, 3, 6
+    x = [float(g * 10) + float(((i + j) % 3) - 1) * 0.25 for g in range(2) for i in range(group) for j in range(cols)]
+    return {"rows": rows, "cols": cols, "x": x, "y": [float(r) for r in range(rows)],
+            "y_codes": [r // group for r in range(rows)], "classes": 2}
+
+
+def conformance_text(estimators, digest):
+    out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
+           "schema_hash": digest, "fixture": fixture(), "estimators": []}
+    for e in estimators:
+        out["estimators"].append({"name": e["name"], "construct_defaults": True, "refusal": refusal_case(e)})
+    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+
+
+def c_string(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def conformance_c_text(estimators, digest):
+    fx = fixture()
+    out = ["/* SPDX-License-Identifier: Apache-2.0",
+           " * GENERATED by tools/ops/gen_member_schema.py from core/schema/*.json (the same data as",
+           " * capi/tests/conformance.json); do not edit. Replayed by capi/tests/capi_smoke.c `conformance_case`. */",
+           "#ifndef MOJOLEARN_CONFORMANCE_H", "#define MOJOLEARN_CONFORMANCE_H", "",
+           "#include <stdint.h>", "",
+           "typedef struct {",
+           "    const char *estimator; /* construct with the defaults, then with param = the value below */",
+           "    const char *param;",
+           "    int64_t kind;          /* MOJOLEARN_VALUE_* */",
+           "    double number;",
+           "    int64_t integer;",
+           "    const char *text;",
+           "    int64_t stage;         /* 0 construct: mojolearn_estimator_new_named refuses; else the fit */",
+           "    const char *refusal;   /* the exact text */",
+           "} mojolearn_conformance_case;", "",
+           "#define MOJOLEARN_CONFORMANCE_HASH %dLL" % digest,
+           "#define MOJOLEARN_CONFORMANCE_ROWS %d" % fx["rows"],
+           "#define MOJOLEARN_CONFORMANCE_COLS %d" % fx["cols"],
+           "#define MOJOLEARN_CONFORMANCE_CLASSES %d" % fx["classes"],
+           "static const float MOJOLEARN_CONFORMANCE_X[] = {%s};" % ", ".join("%rf" % v for v in fx["x"]),
+           "static const float MOJOLEARN_CONFORMANCE_Y[] = {%s};" % ", ".join("%rf" % v for v in fx["y"]),
+           "static const int32_t MOJOLEARN_CONFORMANCE_Y_CODES[] = {%s};" % ", ".join(str(v) for v in fx["y_codes"]),
+           "", "static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {"]
+    stages = {"construct": 0, "fit": 1, "fit_xy": 2, "fit_data": 3}
+    for e in estimators:
+        r = refusal_case(e)
+        k = KIND_NAMES.index(r["kind"])
+        v = r["value"]
+        number = 1.0 if v is True else (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0)
+        integer = int(v) if k == 0 else (1 if v is True else 0)
+        out.append("    {%s, %s, %d, %r, %d, %s, %d, %s}," % (
+            c_string(e["name"]), c_string(r["param"]), k, number, integer,
+            c_string(v) if k == 3 else "0", stages[r["stage"]], c_string(r["text"])))
+    out += ["};", "#define MOJOLEARN_CONFORMANCE_COUNT %d" % len(estimators), "",
+            "#endif /* MOJOLEARN_CONFORMANCE_H */"]
+    return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
     try:
         estimators, digest = load()
-    except (SchemaError, ValueError, KeyError) as e:
+    except (SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_member_schema: %s" % e)
         return 1
-    outputs = {MOJO_OUT: mojo_text(estimators, digest), C_OUT: c_text(estimators, digest)}
+    outputs = {MOJO_OUT: mojo_text(estimators, digest), C_OUT: c_text(estimators, digest),
+               API_OUT: manifest_text(estimators, digest), CONFORMANCE_OUT: conformance_text(estimators, digest),
+               CONFORMANCE_C_OUT: conformance_c_text(estimators, digest)}
     differ = 0
     for path, text in outputs.items():
         old = path.read_text() if path.exists() else None

@@ -5,6 +5,37 @@
     {
       "name": "RandomForestClassifier",
       "kind": 0,
+      "role": "classifier",
+      "python": "bindings/mojolearn/randomforest.py",
+      "doc": "Random forest classifier with cuML's defaults.",
+      "signature": [
+        "n_estimators",
+        "*",
+        "criterion",
+        "max_depth",
+        "min_samples_split",
+        "min_samples_leaf",
+        "min_weight_fraction_leaf",
+        "max_features",
+        "max_leaf_nodes",
+        "min_impurity_decrease",
+        "bootstrap",
+        "oob_score",
+        "n_jobs",
+        "random_state",
+        "verbose",
+        "warm_start",
+        "class_weight",
+        "ccp_alpha",
+        "max_samples",
+        "monotonic_cst",
+        "max_leaves",
+        "n_bins",
+        "n_streams",
+        "max_batch_size",
+        "device",
+        "inference_engine"
+      ],
       "words": 13,
       "slots": {
         "head": 13,
@@ -53,7 +84,9 @@
             "",
             "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str",
+          "doc": "Split criterion; 'log_loss' is a second spelling of 'entropy'."
         },
         {
           "name": "min_weight_fraction_leaf",
@@ -80,7 +113,9 @@
             "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
           },
           "stage": "construct",
-          "nan_refused": true
+          "nan_refused": true,
+          "value": "float",
+          "doc": "Minimum fraction of the total sample weight (of all rows when no weights are given) required in each leaf, in [0.0, 0.5]."
         },
         {
           "name": "max_leaf_nodes",
@@ -95,7 +130,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "None",
+          "doc": "Refused by name: scikit-learn's best-first growth to exactly k leaves is not available here."
         },
         {
           "name": "oob_score",
@@ -115,7 +152,9 @@
             "param": "bootstrap",
             "text": "oob_score=True requires bootstrap=True"
           },
-          "stage": "construct"
+          "stage": "construct",
+          "value": "bool",
+          "doc": "Compute the out-of-bag score during `fit`; requires `bootstrap=True`."
         },
         {
           "name": "warm_start",
@@ -130,7 +169,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "bool",
+          "doc": "Only False is accepted; there is no incremental fit."
         },
         {
           "name": "ccp_alpha",
@@ -145,7 +186,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "float",
+          "doc": "Only 0.0 is accepted; cost-complexity pruning is not implemented."
         },
         {
           "name": "class_weight",
@@ -165,7 +208,9 @@
           "stage": "construct",
           "c_refused": {
             "balanced": "NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)"
-          }
+          },
+          "value": "str|dict|None",
+          "doc": "Per-class weights."
         },
         {
           "name": "monotonic_cst",
@@ -180,7 +225,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "None",
+          "doc": "Only None is accepted."
         },
         {
           "name": "n_jobs",
@@ -195,7 +242,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "None",
+          "doc": "Only None is accepted."
         },
         {
           "name": "verbose",
@@ -210,7 +259,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Only 0 is accepted."
         },
         {
           "name": "max_samples",
@@ -238,7 +289,9 @@
             "text": "max_samples={str} is outside (0, 1]"
           },
           "stage": "construct",
-          "nan_refused": true
+          "nan_refused": true,
+          "value": "float|None",
+          "doc": "Fraction of rows drawn per tree, in (0, 1]."
         },
         {
           "name": "n_estimators",
@@ -255,7 +308,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Number of trees."
         },
         {
           "name": "max_depth",
@@ -273,7 +328,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int|None",
+          "doc": "Maximum tree depth."
         },
         {
           "name": "max_leaves",
@@ -295,7 +352,9 @@
             "inclusive": false,
             "text": "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
           },
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "cuML's leaf cap on a level-order grower; -1 (or None) means unlimited."
         },
         {
           "name": "max_features",
@@ -317,7 +376,9 @@
             "inclusive": true,
             "text": "max_features={str} is outside (0, 1]"
           },
-          "stage": "fit_data"
+          "stage": "fit_data",
+          "value": "str|int|float|None",
+          "doc": "Features considered per split: a name, a count in [1, n_features], a fraction in (0, 1], or None for all features."
         },
         {
           "name": "n_bins",
@@ -334,7 +395,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Number of per-feature quantile bins searched for splits."
         },
         {
           "name": "min_samples_leaf",
@@ -351,7 +414,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Minimum rows in a leaf."
         },
         {
           "name": "min_samples_split",
@@ -368,7 +433,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Minimum rows needed to split a node."
         },
         {
           "name": "min_impurity_decrease",
@@ -384,7 +451,9 @@
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "float",
+          "doc": "Minimum impurity decrease required to split."
         },
         {
           "name": "bootstrap",
@@ -400,7 +469,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "bool",
+          "doc": "Sample rows with replacement for each tree."
         },
         {
           "name": "random_state",
@@ -418,7 +489,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int|None",
+          "doc": "Seed; None means 0."
         },
         {
           "name": "n_streams",
@@ -435,7 +508,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "cuML's stream count parameter."
         },
         {
           "name": "max_batch_size",
@@ -452,7 +527,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "cuML's node batch size for the tree builder."
         },
         {
           "name": "inference_engine",
@@ -474,7 +551,9 @@
             "",
             "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str",
+          "doc": "How `predict` reduces over trees."
         },
         {
           "name": "device",
@@ -488,7 +567,9 @@
             ""
           ],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts."
         }
       ],
       "methods": [
@@ -534,25 +615,58 @@
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",
-          "dtype": "I64"
+          "dtype": "I64",
+          "doc": "Number of features seen in `fit`."
         },
         {
           "name": "feature_importances_",
           "block": "FEATURE_IMPORTANCES",
           "shape": "[d]",
-          "dtype": "F32"
+          "dtype": "F32",
+          "doc": "Impurity importances, float32; present when `fit` was called with `feature_importances=True`."
         },
         {
           "name": "n_classes_",
           "shape_query": "classes",
           "shape": "scalar",
-          "dtype": "I64"
+          "dtype": "I64",
+          "doc": "Number of classes."
         }
       ]
     },
     {
       "name": "RandomForestRegressor",
       "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/randomforest.py",
+      "doc": "Random forest regressor with cuML's defaults.",
+      "signature": [
+        "n_estimators",
+        "*",
+        "criterion",
+        "max_depth",
+        "min_samples_split",
+        "min_samples_leaf",
+        "min_weight_fraction_leaf",
+        "max_features",
+        "max_leaf_nodes",
+        "min_impurity_decrease",
+        "bootstrap",
+        "oob_score",
+        "n_jobs",
+        "random_state",
+        "verbose",
+        "warm_start",
+        "ccp_alpha",
+        "max_samples",
+        "monotonic_cst",
+        "max_leaves",
+        "n_bins",
+        "n_streams",
+        "max_batch_size",
+        "device",
+        "inference_engine"
+      ],
       "words": 13,
       "slots": {
         "head": 13,
@@ -603,7 +717,9 @@
             "",
             "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str",
+          "doc": "Split criterion; 'mse' is cuML's spelling of 'squared_error'."
         },
         {
           "name": "min_weight_fraction_leaf",
@@ -630,7 +746,9 @@
             "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
           },
           "stage": "construct",
-          "nan_refused": true
+          "nan_refused": true,
+          "value": "float",
+          "doc": "Minimum fraction of the total sample weight (of all rows when no weights are given) required in each leaf, in [0.0, 0.5]."
         },
         {
           "name": "max_leaf_nodes",
@@ -645,7 +763,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "None",
+          "doc": "Refused by name."
         },
         {
           "name": "oob_score",
@@ -665,7 +785,9 @@
             "param": "bootstrap",
             "text": "oob_score=True requires bootstrap=True"
           },
-          "stage": "construct"
+          "stage": "construct",
+          "value": "bool",
+          "doc": "Compute the out-of-bag score during `fit`; requires `bootstrap=True`."
         },
         {
           "name": "warm_start",
@@ -680,7 +802,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "bool",
+          "doc": "Only False is accepted."
         },
         {
           "name": "ccp_alpha",
@@ -695,7 +819,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "float",
+          "doc": "Only 0.0 is accepted."
         },
         {
           "name": "monotonic_cst",
@@ -710,7 +836,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "None",
+          "doc": "Only None is accepted."
         },
         {
           "name": "n_jobs",
@@ -725,7 +853,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "None",
+          "doc": "Only None is accepted."
         },
         {
           "name": "verbose",
@@ -740,7 +870,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Only 0 is accepted."
         },
         {
           "name": "max_samples",
@@ -768,7 +900,9 @@
             "text": "max_samples={str} is outside (0, 1]"
           },
           "stage": "construct",
-          "nan_refused": true
+          "nan_refused": true,
+          "value": "float|None",
+          "doc": "Fraction of rows drawn per tree, in (0, 1]."
         },
         {
           "name": "n_estimators",
@@ -785,7 +919,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Number of trees."
         },
         {
           "name": "max_depth",
@@ -803,7 +939,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int|None",
+          "doc": "Maximum tree depth."
         },
         {
           "name": "max_leaves",
@@ -825,7 +963,9 @@
             "inclusive": false,
             "text": "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
           },
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "cuML's leaf cap on a level-order grower; -1 (or None) means unlimited."
         },
         {
           "name": "max_features",
@@ -847,7 +987,9 @@
             "inclusive": true,
             "text": "max_features={str} is outside (0, 1]"
           },
-          "stage": "fit_data"
+          "stage": "fit_data",
+          "value": "str|int|float|None",
+          "doc": "Features considered per split: a name, a count, a fraction in (0, 1], or None for all features."
         },
         {
           "name": "n_bins",
@@ -864,7 +1006,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Number of per-feature quantile bins searched for splits."
         },
         {
           "name": "min_samples_leaf",
@@ -881,7 +1025,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Minimum rows in a leaf."
         },
         {
           "name": "min_samples_split",
@@ -898,7 +1044,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "Minimum rows needed to split a node."
         },
         {
           "name": "min_impurity_decrease",
@@ -914,7 +1062,9 @@
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "float",
+          "doc": "Minimum impurity decrease required to split."
         },
         {
           "name": "bootstrap",
@@ -930,7 +1080,9 @@
             "",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "bool",
+          "doc": "Sample rows with replacement for each tree."
         },
         {
           "name": "random_state",
@@ -948,7 +1100,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int|None",
+          "doc": "Seed; None means 0."
         },
         {
           "name": "n_streams",
@@ -965,7 +1119,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "cuML's stream count parameter."
         },
         {
           "name": "max_batch_size",
@@ -982,7 +1138,9 @@
             "ValueError: invalid literal for int() with base 10: {repr}",
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "int",
+          "doc": "cuML's node batch size for the tree builder."
         },
         {
           "name": "inference_engine",
@@ -1004,7 +1162,9 @@
             "",
             "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
           ],
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str",
+          "doc": "How `predict` reduces over trees."
         },
         {
           "name": "device",
@@ -1018,7 +1178,9 @@
             ""
           ],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "construct"
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts."
         }
       ],
       "methods": [
@@ -1046,13 +1208,15 @@
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",
-          "dtype": "I64"
+          "dtype": "I64",
+          "doc": "Number of features seen in `fit`."
         },
         {
           "name": "feature_importances_",
           "block": "FEATURE_IMPORTANCES",
           "shape": "[d]",
-          "dtype": "F32"
+          "dtype": "F32",
+          "doc": "Impurity importances, float32; present when `fit` was called with `feature_importances=True`."
         }
       ]
     }
