@@ -56,6 +56,20 @@ protocol methods as size() / items() / at(ind); attributes of a run-time shape (
 models)), less what C++ has no form for (`method_form`, `attribute_form`, `function_reason`), each left-out item listed
 with its reason in the generated file's header (rule zero: never dropped silently). Every class also gets
 `python_class` and a constructor from a state the core minted (detail::Adopted: clone<Cls>(), mojolearn::load<Cls>).
+
+ABI 11 (lane W2-GEN, sub-lane T-CR; every manifest key read with .get() and a default, so an older manifest renders as
+before): the call forms of offer.call_form ("result": every output of a several-output, keyword-sized or X-less method
+read from the RESULT by name, as mojolearn::Outputs in the outputs' order; "names": get_feature_names_out as
+std::vector<std::string>); a method's public name (offer.public_name); the keywords Python takes by position
+(offer.positional_keywords) and the array-valued keyword inputs (offer.KEYWORD_INPUTS: exog, lengths, classes) as
+`const Value &` arguments, borrowed for the call (detail::Named); "result_object" (a struct of the attribute reads
+the method returns, Python's DecomposeResult), "compose" attributes (a struct of reads), "none" attributes
+(mojolearn::none_t), "dtype_from_block" attributes (read as stored), "state" attributes (models of ITS class, read by
+mojolearn_estimator_class); "construct_input": "data" (a constructor taking the data, which fits); "kwargs" (a
+Params field `kwargs` passed through by name); "model_file" / "model_format" (has_model_file, file_format: a class
+without a model file has no mojolearn::load and no save(path)); the protocol "call" as operator(); a function
+parameter's "dst_of" (out=: a `const Output *`), array lists ("list" / "named"); the top-level "package_version".
+What C++ cannot express is LEFT with its reason (never a raise).
 """
 import math
 import re
@@ -113,7 +127,9 @@ MODEL_MEMBERS = {
     "call_into", "call_scalar", "call_labels", "Params", "Model",
     # lane A3-CPP (ABI 10): the runtime's new members, and each class's python_class
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
-    "adopt", "python_class"}
+    "adopt", "python_class",
+    # lane W2-GEN T-CR (ABI 11): the runtime's new members and each class's model-file words
+    "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
@@ -261,9 +277,12 @@ def column_doc(owner, p):
     return ""
 
 
-def params_struct(owner, params, struct, indent, scope):
+def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False):
     """The lines of a params struct: one std::optional field per parameter (Python's order; unset: not sent), and
-    pack() (the set fields as the core's named values; a param_grid is not one: the constructor applies it)."""
+    pack() (the set fields as the core's named values; a param_grid is not one: the constructor applies it). `lend`
+    (an estimator's constructor parameters, ABI 11 decision (q)): pack() makes a LENDING pack (its ARRAY / INTEGERS
+    values passed with MOJOLEARN_VALUE_LENT, their buffers held by the model). `kwargs` (the manifest's "kwargs": true,
+    GradientBoosting's alias names): a Keywords field `kwargs` whose names pass through to the core as given."""
     names = scope_names(struct)
     out = ["%sstruct %s {" % (indent, struct)]
     packs = []
@@ -277,11 +296,18 @@ def params_struct(owner, params, struct, indent, scope):
         else:
             out.append("%s    std::optional<Value> %s;" % (indent, field))
             packs.append("%s        if (%s) pack_values.add(%s, *%s);" % (indent, field, cstr(p["name"]), field))
+    if kwargs:
+        claim("%s::%s" % (scope, struct), names, "kwargs", "the pass-through keywords (\"kwargs\": true)")
+        out.append("%s    /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which "
+                   "refuses an unknown one in its words)." % indent)
+        out.append("%s    Keywords kwargs;" % indent)
+        packs.append("%s        pack_values.add_all(kwargs);" % indent)
     out.append("")
     out.append("%s    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the "
-               "call)." % indent)
+               "call)%s." % (indent, "; ARRAY / INTEGERS values are LENT: the model holds their buffers, shared" if lend
+                             else ""))
     out.append("%s    detail::Pack pack() const {" % indent)
-    out.append("%s        detail::Pack pack_values;" % indent)
+    out.append("%s        detail::Pack pack_values%s;" % (indent, "(true)" if lend else ""))
     if packs:
         out.append("%s        pack_values.reserve(%d);" % (indent, len(packs)))
     out += packs
@@ -305,13 +331,17 @@ FORMS = {"self": "MOJOLEARN_OUTPUT_SELF", "rows": "MOJOLEARN_OUTPUT_ROWS", "scal
 ROLES = {"values": "MOJOLEARN_ROLE_VALUES", "class_codes": "MOJOLEARN_ROLE_CLASS_CODES",
          "cluster_labels": "MOJOLEARN_ROLE_CLUSTER_LABELS"}
 INPUT_ORDER = ("X", "y", "sample_weight")
-# the inputs the C++ runtime passes (lane A3-CPP: a partial fit's `classes` too, as its keyword, ABI 10)
-CPP_INPUTS = {"X", "y", "sample_weight", "classes"}
+# the inputs the C++ runtime passes (lane A3-CPP: a partial fit's `classes` too, as its keyword, ABI 10; W2-GEN T-CR,
+# ABI 11: every array-valued keyword input of offer.KEYWORD_INPUTS, exog and lengths, as a `const Value &` argument)
+CPP_INPUTS = {"X", "y", "sample_weight"} | set(offer.KEYWORD_INPUTS)
+# the MOJOLEARN_INPUT_* bit of a keyword input (capi/mojolearn_core.h; gen_member_schema.py INPUT_BITS)
+KEYWORD_INPUT_BITS = {"classes": "MOJOLEARN_INPUT_CLASSES", "exog": "MOJOLEARN_INPUT_EXOG",
+                      "lengths": "MOJOLEARN_INPUT_LENGTHS"}
 # an output dtype as the core's MOJOLEARN_DTYPE_* word (a two-output method's arrays)
 DTYPE_WORDS = {"F32": "MOJOLEARN_DTYPE_F32", "F64": "MOJOLEARN_DTYPE_F64", "I32": "MOJOLEARN_DTYPE_I32",
                "I64": "MOJOLEARN_DTYPE_I64"}
 # the C++ protocol of a Python dunder method (the manifest's "protocol", lane N-SPLIT R2-4; W1C-GEN RESULT 3 (5))
-PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "at"}
+PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "at", "call": "operator()"}
 
 
 def cpp_method_reason(m):
@@ -327,8 +357,6 @@ def cpp_method_reason(m):
     other = [i["name"] for i in m["inputs"] if i["name"] not in CPP_INPUTS]
     if other:
         return "takes %s: the C++ runtime has no form for it in this pass" % ", ".join(other)
-    if input_of(m, "classes") is not None and m["op"] != "PARTIAL_FIT":
-        return "takes classes outside a partial fit: the C++ runtime passes it as a partial fit's keyword only"
     x = input_of(m, "X")
     if x is not None and len(shape_dims(x.get("shape"))) not in (2, 3):
         return "takes X of shape %s: the C++ runtime passes a matrix or an n x t x f array" % x.get("shape")
@@ -386,16 +414,31 @@ def method_form(e, m):
     whose width is known after it), pair (two array outputs of known size), methods without X (call_named with x
     NULL), a transform's y (a label transformer's labels), a partial fit on labels with its `classes`."""
     op, form = m["op"], m["output"]["form"]
-    if op == "NAMES":
-        return None, ("C header: no MOJOLEARN_OP_NAMES and mojolearn_member_call_named refuses op 64, so "
-                      "get_feature_names_out cannot be called from C yet (SHARED NEED of the header and capi)")
+    try:
+        call = offer.call_form(m)
+    except (KeyError, TypeError) as why:
+        return None, "C++ runtime: the manifest method has no call form (%s)" % why
+    if call == "names":
+        # ABI 11: call_named op MOJOLEARN_OP_NAMES, keyword input_features, the RESULT's TEXT field "names"
+        return "names", None
     if op not in OPS:
         return None, "C++ runtime: operation %s has no C++ form in this pass" % op
     if form not in FORMS:
         return None, "C++ runtime: output form %s has no C++ form in this pass" % form
     y = input_of(m, "y")
     x = input_of(m, "X")
-    if form == "result":
+    y_sized = x is None and y is not None and not y.get("optional")
+    # offer.call_form "result" (ABI 11: mojolearn_member_call_named with n_dst 0 and a RESULT keeps EVERY output of a
+    # several-output, keyword-sized or X-less method). Kept on their sized-dst paths, where the core writes straight
+    # into the arrays returned (no copy out of a RESULT: the Care rule): a fit output or a rows method WITHOUT X but with
+    # a required y (a label transformer's, sized by y's rows: audit-a3-cpp), and a rows method of two array outputs whose
+    # second size the first's answer gives (call_pair).
+    keep_sized = form == "rows" and y_sized and len(m.get("outputs") or []) <= 1 \
+        and not any(o.get("kind") == "data" for o in (m.get("outputs") or []))
+    if call == "result" and not keep_sized:
+        if form == "rows" and op != "FIT" and x is not None and len(m.get("outputs") or []) == 2 \
+                and pair_shape(m) is not None and input_of(m, "sample_weight") is None:
+            return "pair", None
         # mojolearn_member_call_named keeps the outputs in a RESULT (read by name): X and y as given (absent: NULL)
         if input_of(m, "sample_weight") is not None:
             return None, "C++ runtime: sample_weight of a RESULT method (no C++ form passes it there in this pass)"
@@ -411,9 +454,7 @@ def method_form(e, m):
             # MOJOLEARN_SIZE_FIT_OUTPUT): the core answers it or refuses in the member's words; no width rule here
             if form != "rows":
                 return None, "C++ runtime: a fit output answering %s has no C++ form in this pass" % form
-            if x is None and (y is None or y.get("optional")):
-                return None, ("C++ runtime: a fit output without X or a required y (mojolearn_member_outputs sizes it "
-                              "from the rows given; its rows come from neither)")
+            # (a fit output without X or a required y is offer.call_form "result", served above: W2-GEN T-CR)
             # audit-a3-cpp: without X (a label transformer's fit_transform(y)) the runtime asks with y's rows, which the
             # core sizes it by (core/member_host_door.mojo member_host_outputs_sized `label_sized`) or refuses in words
             return "fit_output", None
@@ -424,26 +465,14 @@ def method_form(e, m):
         # ABI 10 (lanes M-NB / M-MLPSEQ): a partial fit takes labels; its `classes` travels as its keyword
         return "partial_fit", None
     if form == "rows":
-        if x is None and (y is None or y.get("optional")):
-            # its rows come from a keyword (sample's n_samples) or from the fitted state (get_covariance's d x d):
-            # mojolearn_member_outputs takes no keywords and refuses to size a method without X that is not a label
-            # transformer's (core/member_host_door.mojo member_host_outputs_sized: NotImplementedError)
-            return None, ("C++ runtime: a rows output without X or y, whose rows come from a keyword or the fitted state "
-                          "(mojolearn_member_outputs refuses to size it: SHARED NEED of audit-a3-cpp)")
+        # (W2-GEN T-CR, ABI 11: a rows method without X or a required y, and one of several outputs, is offer.call_form
+        # "result", served above; the old SHARED NEED refusals of audit-a3-cpp 5 and 6 are gone with it)
         # audit-a3-cpp: without X but with a required y (a label transformer's transform(y)) the runtime asks with y's
         # rows, which the core sizes it by (core/member_host_door.mojo member_host_outputs_sized `label_sized`) or
         # refuses in words (the round-two LEFT "sizing by y's rows" is served by the core already)
         if input_of(m, "sample_weight") is not None:
             return None, ("C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for "
                           "SCORE only)")
-        outputs = m.get("outputs") or []
-        if len(outputs) == 2:
-            if pair_shape(m) is None:
-                return None, ("C++ runtime: two outputs whose second size the core does not answer "
-                              "(mojolearn_member_outputs sizes the first only: SHARED NEED)")
-            return "pair", None
-        if len(outputs) > 2:
-            return None, "C++ runtime: more than two outputs (mojolearn_member_call_named writes at most two)"
         # rows and columns (a query method's too: the query flags go with the ask) are the core's answer for each call
         # (mojolearn_member_outputs); a size the inputs do not give is refused there in words. A required y (a
         # transform's: RegressOut's covariates, a label transformer's labels) travels with the call (ABI 10)
@@ -478,8 +507,9 @@ def inputs_mask(m):
                 bits.append("MOJOLEARN_INPUT_Y_RAW")
         elif i["name"] == "sample_weight":
             bits.append("MOJOLEARN_INPUT_WEIGHTS")
-        elif i["name"] == "classes":
-            bits.append("MOJOLEARN_INPUT_CLASSES")  # a partial fit's labels (its keyword: ABI 10)
+        elif i["name"] in KEYWORD_INPUT_BITS:
+            # a partial fit's classes (ABI 10), exog and lengths (ABI 11): passed as the method's keywords
+            bits.append(KEYWORD_INPUT_BITS[i["name"]])
         else:
             raise Refused("cpp_template: input %s has no C++ form (the C++ runtime passes X, y, sample_weight and a "
                           "partial fit's classes)" % i["name"])
@@ -499,6 +529,8 @@ def output_rank(m):
         first = outputs[0]
         if first.get("kind", "array") == "scalar":
             return 0
+        if first.get("rank") == "call":
+            return -2  # ABI 11 (W2-GEN B): the rank is known after the call (the member's export decides it)
         return len(shape_dims(first.get("shape"))) or 1
     form = m["output"]["form"]
     if form == "self":
@@ -548,6 +580,9 @@ def positional(m):
     if not isinstance(order, list):
         raise Refused("cpp_template: method %s has no \"positional\" order in capi/mojolearn_api.json: regenerate it "
                       "(python3 tools/ops/gen_member_schema.py)" % m["name"])
+    # a keyword input (exog, lengths, classes: offer.KEYWORD_INPUTS) the order does not hold goes after it (W2-GEN T-CR)
+    order = list(order) + [i["name"] for i in m["inputs"]
+                           if i["name"] in offer.KEYWORD_INPUTS and i["name"] not in order]
     missing = [i["name"] for i in m["inputs"] if i["name"] not in order]
     if missing:
         raise Refused("cpp_template: method %s's positional order %s leaves out its input(s) %s"
@@ -556,21 +591,26 @@ def positional(m):
 
 
 def signature(m):
-    """(C++ parameters, call arguments X, y, w) of a method in Python's positional order (`positional`): a required
+    """(C++ parameters, call arguments X, y, w, the detail::Named list of its keyword arguments or "") of a method in
+    Python's positional order (`positional`; then offer.positional_keywords as `const Value &`): a required
     input after an optional one is given a default too (absent: the core refuses its absence in its words, as a
     missing y: MOJOLEARN_INPUT_Y_OPTIONAL). A name of the order the method does not take (Python's ignored y=None of a
     fit without y) is an unnamed parameter with a default, never passed. A classifier's y is its labels: numbers, or
     text (std::vector<std::string> / TextLabels, packed once by the runtime), encoded by the core
     (MOJOLEARN_CLASSES_LABELS)."""
     inputs = {i["name"]: i for i in m["inputs"]}
-    params, given, optional_seen = [], {}, False
+    params, given, optional_seen, extra = [], {}, False, []
+    taken = {"keywords"}
     for name in positional(m):
-        if name == "classes" and "classes" in inputs:
+        if name in offer.KEYWORD_INPUTS and name in inputs:
             # lane A3-CPP (ABI 10): a partial fit's `classes` (Python's classes=, labels: numbers, INTEGERS or TEXTS)
-            # travels as its keyword; None (unset) is not sent: the first call's classes hold
-            params.append("const Value &classes = Value()")
+            # travels as its keyword; W2-GEN T-CR (ABI 11): exog and lengths too (Value::array / Value::integers /
+            # Value::texts), borrowed for the call (detail::Named); None (unset) is not sent
+            arg = cpp_name(name, "argument")
+            params.append("const Value &%s = Value()" % arg)
             optional_seen = True
-            given[name] = "&classes"
+            extra.append((name, arg))
+            taken.add(arg)
             continue
         if name not in INPUT_ORDER:
             raise Refused("cpp_template: %s's positional argument %s has no C++ form" % (m["name"], name))
@@ -585,9 +625,21 @@ def signature(m):
         else:
             params.append("const Input &%s" % name)
         given[name] = name
+        taken.add(name)
+    # W2-GEN T-CR: the keywords Python takes BY POSITION after the inputs (offer.positional_keywords: MCMC's run), as
+    # `const Value &` arguments with Python's default (None: not sent, the core's default applies)
+    for kw in offer.positional_keywords(m):
+        arg = cpp_name(kw, "argument")
+        if arg in taken or arg in INPUT_ORDER:
+            raise Refused("cpp_template: %s's positional keyword %s meets an argument of the same C++ name"
+                          % (m["name"], kw))
+        taken.add(arg)
+        params.append("const Value &%s = Value()" % arg)
+        extra.append((kw, arg))
     params.append("const Keywords &keywords = Keywords()")
-    args = [given.get(n, "Input()") for n in INPUT_ORDER] + [given.get("classes", "nullptr")]
-    return ", ".join(params), args
+    args = [given.get(n, "Input()") for n in INPUT_ORDER]
+    named = "{%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in extra) if extra else ""
+    return ", ".join(params), args, named
 
 
 def method_name(m):
@@ -599,125 +651,215 @@ def method_name(m):
             raise Refused("cpp_template: method %s has protocol %r, which the C++ template does not know"
                           % (m["name"], protocol))
         return PROTOCOL_NAMES[protocol]
-    return cpp_name(m["name"], "method")
+    # W2-GEN T-CR: its public name (offer.public_name: MCMC's fit is Python's `run`)
+    return cpp_name(offer.public_name(m), "method")
+
+
+def with_extra(named):
+    """The trailing `extra` argument of a runtime call (detail::Named of the keyword arguments), or ""."""
+    return ", %s" % named if named else ""
+
+
+def value_args(m):
+    """(the `const Value &` parameters, the detail::Named list) of a rows method's keyword arguments: its keyword
+    inputs (offer.KEYWORD_INPUTS) in its order, then the keywords Python takes by position (offer.positional_keywords)."""
+    params, extra = [], []
+    for name in positional(m):
+        if name in offer.KEYWORD_INPUTS and input_of(m, name) is not None:
+            arg = cpp_name(name, "argument")
+            params.append("const Value &%s = Value()" % arg)
+            extra.append((name, arg))
+    for kw in offer.positional_keywords(m):
+        arg = cpp_name(kw, "argument")
+        if arg in ("X", "y", "out", "keywords") or arg in [a for _, a in extra]:
+            raise Refused("cpp_template: %s's positional keyword %s meets an argument of the same C++ name"
+                          % (m["name"], kw))
+        params.append("const Value &%s = Value()" % arg)
+        extra.append((kw, arg))
+    named = "{%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in extra) if extra else ""
+    return params, named
+
+
+def result_object_struct(cls, m, names):
+    """(the struct's lines (empty when the class already defines it), its C++ name, the field reads) of a method's
+    "result_object" ({"class", "attributes"}: Python's DecomposeResult): one Outputs::Entry per attribute, read AS
+    STORED once after the call (stored_attribute). Refused when the manifest's object is not one C++ can name."""
+    obj = m.get("result_object") or {}
+    struct = cpp_name(obj.get("class"), "result object class")
+    attrs = obj.get("attributes")
+    if not isinstance(attrs, list) or not attrs:
+        raise Refused("cpp_template: %s's result_object names no attributes" % m["name"])
+    fields = [cpp_name(a, "result object field") for a in attrs]
+    if len(set(fields)) != len(fields):
+        raise Refused("cpp_template: %s's result_object has two fields of one C++ name" % m["name"])
+    word = "the result object %s (%s)" % (obj.get("class"), ", ".join(attrs))
+    lines = []
+    if names.get(struct) != word:
+        claim("class %s" % cls, names, struct, word)
+        lines = ["    /// Python's %s: the fitted attributes %s returns, each read once after the call, as stored "
+                 "(Outputs::Entry: its array, or texts)." % (obj.get("class"), m["name"]),
+                 "    struct %s {" % struct]
+        lines += ["        Outputs::Entry %s;" % f for f in fields]
+        lines += ["    };", ""]
+    reads = ", ".join("stored_attribute(%s)" % cstr(a) for a in attrs)
+    return lines, struct, reads
 
 
 def method_lines(e, cls, m, form, names):
     """The C++ member functions of one offered method (claiming their names in the class scope)."""
     name = method_name(m)
     claim("class %s" % cls, names, name, "method %s" % m["name"])
+    shown_name = offer.public_name(m)
+    if form == "names":
+        # ABI 11 (W2-GEN T-CR): get_feature_names_out, answered by the core (op MOJOLEARN_OP_NAMES, a RESULT's TEXT field
+        # "names"); input_features: Value::texts({...}), a text, or None (not sent)
+        return ["    /// %s(input_features): the output feature names (the core answers them; input_features: "
+                "Value::texts, a text, or None)." % shown_name,
+                "    std::vector<std::string> %s(const Value &input_features = Value(), "
+                "const Keywords &keywords = Keywords()) {" % name,
+                "        return call_names(input_features, keywords);",
+                "    }"]
     lit = method_literal(m, form)
     y = input_of(m, "y")
     labels_y = y is not None and y.get("class_codes")
     labels_doc = ("; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, "
                   "TextLabels), encoded by the core")
-    params, (X, yy, w, classes) = signature(m)
-    shown = ", ".join(positional(m)) if form != "rows" else "X"
+    params, (X, yy, w), named = signature(m)
+    extra = with_extra(named)
+    shown = ", ".join(positional(m) + offer.positional_keywords(m)) if form != "rows" else "X"
     out = []
+    if m.get("result_object"):
+        # W2-GEN T-CR: the method returns Python's result object (STL fit's DecomposeResult): the fit, then a struct of
+        # the attribute reads
+        if form not in ("fit", "partial_fit"):
+            raise Refused("cpp_template: %s returns a result object from a %s call, which the C++ form gives for a fit "
+                          "only" % (m["name"], form))
+        lines, struct, reads = result_object_struct(cls, m, names)
+        out += lines
+        out.append("    /// %s(%s): fits the model in place and returns Python's %s (the attributes read after the fit)%s."
+                   % (shown_name, shown, m["result_object"].get("class"), labels_doc if labels_y else ""))
+        out += keyword_doc(m)
+        out.append("    %s %s(%s) {" % (struct, name, params))
+        out.append("        fit_with(%s, %s, %s, %s, keywords, %s%s);" % (
+            lit, X, yy, w, "MOJOLEARN_OP_PARTIAL_FIT" if form == "partial_fit" else "0", extra))
+        out.append("        return %s{%s};" % (struct, reads))
+        out.append("    }")
+        return out
     if form == "fit":
         out.append("    /// %s(%s): fits the model in place and returns it%s." % (
-            m["name"], shown, labels_doc if labels_y else ""))
+            shown_name, shown, labels_doc if labels_y else ""))
         out += keyword_doc(m)
         out.append("    %s &%s(%s) {" % (cls, name, params))
-        out.append("        fit_with(%s, %s, %s, %s, keywords);" % (lit, X, yy, w))
+        out.append("        fit_with(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, (", 0" + extra) if extra else ""))
         out.append("        return *this;")
         out.append("    }")
     elif form == "partial_fit":
         out.append("    /// %s(%s): one more batch over the fitted state; returns the model%s%s." % (
-            m["name"], shown, labels_doc if labels_y else "",
+            shown_name, shown, labels_doc if labels_y else "",
             "; classes: the labels of every batch (numbers, Value::integers or Value::texts), needed at the first call"
-            if classes != "nullptr" else ""))
+            if input_of(m, "classes") is not None else ""))
         out += keyword_doc(m)
         out.append("    %s &%s(%s) {" % (cls, name, params))
-        out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT, %s);" % (lit, X, yy, w, classes))
+        out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
         out.append("        return *this;")
         out.append("    }")
     elif form == "result":
         protocol = m.get("protocol")
-        out.append("    /// %s(%s): %s, every output by name (Outputs: %s)." % (
-            m["name"], shown, "runs the fit and answers" if m["op"] == "FIT" else "answers",
-            ", ".join("%s %s" % (o["name"], o.get("dtype")) for o in (m.get("outputs") or [])) or "the RESULT's fields"))
+        nested = (" Python's result[a][b] is outputs.at(a, b) (field \"a__b\")."
+                  if m.get("nested_result") == "__" else "")
+        out.append("    /// %s(%s): %s, every output by name, in the outputs' order (Outputs: %s).%s" % (
+            shown_name, shown, "runs the fit and answers" if m["op"] == "FIT" else "answers",
+            ", ".join("%s %s" % (o["name"], o.get("dtype")) for o in (m.get("outputs") or [])) or "the RESULT's fields",
+            nested))
         out += keyword_doc(m)
         if protocol == "getitem":
-            # Python's obj[ind]: the method's one keyword (its index) as C++'s at(ind)
+            # Python's obj[ind]: the method's one keyword (its index) as C++'s at(ind), borrowed for the call
             key = (m.get("params") or [{"name": "ind"}])[0]["name"]
-            out.append("    Outputs %s(std::int64_t %s, const Keywords &keywords = Keywords()) {" % (
-                name, cpp_name(key, "parameter")))
-            out.append("        Keywords all(keywords);")
-            out.append("        all.set(%s, Value(%s));" % (cstr(key), cpp_name(key, "parameter")))
-            out.append("        return call_result(%s, %s, %s, all);" % (lit, X, yy))
+            arg = cpp_name(key, "parameter")
+            out.append("    Outputs %s(std::int64_t %s, const Keywords &keywords = Keywords()) {" % (name, arg))
+            out.append("        const Value index(%s);" % arg)
+            out.append("        return call_result(%s, %s, %s, keywords, {{%s, &index}});" % (lit, X, yy, cstr(key)))
         else:
             out.append("    Outputs %s(%s) {" % (name, params))
-            out.append("        return call_result(%s, %s, %s, keywords);" % (lit, X, yy))
+            out.append("        return call_result(%s, %s, %s, keywords%s);" % (lit, X, yy, extra))
         out.append("    }")
     elif form == "pair":
         first, second = m["outputs"][0], m["outputs"][1]
         out.append("    /// %s(%s): two outputs by name (Outputs): %s (%s %s), sized by the core for the call, and %s "
-                   "(%s %s)." % (m["name"], shown, first["name"], first.get("dtype"), first.get("shape"),
-                                  second["name"], second.get("dtype"), second.get("shape")))
+                   "(%s %s), written straight into the arrays returned." % (
+                       shown_name, shown, first["name"], first.get("dtype"), first.get("shape"),
+                       second["name"], second.get("dtype"), second.get("shape")))
         out += keyword_doc(m)
         out.append("    Outputs %s(%s) {" % (name, params))
-        out.append("        return call_pair(%s, %s, %s, keywords, %s, %s, %s, %s, %s);" % (
+        out.append("        return call_pair(%s, %s, %s, keywords, %s, %s, %s, %s, %s%s);" % (
             lit, X, yy, cstr(first["name"]), DTYPE_WORDS[first["dtype"]], cstr(second["name"]),
-            DTYPE_WORDS[second["dtype"]], "true" if pair_shape(m) else "false"))
+            DTYPE_WORDS[second["dtype"]], "true" if pair_shape(m) else "false", extra))
         out.append("    }")
     elif form == "fit_output":
         out.append("    /// %s(%s): fits the model in place and returns the training rows' %s (%s %s, sized by the core "
                    "before the fit; T: the element type wanted)%s." % (
-                       m["name"], shown, m["fit_output"].lower(), m["output"].get("dtype"), m["output"].get("shape"),
-                       labels_doc if labels_y else ""))
+                       shown_name, shown, str(m["fit_output"]).lower(), m["output"].get("dtype"),
+                       m["output"].get("shape"), labels_doc if labels_y else ""))
         out += keyword_doc(m)
         out.append("    template <class T = %s>" % element_of(e, m))
         out.append("    Matrix<T> %s(%s) {" % (name, params))
-        out.append("        return fit_output<T>(%s, %s, %s, %s, keywords);" % (lit, X, yy, w))
+        out.append("        return fit_output<T>(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, extra))
         out.append("    }")
     elif form == "rows":
         takes_y = y is not None and not y.get("optional")
         ignored = (" (Python's y=None of this method is ignored there and is not a C++ argument)"
                    if y is not None and not takes_y else "")
         index = (" (a model fitted on text labels answers the class index into classes_text(): %s_text gives the "
-                 "texts)" % m["name"]) if (m["output"].get("role") == "class_codes" and fit_takes_labels(e)
-                                           and input_of(m, "X") is not None) else ""
+                 "texts)" % shown_name) if (m["output"].get("role") == "class_codes" and fit_takes_labels(e)
+                                            and input_of(m, "X") is not None) else ""
         args_doc = ", ".join(n for n, on in (("X", input_of(m, "X") is not None), ("y", takes_y)) if on)
         out.append("    /// %s(%s): %s %s rows, role %s%s%s, sized by the core for the call; T: the element type wanted "
                    "(the core converts once), or write into your own Output view." % (
-                       m["name"], args_doc, m["output"].get("dtype"), m["output"].get("shape"),
+                       shown_name, args_doc, m["output"].get("dtype"), m["output"].get("shape"),
                        m["output"].get("role", "values"), index, ignored))
         out += keyword_doc(m)
         # lane A3-CPP (ABI 10): a transform that takes y (RegressOut's covariates, a label transformer's labels, numbers
-        # or text) passes it with the call; audit-a3-cpp: a method WITHOUT X takes y alone (sized by y's rows)
+        # or text) passes it with the call; audit-a3-cpp: a method WITHOUT X takes y alone (sized by y's rows); W2-GEN
+        # T-CR: its keyword inputs and positional keywords as `const Value &` arguments, borrowed for the call
         has_x = input_of(m, "X") is not None
         x_param, x_arg = ("const Input &X", "X") if has_x else ("", "Input()")
-        y_param, y_arg = ("const Input &y", ", y") if takes_y else ("", "")
-        first = ", ".join(p for p in (x_param, y_param) if p)
+        kparams, knamed = value_args(m)
+        y_param = "const Input &y" if takes_y else ""
+        y_arg = ", y" if takes_y else (", Input()" if knamed else "")
+        kextra = with_extra(knamed)
+        first = ", ".join(p for p in [x_param, y_param] + kparams if p)
+        lead = first + ", " if first else ""
         out.append("    template <class T = %s>" % element_of(e, m))
-        out.append("    Matrix<T> %s(%s, const Keywords &keywords = Keywords()) {" % (name, first))
-        out.append("        return call_rows<T>(%s, %s, keywords%s);" % (lit, x_arg, y_arg))
+        out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+        out.append("        return call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
         out.append("    }")
-        out.append("    void %s(%s, const Output &out, const Keywords &keywords = Keywords()) {" % (name, first))
-        out.append("        call_into(%s, %s, out, keywords%s);" % (lit, x_arg, y_arg))
-        out.append("    }")
+        if not kparams:
+            # (the Output overload takes the keyword arguments' place: with them, `f(X, out)` would be ambiguous)
+            out.append("    void %s(%sconst Output &out, const Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("        call_into(%s, %s, out, keywords%s);" % (lit, x_arg, y_arg))
+            out.append("    }")
         if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
-            text = cpp_name(m["name"] + "_text", "method")
+            text = cpp_name(shown_name + "_text", "method")
             claim("class %s" % cls, names, text, "the text form of method %s" % m["name"])
             out.append("    /// %s(X): the labels of a model fitted on TEXT labels, as those texts (the class index "
                        "the core answers, mapped through classes_text()); a model fitted on numeric labels is "
-                       "refused (its %s answers the labels themselves)." % (text, m["name"]))
+                       "refused (its %s answers the labels themselves)." % (text, shown_name))
             out += keyword_doc(m)
-            out.append("    std::vector<std::string> %s(const Input &X, const Keywords &keywords = Keywords()) {" % text)
-            out.append("        return call_labels(%s, X, keywords);" % lit)
+            out.append("    std::vector<std::string> %s(const Input &X, %sconst Keywords &keywords = Keywords()) {" % (
+                text, "".join(p + ", " for p in kparams)))
+            out.append("        return call_labels(%s, X, keywords%s);" % (lit, kextra))
             out.append("    }")
     elif form == "scalar":
-        out.append("    /// %s(%s): one number%s." % (m["name"], shown, labels_doc if labels_y else ""))
+        out.append("    /// %s(%s): one number%s." % (shown_name, shown, labels_doc if labels_y else ""))
         out += keyword_doc(m)
         if m.get("protocol") == "len":
             # Python's len(obj): an int
             out.append("    std::int64_t %s(%s) {" % (name, params))
-            out.append("        return static_cast<std::int64_t>(call_scalar(%s, %s, %s, %s, keywords));" % (
-                lit, X, yy, w))
+            out.append("        return static_cast<std::int64_t>(call_scalar(%s, %s, %s, %s, keywords%s));" % (
+                lit, X, yy, w, extra))
         else:
             out.append("    double %s(%s) {" % (name, params))
-            out.append("        return call_scalar(%s, %s, %s, %s, keywords);" % (lit, X, yy, w))
+            out.append("        return call_scalar(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, extra))
         out.append("    }")
     return out
 
@@ -728,13 +870,22 @@ def attribute_form(a):
     """(form, element) with form list | text | texts | flag | bytes | integer | number | matrix, or (None, reason)."""
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
+    if a.get("none"):
+        # ABI 11 (W2-GEN T-CR): always Python's None: no C read; C++'s none
+        return "none", None
+    if a.get("compose"):
+        # Python's monitor_ object: a struct of attribute reads and parameter values
+        return "compose", None
     if a.get("state"):
-        # lane A3-CPP (ABI 10 decision (d)): new models the caller owns (mojolearn_estimator_result), the classes named
-        # by the caller (the C library answers each state's family, not its class)
+        # lane A3-CPP (ABI 10 decision (d)): new models the caller owns (mojolearn_estimator_result); ABI 11: each of
+        # ITS class (mojolearn_estimator_class), nothing named by the caller
         return "state", None
     if a.get("list"):
         return "list", None
-    dtype = a.get("as") or a["dtype"]
+    if a.get("dtype_from_block"):
+        # ABI 11: the dtype is the read's (F64, I64 or TEXT per call): read as stored
+        return "stored", None
+    dtype = a.get("as") or a.get("dtype")
     rank = a.get("rank")
     if a.get("shape_by_state") or (rank == 3 and dtype in ELEMENT):
         # lane A3-CPP (ABI 10 decision (f)): read in its run-time shape (mojolearn_estimator_attribute_shape) as one
@@ -766,12 +917,35 @@ def attribute_lines(cls, a, form, element, names):
     claim("class %s" % cls, names, name, "attribute %s" % a["name"])
     out = ["    /// %s: %s" % (a["name"], comment(a.get("doc", "")))]
     key = cstr(a["name"])
-    if form == "state":
-        out.append("    /// New models the caller owns (one, or one per item); `classes`: their estimator class (one for all, or "
-                   "one per item).")
-        out.append("    std::vector<Estimator> %s(const std::vector<std::string> &classes) {" % name)
-        out.append("        return estimators_attribute(%s, classes);" % key)
-        out.append("    }")
+    if form == "none":
+        out.append("    /// Always Python's None (no core read).")
+        out.append("    none_t %s() const noexcept { return none; }" % name)
+    elif form == "compose":
+        comp = a["compose"]
+        struct = cpp_name(comp.get("class"), "composed object class")
+        fields = dict(comp.get("fields") or {})
+        params = dict(comp.get("params") or {})
+        word = "the composed object %s" % comp.get("class")
+        if names.get(struct) != word:
+            claim("class %s" % cls, names, struct, word)
+            members = [cpp_name(f, "composed field") for f in list(fields) + list(params)]
+            if len(set(members)) != len(members):
+                raise Refused("cpp_template: %s's composed object has two members of one C++ name" % a["name"])
+            out.append("    /// Python's %s: its fitted fields read as stored (Outputs::Entry), its settings as Values."
+                       % comp.get("class"))
+            out.append("    struct %s {" % struct)
+            out += ["        Outputs::Entry %s;" % cpp_name(f, "composed field") for f in fields]
+            out += ["        Value %s;" % cpp_name(p, "composed field") for p in params]
+            out.append("    };")
+        reads = ["stored_attribute(%s)" % cstr(src) for src in fields.values()]
+        reads += ["get_param(%s)" % cstr(src) for src in params.values()]
+        out.append("    %s %s() { return %s{%s}; }" % (struct, name, struct, ", ".join(reads)))
+    elif form == "stored":
+        out.append("    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).")
+        out.append("    Outputs::Entry %s() { return stored_attribute(%s); }" % (name, key))
+    elif form == "state":
+        out.append("    /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.")
+        out.append("    std::vector<Estimator> %s() { return estimators_attribute(%s); }" % (name, key))
     elif form == "shaped":
         out.append("    /// In its run-time shape (%s by the model's settings), as float64." % " | ".join(
             a.get("shapes") or [str(a.get("shape"))]))
@@ -844,17 +1018,33 @@ def class_lines(e, top, left_classes=None):
     names[cls] = "the class's own name"
     required = any(p.get("required") for p in e["params"])
     grids = [p for p in e["params"] if reading(p) == "param_grid"]
+    # W2-GEN T-CR: "construct_input": "data" (WaveletPacket(data, ...)): the constructor takes the data and fits it (the
+    # manifest's fit, by its words); no fit is offered beside it
+    by_data = e.get("construct_input") == "data"
+    data_fit = None
+    if by_data:
+        data_fit = next((m for m, form in e["cpp_methods"] if m["name"] == "fit" and form == "fit"), None)
+        if data_fit is None:
+            raise Refused("cpp_template: %s takes its data at construction (construct_input data), and C++ offers no fit "
+                          "form to run it" % e["name"])
+    made_by = (" Python makes it with %s(...); here its constructor." % e["python_def"]) if e.get("python_def") else ""
     out = ["/// %s" % comment(e["doc"]),
            "///",
            "/// Role: %s. Kernels exist for: %s (modes: %s); every model runs on the column of the linked core library "
-           "(mojolearn::column())." % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", []))),
+           "(mojolearn::column()).%s" % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])),
+                                         made_by),
            "class %s : public Model {" % cls,
            "public:",
            "    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's "
            "default applies."]
-    out += params_struct(e, e["params"], "Params", "    ", cls)
+    out += params_struct(e, e["params"], "Params", "    ", cls, lend=True, kwargs=bool(e.get("kwargs")))
     out.append("")
-    if required:
+    if by_data:
+        out.append("    /// A new model fitted on `data` (Python's %s(data, ...): the constructor takes the data and "
+                   "fits); the constructor-stage checks run first, as in Python." % e["name"])
+        out.append("    explicit %s(const Input &data, const Params &params%s) : Model(%s, params.pack()) {" % (
+            cls, "" if required else " = Params()", cstr(e["name"])))
+    elif required:
         out.append("    /// A new unfitted model (its required parameters must be set); the constructor-stage checks "
                    "run now, the others at fit, as in Python.")
         out.append("    explicit %s(const Params &params) : Model(%s, params.pack()) {" % (cls, cstr(e["name"])))
@@ -866,17 +1056,35 @@ def class_lines(e, top, left_classes=None):
     for p in grids:
         field = cpp_name(p["name"], "parameter")
         out.append("        if (params.%s) apply_grid(*params.%s);" % (field, field))
+    if by_data:
+        out.append("        fit_with(%s, data, Input(), Input(), Keywords());" % method_literal(data_fit, "fit"))
     out.append("    }")
     # lane A3-CPP (ABI 10): the class's Python name (mojolearn::load<%s>(path)) and a model of a state the core minted
-    # (clone<%s>(), a model file's load), checked to be of this class
+    # (clone<%s>(), a model file's load), checked to be of this class (ABI 11: the class the core answers for the state)
     out.append("")
     out.append("    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<%s>(path))." % cls)
     out.append("    static constexpr const char *python_class = %s;" % cstr(e["name"]))
+    if "model_file" in e:
+        # W2-GEN T-CR (ABI 11, manifest "model_file" / "model_format"): the core's model file for this class, or none
+        fmt = e.get("model_format")
+        out.append("    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or "
+                   "nullptr.")
+        out.append("    static constexpr bool has_model_file = %s;" % ("true" if e.get("model_file") else "false"))
+        out.append("    static constexpr const char *file_format = %s;" % (cstr(fmt) if isinstance(fmt, str) and fmt
+                                                                          else "nullptr"))
+        if not e.get("model_file"):
+            # Python has no save for it: no model-file save here either (the block form, SavedModel, stays)
+            out.append("    /// No model file for this class (Python has no save): save() gives the block form only.")
+            out.append("    std::vector<unsigned char> save_bytes() = delete;")
+            out.append("    void save(const std::string &path) = delete;")
+            out.append("    SavedModel save() { return Model::save(); }")
     out.append("    /// A model of a state the core made for the caller (clone<%s>(), mojolearn::load<%s>), of this class." % (
         cls, cls))
     out.append("    explicit %s(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }" % cls)
     # lane FIX-TEMPLATES: a method or attribute C++ cannot name or map is LEFT with its reason, never a raise
     for m, form in e["cpp_methods"]:
+        if by_data and m is data_fit:
+            continue  # its constructor runs it (construct_input data)
         out.append("")
         try:
             out += method_lines(e, cls, m, form, names)
@@ -902,12 +1110,15 @@ def estimators_hpp(manifest, top, left_classes=None):
            "// python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.", "//"]
     out += offer.header_lines(left, "//")
     out += ["#ifndef MOJOLEARN_CPP_ESTIMATORS_HPP", "#define MOJOLEARN_CPP_ESTIMATORS_HPP", "",
-            "#include <cstdint>", "#include <optional>", "#include <string>", "#include <vector>", "",
+            "#include <cstdint>", "#include <optional>", "#include <string>", "#include <string_view>",
+            "#include <vector>", "",
             '#include "mojolearn.hpp"', "", "namespace mojolearn {", "",
             "namespace generated {",
             "/// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).",
             "inline constexpr std::int64_t schema_hash = %s;" % cint(manifest["schema_hash"]),
             "inline constexpr std::int64_t abi_version = %d;" % int(manifest["abi_version"]),
+            "/// The Mojolearn package version these wrappers were generated with (the manifest's \"package_version\").",
+            "inline constexpr std::string_view package_version = %s;" % cstr(str(manifest.get("package_version") or "")),
             "static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),",
             '              "estimators.hpp was generated from another estimator schema than capi/mojolearn_estimators.h:'
             ' regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");',
@@ -985,51 +1196,113 @@ def function_lines(f, scope_names, scope):
         if reading(p) == "param_grid":
             raise Refused("cpp_template: function %s takes a param_grid (%s): the C function call has no grid entry"
                           % (f["path"], p["name"]))
-    if f["params"]:
+    # W2-GEN T-CR (manifest "dst_of", Python's out=): such a parameter is the caller's Output for that output, passed
+    # as its dst, never a named value
+    dst_params = [p for p in f["params"] if p.get("dst_of")]
+    value_params = [p for p in f["params"] if not p.get("dst_of")]
+    if value_params:
         struct = cpp_name(f["name"] + "_params", "function params struct")
         claim(scope, scope_names, struct, "the params struct of function %s" % f["path"])
         out.append("/// The parameters of %s (Python's names); a field left unset is not sent: the core's default "
                    "applies." % f["name"])
-        out += params_struct(f, f["params"], struct, "", "%s::%s" % (scope, struct))
+        out += params_struct(f, value_params, struct, "", "%s::%s" % (scope, struct))
         out.append("")
     arrays = {a["name"]: a for a in f["arrays"]}
     in_signature = [s["name"] for s in f["signature"] if s["array"]]
     order = in_signature + [a["name"] for a in f["arrays"] if a["name"] not in in_signature]
-    params, optional_seen, local = [], False, {"table": 1, "names": 1, "arrays": 1, "values": 1, "out": 1,
-                                                "keywords": 1, "params": 1, name: 1}
+    # (the wrapper's own locals; its outputs are `answer`, so Python's out= keeps its own name `out`)
+    params, optional_seen, local = [], False, {"table": 1, "names": 1, "arrays": 1, "values": 1, "answer": 1,
+                                                "keywords": 1, "params": 1, "keys": 1, "item": 1, "count": 1, name: 1}
+    # W2-GEN T-CR (manifest "list" / "named": an ARRAY LIST): the caller gives several arrays; the C call repeats the
+    # array key once per item, in order ("<list>.<name>" per item of a named list)
+    listed = any(arrays[a].get("list") or arrays[a].get("named") for a in order)
     for a in order:
         arg = cpp_name(a, "array")
         if arg in local:
             raise Refused("cpp_template: function %s has an array named %s, a name its C++ wrapper uses" % (
                 f["path"], a))
         local[arg] = 1
-        if arrays[a].get("optional") or optional_seen:
-            params.append("const Input &%s = Input()" % arg)
+        spec = arrays[a]
+        if spec.get("named"):
+            kind = "const std::vector<std::pair<std::string, Input>> &"
+            empty = "{}"
+        elif spec.get("list"):
+            kind = "const std::vector<Input> &"
+            empty = "{}"
+        else:
+            kind, empty = "const Input &", "Input()"
+        if spec.get("optional") or optional_seen:
+            params.append("%s%s = %s" % (kind, arg, empty))
             optional_seen = True
         else:
-            params.append("const Input &%s" % arg)
+            params.append("%s%s" % (kind, arg))
     if struct:
         params.append("const %s &params = %s()" % (struct, struct))
+    outs = []
+    for p in dst_params:
+        arg = cpp_name(p["name"], "out= parameter")
+        if arg in local:
+            raise Refused("cpp_template: function %s has an out= parameter %s, a name its C++ wrapper uses"
+                          % (f["path"], p["name"]))
+        local[arg] = 1
+        params.append("const Output *%s = nullptr" % arg)
+        outs.append("{%s, %s}" % (cstr(p["dst_of"]), arg))
     params.append("const Keywords &keywords = Keywords()")
     outputs = f["outputs"]
-    if len(outputs) == 1 and not outputs[0].get("conditional") and outputs[0]["kind"] == "scalar":
-        ret, tail = "double", "    return out.scalar(std::size_t{0});"
-        returns = "the number %s" % outputs[0]["name"]
-    elif len(outputs) == 1 and not outputs[0].get("conditional") and outputs[0]["kind"] in ("array", "data"):
-        ret, tail = "AnyArray", "    return out.take(0);"
-        returns = "the array %s (%s %s)" % (outputs[0]["name"], outputs[0].get("dtype"), outputs[0].get("shape"))
+    given = ", {%s}" % ", ".join(outs) if outs else ""
+    one = outputs[0] if len(outputs) == 1 and not outputs[0].get("conditional") else None
+    written = (" (given out=, it is written there and the array returned is empty)" if one is not None
+               and any(p["dst_of"] == one["name"] for p in dst_params) else "")
+    if one is not None and one["kind"] == "scalar":
+        ret, tail = "double", "    return answer.scalar(std::size_t{0});"
+        returns = "the number %s" % one["name"]
+    elif one is not None and one["kind"] in ("array", "data") and str(one.get("dtype")).upper() == "TEXT":
+        ret, tail = "std::vector<std::string>", "    return answer.texts(%s);" % cstr(one["name"])
+        returns = "the texts %s" % one["name"]
+    elif one is not None and one["kind"] in ("array", "data") and not one.get("list") and not one.get("sparse"):
+        ret, tail = "AnyArray", "    return answer.take(0);"
+        returns = "the array %s (%s %s)%s" % (one["name"], one.get("dtype"), one.get("shape"), written)
     elif not outputs:
-        ret, tail = "void", "    (void)out;"
+        ret, tail = "void", "    (void)answer;"
         returns = "nothing"
     else:
-        ret, tail = "Outputs", "    return out;"
+        ret, tail = "Outputs", "    return answer;"
         returns = "the outputs by name: %s" % ", ".join(
             "%s (%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "") for o in outputs)
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s." % (python_signature(f), returns))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
     out.append("    static const detail::FunctionTable table(%s);  // found once per process" % cstr(f["path"]))
-    if order:
+    if order and listed:
+        # one key and view per item, built once per call (a named item's key "<list>.<name>" kept beside it)
+        out.append("    std::vector<const char *> names;")
+        out.append("    std::vector<Input> arrays;")
+        out.append("    std::vector<std::string> keys;")
+        sizes = []
+        for a in order:
+            arg = cpp_name(a, "array")
+            sizes.append("%s.size()" % arg if arrays[a].get("list") or arrays[a].get("named") else "1")
+        out.append("    const std::size_t count = %s;" % " + ".join(sizes))
+        out.append("    names.reserve(count);")
+        out.append("    arrays.reserve(count);")
+        out.append("    keys.reserve(count);  // no reallocation: each key's c_str stays put")
+        for a in order:
+            arg = cpp_name(a, "array")
+            if arrays[a].get("named"):
+                out.append("    for (const auto &item : %s) {" % arg)
+                out.append("        keys.push_back(std::string(%s) + \".\" + item.first);" % cstr(a))
+                out.append("        names.push_back(keys.back().c_str());")
+                out.append("        arrays.push_back(item.second);")
+                out.append("    }")
+            elif arrays[a].get("list"):
+                out.append("    for (const Input &item : %s) {" % arg)
+                out.append("        names.push_back(%s);" % cstr(a))
+                out.append("        arrays.push_back(item);")
+                out.append("    }")
+            else:
+                out.append("    names.push_back(%s);" % cstr(a))
+                out.append("    arrays.push_back(%s);" % arg)
+    elif order:
         out.append("    static const char *const names[] = {%s};" % ", ".join(cstr(a) for a in order))
         out.append("    const Input arrays[] = {%s};" % ", ".join(cpp_name(a, "array") for a in order))
     if struct:
@@ -1037,10 +1310,12 @@ def function_lines(f, scope_names, scope):
     else:
         out.append("    detail::Pack values;")
     out.append("    values.add_all(keywords);")
-    if order:
-        out.append("    Outputs out = table.call(names, arrays, %d, values);" % len(order))
+    if order and listed:
+        out.append("    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values%s);" % given)
+    elif order:
+        out.append("    Outputs answer = table.call(names, arrays, %d, values%s);" % (len(order), given))
     else:
-        out.append("    Outputs out = table.call(nullptr, nullptr, 0, values);")
+        out.append("    Outputs answer = table.call(nullptr, nullptr, 0, values%s);" % given)
     out.append(tail)
     out.append("}")
     return out
@@ -1068,7 +1343,8 @@ def functions_hpp(manifest, top, scopes, left_functions=None):
            "// finds its function ONCE per process by its path (mojolearn_function_find) and calls it by id.", "//"]
     out += offer.header_lines(left, "//")
     out += ["#ifndef MOJOLEARN_CPP_FUNCTIONS_HPP", "#define MOJOLEARN_CPP_FUNCTIONS_HPP", "",
-            "#include <cstddef>", "#include <cstdint>", "#include <optional>", "", '#include "mojolearn.hpp"', "",
+            "#include <cstddef>", "#include <cstdint>", "#include <optional>", "#include <string>",
+            "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"', "",
             "static_assert(%s == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH)," % cint(manifest["schema_hash"]),
             '              "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: '
             'regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");', "", "namespace mojolearn {"]
@@ -1438,7 +1714,13 @@ def function_conformance_lines(function_conformance, manifest, left_functions=()
                 arrays = []
                 for k, a in enumerate(c.get("arrays", [])):
                     if a.get("dtype") not in FUNCTION_ARRAY_TYPES:
-                        raise Refused("cpp_template: %s array %s has dtype %r" % (what, a.get("key"), a.get("dtype")))
+                        raise Refused("cpp_template: %s array %s has dtype %r (the C++ runner's FunctionArray takes "
+                                      "F32 / F64 / I32 / I64)" % (what, a.get("key"), a.get("dtype")))
+                    if isinstance(a.get("shape"), list) and len(a["shape"]) > 2:
+                        # W2-GEN T-CR: cpp/tests/conformance.cpp's FunctionArray is rows x cols (not a file of this
+                        # sub-lane): a case of a rank above 2 is LEFT
+                        raise Refused("cpp_template: %s array %s has rank %d (the C++ runner's FunctionArray is rows "
+                                      "x cols)" % (what, a.get("key"), len(a["shape"])))
                     ctype, word = FUNCTION_ARRAY_TYPES[a["dtype"]]
                     data = "nullptr"
                     if a.get("data"):
@@ -1449,6 +1731,10 @@ def function_conformance_lines(function_conformance, manifest, left_functions=()
                                                                         cint(a.get("cols", 0)), data))
                 expects = []
                 for k, x in enumerate(c.get("expect", [])):
+                    if x.get("text") is not None or x.get("dtype") or (isinstance(x.get("shape"), list)
+                                                                       and len(x["shape"]) > 2):
+                        raise Refused("cpp_template: %s expects %s as text, a dtype or a rank above 2, which the C++ "
+                                      "runner's FunctionExpect (numbers) does not carry" % (what, x.get("name")))
                     data = "nullptr"
                     if x.get("values"):
                         data = "function_%d_%d_e%d" % (i, j, k)
@@ -1505,6 +1791,29 @@ def function_conformance_lines(function_conformance, manifest, left_functions=()
     return out
 
 
+def case_line(name, c, fixture_index, construct, refusal, fit_y, methods, pending_methods, attrs, pending_attrs,
+              fit_form, fit):
+    """One conformance Case row (W2-GEN T-CR: a raise here skips the case with its reason, in the caller)."""
+    return (
+        "    out.push_back(Case{%s, &fixtures[%d], mojolearn::Keywords{%s},\n"
+        "                       %s,\n"
+        "                       %s, %s, %s, %s, %s,\n"
+        "                       %s, %s,\n"
+        "                       %s, %s, %s,\n"
+        "                       %s, %s, %s, %s, %s});" % (
+            cstr(name), fixture_index[c.get("fixture", "shared")], ", ".join(construct), refusal,
+            cstr(str(c.get("unknown_keyword", ""))), "true" if c.get("labels") else "false",
+            cint(c.get("targets", 0)),
+            "true" if c.get("digest") else "false", fit_y,
+            served_word(methods, pending_methods, "score"), served_word(attrs, pending_attrs, "intercept_"),
+            "true" if c.get("device") else "false", column_case(c.get("device"), "on_cpu"),
+            column_case(c.get("device"), "on_gpu"),
+            "true" if c.get("mode") else "false", column_case(c.get("mode"), "on_fast"), fit_form,
+            "true" if c.get("gpu_only") else "false",
+            # a fit of X of rank 3 (a recurrent net): the fixture's rows x cols as n x cols x 1, as capi_smoke.c
+            "true" if len(shape_dims((input_of(fit, "X") or {}).get("shape"))) == 3 else "false"))
+
+
 def conformance_hpp(conformance, manifest, function_conformance=None, left_classes=(), left_functions=()):
     estimators, _ = cpp_offered(manifest)
     by_name = {e["name"]: e for e in estimators}
@@ -1527,21 +1836,32 @@ def conformance_hpp(conformance, manifest, function_conformance=None, left_class
            "    const double *x;", "    const double *y;", "    std::int64_t n_y;", "    const std::int32_t *y_codes;",
            "    std::int64_t n_codes;", "};", ""]
     rows = []
-    for k, (name, fx) in enumerate(fixtures.items()):
+    for name, fx in fixtures.items():
+        # W2-GEN T-CR: a fixture the C++ Fixture cannot hold (records with no numeric x, series_times' datetimes, no
+        # rows / cols) is LEFT with its reason; the cases naming it are skipped (never a raise)
+        k = len(rows)
+        refs, mine = {}, []
+        try:
+            for key, values, element, show in (("x", fx.get("x", []), "double", lambda x: cdouble(x, "fixture x")),
+                                               ("y", fx.get("y", []), "double", lambda x: cdouble(x, "fixture y")),
+                                               ("y_codes", fx.get("y_codes", []), "std::int32_t",
+                                                lambda x: str(int(x)))):
+                if values:
+                    array = "fixture_%d_%s" % (k, key)
+                    mine.append("inline constexpr %s %s[] = {%s};" % (element, array,
+                                                                      ", ".join(show(x) for x in values)))
+                    refs[key] = (array, len(values))
+                else:
+                    refs[key] = ("nullptr", 0)
+            row = "    Fixture{%s, %d, %d, %s, %s, %d, %s, %d}" % (
+                cstr(name), int(fx["rows"]), int(fx["cols"]), refs["x"][0], refs["y"][0], refs["y"][1],
+                refs["y_codes"][0], refs["y_codes"][1])
+        except (Refused, KeyError, TypeError, ValueError, AttributeError) as why:
+            out.append("// LEFT: fixture %s: the C++ Fixture cannot hold it (%s)" % (comment(name), comment(why)))
+            continue
+        out += mine
         fixture_index[name] = k
-        refs = {}
-        for key, values, element, show in (("x", fx.get("x", []), "double", lambda x: cdouble(x, "fixture x")),
-                                           ("y", fx.get("y", []), "double", lambda x: cdouble(x, "fixture y")),
-                                           ("y_codes", fx.get("y_codes", []), "std::int32_t", lambda x: str(int(x)))):
-            if values:
-                array = "fixture_%d_%s" % (k, key)
-                out.append("inline constexpr %s %s[] = {%s};" % (element, array, ", ".join(show(x) for x in values)))
-                refs[key] = (array, len(values))
-            else:
-                refs[key] = ("nullptr", 0)
-        rows.append("    Fixture{%s, %d, %d, %s, %s, %d, %s, %d}" % (
-            cstr(name), int(fx["rows"]), int(fx["cols"]), refs["x"][0], refs["y"][0], refs["y"][1],
-            refs["y_codes"][0], refs["y_codes"][1]))
+        rows.append(row)
     out.append("")
     out.append("inline constexpr std::array<Fixture, %d> fixtures = {{" % len(rows))
     out.append(",\n".join(rows))
@@ -1599,29 +1919,33 @@ def conformance_hpp(conformance, manifest, function_conformance=None, left_class
         # GPU-only estimator (its fit refused on a CPU library, IVFIndex)
         # (a fit that takes no X, a forecaster's fit(y), is y_only whatever the JSON says: capi_smoke.c `case_fit_of`
         # reads the method's NO_X the same way)
-        form_word = "y_only" if input_of(fit, "X") is None else c.get("fit_form", "xy")
+        # W2-GEN T-CR: fit_form may be its number (0 xy, 1 y_only, 2 label_counts, 3 y_column, 4 y_pairs) or its word;
+        # an X-less, y-less fit (inputs []) passes neither (FitForm::y_only with FitY::none)
+        form_word = c.get("fit_form", "xy")
+        form_word = {0: "xy", 1: "y_only", 2: "label_counts", 3: "y_column", 4: "y_pairs"}.get(form_word, form_word) \
+            if isinstance(form_word, int) else form_word
+        if input_of(fit, "X") is None and form_word not in ("y_column", "y_pairs"):
+            form_word = "y_only"
         fit_form = {"xy": "FitForm::xy", "y_only": "FitForm::y_only", "label_counts": "FitForm::label_counts"}.get(
             form_word)
         if fit_form is None:
-            skipped.append((name, "LEFT: conformance fit_form %r has no C++ replay" % c.get("fit_form")))
+            # y_column / y_pairs: cpp/tests/conformance.cpp (not a file of this sub-lane) has no replay of them
+            skipped.append((name, "LEFT: conformance fit_form %s has no replay in cpp/tests/conformance.cpp"
+                            % form_word))
             continue
-        cases.append(
-            "    out.push_back(Case{%s, &fixtures[%d], mojolearn::Keywords{%s},\n"
-            "                       %s,\n"
-            "                       %s, %s, %s, %s, %s,\n"
-            "                       %s, %s,\n"
-            "                       %s, %s, %s,\n"
-            "                       %s, %s, %s, %s, %s});" % (
-                cstr(name), fixture_index[c.get("fixture", "shared")], ", ".join(construct), refusal,
-                cstr(c["unknown_keyword"]), "true" if c.get("labels") else "false", cint(c.get("targets", 0)),
-                "true" if c.get("digest") else "false", fit_y,
-                served_word(methods, pending_methods, "score"), served_word(attrs, pending_attrs, "intercept_"),
-                "true" if c.get("device") else "false", column_case(c.get("device"), "on_cpu"),
-                column_case(c.get("device"), "on_gpu"),
-                "true" if c.get("mode") else "false", column_case(c.get("mode"), "on_fast"), fit_form,
-                "true" if c.get("gpu_only") else "false",
-                # a fit of X of rank 3 (a recurrent net): the fixture's rows x cols as n x cols x 1, as capi_smoke.c
-                "true" if len(shape_dims((input_of(fit, "X") or {}).get("shape"))) == 3 else "false"))
+        if c.get("fit_keywords") or c.get("before_fit"):
+            # passed on EVERY fit of the case / a keyword-free partial fit first: the runner has no field for them, and
+            # a replay without them would fit another model than the case states
+            skipped.append((name, "LEFT: its %s, which cpp/tests/conformance.cpp does not replay" % " and ".join(
+                k for k in ("fit_keywords", "before_fit") if c.get(k))))
+            continue
+        try:
+            case_row = case_line(name, c, fixture_index, construct, refusal, fit_y, methods, pending_methods, attrs,
+                                 pending_attrs, fit_form, fit)
+        except (Refused, KeyError, TypeError, ValueError) as why:
+            skipped.append((name, "LEFT: the C++ case form: %s" % comment(why)))
+            continue
+        cases.append(case_row)
     out += ["", "enum class FitY { none, targets, labels };", "enum class Served { served, absent, pending };",
             "/// The fit's form (capi/tests/conformance.json \"fit_form\"): X and y; y only (no X: a label transformer);",
             "/// the label counts of a column of ones as X (MultiLabelBinarizer's form).",
@@ -1656,15 +1980,21 @@ def conformance_hpp(conformance, manifest, function_conformance=None, left_class
                                                              else "false", pending_text(n, why))
                           for n, why in skipped))
     out.append("}};")
-    method_rows = []
+    method_rows, method_left = [], []
     for e in estimators:
         for m, form in ([] if e["name"] in left_classes else e["cpp_methods"]):
             if (e["name"], m["name"]) in left_classes:
                 continue  # a method class_lines LEFT (lane FIX-TEMPLATES)
-            method_rows.append("    MethodRow{%s, %s, %s}" % (cstr(e["name"]), cstr(m["name"]),
-                                                             method_literal(m, form).replace("detail::",
-                                                                                             "mojolearn::detail::")))
-    out += ["", "/// Every offered method with the words the generated class passes: the core must answer the same.",
+            if form == "names":
+                continue  # W2-GEN T-CR: get_feature_names_out passes no detail::Method (call_names)
+            try:
+                words = method_literal(m, form).replace("detail::", "mojolearn::detail::")
+            except (Refused, KeyError) as why:
+                method_left.append("// LEFT: the method words of %s.%s: %s" % (e["name"], m["name"], comment(why)))
+                continue
+            method_rows.append("    MethodRow{%s, %s, %s}" % (cstr(e["name"]), cstr(m["name"]), words))
+    out += [""] + method_left
+    out += ["/// Every offered method with the words the generated class passes: the core must answer the same.",
             "struct MethodRow {", "    const char *estimator;", "    const char *method;",
             "    mojolearn::detail::Method words;", "};", "",
             "inline constexpr std::array<MethodRow, %d> methods = {{" % len(method_rows)]

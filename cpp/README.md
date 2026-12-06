@@ -1,6 +1,6 @@
 # Mojolearn for C++
 
-A header-only C++17 library (it also builds as C++20 and C++23) over Mojolearn's C library, `libmojolearn_core`.
+Mojolearn is in beta. A header-only C++17 library (it also builds as C++20 and C++23) over Mojolearn's C library, `libmojolearn_core`.
 Every estimator is a class with the scikit-learn names you know: its parameters, methods and fitted attributes. It
 depends on nothing but the standard library and the core library.
 
@@ -76,21 +76,28 @@ written into the program as run-time search paths.
   returns each row's class index into `classes_text()`.
 - **Saving.** `model.save("model.bin")` writes the same model file Python's `save` writes (Python loads it, and a file
   Python saved loads here): `auto km = mojolearn::load<mojolearn::KMeans>("model.bin")`, or
-  `mojolearn::load("model.bin", "KMeans")` for an `Estimator`; `save_bytes()` / `load_bytes` keep it in memory, and
+  `mojolearn::load("model.bin")` for an `Estimator` of the file's own class; `save_bytes()` / `load_bytes` keep it in
+  memory, and
   `mojolearn::model_format(bytes)` names its format. `mojolearn::SavedModel saved = model.save();` holds that same
   model file where the estimator has one, and otherwise (an estimator Python's `save` does not cover) every fitted
   block and the classes; `restore(saved)` on a model of the same estimator brings either back.
 - **Parameters after construction.** `model.set_params({{"alpha", 0.5}})` (a fitted model keeps its fit),
   `model.get_param("alpha")` (a `Value`; a list's elements in `elements()`, `exact()` or `items()`), and
   `model.clone()` (a new unfitted model with the same parameters; `clone<mojolearn::KMeans>()` for the typed class).
-  `Value::integers({...})` passes exact 64-bit integers and `Value::texts({...})` a list of texts.
+  `Value::integers({...})` passes exact 64-bit integers and `Value::texts({...})` a list of texts. An array given to a
+  constructor or to `set_params` is lent to the library, not copied: the model shares its buffer until it is freed.
 - **Several outputs.** A method with several or data-sized outputs (`kfold.split(X)`, `nn.kneighbors(X)`,
-  `pls.transform(X, Y)`) returns `mojolearn::Outputs`, read by name: `out.array("test")`, `out.scalar("n_splits")`,
-  `out.texts("names")`. Methods without `X` take none (`tree.get_depth()`); Python's `len(grid)`, `iter` and `grid[i]`
-  are `size()`, `items()` and `at(i)`.
+  `pls.transform(X, Y)`, `gmm.sample()`) returns `mojolearn::Outputs`, read by name in Python's order:
+  `out.array("test")`, `out.scalar("n_splits")`, `out.texts("names")`, `out[0]`. Methods without `X` take none
+  (`tree.get_depth()`); Python's `len(grid)`, `iter`, `grid[i]` and `obj(...)` are `size()`, `items()`, `at(i)` and
+  `operator()`. `get_feature_names_out()` returns a `std::vector<std::string>`.
+- **Array keywords.** `exog`, `lengths` and a partial fit's `classes` are arguments of the method (`Value::array`,
+  `Value::integers`, `Value::texts`); a function's `out=` is a pointer to your own `Output`.
 - **More of a fitted model.** `training_digest()` beside `fitted_digest()`; `numeric_mode_used()` and `vendor_used()`;
   an attribute whose shape a setting decides (`covariances_`) as a `mojolearn::AnyArray` of its run-time shape; an
-  estimator held by a model (`best_estimator_`) as new models you own, naming their class.
+  estimator held by a model (`best_estimator_`) as new models you own, each of its own class.
+- **Element types of functions.** A function's arrays also take `std::uint8_t`, `std::uint32_t`, `std::int8_t`,
+  `std::complex<float>` and `std::complex<double>`, and a datetime X is `Input::datetimes(time_points)`.
 - **Sparse X.** `mojolearn::SparseMatrix::csr(rows, cols, data, indices, indptr, nnz)` (or `csc`, `coo`) passes your
   arrays as they are, where the method takes a sparse X (UMAP with `metric='precomputed'`).
 - **Keywords of a method** go by name: `forest.fit(X, y, {}, {{"feature_importances", true}})`.

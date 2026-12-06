@@ -14,8 +14,9 @@ pub mod functions;
 
 pub use estimators::*;
 pub use runtime::{
-    call_function, column, core_version, linked_library, ArrayData, ArrayRef, Attribute, Column, ConstValue, Device,
-    Dict, Element, Error, ErrorKind, Estimator, FunctionOutput, Labels, Layout, Matrix, MatrixView, MatrixViewMut,
-    MethodInfo, Mode, NdArray, Nested, Options, Output, Outputs, PackedText, ParamValue, Params, Result, SavedState,
-    SparseIndex, SparseMatrix, StateRef, Target, TextLabels, Value, Vendor, View, Warning, WarningCategory,
+    call_function, column, core_version, linked_library, ArrayData, ArrayElement, ArrayRef, Attribute, Column,
+    ConstValue, DateTimes, Device, Dict, Element, Error, ErrorKind, Estimator, FunctionOutput, Labels, Layout, Matrix,
+    MatrixView, MatrixViewMut, MethodInfo, Mode, NdArray, Nested, Options, Output, Outputs, PackedText, ParamValue,
+    Params, Result, SavedState, SparseIndex, SparseMatrix, StateRef, Target, TextLabels, Value, Vendor, View, Warning,
+    WarningCategory,
 };

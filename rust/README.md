@@ -1,7 +1,7 @@
 # The Rust adapter
 
-Two crates over the C library `libmojolearn_core` (`capi/mojolearn_core.h`, ABI 10). The adapter computes nothing:
-every default, check, refusal text, algorithm and route is the core's.
+Mojolearn is in beta. Two crates over the C library `libmojolearn_core` (`capi/mojolearn_core.h`, ABI 11). The
+adapter computes nothing: every default, check, refusal text, algorithm and route is the core's.
 
 | crate | what | written how |
 |---|---|---|
@@ -45,7 +45,9 @@ conformance cases are Rust data.
   of NUL-ended UTF-8 values, which every fit and score then borrows. A fit on text labels reads `classes_` once;
   a prediction is the class index the core writes, read through it (`TextLabels`: an index lookup, no string built per
   row). Parameter values are owned by the builder (an array parameter is copied once into it, at construction) and
-  moved into the estimator, which keeps them for `save_state`.
+  moved into the estimator, which keeps them for `save_state`. ABI 11: an array value of a construction or
+  `set_params` is LENT to the core (`MOJOLEARN_VALUE_LENT`, no copy): the estimator keeps it (shared, an `Arc`) for
+  its state's life, and a clone shares it.
 - Outputs are one zero-filled `Vec` per call that the core writes in the requested dtype, or the caller's buffer
   (`*_into`, no allocation). Every output is sized by the header's two-call protocol: one `mojolearn_member_outputs`
   ask with the call's flags (its query) and X's rows, then an allocation of the rows x columns it answers; a fit's
@@ -89,11 +91,18 @@ conformance cases are Rust data.
   setting decides is an `NdArray` of the state's shape; a handle-valued attribute gives owned `Estimator`s. Values gain
   `Value::Integers` / `Value::Texts`; `get_param` answers a value's elements. `SparseMatrix` (CSR / CSC / COO over the
   caller's slices, the header's `mojolearn_sparse` descriptor) passes where X goes; `View::sequences` is X of rank 3.
-- Two ways to keep a fitted model, one per case (the header decides): `save()` is the core's model file and the form
-  to use wherever the class has a model format (one format for every language; Python reads it); `save_state()` is the
-  header's block recipe (export / import / labels restore) for a class the core has no model format for yet, and its
-  `to_bytes` form is this crate's only. The block form goes when the core serves a model format for every class (or
-  the manifest names each class's format, so one `save` can choose).
+- Two ways to keep a fitted model, one per case (the manifest decides, ABI 11 `model_file` / `model_format`): `save()`
+  is the core's model file, offered only on a class the core serves one for (`HAS_MODEL_FILE`, `MODEL_FORMAT`; one
+  format for every language; Python reads it); `save_state()` is the header's block recipe (export / import / labels
+  restore) for the others, and its `to_bytes` form is this crate's only.
+- ABI 11: a loaded model, a clone and every state of a handle-valued attribute are estimators of their own class as the
+  core keeps it (`mojolearn_estimator_class`; `Estimator::load_any(bytes, device)` loads a file of any class); several
+  outputs, keyword-sized and X-less rows (`kneighbors`, `sample`, `get_covariance`) come back as `Outputs` in Python's
+  order (`Outputs::nested(a, b)` for a dict of dicts); `get_feature_names_out` is a `Vec<String>`; `exog`, `lengths` and
+  `classes` go by name in `Options`; a function's `out=` is a builder method taking your `&mut [T]`, and an array list
+  takes an iterator of `ArrayRef`s. Function arrays take `u8`, `u32`, `i8`, `[f32; 2]` and `[f64; 2]` (complex) through
+  `ArrayRef::of`; `NdArray::dtype` / `complex64` / `complex128` / `u32s` / `i8s` read such outputs; a datetime X is a
+  `DateTimes` (nanoseconds, converted once).
 
 ## What a publication to crates.io would need (nothing is published)
 

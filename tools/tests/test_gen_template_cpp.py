@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the C++ template's ABI 11 forms (lane W2-GEN, template sub-lane T-CR): a tiny manifest with the new
+keys, rendered through the template's own functions, the generated text checked for the form. No build, no core.
+
+    python3 -m pytest -q tools/tests/test_gen_template_cpp.py
+
+Independent cases: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import cpp_template as cpp  # noqa: E402
+
+
+def method(name, op="PREDICT", form="rows", inputs=None, outputs=None, **kw):
+    m = {"name": name, "op": op, "inputs": inputs if inputs is not None else [{"name": "X", "shape": "[n,d]"}],
+         "output": {"form": form, "role": "values", "dtype": "F32", "shape": "[n,k]"}, "outputs": outputs or [],
+         "params": [], "fit_output": None, "query": None}
+    m["positional"] = [i["name"] for i in m["inputs"]]
+    m.update(kw)
+    return m
+
+
+def fit(**kw):
+    return method("fit", op="FIT", form="self", **kw)
+
+
+def estimator(methods, attributes=None, **kw):
+    e = {"name": "Toy", "doc": "A toy.", "role": "transformer", "params": [], "methods": methods,
+         "attributes": attributes or [], "devices": ["cpu"], "modes": ["identical"]}
+    e.update(kw)
+    return e
+
+
+def manifest(estimators, **kw):
+    m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2", "estimators": estimators, "functions": [],
+         "constants": []}
+    m.update(kw)
+    return m
+
+
+def header(e):
+    return cpp.estimators_hpp(manifest([e]), {n: "runtime" for n in cpp.SCOPE_RESERVED})
+
+
+def test_several_outputs_take_the_result_form():
+    m = method("sample", inputs=[], outputs=[{"name": "X", "kind": "array", "dtype": "F64", "shape": "[n,d]"},
+                                             {"name": "y", "kind": "array", "dtype": "I64", "shape": "[n]"}])
+    assert cpp.method_form(estimator([fit(), m]), m) == ("result", None)
+    text = header(estimator([fit(), m]))
+    assert "Outputs sample(" in text and "call_result(" in text
+
+
+def test_two_known_outputs_keep_the_direct_write():
+    m = method("kneighbors", outputs=[{"name": "dist", "kind": "array", "dtype": "F64", "shape": "[n,k]"},
+                                      {"name": "ind", "kind": "array", "dtype": "I64", "shape": "[n,k]"}])
+    assert cpp.method_form(estimator([fit(), m]), m) == ("pair", None)
+
+
+def test_names_method():
+    m = method("get_feature_names_out", op="NAMES", inputs=[], form="result")
+    text = header(estimator([fit(), m]))
+    assert "std::vector<std::string> get_feature_names_out(const Value &input_features = Value()" in text
+    assert "call_names(input_features, keywords)" in text
+
+
+def test_keyword_inputs_and_positional_keywords_are_borrowed():
+    m = method("fit", op="FIT", form="self", inputs=[{"name": "X", "shape": "[n,d]"}, {"name": "exog", "shape": "[n,k]"}],
+               python_positional=["n_iter"])
+    m["positional"] = ["X"]
+    text = header(estimator([m]))
+    assert "const Value &exog = Value(), const Value &n_iter = Value()" in text
+    assert '{{"exog", &exog}, {"n_iter", &n_iter}}' in text
+    assert "MOJOLEARN_INPUT_EXOG" in text
+
+
+def test_public_name_and_call_protocol():
+    run = fit(python_name="run")
+    call = method("__call__", protocol="call")
+    text = header(estimator([run, call]))
+    assert "Toy &run(" in text
+    assert "Matrix<T> operator()(" in text
+
+
+def test_result_object_struct():
+    m = fit(result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
+    text = header(estimator([m]))
+    assert "struct DecomposeResult {" in text and "Outputs::Entry observed;" in text
+    assert 'return DecomposeResult{stored_attribute("observed"), stored_attribute("trend")};' in text
+
+
+def test_attributes_none_compose_state_stored():
+    attrs = [{"name": "nothing_", "none": True, "doc": "N."},
+             {"name": "monitor_", "doc": "M.", "compose": {"class": "Monitor", "fields": {"history": "history_"},
+                                                          "params": {"tol": "tol"}}},
+             {"name": "best_estimator_", "state": True, "doc": "B."},
+             {"name": "block_", "dtype_from_block": True, "doc": "B."}]
+    text = header(estimator([fit()], attrs))
+    assert "none_t nothing_() const noexcept { return none; }" in text
+    assert 'Monitor monitor_() { return Monitor{stored_attribute("history_"), get_param("tol")}; }' in text
+    assert 'std::vector<Estimator> best_estimator_() { return estimators_attribute("best_estimator_"); }' in text
+    assert 'Outputs::Entry block_() { return stored_attribute("block_"); }' in text
+
+
+def test_model_file_words_and_lending_params():
+    e = estimator([fit()], params=[{"name": "dictionary", "value": "array", "default": None, "doc": "D."}],
+                  model_file=False, model_format=None)
+    text = header(e)
+    assert "static constexpr bool has_model_file = false;" in text
+    assert "void save(const std::string &path) = delete;" in text
+    assert "detail::Pack pack_values(true);" in text
+    assert 'inline constexpr std::string_view package_version = "0.9.2";' in text
+
+
+def test_construct_input_data_and_kwargs():
+    e = estimator([fit()], construct_input="data", kwargs=True)
+    text = header(e)
+    assert "explicit Toy(const Input &data, const Params &params = Params())" in text
+    assert "fit_with(detail::Method{MOJOLEARN_OP_FIT" in text
+    assert "Keywords kwargs;" in text and "pack_values.add_all(kwargs);" in text
+    assert "Toy &fit(" not in text
+
+
+def test_function_out_and_array_list():
+    f = {"path": "dsp.stack", "name": "stack", "module": "dsp", "doc": "Stacks.",
+         "params": [{"name": "out", "value": "array", "default": None, "doc": "O.", "dst_of": "y"}],
+         "arrays": [{"name": "xs", "list": True, "dtypes": ["F64"]}],
+         "signature": [{"name": "xs", "array": True, "keyword_only": False},
+                       {"name": "out", "array": False, "keyword_only": True}],
+         "outputs": [{"name": "y", "kind": "array", "dtype": "F64", "shape": "[n]"}]}
+    top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+    text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
+    assert "const std::vector<Input> &xs" in text and "const Output *out = nullptr" in text
+    assert 'table.call(names.data(), arrays.data(), arrays.size(), values, {{"y", out}})' in text
+
+
+def test_conformance_never_raises_on_new_case_keys():
+    e = estimator([fit()])
+    conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0]},
+                                           "records": {"x": "not numbers"}},
+            "estimators": [{"name": "Toy", "unknown_keyword": "bogus", "fit_form": 3},
+                           {"name": "Toy", "unknown_keyword": "bogus", "fit_keywords": [{"param": "a"}]},
+                           {"name": "Toy", "fixture": "records"}]}
+    fc = {"functions": [{"function": "nowhere.f", "cases": [{"arrays": [{"key": "a", "dtype": "C64", "rows": 1,
+                                                                         "data": [1, 2]}]}]}]}
+    text = cpp.conformance_hpp(conf, manifest([e]), fc)
+    assert "LEFT: fixture records" in text
+    assert "y_column" in text and "fit_keywords" in text
