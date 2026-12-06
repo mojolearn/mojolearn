@@ -75,17 +75,26 @@ first call returns an `ImportError` naming both.
   library reads; the library sorts and encodes them. A model fitted on text reads its classes once after the fit,
   and `Predict` maps the class index of each row to its label (`Labels`).
 - Each output's size comes from the library (it is asked before the call, with the call's own arguments); a fit's
-  training output (`FitTransform`, `FitPredict`) is sized by asking the model before the fit.
+  training output (`FitTransform`, `FitPredict`) is sized from the new X before the fit, so a refit on wider data is
+  sized right.
+- A method whose outputs are known only after the call (a splitter's folds, `GetFeatureNamesOut`, a container's
+  `Items` and `At`) returns `Outputs`, each field copied once out of the library's result.
 - `Save` copies each fitted block (and a classifier's classes) once into Go bytes; `Restore<Estimator>` hands them
-  back where they are.
+  back where they are. `MarshalBinary` / `WriteFile` give the model file the Python package's `save` writes, built
+  by the library; `Load<Estimator>` / `Load<Estimator>File` read it back (one copy: the file's bytes).
+- A `CSR` sparse matrix is passed as one descriptor over its three slices: nothing is copied.
+- `Texts` (and `Labels`) are copied once per call into one buffer of NUL-ended values; `Integers` is passed where
+  it is.
 
 ## Threads
 
 The package follows the library's thread rules. A model may be used from several goroutines: its calls run one at
-a time, since the library uses a model's state from one thread at a time. Models of an estimator family the library
-marks as free of a global lock run at the same time on different goroutines; the models of another family run one
-at a time within that family. Making and closing models take no lock. A function runs one call at a time in the
-process unless the library marks it free of a global lock. A model given as another estimator's parameter
+a time, since the library uses a model's state from one thread at a time. Models of an estimator the library marks
+as free of a global lock run at the same time on different goroutines; every other model runs one call at a time in
+the process, under one lock, whatever its family (the library's state such a model touches is shared by the whole
+process). Making and closing models take no lock; loading a model file and cloning a model take that one lock. A
+function runs one call at a time in the process, under the same lock, unless the library marks it free of a global
+lock. A model given as another estimator's parameter
 (`Nested`) is read during that one call, so it is not fitted or closed by another goroutine meanwhile. The
 library's error text is kept per thread, so each call that may fail runs with its goroutine locked to one OS
 thread until its text is read.

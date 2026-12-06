@@ -10,10 +10,12 @@
 package mojolearn
 
 import (
+	"fmt"
 	"runtime"
 	"strings"
 	"sync"
 	"testing"
+	"unsafe"
 )
 
 func expectOwnRefusal(t *testing.T, err error, kind, part string) {
@@ -340,7 +342,7 @@ func TestQueryMethodSizing(t *testing.T) {
 	}
 	xv, _ := x.view()
 	knn.mu.Lock()
-	_, _, err = knn.output(md, md.op, md.queryFlags(), xv, 0)
+	_, _, err = knn.output(md, md.op, md.queryFlags(), xv, arrayView{absent: true})
 	knn.mu.Unlock()
 	if _, ok := err.(*Error); !ok {
 		t.Errorf("kneighbors' output was sized (%v): its k is not given by the inputs, the core refuses it", err)
@@ -500,5 +502,390 @@ func TestShapes(t *testing.T) {
 	var nilMatrix *Matrix[float32]
 	if vw, err := viewOf(nilMatrix); err != nil || !vw.absent {
 		t.Errorf("a nil *Matrix is not an absent array")
+	}
+}
+
+// ---- ABI 10 (lane A3-GO): one test per capability ----------------------------------------------------------------
+
+// ONE PROCESS-WIDE LOCK (decision (b)): every kind without MOJOLEARN_GIL_FREE takes the same lock, whatever its family;
+// a GIL_FREE kind none; an unread mask the lock.
+func TestOneProcessWideLock(t *testing.T) {
+	const gilFree = 268435456 // MOJOLEARN_GIL_FREE (a test file cannot import "C")
+	if lockFor(0, true) != &adapterLock || lockFor(gilFree, true) != nil || lockFor(gilFree, false) != &adapterLock {
+		t.Fatalf("lockFor: want adapterLock without GIL_FREE or with an unread mask, nil with GIL_FREE")
+	}
+	km, err := NewKMeans()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer km.Close()
+	sc, err := NewStandardScaler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sc.Close()
+	for _, m := range []*Model{km.Model, sc.Model} {
+		if m.lock != nil && m.lock != &adapterLock {
+			t.Errorf("%s (family %d) takes a lock of its own, not the one process-wide lock", m.name, m.family)
+		}
+	}
+}
+
+// THE REFIT SIZING FLAG (MOJOLEARN_SIZE_FIT_OUTPUT): a second fit_transform on wider X is sized by that X, never by
+// the last fit.
+func TestARefitIsSizedByItsOwnX(t *testing.T) {
+	narrow := fixtureOf(t, "shared").X()
+	wide := NewMatrix[float64](narrow.Rows, 5)
+	for i := range wide.Data {
+		wide.Data[i] = float64(i%7) - 3
+	}
+	sc, err := NewStandardScaler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sc.Close()
+	a, err := sc.FitTransform(narrow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := sc.FitTransform(wide)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Cols != narrow.Cols || b.Rows != wide.Rows || b.Cols != 5 {
+		t.Errorf("fit_transform gave %d x %d then %d x %d; want %d x %d then %d x 5", a.Rows, a.Cols, b.Rows, b.Cols,
+			narrow.Rows, narrow.Cols, wide.Rows)
+	}
+}
+
+// fitted3 is a KMeans of three clusters fitted on the shared fixture (random_state 0).
+func fitted3(t *testing.T) (*KMeans, *Matrix[float64]) {
+	t.Helper()
+	x := fixtureOf(t, "shared").X()
+	km, err := NewKMeans(KMeansNClusters(3), KMeansRandomState(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := km.Fit(x); err != nil {
+		t.Fatal(err)
+	}
+	return km, x
+}
+
+// The training digest (mojolearn_member_training_digest) and numeric_mode_used / vendor_used (mojolearn_member_used).
+func TestTrainingDigestAndWhatTheModelRunsOn(t *testing.T) {
+	col, err := Column()
+	if err != nil {
+		t.Fatal(err)
+	}
+	km, _ := fitted3(t)
+	defer km.Close()
+	d, err := km.TrainingDigest()
+	if col.NumericMode == "fast" {
+		if err == nil {
+			t.Errorf("a fast library answered a training digest %q", d)
+		}
+	} else if err != nil || len(d) != 64 || strings.Trim(d, "0123456789abcdef") != "" {
+		t.Errorf("TrainingDigest = %q, %v; want 64 lowercase hex digits", d, err)
+	}
+	if mode, err := km.NumericModeUsed(); err != nil || mode != col.NumericMode {
+		t.Errorf("NumericModeUsed = %q, %v; the library's column is %q", mode, err, col.NumericMode)
+	}
+	if vendor, err := km.VendorUsed(); err != nil || vendor != col.Vendor {
+		t.Errorf("VendorUsed = %q, %v; the library's column is %q", vendor, err, col.Vendor)
+	}
+	if v, err := CoreVersion(); err != nil || v == "" {
+		t.Errorf("CoreVersion = %q, %v", v, err)
+	}
+}
+
+// MODEL FILES (mojolearn_model_save / _load / _format): the bytes round-trip, through memory and through a file, and
+// the loaded model predicts as the saved one.
+func TestModelFilesRoundTrip(t *testing.T) {
+	km, x := fitted3(t)
+	defer km.Close()
+	want, err := km.Predict(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := km.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tag, err := ModelFormat(data); err != nil || !strings.HasPrefix(tag, "mojolearn-") {
+		t.Errorf("ModelFormat = %q, %v; want a mojolearn-... tag", tag, err)
+	}
+	path := t.TempDir() + "/kmeans.mojolearn"
+	if err := km.WriteFile(path); err != nil {
+		t.Fatal(err)
+	}
+	fromBytes, err := LoadKMeans(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fromBytes.Close()
+	fromFile, err := LoadKMeansFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fromFile.Close()
+	for _, m := range []*KMeans{fromBytes, fromFile} {
+		got, err := m.Predict(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range want.Data {
+			if got.Data[i] != want.Data[i] {
+				t.Fatalf("a loaded KMeans predicts %v, the saved one %v", got.Data, want.Data)
+			}
+		}
+	}
+	if _, err := LoadKMeans([]byte("not a model file")); err == nil {
+		t.Errorf("bytes that are no model file were loaded")
+	}
+}
+
+// CLONE (mojolearn_estimator_clone): a new unfitted model of the same parameters, independent of its source.
+func TestCloneIsUnfittedWithTheSameParameters(t *testing.T) {
+	km, x := fitted3(t)
+	defer km.Close()
+	c, err := km.Clone()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if v, err := c.Param("n_clusters"); err != nil || v != int64(3) {
+		t.Errorf("the clone's n_clusters = %#v, %v; want int64(3)", v, err)
+	}
+	if _, err := c.Predict(x); err == nil {
+		t.Errorf("the clone predicted before its fit")
+	}
+	if err := c.Fit(x); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := km.Predict(x)
+	b, err := c.Predict(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range a.Data {
+		if a.Data[i] != b.Data[i] {
+			t.Fatalf("the clone fitted on the same X with the same seed predicts %v, its source %v", b.Data, a.Data)
+		}
+	}
+}
+
+// ATTRIBUTE SHAPE BY STATE (mojolearn_estimator_attribute_shape): GaussianMixture's covariances_ is k x d x d for
+// covariance_type 'full' and k x d for 'diag'.
+func TestAnAttributeShapedByTheState(t *testing.T) {
+	x := fixtureOf(t, "shared").X()
+	for _, c := range []struct {
+		kind string
+		want []int
+	}{{"full", []int{2, x.Cols, x.Cols}}, {"diag", []int{2, x.Cols}}} {
+		gm, err := NewGaussianMixture(With("n_components", Int(2)), GaussianMixtureCovarianceType(c.kind),
+			With("random_state", Int(0)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gm.Close()
+		if err := gm.Fit(x); err != nil {
+			t.Fatal(err)
+		}
+		cov, err := gm.Covariances()
+		if err != nil {
+			t.Fatal(err)
+		}
+		shape, err := gm.AttributeShape("covariances_")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fmt.Sprint(cov.Extents) != fmt.Sprint(c.want) || fmt.Sprint(shape) != fmt.Sprint(c.want) {
+			t.Errorf("covariance_type %s: covariances_ %v, AttributeShape %v; want %v", c.kind, cov.Extents, shape,
+				c.want)
+		}
+	}
+}
+
+// get_feature_names_out (the NAMES form: one TEXT field of a RESULT, as Labels).
+func TestGetFeatureNamesOut(t *testing.T) {
+	x := fixtureOf(t, "shared").X()
+	pca, err := NewPCA(PCANComponents(Int(2)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pca.Close()
+	if err := pca.Fit(x); err != nil {
+		t.Fatal(err)
+	}
+	names, err := pca.GetFeatureNamesOut()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 2 || names[0] != "pca0" || names[1] != "pca1" {
+		t.Errorf("GetFeatureNamesOut = %#v; want Labels{\"pca0\", \"pca1\"}", names)
+	}
+}
+
+// A SPLITTER (role splitter, no fit) and its RESULT methods: every row is tested once over the folds.
+func TestASplittersFolds(t *testing.T) {
+	x := fixtureOf(t, "shared").X()
+	kf, err := NewKFold(KFoldNSplits(3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer kf.Close()
+	folds, err := kf.Split(x, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	test, ok := folds.Get("test")
+	if !ok || len(floats(t, test.Array)) != x.Rows {
+		t.Errorf("split's test field %v; want the %d rows, each once", test.Array, x.Rows)
+	}
+	n, err := kf.GetNSplits(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := n.Get("n_splits"); !ok || fmt.Sprint(floats(t, got.Array)) != "[3]" {
+		t.Errorf("get_n_splits = %v; want 3", n)
+	}
+}
+
+// THE CONTAINER PROTOCOL (__len__ / __getitem__ / __iter__ as Len / At / Items): a grid of 2 x 3 candidates.
+func TestAContainersProtocol(t *testing.T) {
+	g, err := NewParameterGrid(ParameterGridParamGrid(0, "a", Int(1), Int(2)),
+		ParameterGridParamGrid(0, "b", Str("x"), Str("y"), Str("z")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	if n, err := g.Len(); err != nil || n != 6 {
+		t.Errorf("Len = %d, %v; want 6", n, err)
+	}
+	last, err := g.At(-1)
+	if err != nil || len(last) == 0 {
+		t.Errorf("At(-1) = %v, %v; want its fields", last, err)
+	}
+	if all, err := g.Items(); err != nil || len(all) == 0 {
+		t.Errorf("Items = %v, %v; want its fields", all, err)
+	}
+}
+
+// get_params' ELEMENTS (mojolearn_estimator_get_param_items): a tuple comes back whole.
+func TestParamReadsATuplesElements(t *testing.T) {
+	mm, err := NewMinMaxScaler(MinMaxScalerFeatureRange(0, 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mm.Close()
+	v, err := mm.Param("feature_range")
+	if got, ok := v.([]float64); err != nil || !ok || len(got) != 2 || got[0] != 0 || got[1] != 2 {
+		t.Errorf("Param(feature_range) = %#v, %v; want []float64{0, 2}", v, err)
+	}
+}
+
+// THE INTEGERS AND TEXTS VALUE KINDS as the header lays them out: INTEGERS' tuple points at the exact int64 words;
+// TEXTS' text at the NUL-ended items back to back; a text holding a NUL is refused before the core.
+func TestIntegersAndTextsArePackedAsTheHeaderSays(t *testing.T) {
+	big := int64(1)<<60 + 1
+	p, err := pack([]string{"a", "b"}, []Value{Integers(3, big), Texts("x", "yz")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.free()
+	if int64(p.kinds[0]) != 11 || int64(p.kinds[1]) != 12 || int64(p.integers[0]) != 2 || int64(p.integers[1]) != 2 {
+		t.Fatalf("kinds %v counts %v; want 11, 12 and 2, 2", p.kinds, p.integers)
+	}
+	words := unsafe.Slice((*int64)(unsafe.Pointer(p.tuples[0])), 2)
+	if words[0] != 3 || words[1] != big {
+		t.Errorf("INTEGERS words %v; want [3 %d] exactly", words, big)
+	}
+	if got := string(unsafe.Slice((*byte)(unsafe.Pointer(p.texts[1])), 6)); got != "x\x00yz\x00" {
+		t.Errorf("TEXTS bytes %q", got)
+	}
+	if _, err := pack([]string{"c"}, []Value{Texts("a\x00b")}); err == nil {
+		t.Errorf("a text holding a NUL byte was packed")
+	}
+}
+
+// A CSR matrix is one descriptor over its slices (no copy), its three buffers pinned for the call; a CSR whose row
+// pointers do not match its rows is refused before the core.
+func TestACSRIsOneDescriptor(t *testing.T) {
+	s := &CSR{Rows: 2, Cols: 3, Indptr: []int64{0, 1, 3}, Indices: []int64{2, 0, 1}, Data: []float64{1, 2, 3}}
+	v, err := viewOf(s)
+	if err != nil || v.rows != 2 || v.cols != 3 || v.dtype != 1024 || len(v.pins) != 3 || v.ptr == nil {
+		t.Errorf("a 2 x 3 CSR's view: %+v, %v; want dtype MOJOLEARN_LAYOUT_SPARSE (1024) and three pinned buffers", v,
+			err)
+	}
+	if _, err := viewOf(&CSR{Rows: 3, Cols: 3, Indptr: []int64{0, 1}, Indices: []int64{0}}); err == nil {
+		t.Errorf("a CSR of 3 rows and 2 row pointers was admitted")
+	}
+}
+
+// set_params on a FITTED model keeps its fit (ABI 10): the new value is read back and the model still transforms.
+func TestSetParamsKeepsTheFit(t *testing.T) {
+	x := fixtureOf(t, "shared").X()
+	sc, err := NewStandardScaler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sc.Close()
+	if err := sc.Fit(x); err != nil {
+		t.Fatal(err)
+	}
+	if err := sc.SetParams(StandardScalerWithMean(false)); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := sc.Param("with_mean"); err != nil || v != false {
+		t.Errorf("with_mean after SetParams = %#v, %v; want false", v, err)
+	}
+	if _, err := sc.Transform(x); err != nil {
+		t.Errorf("the model lost its fit at SetParams: %v", err)
+	}
+}
+
+// A PARTIAL FIT ON TEXT LABELS (ABI 10): classes at the first call (Classes), none at the next; predict answers the
+// labels.
+func TestPartialFitOnTextLabels(t *testing.T) {
+	fx := fixtureOf(t, "shared")
+	x, ty := fx.X(), textLabels(fx.yCodes)
+	nb, err := NewGaussianNB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nb.Close()
+	if err := nb.PartialFit(x, ty, Classes(Texts("b", "Ä"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := nb.PartialFit(x, ty); err != nil {
+		t.Fatal(err)
+	}
+	p, err := nb.Predict(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := p.(Labels); !ok || len(got) != fx.rows {
+		t.Errorf("predict after partial fits on text gave %T; want %d Labels", p, fx.rows)
+	}
+}
+
+// A TEXT y FOR TRANSFORM and a method without X (ABI 10): LabelEncoder fits on y alone and transforms text labels to
+// their codes.
+func TestALabelTransformerTakesTextWithoutX(t *testing.T) {
+	le, err := NewLabelEncoder()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer le.Close()
+	if err := le.Fit(Labels{"b", "a", "b"}); err != nil {
+		t.Fatal(err)
+	}
+	codes, err := le.Transform(Labels{"a", "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(floats(t, codes)) != "[0 1]" {
+		t.Errorf("transform of a, b = %v; want [0 1]", floats(t, codes))
 	}
 }
