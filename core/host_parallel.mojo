@@ -92,6 +92,7 @@ from max.algorithm import sync_parallelize
 
 from core.launch_log import activity_host_split
 from core.shared_slot import SharedSlot
+from core.device_work_lock import device_work_lend, device_work_lend_end
 
 
 struct _HostRegions(Defaultable, Movable):
@@ -208,7 +209,14 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
     # sync_parallelize does not raise, so the word is always stepped back
     var regions = _host_regions_word()
     _host_region_step(regions, Int64(1))
+    # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo HOST
+    # WORKERS): a caller that holds a device's lock lends it to the split, so
+    # the workers' device work runs one at a time under it instead of waiting
+    # on the caller (which waits on them). One slot read and one load per
+    # split when no thread holds a device lock; never per row.
+    var lent = device_work_lend()
     sync_parallelize(task, n)
+    device_work_lend_end(lent)
     _host_region_step(regions, Int64(-1))
 
 
@@ -262,7 +270,10 @@ def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n:
         return
     var regions = _host_regions_word()
     _host_region_step(regions, Int64(1))
+    # the device-work lend, as `host_parallelize` (core/device_work_lock.mojo HOST WORKERS)
+    var lent = device_work_lend()
     sync_parallelize(func, n)
+    device_work_lend_end(lent)
     _host_region_step(regions, Int64(-1))
 
 
