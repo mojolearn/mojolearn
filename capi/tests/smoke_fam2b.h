@@ -24,6 +24,7 @@
  *                 solver='bogus'; QuadraticDiscriminantAnalysis(reg_param=0.1) on the counts fixture, priors_;
  *                 shrinkage=0.5 with 'svd'
  *   Gp            GaussianProcessRegressor(alpha=0.01) predict / predict_std / score / info_; optimizer='bogus';
+ *                 GaussianProcessRegressor(normalize_y=True) score / predict_std (the scaler route slots);
  *                 GaussianProcessClassifier(max_iter_predict=50) predict / predict_proba / n_classes_;
  *                 multi_class='one_vs_one'
  */
@@ -466,6 +467,19 @@ static void f2b_gp(void) {
     f2b_same_digest(gpr, "alpha", MOJOLEARN_VALUE_FLOAT, 0.01, NULL, x, 0, digest);
     f2b_refused_at_fit(gpr, x, 0, "optimizer", MOJOLEARN_VALUE_TEXT, 0, "bogus",
                        "mojolearn GaussianProcessRegressor: optimizer='bogus' is not one of None and 'fmin_l_bfgs_b'");
+
+    /* normalize_y=True: the member's scaler route (route second / third; its direct word is the scaler entry's own
+     * SCALER_OP_DIRECT answer, gaussian_process/gp_member.mojo `_fit`), the one path the C route adds to Gp */
+    f2b_new1(gpr, "normalize_y", MOJOLEARN_VALUE_BOOL, 1, NULL, &family, &state);
+    OK(f2b_fit_rc(family, state, x, 0));
+    f2b_score_is_r2("GaussianProcessRegressor(normalize_y=True)", family, state, x);
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_STD, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                             0, std, F2B_R, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    for (int i = 0; i < F2B_R; i++)
+        CHECK(isfinite(std[i]) && std[i] >= 0, "GPR(normalize_y=True) predict_std row %d %g", i, std[i]);
+    f2b_digest("GaussianProcessRegressor(normalize_y=True)", family, state, digest);
+    OK(mojolearn_member_free(family, state));
+    f2b_same_digest(gpr, "normalize_y", MOJOLEARN_VALUE_BOOL, 1, NULL, x, 0, digest);
 
     f2b_new1(gpc, "max_iter_predict", MOJOLEARN_VALUE_INT, 50, NULL, &family, &state);
     OK(f2b_fit_rc(family, state, x, 1));
