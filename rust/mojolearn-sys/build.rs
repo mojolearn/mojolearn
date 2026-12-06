@@ -9,17 +9,25 @@
 //!   MOJOLEARN_LIB_NAME         (optional) the core library to link: mojolearn_core (the CPU column, the default) or
 //!                              mojolearn_core_<target>_<identical|fast> (a GPU column, tools/ops/capi_build.sh)
 //! MOJOLEARN_CAPI_DIR (the header's directory) is not needed: the declarations were generated from the header.
+//!
+//! EVERY cargo command runs this script, `cargo clippy`, `cargo check` and `cargo doc` included (cargo gives a build
+//! script no word for "only checking"), so each needs the same environment as `cargo build`. rust/.cargo/config.toml
+//! gives the repository's defaults ([env], relative to rust/: ../build/capi and ../.pixi/envs/default/lib), so every
+//! cargo command run in rust/ finds them with nothing exported; an exported variable overrides its default.
 use std::env;
 use std::path::Path;
 
-/// Stops the build with a message naming what is missing (a build script's panic is the message cargo prints).
+/// Stops the build with one clear message naming what is missing and how to give it (no panic backtrace).
 fn fail(message: &str) -> ! {
-    panic!(
+    eprintln!(
         "mojolearn-sys: {message}\n  set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core) and \
          MOJOLEARN_RUNTIME_LIB_DIR (the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, \
-         <repo>/.pixi/envs/default/lib); optionally MOJOLEARN_LIB_NAME (mojolearn_core, or \
-         mojolearn_core_<target>_<identical|fast>); see rust/README.md"
+         <repo>/.pixi/envs/default/lib) for EVERY cargo command (build, test, clippy, check, doc: each runs this \
+         script), or build the core library where rust/.cargo/config.toml looks by default (<repo>/build/capi); \
+         optionally MOJOLEARN_LIB_NAME (mojolearn_core, or mojolearn_core_<target>_<identical|fast>); see \
+         rust/README.md"
     );
+    std::process::exit(1);
 }
 
 fn var(name: &str) -> Option<String> {

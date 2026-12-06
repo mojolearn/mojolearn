@@ -13,11 +13,20 @@ mod cases;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use cases::{Case, CaseValue, Fixture, FnArray, FnCase, CASES, FIXTURES, FUNCTION_CASES, REFUSED_BY_NAME, SCHEMA_HASH};
+use cases::{
+    Case, CaseValue, Fixture, FnArray, FnCase, CASES, CONSTRUCT_ONLY, FIXTURES, FUNCTION_CASES, REFUSED_BY_NAME,
+    SCHEMA_HASH,
+};
 use mojolearn::{
     call_function, column, ArrayData, ArrayRef, Attribute, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
     Mode, Options, Output, Outputs, PackedText, Params, SavedState, Target, Value,
 };
+
+/// True when the case's fit needs a GPU kernel and the linked library is a CPU column: its fit is refused in words
+/// (conformance.json "gpu_only": IVFIndex), so the fit-based checks give way to that one refusal.
+fn gpu_only_here(case: &Case) -> bool {
+    case.gpu_only && column().map_or(true, |c| c.device == Device::Cpu)
+}
 
 fn fixture(case: &Case) -> &'static Fixture {
     match FIXTURES.iter().find(|f| f.name == case.fixture) {
@@ -71,11 +80,24 @@ fn y_of(est: &Estimator, fx: &'static Fixture) -> Result<Option<Target<'static>>
 }
 
 fn fit_case(case: &Case, p: &Params) -> Result<Estimator, Error> {
-    let fx = fixture(case);
     let mut est = Estimator::new(case.estimator, p)?;
-    let y = y_of(&est, fx)?;
-    est.fit(x_of(fx), y, &Options::new())?;
+    fit_by_form(case, &mut est, &Options::new())?;
     Ok(est)
+}
+
+/// The case's fit in its fit form (conformance.json "fit_form"): X and y; y alone (fit without X); or X a column of
+/// ones beside y (a label-count fit).
+fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Result<(), Error> {
+    let fx = fixture(case);
+    let y = y_of(est, fx)?;
+    match case.fit_form {
+        "y_only" => est.fit_without_x(y, options),
+        "label_counts" => {
+            let ones = vec![1.0f64; fx.rows];
+            est.fit(MatrixView::new(&ones, fx.rows, 1)?, y, options)
+        }
+        _ => est.fit(x_of(fx), y, options),
+    }
 }
 
 /// The refusal's text must be the case's text EXACTLY: the adapter passes the core's whole text through, so any
@@ -94,7 +116,7 @@ fn report(mut failures: Vec<String>) {
 }
 
 /// The cases are independent: they run over every core of the machine (MOJOLEARN_TEST_WORKERS caps the workers,
-/// e.g. 4 on a laptop), each worker taking the next case; the crate's family locks serialize the calls of each family
+/// e.g. 4 on a laptop), each worker taking the next case; the crate's process lock serializes the calls of every kind
 /// that is not free-threaded (header "THREADS"; construction and the schema reads take none). Returns every failure.
 fn each_case(check: impl Fn(&'static Case, &mut Vec<String>) + Sync) -> Vec<String> {
     each(CASES, check)
@@ -147,10 +169,22 @@ fn every_estimator_constructs_and_refuses_as_the_core_does() {
         let what = format!("{} {}={:?} at {}", case.estimator, r.param, r.value, r.stage);
         let got = if r.stage == "construct" {
             Estimator::new(case.estimator, &p).map(|_| ())
+        } else if gpu_only_here(case) {
+            return; // its fit is refused for want of a GPU first (the_abi_6 test checks that refusal)
         } else {
             fit_case(case, &p).map(|_| ())
         };
         expect_refused(failures, &what, got, r.text);
+    }));
+}
+
+#[test]
+fn every_specification_constructs_with_its_defaults() {
+    // conformance.json "skip": spec (a GP kernel, a scorer: no fit): what the runner can replay is the construction
+    report(each(CONSTRUCT_ONLY, |name, failures| {
+        if let Err(e) = Estimator::new(name, &Params::new()) {
+            failures.push(format!("{name}: the defaults are refused: {e}"));
+        }
     }));
 }
 
@@ -172,6 +206,7 @@ fn shape(out: &Output) -> (usize, usize) {
         Output::I64(m) => (m.rows(), m.cols()),
         Output::Labels(l) => (l.len(), 1),
         Output::Scalar(_) => (1, 1),
+        Output::Fields(f) => (f.len(), 0),
     }
 }
 
@@ -181,11 +216,16 @@ fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
     report(each_case(|case, failures| {
         let est = case.estimator;
         let fx = fixture(case);
-        let x = x_of(fx);
-        let got = Estimator::new(est, &params(case, None)).and_then(|mut model| {
-            let y = y_of(&model, fx)?;
-            model.fit(x, y, &Options::new().keyword("bogus", true))
-        });
+        if gpu_only_here(case) {
+            // conformance.json "gpu_only": constructed, its fit refused for want of a GPU, in words
+            match fit_case(case, &params(case, None)) {
+                Err(e) if e.text().contains("GPU") => {}
+                other => failures.push(format!("{est}: fit on a CPU library gave {:?}, expected its GPU refusal", other.map(|_| ()))),
+            }
+            return;
+        }
+        let got = Estimator::new(est, &params(case, None))
+            .and_then(|mut model| fit_by_form(case, &mut model, &Options::new().keyword("bogus", true)));
         expect_refused(failures, &format!("{est} fit(bogus=True)"), got, case.unknown_keyword);
         if case.labels {
             if let Err(e) = labels_case(case, fx) {
@@ -339,7 +379,8 @@ fn the_abi_7_cases_column_device_mode_digest() {
     };
     report(each_case(|case, failures| {
         let est = case.estimator;
-        if case.digest {
+        let fits = !gpu_only_here(case); // a GPU-only fit on a CPU library is refused (the_abi_6 test checks it)
+        if case.digest && fits {
             let a = fit_case(case, &params(case, None)).and_then(|m| m.digest());
             if col.mode == Mode::Fast {
                 // a fast library's model has no digest, in digest_'s words (fast promises no identical bits)
@@ -371,9 +412,11 @@ fn the_abi_7_cases_column_device_mode_digest() {
             } else {
                 fit_case(case, &bad).map(|_| ())
             };
-            expect_refused(failures, &format!("{est} {}={other}", d.param), got, text);
+            if d.stage == "construct" || fits {
+                expect_refused(failures, &format!("{est} {}={other}", d.param), got, text);
+            }
         }
-        if let Some(md) = &case.mode {
+        if let Some(md) = case.mode.as_ref().filter(|_| fits) {
             let other = match col.mode {
                 Mode::Fast => Mode::Identical,
                 Mode::Identical => Mode::Fast,
@@ -447,6 +490,8 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
             ArrayData::I64(v) => v.iter().map(|&x| x as f64).collect(),
             ArrayData::U8(v) => v.iter().map(|&x| f64::from(x)).collect(),
         },
+        // a TEXT field has no numbers (`same_bits` compares texts as texts below)
+        FunctionOutput::Texts(_) => Vec::new(),
     }
 }
 
@@ -458,6 +503,7 @@ fn same_bits(a: &Outputs, b: &Outputs) -> bool {
             let shapes = match (oa, ob) {
                 (FunctionOutput::Array(x), FunctionOutput::Array(y)) => x.shape() == y.shape(),
                 (FunctionOutput::Scalar(_), FunctionOutput::Scalar(_)) => true,
+                (FunctionOutput::Texts(x), FunctionOutput::Texts(y)) => x == y,
                 _ => false,
             };
             let (va, vb) = (numbers(oa), numbers(ob));

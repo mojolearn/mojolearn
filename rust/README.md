@@ -1,6 +1,6 @@
 # The Rust adapter
 
-Two crates over the C library `libmojolearn_core` (`capi/mojolearn_core.h`, ABI 9). The adapter computes nothing:
+Two crates over the C library `libmojolearn_core` (`capi/mojolearn_core.h`, ABI 10). The adapter computes nothing:
 every default, check, refusal text, algorithm and route is the core's.
 
 | crate | what | written how |
@@ -10,7 +10,7 @@ every default, check, refusal text, algorithm and route is the core's.
 | `mojolearn` | `src/runtime.rs`: values, views, handles with `Drop`, errors, the threads rule, functions | hand-written (the only `unsafe` besides the sys crate, each block with a `SAFETY` comment citing the header) |
 | | `src/estimators.rs`, `src/functions.rs`, `src/constants.rs` | GENERATED from `capi/mojolearn_api.json` |
 | | `tests/generated/conformance_cases.rs` | GENERATED from `capi/tests/conformance.json` and `function_conformance.json` |
-| | `tests/conformance.rs`, `tests/runtime.rs`, `tests/text_buffer.rs` | hand-written |
+| | `tests/conformance.rs`, `tests/runtime.rs`, `tests/abi10.rs`, `tests/text_buffer.rs` | hand-written |
 
 The template is `tools/ops/adapter_templates/rust_template.py`; its docstring states the naming rule.
 `samples/` holds hand-written samples of the generated files (three estimators of different kinds, one function, a
@@ -24,8 +24,13 @@ python3 tools/ops/gen_adapters.py --lang rust   # writes the five generated file
 export MOJOLEARN_LIB_DIR=<dir of libmojolearn_core>            # the R package's variables (r/mojolearn/configure)
 export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib
 export MOJOLEARN_LIB_NAME=mojolearn_core                       # optional; a GPU column: mojolearn_core_<target>_<mode>
-cd rust && cargo build && cargo test && cargo clippy --all-targets && cargo test --features ndarray
+cd rust && cargo build && cargo test && cargo clippy --all-targets -- -D warnings && cargo test --features ndarray
 ```
+
+Every cargo command (clippy, check and doc included) runs `mojolearn-sys/build.rs`, which needs the two directories.
+`rust/.cargo/config.toml` gives the repository's defaults (`<repo>/build/capi`, where `tools/ops/capi_build.sh` writes
+the library, and `<repo>/.pixi/envs/default/lib`), so in a checkout with the library built nothing needs exporting;
+an exported variable overrides its default.
 
 Written for Rust 1.77 or later (`c"..."` literals), edition 2021. Dependencies: none beyond `std` and
 `mojolearn-sys`; `ndarray` only behind the `ndarray` feature (off by default). Tests need no dependency: the
@@ -48,16 +53,17 @@ conformance cases are Rust data.
   data-sized outputs are copied once out of its RESULT handle, which is then freed.
 - A method's operation, inputs, query and output are asked of the core once per process (a static `OnceLock`); a
   function's id, outputs and thread word likewise. The per-call cost is the sizing ask, the C call, the output
-  allocation, the keyword packing when keywords are given, and the family lock for a kind without
+  allocation, the keyword packing when keywords are given, and the process lock for a kind without
   `MOJOLEARN_GIL_FREE`.
-- Locks, exactly as the header's THREADS paragraph states them: one lock per member family (resolved once at
-  construction; none for a `GIL_FREE` kind), held for each call that names a state; one lock for the public functions
-  (none for a function whose `mojolearn_function_describe` flags say `GIL_FREE`); no lock for the info calls, the
-  schema and function-description reads, construction, free and the RESULT reads (the core's own tables lock them).
-  The core's per-device lock guards the device only; it does not replace the family lock. A state handed out as a
+- Locks, exactly as the header's THREADS paragraph states them (ABI 10): ONE process-wide lock for every kind without
+  `MOJOLEARN_GIL_FREE`, whatever its family (resolved once at construction; none for a `GIL_FREE` kind), held for each
+  call that names such a state, for every function call whose `mojolearn_function_describe` flags do not say
+  `GIL_FREE`, and for a model load (the kind is not known before it); no lock for the info calls, the schema and
+  function-description reads, construction, free and the RESULT reads (the core's own tables lock them).
+  The core's per-device lock guards the device only; it does not replace the process lock. A state handed out as a
   nested value (`state_ref`, `Value::from(&est)`) gets a use lock from then on: its own calls and its free hold it, and
   so does every call that passes it (a construction, `set_params`, `grid`, a method's or a function's keywords), all
-  such locks taken in one order before the family lock, so the core never reads a nested state while another thread
+  such locks taken in one order before the process lock, so the core never reads a nested state while another thread
   fits or frees it (the header: "do not free or fit that nested state on another thread during it"). A state never
   handed out pays one atomic load per call for it.
 - Text read from the core (a parameter's text, a function output's name) follows the text buffer protocol: ask the
@@ -70,6 +76,24 @@ conformance cases are Rust data.
   with `MOJOLEARN_IMPORT_DONE`) and hands the classes back (`mojolearn_member_labels_restore`). `SavedState::to_bytes`
   writes a small self-describing format (little-endian words, the machine's byte order recorded for the block bytes);
   a nested estimator's handle is refused there (it lives in one process).
+- ABI 10: `save()` / `save_to(path)` give the MODEL FILE (the Python package's `save` bytes: one format for every
+  language) and `<Estimator>::load(bytes, device)` / `load_from(path, device)` make a fitted model from one (a loaded
+  classifier's `classes_` is read once, so it predicts its labels as after a fit; `save_state` refuses a loaded model,
+  whose values are the core's). `clone_unfitted()` is scikit-learn's `clone`; `training_digest()`,
+  `numeric_mode_used()`, `vendor_used()`; a fit output (`fit_transform`) is sized from its own X
+  (`MOJOLEARN_SIZE_FIT_OUTPUT`). Methods whose outputs are a RESULT (a splitter's `split`, data-sized outputs, the
+  names of `get_feature_names_out`) give `Outputs` by field name; a method without X is called with x NULL;
+  `__len__` / `__iter__` / `__getitem__` are `len` (with `is_empty`) / `items` / `get` (no `Index` impl: `Index`
+  lends a reference into the value and cannot fail, and each item is the core's answer to a call; no `IntoIterator`:
+  the core answers every item in one RESULT call that can refuse, so `items()` returns it whole). An attribute whose rank a
+  setting decides is an `NdArray` of the state's shape; a handle-valued attribute gives owned `Estimator`s. Values gain
+  `Value::Integers` / `Value::Texts`; `get_param` answers a value's elements. `SparseMatrix` (CSR / CSC / COO over the
+  caller's slices, the header's `mojolearn_sparse` descriptor) passes where X goes; `View::sequences` is X of rank 3.
+- Two ways to keep a fitted model, one per case (the header decides): `save()` is the core's model file and the form
+  to use wherever the class has a model format (one format for every language; Python reads it); `save_state()` is the
+  header's block recipe (export / import / labels restore) for a class the core has no model format for yet, and its
+  `to_bytes` form is this crate's only. The block form goes when the core serves a model format for every class (or
+  the manifest names each class's format, so one `save` can choose).
 
 ## What a publication to crates.io would need (nothing is published)
 
