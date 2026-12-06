@@ -118,10 +118,13 @@ CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128")
 #: FORMATS lane's SN 1; core/result_store.mojo `result_item_bytes` answers 1 for it, P3-F9 SN 6); W2-GEN: U32 (audit-p3-f6b
 #: SN-U32), I8 / BF16 (p3-f3a N1), C64 / C128 (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4), TEXT (W1C-CORE decision (a):
 #: a RESULT field of NUL-ended values; audit-p3-f8 R2-F8d', a data output's bound is then BYTES) and "as_item" (a
-#: per_item output of an ARRAY LIST takes its item's dtype: -1)
-OUTPUT_DTYPES = MEMBER_DTYPES + ("U8", "U32", "I8", "BF16", "C64", "C128", "TEXT", "as_item")
-#: the dtype code of each name (THE ONE dtype table; gen_member_schema.py DTYPE_CODES); "as_item" -1
-OUTPUT_CODES = {"U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11, "C128": 12, "as_item": -1}
+#: per_item output of an ARRAY LIST takes its item's dtype: -1); lane GENFIX: "entry" (an entry output whose dtype the
+#: entry decides per call, as Python's own types do: metrics' int64 count or float score, float32 or float64 by route;
+#: audit-p3-f1b's agreed spelling, wiring-contracts NEEDED #1; -1, core/function_call.mojo FunctionOutputSpec dtype -1:
+#: the minted field carries its own dtype)
+OUTPUT_DTYPES = MEMBER_DTYPES + ("U8", "U32", "I8", "BF16", "C64", "C128", "TEXT", "as_item", "entry")
+#: the dtype code of each name (THE ONE dtype table; gen_member_schema.py DTYPE_CODES); "as_item" / "entry" -1
+OUTPUT_CODES = {"U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11, "C128": 12, "as_item": -1, "entry": -1}
 #: an output's "text" (lane P3-F9 SN 5): how an adapter decodes its U8 bytes ("json": a JSON document)
 OUTPUT_TEXTS = ("json",)
 #: core/function_call.mojo FUNCTION_RANK_MAX (ABI 9's array words: a rank 0-8 and a shape; lane RECONCILE)
@@ -775,8 +778,10 @@ def check_output(gen, f, o, w, req, outs):
         return
     dtype = o.get("dtype")
     if dtype not in OUTPUT_DTYPES or (kind == "scalar" and dtype not in MEMBER_DTYPES) \
-            or (dtype in ("TEXT", "as_item") and kind != "data"):
-        gen.problem(w, "dtype %r: the dtype the entry writes (%s; a scalar one of %s; TEXT / as_item a data output's)"
+            or (dtype in ("TEXT", "as_item", "entry") and kind != "data") \
+            or (dtype == "entry" and o.get("entry") is not True):
+        gen.problem(w, "dtype %r: the dtype the entry writes (%s; a scalar one of %s; TEXT / as_item a data output's; "
+                       "entry an entry output's whose dtype the entry decides per call)"
                     % (dtype, " / ".join(OUTPUT_DTYPES), " / ".join(MEMBER_DTYPES)))
     if "text" in o and (o["text"] not in OUTPUT_TEXTS or dtype != "U8"):
         gen.problem(w, "text is %s, on a U8 output (how an adapter decodes its bytes)" % " / ".join(OUTPUT_TEXTS))

@@ -667,6 +667,20 @@ def test_w2_entry_result_and_any_rank(repo):
     assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
 
 
+def test_genfix_entry_decided_dtype(repo):
+    # lane GENFIX (audit-p3-f1b, wiring-contracts NEEDED #1): an entry output whose dtype the entry decides per call
+    # (metrics' int64 count or float score) is dtype "entry", code -1; refused on any output that is not an entry one
+    f = entry_fn(outputs=[{"name": "score", "kind": "data", "entry": True, "dtype": "entry", "shape": "[...]"}])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.output_code(gen, ABI, "entry") == -1
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert '    var o0 = FunctionOutputSpec(String("score"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
+    plain = good()
+    plain["outputs"] = [dict(plain["outputs"][0], dtype="entry")]
+    assert any("dtype 'entry'" in x for x in checked(plain)[1])
+
+
 def test_w2_shapes_ranks_and_dtypes(repo):
     assert fn.shape_dims("[...]") == (fn.RANK_ANY, []) and fn.RANK_ANY == 13 and fn.RANK_2_OR_3 == 14
     assert fn.shape_dims("[a,b] or [a,b,c]") == (fn.RANK_2_OR_3, ["a", "b", "c"])
