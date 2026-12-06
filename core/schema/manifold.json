@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "UMAP",
+      "conformance_construct": {"n_neighbors": 5, "target_metric": "l2"},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_umap_impl.py",

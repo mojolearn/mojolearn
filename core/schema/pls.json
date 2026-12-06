@@ -83,6 +83,7 @@
     },
     {
       "name": "PLSCanonical",
+      "conformance_construct": {"n_components": 1},
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/_decomp_pls.py",
@@ -165,6 +166,7 @@
     },
     {
       "name": "CCA",
+      "conformance_construct": {"n_components": 1},
       "kind": 2,
       "role": "regressor",
       "python": "bindings/mojolearn/_decomp_pls.py",

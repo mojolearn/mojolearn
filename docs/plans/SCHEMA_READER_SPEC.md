@@ -57,7 +57,8 @@ The file is no longer refused when its family has no route row (C31).
 | route_words | {"<word>": FREE} | {} | C20 (filled by pass 2's route row) |
 | c_pending | text | none | C27: the C path refuses the estimator in these words |
 | devices | list (subset of the file's) | the file's | C35 (IVFIndex: ["gpu"]) |
-| fixture | "shared" / "counts" | "shared" | C29 |
+| fixture | "shared" / "counts" / "positive_y" / "one_feature" / "square" / "series" | "shared" | C29 ("series": every forecaster's, and only theirs) |
+| conformance_construct | {param: value} (a constructor param, not device / numeric_mode; at most 8; the value one of the param's value types: a JSON list of numbers a tuple / list, or an array; a list of equal lists an array) | none | C29 (lane cfix-shared) |
 | note | FREE | | |
 
 ### 0.4 Param level (constructor params and every method's keyword params)
@@ -682,6 +683,18 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
 - Conformance also skips (marks "skip": "<why>") estimators that are c_pending or unrouted; "refusal" uses the first
   param of stage construct / fit whose refused kind is not text_read-parsable (a "bogus" str refusal of a text_read
   param still fails to parse, so stays valid).
+- Lane cfix-shared (2026-12-06): four more fixtures, chosen by the estimator's `"fixture"`: "positive_y" (the shared X,
+  y + 1: GammaRegressor), "one_feature" (the shared X's first column: IsotonicRegression), "square" (a 3 x 3 symmetric
+  positive definite matrix: Cholesky) and "series" (the forecasters': no X, the fixture's y as ONE positive,
+  non-degenerate series of 12 observations). conformance.h carries them as MOJOLEARN_CONFORMANCE_FIXTURES[code].
+  "skip" is a KIND word with a code (conformance.h `skip_kind`): c_pending 1 and unrouted 2 (the library refuses the
+  estimator by name at NEW: the whole case), no_refusal 3 (served: every case runs but the parameter refusal; the
+  refusal now also tries the params of stage fit_x / fit_xy / fit_data after construct / fit, so few remain). A
+  replay reads the word or the code, never a text. The estimator key `conformance_construct` gives the values every
+  construct of the generic cases passes besides the defaults (a required parameter, a seed, a shape the fixture
+  needs), emitted as conformance.json "construct" [{param, kind, value (, cols)}] and conformance.h `construct_*`
+  arrays in mojolearn_estimator_new_named's form; the case's own one value wins over a construct value of the same
+  name. The labelled case is generated only for an estimator with a served predict.
 
 ### C30 Admission by kind and class name
 - `member_host_admit(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)` (the `kind`

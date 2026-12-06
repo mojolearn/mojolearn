@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "ARIMA",
+      "fixture": "series",
       "kind": 0,
       "role": "forecaster",
       "python": "bindings/mojolearn/_arima_impl.py",

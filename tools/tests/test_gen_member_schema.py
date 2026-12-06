@@ -442,11 +442,172 @@ def test_refusal_case_skips_kinds_a_form_takes():
     assert case["kind"] == "None" and case["text"] == "None is refused"
 
 
-def test_fixtures_are_two():
+def test_fixtures():
+    # C29 (lane cfix-shared): one fixture per FIXTURES code, each X rows x cols, y and codes one per row
     fx = gen.fixtures()
-    assert set(fx) == {"shared", "counts"}
-    assert len(fx["counts"]["x"]) == fx["counts"]["rows"] * fx["counts"]["cols"]
+    assert set(fx) == set(gen.FIXTURES) == {"shared", "counts", "positive_y", "one_feature", "square", "series"}
+    assert sorted(gen.FIXTURES.values()) == list(range(len(gen.FIXTURES)))
+    for name, f in fx.items():
+        assert len(f["x"]) == f["rows"] * f["cols"], name
+        assert len(f["y"]) == len(f["y_codes"]) == f["rows"], name
     assert all(v >= 0 for v in fx["counts"]["x"])
+    assert all(v > 0 for v in fx["positive_y"]["y"])                      # GammaRegressor's loss
+    assert fx["one_feature"]["cols"] == 1                                  # IsotonicRegression
+    sq = fx["square"]["x"]                                                 # Cholesky: symmetric positive definite
+    assert fx["square"]["rows"] == fx["square"]["cols"] == 3
+    assert all(sq[i * 3 + j] == sq[j * 3 + i] for i in range(3) for j in range(3))
+    minor2 = sq[0] * sq[4] - sq[1] * sq[3]
+    det = (sq[0] * (sq[4] * sq[8] - sq[5] * sq[7]) - sq[1] * (sq[3] * sq[8] - sq[5] * sq[6])
+           + sq[2] * (sq[3] * sq[7] - sq[4] * sq[6]))
+    assert sq[0] > 0 and minor2 > 0 and det > 0
+    s = fx["series"]["y"]                                                  # forecasters: positive, not a line
+    steps = {round(b - a, 6) for a, b in zip(s, s[1:])}
+    assert all(v > 0 for v in s) and len(steps) > 1 and min(s) != max(s)
+    assert all(v * 4 == int(v * 4) for v in s)                             # exact in float32
+
+
+def test_forecaster_fixture_is_series():
+    # C29: a forecaster's fixture is "series", and "series" is a forecaster's only
+    fit = {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"}
+    for role, fixture, bad in (("forecaster", None, True), ("forecaster", "series", False),
+                               ("regressor", "series", True), ("regressor", None, False)):
+        e = est([param()], role=role, methods=[fit] if role == "forecaster" else [], _file="t.json")
+        if fixture:
+            e["fixture"] = fixture
+        del gen._PROBLEMS[:]
+        gen.check_estimator(e, {"devices": ["cpu"]})
+        assert any("fixture \"series\"" in x for x in gen._PROBLEMS) == bad, (role, fixture, gen._PROBLEMS)
+
+
+def test_estimator_unknown_key_still_refused():
+    e = est([param()], _file="t.json", conformance_params={"a": 1.0})
+    del gen._PROBLEMS[:]
+    gen.check_estimator(e, {"devices": ["cpu"]})
+    assert any("unknown key 'conformance_params'" in x for x in gen._PROBLEMS), gen._PROBLEMS
+
+
+CONSTRUCT = [
+    ("int", param("n", value="int", default=2), 5, None),
+    ("int for a float", param("f"), 3, None),
+    ("float", param("f"), 3.0, None),
+    ("str", param("s", type="enum", value="str", default="a", spellings={"a": 0, "l2": 1}), "l2", None),
+    ("tuple", param("shape", type="numbers", value="tuple", default=None), [1, 1, 3], None),
+    ("array matrix", param("d", type="array", value="array", default=None, required=True,
+                           pack={"matrix_words": 8}), [[1.0, 0.0], [0.0, 1.0]], None),
+    ("bool for an int", param("n", value="int", default=2), True, "is not one of its value types"),
+    ("str for a float", param("f"), "x", "is not one of its value types"),
+    ("ragged array", param("d", type="array", value="array", default=None, pack={"matrix_words": 8}),
+     [[1.0], [1.0, 2.0]], "is not one of its value types"),
+    ("device", param("device", type="device", value="str|None", default=None, stage="construct"), "cpu",
+     "column cases give it"),
+]
+
+
+@pytest.mark.parametrize("what,p,value,want", CONSTRUCT, ids=[c[0] for c in CONSTRUCT])
+def test_conformance_construct(what, p, value, want):
+    # C29 (lane cfix-shared): conformance_construct {param: value}, each value one its parameter's types take
+    e = est([p], conformance_construct={p["name"]: value})
+    del gen._PROBLEMS[:]
+    gen.check_conformance_construct(e, "T")
+    if want is None:
+        assert gen._PROBLEMS == []
+    else:
+        assert any(want in x for x in gen._PROBLEMS), gen._PROBLEMS
+
+
+def test_conformance_construct_names_a_param_and_is_bounded():
+    e = est([param()], conformance_construct={"zz": 1.0})
+    del gen._PROBLEMS[:]
+    gen.check_conformance_construct(e, "T")
+    assert any("'zz', not a parameter" in x for x in gen._PROBLEMS)
+    many = [param("p%d" % i) for i in range(gen.CONSTRUCT_MAX + 1)]
+    e = est(many, conformance_construct={q["name"]: 1.0 for q in many})
+    del gen._PROBLEMS[:]
+    gen.check_conformance_construct(e, "T")
+    assert any("at most %d" % gen.CONSTRUCT_MAX in x for x in gen._PROBLEMS)
+
+
+def test_construct_values_and_c_lines():
+    shape = param("input_shape", type="numbers", value="tuple", default=None)
+    d = param("dictionary", type="array", value="array", default=None, required=True, pack={"matrix_words": 8})
+    k = param("k", value="int", default=10)
+    e = est([shape, d, k], conformance_construct={"input_shape": [1, 1, 3], "dictionary": [[1.0, 0.0, 0.0],
+                                                                                          [0.0, 0.6, 0.8]], "k": 2})
+    values = gen.construct_values(e)
+    assert [(c["param"], c["kind"]) for c in values] == [("input_shape", "numbers"), ("dictionary", "array"),
+                                                         ("k", "int")]
+    assert values[1]["cols"] == 3
+    text = "\n".join(gen.construct_c_lines(4, values))
+    assert "static const double MOJOLEARN_CC4_T0[] = {1.0, 1.0, 3.0};" in text
+    assert "static const double MOJOLEARN_CC4_T1[] = {1.0, 0.0, 0.0, 0.0, 0.6, 0.8};" in text
+    assert "static const int64_t MOJOLEARN_CC4_KINDS[] = {5, 6, 0};" in text            # NUMBERS, ARRAY, INT
+    assert "static const double MOJOLEARN_CC4_NUMBERS[] = {0.0, 3.0, 2.0};" in text      # ARRAY: its columns
+    assert "static const int64_t MOJOLEARN_CC4_INTEGERS[] = {3LL, 6LL, 2LL};" in text    # counts; the int itself
+    assert "MOJOLEARN_CC4_TUPLES[] = {MOJOLEARN_CC4_T0, MOJOLEARN_CC4_T1, 0};" in text
+    # an alias's fixed parameter keeps its fixed value: left out
+    e["_alias"] = {"of": "P", "fixed": {"k": 3}}
+    assert [c["param"] for c in gen.construct_values(e)] == ["input_shape", "dictionary"]
+    assert gen.construct_c_lines(0, []) == []
+
+
+def test_refusal_case_takes_a_later_fit_stage():
+    # lanes cfix-d, cfix-e: an estimator whose every refusing parameter is checked at fit_x / fit_xy / fit_data has a
+    # case at that stage; a construct / fit one is still taken first, in either order of the params
+    late = param("late", stage="fit_xy", kind_texts=["", "", "", "late {repr}", ""])
+    early = param("early", stage="fit", kind_texts=["", "", "", "early {repr}", ""])
+    assert gen.refusal_case(est([late]))["stage"] == "fit_xy"
+    case = gen.refusal_case(est([late, early]))
+    assert case["param"] == "early" and case["text"] == "early 'bogus'"
+    with pytest.raises(gen.SchemaError):
+        gen.refusal_case(est([param("c", stage="call", kind_texts=["", "", "", "c {repr}", ""])]))
+    # a conformance_construct param is not the case's (its construct value is)
+    assert gen.refusal_case(est([early, late], conformance_construct={"early": 1.0}))["param"] == "late"
+
+
+def test_labels_case_needs_a_predict():
+    # lane cfix-f GENERATOR NEEDS 1: HighlyVariableGenes' fit takes batch labels but it has no predict
+    fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]?"], "output": "self"}
+    predict = {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]"}
+    assert gen.admit_cases(est([param()], methods=[fit]))["labels"] is False
+    assert gen.admit_cases(est([param()], methods=[fit, predict]))["labels"] is True
+    pending = dict(predict, c_pending="NotImplementedError: later")
+    assert gen.admit_cases(est([param()], methods=[fit, pending]))["labels"] is False
+
+
+def test_conformance_entry_skip_kinds():
+    # C29 (lane cfix-shared): "skip" is a kind word; no_refusal is served (every case but the refusal)
+    fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"}
+    refusing = param(kind_texts=["", "", "", "no {repr}", ""])
+    served = full_est([refusing], methods=[fit])
+    entry = gen.conformance_entry(served)
+    assert "skip" not in entry and entry["refusal"]["text"] == "no 'bogus'" and entry["construct"] == []
+    none = gen.conformance_entry(full_est([param()], methods=[fit]))
+    assert none["skip"] == "no_refusal" and "refusal" not in none
+    assert none["construct_defaults"] and none["digest"] and "unknown_keyword" in none
+    assert gen.conformance_entry(full_est([refusing], methods=[fit], c_pending="later"))["skip"] == "c_pending"
+    assert gen.conformance_entry(full_est([refusing], methods=[fit], _routed=False))["skip"] == "unrouted"
+    assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal"}
+
+
+def test_conformance_c_text_rows():
+    # every case row of conformance.h: the skip kind as a code, the construct arrays by name, the fixtures table
+    fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"}
+    refusing = param("r", kind_texts=["", "", "", "no {repr}", ""])
+    a = full_est([refusing, param("k", value="int", default=10)], name="A", methods=[fit],
+                 conformance_construct={"k": 2})
+    b = full_est([param()], name="B", methods=[fit])
+    c = full_est([refusing], name="C", methods=[fit], c_pending="later")
+    text = gen.conformance_c_text([a, b, c], 7)
+    assert "#define MOJOLEARN_CONFORMANCE_SKIP_NO_REFUSAL 3" in text
+    assert "static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {" in text
+    assert '{"square", 3, 3, MOJOLEARN_CONFORMANCE_SQUARE_X,' in text
+    assert '{"positive_y", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_POSITIVE_Y_Y,' in text
+    rows = [line for line in text.split("\n") if line.startswith('    {"A"') or line.startswith('    {"B"')
+            or line.startswith('    {"C"')]
+    assert rows[0].endswith('0, 0, 0, 1, MOJOLEARN_CC0_KEYS, MOJOLEARN_CC0_KINDS, MOJOLEARN_CC0_NUMBERS, '
+                            'MOJOLEARN_CC0_INTEGERS, MOJOLEARN_CC0_TEXTS, MOJOLEARN_CC0_TUPLES},')
+    assert rows[1].startswith('    {"B", 0, 0, 0.0, 0, 0, 0, 0, ') and '"no_refusal", 3, 0, 0, 0, 0, 0, 0, 0},' in rows[1]
+    assert rows[2].endswith('"c_pending", 1, 0, 0, 0, 0, 0, 0, 0},')
 
 
 # ---- the templates (spec 3.2 step 5)
@@ -486,6 +647,47 @@ def test_r_formals():
     assert r_template.formal({"name": "max_disp", "default": None, "default_number": "inf"}) == "max_disp = Inf"
     assert r_template.formal({"name": "k", "default": 10}) == "k = 10"
     assert r_template.r_method("sample") == "sample_model" and r_template.r_method("kneighbors") == "kneighbors"
+
+
+def test_r_construct_values():
+    # C29 (lane cfix-shared): a case's construct values as R/model.R `.ml_values` reads them
+    construct = [{"param": "input_shape", "kind": "numbers", "value": [1, 1, 3]},
+                 {"param": "k", "kind": "int", "value": 2},
+                 {"param": "d", "kind": "array", "value": [[1.0, 0.0], [0.0, 1.0]], "cols": 2},
+                 {"param": "t", "kind": "str", "value": "l2"},
+                 {"param": "p", "kind": "float", "value": 3}]
+    assert r_template.construct_r(construct) == ('list(input_shape = c(1.0, 1.0, 3.0), k = 2L, d = matrix(c(1.0, 0.0, '
+                                                 '0.0, 1.0), nrow = 2L, byrow = TRUE), t = "l2", p = 3.0)')
+    assert r_template.construct_r([]) == "list()"
+    assert r_template.construct_reason({"construct": construct}) is None
+    one = {"construct": [{"param": "shape", "kind": "numbers", "value": [4]}]}
+    assert "shape" in r_template.construct_reason(one)
+
+
+def test_r_conformance_no_refusal_and_skip_kinds():
+    fit = manifest_method("fit", ["X:F32[n,d]"])
+    manifest = {"estimators": [{"name": "A", "routed": True, "methods": [fit]},
+                               {"name": "C", "routed": True, "c_pending": "later", "methods": [fit]}]}
+    fx = gen.fixtures()
+    conformance = {"schema_hash": 1, "fixture": fx["shared"], "fixtures": fx,
+                   "estimators": [{"name": "A", "fixture": "shared", "skip": "no_refusal", "construct": [],
+                                   "unknown_keyword": "u", "labels": False, "targets": 0, "digest": True},
+                                  {"name": "C", "fixture": "shared", "skip": "c_pending"}]}
+    text = r_template.conformance_r(conformance, manifest)
+    assert 'list(estimator = "A", fixture = "shared", param = NULL, value = NULL, stage = NULL,' in text
+    assert "construct = list()," in text
+    assert '"C" = "c_pending"' in text and '"A" = ' not in text
+    assert "square = list(rows = 3L, cols = 3L," in text
+
+
+def test_mojo_construct_left():
+    e = {"name": "A", "params": [{"name": "x", "value": "None"}, {"name": "n", "value": "int"}]}
+    conf = {"estimators": [{"name": "A", "construct": [{"param": "x", "kind": "None", "value": None}]},
+                           {"name": "B", "construct": [{"param": "x", "kind": "int", "value": 1}]}]}
+    left = mojo_template.construct_left([e], conf)
+    assert left == [("A", None, "its conformance construct values x have no Mojo argument here")]
+    conf["estimators"][0]["construct"] = [{"param": "n", "kind": "int", "value": 1}]
+    assert mojo_template.construct_left([e], conf) == []
 
 
 MOJO_TYPES = [

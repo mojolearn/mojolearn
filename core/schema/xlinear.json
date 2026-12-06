@@ -35,6 +35,7 @@
     },
     {
       "name": "GammaRegressor", "kind": 1, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "fixture": "positive_y",
       "doc": "Generalized linear model with a Gamma distribution and a log link.",
       "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
       "words": 7,
@@ -488,6 +489,7 @@
     },
     {
       "name": "IsotonicRegression", "kind": 14, "role": "regressor", "python": "bindings/mojolearn/_linear_isotonic.py",
+      "fixture": "one_feature",
       "doc": "Isotonic (monotonic) regression of one feature.",
       "signature": ["*", "y_min", "y_max", "increasing", "out_of_bounds", "numeric_mode"],
       "words": 7,

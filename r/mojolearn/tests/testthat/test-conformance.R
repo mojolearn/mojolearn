@@ -11,14 +11,23 @@ test_that("the conformance cases are of the package's schema", {
 # "fixtures"), and its X as a matrix.
 case_fixture <- function(case) conformance_cases$fixtures[[case$fixture]]
 case_x <- function(fx) matrix(fx$x, nrow = fx$rows, ncol = fx$cols, byrow = TRUE)
+# a case's construct values (spec C29 conformance_construct: the values every construct of its cases passes, e.g.
+# CNNClassifier's input_shape, an MLP's random_state) with `extra` added, `extra` winning; a NULL value is kept (None)
+case_params <- function(case, extra = list()) {
+  params <- case$construct
+  for (k in names(extra)) params[k] <- list(extra[[k]])
+  params
+}
 
 test_that("every estimator constructs with its defaults and refuses as the core does", {
   for (case in conformance_cases$cases) {
     fx <- case_fixture(case)
     X <- case_x(fx)
     est <- case$estimator
-    expect_s3_class(mojolearn:::.ml_model(est, list()), "mojolearn_model")
-    params <- stats::setNames(list(case$value), case$param)
+    expect_s3_class(mojolearn:::.ml_model(est, case_params(case)), "mojolearn_model")
+    # a served estimator with no refusal the generic case can state (skip kind no_refusal): its other cases replay
+    if (is.null(case$param)) next
+    params <- case_params(case, stats::setNames(list(case$value), case$param))
     if (identical(case$stage, "construct")) {
       expect_error(mojolearn:::.ml_model(est, params), case$text, fixed = TRUE)
     } else {
@@ -69,7 +78,7 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
     } else {
       NULL
     }
-    model <- mojolearn:::.ml_model(est, list())
+    model <- mojolearn:::.ml_model(est, case_params(case))
     expect_error(fit(model, X, y, bogus = TRUE), case$unknown_keyword, fixed = TRUE)
     if (isTRUE(case$labels)) {
       # numeric labels: the core encodes them, predicts them back as numbers and keeps classes_
@@ -132,20 +141,20 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
     }
     if (isTRUE(case$digest) && identical(col$numeric_mode, "fast")) {
       # a fast library's model has no digest, in digest_'s words (fast promises no identical bits)
-      expect_error(fitted_digest(fit(mojolearn:::.ml_model(est, list()), X, y)),
+      expect_error(fitted_digest(fit(mojolearn:::.ml_model(est, case_params(case)), X, y)),
                    "digest_ exists in identical mode only", fixed = TRUE)
     } else if (isTRUE(case$digest)) {
-      a <- fitted_digest(fit(mojolearn:::.ml_model(est, list()), X, y))
-      b <- fitted_digest(fit(mojolearn:::.ml_model(est, list()), X, y))
+      a <- fitted_digest(fit(mojolearn:::.ml_model(est, case_params(case)), X, y))
+      b <- fitted_digest(fit(mojolearn:::.ml_model(est, case_params(case)), X, y))
       expect_match(a, "^[0-9a-f]{64}$")
       expect_identical(a, b)  # the digest is a function of the fit (one column; the columns: the release's verify)
     }
     if (!is.null(case$device)) {
-      own <- stats::setNames(list(col$device), case$device$param)
+      own <- case_params(case, stats::setNames(list(col$device), case$device$param))
       expect_s3_class(mojolearn:::.ml_model(est, own), "mojolearn_model")
       other <- if (identical(col$device, "cpu")) "gpu" else "cpu"
       text <- if (identical(col$device, "cpu")) case$device$on_cpu else case$device$on_gpu
-      bad <- stats::setNames(list(other), case$device$param)
+      bad <- case_params(case, stats::setNames(list(other), case$device$param))
       if (identical(case$device$stage, "construct")) {
         expect_error(mojolearn:::.ml_model(est, bad), text, fixed = TRUE)
       } else {
@@ -154,7 +163,7 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
     }
     if (!is.null(case$mode)) {
       other <- if (identical(col$numeric_mode, "fast")) "identical" else "fast"
-      params <- stats::setNames(list(other), case$mode$param)
+      params <- case_params(case, stats::setNames(list(other), case$mode$param))
       if (identical(col$numeric_mode, "fast")) {
         expect_error(fit(mojolearn:::.ml_model(est, params), X, y), case$mode$on_fast, fixed = TRUE)
       } else {

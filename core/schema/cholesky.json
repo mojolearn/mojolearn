@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "Cholesky",
+      "fixture": "square",
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_cholesky_impl.py",

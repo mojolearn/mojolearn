@@ -151,6 +151,7 @@
     },
     {
       "name": "GaussianRandomProjection",
+      "conformance_construct": {"n_components": 2},
       "kind": 5,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -201,6 +202,7 @@
     },
     {
       "name": "SparseRandomProjection",
+      "conformance_construct": {"n_components": 2},
       "kind": 6,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -607,6 +609,7 @@
     },
     {
       "name": "SparseCoder",
+      "conformance_construct": {"dictionary": [[1.0, 0.0, 0.0], [0.0, 0.6, 0.8]]},
       "kind": 11,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_dl.py",

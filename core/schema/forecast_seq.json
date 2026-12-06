@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "AutoTheta",
+      "fixture": "series",
       "kind": 0,
       "role": "forecaster",
       "python": "bindings/mojolearn/_x_sequence_theta.py",
@@ -35,6 +36,7 @@
     },
     {
       "name": "Theta",
+      "fixture": "series",
       "init_from": "AutoTheta",
       "kind": 0,
       "role": "forecaster",
@@ -65,6 +67,7 @@
     },
     {
       "name": "OptimizedTheta",
+      "fixture": "series",
       "init_from": "AutoTheta",
       "kind": 0,
       "role": "forecaster",
@@ -95,6 +98,7 @@
     },
     {
       "name": "DynamicTheta",
+      "fixture": "series",
       "init_from": "AutoTheta",
       "kind": 0,
       "role": "forecaster",
@@ -125,6 +129,7 @@
     },
     {
       "name": "DynamicOptimizedTheta",
+      "fixture": "series",
       "init_from": "AutoTheta",
       "kind": 0,
       "role": "forecaster",
@@ -155,6 +160,7 @@
     },
     {
       "name": "ETS",
+      "fixture": "series",
       "kind": 1,
       "role": "forecaster",
       "python": "bindings/mojolearn/_x_sequence_ets.py",
@@ -185,6 +191,7 @@
     },
     {
       "name": "DampedETS",
+      "fixture": "series",
       "kind": 1,
       "role": "forecaster",
       "python": "bindings/mojolearn/_x_sequence_ets.py",
