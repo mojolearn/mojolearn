@@ -174,10 +174,17 @@ class TruncatedSVDLifecycle(unittest.TestCase):
         np.testing.assert_array_equal(first, second)
         with self.assertRaises(ValueError):
             np.asarray(model.components_)[...] = 0
-        model.components_ = np.array(model.components_, copy=True)
+        # Replaced by a caller ndarray: the next query imports the fields into a NEW state (the old state's lease
+        # closes) and opens ONE lease for it, and components_ is re-pointed to a read-only view of the new state
+        # (the member-state design accepted in TESTS_TO_UPDATE row 9, 2026-12-05; the old form asserted
+        # `live1 - 1`, the per-call upload of the deleted resident table).
+        replacement = np.array(model.components_, copy=True)
+        model.components_ = replacement
         np.testing.assert_array_equal(np.asarray(model.transform(X)), first)
         np.testing.assert_array_equal(np.asarray(model.inverse_transform(second)), back)
-        self.assertEqual(self.stats()[0], live1 - 1, "a replaced array drops the lease")
+        self.assertEqual(self.stats()[0], live1, "a replaced array closes the old lease and opens one for the new state")
+        self.assertIsNot(model.components_, replacement, "the replaced field is re-pointed to the new state")
+        self.assertFalse(np.asarray(model.components_).flags.writeable, "the re-pointed field is read-only")
         refit = TruncatedSVD(n_components=3, algorithm="covariance_eigh").fit(X)
         _ = refit.transform(X)
         live2 = self.stats()[0]
