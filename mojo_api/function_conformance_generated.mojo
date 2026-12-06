@@ -35,8 +35,8 @@ def _refused(fid: Int, keys: List[String], values: List[SchemaValue], akeys: Lis
         raise Error("function conformance: " + what + " refused with \"" + got + "\", expected \"" + text + "\"")
 
 
-def _expect(out: FunctionOutputs, name: String, want: List[Float64], tolerance: Float64, what: String) raises:
-    var got = out.get(name)
+def _expect(outs: FunctionOutputs, name: String, want: List[Float64], tolerance: Float64, what: String) raises:
+    var got = outs.get(name)
     if len(got) != len(want):
         raise Error("function conformance: " + what + " " + name + ": " + String(len(got)) + " elements, expected "
             + String(len(want)))

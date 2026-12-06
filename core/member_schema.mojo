@@ -1834,10 +1834,10 @@ def schema_check_at(e: SchemaEstimator, keys: List[String], values: List[SchemaV
     (right after the parameter `range_after` names, when it names one), Python's int() at `truncate_at`. `at`: what
     the stage knows of the data. A Python door calls `schema_check_on` at each point where it raises today, on one
     `schema_estimator` it built once for the construction / fit."""
-    var read = schema_given(e, keys, values)
+    var readv = schema_given(e, keys, values)
     if stage == SCHEMA_STAGE_CONSTRUCT or stage < 0:
-        _missing(e, read.given)
-    schema_check_given(e, read, stage, c_path, at)
+        _missing(e, readv.given)
+    schema_check_given(e, readv, stage, c_path, at)
 
 
 struct SchemaGiven(Movable, Defaultable):
@@ -1865,17 +1865,17 @@ def schema_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValu
     return SchemaGiven(given^, finals^)
 
 
-def schema_check_missing(e: SchemaEstimator, read: SchemaGiven) raises:
+def schema_check_missing(e: SchemaEstimator, readv: SchemaGiven) raises:
     """C7 on values already read: a required parameter that was not given (the construct stage's first check, as
     `schema_check_at` makes it)."""
-    _missing(e, read.given)
+    _missing(e, readv.given)
 
 
-def schema_check_given(e: SchemaEstimator, read: SchemaGiven, stage: Int, c_path: Bool, at: SchemaAt) raises:
+def schema_check_given(e: SchemaEstimator, readv: SchemaGiven, stage: Int, c_path: Bool, at: SchemaAt) raises:
     """`schema_check_at`'s checks of `stage` (-1: of every stage) on values already read (`schema_given`); a missing
     required parameter is the construct stage's and is not checked here (`schema_check_at` checks it)."""
-    ref given = read.given
-    ref finals = read.finals
+    ref given = readv.given
+    ref finals = readv.finals
     var sink = _layout(e)
     var deferred = False
     for k in range(len(e.params)):  # small-loop(the estimator's parameters: any deferred value phase?)
@@ -1966,10 +1966,10 @@ def schema_words_on(e: SchemaEstimator, keys: List[String], values: List[SchemaV
     return schema_words_read(e, schema_given(e, keys, values))
 
 
-def schema_words_read(e: SchemaEstimator, read: SchemaGiven) raises -> SchemaPacked:
+def schema_words_read(e: SchemaEstimator, readv: SchemaGiven) raises -> SchemaPacked:
     """`schema_words_on` on values already read (`schema_given`; lane LOOP-SPINE: a call given keywords checks and
     packs them on one reading)."""
-    ref finals = read.finals
+    ref finals = readv.finals
     var sink = _layout(e)
     var at = SchemaAt()
     at.packing = True  # no data yet: a read_when on the data reads a given value (`_read_when`)
