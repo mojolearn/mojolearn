@@ -280,7 +280,7 @@
           "nan_refused": true,
           "stage": "fit",
           "value": "float|None",
-          "doc": "Kernel coefficient of the 'rbf' affinity (None is 1.0)."
+          "doc": "Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features."
         },
         {
           "name": "eigen_solver",
@@ -331,8 +331,13 @@
           "truncate": true,
           "default": null,
           "none": 0,
-          "none_flag_word": 14,
           "pack": {"word": 4},
+          "when": [
+            {"if": {"all": [{"param": "@self", "none": true}, {"param": "gamma", "none": true}]}, "words": {"14": 3}},
+            {"if": {"all": [{"param": "@self", "none": true}, {"param": "gamma", "none": false}]}, "words": {"14": 1}},
+            {"if": {"all": [{"param": "@self", "none": false}, {"param": "gamma", "none": true}]}, "words": {"14": 2}}
+          ],
+          "note": "Word 14 is the member's automatic word (spectral/spectral_member.mojo:31, :1055-1056; the door's `_se_words`, bindings/member_spectral_boundary_door.mojo:294): 1 when n_neighbors is None (max(n // 10, 1)) + 2 when gamma is None (1 / n_features); 0 when both are given. It was a none_flag_word (1 when GIVEN, 0 for None, no gamma bit): a default fit was refused 'n_neighbors=0' and a given n_neighbors ran as automatic (cfix-d).",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
           "min": {"value": 1, "inclusive": true, "text": "mojolearn SpectralEmbedding: n_neighbors must be at least 1, or None for max(n_samples // 10, 1)"},
           "stage": "fit",
