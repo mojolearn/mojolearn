@@ -96,6 +96,7 @@
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "size_as": "predict_proba", "note": "lane M-NB: bindings/mojolearn/linear_model.py:913 LogisticRegression.predict_log_proba, log(predict_proba) from the same fused entry (the request's logarithm word, glm/logistic_member.mojo `_proba`: query 1 = MEMBER_PROBA_LOG); -inf where a probability is exactly 0."},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
