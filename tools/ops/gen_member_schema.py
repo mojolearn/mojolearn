@@ -573,8 +573,11 @@ def kind_texts(p):
     # A reading that takes any kind (ignored, truthy, refuse_unless_default) accepts an array / dict its "value"
     # names: its own reading decides (refuse_unless_default: the refuse_text, e.g. "noise_variance_init ... is not
     # supported yet"), never a derived TypeError that says the documented kind is not taken (lane AUDIT-GEN).
+    # The enum reading takes them too: the C path refuses a dict / array it cannot pack in its own words ("... is
+    # not served by the C path yet", core/member_schema.mojo `_enum`), never a TypeError saying a documented kind
+    # (RandomForestClassifier class_weight: "str|dict|None") is not taken.
     parts = set(str(p.get("value", "")).split("|"))
-    generic = p.get("type") in ("ignored", "truthy", "refuse_unless_default")
+    generic = p.get("type") in ("ignored", "truthy", "refuse_unless_default", "enum")
     if len(texts) == 5:
         texts.append(numbers_text(p))
     if len(texts) == 6:
@@ -595,7 +598,7 @@ def numbers_text(p):
     check: "copy, with_mean and with_std must be bools"), else a plain TypeError naming the value types."""
     if accepts(p, "numbers"):
         return ""
-    if p.get("type") in ("ignored", "truthy", "refuse_unless_default") and \
+    if p.get("type") in ("ignored", "truthy", "refuse_unless_default", "enum") and \
             set(str(p.get("value", "")).split("|")) & {"tuple", "list"}:
         return ""  # a reading that takes any kind: its own reading decides (as `kind_texts` for array / dict)
     t = p["kind_texts"][3] if "kind_texts" in p else ""

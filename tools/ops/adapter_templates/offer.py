@@ -36,6 +36,12 @@ def estimator_reason(e):
     """Why the estimator is not offered in this pass, or None (offered)."""
     if e.get("c_pending"):
         return "C path: %s" % e["c_pending"]
+    if e.get("alias_of"):
+        # spec C9 / Q3 (SCHEMA-GEN by reading: the Host* classes are published in the private module
+        # mojolearn._classical_host, bindings/mojolearn/_host_common.py:335): a private Python twin is no public
+        # name of another language either; the C library serves it by name (lane AUDIT-GEN)
+        return "an alias of %s (a private Python twin, spec C9 / Q3): reached by name through the C library only" % (
+            e["alias_of"])
     if not e.get("routed", True):
         return "its family has no core route yet"
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)

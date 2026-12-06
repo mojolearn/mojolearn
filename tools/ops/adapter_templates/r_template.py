@@ -80,6 +80,22 @@ def snake(name):
     return s.lower()
 
 
+# R's idiom: an estimator whose snake name is a function of R's attached base packages (base, stats, utils,
+# graphics, methods) keeps R's meaning; its constructor is offered under the name + "_model" (ARIMA: stats::arima).
+# The set lists the base functions a snake name of a scikit-learn-style class can meet (lane AUDIT-GEN, brief item 9).
+R_BASE_NAMES = {"arima", "ar", "density", "factanal", "kmeans", "lm", "glm", "nls", "loess", "lowess", "optim",
+                "prcomp", "princomp", "hclust", "cmdscale", "cancor", "mahalanobis", "scale", "filter", "spline",
+                "smooth", "ppr", "sample", "solve", "search", "apply", "split", "merge", "update", "summary", "plot",
+                "print", "transform", "predict", "residuals", "fitted", "coef", "cov", "cor", "var", "mad", "median",
+                "quantile", "rank", "sort", "order", "embed", "binomial", "poisson", "gaussian", "decompose", "stl"}
+
+
+def r_name(name):
+    """The R constructor name of estimator `name`: its snake name, or snake + "_model" where base R owns it."""
+    s = snake(name)
+    return s + "_model" if s in R_BASE_NAMES else s
+
+
 def literal(value):
     if value is None:
         return "NULL"
@@ -150,7 +166,7 @@ def default_doc(p):
 
 
 def constructor(e):
-    name = snake(e["name"])
+    name = r_name(e["name"])
     out = ["#' %s" % doc_line(e["doc"]), "#'"]
     for p in e["params"]:
         out.append("#' @param %s %s (%s)" % (p["name"], param_doc(e, p), default_doc(p)))
@@ -268,7 +284,7 @@ def generated_r(manifest):
         out.append("#' %s" % spec["doc"])
         out.append("%s <- function(X, %s) {" % (alias, signature(e["params"])))
         out.append("  fitted <- .ml_fit(%s(%s%s), %s, X, NULL, NULL)" % (
-            snake(e["name"]), forward(e["params"]), ", ..." if has_dots(e["params"]) else "",
+            r_name(e["name"]), forward(e["params"]), ", ..." if has_dots(e["params"]) else "",
             json.dumps(spec["method"])))
         out.append("  model <- fitted$model")
         out.append("  model$%s <- fitted$output" % spec["field"])
@@ -281,7 +297,7 @@ def generated_r(manifest):
         out.append("%s <- function(%s = c(%s), ...) {" % (alias, spec["argument"], choices))
         out.append("  %s <- match.arg(%s)" % (spec["argument"], spec["argument"]))
         out.append("  switch(%s, %s)" % (spec["argument"], ", ".join(
-            "%s = %s(...)" % (c, snake(est)) for c, est in spec["choices"])))
+            "%s = %s(...)" % (c, r_name(est)) for c, est in spec["choices"])))
         out.append("}")
         out.append("")
     for generic, attribute in ACCESSORS.items():
@@ -297,7 +313,7 @@ def namespace(manifest):
            'useDynLib(mojolearn, .registration = TRUE, .fixes = "C_")', "importFrom(stats, predict, coef)", ""]
     estimators, _ = r_offered(manifest)
     extra = [r_method(name) for name in extra_methods(estimators)]
-    names = (list(RUNTIME_EXPORTS) + [snake(e["name"]) for e in estimators] + list(FIT_NOW) + list(DISPATCH)
+    names = (list(RUNTIME_EXPORTS) + [r_name(e["name"]) for e in estimators] + list(FIT_NOW) + list(DISPATCH)
              + extra)
     out += ["export(%s)" % n for n in names]
     out.append("")
@@ -498,7 +514,7 @@ def man_pages(manifest):
                             ("y", "the true targets or labels, where the method takes them."), ("...", "not used.")],
                            "a vector, a matrix or one number, as the method's output.")
     for e in estimators:
-        name = snake(e["name"])
+        name = r_name(e["name"])
         args = [(p["name"], "%s (%s)." % (param_doc(e, p).rstrip("."), default_doc(p))) for p in e["params"]]
         if has_dots(e["params"]):
             args.append(("...", "nothing positional: the parameters after it are given by name."))

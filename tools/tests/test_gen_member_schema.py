@@ -231,6 +231,139 @@ def test_param_emission(what, p, want):
         assert line in text.split("\n"), (line, text)
 
 
+# ---- lane AUDIT-GEN: the fields after spec 2.2 (2.5 "Fields after 2.2", C38-C44), expected from the spec's words
+
+AFTER_22 = [
+    # C39: one entry in each of also_word / also_cond / also_int per pack_also entry; no cond -> -1
+    ("pack_also (C39)", param(pack={"word": 15}, pack_also=[{"word": 5, "int": True}, {"word": 6}]),
+     ["    p0.also_word.append(5)", "    p0.also_cond.append(-1)", "    p0.also_int.append(True)",
+      "    p0.also_word.append(6)", "    p0.also_int.append(False)"]),
+    # C40: refuse_first, one per refuse_conds entry (missing: False)
+    ("refuse_when before_kind (C40)",
+     param(refuse_when=[{"if": {"param": "@self", "gt": 0}, "text": "a", "before_kind": True},
+                        {"if": {"param": "@self", "lt": 0}, "text": "b"}]),
+     ["    p0.refuse_first.append(True)", "    p0.refuse_first.append(False)"]),
+    # C44: requires_range's own fields, open bounds, and NO refuse_when entry
+    ("requires_range (C44)",
+     param("u", type="truthy", default=False, value="bool",
+           requires_range={"param": "q", "open_min": 0.0, "open_max": 100.0, "increasing": True, "text": "r"}),
+     ["    p0.req_param = 1", "    p0.req_low = 0.0", "    p0.req_high = 100.0", "    p0.req_increasing = True",
+      "    p0.req_text = String(SCHEMA_TEXT_T_U_REQRANGE)"]),
+]
+
+
+@pytest.mark.parametrize("what,p,want", AFTER_22, ids=[c[0] for c in AFTER_22])
+def test_fields_after_22(what, p, want):
+    params = [p, param("q", type="numbers", value="tuple", default=[25.0, 75.0], length=2, length_text="two",
+                       pack={"words": 3})]
+    text = emitted(est(params))
+    for line in want:
+        assert line in text.split("\n"), (line, text)
+
+
+def test_requires_range_has_no_refuse_when():
+    p = param("u", type="truthy", default=False, value="bool",
+              requires_range={"param": "q", "open_min": 0.0, "open_max": 100.0, "text": "r"})
+    q = param("q", type="numbers", value="tuple", default=[25.0, 75.0], length=2, length_text="two", pack={"words": 3})
+    assert "refuse_conds" not in emitted(est([p, q]))
+
+
+def test_pack_also_keys_and_method_conds_refused():
+    found = problems(est([param(pack_also=[{"word": 1, "bogus": True}])]))
+    assert any("unknown key 'bogus'" in x for x in found), found
+    e = est([param()])
+    del gen._PROBLEMS[:]
+    gen.check_param(e, param("k", read_when={"param": "a", "none": True}), 0, "T fit k",
+                    {"method": "fit", "params": [param("k")], "pending": False})
+    assert any("read_when is a constructor param's" in x for x in gen._PROBLEMS)
+
+
+def test_value_stage_before_stage_is_legal():
+    # spec 1.99 "kind_stage s (with stage t) -> stage s, value_stage t" (UMAP init: kind at fit_data, spelling at
+    # construct)
+    p = param(type="enum", default="a", value="str|array", spellings={"a": 0}, enum_text="no {repr}",
+              stage="fit_data", value_stage="construct", pack={"word": 1})
+    assert problems(est([p])) == []
+
+
+def test_generic_reading_accepts_the_kinds_its_value_names():
+    # a refuse_unless_default / enum param whose value names array / dict: the kind is taken, its reading decides
+    # (never a TypeError saying the documented kind is not taken)
+    texts = gen.kind_texts(param(type="refuse_unless_default", value="array|None", default=None))
+    assert texts[6] == ""
+    texts = gen.kind_texts(param(type="enum", value="str|dict|None", default=None, spellings={"balanced": 0}))
+    assert texts[7] == "" and texts[6] != ""
+
+
+def test_placeholders_int_and_repeated_n():
+    # C38: {int} in every text; {repr_repeated_n} only where X's rows are known (fit_x or later)
+    assert problems(est([param(min={"value": 1, "inclusive": True, "text": "got {int}"})])) == []
+    bad = param(kind_texts=["", "", "", "x {repr_repeated_n}", ""])
+    assert any("repr_repeated_n" in x for x in problems(est([bad])))
+    good = param(stage="fit_data", kind_texts=["", "", "", "x {repr_repeated_n}", ""])
+    assert problems(est([good])) == []
+
+
+def test_attribute_list_from():
+    a = {"name": "error_", "block": "SCALARS", "list_from": 4, "shape": "[k]", "dtype": "F64", "doc": "E."}
+    words = gen.attribute_words(a, dict(ABI, BLOCK_SCALARS=70))
+    assert words[0] == 14 and words[5]["arg0"] == 4  # SCHEMA_ATTR_LIST_FROM 14 (spec 2.5 "Also")
+
+
+def full_est(params, **kw):
+    """An estimator as `load` leaves it (for `estimator_lines`)."""
+    e = est(params, _family=34, _family_name="SCALER", _devices=["cpu"], _modes=["identical"], _routed=True,
+            _file="t.json", _methods=[], _attributes=[])
+    e.update(kw)
+    return e
+
+
+def test_estimator_fields_after_22():
+    # C41 y_by_param (the param index, the "labels" spellings), C42 classes_option, C43 unlabeled
+    s = param("score_func", type="enum", default="f_classif", value="str", spellings={"f_classif": 0, "f_regression": 1},
+              enum_text="no {repr}", pack={"word": 1})
+    e = full_est([param(), s], y_by_param={"score_func": {"f_classif": "labels", "f_regression": "F32"}},
+                 classes_option=0, unlabeled=True)
+    lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
+    assert "    e.y_by_param = 1" in lines
+    assert '    e.y_labels_spellings.append("f_classif")' in lines
+    assert '    e.y_labels_spellings.append("f_regression")' not in lines
+    assert "    e.classes_option = 0" in lines and "    e.unlabeled = True" in lines
+
+
+def test_alias_fixed_params_are_no_keywords():
+    # C9: the alias's fixed params keep their fixed value as the default and are no keyword of the alias
+    dev = param("device", type="device", default=None, value="str|None", stage="construct")
+    del dev["kind_texts"]
+    e = full_est([param(), dev], _alias={"of": "P", "fixed": {"device": "cpu"}})
+    text = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
+    assert "    p1.alias_fixed = True" in text and "    p0.alias_fixed = True" not in text
+
+
+def test_json_duplicate_key_and_syntax_named(tmp_path):
+    dup = tmp_path / "dup.json"
+    dup.write_text('{"family": "SCALER", "family": "KMEANS"}')
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"family": "SCALER",}')
+    del gen._PROBLEMS[:]
+    gen.parse_json(dup)
+    assert any("dup.json" in x and "appears twice" in x for x in gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    assert gen.parse_json(bad) is None
+    assert any("bad.json" in x and "not valid JSON" in x for x in gen._PROBLEMS)
+
+
+def test_offer_leaves_aliases_out():
+    fit = manifest_method("fit", ["X:F32[n,d]"])
+    assert "alias of StandardScaler" in offer.estimator_reason({"name": "H", "routed": True, "alias_of": "StandardScaler",
+                                                                 "methods": [fit]})
+
+
+def test_r_constructor_names_avoid_base_r():
+    assert r_template.r_name("ARIMA") == "arima_model"
+    assert r_template.r_name("KMeans") == "k_means"
+
+
 def test_hook_index_is_one_based():
     p = param(type="hook", hook="core/x_schema.mojo f_hook")
     assert "    p0.hook = 2" in emitted(est([p]), hooks=["core/a.mojo a_hook", "core/x_schema.mojo f_hook"]).split("\n")

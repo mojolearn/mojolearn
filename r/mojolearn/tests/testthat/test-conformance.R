@@ -7,10 +7,15 @@ test_that("the conformance cases are of the package's schema", {
   expect_identical(conformance_cases$schema_hash, mojolearn:::.ml_schema_hash)
 })
 
+# The fixture of a case (spec C29: "shared", or "counts" for the count-data estimators; capi/tests/conformance.json
+# "fixtures"), and its X as a matrix.
+case_fixture <- function(case) conformance_cases$fixtures[[case$fixture]]
+case_x <- function(fx) matrix(fx$x, nrow = fx$rows, ncol = fx$cols, byrow = TRUE)
+
 test_that("every estimator constructs with its defaults and refuses as the core does", {
-  fx <- conformance_cases$fixture
-  X <- matrix(fx$x, nrow = fx$rows, ncol = fx$cols, byrow = TRUE)
   for (case in conformance_cases$cases) {
+    fx <- case_fixture(case)
+    X <- case_x(fx)
     est <- case$estimator
     expect_s3_class(mojolearn:::.ml_model(est, list()), "mojolearn_model")
     params <- stats::setNames(list(case$value), case$param)
@@ -31,6 +36,15 @@ test_that("every estimator constructs with its defaults and refuses as the core 
   }
 })
 
+test_that("an estimator the C path does not serve yet is refused by name at construction (spec C27, C31)", {
+  # conformance.json "skip": c_pending (the core's words for the estimator) or unrouted (its family has no route
+  # in this library): mojolearn_estimator_new_named refuses it before any parameter is read
+  pending <- conformance_cases$skipped[conformance_cases$skipped %in% c("c_pending", "unrouted")]
+  for (est in names(pending)) {
+    expect_error(mojolearn:::.ml_model(est, list()))
+  }
+})
+
 test_that("a keyword-only parameter is never filled positionally; a misspelled name is the core's refusal", {
   # Python's StandardScaler(*, copy, with_mean, ...) / Ridge(alpha, *, solver, ...): R takes the keyword-only ones
   # after `...` (the manifest's keyword_only mark), so standard_scaler(FALSE) is refused instead of setting copy
@@ -43,9 +57,9 @@ test_that("a keyword-only parameter is never filled positionally; a misspelled n
 
 test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, a target axis", {
   # every adapter replays these (capi/tests/conformance.json; lane CORE-ADMIT)
-  fx <- conformance_cases$fixture
-  X <- matrix(fx$x, nrow = fx$rows, ncol = fx$cols, byrow = TRUE)
   for (case in conformance_cases$cases) {
+    fx <- case_fixture(case)
+    X <- case_x(fx)
     est <- case$estimator
     inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
     y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
@@ -104,9 +118,9 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
   col <- mojolearn_column()
   expect_true(col$device %in% c("cpu", "gpu"))
   expect_true(col$numeric_mode %in% c("identical", "fast"))
-  fx <- conformance_cases$fixture
-  X <- matrix(fx$x, nrow = fx$rows, ncol = fx$cols, byrow = TRUE)
   for (case in conformance_cases$cases) {
+    fx <- case_fixture(case)
+    X <- case_x(fx)
     est <- case$estimator
     inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
     y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
