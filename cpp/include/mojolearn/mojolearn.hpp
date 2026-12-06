@@ -37,9 +37,10 @@
 // THREADS: what the C library guarantees, and no more. A model may be used from ONE thread at a time (the core's rule
 // for a state): every method that touches a model's state is therefore non-const, so a const Model& promises nothing it
 // cannot keep; guard a model shared between threads yourself. Independent models may be used on different threads at
-// once only for the families whose capability mask carries MOJOLEARN_GIL_FREE; the others are called one operation at a
-// time per process (capi/mojolearn_core.h "THREADS"). A refusal's text is kept per calling thread by the library, so an
-// Error is always the text of the call that threw it. The warning handler is read atomically.
+// once only for the families whose capability mask carries MOJOLEARN_GIL_FREE; for the others the PROGRAM makes one
+// operation at a time per process (capi/mojolearn_core.h "THREADS" asks it of the caller; this runtime adds no lock of
+// its own: device safety is the core's per-device-context lock). A refusal's text is kept per calling thread by the
+// library, so an Error is always the text of the call that threw it. The warning handler is read atomically.
 //
 // THE COLUMN (device and numeric mode, ABI 7): a program runs every model on the column of the ONE core library it links
 // (libmojolearn_core: the CPU column, identical; libmojolearn_core_<target>_<identical|fast>: a GPU column; chosen when
@@ -612,9 +613,9 @@ private:
 /// One estimator of a list of estimators: a model (its state handle), optionally named, or drop / passthrough.
 struct Nested {
     Nested(const Model &model);
-    Nested(std::string name, const Model &model);
+    Nested(std::string item_name, const Model &model);
     Nested(Special word) noexcept : handle(word.word) {}
-    Nested(std::string name, Special word) : name(std::move(name)), handle(word.word) {}
+    Nested(std::string item_name, Special word) : name(std::move(item_name)), handle(word.word) {}
 
     std::string name;
     std::int64_t handle = 0;
@@ -924,16 +925,6 @@ public:
     Model(const Model &) = delete;
     Model &operator=(const Model &) = delete;
 
-    Model(Model &&other) noexcept { steal(other); }
-
-    Model &operator=(Model &&other) noexcept {
-        if (this != &other) {
-            reset();
-            steal(other);
-        }
-        return *this;
-    }
-
     virtual ~Model() { reset(); }
 
     /// True while the model owns a core state.
@@ -1062,6 +1053,20 @@ public:
 
 protected:
     Model() noexcept = default;
+
+    // The moves are the derived classes' (KMeans, Estimator: public and noexcept there). Protected here so a model is
+    // never sliced into a bare Model, whose estimator name could then point into the string of the object it was
+    // moved from (Estimator keeps its name in its own std::string). The source is left empty; the destination's old
+    // state is freed exactly once (reset) before it takes the source's.
+    Model(Model &&other) noexcept { steal(other); }
+
+    Model &operator=(Model &&other) noexcept {
+        if (this != &other) {
+            reset();
+            steal(other);
+        }
+        return *this;
+    }
 
     /// A new state of `estimator` (its Python class name; a string that outlives the model) from named values.
     Model(const char *estimator, const detail::Pack &values) { create(estimator, values); }
@@ -1289,7 +1294,8 @@ inline Value::Value(const Model &model) : kind_(MOJOLEARN_VALUE_ESTIMATOR), inte
 
 inline Nested::Nested(const Model &model) : handle(model.handle()) {}
 
-inline Nested::Nested(std::string name, const Model &model) : name(std::move(name)), handle(model.handle()) {}
+inline Nested::Nested(std::string item_name, const Model &model)
+    : name(std::move(item_name)), handle(model.handle()) {}
 
 /// Any estimator by its Python class name, with its parameters by name: the dynamic form of the generated classes
 /// (estimators.hpp). Its methods are found by name per call (mojolearn_estimator_method).
