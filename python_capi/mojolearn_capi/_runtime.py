@@ -1351,6 +1351,8 @@ class _Estimator:
     _KWARGS = False
     # a user subclass's own constructor parameters (set by __init_subclass__; never sent to the core)
     _OWN_PARAMS = ()
+    # a user subclass's own constructor signature (None: the generated class's, _PARAMS)
+    _SIGNATURE = None
     _ATTRIBUTE_NAMES = ()
     _FIT = None
     _estimator_type = None
@@ -1369,6 +1371,7 @@ class _Estimator:
                 names = [p.name for p in inspect.signature(init).parameters.values()
                          if p.name != "self" and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
                 cls._OWN_PARAMS = tuple(n for n in names if n not in cls._PARAM_SET)
+                cls._SIGNATURE = tuple(names)  # what get_params answers and clone / pickling construct with
             return
         cls._NAME_B = cls._NAME.encode("utf-8")
         cls._PARAM_KEYS = tuple(p.encode("utf-8") for p in cls._PARAMS)
@@ -1525,21 +1528,20 @@ class _Estimator:
 
     @classmethod
     def _get_param_names(cls):
-        return sorted(cls._PARAMS + cls._OWN_PARAMS)
+        return sorted(cls._SIGNATURE if cls._SIGNATURE is not None else cls._PARAMS)
 
     def get_params(self, deep=True):
         """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With
         deep=True a nested estimator's parameters are included as `name__key`."""
         d = self.__dict__
         out = {}
-        for name in self._PARAMS:
-            value = d[name]
+        names = self._SIGNATURE if self._SIGNATURE is not None else self._PARAMS
+        for name in names:
+            value = d[name] if name in self._PARAM_SET else getattr(self, name, None)
             out[name] = value
             if deep and hasattr(value, "get_params") and not isinstance(value, type):
                 for k, v in value.get_params(deep=True).items():
                     out["%s__%s" % (name, k)] = v
-        for name in self._OWN_PARAMS:
-            out[name] = getattr(self, name, None)
         if deep:
             # the named members of a list parameter (scikit-learn's _BaseComposition: VotingClassifier's
             # estimators=[('lr', ...)] answers 'lr' and 'lr__C'), so a search's grid can name them
