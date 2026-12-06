@@ -1057,11 +1057,16 @@ static void core_admit_case(void) {
 
 /* ---- the language-neutral conformance cases (capi/tests/conformance.json as capi/tests/conformance.h) */
 
+/* One estimator per process (tools/ops/capi_smoke_each.sh): a crash in one estimator's case then costs that
+   estimator only. NULL = every estimator (the whole-smoke run). */
+static const char *smoke_only = NULL;
+
 static void conformance_case(void) {
     CHECK(MOJOLEARN_CONFORMANCE_HASH == MOJOLEARN_SCHEMA_HASH, "conformance cases of schema %lld, header %lld",
           (long long)MOJOLEARN_CONFORMANCE_HASH, (long long)MOJOLEARN_SCHEMA_HASH);
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
+        if (smoke_only && strcmp(smoke_only, k->estimator)) continue;
         int64_t family = -1, state = 0;
         /* ABI 8 (spec C29): an estimator the C path does not serve yet (c_pending, or its family unrouted) is refused
          * by name at NEW, before any parameter check (C27, C31): the case is that refusal, nothing else */
@@ -1171,6 +1176,7 @@ static int64_t column_device = -1, column_vendor = -1, column_mode = -1;
 static void column_conformance_case(void) {
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
+        if (smoke_only && strcmp(smoke_only, k->estimator)) continue;
         if (k->skip) continue;  /* C29: refused by name at NEW (conformance_case checks it) */
         const float *fx = k->fixture == 1 ? MOJOLEARN_CONFORMANCE_COUNTS_X : MOJOLEARN_CONFORMANCE_X;
         int64_t family = -1, state = 0;
@@ -1348,34 +1354,50 @@ static void devices_case(void) {
 #include "smoke_fam2f.h"
 #include "smoke_fam2g.h"
 
-int main(void) {
+/* capi_smoke                 the whole smoke (the deciding run)
+   capi_smoke base            the hand-written cases of the first families
+   capi_smoke est NAME        the two conformance cases of one estimator
+   capi_smoke fam2a .. fam2g  one family lane's cases
+   (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
+int main(int argc, char **argv) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
        (the ABI 6 log split a "refused as expected" line at the 4 KiB buffer boundary around a FAIL) */
     setvbuf(stdout, NULL, _IOLBF, 0);
+    const char *part = argc > 1 ? argv[1] : NULL;
+    if (part && !strcmp(part, "est")) {
+        if (argc < 3) { fprintf(stderr, "capi_smoke est NAME\n"); return 2; }
+        smoke_only = argv[2];
+    }
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
-    int64_t state = 0;
-    double none[1] = {0.0};
-    REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_ENSEMBLE, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state), "an unrouted family");
-    devices_case();
-    scaler_case();
-    kmeans_case();
-    linear_case();
-    forest_case();
-    named_case();
-    schema_case();
-    minmax_case();
-    core_admit_case();
-    conformance_case();
-    column_conformance_case();
+    /* the library's column, for every part (devices_case reads it again and checks it) */
+    OK(mojolearn_core_column(&column_device, &column_vendor, &column_mode));
+    if (!part || !strcmp(part, "base")) {
+        int64_t state = 0;
+        double none[1] = {0.0};
+        REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_ENSEMBLE, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state), "an unrouted family");
+        devices_case();
+        scaler_case();
+        kmeans_case();
+        linear_case();
+        forest_case();
+        named_case();
+        schema_case();
+        minmax_case();
+        core_admit_case();
+    }
+    if (!part || !strcmp(part, "est")) {
+        conformance_case();
+        column_conformance_case();
+    }
     /* pass 2 (lane PASS2-WIRE): every family lane's cases (capi/tests/smoke_fam2<x>.h, included above main) */
-    smoke_fam2a();
-    smoke_fam2b();
-    smoke_fam2c();
-    smoke_fam2d();
-    smoke_fam2e();
-    smoke_fam2f();
-    smoke_fam2g();
+    if (!part || !strcmp(part, "fam2a")) smoke_fam2a();
+    if (!part || !strcmp(part, "fam2b")) smoke_fam2b();
+    if (!part || !strcmp(part, "fam2c")) smoke_fam2c();
+    if (!part || !strcmp(part, "fam2d")) smoke_fam2d();
+    if (!part || !strcmp(part, "fam2e")) smoke_fam2e();
+    if (!part || !strcmp(part, "fam2f")) smoke_fam2f();
+    if (!part || !strcmp(part, "fam2g")) smoke_fam2g();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;
