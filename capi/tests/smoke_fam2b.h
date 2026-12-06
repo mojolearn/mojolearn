@@ -118,7 +118,7 @@ static void f2b_attr(const char *est, int64_t state, const char *name, double *d
 static int f2b_predict_codes(int64_t family, int64_t state, const float *x, int32_t *codes) {
     for (int i = 0; i < F2B_R; i++) codes[i] = -1;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                             codes, F2B_R, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+                             NULL, 0, 0, codes, F2B_R, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
     int hits = 0;
     for (int i = 0; i < F2B_R; i++) hits += codes[i] == MOJOLEARN_CONFORMANCE_Y_CODES[i];
     return hits;
@@ -128,7 +128,7 @@ static int f2b_predict_codes(int64_t family, int64_t state, const float *x, int3
 static void f2b_score_is_accuracy(const char *est, int64_t family, int64_t state, const float *x, int hits) {
     double value = -1;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32,
-                             MOJOLEARN_CONFORMANCE_Y_CODES, F2B_R, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 0, 0, 0, &value));
+                             MOJOLEARN_CONFORMANCE_Y_CODES, F2B_R, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 0, NULL, 0, 0, 0, 0, &value));
     CHECK(fabs(value - (double)hits / F2B_R) <= 1e-12, "%s.score %g, its own predict's accuracy %g", est, value,
           (double)hits / F2B_R);
 }
@@ -138,9 +138,9 @@ static void f2b_score_is_r2(const char *est, int64_t family, int64_t state, cons
     float pred[F2B_R];
     double value = -2, mean = 0, ss_res = 0, ss_tot = 0;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                             pred, F2B_R, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             NULL, 0, 0, pred, F2B_R, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32,
-                             MOJOLEARN_CONFORMANCE_Y, F2B_R, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, 0, &value));
+                             MOJOLEARN_CONFORMANCE_Y, F2B_R, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0, 0, 0, 0, &value));
     for (int i = 0; i < F2B_R; i++) mean += MOJOLEARN_CONFORMANCE_Y[i];
     mean /= F2B_R;
     for (int i = 0; i < F2B_R; i++) {
@@ -182,7 +182,7 @@ static void f2b_discriminant(void) {
         CHECK(hits == F2B_R, "LDA(lsqr, auto) predicts %d of %d fixture codes (two groups 10 apart)", hits, F2B_R);
         f2b_score_is_accuracy(lda, family, state, x, hits);
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL,
-                                 0, 0, 0, proba, F2B_R, F2B_K, MOJOLEARN_DTYPE_F64, 0, NULL));
+                                 0, 0, 0, NULL, 0, 0, proba, F2B_R, F2B_K, MOJOLEARN_DTYPE_F64, 0, NULL));
         for (int i = 0; i < F2B_R; i++)
             CHECK(fabs(proba[i * F2B_K] + proba[i * F2B_K + 1] - 1.0) <= 1e-5, "LDA predict_proba row %d sums to %g", i,
                   proba[i * F2B_K] + proba[i * F2B_K + 1]);
@@ -271,7 +271,7 @@ static void f2b_naive_bayes(void) {
     CHECK(op == MOJOLEARN_OP_PREDICT && query >= 0, "GaussianNB.predict_log_proba op %lld query %lld", (long long)op,
           (long long)query);
     if (query >= 0) {
-        OK(mojolearn_member_call(family, state, op, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, logp, F2B_R,
+        OK(mojolearn_member_call(family, state, op, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, logp, F2B_R,
                                  F2B_K, MOJOLEARN_DTYPE_F64, query + 1, NULL));
         for (int i = 0; i < F2B_R; i++)
             CHECK(logp[i * F2B_K] <= 0 && logp[i * F2B_K + 1] <= 0
@@ -322,7 +322,7 @@ static void f2b_kernel_svm(void) {
     CHECK(hits == F2B_R, "SVC(kernel='linear', C=10) predicts %d of %d fixture codes", hits, F2B_R);
     f2b_score_is_accuracy(svc, family, state, x, hits);   /* the member's own SCORE: unweighted accuracy */
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_DECISION, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                             0, decision, F2B_R, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
+                             0, NULL, 0, 0, decision, F2B_R, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
     for (int i = 0; i < F2B_R; i++)
         CHECK((decision[i] > 0) == (codes[i] == 1), "SVC decision_function row %d %g against code %d", i, decision[i],
               codes[i]);
@@ -427,7 +427,7 @@ static void f2b_kernel_methods(void) {
         OK(mojolearn_member_fit(family, state, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                 0, 0, z, F2B_R, 4, MOJOLEARN_DTYPE_F32, 0, NULL));
+                                 0, 0, NULL, 0, 0, z, F2B_R, 4, MOJOLEARN_DTYPE_F32, 0, NULL));
         for (int i = 0; i < F2B_R * 4; i++) CHECK(isfinite(z[i]), "Nystroem transform word %d %g", i, z[i]);
         f2b_digest(nys, family, state, digest);
         OK(mojolearn_member_free(family, state));
@@ -457,7 +457,7 @@ static void f2b_gp(void) {
     OK(f2b_fit_rc(family, state, x, 0));
     f2b_score_is_r2(gpr, family, state, x);
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_STD, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                             0, std, F2B_R, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             0, NULL, 0, 0, std, F2B_R, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     for (int i = 0; i < F2B_R; i++) CHECK(isfinite(std[i]) && std[i] >= 0, "GPR predict_std row %d %g", i, std[i]);
     /* info_: the Cholesky status, 0 for a factored kernel matrix (fam1-b-RESULT.md GPR smoke case) */
     f2b_attr(gpr, state, "info_", words, 64, &rows, &cols);
@@ -474,7 +474,7 @@ static void f2b_gp(void) {
     OK(f2b_fit_rc(family, state, x, 0));
     f2b_score_is_r2("GaussianProcessRegressor(normalize_y=True)", family, state, x);
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_STD, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                             0, std, F2B_R, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                             0, NULL, 0, 0, std, F2B_R, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     for (int i = 0; i < F2B_R; i++)
         CHECK(isfinite(std[i]) && std[i] >= 0, "GPR(normalize_y=True) predict_std row %d %g", i, std[i]);
     f2b_digest("GaussianProcessRegressor(normalize_y=True)", family, state, digest);
@@ -487,7 +487,7 @@ static void f2b_gp(void) {
     CHECK(hits == F2B_R, "GaussianProcessClassifier predicts %d of %d fixture codes", hits, F2B_R);
     f2b_score_is_accuracy(gpc, family, state, x, hits);
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL, 0,
-                             0, 0, proba, F2B_R, F2B_K, MOJOLEARN_DTYPE_F64, 0, NULL));
+                             0, 0, NULL, 0, 0, proba, F2B_R, F2B_K, MOJOLEARN_DTYPE_F64, 0, NULL));
     for (int i = 0; i < F2B_R; i++)
         CHECK(fabs(proba[i * F2B_K] + proba[i * F2B_K + 1] - 1.0) <= 1e-5, "GPC predict_proba row %d sums to %g", i,
               proba[i * F2B_K] + proba[i * F2B_K + 1]);

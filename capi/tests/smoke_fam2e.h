@@ -20,9 +20,8 @@
  *
  * LatentDirichletAllocation.partial_fit is c_pending (core/schema/xdecomp.json): refused in its "is not served yet"
  * words. IncrementalPCA.partial_fit is served by the member (its state's own partial fit, no call words) and MUST
- * succeed: this smoke assumes the wiring item that adds MEMBER_OP_PARTIAL_FIT to mojolearn_member_call's operation
- * list (capi/mojolearn_core_capi.mojo; audit lane afam2-e RESULT, wiring W4). Without it both partial_fit calls fail
- * here with the C API's operation words, by design (audit lane afam2-e: the case no longer accepts that answer).
+ * succeed: a partial fit is mojolearn_member_fit with flags MOJOLEARN_OP_PARTIAL_FIT (lane PASS2-WIRE, ABI 8: the
+ * wiring item W4 of audit lane afam2-e, made on the fit's call because partial_fit takes the fit's y and weights).
  *
  * UMAP is run twice: init='random' (the start on the route's two x_decomp images) and init='multi_component' (no
  * image: core/manifold_member.mojo `_start` decides it by its code; audit lane afam2-e).
@@ -180,9 +179,18 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
             rc = mojolearn_member_fit(family, state, in, rows, in_cols, MOJOLEARN_DTYPE_F32, fy, fy_rows,
                                       fy_rows ? 1 : 0, fy_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, classes, 0, fit_output,
                                       dst, rows, width, dtype, 0, NULL, NULL, NULL, NULL, NULL, NULL);
+        } else if (op == MOJOLEARN_OP_PARTIAL_FIT) {
+            /* partial_fit: mojolearn_member_fit with flags MOJOLEARN_OP_PARTIAL_FIT (ABI 8, lane PASS2-WIRE), one more
+             * batch over the fitted state with the fit's y; no output */
+            const void *fy;
+            int64_t fy_rows, fy_dtype, classes;
+            fam2e_fit_y(est, &fy, &fy_rows, &fy_dtype, &classes);
+            rc = mojolearn_member_fit(family, state, in, rows, in_cols, MOJOLEARN_DTYPE_F32, fy, fy_rows,
+                                      fy_rows ? 1 : 0, fy_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, classes,
+                                      MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL);
         } else {
             rc = mojolearn_member_call(family, state, op, in, rows, in_cols, MOJOLEARN_DTYPE_F32, y, y_rows,
-                                       y_rows ? 1 : 0, y_dtype, dst, dst ? rows : 0, dst ? width : 0, dtype,
+                                       y_rows ? 1 : 0, y_dtype, NULL, 0, 0, dst, dst ? rows : 0, dst ? width : 0, dtype,
                                        query >= 0 ? query + 1 : 0, &value);
         }
         if (rc != 0) {
@@ -435,7 +443,7 @@ static void smoke_fam2e(void) {
         OK(mojolearn_estimator_new_named("Cholesky", 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, a, 3, 3, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32,
                                 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, b, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, sol, 3,
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, b, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, sol, 3,
                                  1, MOJOLEARN_DTYPE_F32, 0, NULL));
         for (int i = 0; i < 3; i++) {
             double r = -b[i];
@@ -448,8 +456,8 @@ static void smoke_fam2e(void) {
         char text[65];
         fam2e_digest("Cholesky", family, state, text);
         if (text[0] != '\0') printf("capi_smoke: digest Cholesky %s\n", text);
-        REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, b, 2, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, sol,
-                                      2, 1, MOJOLEARN_DTYPE_F32, 0, NULL), "Cholesky.solve with 2 rows");
+        REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, b, 2, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0,
+                                      sol, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL), "Cholesky.solve with 2 rows");
         OK(mojolearn_member_free(family, state));
         OK(mojolearn_estimator_new_named("Cholesky", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, a, 3, 3, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32,

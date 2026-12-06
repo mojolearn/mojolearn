@@ -88,7 +88,7 @@ if (mojolearn_member_fit(MOJOLEARN_FAMILY_SCALER, state, x, n, d, MOJOLEARN_DTYP
 int64_t cols, dtype;
 mojolearn_member_outputs(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, d, 0, &cols, &dtype);
 mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, n, d, MOJOLEARN_DTYPE_F32,
-                      NULL, 0, 0, 0, dst, n, cols, MOJOLEARN_DTYPE_F32, 0, NULL);
+                      NULL, 0, 0, 0, NULL, 0, 0, dst, n, cols, MOJOLEARN_DTYPE_F32, 0, NULL);
 mojolearn_member_free(MOJOLEARN_FAMILY_SCALER, state);
 /* on any nonzero return: */
 char text[1024]; mojolearn_core_last_error(text, sizeof text);
@@ -115,8 +115,8 @@ double yes[] = {1};
 mojolearn_member_fit(family, rf, x, n, d, MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, labels, n, 1,
                      MOJOLEARN_DTYPE_F64, w, n, MOJOLEARN_DTYPE_F64, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0,
                      1, kw, kw_kind, yes, NULL, NULL, NULL);
-mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, predicted, m, 1,
-                      MOJOLEARN_DTYPE_F64, 0, NULL);   /* the labels themselves */
+mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0,
+                      predicted, m, 1, MOJOLEARN_DTYPE_F64, 0, NULL);   /* the labels themselves */
 ```
 
 ## Decisions

@@ -60,7 +60,7 @@ static int64_t fam2c_fit(int64_t family, int64_t state, const void *y, int64_t y
 /* op over the fixture's rows into dst (FAM2C_N x cols of dtype); cols and dtype from mojolearn_member_outputs */
 static int64_t fam2c_apply(int64_t family, int64_t state, int64_t op, void *dst, int64_t cols, int64_t dtype) {
     return mojolearn_member_call(family, state, op, MOJOLEARN_CONFORMANCE_X, FAM2C_N, FAM2C_D, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, dst, FAM2C_N, cols, dtype, 0, NULL);
+                                 NULL, 0, 0, 0, NULL, 0, 0, dst, FAM2C_N, cols, dtype, 0, NULL);
 }
 
 static int64_t fam2c_cols(int64_t family, int64_t state, int64_t op, const char *what) {
@@ -131,7 +131,8 @@ static void fam2c_classifier(const char *est, int64_t n, const char *const *keys
         for (int i = 0; i < FAM2C_N * dc; i++) CHECK(isfinite(decision[i]), "%s.decision_function[%d] = %g", est, i, decision[i]);
     }
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, FAM2C_N, FAM2C_D,
-                             MOJOLEARN_DTYPE_F32, labels, FAM2C_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, &score));
+                             MOJOLEARN_DTYPE_F32, labels, FAM2C_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0,
+                             &score));
     /* a member may divide in float32 (gbdt/gbdt_member.mojo `_score`: Float32(hits) / Float32(rows)): equal to 1e-6 */
     CHECK(fabs(score - (double)hits / FAM2C_N) <= 1e-6, "%s.score %g (its predict matches %d of %d)", est, score, hits,
           (int)FAM2C_N);

@@ -103,8 +103,9 @@ static void fam2d_methods(const char *est, int64_t family, int64_t state, const 
         OK(mojolearn_estimator_method(est, NULL, m, name, sizeof name, NULL, &op, &fo, &in, &out, &dt, &role, &query));
         if (op == MOJOLEARN_OP_FIT && fo == 0) continue; /* fit: the case's own call */
         if (op == MOJOLEARN_OP_PARTIAL_FIT) {
-            /* mojolearn_member_call serves no PARTIAL_FIT (capi/mojolearn_core.h: its op list) */
-            printf("capi_smoke: fam2d %s.%s: partial_fit has no C call form at this ABI\n", est, name);
+            /* PARTIAL_FIT is mojolearn_member_fit's flags MOJOLEARN_OP_PARTIAL_FIT (ABI 8, lane PASS2-WIRE); the one
+             * partial_fit here (MiniBatchKMeans) is c_pending: not a method-call case */
+            printf("capi_smoke: fam2d %s.%s: partial_fit is a fit form, not run by the method loop\n", est, name);
             continue;
         }
         int64_t probe = op == MOJOLEARN_OP_FIT ? fo : op;
@@ -140,7 +141,8 @@ static void fam2d_methods(const char *est, int64_t family, int64_t state, const 
                 int no_x = (in & MOJOLEARN_INPUT_NO_X) != 0;
                 rc = mojolearn_member_call(family, state, op, no_x ? NULL : (const void *)fx, no_x ? 0 : FAM2D_ROWS,
                                            no_x ? 0 : FAM2D_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0,
-                                           y_dtype, dst, dst ? FAM2D_ROWS : 0, dst ? cols : 0, MOJOLEARN_DTYPE_F64,
+                                           y_dtype, NULL, 0, 0, dst, dst ? FAM2D_ROWS : 0, dst ? cols : 0,
+                                           MOJOLEARN_DTYPE_F64,
                                            query >= 0 ? query + 1 : 0, &value);
             }
         }
@@ -249,7 +251,7 @@ static void fam2d_labels(const char *est, int64_t family, int64_t state, const f
 /* predict of a fitted state over the fixture, as int32 */
 static void fam2d_predict(int64_t family, int64_t state, const float *fx, int32_t *labels) {
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                             NULL, 0, 0, 0, labels, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+                             NULL, 0, 0, 0, NULL, 0, 0, labels, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
 }
 
 static void fam2d_codes_back(const char *est, const int32_t *labels) {
@@ -294,7 +296,7 @@ static void smoke_fam2d_neighbors(const float *fx) {
     if (state) {
         float pred[FAM2D_ROWS];
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, pred, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                                 NULL, 0, 0, 0, NULL, 0, 0, pred, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
         for (int i = 0; i < FAM2D_ROWS; i++)
             CHECK(i < 6 ? (pred[i] >= 0.0f && pred[i] <= 5.0f) : (pred[i] >= 6.0f && pred[i] <= 11.0f),
                   "KNeighborsRegressor predicts %g for row %d", pred[i], i);
@@ -360,7 +362,7 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     if (state) {
         float z[FAM2D_ROWS * FAM2D_COLS];
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, z, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32, 0, NULL));
+                                 NULL, 0, 0, 0, NULL, 0, 0, z, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32, 0, NULL));
         for (int i = 0; i < FAM2D_ROWS * FAM2D_COLS; i++)
             CHECK(z[i] == fx[i], "KNNImputer changed a present value: %g -> %g (cell %d)", fx[i], z[i], i);
         OK(mojolearn_member_free(family, state));
@@ -384,7 +386,7 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
         float lam[2];
         int64_t r = 0, c = 0, t = -1;
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, z, FAM2D_ROWS, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
+                                 NULL, 0, 0, 0, NULL, 0, 0, z, FAM2D_ROWS, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
         for (int i = 0; i < FAM2D_ROWS * 2; i++) CHECK(isfinite(z[i]), "KernelPCA.transform cell %d is %g", i, z[i]);
         OK(mojolearn_estimator_attribute("KernelPCA", state, "eigenvalues_", lam, (int64_t)sizeof lam, -1, &r, &c, &t));
         CHECK(r * c == 2 && lam[0] >= lam[1], "KernelPCA eigenvalues_ (%lld values) %g, %g not decreasing",
@@ -490,7 +492,8 @@ static void smoke_fam2d_mixture_density(const float *fx) {
         fam2d_two_groups("GaussianMixture", labels);
         float proba[FAM2D_ROWS * 2];
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, fx, FAM2D_ROWS, FAM2D_COLS,
-                                 MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, proba, FAM2D_ROWS, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
+                                 MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, FAM2D_ROWS, 2, MOJOLEARN_DTYPE_F32, 0,
+                                 NULL));
         for (int i = 0; i < FAM2D_ROWS; i++)
             CHECK(fabsf(proba[2 * i] + proba[2 * i + 1] - 1.0f) <= 1e-4f, "GaussianMixture.predict_proba row %d sums %g",
                   i, proba[2 * i] + proba[2 * i + 1]);
@@ -512,9 +515,10 @@ static void smoke_fam2d_mixture_density(const float *fx) {
         float dens[FAM2D_ROWS];
         double score = NAN, sum = 0.0;
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE_SAMPLES, fx, FAM2D_ROWS, FAM2D_COLS,
-                                 MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, dens, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+                                 MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, dens, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_F32, 0,
+                                 NULL));
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, NULL, 0, 0, 0, 0, &score));
+                                 NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0, &score));
         for (int i = 0; i < FAM2D_ROWS; i++) sum += dens[i];
         CHECK(fabs(score - sum) <= 1e-3 * (1.0 + fabs(sum)), "KernelDensity.score %g, sum of score_samples %g", score,
               sum);
