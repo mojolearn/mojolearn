@@ -144,14 +144,20 @@ static void f2b_score_is_r2(const char *est, int64_t family, int64_t state, cons
     for (int i = 0; i < F2B_R; i++) mean += MOJOLEARN_CONFORMANCE_Y[i];
     mean /= F2B_R;
     for (int i = 0; i < F2B_R; i++) {
-        double r = (double)MOJOLEARN_CONFORMANCE_Y[i] - (double)pred[i], t = (double)MOJOLEARN_CONFORMANCE_Y[i] - mean;
-        ss_res += r * r;
-        ss_tot += t * t;
+        /* the residual and its square in float32, as scikit-learn's r2_score computes on float32 y and predictions
+           (its dtype is the inputs' matching floating dtype) and as the product's R^2 program does
+           (core/member_score.mojo member_score_r2 -> core/gp_native_score.mojo gpr_score_program, the program
+           Python's SVR / GPR score runs); lane cfix-b: the float64 residuals here differed from it by 7e-9 */
+        float r32 = MOJOLEARN_CONFORMANCE_Y[i] - pred[i], t32 = (float)((double)MOJOLEARN_CONFORMANCE_Y[i] - mean);
+        ss_res += (double)(r32 * r32);
+        ss_tot += (double)(t32 * t32);
         CHECK(isfinite(pred[i]), "%s predict row %d is %g", est, i, pred[i]);
     }
     double r2 = 1.0 - ss_res / ss_tot;
-    /* the member's own fold order may differ in the last bits from this serial sum: a relative 1e-9 */
-    CHECK(fabs(value - r2) <= 1e-9 * (1.0 + fabs(r2)), "%s.score %.17g, R^2 of its own predict %.17g", est, value, r2);
+    /* float32 residuals and a float32 mean: the member's program and this serial sum agree to the rounding of
+       twelve float32 terms per sum (16 float32 epsilons, relative), not to float64's last bits */
+    CHECK(fabs(value - r2) <= 16.0 * 1.1920929e-07 * (1.0 + fabs(r2)), "%s.score %.17g, R^2 of its own predict %.17g",
+          est, value, r2);
 }
 
 /* the mean of fixture rows [lo, hi) of column j */
