@@ -1,7 +1,7 @@
 {
   "module": "lowbit",
   "source": "lane P3-F3a FN-LINALG (2026-12-06), row F3a of docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1: the 8 public functions of mojolearn.lowbit (bindings/mojolearn/lowbit.py __all__ less FORMATS and the two classes) and its two user values BF16Weight and Int8Weight, on ops 22-30 of gemm/linalg_fn_entry.mojo (the door bindings/lowbit_weight_pyapi_door.mojo moved into core). A packed weight in C is its arrays: a BF16Weight is bfloat16 bits (MOJOLEARN_DTYPE_BF16), an Int8Weight int8 codes (MOJOLEARN_DTYPE_I8) with their int32 exponents beside them (SHARED NEED N3 `part_of`); BF16Weight / Int8Weight themselves are served as the constructor's checks and the object's fields (bits / codes, exponents, shape, format, repr).",
-  "note": "pack, unpack, materialize and format_of take a dict of named tensors: their sequence is in core (ops 26-28: the dict loop, the same-format copy, the materialize-then-pack, the mixed-format refusal), and they are c_pending only until the C function call has a mapping form (p3-f3a-RESULT.md SHARED NEED N6); their arrays below are provisional until then.",
+  "note": "pack, unpack, materialize and format_of take a dict of named tensors: in C the ONE ARRAY LIST form (audit-p3-f8 R2-F8e' with audit-p3-f3a SHARED NEED L1's named / any_rank parts): each tensor is given as the array key 'weights.<name>' (Python's dict key), in the dict's order; an Int8Weight is two items, its codes 'weights.<name>' (int8) and its exponents 'weights.<name>.exponents' (int32); the plain key 'weights' (unnamed items) is Python's list or tuple of tensors. Each tensor of the answer is a RESULT field named by its key (an Int8Weight's exponents '<key>.exponents'; a list's items 'weights_<i>'). The sequence is ops 26-28 of gemm/linalg_fn_entry.mojo (the dict loop, the same-format copy, the materialize-then-pack, the mixed-format refusal), one body for every column.",
   "functions": [
     {
       "name": "pack",
@@ -10,16 +10,19 @@
       "signature": ["weights", "fmt", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 27, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "c_pending": "NotImplementedError: mojolearn core C API: lowbit.pack takes a dict of named tensors, which the C function call has no form for yet (owed: the mapping array of p3-f3a-RESULT.md SHARED NEED N6; the sequence is in core: gemm/linalg_fn_entry.mojo op 27)",
+      "entry_result": {"address": 13},
+      "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name (provisional until the mapping form exists)."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name: one array per key 'weights.<name>' (an Int8Weight: 'weights.<name>' int8 codes and 'weights.<name>.exponents' int32)."}
       ],
       "params": [
         {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "The target format."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
-      "outputs": []
+      "outputs": [
+        {"name": "weights", "kind": "entry", "per_item": "weights", "dtype": "as_item", "doc": "The new dict: one field per key (a BF16Weight's bits, an Int8Weight's codes with '<key>.exponents', or the tensor passed through)."}
+      ]
     },
     {
       "name": "unpack",
@@ -28,16 +31,20 @@
       "signature": ["weights", "what", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 28, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "c_pending": "NotImplementedError: mojolearn core C API: lowbit.unpack takes a dict of named tensors, which the C function call has no form for yet (owed: the mapping array of p3-f3a-RESULT.md SHARED NEED N6; the sequence is in core: gemm/linalg_fn_entry.mojo op 28)",
+      "entry_result": {"address": 13},
+      "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name (provisional until the mapping form exists)."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
       ],
       "params": [
         {"name": "what", "type": "ignored", "default": "weights", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
-      "outputs": []
+      "outputs": [
+        {"name": "weights", "kind": "entry", "per_item": "weights", "dtype": "as_item", "doc": "The float32 dict: one field per key (a list's items as 'weights_<i>', unchanged)."},
+        {"name": "format", "kind": "entry", "dtype": "TEXT", "doc": "The format the weights were stored in ('float32', 'bfloat16' or 'int8')."}
+      ]
     },
     {
       "name": "materialize",
@@ -46,16 +53,20 @@
       "signature": ["weights", "what", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 28, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "c_pending": "NotImplementedError: mojolearn core C API: lowbit.materialize takes a dict of named tensors, which the C function call has no form for yet (owed: the mapping array of p3-f3a-RESULT.md SHARED NEED N6; the sequence is in core: gemm/linalg_fn_entry.mojo op 28)",
+      "entry_result": {"address": 13},
+      "result_object": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name (provisional until the mapping form exists)."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'; an Int8Weight's exponents 'weights.<name>.exponents'), or a list of unnamed tensors ('weights'), which comes back unchanged with 'float32'."}
       ],
       "params": [
         {"name": "what", "type": "ignored", "default": "weights", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
-      "outputs": []
+      "outputs": [
+        {"name": "weights", "kind": "entry", "per_item": "weights", "dtype": "as_item", "doc": "The float32 dict: one field per key (a list's items as 'weights_<i>', unchanged)."},
+        {"name": "format", "kind": "entry", "dtype": "TEXT", "doc": "The format the weights were stored in ('float32', 'bfloat16' or 'int8')."}
+      ]
     },
     {
       "name": "format_of",
@@ -64,13 +75,15 @@
       "signature": ["weights"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 26, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "c_pending": "NotImplementedError: mojolearn core C API: lowbit.format_of takes a dict of named tensors, which the C function call has no form for yet (owed: the mapping array of p3-f3a-RESULT.md SHARED NEED N6; the sequence is in core: gemm/linalg_fn_entry.mojo op 26)",
+      "entry_result": {"address": 13},
       "dims": {"n": null},
       "arrays": [
-        {"name": "weights", "role": "tensors", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name (provisional until the mapping form exists)."}
+        {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name ('weights.<name>'), or a list of unnamed tensors ('weights'): Python's dict, list or tuple."}
       ],
       "params": [],
-      "outputs": []
+      "outputs": [
+        {"name": "format", "kind": "entry", "dtype": "TEXT", "doc": "'float32', 'bfloat16' or 'int8'."}
+      ]
     },
     {
       "name": "is_packed",

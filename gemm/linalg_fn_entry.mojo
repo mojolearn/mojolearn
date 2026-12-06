@@ -62,8 +62,7 @@ THE REQUEST (all words borrowed until return; the generic call keeps every buffe
      14      a value lent by address (float64 words: expm_multiply's list `t`), its count in ints 15
      15 .. 20 the SHAPE BLOCK of input 0 .. 5 (SHARED NEED N9: rank, then the rank extents, Int64; 0: not given)
      21      a TEXT value lent by address (lowbit.pack_one's `name`), its byte count in ints 15
-     22      the tensor list of a dict of tensors (SHARED NEED N6: LINALG_FN_TENSOR_WORDS words a tensor), its count
-             in ints 15
+     22      the ARRAY LIST of a dict of named tensors (LINALG_FN_LIST_WORDS; its count is the table's word 0)
      23      reserved (0)
   ints (LINALG_FN_INTS): 0 .. 7 the params of the op (below), 8 .. 13 the dtype of input 0 .. 5 (MEMBER_* codes;
      LINALG_FN_DT_BF16 / LINALG_FN_DT_I8 for bfloat16 bits / int8 codes, SHARED NEED N1), 14 the column's
@@ -78,6 +77,7 @@ State: none (nothing is kept between calls; two libraries in one process share n
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.os import getenv
+from std.collections import Dict
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
@@ -164,18 +164,25 @@ comptime LINALG_FN_CAP_FUSED = 2
 #: An int param's None (the schema's union packs None as this Int64; expm_multiply's num)
 comptime LINALG_FN_NONE = -9223372036854775808
 
-#: The element types of the function surface (core/member_abi.mojo MEMBER_* 0 .. 4, then SHARED NEED N1's two:
-#: bfloat16 bits (capi MOJOLEARN_DTYPE_BF16 7, Python's uint16 buffers) and int8 codes (MOJOLEARN_DTYPE_I8 8)) and
-#: the TEXT of a result field (MOJOLEARN_DTYPE_TEXT 5: NUL-ended UTF-8 values, rows 1 x cols bytes).
+#: The element types of the function surface: core/member_abi.mojo MEMBER_* 0 .. 4, the TEXT of a result field
+#: (MOJOLEARN_DTYPE_TEXT 5, the RESULT TEXT form of wiring-contracts.md decision (a): rank 1, rows the value count,
+#: cols 0, NUL-ended UTF-8 values), float16 6 and bfloat16 bits 7 (capi MOJOLEARN_DTYPE_F16 / _BF16, Python's uint16
+#: buffers), and int8 codes: MOJOLEARN_DTYPE_I8 10 of the ONE dtype list of audit-p3-f3a-RESULT.md SHARED NEEDS D1
+#: (8 is CSR's, 9 U32's: the numbers are that list's; this file only reads them).
 comptime LINALG_FN_DT_TEXT = 5
 comptime LINALG_FN_DT_F16 = 6
 comptime LINALG_FN_DT_BF16 = 7
-comptime LINALG_FN_DT_I8 = 8
+comptime LINALG_FN_DT_I8 = 10
 
-#: N6's tensor block: one tensor of a dict of tensors per LINALG_FN_TENSOR_WORDS Int64 words: its data address, its
-#: dtype, the address of its shape block (rank, extents), the address and byte count of its key (UTF-8), the data and
-#: shape-block addresses of its second array (an Int8Weight's exponents; 0: none), reserved.
-comptime LINALG_FN_TENSOR_WORDS = 8
+#: THE ARRAY LIST (the ONE list form of the function call: audit-p3-f8 R2-F8e' / F0-F8e', `"list": true`, with the
+#: two optional parts of audit-p3-f3a-RESULT.md SHARED NEEDS L1: `"named": true` and `"any_rank": true`). Address 22
+#: holds the address of a table of Int64 words (0: the list not given, no items): word 0 the item count, then
+#: LINALG_FN_LIST_WORDS words per item in the caller's order: its address, its cols (f8's word: the extents after the
+#: first multiplied, 0 for a vector), its MOJOLEARN dtype; then (named) its name's UTF-8 address and byte count (the
+#: rest of the caller's array key "weights.<name>"; address 0: an unnamed item, the plain key "weights"); then
+#: (any_rank) the address of its N9 shape block [rank, extent 0 .. 7]. A dict of named tensors is the named list; an
+#: Int8Weight in it is two items, its codes "<key>" (int8) and its exponents "<key>.exponents" (int32).
+comptime LINALG_FN_LIST_WORDS = 6
 
 # ---- the Python package's profile words (bindings/mojolearn/_linalg_impl.py:91-115: what the wrapper EXPECTS of the
 # binary; the binary's own answer comes from the linalg table, as the door reads it)
@@ -413,19 +420,17 @@ def linalg_fn_field(a: _IntP, var name: String, dtype: Int, shape: List[Int], va
 
 
 def linalg_fn_texts(a: _IntP, var name: String, texts: List[String]) raises:
-    """Append a TEXT field: the values' UTF-8 bytes, each followed by a NUL (the TEXT attribute form, rows 1 x cols
-    bytes: capi/mojolearn_core.h MOJOLEARN_DTYPE_TEXT)."""
+    """Append a TEXT field in the RESULT TEXT form of wiring-contracts.md decision (a) (W1C-CORE): rank 1, rows = the
+    value count, cols 0, `data` the values' UTF-8 bytes back to back, each followed by a NUL (no padding: the field's
+    byte count is its data; result_get answers it). Audit P3-F3a: was rows 1 x cols bytes, rank 2 (the attribute form
+    of ABI 9), which the decided RESULT form reads as one row of `n` columns."""
     var data = List[UInt8]()
     for i in range(len(texts)):  # small-loop(the field's values: a few profile words)
         var bytes = texts[i].as_bytes()
         for j in range(len(bytes)):  # small-loop(one short text's bytes)
             data.append(bytes[j])
         data.append(UInt8(0))
-    var n = len(data)
-    if len(data) < 8:
-        for _ in range(8 - len(data)):  # small-loop(the pad to one real word)
-            data.append(UInt8(0))
-    _results(a)[].append(ResultArray(name^, LINALG_FN_DT_TEXT, 2, 1, n, data^))
+    _results(a)[].append(ResultArray(name^, LINALG_FN_DT_TEXT, 1, len(texts), 0, data^))
 
 
 def linalg_fn_text(a: _IntP, var name: String, text: String) raises:
@@ -1583,21 +1588,29 @@ def _materialize_one(a: _IntP, q: _IntP) raises:
 
 
 struct _Tensor(Copyable, Movable):
-    """One entry of N6's tensor block (LINALG_FN_TENSOR_WORDS words)."""
+    """One item of the ARRAY LIST at address 22 (LINALG_FN_LIST_WORDS words), with its pairing: an int8 codes item
+    `K` takes the item `K.exponents` as its second array (an Int8Weight), which is then `paired` (not an item of the
+    dict by itself)."""
     var data: Int
     var dtype: Int
     var shape: List[Int]
     var key: String
+    var named: Bool
     var second: Int
     var second_shape: List[Int]
+    var second_dtype: Int
+    var paired: Bool
 
     def __init__(out self, var key: String):
         self.data = 0
         self.dtype = -1
         self.shape = List[Int]()
         self.key = key^
+        self.named = False
         self.second = 0
         self.second_shape = List[Int]()
+        self.second_dtype = -1
+        self.paired = False
 
 
 def _block_shape(at: Int) raises -> List[Int]:
@@ -1613,22 +1626,60 @@ def _block_shape(at: Int) raises -> List[Int]:
     return dims^
 
 
-def linalg_fn_tensors(a: _IntP, count: Int) raises -> List[_Tensor]:
-    """The dict of tensors of N6's block at address 22: `count` tensors in the caller's (the dict's) order."""
-    var found = List[_Tensor](capacity=max(count, 1))
-    if count > 0 and not a[LINALG_FN_TENSORS]:
+def linalg_fn_tensors(a: _IntP) raises -> List[_Tensor]:
+    """The items of the ARRAY LIST at address 22 (module note) in the caller's order: every item named (a dict of
+    named tensors: Python's dict) or none named (Python's list or tuple of tensors); a mix is refused in words. In a
+    dict, each int8 codes item `K` is paired with the item `K.exponents` (an Int8Weight's two arrays), found once
+    through a name index (not a scan per item)."""
+    var found = List[_Tensor]()
+    var at = a[LINALG_FN_TENSORS]
+    if not at:
+        return found^  # the list not given: no items (Python's empty dict)
+    var table = _I64P(unsafe_from_address=at)
+    var count = Int(table[0])
+    if count < 0:
         _layout()
-    var words = _I64P(unsafe_from_address=a[LINALG_FN_TENSORS])
+    var named = 0
     for i in range(count):  # driver-loop: over the named tensors of a weight dict (the door's own loop)
-        var w = words + i * LINALG_FN_TENSOR_WORDS
+        var w = table + 1 + i * LINALG_FN_LIST_WORDS
         var t = _Tensor(_text_at(Int(w[3]), Int(w[4])))
         t.data = Int(w[0])
-        t.dtype = Int(w[1])
-        t.shape = _block_shape(Int(w[2]))
-        t.second = Int(w[5])
-        t.second_shape = _block_shape(Int(w[6]))
+        t.dtype = Int(w[2])
+        t.named = Int(w[3]) != 0
+        t.shape = _block_shape(Int(w[5]))
+        if t.named:
+            named += 1
         found.append(t^)
+    if named != 0 and named != count:
+        raise Error("TypeError: mojolearn core C API: weights mixes named items (the key 'weights.<name>') and "
+            + "unnamed ones (the key 'weights'); give a dict (every item named) or a list (none named)")
+    if named == 0:
+        return found^
+    var index = Dict[String, Int]()
+    for i in range(count):  # driver-loop: over the dict's names, once per call
+        index[found[i].key.copy()] = i
+    for i in range(count):  # driver-loop: over the dict's int8 weights (their exponents found by name)
+        if found[i].dtype != LINALG_FN_DT_I8:
+            continue
+        var partner = found[i].key + ".exponents"
+        if partner not in index:
+            continue
+        var j = index[partner]
+        var data = found[j].data
+        var shape = found[j].shape.copy()
+        var dtype = found[j].dtype
+        found[j].paired = True
+        found[i].second = data
+        found[i].second_shape = shape^
+        found[i].second_dtype = dtype
     return found^
+
+
+def _item_name(t: _Tensor, i: Int) -> String:
+    """The field name of item `i`: its key in a dict, `weights_<i>` in a list (the ARRAY LIST's per-item rule)."""
+    if t.named:
+        return t.key.copy()
+    return String("weights_") + String(i)
 
 
 def _formats(tensors: List[_Tensor]) raises -> Int:
@@ -1645,20 +1696,27 @@ def _formats(tensors: List[_Tensor]) raises -> Int:
 
 def _format_of(a: _IntP, q: _IntP) raises:
     """Op 26 `lowbit.format_of(weights)`: the field `format` (text)."""
-    var tensors = linalg_fn_tensors(a, q[LINALG_FN_COUNT])
+    var tensors = linalg_fn_tensors(a)
     linalg_fn_text(a, String("format"), _format_name(_formats(tensors)))
 
 
 def _pack(a: _IntP, q: _IntP) raises:
-    """Op 27 `lowbit.pack(weights, fmt, *, device)` (:356-420): int 0 fmt. Per tensor in the dict's order (one
-    field per tensor, named by its key; an int8 weight's exponents as `key`.exponents): a packed tensor of the same
-    format is copied (never widened and requantized), another packed tensor is materialized then packed, a 2-D
-    tensor is packed (dtype float32), any other tensor passes through unchanged (a copy)."""
+    """Op 27 `lowbit.pack(weights, fmt, *, device)` (:356-420): int 0 fmt; weights the named ARRAY LIST (a dict;
+    a list of unnamed items is refused in Python's words). Per tensor in the dict's order (one field per tensor, named
+    by its key; an int8 weight's exponents as `key`.exponents; an item that is another's exponents is not a tensor by
+    itself): a packed tensor of the same format is copied (never widened and requantized), another packed tensor is
+    materialized then packed, a 2-D tensor is packed (dtype float32), any other tensor passes through unchanged (a
+    copy)."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var fmt = q[0]
-    var tensors = linalg_fn_tensors(a, q[LINALG_FN_COUNT])
+    var tensors = linalg_fn_tensors(a)
+    if len(tensors) > 0 and not tensors[0].named:
+        raise Error("TypeError: mojolearn.lowbit.pack: weights must be a dict keyed by name; Python mapping hooks are "
+            + "not supported")
     for i in range(len(tensors)):  # driver-loop: over named weights through one admitted provider
         ref t = tensors[i]
+        if t.paired:
+            continue
         var kind = _kind_of(t.dtype)
         if kind != _FMT_FLOAT32 and kind == fmt:
             # same-format repacking copies the packed storage: the bits, or the codes and the exponents
@@ -1674,13 +1732,16 @@ def _pack(a: _IntP, q: _IntP) raises:
                 if t.second == 0:
                     raise Error("TypeError: mojolearn core C API: an int8 weight is its codes with their exponents; "
                         + "give the exponents beside the codes (Python's Int8Weight)")
+                # `low_exponents` (:110-115): int32 of shape (rows,), not empty
+                if t.second_dtype != MEMBER_I32:
+                    raise Error("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)")
                 _low_exponents_check(t.second_shape, t.shape[0])
                 linalg_fn_field(a, t.key + ".exponents", MEMBER_I32, t.second_shape,
                                 _copy_bytes(t.second, t.second_shape[0] * 4))
             continue
         if kind != _FMT_FLOAT32:
             # materialize, then pack the float32 words (`low_materialize` then `low_pack_admitted`)
-            var widened = _materialized(lin, t.data, t.dtype, t.shape, t.second, t.second_shape, MEMBER_I32)
+            var widened = _materialized(lin, t.data, t.dtype, t.shape, t.second, t.second_shape, t.second_dtype)
             linalg_fn_pack_one(a, lin, Int(widened.unsafe_ptr()), MEMBER_F32, t.shape, fmt, t.key, t.key.copy(),
                                t.key + ".exponents")
             _ = len(widened)  # read through its address above
@@ -1695,13 +1756,24 @@ def _pack(a: _IntP, q: _IntP) raises:
 def _unpack(a: _IntP, q: _IntP) raises:
     """Op 28 `lowbit.unpack(weights, what, *, device)` and `lowbit.materialize` (:344-355): the format of the dict
     (the field `format`), every tensor materialized to float32 (a float32 dict comes back as it is: copies), one
-    field per key. Python reads no `what` here."""
+    field per key (an Int8Weight's exponents item is part of its weight, not a field). A list of unnamed items is not
+    a dict: Python returns it unchanged with 'float32' (fields `weights_<i>`, copies). Python reads no `what` here."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
-    var tensors = linalg_fn_tensors(a, q[LINALG_FN_COUNT])
+    var tensors = linalg_fn_tensors(a)
+    if len(tensors) > 0 and not tensors[0].named:
+        for i in range(len(tensors)):  # driver-loop: over the list's items (returned as given)
+            ref t = tensors[i]
+            linalg_fn_field(a, _item_name(t, i), t.dtype, t.shape,
+                            _copy_bytes(t.data, linalg_fn_count(t.shape) * _item_bytes(t.dtype)))
+        linalg_fn_text(a, String("format"), _format_name(_FMT_FLOAT32))
+        return
     var fmt = _formats(tensors)
     for i in range(len(tensors)):  # driver-loop: over named weights through one admitted provider
         ref t = tensors[i]
-        linalg_fn_materialize(a, lin, t.data, t.dtype, t.shape, t.second, t.second_shape, MEMBER_I32, t.key.copy())
+        if t.paired:
+            continue
+        linalg_fn_materialize(a, lin, t.data, t.dtype, t.shape, t.second, t.second_shape, t.second_dtype,
+                              t.key.copy())
     linalg_fn_text(a, String("format"), _format_name(fmt))
 
 
