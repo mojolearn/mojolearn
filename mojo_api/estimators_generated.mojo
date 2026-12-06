@@ -8,24 +8,183 @@ its (rows, cols); class codes `List[Int32]` (0 .. classes-1) with their class co
 python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.
 
 One public call is one member operation (serial by nature; the member's RUN is parallel inside).
+
+ NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+   ElasticNet: its family has no core route yet
+   Lasso: its family has no core route yet
+   Cholesky: its family has no core route yet
+   CNNClassifier: its family has no core route yet
+   DARTRegressor: its family has no core route yet
+   DARTClassifier: its family has no core route yet
+   PCA: its family has no core route yet
+   TruncatedSVD: its family has no core route yet
+   KernelDensity: its family has no core route yet
+   DBSCAN: its family has no core route yet
+   LinearDiscriminantAnalysis: its family has no core route yet
+   QuadraticDiscriminantAnalysis: its family has no core route yet
+   ExtraTreesClassifier: its family has no core route yet
+   ExtraTreesRegressor: its family has no core route yet
+   ARIMA: its family has no core route yet
+   AutoTheta: its family has no core route yet
+   Theta: its family has no core route yet
+   OptimizedTheta: its family has no core route yet
+   DynamicTheta: its family has no core route yet
+   DynamicOptimizedTheta: its family has no core route yet
+   ETS: its family has no core route yet
+   DampedETS: its family has no core route yet
+   GradientBoosting: C path: NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
+   GradientBoostingClassifier: C path: NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
+   GradientBoostingRegressor: C path: NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
+   OrderedRMSE: C path: NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words and the fit's required row permutation are the GBDT validator pass's)
+   ExperimentalTwoLevelFeatureFreq: C path: NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its validator and packer gbdt_config_words are the GBDT validator pass's)
+   GaussianProcessRegressor: its family has no core route yet
+   GaussianProcessClassifier: its family has no core route yet
+   HDBSCAN: C path: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)
+   AgglomerativeClustering: its family has no core route yet
+   IsolationForest: its family has no core route yet
+   Nystroem: its family has no core route yet
+   RBFSampler: its family has no core route yet
+   KernelRidge: its family has no core route yet
+   SVC: its family has no core route yet
+   SVR: its family has no core route yet
+   LinearSVC: its family has no core route yet
+   LinearSVR: its family has no core route yet
+   LogisticRegression: its family has no core route yet
+   QNRegressor: its family has no core route yet
+   UMAP: its family has no core route yet
+   GaussianMixture: its family has no core route yet
+   MLPRegressor: its family has no core route yet
+   MLPClassifier: its family has no core route yet
+   GaussianNB: its family has no core route yet
+   MultinomialNB: its family has no core route yet
+   BernoulliNB: its family has no core route yet
+   ComplementNB: its family has no core route yet
+   CategoricalNB: its family has no core route yet
+   NearestNeighbors: its family has no core route yet
+   KNeighborsClassifier: its family has no core route yet
+   KNeighborsRegressor: its family has no core route yet
+   RadiusNeighbors: C path: NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)
+   RadiusNeighborsClassifier: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)
+   RadiusNeighborsRegressor: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)
+   IVFIndex: C path: NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)
+   PLSRegression: its family has no core route yet
+   PLSCanonical: its family has no core route yet
+   CCA: its family has no core route yet
+   RobustScaler: its family has no core route yet
+   MaxAbsScaler: its family has no core route yet
+   Binarizer: its family has no core route yet
+   Normalizer: its family has no core route yet
+   PolynomialFeatures: its family has no core route yet
+   QuantileTransformer: its family has no core route yet
+   PowerTransformer: its family has no core route yet
+   SimpleImputer: its family has no core route yet
+   KBinsDiscretizer: its family has no core route yet
+   SplineTransformer: its family has no core route yet
+   OrdinalEncoder: its family has no core route yet
+   OneHotEncoder: its family has no core route yet
+   TargetEncoder: C path: NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)
+   Log1pTransformer: its family has no core route yet
+   ArcsinhTransformer: its family has no core route yet
+   TotalCountNormalizer: its family has no core route yet
+   ClippedStandardScaler: its family has no core route yet
+   RegressOut: its family has no core route yet
+   HighlyVariableGenes: its family has no core route yet
+   LabelEncoder: C path: NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)
+   LabelBinarizer: C path: NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])
+   StandardScaler.partial_fit: C path: NotImplementedError: mojolearn core C API: StandardScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it and takes no sample weights, mojolearn_member_fit runs FIT only; the member serves it)
+   MinMaxScaler.partial_fit: C path: NotImplementedError: mojolearn core C API: MinMaxScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it, mojolearn_member_fit runs FIT only; the member serves it)
+   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
+   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
+   VarianceThreshold: its family has no core route yet
+   SelectKBest: its family has no core route yet
+   LSTMRegressor: C path: NotImplementedError: mojolearn core C API: LSTMRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
+   LSTMClassifier: C path: NotImplementedError: mojolearn core C API: LSTMClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
+   GRURegressor: C path: NotImplementedError: mojolearn core C API: GRURegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
+   GRUClassifier: C path: NotImplementedError: mojolearn core C API: GRUClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
+   RNNRegressor: C path: NotImplementedError: mojolearn core C API: RNNRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
+   RNNClassifier: C path: NotImplementedError: mojolearn core C API: RNNClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)
+   SGDClassifier: its family has no core route yet
+   SGDRegressor: its family has no core route yet
+   Perceptron: its family has no core route yet
+   PassiveAggressiveClassifier: its family has no core route yet
+   PassiveAggressiveRegressor: its family has no core route yet
+   SGDOneClassSVM: its family has no core route yet
+   SpectralClustering: its family has no core route yet
+   SpectralEmbedding: its family has no core route yet
+   DecisionTreeClassifier: its family has no core route yet
+   DecisionTreeRegressor: its family has no core route yet
+   TSNE: its family has no core route yet
+   MiniBatchKMeans: its family has no core route yet
+   BisectingKMeans: its family has no core route yet
+   MeanShift: its family has no core route yet
+   OPTICS: its family has no core route yet
+   AffinityPropagation: its family has no core route yet
+   BayesianGaussianMixture: its family has no core route yet
+   IncrementalPCA: its family has no core route yet
+   NMF: its family has no core route yet
+   GaussianRandomProjection: its family has no core route yet
+   SparseRandomProjection: its family has no core route yet
+   FastICA: its family has no core route yet
+   FactorAnalysis: its family has no core route yet
+   DictionaryLearning: its family has no core route yet
+   MiniBatchDictionaryLearning: its family has no core route yet
+   SparseCoder: its family has no core route yet
+   SparsePCA: its family has no core route yet
+   MiniBatchSparsePCA: its family has no core route yet
+   MinCovDet: its family has no core route yet
+   EllipticEnvelope: its family has no core route yet
+   LatentDirichletAllocation: its family has no core route yet
+   Isomap: its family has no core route yet
+   LocallyLinearEmbedding: its family has no core route yet
+   MDS: its family has no core route yet
+   ClassicalMDS: its family has no core route yet
+   AlternatingLeastSquares: its family has no core route yet
+   PoissonRegressor: its family has no core route yet
+   GammaRegressor: its family has no core route yet
+   TweedieRegressor: its family has no core route yet
+   HuberRegressor: its family has no core route yet
+   BayesianRidge: its family has no core route yet
+   ARDRegression: its family has no core route yet
+   Lars: its family has no core route yet
+   LassoLars: its family has no core route yet
+   QuantileRegressor: its family has no core route yet
+   RidgeClassifier: its family has no core route yet
+   RidgeCV: its family has no core route yet
+   LassoCV: its family has no core route yet
+   ElasticNetCV: its family has no core route yet
+   LogisticRegressionCV: its family has no core route yet
+   IsotonicRegression: its family has no core route yet
+   NearestCentroid: its family has no core route yet
+   LocalOutlierFactor: its family has no core route yet
+   OneClassSVM: its family has no core route yet
+   KernelPCA: its family has no core route yet
+   PolynomialCountSketch: its family has no core route yet
+   AdditiveChi2Sampler: its family has no core route yet
+   SkewedChi2Sampler: its family has no core route yet
+   LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
+   LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
+   KNNImputer: its family has no core route yet
+   SVGP: its family has no core route yet
+   KMeans.fit_transform: a training output of shape [n,k] cannot be sized before the fit
+   StandardScaler.transform: its keywords copy are not offered (the core's defaults hold)
+   StandardScaler.inverse_transform: its keywords copy are not offered (the core's defaults hold)
 """
 from std.collections import Optional
 from core.member_abi import (
-    MemberMatrix, MEMBER_F32, MEMBER_I32,
-    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_STD,
-    MEMBER_OP_SCORE_SAMPLES,
+    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
 )
 from core.member_schema_types import SchemaValue
 from core.member_labels import MEMBER_CLASSES_LABELS
 from mojo_api.member import (
     Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
     apply_int32, apply_float64,
-    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, named_numbers,
+    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,
+    named_numbers, named_array, named_dict,
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 271769244826895647
+comptime MOJO_API_SCHEMA_HASH = 544336964914827586
 
 
 struct RandomForestClassifier(Movable):
@@ -156,6 +315,14 @@ struct RandomForestClassifier(Movable):
         """Class labels in sorted order (numbers by value, strings by code point) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
+    def oob_score_(self) raises -> Float64:
+        """Out-of-bag score; present when `oob_score=True` (shape scalar, F64)."""
+        return self.member.attribute_float(String("oob_score_"))
+
+    def oob_decision_function_(self) raises -> List[Float64]:
+        """Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True` (shape [n,c], F64)."""
+        return self.member.attribute_f64(String("oob_decision_function_"))
+
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
         return self.member.digest()
@@ -257,6 +424,14 @@ struct RandomForestRegressor(Movable):
         """Impurity importances, float32; present when `fit` was called with `feature_importances=True` (shape [d], F32)."""
         return self.member.attribute_f32(String("feature_importances_"))
 
+    def oob_score_(self) raises -> Float64:
+        """Out-of-bag score; present when `oob_score=True` (shape scalar, F64)."""
+        return self.member.attribute_float(String("oob_score_"))
+
+    def oob_prediction_(self) raises -> List[Float64]:
+        """Out-of-bag predictions, float64; present when `oob_score=True` (shape [n], F64)."""
+        return self.member.attribute_f64(String("oob_prediction_"))
+
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
         return self.member.digest()
@@ -279,8 +454,8 @@ struct KMeans(Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Int = 8, init: String = "k-means++", n_init: Int = 1, max_iter: Int = 300, tol: Float64 = 0.0001, random_state: Int = 0, metric: String = "euclidean", oversampling_factor: Float64 = 2.0, *, verbose: Int = 0, copy_x: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """K-means clustering (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, n_clusters: Int = 8, init: String = "k-means++", n_init: Int = 1, max_iter: Int = 300, tol: Float64 = 0.0001, random_state: Int = 0, init_centroids: Optional[List[Float64]] = None, init_centroids_cols: Int = 0, metric: String = "euclidean", oversampling_factor: Float64 = 2.0, *, verbose: Int = 0, copy_x: Bool = True, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """K-means clustering (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: init_centroids=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("n_clusters"))
@@ -295,6 +470,9 @@ struct KMeans(Movable):
         values.append(named_float(tol))
         keys.append(String("random_state"))
         values.append(named_int(random_state))
+        if init_centroids:
+            keys.append(String("init_centroids"))
+            values.append(named_array(init_centroids.value(), init_centroids_cols))
         keys.append(String("metric"))
         values.append(named_text(metric))
         keys.append(String("oversampling_factor"))
@@ -344,6 +522,18 @@ struct KMeans(Movable):
     def cluster_centers_(self) raises -> List[Float32]:
         """The fitted centers (shape [k,d], F32)."""
         return self.member.attribute_f32(String("cluster_centers_"))
+
+    def labels_(self) raises -> List[Float64]:
+        """The cluster of each training row, assigned against the final centers (shape [n], I32)."""
+        return self.member.attribute_as_f64(String("labels_"))
+
+    def inertia_(self) raises -> Float64:
+        """Weighted sum of distances (under `metric`) from each row to its final center (shape scalar, F64)."""
+        return self.member.attribute_float(String("inertia_"))
+
+    def n_iter_(self) raises -> Int:
+        """Number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -537,14 +727,6 @@ struct StandardScaler(Movable):
         """`inverse_transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
-    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`partial_fit`: X -> self."""
-        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
-
-    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
-        """`partial_fit`: X, sample_weight -> self."""
-        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
-
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -618,10 +800,6 @@ struct MinMaxScaler(Movable):
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`inverse_transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
-
-    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
-        """`partial_fit`: X -> self."""
-        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""

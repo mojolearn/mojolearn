@@ -1,9 +1,38 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 271769244826895647,
+  "schema_hash": 544336964914827586,
   "fixture": {
     "rows": 12,
     "cols": 3,
+    "y": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      9.0,
+      10.0,
+      11.0
+    ],
+    "y_codes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "classes": 2,
     "x": [
       -0.25,
       0.0,
@@ -41,47 +70,273 @@
       10.25,
       9.75,
       10.0
-    ],
-    "y": [
-      0.0,
-      1.0,
-      2.0,
-      3.0,
-      4.0,
-      5.0,
-      6.0,
-      7.0,
-      8.0,
-      9.0,
-      10.0,
-      11.0
-    ],
-    "y_codes": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      1,
-      1,
-      1,
-      1,
-      1
-    ],
-    "classes": 2
+    ]
+  },
+  "fixtures": {
+    "shared": {
+      "rows": 12,
+      "cols": 3,
+      "y": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "classes": 2,
+      "x": [
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0
+      ]
+    },
+    "counts": {
+      "rows": 12,
+      "cols": 3,
+      "y": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        11.0
+      ],
+      "y_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "classes": 2,
+      "x": [
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        2.0,
+        1.0,
+        1.0,
+        1.0,
+        2.0,
+        0.0,
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        3.0,
+        4.0,
+        4.0,
+        3.0,
+        3.0,
+        3.0,
+        4.0,
+        3.0,
+        5.0,
+        4.0,
+        4.0,
+        4.0,
+        5.0,
+        3.0,
+        3.0,
+        4.0,
+        5.0
+      ]
+    }
   },
   "estimators": [
     {
+      "name": "ElasticNet",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Lasso",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Cholesky",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "CNNClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DARTRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DARTClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "PCA",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "TruncatedSVD",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "KernelDensity",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DBSCAN",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LinearDiscriminantAnalysis",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "QuadraticDiscriminantAnalysis",
+      "fixture": "counts",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ExtraTreesClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ExtraTreesRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ARIMA",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "AutoTheta",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Theta",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "OptimizedTheta",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DynamicTheta",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DynamicOptimizedTheta",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ETS",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DampedETS",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
       "name": "RandomForestClassifier",
+      "fixture": "shared",
       "construct_defaults": true,
       "refusal": {
-        "param": "criterion",
-        "kind": "None",
-        "value": null,
+        "param": "device",
+        "kind": "bool",
+        "value": true,
         "stage": "construct",
-        "text": "criterion=None is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
       },
       "unknown_keyword": "TypeError: RandomForestClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
@@ -102,13 +357,14 @@
     },
     {
       "name": "RandomForestRegressor",
+      "fixture": "shared",
       "construct_defaults": true,
       "refusal": {
-        "param": "criterion",
-        "kind": "None",
-        "value": null,
+        "param": "device",
+        "kind": "bool",
+        "value": true,
         "stage": "construct",
-        "text": "criterion=None is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
       },
       "unknown_keyword": "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -128,7 +384,83 @@
       }
     },
     {
+      "name": "GradientBoosting",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "GradientBoostingClassifier",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "GradientBoostingRegressor",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "OrderedRMSE",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "ExperimentalTwoLevelFeatureFreq",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "GaussianProcessRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "GaussianProcessClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "HDBSCAN",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "AgglomerativeClustering",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "IsolationForest",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Nystroem",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "RBFSampler",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "KernelRidge",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SVC",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SVR",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
       "name": "KMeans",
+      "fixture": "shared",
       "construct_defaults": true,
       "refusal": {
         "param": "init",
@@ -159,22 +491,19 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     },
     {
       "name": "LinearRegression",
+      "fixture": "shared",
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
         "kind": "bool",
         "value": true,
         "stage": "fit",
-        "text": "numeric_mode must be fast, identical or None"
+        "text": "ValueError: numeric_mode must be fast, identical or None"
       },
       "unknown_keyword": "TypeError: LinearRegression.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -198,22 +527,19 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     },
     {
       "name": "Ridge",
+      "fixture": "shared",
       "construct_defaults": true,
       "refusal": {
-        "param": "alpha",
-        "kind": "str",
-        "value": "bogus",
-        "stage": "fit_xy",
-        "text": "TypeError: '<' not supported between instances of 'str' and 'float'"
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
       },
       "unknown_keyword": "TypeError: Ridge.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -237,15 +563,232 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     },
     {
+      "name": "LinearSVC",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LinearSVR",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LogisticRegression",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "QNRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "UMAP",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "GaussianMixture",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MLPRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MLPClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "GaussianNB",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MultinomialNB",
+      "fixture": "counts",
+      "skip": "unrouted"
+    },
+    {
+      "name": "BernoulliNB",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ComplementNB",
+      "fixture": "counts",
+      "skip": "unrouted"
+    },
+    {
+      "name": "CategoricalNB",
+      "fixture": "counts",
+      "skip": "unrouted"
+    },
+    {
+      "name": "NearestNeighbors",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "KNeighborsClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "KNeighborsRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "RadiusNeighbors",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "RadiusNeighborsClassifier",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "RadiusNeighborsRegressor",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "IVFIndex",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "PLSRegression",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "PLSCanonical",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "CCA",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "RobustScaler",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MaxAbsScaler",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Binarizer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Normalizer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "PolynomialFeatures",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "QuantileTransformer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "PowerTransformer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SimpleImputer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "KBinsDiscretizer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SplineTransformer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "OrdinalEncoder",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "OneHotEncoder",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "TargetEncoder",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "Log1pTransformer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ArcsinhTransformer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "TotalCountNormalizer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ClippedStandardScaler",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "RegressOut",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "HighlyVariableGenes",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LabelEncoder",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "LabelBinarizer",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
       "name": "StandardScaler",
+      "fixture": "shared",
       "construct_defaults": true,
       "refusal": {
         "param": "copy",
@@ -276,15 +819,12 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
     },
     {
       "name": "MinMaxScaler",
+      "fixture": "shared",
       "construct_defaults": true,
       "refusal": {
         "param": "copy",
@@ -315,12 +855,390 @@
         "on_fast": {
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        },
-        "on_identical_macos": {
-          "value": "fast",
-          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
         }
       }
+    },
+    {
+      "name": "HostStandardScaler",
+      "fixture": "shared",
+      "construct_defaults": true,
+      "refusal": {
+        "param": "copy",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "fit",
+        "text": "copy, with_mean and with_std must be bools"
+      },
+      "unknown_keyword": "TypeError: HostStandardScaler.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true
+    },
+    {
+      "name": "HostMinMaxScaler",
+      "fixture": "shared",
+      "construct_defaults": true,
+      "refusal": {
+        "param": "copy",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "fit",
+        "text": "copy must be a bool"
+      },
+      "unknown_keyword": "TypeError: HostMinMaxScaler.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true
+    },
+    {
+      "name": "VarianceThreshold",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SelectKBest",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LSTMRegressor",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "LSTMClassifier",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "GRURegressor",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "GRUClassifier",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "RNNRegressor",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "RNNClassifier",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "SGDClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SGDRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Perceptron",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "PassiveAggressiveClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "PassiveAggressiveRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SGDOneClassSVM",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SpectralClustering",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SpectralEmbedding",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DecisionTreeClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DecisionTreeRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "TSNE",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MiniBatchKMeans",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "BisectingKMeans",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MeanShift",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "OPTICS",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "AffinityPropagation",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "BayesianGaussianMixture",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "IncrementalPCA",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "NMF",
+      "fixture": "counts",
+      "skip": "unrouted"
+    },
+    {
+      "name": "GaussianRandomProjection",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SparseRandomProjection",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "FastICA",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "FactorAnalysis",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "DictionaryLearning",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MiniBatchDictionaryLearning",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SparseCoder",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SparsePCA",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MiniBatchSparsePCA",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MinCovDet",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "EllipticEnvelope",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LatentDirichletAllocation",
+      "fixture": "counts",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Isomap",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LocallyLinearEmbedding",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "MDS",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ClassicalMDS",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "AlternatingLeastSquares",
+      "fixture": "counts",
+      "skip": "unrouted"
+    },
+    {
+      "name": "PoissonRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "GammaRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "TweedieRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "HuberRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "BayesianRidge",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ARDRegression",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "Lars",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LassoLars",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "QuantileRegressor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "RidgeClassifier",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "RidgeCV",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LassoCV",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "ElasticNetCV",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LogisticRegressionCV",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "IsotonicRegression",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "NearestCentroid",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LocalOutlierFactor",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "OneClassSVM",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "KernelPCA",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "PolynomialCountSketch",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "AdditiveChi2Sampler",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SkewedChi2Sampler",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "LabelPropagation",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "LabelSpreading",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "KNNImputer",
+      "fixture": "shared",
+      "skip": "unrouted"
+    },
+    {
+      "name": "SVGP",
+      "fixture": "shared",
+      "skip": "unrouted"
     }
   ]
 }

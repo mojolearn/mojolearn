@@ -371,7 +371,7 @@
           "name": "seeds",
           "type": "array",
           "default": null,
-          "pack": {"aux": "y"},
+          "pack": {"aux": 0}, "c_refuse_unless_default": "ValueError: mojolearn core C API: MeanShift seeds are not supported yet (an array lent to the fit has no slot in the C call); pass seeds=None",
           "width_text": "seeds have {array_cols} features, X has {n_features}",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",

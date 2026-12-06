@@ -10,6 +10,7 @@
       "role": "classifier",
       "python": "bindings/mojolearn/extratrees.py",
       "doc": "Extra-trees classifier with scikit-learn's defaults.",
+      "added_at_import": ["numeric_mode"],
       "signature": [
         "n_estimators",
         "*",
@@ -574,6 +575,7 @@
       "role": "regressor",
       "python": "bindings/mojolearn/extratrees.py",
       "doc": "Extra-trees regressor with scikit-learn's defaults.",
+      "added_at_import": ["numeric_mode"],
       "signature": [
         "n_estimators",
         "*",

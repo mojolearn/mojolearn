@@ -628,7 +628,7 @@
         {
           "name": "metric_params",
           "type": "refuse_unless_default",
-          "refuse_if": "nonempty_dict",
+          "refuse_if": "truthy",
           "default": null,
           "refuse_text": "ValueError: mojolearn {estimator}: metric_params={repr} is refused: no metric here takes extra keywords; pass Minkowski's exponent as p",
           "kind_texts": [
@@ -805,7 +805,7 @@
         {
           "name": "metric_params",
           "type": "refuse_unless_default",
-          "refuse_if": "nonempty_dict",
+          "refuse_if": "truthy",
           "default": null,
           "refuse_text": "ValueError: mojolearn {estimator}: metric_params={repr} is refused: no metric here takes extra keywords; pass Minkowski's exponent as p",
           "kind_texts": [

@@ -2593,6 +2593,8 @@ def signature_problems(estimators):
         args = init.args
         positional = args.args[1:]
         names = [a.arg for a in positional] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
+        if (args.vararg is not None or args.kwarg is not None) and "c_pending" in e:
+            continue  # an estimator the C path does not serve yet: its signature is settled by the pass that serves it
         if args.vararg is not None or args.kwarg is not None:
             problems.append("%s.__init__ takes *args / **kwargs: the schema cannot state it" % e["name"])
         pending = {p["name"] for p in e["params"] if p.get("python_pending")}
@@ -2640,7 +2642,15 @@ def signature_problems(estimators):
                 problems.append("%s.%s: the schema gives it keywords; the Python class defines no such method" % (
                     e["name"], m["name"]))
                 continue
-            py_kw = {a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)}
+            # the method's keyword parameters: its positional-or-keyword arguments WITH a default (after self and
+            # the data arguments: `transform(self, X, copy=None)`), then its keyword-only ones; a C / R / Mojo caller
+            # names them either way (first generator run, 2026-12-06: Binarizer / Normalizer / StandardScaler
+            # `copy`, LabelBinarizer.inverse_transform `threshold` are written `name=None`, not after a `*`)
+            defaulted = fn.args.args[len(fn.args.args) - len(fn.args.defaults):] if fn.args.defaults else []
+            py_kw = {a.arg: d for a, d in zip(defaulted, fn.args.defaults)}
+            for given in ["y"] + [str(i).split(":")[0] for i in m.get("inputs", [])]:
+                py_kw.pop(given, None)  # data arguments (y, sample_weight, ...) are inputs, not keyword params
+            py_kw.update({a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)})
             names = [q["name"] for q in m["params"] if not q.get("python_pending")]
             if list(py_kw) != names:
                 problems.append("%s.%s: Python keyword-only %s, schema %s" % (e["name"], m["name"], list(py_kw), names))

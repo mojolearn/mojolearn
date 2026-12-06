@@ -53,7 +53,7 @@
         {
           "name": "atol",
           "type": "refuse_unless_default",
-          "refuse_if": "not_default",
+          "refuse_if": "differs_from_default",
           "default": 0,
           "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
           "kind_texts": ["", "", "", "", ""],
@@ -64,7 +64,7 @@
         {
           "name": "rtol",
           "type": "refuse_unless_default",
-          "refuse_if": "not_default",
+          "refuse_if": "differs_from_default",
           "default": 0,
           "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
           "kind_texts": ["", "", "", "", ""],
@@ -86,7 +86,7 @@
         {
           "name": "leaf_size",
           "type": "refuse_unless_default",
-          "refuse_if": "not_default",
+          "refuse_if": "differs_from_default",
           "default": 40,
           "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
           "kind_texts": ["", "", "", "", ""],

@@ -30,7 +30,7 @@
       ],
       "attributes": [
         {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+1", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
+        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
       ]
     },
     {
@@ -60,7 +60,7 @@
       ],
       "attributes": [
         {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+1", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
+        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
       ]
     },
     {
@@ -90,7 +90,7 @@
       ],
       "attributes": [
         {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+1", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
+        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
       ]
     },
     {
@@ -120,7 +120,7 @@
       ],
       "attributes": [
         {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+1", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
+        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
       ]
     },
     {
@@ -150,7 +150,7 @@
       ],
       "attributes": [
         {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
-        {"name": "model_", "block": "FAMILY+1", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
+        {"name": "model_", "c_pending": "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)", "shape": "[s]", "dtype": "text", "doc": "The theta model used for each series."}
       ]
     },
     {

@@ -404,6 +404,7 @@ def test_query_must_be_a_code():
 def test_attribute_named_twice():
     a = {"name": "x_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "X."}
     e = est([param()], attributes=[a, dict(a)])
+    e["_file"] = "t.json"  # check_estimator names the file in every refusal
     del gen._PROBLEMS[:]
     gen.check_estimator(e, {"devices": ["cpu"]})
     assert any("attribute names appear twice: ['x_']" in x for x in gen._PROBLEMS)
