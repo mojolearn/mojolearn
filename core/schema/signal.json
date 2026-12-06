@@ -13,7 +13,7 @@
       "signature": ["model", "custom_cost", "min_size", "jump", "params", "*", "device"],
       "words": 4,
       "fixed": {"0": 0.0},
-      "note": "The signal is X (n_samples x n_features; a 1-D signal is n x 1). Python admits it as float64 (`_samples64`); the C path casts X to float32 before the member today (core/member_host_door.mojo `member_host_cast`), so a float64 signal whose values are not float32 numbers segments its float32 rounding: SHARED NEED of lane N-SIGSPEC (an input form that keeps float64; the member reads float64 already). digest_ / training_digest_ are lane M-DIGEST's.",
+      "note": "The signal is X (n_samples x n_features; a 1-D signal is n x 1). Python admits it as float64 (`_samples64`); the member READS X AS GIVEN (its capability MEMBER_X_AS_GIVEN, audit N-SIGSPEC SHARED NEED X1: the core skips its float32 cast of X for such a kind), so a float64 signal is segmented exactly as Python segments it; float32 / int32 / int64 words are widened by the member, column-major too. The input form below stays \"X:F32[n,d]\" (the generator's INPUT_RE has no float64 form; adapters pass float64 by pointer already). digest_ / training_digest_ are lane M-DIGEST's.",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -67,11 +67,12 @@
           "params": [
             {
               "name": "pen", "type": "number", "default": null, "required": true, "pack": {"option": 0},
+              "text_read": "float",
               "kind_texts": ["", "", "", "TypeError: mojolearn.signal.Pelt: pen must be a real number, got {repr}", "TypeError: mojolearn.signal.Pelt: pen must be a real number, got {repr}"],
               "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number"},
               "nan_refused": true,
               "nan_text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number",
-              "note": "bindings/signal_door.mojo:2034-2036: float(pen), then not (pen >= 0) refused. A numeric str (float('4.5')) is a number to the door; here a str is refused in the door's own TypeError words (GENERATOR NEED of lane N-SIGSPEC: text_read with a door's own unparsed text).",
+              "note": "bindings/signal_door.mojo:2034-2036 `_float`: float(pen) (a bool is 0 / 1, a numeric str such as '4.5' or 'inf' its number: text_read float), a value float() refuses in the door's TypeError words (kind_texts[3], [4]), then not (pen >= 0) refused (NaN too). text_read with the door's own unparsed text needs \"pen\" in gen_member_schema.py TEXT_READ_DOOR_PARAMS (audit N-SIGSPEC SHARED NEED G1).",
               "stage": "call", "value": "float",
               "doc": "The penalty of each change point (ruptures' pen)."
             }
@@ -81,8 +82,24 @@
           ]
         },
         {
-          "name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I64[k]",
-          "c_pending": "NotImplementedError: mojolearn core C API: Pelt.fit_predict(signal, pen) is fit(signal) then predict(pen) (its breakpoints are known only after the call, and a fit's output has no RESULT form): call fit, then predict"
+          "name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"],
+          "note": "fit(signal) then predict(pen) in ONE call (bindings/mojolearn/_signal_api.py:1043-1045): a FIT method whose output is a RESULT (audit-p3-m-trees SN2: mojolearn_member_call_named op FIT, query field = fit_output PREDICT; core/member_host_door.mojo `member_host_fit_result`), the breakpoints the member keeps as block FAMILY + 1 (signal/signal_member.mojo `_pelt_fit`). pen is this method's keyword (Python's second positional argument): its keyword view is this method's, not fit's (audit N-SIGSPEC SHARED NEED X3: `_fit_steps` reads a fit_output method's own params); checked at the fit stage, so a call wrong in pen and in the signal names pen first (Python's fit refuses the signal first).",
+          "params": [
+            {
+              "name": "pen", "type": "number", "default": null, "required": true, "pack": {"option": 0},
+              "text_read": "float",
+              "kind_texts": ["", "", "", "TypeError: mojolearn.signal.Pelt: pen must be a real number, got {repr}", "TypeError: mojolearn.signal.Pelt: pen must be a real number, got {repr}"],
+              "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number"},
+              "nan_refused": true,
+              "nan_text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number",
+              "note": "predict's pen (above): the same door checks, Python's fit_predict passes it to predict.",
+              "stage": "fit", "value": "float",
+              "doc": "The penalty of each change point (ruptures' pen)."
+            }
+          ],
+          "outputs": [
+            {"name": "breakpoints", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The sorted segment ends, the last being n_samples."}
+          ]
         }
       ],
       "attributes": [
@@ -99,7 +116,7 @@
       "words": 5,
       "fixed": {"0": 1.0},
       "conformance_construct": {"wavelet": "haar"},
-      "note": "Python's WaveletPacket(data, wavelet, ...) decomposes at construction; the C form takes `data` as fit's X (rows x cols; axis -1 / 1: each row a signal, -2 / 0: each column; a 1-D signal is X of one row) and decomposes there. A node is returned as its data (Python returns a node holder with path, node_name, level and data: the path is the natural index get_level answers, or the path the caller gave). digest_ / training_digest_ are lane M-DIGEST's.",
+      "note": "Python's WaveletPacket(data, wavelet, ...) decomposes at construction; the C form takes `data` as fit's X (rows x cols; axis -1 / 1: each row a signal, -2 / 0: each column; a 1-D signal is X of one row) and decomposes there. A node is returned as its data (Python returns a node holder with path, node_name, level and data: the path is the natural index get_level answers, or the path the caller gave). THE ADAPTERS keep Python's call shape WaveletPacket(data, wavelet, mode='symmetric', maxlevel=None, axis=-1, *, device=None): the generated constructor takes `data` first and calls fit(data) itself, so no adapter user calls fit (template need W1C-GEN T1 of audit N-SIGSPEC: an estimator key \"construct_input\": \"data\", added to this object when the generator's allow-list takes it); __getitem__ is the language's index idiom (T2). digest_ / training_digest_ are lane M-DIGEST's.",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
