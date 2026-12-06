@@ -90,6 +90,7 @@ from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT, MEMBER_HOME_DEVICE
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
+from core.kernel_family_admit import KERNEL_RIDGE_Y_TESTED
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,
@@ -375,7 +376,9 @@ def _fit(slot: _Slot, call: _Call) raises:
         and not fold_x)
     if not fold_x and not rows_fold and not tested:
         _tested(call[].x, kernel, "X", not entry_tests)
-    if not tested:
+    # KERNEL_RIDGE_Y_TESTED (lane afam1-b): the C door's admission tested y in the door's words
+    # (core/kernel_family_admit.mojo `kernel_ridge_admit_fit`): one pass over y, not two.
+    if not tested and (call[].flags & KERNEL_RIDGE_Y_TESTED) == 0:
         _tested(call[].y, kernel, "y")
     var held = List[Float64]()
     var sample_weights = _weights(call, n, held, tested)
