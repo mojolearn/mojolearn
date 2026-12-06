@@ -74,7 +74,9 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
     (void)any;
     (void)e.attribute_shape("covariances_");
     (void)e.shaped_attribute("covariances_");
-    std::vector<mojolearn::Estimator> nested = e.estimators_attribute("best_estimator_", {"KMeans"});
+    // ABI 11: each handed-out state is a model of ITS class as the core keeps it (mojolearn_estimator_class): the
+    // caller names no class (the ABI 10 form's class list is gone)
+    std::vector<mojolearn::Estimator> nested = e.estimators_attribute("best_estimator_");
     (void)nested;
     const mojolearn::Outputs result = e.call_outputs("split", in);
     (void)result.texts("names");
