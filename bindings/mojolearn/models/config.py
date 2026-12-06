@@ -43,30 +43,21 @@ _NATIVE = _binding()._module
 __all__ = ["HFConfig", "ModelPlan", "UnsupportedModel", "FAMILIES", "plan_for",
            "INTERFACE_DEFAULTS", "FIXED_TODAY", "POSITION_CEILING"]
 
-#: DEVIATION 812's absolute-position ceiling, refused by name in Mojo; the
-#: loader caps `max_positions` here and refuses a longer request itself.
-POSITION_CEILING = 8192
-
-#: The interface's defaults (lane B1's signature). A keyword is passed only
-#: when the plan's value differs from this.
-INTERFACE_DEFAULTS = {
-    "n_kv_heads": None, "head_dim": None, "window": 0, "rope_theta": 10000.0,
-    "rope_scaling": None, "rope_dim": None, "max_positions": POSITION_CEILING,
-    "qkv_bias": False, "o_bias": False, "norm": "rmsnorm", "norm_eps": 1e-5,
-    "norm_bias": False, "mlp": "swiglu", "mlp_bias": False, "qk_norm": False,
-    "attn_softcap": None,
-}
-
-#: What TODAY's `TransformerBlock` fixes for an option it does not accept
-#: (`_transformer_impl.py`'s "WHAT IS HONORED, WHAT IS FIXED, WHAT IS
-#: REFUSED" table). An option absent from the live signature is admitted
-#: only at this value.
-FIXED_TODAY = {
-    "rope_theta": 10000.0, "rope_scaling": None, "rope_dim": None,
-    "max_positions": POSITION_CEILING, "qkv_bias": False, "o_bias": False,
-    "norm": "rmsnorm", "norm_eps": 1e-6, "norm_bias": False, "mlp": "swiglu",
-    "mlp_bias": False, "qk_norm": False, "attn_softcap": None,
-}
+# THE OPTION MATRIX'S DATA (lane FORMATS, 2026-12-06): POSITION_CEILING, INTERFACE_DEFAULTS, FIXED_TODAY, the
+# family rows and the layer tables below are GENERATED from core/schema/imports/hf_architectures.json and
+# own_formats.json (tools/ops/gen_import_formats.py into ._import_formats): the one list, no hand-written copy.
+#
+# POSITION_CEILING: DEVIATION 812's absolute-position ceiling, refused by name in Mojo; the loader caps
+# `max_positions` there and refuses a longer request itself. INTERFACE_DEFAULTS: the interface's defaults (lane B1's
+# signature); a keyword is passed only when the plan's value differs from this. FIXED_TODAY: what TODAY's
+# `TransformerBlock` fixes for an option it does not accept (`_transformer_impl.py`'s "WHAT IS HONORED, WHAT IS
+# FIXED, WHAT IS REFUSED" table); an option absent from the live signature is admitted only at this value.
+from .._import_formats import (
+    POSITION_CEILING, INTERFACE_DEFAULTS, FIXED_TODAY, FAMILY_ROWS as _FAMILY_ROWS,
+    HF_LAYER_LLAMA as _LLAMA_LAYER, HF_LAYER_QKV_BIAS as _QKV_BIAS_LAYER, HF_LAYER_QK_NORM as _QK_NORM_LAYER,
+    HF_LAYER_MAMBA1 as _MAMBA1_LAYER, HF_LAYER_MAMBA2 as _MAMBA2_LAYER, BYTE_LM_LAYER as _BYTE_LM_LAYER,
+    BYTE_LM_FIXED as _BYTE_LM_FIXED, BYTE_LM_TOKENIZER as _BYTE_LM_TOKENIZER, BYTE_LM_NOTE as _BYTE_LM_NOTE,
+)
 
 
 class UnsupportedModel(ValueError):
@@ -139,78 +130,18 @@ class ModelPlan:
 # checkpoint names, and `plan(cfg)`. The field reading, the refusals by name
 # and the option arithmetic run in Mojo (`model_plan_for_binding`,
 # bindings/causal_model_config_door.mojo: `_config_transformer`,
-# `_config_mamba`, `_config_phi3`, the byte-LM rename). The README beside this
-# file renders the same rows as a table; keep them in step.
-
-_LLAMA_LAYER = [
-    ("input_layernorm.weight", "model.layers.{i}.input_layernorm.weight", None),
-    ("post_attention_layernorm.weight", "model.layers.{i}.post_attention_layernorm.weight", None),
-    ("q_proj.weight", "model.layers.{i}.self_attn.q_proj.weight", None),
-    ("k_proj.weight", "model.layers.{i}.self_attn.k_proj.weight", None),
-    ("v_proj.weight", "model.layers.{i}.self_attn.v_proj.weight", None),
-    ("o_proj.weight", "model.layers.{i}.self_attn.o_proj.weight", None),
-    ("gate_proj.weight", "model.layers.{i}.mlp.gate_proj.weight", None),
-    ("up_proj.weight", "model.layers.{i}.mlp.up_proj.weight", None),
-    ("down_proj.weight", "model.layers.{i}.mlp.down_proj.weight", None),
-]
-
-_QKV_BIAS_LAYER = [
-    ("q_proj.bias", "model.layers.{i}.self_attn.q_proj.bias", None),
-    ("k_proj.bias", "model.layers.{i}.self_attn.k_proj.bias", None),
-    ("v_proj.bias", "model.layers.{i}.self_attn.v_proj.bias", None),
-]
-
-_QK_NORM_LAYER = [
-    ("q_norm.weight", "model.layers.{i}.self_attn.q_norm.weight", None),
-    ("k_norm.weight", "model.layers.{i}.self_attn.k_norm.weight", None),
-]
-
-_MAMBA1_LAYER = [
-    ("norm.weight", "backbone.layers.{i}.norm.weight", None),
-    ("in_proj.weight", "backbone.layers.{i}.mixer.in_proj.weight", None),
-    ("conv1d.weight", "backbone.layers.{i}.mixer.conv1d.weight", None),
-    ("conv1d.bias", "backbone.layers.{i}.mixer.conv1d.bias", None),
-    ("x_proj.weight", "backbone.layers.{i}.mixer.x_proj.weight", None),
-    ("dt_proj.weight", "backbone.layers.{i}.mixer.dt_proj.weight", None),
-    ("dt_proj.bias", "backbone.layers.{i}.mixer.dt_proj.bias", None),
-    ("A_log", "backbone.layers.{i}.mixer.A_log", None),
-    ("D", "backbone.layers.{i}.mixer.D", None),
-    ("out_proj.weight", "backbone.layers.{i}.mixer.out_proj.weight", None),
-]
-
-_MAMBA2_LAYER = [
-    ("block_norm.weight", "backbone.layers.{i}.norm.weight", None),
-    ("in_proj.weight", "backbone.layers.{i}.mixer.in_proj.weight", None),
-    ("conv1d.weight", "backbone.layers.{i}.mixer.conv1d.weight", None),
-    ("conv1d.bias", "backbone.layers.{i}.mixer.conv1d.bias", None),
-    ("dt_bias", "backbone.layers.{i}.mixer.dt_bias", None),
-    ("A_log", "backbone.layers.{i}.mixer.A_log", None),
-    ("D", "backbone.layers.{i}.mixer.D", None),
-    ("norm.weight", "backbone.layers.{i}.mixer.norm.weight", None),
-    ("out_proj.weight", "backbone.layers.{i}.mixer.out_proj.weight", None),
-]
+# `_config_mamba`, `_config_phi3`, the byte-LM rename). The rows and the layer
+# tables (`_LLAMA_LAYER`, `_QKV_BIAS_LAYER`, `_QK_NORM_LAYER`, `_MAMBA1_LAYER`,
+# `_MAMBA2_LAYER`) are imported above from the generated data; the page
+# docs-site/user_guide/import_formats.md renders the same rows.
 
 #: The byte-LM checkpoint format (`config.json` "format": "mojolearn.byte-lm",
 #: tensors `embed`, `block{i}.*`, `lm_head`): the same Llama layer order and
 #: (out, in) projection layout as `_LLAMA_LAYER`, rotate-half rotary, and NO
 #: final norm (the head reads the last residual stream). `norm_name` is None.
-
-_BYTE_LM_LAYER = [
-    ("input_layernorm.weight", "block{i}.norm1_w", None),
-    ("post_attention_layernorm.weight", "block{i}.norm2_w", None),
-    ("q_proj.weight", "block{i}.w_q", None),
-    ("k_proj.weight", "block{i}.w_k", None),
-    ("v_proj.weight", "block{i}.w_v", None),
-    ("o_proj.weight", "block{i}.w_o", None),
-    ("gate_proj.weight", "block{i}.w_gate", None),
-    ("up_proj.weight", "block{i}.w_up", None),
-    ("down_proj.weight", "block{i}.w_down", None),
-]
-
-#: byte-LM config field -> the value the stack spells (anything else is refused by name)
-_BYTE_LM_FIXED = {"positional_encoding": "rotary", "rope_pairing": "rotate_half", "norm": "rmsnorm",
-                  "norm_placement": "pre-norm, no final norm", "mlp": "swiglu", "bias": False,
-                  "tie_word_embeddings": False}
+#: Its layer table `_BYTE_LM_LAYER` and its fixed fields `_BYTE_LM_FIXED`
+#: (byte-LM config field -> the value the stack spells; anything else is
+#: refused by name) are imported above from the generated data.
 
 
 def _plan(cfg, mt=None):
@@ -223,25 +154,14 @@ def _plan(cfg, mt=None):
 
 #: model_type -> (plan function, tokenizer family, one-line note). `smollm`
 #: is not a model_type: SmolLM and SmolLM2 ship `model_type: "llama"` and
-#: land on the llama row; the alias is kept so a caller can look it up.
-FAMILIES = {
-    "llama": (_plan, "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)",
-              "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"),
-    "smollm": (_plan, "bytelevel-bpe", "alias of llama; SmolLM ships model_type llama"),
-    "mistral": (_plan, "sentencepiece (refused) or bytelevel-bpe (v3 tekken)",
-                "sliding_window -> window"),
-    "qwen2": (_plan, "bytelevel-bpe (Qwen 2 pattern)", "qkv_bias True"),
-    "qwen3": (_plan, "bytelevel-bpe (Qwen 2 pattern)", "qk_norm True"),
-    "gemma": (_plan, "sentencepiece (refused)", "REFUSED: GeGLU, (1+w) norm, embedding scale"),
-    "gemma2": (_plan, "sentencepiece (refused)", "REFUSED: softcapping and the rest of gemma"),
-    "phi3": (_plan, "sentencepiece (refused)", "fused qkv_proj / gate_up_proj split by rows"),
-    "mamba": (_plan, "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"),
-    "mamba2": (_plan, "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"),
-}
+#: land on the llama row; the alias is kept so a caller can look it up. The
+#: rows (model_type, tokenizer, note) are the generated data's, in its order;
+#: this builds the dict once at import.
+FAMILIES = {mt: (_plan, tokenizer, note) for mt, tokenizer, note in _FAMILY_ROWS}  # glue: once at import
 
 
 #: The byte-LM format's row (not in FAMILIES: it is keyed by `format`, not `model_type`).
-_BYTE_LM_ROW = (_plan, "bytelevel-bpe (GPT-2 pattern)", "byte-LM format: no final norm, untied head")
+_BYTE_LM_ROW = (_plan, _BYTE_LM_TOKENIZER, _BYTE_LM_NOTE)
 
 
 def plan_for(config):
