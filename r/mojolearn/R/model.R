@@ -653,7 +653,7 @@ is_live <- function(model) {
   if (is.null(fields)) return(NULL)
   f <- lapply(fields, .ml_function_output)
   # the fields that are row positions (a splitter's train / test, radius_neighbors' indices): from 1 (`.ml_positions`)
-  for (k in intersect(names(f), positions)) f[[k]] <- .ml_positions(f[[k]])
+  for (k in intersect(names(f), positions)) if (!is.null(f[[k]])) f[[k]] <- .ml_positions(f[[k]])
   if (length(f) == 1L) f[[1L]] else f
 }
 
