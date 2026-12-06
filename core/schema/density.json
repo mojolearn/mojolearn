@@ -169,7 +169,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
-        {"name": "sample", "op": "PREDICT", "inputs": [], "output": "F32[s,d]", "c_pending": "NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)"}
+        {"name": "sample", "op": "PREDICT", "query": 70, "note": "KDE_SAMPLE (dbscan/density_member.mojo, MEMBER_BLOCK_FAMILY + 6; lane P3-M-MIX): the Python class refuses sample() whatever its arguments and whether fitted or not (bindings/mojolearn/density.py:536-539 -> bindings/density_public_lifecycle_pyapi_pack.mojo:169-170); the C path reaches the member, which refuses it in the same words (the text moved into the core: the Python door switches to it in the Python pass). Its two keywords are taken as given (Python binds them and reads neither) and it reads no X. Drawing from the fitted density is not implemented on any path (docs-site/api_exclude.txt).", "inputs": [], "params": [{"name": "n_samples", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "Number of rows to draw."}, {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "Seed of the draws."}], "output": "F32[s,d]"}
       ],
       "attributes": [
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},

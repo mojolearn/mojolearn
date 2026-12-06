@@ -130,6 +130,13 @@ comptime _KDE_PREFIX = "estimators"
 comptime _KIND_KDE = 0
 comptime _BLOCK_TRAIN = MEMBER_BLOCK_FAMILY + 4
 comptime _BLOCK_WEIGHTS = MEMBER_BLOCK_FAMILY + 5
+# KernelDensity.sample's family-local query word (`call.block` of a PREDICT; core/schema/density.json query 70; lane
+# P3-M-MIX; no export block takes it).
+comptime KDE_SAMPLE = MEMBER_BLOCK_FAMILY + 6
+# The Python class's own words (bindings/density_public_lifecycle_pyapi_pack.mojo:170), moved into the core: the
+# class refuses sample() before reading its arguments or its fitted state.
+comptime KDE_SAMPLE_TEXT = ("NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new "
+    + "points from the fitted density); score_samples() and score() are")
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 1
@@ -955,6 +962,9 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if slot[].kind == _KIND_KDE:
+        if operation == MEMBER_OP_PREDICT and call[].block == KDE_SAMPLE:
+            # KernelDensity.sample (lane P3-M-MIX): the class's refusal, fitted or not, whatever its arguments
+            raise Error(KDE_SAMPLE_TEXT)
         if operation == MEMBER_OP_FIT:
             _kde_fit(slot, call)
         elif operation == MEMBER_OP_SCORE_SAMPLES:
