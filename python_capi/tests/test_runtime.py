@@ -461,6 +461,47 @@ def test_set_params_on_a_fitted_state_keeps_the_fit():
     assert np.array_equal(s.transform(X), want)
 
 
+def test_set_params_on_a_fitted_state_never_hides_a_bad_value():
+    # lane AUDIT-A3-PYTHON: a value the core refuses is raised by set_params itself (the old package's constructor
+    # checks), never deferred into the next fit; the estimator, its parameters and its fit are left as they were
+    other = "gpu" if COLUMN["device"] == "cpu" else "cpu"
+    m = kmeans().fit(X)
+    want = m.predict(X)
+    handle = m._handle
+    with pytest.raises(Exception) as info:
+        m.set_params(device=other)
+    assert "device" in rt.core_text(info.value) or other in rt.core_text(info.value)
+    assert m.get_params()["device"] is None and not m._pending and m._handle == handle
+    assert np.array_equal(m.predict(X), want)
+    m.fit(X)  # nothing pending: the next fit is an ordinary one
+
+
+def test_an_attribute_change_goes_to_the_same_state():
+    # lane AUDIT-A3-PYTHON: `est.copy = False` then fit sets the value on the SAME state (the core's set_params), so a
+    # warm_start fit continues as scikit-learn's does; a new state is made only where the core cannot carry the fit
+    s = need("StandardScaler")().fit(X)
+    handle = s._handle
+    s.copy = False
+    s.fit(X)
+    assert s._handle == handle and s._core_param("copy") is False and not s._pending
+
+
+def test_named_members_of_a_list_parameter():
+    # lane AUDIT-A3-PYTHON: scikit-learn's _BaseComposition surface (VotingClassifier's estimators=[('lr', ...)])
+    meta = need("VotingClassifier")
+    inner = need("LogisticRegression")()
+    key = inner._PARAMS[0]
+    try:
+        v = meta(estimators=[("lr", inner)])
+    except (TypeError, ValueError) as e:  # the core judged the list in its words
+        assert rt.core_text(e)
+        return
+    p = v.get_params(deep=True)
+    assert p["lr"] is inner and ("lr__%s" % key) in p
+    v.set_params(**{"lr__%s" % key: p["lr__%s" % key]})
+    assert v.get_params(deep=True)["lr"] is inner
+
+
 def test_get_param_items():
     cls = need("MinMaxScaler")
     m = cls(feature_range=(-1.0, 2.0))
