@@ -41,13 +41,22 @@ centers <- function(model, ...) UseMethod("centers")
 # ---- argument checks (R types and shapes only; no value policy: the core refuses values) -----------------
 
 # X is checked for TYPE and RANK only. NA / NaN / Inf are passed through to the core unchanged (the core refuses or
-# accepts them as it does for every adapter); the column count is the core's to compare.
+# accepts them as it does for every adapter; .ml_na_words names R's NA in its refusal); the column count is the
+# core's to compare. A data frame (a tibble and a grouped_df are data frames) is read in its column order: double,
+# integer and logical columns (TRUE 1, FALSE 0: R's own as.matrix / model.matrix reading, and the Python adapter's
+# for a boolean column); any other column (factor, character, Date, date-time, list, bit64::integer64, a matrix
+# column) is refused naming the column, never read as its codes. Row names, when the table has its own, stay on
+# the matrix and so on every output (.ml_output).
 .check_x <- function(X, arg = "X") {
   if (is.data.frame(X)) {
-    numeric_cols <- vapply(X, is.numeric, logical(1))
-    if (!all(numeric_cols)) {
-      stop(sprintf("%s: every column must be numeric; not numeric: %s", arg,
-                   paste(names(X)[!numeric_cols], collapse = ", ")), call. = FALSE)
+    kinds <- vapply(X, .ml_column_kind, character(1))
+    bad <- nzchar(kinds)
+    if (any(bad)) {
+      stop(sprintf(paste0("%s: every column must be numeric or logical; %s. Encode %s as numbers first (for example ",
+                          "with stats::model.matrix() or recipes::step_dummy(), or as integer codes for ",
+                          "one_hot_encoder() / ordinal_encoder()): a factor is never read as its codes"),
+                   arg, paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
+                   if (sum(bad) == 1L) "it" else "them"), call. = FALSE)
     }
     X <- as.matrix(X)
   }
@@ -59,14 +68,32 @@ centers <- function(model, ...) UseMethod("centers")
     stop(sprintf("%s must be a numeric matrix or a data frame of numeric columns; got %s",
                  arg, paste(class(X), collapse = "/")), call. = FALSE)
   }
+  if (inherits(X, "integer64")) {
+    stop(sprintf("%s is a bit64::integer64 matrix: convert it with as.double() first", arg), call. = FALSE)
+  }
+  # a logical matrix (or a table of logical columns only) is read as 0 / 1, its NA as NA
+  if (is.logical(X)) storage.mode(X) <- "double"
   if (!(is.double(X) || is.integer(X))) {
-    stop(sprintf("%s must be numeric (double or integer); got storage mode '%s'",
-                 arg, storage.mode(X)), call. = FALSE)
+    stop(sprintf("%s must be numeric (double, integer or logical); got storage mode '%s'%s",
+                 arg, storage.mode(X), if (is.character(X)) ": encode text as numbers first" else ""), call. = FALSE)
   }
   # the core takes R's column-major doubles as they are (one cast in the core, ABI 5); an integer matrix becomes
   # doubles here so that an NA stays NaN (R's integer NA is a number to every other reader)
   if (is.integer(X)) storage.mode(X) <- "double"
   X
+}
+
+# "" for a data frame column the core can read (double, integer, logical), else what the column is, in words.
+.ml_column_kind <- function(col) {
+  if (!is.null(dim(col))) return("a matrix column")
+  if (inherits(col, "integer64")) return("bit64::integer64 (convert it with as.double())")
+  if ((is.numeric(col) || is.logical(col)) && !is.factor(col)) return("")
+  if (is.factor(col)) return("a factor")
+  if (is.character(col)) return("character")
+  if (inherits(col, "Date")) return("a Date")
+  if (inherits(col, "POSIXt")) return("a date-time")
+  if (is.list(col)) return("a list column")
+  paste0("of class ", paste(class(col), collapse = "/"))
 }
 
 # A numeric vector (or one-column matrix): type only; its length is the core's to compare with X.
@@ -395,11 +422,16 @@ is_live <- function(model) {
 # clusters from 1 (cluster labels), else numbers: a "[n]" output (and a one-target "[n,t]") -> a vector named by the
 # rows of X; a "[n,d]" output -> a matrix with the dimnames of X; any other -> a matrix with the rows' names.
 .ml_output <- function(model, method, role, out, X) {
+  # every output keeps the rows' names of X (a data frame's own row names; none for a tibble or an unnamed matrix)
   if (role == .ml_roles[["class_codes"]] && !isTRUE(model$core_labels)) {
-    return(factor(model$classes[as.vector(out) + 1L], levels = model$classes))
+    f <- factor(model$classes[as.vector(out) + 1L], levels = model$classes)
+    names(f) <- rownames(X)
+    return(f)
   }
   if (role == .ml_roles[["cluster_labels"]]) {
-    return(as.vector(out) + 1L)
+    v <- as.vector(out) + 1L
+    names(v) <- rownames(X)
+    return(v)
   }
   shape <- .ml_estimators[[model$estimator]]$methods[[method]]$shape
   dims <- strsplit(gsub("[][]", "", shape), ",", fixed = TRUE)[[1L]]
@@ -466,21 +498,22 @@ is_live <- function(model) {
   keywords <- .ml_keywords(model, method, ...)
   out_cols <- if (m[[2L]] != 0L) .ml_fit_output_cols(model, method, X, y) else 0L
   state <- .ml_state_new(model)
-  out <- .Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], out_cols, m[[5L]], keywords)
+  out <- .ml_na_words(.Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], out_cols, m[[5L]], keywords),
+                      X = X, y = y, sample_weight = sample_weight)
   .ml_warn_notices(state)  # ABI 9: the fit's warnings, as Python raises them at fit
   model$state <- state
   model$classes <- levels
   model$core_labels <- core_labels
   model$n_samples_fit <- nrow(X)
   model$n_features_in <- .Call(C_ml_shape, state)[[1L]]
-  model$feature_names <- colnames(X)
+  model$feature_names <- .ml_feature_names(X)
   list(model = model, output = if (is.null(out)) NULL else .ml_output(model, method, m[[6L]], out, X))
 }
 
 # One method over a fitted model (predict, transform, inverse_transform, predict_proba, score).
 .ml_apply <- function(model, method, X, y = NULL, sample_weight = NULL) {
   state <- .state(model)
-  X <- .check_x(X, "newdata")
+  X <- .ml_by_name(model, method, .check_x(X, "newdata"))
   m <- .ml_method(model, method)
   if (m[[4L]] == .ml_outputs[["scalar"]]) {
     classes <- 0L
@@ -492,10 +525,11 @@ is_live <- function(model) {
     }
     # ABI 8 (lane PASS2-WIRE): score's sample_weight, handed to the core (the weighted accuracy or R^2)
     if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
-    return(.Call(C_ml_call, state, m[[1L]], X, y, classes, m[[7L]], sample_weight))
+    return(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, classes, m[[7L]], sample_weight),
+                        newdata = X, y = y, sample_weight = sample_weight))
   }
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
-  out <- .Call(C_ml_call, state, m[[1L]], X, NULL, 0L, m[[7L]], NULL)
+  out <- .ml_na_words(.Call(C_ml_call, state, m[[1L]], X, NULL, 0L, m[[7L]], NULL), newdata = X)
   .ml_output(model, method, m[[6L]], out, X)
 }
 
@@ -649,6 +683,8 @@ print.mojolearn_model <- function(x, ...) {
   # Refuses a libmojolearn_core of another C API version or another estimator schema (its message names both)
   # before any model is made.
   .Call(C_ml_abi_check, .ml_schema_hash)
+  # the tidymodels engine and the generics::fit method (R/tidymodels.R): registered when parsnip / generics load
+  .ml_tidymodels_onload(pkgname)
   invisible(NULL)
 }
 
