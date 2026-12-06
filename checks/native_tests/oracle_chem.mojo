@@ -179,7 +179,7 @@ def _same_molecule_pairs() -> List[String]:
 
 
 def _same_aromaticity() -> List[Int]:
-    """The pairs of `_same_molecule_pairs` compared on every column and fingerprint: all of them. The reader
+    """The pairs of `_same_molecule_pairs` compared on every column and fingerprint: all but azulene's. The reader
     perceives aromaticity as RDKit's sanitisation does (chem/smiles.mojo `aromaticity_item`), so a Kekulé spelling
     (pairs 2, 3 and 7 to 12) is the aromatic molecule (oracle-3, 2026-12-05; before, pairs 2 and 3 were left out
     because the reader kept Kekulé rings Kekulé, and pyridine's TPSA failed: 12.36, the [N](-*)=* fragment, against
