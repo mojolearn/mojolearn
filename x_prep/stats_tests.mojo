@@ -834,9 +834,11 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
     KIND ST_T_WELCH (SciPy's `_unequal_var_ttest_denom`): se = sqrt(v1/n1 + v2/n2), dof Welch-Satterthwaite
     (`rg_welch_den`; 1 where it is 0/0, SciPy's); ST_T_STUDENT (`_equal_var_ttest_denom`): dof n1 + n2 - 2, the
     pooled variance (a one-value sample's variance taken as 0); ST_T_ONE (ttest_1samp, ttest_rel's differences):
-    se = sqrt(v/n), dof n - 1, the estimate mean - POP[c*PS] (PS 0: one popmean for every feature; POP < 0: 0).
+    se = sqrt(v/n), dof n - 1, t = (mean - POP[c*PS]) / se (PS 0: one popmean for every feature; POP < 0: 0) and
+    the estimate the sample mean (SciPy's `TtestResult(..., estimate=mean)`, whose confidence interval is centred on
+    it; ttest_rel's mean of the differences).
     H >= 0: Yuen's h counts (ST_TRIM_STATS)
-    replace the sizes. t = estimate / se; the door forms the p-value from t and the degrees of freedom (Student's tail by the
+    replace the sizes. t = estimate / se (ST_T_ONE: (estimate - popmean) / se); the door forms the p-value from t and the degrees of freedom (Student's tail by the
     alternative, core/tails64.mojo). A NaN in the feature under 'propagate', or too few values, gives NaN outputs."""
     var c = t
     var d = p(q, 4)
@@ -860,6 +862,7 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
     var v2 = ld(f, stats + 3 * d + c)
     var kind = p(q, 7)
     var est: Float32
+    var diff: Float32
     var den: Float32
     var dof: Float32
     if kind == ST_T_ONE:
@@ -869,7 +872,10 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
         var pop = Float32(0)
         if p(q, 6) >= 0:
             pop = ld(f, p(q, 6) + c * p(q, 9))
-        est = sub(m1, pop)
+        # SciPy's ttest_1samp: t from mean - popmean, the estimate the mean itself (it published mean - popmean
+        # before, and its confidence interval was shifted by -popmean with it)
+        est = m1
+        diff = sub(m1, pop)
         den = sqrtf(div(v1, _f32(n1)))
         dof = _f32(n1 - 1)
     else:
@@ -882,7 +888,8 @@ def st_t_score_unit(t: Int, f: FP, q: IP):
         dof = two[1]
         den = two[2]
         est = two[3]
-    var tv = div(est, den)
+        diff = est
+    var tv = div(diff, den)
     st(f, out + c, tv)
     st(f, out + 2 * d + c, dof)
     st(f, out + 3 * d + c, den)
