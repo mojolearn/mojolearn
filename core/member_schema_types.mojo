@@ -211,6 +211,9 @@ comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: scor
 # result store's `ResultArray`s, core/result_store.mojo), read by name
 comptime SCHEMA_OUTPUT_RESULT = 3
 # How a query method's output is sized before its call (SchemaMethod.size_rule; lane P3-W1B, mojolearn_member_outputs)
+#: decision (a) (lane W1C-CORE): a method op the CORE answers with no member call: get_feature_names_out's names
+#: (SchemaMethod.names_*; core/member_names.mojo). Above every MEMBER_OP_* (0 .. 15), so no member is ever sent it.
+comptime SCHEMA_OP_NAMES = 64
 comptime SCHEMA_SIZE_UNKNOWN = -1   # its shape names a symbol the inputs do not give (kneighbors' k, sample's s)
 comptime SCHEMA_SIZE_BASE = 0       # the base operation's method's shape (predict_log_proba: predict_proba's)
 comptime SCHEMA_SIZE_SCALAR = 1     # one number (a score query)
@@ -248,6 +251,23 @@ comptime SCHEMA_ATTR_LIST = 15
 # a TEXT attribute (Theta's model_, MLP out_activation_): the block's codes (float64 or int32 words) printed as
 # `texts[code]`, every value followed by a NUL byte, dtype SCHEMA_DTYPE_TEXT (a code outside `texts`: refused)
 comptime SCHEMA_ATTR_TEXT_CODES = 16
+# ---- pass 3 wave 1 wiring (lane W1C-CORE; the numbers are lane W1C-GEN's, docs in
+# ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): read by core/member_schema_run.mojo
+# the state's NEW words from word `arg0`, their count the NEW word `arg1` (a float64 vector read from the record, no
+# member call; lane M-XNB: LogisticRegressionCV Cs_)
+comptime SCHEMA_ATTR_NEW_WORDS = 17
+# element `arg0` of block `block` (float64), once per row of block `arg1` (audit-p3-m-xnb SN3: LogisticRegressionCV
+# C_, the chosen C once per row of coef_)
+comptime SCHEMA_ATTR_REPEAT = 18
+# the state's route mode as TEXT ('identical' / 'fast'; lane M-NB SN3: numeric_mode_), a fitted attribute
+comptime SCHEMA_ATTR_MODE_TEXT = 19
+# whether the fit's input was copied by the core's cast (one U8 byte 0 / 1: input_copied_ / fortran_copied_; lanes
+# M-NB SN4, M-SVM SN3, M-FCST SN5, M-XDEC G3), a fitted attribute
+comptime SCHEMA_ATTR_FIT_COPIED = 20
+# decision (d): a NEW state handle the caller owns (the member's spec words at export block `block`: word 0 the member
+# KIND, the rest its NEW words; a list's item i at block + i * list_step), made by core/member_host_door.mojo
+# `member_host_attribute_state` and minted by the C library (mojolearn_estimator_result's int64 field)
+comptime SCHEMA_ATTR_STATE = 21
 #: SchemaAttribute.as_dtype: -1 none, MEMBER_I64 (a float64 word given as a Python int), MEMBER_I32 (a float32
 #: block's slots holding int32 words, relabelled: lane AUDIT-RSCE, HighlyVariableGenes' highly_variable_), or this (a
 #: float64 word, or a float32 0 / 1 word, given as a Python bool: one byte 0 / 1). The generator writes -2 for "as":
@@ -277,6 +297,9 @@ struct SchemaNested(Copyable, Movable):
     var mask: Int              # its kind-exact capability mask (MEMBER_CAN_*)
     var fitted: Bool           # it holds a fit (its record's fitted shape or labels say so; a prefit check)
     var name: String           # its public class name
+    # a SPEC state's NEW words (role spec; lane M-GP R1-1): what a parameter packing the specification reads
+    # ({"count_tail": k}: the GP kernels' canonical words); empty otherwise
+    var words: List[Float64]
 
     def __init__(out self):
         self.handle = Int64(0)
@@ -287,6 +310,7 @@ struct SchemaNested(Copyable, Movable):
         self.mask = 0
         self.fitted = False
         self.name = String("")
+        self.words = List[Float64]()
 
     def __init__(out self, handle: Int64, family: Int, kind: Int, index: Int, role: Int, mask: Int, fitted: Bool,
                  var name: String):
@@ -298,6 +322,7 @@ struct SchemaNested(Copyable, Movable):
         self.mask = mask
         self.fitted = fitted
         self.name = name^
+        self.words = List[Float64]()
 
 
 struct SchemaValue(Copyable, Movable):
@@ -317,6 +342,14 @@ struct SchemaValue(Copyable, Movable):
     var keys: List[String]
     var handles: List[Int64]
     var nested: List[SchemaNested]
+    # decision (c) (lane W1C-CORE): an INTEGERS value (C MOJOLEARN_VALUE_INTEGERS) is a NUMBERS (cols 0) or ARRAY
+    # (cols > 0) value whose `numbers` hold the float64 views and `exact` the int64 elements themselves (naive Bayes
+    # classes= above 2**53, GBDT index lists, HostGBDT's map); empty for every other value (no allocation). A reader
+    # that needs exactness reads `exact` when it is non-empty
+    var exact: List[Int64]
+    # a TEXTS value (C MOJOLEARN_VALUE_TEXTS): kind SCHEMA_VALUE_TEXT, `text` the items joined by "\x1f" (the joined
+    # form every TEXT-list reader takes) and `texts` the items; empty for every other value
+    var texts: List[String]
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
@@ -332,6 +365,8 @@ struct SchemaValue(Copyable, Movable):
         self.keys = List[String]()
         self.handles = List[Int64]()
         self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
 
     def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
         """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
@@ -344,6 +379,8 @@ struct SchemaValue(Copyable, Movable):
         self.keys = List[String]()
         self.handles = List[Int64]()
         self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
 
     def __init__(out self, var numbers: List[Float64]):
         """A NUMBERS value (a tuple of numbers), owning its elements."""
@@ -356,6 +393,8 @@ struct SchemaValue(Copyable, Movable):
         self.keys = List[String]()
         self.handles = List[Int64]()
         self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
 
     def __init__(out self, kind: Int, var numbers: List[Float64], cols: Int, var keys: List[String]):
         """An ARRAY (`numbers` row-major, `cols` columns, 0 a vector) or a DICT (`keys` text keys and their values
@@ -369,6 +408,8 @@ struct SchemaValue(Copyable, Movable):
         self.keys = keys^
         self.handles = List[Int64]()
         self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
 
     def __init__(out self, kind: Int, var handles: List[Int64], var keys: List[String]):
         """An ESTIMATOR (`kind` SCHEMA_VALUE_ESTIMATOR, one handle) or an ESTIMATOR_LIST (n handles; `keys` the n
@@ -385,6 +426,8 @@ struct SchemaValue(Copyable, Movable):
         self.keys = keys^
         self.handles = handles^
         self.nested = List[SchemaNested]()
+        self.exact = List[Int64]()
+        self.texts = List[String]()
 
 
 struct SchemaParam(Copyable, Movable):
@@ -493,6 +536,11 @@ struct SchemaParam(Copyable, Movable):
     var rows_text: String      # C36: an int above X's rows ({n_samples})
     var fitted_rows_text: String  # C36: an int above the fitted rows ({n_samples_fit}), call stage
     var width_text: String     # C36: an ARRAY whose columns are not X's ({array_cols} {n_features})
+    var ndim_text: String      # an ARRAY given as a vector (cols 0) where Python admits 2-D only (audit-p3-m-xnb SN2)
+    var fit_only: Bool         # read by Python's fit only: not checked at a partial_fit's stages (audit-p3-m-xdec S1)
+    # M-NBR SN5 (lane W1C-CORE): a CALL-stage param's methods, as (op, query) PAIRS (query -1 none): its refusal is
+    # raised by a call of one of them only (NearestNeighbors' radius by radius_neighbors); empty: every non-fit call
+    var call_ops: List[Int]
     var index2: Int            # C17: WORD_AND_BITS' second word (-1 none)
     var low_bits: Int          # C17: an int masked to its low n bits before packing (0 none)
     var none_flag_word: Int    # 0.8: -1, or the word that is 1 when the value is not None (else none_flag_value)
@@ -636,6 +684,9 @@ struct SchemaParam(Copyable, Movable):
         self.rows_text = String("")
         self.fitted_rows_text = String("")
         self.width_text = String("")
+        self.ndim_text = String("")
+        self.fit_only = False
+        self.call_ops = List[Int]()
         self.index2 = -1
         self.low_bits = 0
         self.none_flag_word = -1
@@ -889,6 +940,18 @@ struct SchemaMethod(Copyable, Movable):
     # names the defining class: "_GLMBase.fit()", and its argument: 'Y' for _PLS); "" (every other method): the door
     # says "<Estimator>.<method>() missing 1 required positional argument: 'y'". Read only by a fit given no y
     var missing_y: String
+    # audit-p3-m-fcst SN3: the class that DEFINES this method when the estimator inherits it ("" its own): its keyword
+    # view is named by it (Python's "AutoTheta.predict() missing 1 required positional argument: 'h'")
+    var defined_in: String
+    # audit-p3-m-xdec S2: a method reading y with two outputs whose second the member writes into `call.weights` under
+    # MEMBER_PAIRED (PLS transform's y_scores): the host door lends the second output there, not in `call.y`
+    var second_in_weights: Bool
+    # decision (a), the NAMES form (lane W1C-CORE): a method of op SCHEMA_OP_NAMES (get_feature_names_out) answered by
+    # the core, no member call: `names_attribute` the attribute whose shape gives the count (axis `names_axis`: 0 rows,
+    # 1 cols; a scalar attribute its value), `names_prefix` the names' prefix ("" the class name lower-cased)
+    var names_attribute: Int
+    var names_axis: Int
+    var names_prefix: String
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -913,6 +976,11 @@ struct SchemaMethod(Copyable, Movable):
         self.size_rule = SCHEMA_SIZE_UNKNOWN
         self.size_op = -1
         self.missing_y = String("")
+        self.defined_in = String("")
+        self.second_in_weights = False
+        self.names_attribute = -1
+        self.names_axis = 0
+        self.names_prefix = String("")
 
 
 struct SchemaAttribute(Copyable, Movable):
@@ -943,6 +1011,11 @@ struct SchemaAttribute(Copyable, Movable):
     # (-1: always); else the reader refuses it in Python's AttributeError words
     var when_at: Int
     var when_in: List[Int]
+    # decision (f) (audit-p3-m-mix S1, "shape_by_word"): the attribute's rank follows the state's NEW word `rank_at`
+    # (-1: the static `rank`): `rank_by[words[rank_at]]` when that word is a valid index (GaussianMixture
+    # covariances_ by covariance_type); core/member_schema_run.mojo `schema_attribute_rank` / `schema_attribute_shape`
+    var rank_at: Int
+    var rank_by: List[Int]
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -965,6 +1038,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.texts = List[String]()
         self.when_at = -1
         self.when_in = List[Int]()
+        self.rank_at = -1
+        self.rank_by = List[Int]()
 
 
 # ---- THE DIGEST'S MEMBERS (lane CAPI-STATE, 2026-12-06; JSON "digest", docs/plans/SCHEMA_READER_SPEC.md C45):
@@ -1120,6 +1195,9 @@ struct SchemaEstimator(Movable):
     # into the state once and lent at every fit (core/member_host_door.mojo `_aux_lend`); False: such a value is
     # refused at construction, as before
     var aux_lent: Bool
+    # M-MANI SN3 (JSON "aux_slot": "eval_x"): the aux words are lent in `call.eval_x` though the estimator is
+    # unsupervised (UMAP's init array: its member reads y as the categorical target); False: by the role (`_aux_lend`)
+    var aux_eval_x: Bool
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -1163,3 +1241,4 @@ struct SchemaEstimator(Movable):
         self.digest_refused = String("")
         self.digest_refuse_text = List[Int]()
         self.aux_lent = False
+        self.aux_eval_x = False
