@@ -245,8 +245,11 @@ def case_values(case):
     out = {}
     for v in case.get("values", []):
         kind = v["kind"]
+        # a bool carries its value in "integer" (gen_function_schema.py; kpss_test return_statistic): reading only
+        # "number" passed False for every bool (lane FIX-TEMPLATES)
         out[v["key"]] = (None if kind == "None" else v.get("integer") if kind == "int" else
-                         bool(v.get("number")) if kind == "bool" else v.get("text") if kind == "str" else
+                         bool(v.get("integer") or v.get("number")) if kind == "bool" else
+                         v.get("text") if kind == "str" else
                          tuple(v.get("tuple", ())) if kind == "numbers" else v.get("number"))
     return out
 
