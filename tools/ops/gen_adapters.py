@@ -34,10 +34,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from adapter_templates import mojo_template, r_template  # noqa: E402
 from adapter_templates import cpp_template, go_template, julia_template, rust_template  # noqa: E402
+from adapter_templates import python_template  # noqa: E402
 
 TEMPLATES = {r_template.LANG: r_template, mojo_template.LANG: mojo_template}
 for _template in (cpp_template, go_template, julia_template, rust_template):
     TEMPLATES[_template.LANG] = _template
+TEMPLATES[python_template.LANG] = python_template
 MANIFEST = REPO / "capi" / "mojolearn_api.json"
 CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
 FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
