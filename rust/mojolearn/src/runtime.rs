@@ -1531,6 +1531,10 @@ struct Packed<'v> {
     _values: PhantomData<&'v Value>,
 }
 
+/// wiring-contracts "## LENT" (1): the fewest float64 elements the core takes lent (MOJOLEARN_LENT_MIN_ELEMENTS of the
+/// header once lane LENT's define lands; the -sys crate is generated from that header, so the constant moves there then).
+const LENT_MIN_ELEMENTS: usize = 64;
+
 fn or_null<T>(v: &[T]) -> *const T {
     if v.is_empty() {
         ptr::null()
@@ -1597,9 +1601,13 @@ impl<'v> Packed<'v> {
         Ok(p)
     }
 
-    /// The kind word of an ARRAY / INTEGERS value: with MOJOLEARN_VALUE_LENT in a lending pack.
-    fn lent_kind(&self, kind: i64) -> i64 {
-        if self.lend {
+    /// The kind word of an ARRAY value: with MOJOLEARN_VALUE_LENT in a lending pack when it has at least
+    /// LENT_MIN_ELEMENTS elements (wiring-contracts "## LENT" (1): the core makes a view only for kind ARRAY | 256 of at
+    /// least 64 contiguous row-major float64 elements, which a Value::Array's Vec<f64> is; a smaller array goes without
+    /// the flag and the core copies it once). INTEGERS / DATETIMES never carry it: the core copies them (their int64
+    /// conversion) whatever the flag says.
+    fn lent_kind(&self, kind: i64, elements: usize) -> i64 {
+        if self.lend && kind == sys::MOJOLEARN_VALUE_ARRAY && elements >= LENT_MIN_ELEMENTS {
             kind | sys::MOJOLEARN_VALUE_LENT
         } else {
             kind
@@ -1640,7 +1648,7 @@ impl<'v> Packed<'v> {
             }
             Value::Numbers(v) => self.row(sys::MOJOLEARN_VALUE_NUMBERS, 0.0, v.len() as i64, none, v.as_ptr(), ptr::null()),
             Value::Array { data, cols } => {
-                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_ARRAY);
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_ARRAY, data.len());
                 self.row(kind, *cols as f64, data.len() as i64, none, or_null(data), ptr::null())
             }
             Value::Dict(Dict::Text(entries)) => {
@@ -1688,7 +1696,7 @@ impl<'v> Packed<'v> {
                 // "tuples[i] points at its int64 elements row-major" (header, MOJOLEARN_VALUE_INTEGERS): the tuple
                 // slot is typed `const double *` in the C prototype, so the int64 words travel through it as bytes
                 let p = or_null(data).cast::<f64>();
-                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_INTEGERS);
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_INTEGERS, data.len());
                 self.row(kind, *cols as f64, data.len() as i64, none, p, ptr::null());
             }
             Value::Texts(items) => {
@@ -1702,7 +1710,7 @@ impl<'v> Packed<'v> {
                 // "laid out as INTEGERS (integers[i] its count, numbers[i] its columns, tuples[i] its int64 words)";
                 // lent as an INTEGERS value is (header MOJOLEARN_VALUE_LENT: "an ARRAY, INTEGERS or DATETIMES value")
                 let p = or_null(ns).cast::<f64>();
-                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_DATETIMES);
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_DATETIMES, ns.len());
                 self.row(kind, *cols as f64, ns.len() as i64, none, p, ptr::null());
             }
         }
