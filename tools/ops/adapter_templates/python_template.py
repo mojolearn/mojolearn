@@ -36,7 +36,9 @@ THE NAME RULE (one rule, collisions refused in words):
 What is offered: the Python rule `python_method_reason` (lane A3-PYTHON, ABI 10; offer.py's rule less what this runtime
 now serves: RESULT methods through mojolearn_member_call_named, fits without X, a TRANSFORM's y, partial_fit's
 classes, required method keywords, the protocol methods), each method left out listed with its reason
-(`python_offered`). The public module layout is the existing package's (`old_layout`, read from bindings/mojolearn).
+(`python_offered`). The public module layout is the manifest's (each estimator's "modules", `public_layout`), and
+until the schema carries it the existing package's (`old_layout`, read from bindings/mojolearn: a fallback only, so
+deleting bindings/ never silently flattens the import paths once the schema has the key).
 """
 import ast
 import json
@@ -353,7 +355,7 @@ def python_offered(manifest):
     seen = {}
     modules = {f["module"].split(".")[0] for f in manifest.get("functions", []) if f.get("module")}
     modules |= {c["module"].split(".")[0] for c in manifest.get("constants", []) if c.get("module")}
-    modules |= set(old_layout())
+    modules |= set(public_layout(manifest))
     for e in estimators:
         name = e["name"]
         try:
@@ -462,6 +464,24 @@ def _static_all(path, sklearn_layout):
     return names
 
 
+def public_layout(manifest):
+    """{public submodule: the estimator names it holds}: THE MANIFEST'S, when its estimators carry "modules" (the
+    public submodules of the package each one is also importable from, e.g. ["linear_model"]; every estimator is
+    top-level too: SHARED NEED of lane AUDIT-A3-PYTHON, a schema key read by tools/ops/gen_member_schema.py and written
+    into capi/mojolearn_api.json), so the generator never reads the tree it is meant to replace. Until the schema
+    carries it, the existing package's layout read from bindings/mojolearn (`old_layout`); with neither, every name is
+    top-level only. A manifest that gives "modules" for some estimators and not others is read as given (an estimator
+    without the key is top-level only): the schema check, not this template, says every estimator has it."""
+    estimators = manifest.get("estimators", [])
+    if any("modules" in e for e in estimators):
+        layout = {}
+        for e in estimators:
+            for module in e.get("modules") or ():
+                layout.setdefault(module, set()).add(e["name"])
+        return layout
+    return old_layout()
+
+
 def old_layout():
     """{public submodule of the existing package: the public names it holds} (bindings/mojolearn/__init__.py
     `_LAZY_NAMES`: a key whose value is None is a submodule, a name whose value is '.<submodule>' lives there; each
@@ -511,9 +531,14 @@ def old_layout():
 # ---- the constants (_generated_constants.py)
 
 
-def package_version():
-    """The release's version (bindings/mojolearn/_version.py `__version__`, read): the C library has no version entry
-    yet (SHARED NEED: mojolearn_core_version, spec 7.2 W1)."""
+def package_version(manifest=None):
+    """The release's version: the manifest's "package_version" when it carries one (SHARED NEED of lane
+    AUDIT-A3-PYTHON: the string tools/ops/gen_member_schema.py writes into core/member_schema_table.mojo
+    SCHEMA_PACKAGE_VERSION, which the library answers by mojolearn_core_version), else bindings/mojolearn/_version.py
+    `__version__`, read (the file the schema generator reads today; it must move out of bindings/ before bindings/ is
+    deleted). The runtime's test compares it with mojolearn_core_version at run time."""
+    if manifest and isinstance(manifest.get("package_version"), str):
+        return manifest["package_version"]
     try:
         found = re.search(r'^__version__\s*=\s*"([^"]+)"', VERSION_FILE.read_text(), re.M)
     except OSError:
@@ -585,8 +610,8 @@ def constants_py(manifest):
            "# constants by module.", REGEN, "#"]
     out += offer.header_lines(left, "#")
     out += ['"""The core\'s words and the public constants (generated)."""', "",
-            "#: the version of the release this package was generated with (bindings/mojolearn/_version.py)",
-            "__version__ = %r" % package_version(),
+            "#: the version of the release this package was generated with (the manifest's package_version)",
+            "__version__ = %r" % package_version(manifest),
             "#: the hash of the estimator schema this package was generated from: the loaded library must have been",
             "#: built from the same (checked at import)",
             "SCHEMA_HASH = %d" % manifest["schema_hash"],
@@ -865,9 +890,9 @@ def estimators_py(manifest):
             "#: every method slot, resolved once at import",
             "_METHODS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
     # the public submodules of the package this one replaces, and the offered estimators each holds (every estimator
-    # is also top-level): python_template.old_layout reads bindings/mojolearn's layout
+    # is also top-level): the manifest's "modules", else (until the schema carries them) bindings/mojolearn's layout
     names = {e["name"] for e in estimators}
-    layout = old_layout()
+    layout = public_layout(manifest)
     out += ["#: {public submodule: the estimators it holds} (the import paths of the package this one replaces:",
             "#: mojolearn_capi.linear_model.Ridge as mojolearn.linear_model.Ridge)", "MODULES = {"]
     for module in sorted(layout):
