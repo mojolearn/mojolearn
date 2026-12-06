@@ -41,6 +41,7 @@ static int failures = 0;
 #define CHECK(cond, ...)                                                                    \
     do {                                                                                    \
         if (!(cond)) {                                                                      \
+            fflush(stdout); /* stdout is block-buffered in a pipe: never split its line */  \
             fprintf(stderr, "capi_smoke: FAIL %s:%d: ", __FILE__, __LINE__);                \
             fprintf(stderr, __VA_ARGS__);                                                   \
             fprintf(stderr, "\n");                                                          \
@@ -798,10 +799,23 @@ static void core_admit_case(void) {
                                      (int64_t)sizeof classes, -1, &r, &c, &t));
     CHECK(r == 1 && c == 2 && t == MOJOLEARN_DTYPE_F64 && classes[0] == 10.0 && classes[1] == 20.0,
           "classes_ %lld x %lld dtype %lld [%g, %g]", (long long)r, (long long)c, (long long)t, classes[0], classes[1]);
+    /* score is the accuracy of the estimator's own predict on the same rows (scikit-learn ClassifierMixin.score:
+       accuracy_score(y, self.predict(X))). A bootstrapped 10-tree forest need not fit every training row, so the
+       expected value is counted from predict, never assumed 1 (the first ABI 6 run scored 0.95: 19 of 20). */
+    double fitted[n];
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, fitted,
+                             n, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
+    int hits = 0, valid = 1;
+    for (int i = 0; i < n; i++) {
+        valid = valid && (fitted[i] == 10.0 || fitted[i] == 20.0);
+        hits += fitted[i] == labels[i];
+    }
+    CHECK(valid, "labelled predict on the fit rows returned a value that is not a class label");
     double score = -1;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, fx, n, d, MOJOLEARN_DTYPE_F32, labels, n, 1,
                              MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, &score));
-    CHECK(score == 1.0, "labelled score %g (expected 1)", score);
+    CHECK(score == (double)hits / n && hits >= n - 2, "labelled score %g (predict matches %d of %d)", score, hits,
+          (int)n);
     double unseen[2] = {10.0, 99.0}; /* 99 was never a class: a miss, as scikit-learn's accuracy counts it */
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, q, 2, d, MOJOLEARN_DTYPE_F32, unseen, 2, 1,
                              MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, &score));
@@ -1118,6 +1132,9 @@ static void conformance_case(void) {
 }
 
 int main(void) {
+    /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
+       (the ABI 6 log split a "refused as expected" line at the 4 KiB buffer boundary around a FAIL) */
+    setvbuf(stdout, NULL, _IOLBF, 0);
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_FOREST, MOJOLEARN_DEVICE_CPU));

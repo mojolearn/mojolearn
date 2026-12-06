@@ -206,7 +206,18 @@ def core_admit_case() raises:
     _require(got[0] == 10.0 and got[1] == 20.0, "labelled predict " + String(got[0]) + ", " + String(got[1]))
     var classes = model.classes_()
     _require(len(classes) == 2 and classes[0] == 10.0 and classes[1] == 20.0, "classes_ of a labelled fit")
-    _require(model.score(x, labels, n, 2) == 1.0, "labelled score")
+    # score is the accuracy of the model's own predict on the same rows (scikit-learn ClassifierMixin.score); a
+    # bootstrapped 10-tree forest need not fit every training row, so the expected value is counted, never assumed 1
+    # (the C smoke's first ABI 6 run scored 0.95 on this fixture).
+    var fitted = model.predict_labels(x, n, 2)
+    var hits = 0
+    for i in range(n):  # small-loop(fixture rows)
+        _require(fitted[i] == 10.0 or fitted[i] == 20.0, "labelled predict on the fit rows " + String(fitted[i]))
+        if fitted[i] == labels[i]:
+            hits += 1
+    var score = model.score(x, labels, n, 2)
+    _require(score == Float64(hits) / Float64(n) and hits >= n - 2,
+             "labelled score " + String(score) + " (predict matches " + String(hits) + " of " + String(n) + ")")
     var importances = model.feature_importances_()
     _require(len(importances) == 2 and abs(Float64(importances[0] + importances[1]) - 1.0) <= 1e-4,
              "feature_importances_ of fit(feature_importances=True)")
