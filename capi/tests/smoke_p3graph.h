@@ -4,8 +4,10 @@
  * by capi_smoke.c after its helpers (OK / CHECK / REFUSED / EXPECT_TEXT / last_error / attr_i64). Part "p3graph".
  *
  * THE DECIDING TEST (C_LIBRARY_PASS3_SPEC.md 7.1 row N-GRAPH): PageRank, Louvain, Leiden, PAGA and PhenoGraph made BY
- * NAME, fitted on a dense and a CSR graph (MOJOLEARN_DTYPE_CSR, core/member_csr_input.mojo), every method and every
- * attribute read, refusals in the Python door's words (each cites its source), two equal fits giving equal bytes.
+ * NAME, fitted on a dense and a CSR graph (MOJOLEARN_LAYOUT_SPARSE with the mojolearn_sparse descriptor,
+ * core/member_csr_input.mojo after lane M-MANI's audit: zero- and one-based, int32 and int64 indices, the NULL-data
+ * pattern form), every method and every attribute read, refusals in the Python door's words (each cites its source),
+ * two equal fits giving equal bytes.
  * Expectations:
  *   Louvain on the oracle graph checks/oracle_fixtures/cluster/Louvain.oracle case "two_cliques" (networkx 3.7
  *     louvain_communities, seed 0): the 16 x 16 adjacency below is that case's "in" line (1065353216 = 1.0f), its
@@ -32,10 +34,14 @@
 #include <stdio.h>
 #include <string.h>
 
-#ifndef MOJOLEARN_DTYPE_CSR
-/* the core's CSR X dtype word (core/member_csr_input.mojo MEMBER_CSR); the header constant is W1's to add (lane
-   M-MANI's SHARED NEED 1): until then the case names the core's value */
-#define MOJOLEARN_DTYPE_CSR 8
+#ifndef MOJOLEARN_LAYOUT_SPARSE
+/* the sparse X form of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1 (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE and
+   its descriptor words); the header struct and constants are W1's to add (audit-p3-m-mani-RESULT.md SHARED NEED 1):
+   until then the case names the core's values (the same guard as smoke_p3mani.h) */
+#define MOJOLEARN_LAYOUT_SPARSE 1024
+#define MOJOLEARN_SPARSE_CSR 1
+#define MOJOLEARN_SPARSE_CSC 2
+#define MOJOLEARN_SPARSE_ONE_BASED 1
 #endif
 
 enum { P3G_N = 16, P3G_CAP = 512 };
@@ -51,25 +57,38 @@ static const unsigned char p3g_cliques[P3G_N][P3G_N] = {
     {0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1}, {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1},
     {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1}, {0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0}};
 
-/* the graph in the two forms: dense float32 n x n, and its CSR (int64 offsets, int32 columns, float32 weights) with
-   the C form's seven words (core/member_csr_input.mojo) */
+/* the graph in the two forms: dense float32 n x n, and its CSR (int64 offsets, int32 columns, float32 weights) as
+   the mojolearn_sparse descriptor's twelve int64 words (layout, rows, cols, nnz, data, data dtype, indices, index
+   dtype, pointers, pointer dtype, flags, reserved: core/member_csr_input.mojo, C_LIBRARY_SPARSE_INPUT.md 2.1) */
 typedef struct {
     int64_t n, nnz;
     float dense[P3G_CAP];
     int64_t indptr[P3G_N + 1];
     int32_t indices[P3G_CAP];
     float data[P3G_CAP];
-    int64_t words[7];
+    int64_t words[12];
 } p3g_graph;
 
+static void p3g_descriptor(int64_t *w, int64_t n, int64_t nnz, const void *data, int64_t data_dtype,
+                           const void *indices, int64_t index_dtype, const void *pointers, int64_t pointer_dtype,
+                           int64_t flags) {
+    w[0] = MOJOLEARN_SPARSE_CSR;
+    w[1] = n;
+    w[2] = n;
+    w[3] = nnz;
+    w[4] = (int64_t)(intptr_t)data;
+    w[5] = data_dtype;
+    w[6] = (int64_t)(intptr_t)indices;
+    w[7] = index_dtype;
+    w[8] = (int64_t)(intptr_t)pointers;
+    w[9] = pointer_dtype;
+    w[10] = flags;
+    w[11] = 0;
+}
+
 static void p3g_csr_words(p3g_graph *g) {
-    g->words[0] = (int64_t)(intptr_t)g->indptr;
-    g->words[1] = MOJOLEARN_DTYPE_I64;
-    g->words[2] = (int64_t)(intptr_t)g->indices;
-    g->words[3] = MOJOLEARN_DTYPE_I32;
-    g->words[4] = (int64_t)(intptr_t)g->data;
-    g->words[5] = MOJOLEARN_DTYPE_F32;
-    g->words[6] = g->nnz;
+    p3g_descriptor(g->words, g->n, g->nnz, g->data, MOJOLEARN_DTYPE_F32, g->indices, MOJOLEARN_DTYPE_I32, g->indptr,
+                   MOJOLEARN_DTYPE_I64, 0);
 }
 
 /* the dense matrix's nonzeros as its CSR, row by row in ascending column */
@@ -141,7 +160,13 @@ static int64_t p3g_fit_dense(int64_t family, int64_t state, p3g_graph *g, int64_
 }
 
 static int64_t p3g_fit_csr(int64_t family, int64_t state, p3g_graph *g, int64_t fit_output, int32_t *dst) {
-    return p3g_fit(family, state, g->words, g->n, g->n, MOJOLEARN_DTYPE_CSR, NULL, 0, fit_output, dst);
+    return p3g_fit(family, state, g->words, g->n, g->n, MOJOLEARN_LAYOUT_SPARSE, NULL, 0, fit_output, dst);
+}
+
+/* a fit of the sparse X whose descriptor is `w` (n x n), no y */
+static int64_t p3g_fit_sparse(int64_t family, int64_t state, const int64_t *w, int64_t n, int64_t fit_output,
+                              int32_t *dst) {
+    return p3g_fit(family, state, w, n, n, MOJOLEARN_LAYOUT_SPARSE, NULL, 0, fit_output, dst);
 }
 
 /* labels_ (int32, n) into buf; its count */
@@ -204,6 +229,24 @@ static void p3g_louvain(void) {
     OK(p3g_fit_csr(family, state, &g, 0, NULL));
     CHECK(p3g_cliques_labels_ok(b, p3g_labels(est, state, b, P3G_N)), "Louvain CSR: labels_ differ from the oracle's");
     CHECK(p3g_modularity_ok(p3g_f64(est, state, "modularity_")), "Louvain CSR: modularity_ outside the oracle's tolerance");
+    /* the pattern form (data NULL): Python's (indptr, indices, n) tuple, every edge weight 1 (bindings/
+       neighbors_graph_native_door.mojo `_csr_lists`, vals None); the oracle graph is 0 / 1, so the unweighted graph is
+       the same graph: the oracle's partition and modularity (audit-p3-n-graph) */
+    int64_t pattern[12];
+    p3g_descriptor(pattern, g.n, g.nnz, NULL, MOJOLEARN_DTYPE_F32, g.indices, MOJOLEARN_DTYPE_I32, g.indptr,
+                   MOJOLEARN_DTYPE_I64, 0);
+    OK(p3g_fit_sparse(family, state, pattern, g.n, 0, NULL));
+    CHECK(p3g_cliques_labels_ok(b, p3g_labels(est, state, b, P3G_N)), "Louvain pattern CSR: labels_ differ from the oracle's");
+    CHECK(p3g_modularity_ok(p3g_f64(est, state, "modularity_")), "Louvain pattern CSR: modularity_ outside the oracle's tolerance");
+    /* a descriptor whose nnz exceeds indptr[n]: the door's CSR check (neighbors/neighbors_graph_run.mojo:154-164,
+       `_csr_graph_of`), its words */
+    int64_t longer[12];
+    p3g_descriptor(longer, g.n, g.nnz + 1, g.data, MOJOLEARN_DTYPE_F32, g.indices, MOJOLEARN_DTYPE_I32, g.indptr,
+                   MOJOLEARN_DTYPE_I64, 0);
+    REFUSED(p3g_fit_sparse(family, state, longer, g.n, 0, NULL), "Louvain CSR with nnz != indptr[n]");
+    EXPECT_TEXT("the CSR adjacency's indices must hold indptr[n] entries");
+    /* a refused fit keeps the last one: the pattern fit's labels */
+    CHECK(p3g_cliques_labels_ok(b, p3g_labels(est, state, b, P3G_N)), "Louvain: a refused fit changed labels_");
     /* fit_predict writes labels_ */
     memset(fp, 0xff, sizeof fp);
     OK(p3g_fit_dense(family, state, &g, MOJOLEARN_OP_PREDICT, fp));
@@ -225,6 +268,11 @@ static void p3g_louvain(void) {
     OK(p3g_new(est, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     REFUSED(p3g_fit(family, state, g.dense, 4, 3, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL), "Louvain on a 4 x 3 X");
     EXPECT_TEXT("the adjacency matrix must be square");
+    /* a dense X of no columns: admit_family's emptiness words (bindings/admitted_family_door.mojo:134-142), before the
+       square test (needs the host door's GRAPH row: audit-p3-n-graph-RESULT.md SHARED NEED 2) */
+    REFUSED(p3g_fit(family, state, g.dense, 4, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL), "Louvain on a 4 x 0 X");
+    EXPECT_TEXT("mojolearn: adjacency is empty, shape (4, 0): Found array with 0 feature(s) (shape=(4, 0)) while a "
+                "minimum of 1 is required.");
     /* label_order: bindings/neighbors_graph_native_door.mojo:119 -> neighbors/neighbors_graph_run.mojo:451-458 */
     OK(mojolearn_member_free(family, state));
     const char *kl[1] = {"label_order"};
@@ -355,6 +403,23 @@ static void p3g_pagerank(void) {
     REFUSED(p3g_fit_dense(family, state, &g, 0, NULL), "PageRank max_iter=1 on a star");
     EXPECT_TEXT("RuntimeError: PageRank: power iteration failed to converge within 1 iterations");
     OK(mojolearn_member_free(family, state));
+    /* max_iter=1.5: the door runs int(1.5) = 1 iteration and names str(max_iter) as given
+       (bindings/xneighbors_public_door.mojo:2618, :2656 family_str) */
+    int64_t kkf[1] = {MOJOLEARN_VALUE_FLOAT};
+    double nf[1] = {1.5};
+    int64_t if0[1] = {0};
+    OK(p3g_new(est, 1, ki, kkf, nf, if0, NULL, NULL, &family, &state));
+    REFUSED(p3g_fit_dense(family, state, &g, 0, NULL), "PageRank max_iter=1.5 on a star");
+    EXPECT_TEXT("RuntimeError: PageRank: power iteration failed to converge within 1.5 iterations");
+    OK(mojolearn_member_free(family, state));
+    /* personalization given as text: the sequence reader's words (bindings/sequential_inputs_door.mojo:170-171) */
+    int64_t kkt[1] = {MOJOLEARN_VALUE_TEXT};
+    const char *tt[1] = {"abc"};
+    REFUSED(p3g_new(est, 1, kp, kkt, np, if0, tt, NULL, &family, &state) == 0
+                ? p3g_fit_dense(family, state, &g, 0, NULL) : 1,
+            "PageRank personalization='abc'");
+    EXPECT_TEXT("TypeError: inputs must contain numeric scalars");
+    if (state) OK(mojolearn_member_free(family, state));
 }
 
 /* ---- PAGA */
@@ -368,15 +433,30 @@ static void p3g_paga(void) {
         groups[i] = i < 8 ? 0 : 1;
         groups64[i] = groups[i];
     }
+    /* the third form (audit-p3-n-graph): the same graph one-based, int32 offsets, int64 columns and no values (PAGA
+       never reads them: the door's `_csr_of`), with the groups as floats truncated toward zero by Array.astype's rule
+       (bindings/xneighbors_public_door.mojo:2971 admit_typed(labels, '<i4')): 0.5 -> 0, 1.75 -> 1, the same groups */
+    int32_t one_ptr[P3G_N + 1];
+    int64_t one_idx[P3G_CAP];
+    float groups_f[P3G_N];
+    for (int i = 0; i <= P3G_N; i++) one_ptr[i] = (int32_t)g.indptr[i] + 1;
+    for (int64_t e = 0; e < g.nnz; e++) one_idx[e] = (int64_t)g.indices[e] + 1;
+    for (int i = 0; i < P3G_N; i++) groups_f[i] = i < 8 ? 0.5f : 1.75f;
+    int64_t one_based[12];
+    p3g_descriptor(one_based, P3G_N, g.nnz, NULL, MOJOLEARN_DTYPE_F32, one_idx, MOJOLEARN_DTYPE_I64, one_ptr,
+                   MOJOLEARN_DTYPE_I32, MOJOLEARN_SPARSE_ONE_BASED);
     int64_t family = -1, state = 0;
     OK(p3g_new(est, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    float conn_bytes[2][2];
-    for (int form = 0; form < 2; form++) {
+    float conn_bytes[3][2];
+    for (int form = 0; form < 3; form++) {
         if (form == 0)
             OK(p3g_fit(family, state, g.dense, P3G_N, P3G_N, MOJOLEARN_DTYPE_F32, groups, MOJOLEARN_DTYPE_I32, 0, NULL));
-        else
-            OK(p3g_fit(family, state, g.words, P3G_N, P3G_N, MOJOLEARN_DTYPE_CSR, groups64, MOJOLEARN_DTYPE_I64, 0,
+        else if (form == 1)
+            OK(p3g_fit(family, state, g.words, P3G_N, P3G_N, MOJOLEARN_LAYOUT_SPARSE, groups64, MOJOLEARN_DTYPE_I64, 0,
                        NULL));
+        else
+            OK(p3g_fit(family, state, one_based, P3G_N, P3G_N, MOJOLEARN_LAYOUT_SPARSE, groups_f, MOJOLEARN_DTYPE_F32,
+                       0, NULL));
         CHECK(attr_i64(est, state, "n_groups_") == 2, "PAGA: n_groups_ (expected 2)");
         int32_t sizes[2] = {0, 0};
         int64_t r = 0, c = 0, t = -1;
@@ -403,9 +483,15 @@ static void p3g_paga(void) {
             conn_bytes[form][a] = data[0];
         }
     }
-    /* the dense and CSR graphs (int32 and int64 groups) are the same graph: the same connectivity */
-    CHECK(conn_bytes[0][0] == conn_bytes[1][0] && conn_bytes[0][1] == conn_bytes[1][1],
+    /* the dense and the two CSR forms (int32, int64 and float groups) are the same graph: the same connectivity */
+    CHECK(conn_bytes[0][0] == conn_bytes[1][0] && conn_bytes[0][1] == conn_bytes[1][1]
+              && conn_bytes[0][0] == conn_bytes[2][0] && conn_bytes[0][1] == conn_bytes[2][1],
           "PAGA: the dense and CSR forms of one graph give two connectivities");
+    /* a NaN group: Array.astype's refusal (core/admitted_convert.mojo:124-125, Python's words) */
+    groups_f[3] = NAN;
+    REFUSED(p3g_fit(family, state, g.dense, P3G_N, P3G_N, MOJOLEARN_DTYPE_F32, groups_f, MOJOLEARN_DTYPE_F32, 0, NULL),
+            "PAGA with a NaN group");
+    EXPECT_TEXT("cannot convert float NaN to integer");
     /* fit without y: Python's argument binding (PAGA.fit(self, A, y)) */
     REFUSED(p3g_fit(family, state, g.dense, P3G_N, P3G_N, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL), "PAGA.fit without y");
     EXPECT_TEXT("TypeError: PAGA.fit() missing 1 required positional argument: 'y'");
