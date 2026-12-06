@@ -407,9 +407,15 @@ def archive_load_agglomerative(members: List[NativeArchiveDecoded], index: Int) 
     load.put(String("prediction_data"), archive_value_bool(True))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[1]], 1, n))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[0]], n, nf))
-    # n_boruvka_rounds_ and n_connected_components_ are not in the file (AgglomerativeClustering.load sets neither)
+    # n_boruvka_rounds_ and n_connected_components_ are not in the file, nor the merge tree (children_,
+    # distances_): AgglomerativeClustering.load sets none of them (bindings/host_archive_native_door.mojo:577-613
+    # sets n_clusters_, n_leaves_, labels_, _fit_X, n_features_in_): placeholders for the import, refused after it
     var scalars: List[Float64] = [Float64(k), 0.0, 0.0]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.not_held(String("children_"))
+    load.not_held(String("distances_"))
+    load.not_held(String("n_boruvka_rounds_"))
+    load.not_held(String("n_connected_components_"))
     load.fitted_shape(nf, 1, 0)
     return load^
 
@@ -480,14 +486,32 @@ def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raise
     var affinity = archive_saved_text(members, String("affinity"))
     load.put(String("affinity"), archive_value_text(affinity))
     load.put(String("prediction_data"), archive_value_bool(True))
-    load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[4]], 1, n))
+    # THE TRAINING BLOCK FIRST (lane AUDIT-P3-S1; spectral/spectral_member.mojo `_import`: "the training block comes
+    # first (it sets rows and features)"; the eigenvectors and the degree diagonal are sized by its rows), in the
+    # order the Python package's own import of a loaded model makes (bindings/member_spectral_boundary_door.mojo
+    # :612-621): the saved rows ('nearest_neighbors'), or for 'precomputed' an n x 0 block that carries n only
+    if plan.blocks[5] >= 0:
+        load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 6, members[plan.blocks[5]], n, nf))
+    elif affinity == "precomputed":
+        load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 6, 0, n, 0, MEMBER_F32))
+    else:
+        # the Python package loads such a file and refuses its first predict in these words (:578-581); a C state
+        # cannot exist without the rows the member's completion checks, so the load refuses in the same words
+        raise Error("mojolearn SpectralClustering.predict: prediction data was not stored. Fit with"
+            + " SpectralClustering(prediction_data=True), which keeps the eigenpairs, degrees and centroids"
+            + " the Nystrom extension needs (DEVIATION 2860)")
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[0]], 1, k))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[1]], n, k))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[2]], 1, n))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 5, members[plan.blocks[3]], clusters, k))
-    if plan.blocks[5] >= 0:
-        load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 6, members[plan.blocks[5]], n, nf))
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[4]], 1, n))
     var scalars: List[Float64] = [Float64(k), -1.0]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    # SpectralClustering.load (bindings/host_archive_native_door.mojo:1164-1220) sets no embedding_ (the file holds
+    # the prediction data, not the embedding) and n_features_in_ only with the saved training rows
+    # (affinity='nearest_neighbors', :1210-1212): refused in Python's words, never an empty block or 0
+    load.not_held(String("embedding_"))
+    if plan.blocks[5] < 0:
+        load.not_held(String("n_features_in_"))
     load.fitted_shape(nf, 1, 0)
     return load^

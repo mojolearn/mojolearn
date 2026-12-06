@@ -131,6 +131,12 @@ def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises
             raise Error("mojolearn: the model bytes hold a " + saved + " with no classes member")
         load.classes = outputs
         archive_load_classes(load, members[classes])
+    # (lane AUDIT-P3-S1) the forest file holds the five model arrays and meta only: the loaded Python model has no
+    # feature_importances_ and no out-of-bag attributes (bindings/host_archive_native_door.mojo:2082-2142 sets
+    # neither), so they are refused in its words after the load (each name the class's schema lists)
+    load.not_held(String("feature_importances_"))
+    load.not_held(String("oob_score_"))
+    load.not_held(String("oob_decision_function_") if classifier else String("oob_prediction_"))
     load.fitted_shape(features, 1, outputs if classifier else 0)
     return load^
 
@@ -169,7 +175,16 @@ def archive_save_iforest(plan: MemberPlan, record: MemberSchemaRecord, state: In
         1 if archive_word(record, 11) != 0.0 else 0, Int(archive_f64_at(scalars, 2, est)),
         Int(archive_f64_at(scalars, 1, est)),
     ]
-    var reals: List[Float64] = [archive_word(record, 4), archive_word(record, 8), archive_word(record, 12),
+    # Python's OWN FIELDS, not the NEW words (lane AUDIT-P3-S1): `_validate_params` stores _max_samples_frac 1.0
+    # unless max_samples is a fraction (mode 2) and _max_features_frac 1.0 unless max_features is a fraction (mode
+    # 0) (bindings/trees_public_iforest_door.mojo:129-146, :160-172); the schema's int forms write no fraction
+    # word (core/schema/isolation_forest.json max_samples {"2": 1, "3": value}, max_features {"6": 1, "7": value}),
+    # so a word read would save whatever word 4 / 8 held. The int words (3, 7), max_depth -1 for None (word 5,
+    # "none": -1), the seed 0 for None (word 10, "none": 0) and contamination 0.0 for 'auto' (word 12) are already
+    # Python's values (:129-189)
+    var samples_frac = archive_word(record, 4) if archive_word_int(record, 2) == 2 else 1.0
+    var features_frac = archive_word(record, 8) if archive_word_int(record, 6) == 0 else 1.0
+    var reals: List[Float64] = [samples_frac, features_frac, archive_word(record, 12),
                                 archive_f64_at(scalars, 0, est)]
     return native_archive_iforest_members(admitted^, est, archive_is_fast(plan), ints, reals)
 
@@ -207,6 +222,9 @@ def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) rais
     var nf = w[9]
     if not forest:
         ref x = members[plan.blocks[0]]
+        if len(x.layout.shape) != 2:  # UNTRUSTED (lane AUDIT-P3-S1): the rows' rank before its first extent is read
+            raise Error("ValueError: mojolearn: the model bytes hold training rows of rank "
+                + String(len(x.layout.shape)) + "; an IsolationForest file holds a matrix")
         load.fit_rows.append(archive_block_of(0, x, x.layout.shape[0], nf))
         load.fitted_shape(nf, 1, 0)
         return load^

@@ -478,7 +478,9 @@ def archive_block_of(block: Int, member: NativeArchiveDecoded, rows: Int, cols: 
     Fortran-ordered member of rank >= 2: the old loaders reordered it the same way, `_archive_exact`)."""
     var dtype = archive_member_dtype(member)
     var count = member.layout.count
-    if rows * cols != count:
+    # UNTRUSTED (lane AUDIT-P3-S1): `rows` / `cols` come from the file's meta words; two negative extents multiply to
+    # a positive count, so each is checked on its own before the product is compared
+    if rows < 0 or cols < 0 or rows * cols != count:
         raise Error("RuntimeError: mojolearn core: model field '" + member.name + "' holds " + String(count)
             + " values, its block " + String(rows) + " x " + String(cols))
     if not member.layout.fortran or len(member.layout.shape) < 2:
@@ -541,6 +543,16 @@ struct ArchiveLoad(Movable):
     # them (the member's own fit, with the saved settings and seed), as the Python package's loaded model fits them
     # at its first score; empty: the blocks are imported
     var fit_rows: List[ArchiveBlock]
+    # (lane AUDIT-P3-S1) the public attributes the file does NOT hold, which the Python package's loaded model
+    # therefore lacks (its load sets none of them): after the load each is refused in Python's words
+    # ("AttributeError: '<Class>' object has no attribute '<name>'", core/member_schema_run.mojo through
+    # MemberSchemaRecord.absent_attributes) instead of answering the placeholder word the import needed; a fit of
+    # the loaded state makes them present again (`keep_fit` clears the list)
+    var absent: List[String]
+    # (lane AUDIT-P3-S1) blocks imported AFTER the completing import (no MEMBER_IMPORT_DONE): a word the member's
+    # completion rebuilds from its machines and the file holds (the kernel SVM's binary n_iter_, which its
+    # `_binary_layout` resets to the machine table's 0); empty for every other format
+    var after: List[ArchiveBlock]
 
     def __init__(out self, var estimator: String):
         self.estimator = estimator^
@@ -548,6 +560,8 @@ struct ArchiveLoad(Movable):
         self.values = List[SchemaValue]()
         self.blocks = List[ArchiveBlock]()
         self.fit_rows = List[ArchiveBlock]()
+        self.absent = List[String]()
+        self.after = List[ArchiveBlock]()
         self.classes = 0
         self.labels_dtype = -1
         self.labels_count = 0
@@ -562,6 +576,10 @@ struct ArchiveLoad(Movable):
 
     def block(mut self, var item: ArchiveBlock):
         self.blocks.append(item^)
+
+    def not_held(mut self, name: String):
+        """Public attribute `name` is not in the file (the Python package's loaded model has no such attribute)."""
+        self.absent.append(name.copy())
 
     def fitted_shape(mut self, features: Int, outputs: Int, classes: Int):
         self.shape = List[Int]()
@@ -637,6 +655,9 @@ def archive_load_classes(mut load: ArchiveLoad, member: NativeArchiveDecoded) ra
     ref layout = member.layout
     var n = layout.count
     if layout.kind == 1:
+        if len(member.texts) < n:  # UNTRUSTED (lane AUDIT-P3-S1): the decoded cells, never past them
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(len(member.texts))
+                + " class names for " + String(n) + " saved classes")
         var values = List[String]()
         for c in range(n):  # small-loop(the saved classes, once per load)
             values.append(archive_text_string(member.texts[c].points))
@@ -743,7 +764,14 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 call.classes = load.classes if i == count - 1 else 0
                 call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
                 _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
+            for i in range(len(load.after)):  # driver-loop: over the words imported after completion (none or one)
+                ref item = load.after[i]
+                var call = MemberCall(made.plan.route, made.state)
+                call.block = item.block
+                call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
+                _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
             _ = load.blocks  # the owned words are read by IMPORT through their addresses: kept alive past it
+            _ = load.after
             made.record.forget_fit()
             if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
                 made.record.fitted_shape = load.shape.copy()
@@ -752,6 +780,11 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                                                       Int(load.labels.unsafe_ptr()), load.labels_count)
             made.record.keep_labels(restored^)
         _ = load.labels
+        # the attributes the file does not hold (lane AUDIT-P3-S1): refused in Python's words, never a placeholder
+        # word (core/member_schema_state.mojo `absent_attributes`, read by core/member_schema_run.mojo
+        # `schema_attribute_read`: SHARED NEEDS 1 and 2 of audit-p3-s1-RESULT.md); set last, after every record
+        # change of this load (keep_fit and forget_fit clear it: a later fit or import makes them the state's own)
+        made.record.absent_attributes = load.absent.copy()
     except error:
         _free_made(made)
         raise error^

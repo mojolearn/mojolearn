@@ -105,9 +105,8 @@ def archive_save_decomposition(plan: MemberPlan, record: MemberSchemaRecord, sta
 
 def archive_load_decomposition(members: List[NativeArchiveDecoded], pca: Bool) raises -> ArchiveLoad:
     """PCA.load / TruncatedSVD.load through C. A TruncatedSVD file holds no explained_variance_ /
-    explained_variance_ratio_ (Python's loaded model has neither): their blocks are imported EMPTY (1 x 0), so the
-    loaded state never answers values the file does not hold (core/decomposition_member.mojo's import must take
-    them empty for kind 1: SHARED NEEDS of lane P3-S1)."""
+    explained_variance_ratio_ (Python's loaded model has neither): their blocks are zero placeholders and the two
+    attributes are refused in Python's words after the load (ArchiveLoad.not_held)."""
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_decomposition_plan(members, False, 0, pca, archive_c_ancestry(members))
@@ -133,9 +132,17 @@ def archive_load_decomposition(members: List[NativeArchiveDecoded], pca: Bool) r
     var scalars: List[Float64] = [Float64(nc), Float64(nf)]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     load.block(archive_block_of(_DECOMP_COMPONENTS, members[plan.blocks[ARCHIVE_DECOMP_COMPONENTS]], nc, nf))
-    load.block(ArchiveBlock(_DECOMP_VARIANCE, 0, 1, 0, MEMBER_F32))
-    load.block(ArchiveBlock(_DECOMP_RATIO, 0, 1, 0, MEMBER_F32))
+    # (lane AUDIT-P3-S1) the member's completion needs both variance blocks of the fitted size
+    # (core/decomposition_member.mojo `_import` :1213-1216; the lane's EMPTY blocks were refused there): they are
+    # imported as zero placeholders, which no transform reads, and the two attributes are refused after the load in
+    # Python's words (TruncatedSVD.load sets neither: bindings/host_archive_native_door.mojo:186-189). No member
+    # edit is needed (the lane's SHARED NEED 1 is withdrawn)
+    var zeros = List[Float64](length=nc, fill=0.0)
+    load.block(archive_block_f32(_DECOMP_VARIANCE, zeros, 1, nc))
+    load.block(archive_block_f32(_DECOMP_RATIO, zeros, 1, nc))
     load.block(archive_block_of(_DECOMP_SINGULAR, members[plan.blocks[ARCHIVE_DECOMP_SINGULAR]], 1, nc))
+    load.not_held(String("explained_variance_"))
+    load.not_held(String("explained_variance_ratio_"))
     return load^
 
 

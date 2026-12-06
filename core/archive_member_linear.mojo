@@ -124,6 +124,19 @@ def archive_load_standard(members: List[NativeArchiveDecoded]) raises -> Archive
     var load = ArchiveLoad(ancestry[0].copy())
     load.mode = _mode_word(plan.mode)
     var d = plan.features
+    # UNTRUSTED (lane AUDIT-P3-S1): n_features_in_ is a meta word; the reader checks it against every per-feature
+    # member the file holds, but a file with neither mean nor scale nor per-feature counts holds none, and the stats
+    # block below is 3 x d words allocated here. Such a file is refused when d is negative or when its 12 * d
+    # bytes of placeholder rows would exceed 2**28 words of float32 (1 GiB): an untrusted header never sizes an
+    # allocation it does not back with bytes (a file whose members hold d values is bounded by its own bytes)
+    var backed = False
+    for r in range(len(plan.statistics)):  # small-loop(the three statistic rows)
+        backed = backed or plan.statistics[r] >= 0
+    backed = backed or (plan.integer_count < 0 and not plan.scalar_count)
+    if d < 0 or (not backed and d > (1 << 28) // 3):
+        raise Error("ValueError: mojolearn: the model bytes say n_features_in_=" + String(d) + " and hold no "
+            + "per-feature member; a StandardScaler file of more than " + String((1 << 28) // 3)
+            + " features holds its statistics")
     load.put(String("with_mean"), archive_value_bool(plan.with_mean))
     load.put(String("with_std"), archive_value_bool(plan.with_std))
     var kind = SCALER_SEEN_INT
@@ -320,9 +333,14 @@ def archive_load_logistic(members: List[NativeArchiveDecoded]) raises -> Archive
     var nf = plan.ints[0]
     var count = plan.ints[2]
     load.put(String("fit_intercept"), archive_value_bool(plan.ints[1] != 0))
-    # n_iter, objective and retcode are not in the file (LogisticRegression.load sets none of them)
+    # n_iter, objective and retcode are not in the file (LogisticRegression.load sets none of them: "It has no
+    # ``n_iter_``, ``objective_`` or ``retcode_``", bindings/mojolearn/linear_model.py:976-978,
+    # bindings/host_archive_native_door.mojo:616-656): the import's words are placeholders, the attributes refused
     var scalars: List[Float64] = [0.0, 0.0, 0.0, Float64(nf), Float64(count)]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.not_held(String("n_iter_"))
+    load.not_held(String("objective_"))
+    load.not_held(String("retcode_"))
     ref w = members[plan.blocks[1]]
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, w, 1, w.layout.count))
     load.classes = count
