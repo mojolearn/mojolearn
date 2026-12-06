@@ -116,8 +116,10 @@ from core.member_abi import (
     MEMBER_OP_SCORE, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_CLASSIFIER, MEMBER_FIT_OPTIONS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
     MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_DTYPE_UNSAID,
-    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_LABELS_ANY, MEMBER_Y_AS_GIVEN, MEMBER_LABEL_TRANSFORMER, MEMBER_PAIRED,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_LABELS_ANY, MEMBER_Y_AS_GIVEN, MEMBER_X_AS_GIVEN, MEMBER_LABEL_TRANSFORMER,
+    MEMBER_PAIRED,
 )
+from std.memory import bitcast
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
@@ -153,7 +155,7 @@ from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
     member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, member_labels_text_restore, MEMBER_LABELS_CLASSES,
-    MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_ANY_FINITE,
+    MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_ANY_FINITE, member_labels_decode_columns, member_labels_codes_columns,
 )
 from core.member_schema import (
     schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
@@ -169,7 +171,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
-    SCHEMA_INPUT_Y_RAW,
+    SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE,
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
 from core.member_schema_text import schema_float_repr
@@ -375,7 +377,11 @@ def _out_close(sink: _Out, labels: List[MemberLabels]) raises:
     var cols = sink.caller.cols
     var dtype = sink.caller.dtype
     if sink.labels:
-        member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major, sink.member.dtype)
+        if len(labels) > 1 and len(labels) == cols:
+            # a MultiOutputClassifier's predict (audit-p3-e0b F2): column j decoded with output j's labels
+            member_labels_decode_columns(labels, src, dst, dtype, rows, cols, sink.column_major, sink.member.dtype)
+        else:
+            member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major, sink.member.dtype)
     else:
         member_convert(src, sink.member.dtype, cols, dst, dtype, rows, cols, sink.column_major)
     _ = len(sink.held)  # read through `src` above
@@ -405,12 +411,20 @@ def _fit_keyword_method(e: SchemaEstimator, partial: Bool, fit_output: Int) rais
     keywords of its own (a forecaster's forecast(y, h), lane P3-M-FCST SN1; LDA's fit_transform(normalize=), lane
     P3-M-XDEC G2: one text serves both), else fit's (fit_predict and fit_transform pass theirs to fit, as
     scikit-learn's **fit_params). Once per fit given keywords."""
-    if not partial and fit_output != 0:
+    if partial:
+        # the PARTIAL_FIT-op method, whatever its name (lane P3-N-AUTOARIMA SHARED NEED A: AutoARIMA.search is that
+        # operation; scikit-learn's partial_fit otherwise)
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per partial fit given keywords)
+            if e.methods[i].op == MEMBER_OP_PARTIAL_FIT:
+                return i
+        raise Error("ValueError: mojolearn core: " + e.name + " has no partial_fit method in the schema")
+    if fit_output != 0:
+        # fit_predict's own keyword view when it declares keywords (Pelt.fit_predict's pen: audit-p3-n-sigspec X3)
         for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given keywords)
             ref m = e.methods[i]
             if m.op == MEMBER_OP_FIT and m.fit_output == fit_output and len(m.params) > 0:
                 return i
-    return _fit_method(e, String("partial_fit") if partial else String("fit"))
+    return _fit_method(e, String("fit"))
 
 
 def _fit_takes_labels(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
@@ -694,7 +708,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         fit_read = schema_given(fit_at[], fit_keys, fit_values)
         schema_check_missing(fit_at[], fit_read)  # a required fit keyword (forecast(y, h)'s h): Python's binding words
     ref fit_e = fit_at[]
-    if named >= 0 and not call.y.given():
+    if named >= 0 and not call.y.supplied():
+        # decision (o) (audit-a3-r SN1): a GIVEN-but-EMPTY y (a pointer, 0 rows: Python's y=[]) is GIVEN: it reaches the
+        # admission's "Found array with 0 sample(s)" in Python's order, never this missing-argument refusal.
         # A MISSING REQUIRED y (lane P3-W1B, audit-rsce G): the fit method that takes y without the schema's optional
         # mark ("y:...?", SCHEMA_INPUT_Y_OPTIONAL) is refused in Python's argument-binding words, after an unknown
         # keyword (Python binds keywords first) and before any stage, so no adapter decides it by role. A fit given y
@@ -765,7 +781,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         finally:
             _partial_table_kept(classes, kept)
     var x_given = call.x.given()
-    call.x = member_host_cast(call.x, True, x_held)
+    # X AS GIVEN (MEMBER_X_AS_GIVEN, the kind-exact mask read once at construction; audit-p3-n-prophet X1): the caller's
+    # view in its own dtype goes to the member, which admits it; one AND for every other state
+    if (record.mask & MEMBER_X_AS_GIVEN) == 0:
+        call.x = member_host_cast(call.x, True, x_held)
     # the parameter that chooses y's form (spec C41: SelectKBest's score_func) is read BEFORE y, as the Python door
     # reads it (bindings/select_public_door.mojo:365-388: the words, score_func's refusal, then y by the score function:
     # `admit_f32(y, ...)` at :385, which casts an int y and refuses an overflowing float64 one): such an estimator's
@@ -774,7 +793,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # takes an int y; `ints` False passed an int32 y through to the member, which refused it as "not a float32
     # column"). One extra `_fit_takes_labels` read per fit of such an estimator only.
     var y_by_param = named >= 0 and e.y_by_param >= 0
-    if not labels and not y_by_param and not record.y_raw:
+    if not labels and not y_by_param and not record.y_raw and (record.mask & MEMBER_Y_AS_GIVEN) == 0:
         call.y = member_host_cast(call.y, False, y_held)
     # the kind-exact mask and the public class (the schema estimator a state was made from, spec C30, else the
     # capability mask's rule), both read once at construction into the record (lane CAPI-STATE: was a metadata call
@@ -889,7 +908,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         while len(options) < len(record.fit_words):  # small-loop(the fit's option words, once per fit)
             options.append(0.0)
         for k in range(len(record.fit_words)):  # small-loop(the constructor's fit option words)
-            options[k] = options[k] + record.fit_words[k]
+            # the constructor's word where it wrote one, as its BITS, never a sum (audit-p3-n-seqss SN1: 0.0 + w turned
+            # a packed float32 pair whose high half is -0.0 into +0.0, quieted a signalling-NaN payload, flushed a
+            # subnormal int64-bits word under FTZ / DAZ); one integer compare a word
+            if bitcast[DType.uint64](record.fit_words[k]) != 0:
+                options[k] = record.fit_words[k]
     if named >= 0 and len(record.fit_words) > 0 and call.classes > 0:
         # a DICT class_weight (audit-p3-m-trees SN3): its keys matched to THIS fit's classes, the table after its
         # option word (one pass over the estimator's params; nothing for a state without a dict class_weight)
@@ -1055,15 +1078,7 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         ref method = e.methods[i]
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
-        for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
-            if method.out_blocks[k] < 0:
-                continue
-            var export = MemberCall(plan.route, call.state)
-            export.block = method.out_blocks[k]
-            _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
-            var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
-            var rank = method.out_ranks[k] if k < len(method.out_ranks) else -1
-            result.append(member_result_array(name^, export.dst, rank))
+        _result_exports(plan, call.state, method, result)
         return
 
 
@@ -1128,16 +1143,12 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         # a method the C path does not serve yet (spec C27: the method's c_pending words), before anything is read
         # (`member_host_call` checked it already, before the method's keywords: `pending_checked`)
         _pending_refuse(record, operation, call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1)
-    if record.call_refusal.byte_length() > 0:
-        raise Error(record.call_refusal)  # the CALL stage's refusal, kept after the fit (spec C11)
-    if record.call_stage_unfitted:
-        # a state that is never fitted (a splitter: TimeSeriesSplit's test_size / gap / max_train_size refused at
-        # split, as Python stores them and refuses there; audit-p3-n-split R1-7): its CALL-stage params checked at each
-        # call, once per call of such a state only (one Bool for every other)
-        ref unfitted_e = schema_estimator_ref(record.index)[]
-        schema_check_given(unfitted_e, schema_given(unfitted_e, record.keys, record.values), SCHEMA_STAGE_CALL, True,
-                           SchemaAt())
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
+    if record.call_refusal.byte_length() > 0:
+        # the CALL stage's refusal, kept after the fit (spec C11), or made ONCE at construction for a state with no fit
+        # (a splitter, a copula, a Kalman filter: audit-p3-n-rand R1-7 = audit-p3-n-seqss SN3) or before its first fit
+        # (audit-p3-n-geo S-A); {method} is the calling method's name, filled on this refusal path only
+        raise Error(record.call_refusal.replace("{method}", _method_name_of(record, operation, query)))
     if len(record.call_scoped_texts) > 0:
         # a call-stage refusal scoped to some methods (M-NBR SN5: NearestNeighbors' radius by radius_neighbors only);
         # one length test for every other state
@@ -1162,16 +1173,21 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # a method without X given none (spec 2.6; lane R1 READER-3): no X to cast or admit. A state with no such method
     # pays one length test (`no_x`); a call given X is admitted as before
     var no_x = not call.x.given() and len(record.no_x_ops) > 0 and record.no_x(operation, query)
-    # a SPLIT member reads X's row count only and y in its own dtype (lane N-SPLIT / AUDIT-N-SPLIT R1-5): a float64 y
-    # is never narrowed to float32 (two labels equal in float32 stay two classes, as Python's np.unique), no X copy
-    var split = plan.family == MEMBER_FAMILY_SPLIT
-    if not split:
+    # X / y AS GIVEN (MEMBER_X_AS_GIVEN / MEMBER_Y_AS_GIVEN, the kind-exact mask; audit-p3-n-prophet X1, which replaces
+    # audit-p3-n-split R1-5's family test): a SPLIT member reads X's row count only and y in its own dtype (a float64 y
+    # is never narrowed to float32: two labels equal in float32 stay two classes), ProphetForecaster's t, Pelt's signal,
+    # the survival kinds in their own dtype; no copy; one AND for every other state
+    if (mask & MEMBER_X_AS_GIVEN) == 0:
         call.x = member_host_cast(call.x, True, x_held)
-    if ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
+    if labels and operation == MEMBER_OP_SCORE and call.y.given() and len(record.labels) > 1:
+        # a MultiOutputClassifier's labelled SCORE (audit-p3-e0b F3): each output's y column coded by its own labels
+        member_labels_codes_columns(record.labels, call.y, est, codes)
+        call.y = MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, len(record.labels), MEMBER_I32)
+    elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
             call.y.given()):
         member_labels_codes(record.labels[0], call.y, est, codes)
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
-    elif not split:
+    elif (mask & MEMBER_Y_AS_GIVEN) == 0:
         call.y = member_host_cast(call.y, False, y_held)
     # X's finite test where the Python GPU door makes it (`member_host_x_deferred`, KernelSvm's query rule; CPU column:
     # unchanged)
@@ -1371,7 +1387,12 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         while len(options) < len(words):  # small-loop(the call's option words, once per call given keywords)
             options.append(0.0)
         for k in range(len(words)):  # small-loop(the method's option words)
-            options[k] = options[k] + words[k]
+            # the keyword's word as its BITS, never a sum (audit-p3-n-seqss SN1: 0.0 + w turned a packed float32 pair
+            # whose high half is -0.0 into +0.0, would quiet a signalling-NaN payload or flush a subnormal int64-bits
+            # word under FTZ / DAZ); the generator keeps the two lists' declared indexes disjoint, so the call word
+            # stands wherever the keywords wrote nothing
+            if bitcast[DType.uint64](words[k]) != 0:
+                options[k] = words[k]
     var second_dtype = -1
     var second_in_weights = False
     if second.given():
@@ -1388,16 +1409,26 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     _apply(plan, record, operation, call, options, second, second_dtype, True, second_in_weights)
     _ = len(options)  # read by the member through call.params
     if wants_result:
-        ref method = e.methods[m]
-        for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
-            if method.out_blocks[k] < 0:
-                continue
-            var export = MemberCall(plan.route, call.state)
-            export.block = method.out_blocks[k]
-            _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
-            var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
-            var rank = method.out_ranks[k] if k < len(method.out_ranks) else -1
-            result.append(member_result_array(name^, export.dst, rank))
+        _result_exports(plan, call.state, e.methods[m], result)
+
+
+def _result_exports(plan: MemberPlan, state: Int, method: SchemaMethod, mut result: List[ResultArray]) raises:
+    """A RESULT method's data-sized outputs (spec 2.6): each `out_blocks[k]` export block copied ONCE into a
+    `ResultArray` named `out_names[k]` (core/member_result.mojo). An output the member has not for this state (it
+    answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out; a rank -2 output's rank
+    is the member's exported view's `steps` word (audit-p3-n-mixbayes R1-I, one form for audit-p3-n-geo S-B). Once per
+    RESULT call; one compare per array."""
+    for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
+        if method.out_blocks[k] < 0:
+            continue
+        var export = MemberCall(plan.route, state)
+        export.block = method.out_blocks[k]
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
+        if export.block < 0:
+            continue  # the member has no such output for this state (lane N-MIXBAYES R1-E)
+        var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
+        var rank = method.out_ranks[k] if k < len(method.out_ranks) else -1
+        result.append(member_result_array(name^, export.dst, rank))
 
 
 def member_host_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, keys: List[String],
@@ -1612,7 +1643,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var labelled = _labelled(record)
     if not call.y.given():
         raise Error("TypeError: " + est + ".score() missing 1 required positional argument: 'y'")
-    call.x = member_host_cast(call.x, True, x_held)
+    if (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN (audit-p3-n-prophet X1): one AND for every other state
+        call.x = member_host_cast(call.x, True, x_held)
     # the predict's X test where the Python GPU door makes it (KernelSvm's query rule; CPU column: the host scan)
     # a fingerprint SVC / SVR: shape-checked as the door does, never scanned as float32 features (audit-p3-m-svm SN2')
     var fingerprint = kernel_svm_fingerprint(plan.family, record.words)
@@ -1667,7 +1699,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             call.value = member_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows)
         _ = len(predicted)
     else:
-        call.y = member_host_cast(call.y, False, y_held)
+        if (mask & MEMBER_Y_AS_GIVEN) == 0:  # y AS GIVEN (audit-p3-n-prophet X1 (e))
+            call.y = member_host_cast(call.y, False, y_held)
         var targets = call.y.cols if call.y.cols > 0 else 1
         var y = call.y
         if y.stride != targets or y.offset != 0:
@@ -1677,13 +1710,28 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as one target, got " + String(targets)
                 + " columns")
         var predicted = List[Float32](unsafe_uninit_length=rows * targets)
-        predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, targets, MEMBER_F32)
+        # a member whose predict writes float64 (VotingRegressor, BaggingRegressor, a MultiOutputRegressor over a float64
+        # base, a StackingRegressor whose final estimator writes float64) refuses a float32 dst: it writes its own
+        # float64, rounded here once to float32 as the Python door's `admit_f32` of the prediction rounds it
+        # (bindings/trees_public_meta_door.mojo `_regressor_score`). One OUTPUTS question per score call (audit-p3-e1a
+        # SHARED NEED 2 = audit-p3-e0b D); a float32 member then predicts as before
+        var native = _member_said(plan, call.state, MEMBER_OP_PREDICT, call.x.cols, targets)
+        var wide = List[Float64]()
+        if native == MEMBER_F64:
+            wide = List[Float64](unsafe_uninit_length=rows * targets)
+            predict.dst = MemberMatrix(Int(wide.unsafe_ptr()), rows, targets, MEMBER_F64)
+        else:
+            predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, targets, MEMBER_F32)
         try:
             _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
         except error:
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
+        if native == MEMBER_F64:
+            member_convert(Int(wide.unsafe_ptr()), MEMBER_F64, targets, Int(predicted.unsafe_ptr()), MEMBER_F32,
+                           rows, targets, False)
+        _ = len(wide)  # read through the predict and the rounding above
         weights = _score_weights(call, rows, "r2_score", w_held)
         # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
         # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))
@@ -1711,6 +1759,10 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     var answer: List[Int] = [call.out_cols, call.out_dtype]
     if operation == MEMBER_OP_PREDICT and state != 0 and _labelled(record):
         answer[1] = record.labels[0].output_dtype()  # TEXT labels: the class index, int32 (lane P3-W1B)
+        for j in range(1, len(record.labels)):  # small-loop(the outputs: float64 when any output's labels are)
+            # audit-p3-e0b F4 (`_trees_multioutput.py` predict: int64 when every output's labels are integers)
+            if record.labels[j].output_dtype() == MEMBER_F64:
+                answer[1] = MEMBER_F64
     if (operation == MEMBER_OP_INVERSE_TRANSFORM and state != 0 and (record.mask & MEMBER_LABEL_TRANSFORMER) != 0
             and len(record.labels) > 0):
         answer[1] = record.labels[0].output_dtype()  # a label transformer's inverse answers its labels (lane M-PREP)

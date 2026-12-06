@@ -87,7 +87,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST,
-    member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN,
 )
 from core.member_families import MEMBER_FAMILY_SPLIT
 from core.entry_table import EntryRef
@@ -178,7 +178,10 @@ comptime _BAD_TEXT = 2
 comptime _BAD_NONE = 3
 comptime _INT64_MAX = 9223372036854775807
 
-comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
+# X and y AS GIVEN (audit-p3-n-prophet X1 (d), lane W2-CORE): the core's cast sites pass the splitter's X (its row count
+# only) and y (its own dtype: two labels equal in float32 stay two classes) untouched, as the family test did
+comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
+                          | MEMBER_X_AS_GIVEN | MEMBER_Y_AS_GIVEN)
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
