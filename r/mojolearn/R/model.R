@@ -1377,6 +1377,17 @@ print.mojolearn_model <- function(x, ...) {
   # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
   .ml_warn_result(out)
   out <- lapply(out, .ml_function_output)
+  # ABI 11: an output that is an estimator (MOJOLEARN_DTYPE_ESTIMATOR: from_nmtran, check_cv, get_scorer) is a NEW
+  # state the caller owns: the glue adopts each handle into an external pointer with its finalizer (one, or a list);
+  # here each becomes a model of the class the core names (`.ml_wrap_state`), as load_model's
+  for (k in seq_along(out)) {
+    o <- out[[k]]
+    if (typeof(o) == "externalptr") {
+      out[[k]] <- .ml_wrap_state(o, .ml_state_class(o))
+    } else if (is.list(o) && length(o) > 0L && all(vapply(o, typeof, character(1)) == "externalptr")) {
+      out[[k]] <- lapply(o, function(s) .ml_wrap_state(s, .ml_state_class(s)))
+    }
+  }
   # outputs of row positions (the manifest's "positions"): from 1 (`.ml_positions`)
   for (k in intersect(names(out), .ml_functions[[path]]$positions)) {
     if (!is.null(out[[k]])) out[[k]] <- .ml_positions(out[[k]])
