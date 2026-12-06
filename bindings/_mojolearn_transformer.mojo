@@ -139,6 +139,8 @@ from gemm.checks.gemm_int15_epilogue import INT15_EPILOGUE_SABOTAGE
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
@@ -382,7 +384,7 @@ def transformer_session_forward_fresh_binding(
     owner[].busy = True
     var result = 0
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             try:
                 result = _transformer_run_session[True](owner[], a,
                     p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], opts)
@@ -436,7 +438,7 @@ def transformer_session_backward_binding(
     var window = Int(py=params[7])
     owner[].busy = True
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             try:
                 _transformer_run_session_backward(owner[], a, b, l, dm, nh, nkv, hd, it, window)
             except error:
@@ -551,7 +553,7 @@ def transformer_forward_fresh_binding(
     if b <= 0 or l <= 0:
         raise Error("transformer_forward_fresh: B and L must be positive")
     var out_len = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         out_len = _transformer_run[True](a, b, l, dm, nh, nkv, hd, it, l, 0, window, opts)
     return PythonObject(out_len)
 
@@ -650,7 +652,7 @@ def transformer_forward_binding(
     var s0 = p[8]
     var window = p[9]
     var out_len = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         out_len = _transformer_run(
             a, b, l, dm, nh, nkv, hd, it, smax, s0, window, opts
         )
@@ -702,7 +704,7 @@ def transformer_decode_step_binding(
     var s0 = p[7]
     var window = p[8]
     var out_len = 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         out_len = _transformer_run(
             a, b, 1, dm, nh, nkv, hd, it, smax, s0, window, opts
         )
@@ -766,7 +768,7 @@ def transformer_decode_session_open_binding(
     owner[].usable = False
     var out_len = 0
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             out_len = _session_open_run(owner[], a, b, dm, nh, nkv, hd, it, smax, s0, window, opts)
     except error:
         owner[].busy = False
@@ -829,7 +831,7 @@ def transformer_decode_session_open_int15_binding(
     owner[].usable = False
     var out_len = 0
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             out_len = _session_open_run_int15(
                 owner[], a, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], opts, parts_word)
     except error:
@@ -878,7 +880,7 @@ def transformer_decode_session_open_step_op_binding(
     owner[].usable = False
     var out_len = 0
     try:
-        with GILReleased(Python()):
+        with DeviceWorkReleased():
             # Lane x4b: every decode session opens on the step op; this entry
             # and `transformer_decode_session_open` share the one open.
             out_len = _session_open_run(
@@ -943,7 +945,7 @@ def transformer_backward_binding(
     var window = Int(py=params[7])
     if b <= 0 or l <= 0 or dm <= 0:
         raise Error("transformer backward: B, L and d_model must be positive")
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         _transformer_backward_run(a, b, l, dm, nh, nkv, hd, it, window)
     return PythonObject(0)
 
