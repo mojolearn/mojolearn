@@ -94,8 +94,8 @@ fn report(mut failures: Vec<String>) {
 }
 
 /// The cases are independent: they run over every core of the machine (MOJOLEARN_TEST_WORKERS caps the workers,
-/// e.g. 4 on a laptop), each worker taking the next case; the crate's process lock serializes the calls of families
-/// that are not free-threaded (and, for now, construction and the schema reads). Returns every failure.
+/// e.g. 4 on a laptop), each worker taking the next case; the crate's family locks serialize the calls of each family
+/// that is not free-threaded (header "THREADS"; construction and the schema reads take none). Returns every failure.
 fn each_case(check: impl Fn(&'static Case, &mut Vec<String>) + Sync) -> Vec<String> {
     each(CASES, check)
 }
@@ -246,25 +246,32 @@ const TEXT_CLASSES: [&[&str]; 5] = [&[], &["b"], &["B", "b"], &["B", "b", "é"],
 /// the strings, score takes them, and a save / restore (through bytes) predicts the same strings.
 fn text_labels_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
     let est = case.estimator;
-    if fx.classes > TEXT_LABELS.len() {
-        // a skip with its reason: the case writes its expected classes_ out for at most four labels
-        return Ok(());
-    }
     let x = x_of(fx);
-    let strings: Vec<&str> = fx.y_codes.iter().map(|&c| TEXT_LABELS.get(c as usize).copied().unwrap_or("?")).collect();
+    // up to four classes: the mixed-case and UTF-8 labels above, their order written out; more classes: "c000",
+    // "c001", ... (zero-padded decimal, so code-point order IS the code order: a derivation, nothing sorted here)
+    let (names, expected): (Vec<String>, Vec<String>) = match TEXT_CLASSES.get(fx.classes) {
+        Some(written) => (
+            TEXT_LABELS.iter().take(fx.classes).map(|s| (*s).to_owned()).collect(),
+            written.iter().map(|s| (*s).to_owned()).collect(),
+        ),
+        None => {
+            let names: Vec<String> = (0..fx.classes).map(|c| format!("c{c:03}")).collect();
+            (names.clone(), names)
+        }
+    };
+    let strings: Vec<&str> = fx.y_codes.iter().map(|&c| names.get(c as usize).map_or("?", String::as_str)).collect();
     let y = PackedText::new(&strings).map_err(|e| e.to_string())?;
     let mut m = Estimator::new(est, &params(case, None)).map_err(|e| e.to_string())?;
     m.fit(x, Some(Target::from(&y)), &Options::new()).map_err(|e| e.to_string())?;
-    let expected = TEXT_CLASSES[fx.classes];
     match m.attribute("classes_").map_err(|e| e.to_string())? {
-        Attribute::Labels(Labels::Text(c)) if c.iter().eq(expected.iter().copied()) => {}
+        Attribute::Labels(Labels::Text(c)) if c.iter().eq(expected.iter().map(String::as_str)) => {}
         other => return Err(format!("classes_ is {other:?}, expected {expected:?}")),
     }
     let p = match m.call("predict", x, None, &Options::new()).map_err(|e| e.to_string())? {
         Output::Labels(Labels::Text(p)) => p,
         other => return Err(format!("predict gave {other:?}, expected text labels")),
     };
-    if p.len() != fx.rows || !p.iter().all(|l| expected.contains(&l)) {
+    if p.len() != fx.rows || !p.iter().all(|l| expected.iter().any(|e| e == l)) {
         return Err(format!("predict gave {:?}, expected labels in {expected:?}", p.to_vec()));
     }
     if m.has_method("score") {
@@ -403,7 +410,10 @@ impl CaseArray {
     }
 
     fn view<'a>(&'a self, a: &FnArray) -> Result<ArrayRef<'a>, Error> {
-        let shape: &[usize] = if a.cols == 0 { &[a.rows] } else { &[a.rows, a.cols] };
+        // one named array, sliced: a temporary in an `if` branch outlives the `let` only from Rust 1.79 (rust-version
+        // is 1.77)
+        let extents = [a.rows, a.cols];
+        let shape = if a.cols == 0 { &extents[..1] } else { &extents[..] };
         match self {
             CaseArray::F32(v) => ArrayRef::new(v, shape),
             CaseArray::F64(v) => ArrayRef::new(v, shape),
@@ -438,6 +448,24 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
             ArrayData::U8(v) => v.iter().map(|&x| f64::from(x)).collect(),
         },
     }
+}
+
+/// The same outputs, bit for bit: the same names in the same order, the same shapes and the same element bits (a NaN
+/// output equals itself; `==` on the outputs would call two identical NaN outputs different).
+fn same_bits(a: &Outputs, b: &Outputs) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| {
+            let shapes = match (oa, ob) {
+                (FunctionOutput::Array(x), FunctionOutput::Array(y)) => x.shape() == y.shape(),
+                (FunctionOutput::Scalar(_), FunctionOutput::Scalar(_)) => true,
+                _ => false,
+            };
+            let (va, vb) = (numbers(oa), numbers(ob));
+            na == nb
+                && shapes
+                && va.len() == vb.len()
+                && va.iter().zip(&vb).all(|(x, y)| x.to_bits() == y.to_bits())
+        })
 }
 
 /// tolerance 0 is the same bits (NaN where NaN is expected); else within the tolerance.
@@ -491,7 +519,7 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
             }
             if f.twice {
                 match call_case(f.path, Some(case), None) {
-                    Ok(again) if again == out => {}
+                    Ok(again) if same_bits(&again, &out) => {}
                     other => failures.push(format!("{what}: the same call twice gave {other:?}")),
                 }
             }
