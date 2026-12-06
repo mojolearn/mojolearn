@@ -346,18 +346,27 @@ def _new(call: _CallPtr) raises:
     if count < II_OWNER_HEAD + 1 or not call[].params:
         raise Error("member ABI: an IterativeImputer owner takes its admission's words (core/meta_admit_select.mojo)")
     var src = _F64P(unsafe_from_address=call[].params)
-    var slot = _OwnerSlot()
-    slot.words = List[Float64](capacity=count)
+    var words = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the NEW words, once per construction)
-        slot.words.append(src[i])
-    if Int(slot.words[II_OWNER_KIND]) != META_ITERIMP:
+        words.append(src[i])
+    if Int(words[II_OWNER_KIND]) != META_ITERIMP:
         raise Error("member ABI: an IterativeImputer owner's word 0 is META_ITERIMP")
-    var m = Int(slot.words[II_OWNER_HEAD])
+    var m = Int(words[II_OWNER_HEAD])
     var nested_at = II_OWNER_HEAD + 1
     if m < 0 or nested_at + m > count:
         raise Error("member ABI: an IterativeImputer owner's estimator words are malformed")
-    var next = _bounds_at(slot.words, nested_at + m, slot.lo, slot.lo_scalar)
-    _ = _bounds_at(slot.words, next, slot.hi, slot.hi_scalar)
+    var lo = List[Float64]()
+    var lo_scalar = True
+    var hi = List[Float64]()
+    var hi_scalar = True
+    var next = _bounds_at(words, nested_at + m, lo, lo_scalar)
+    _ = _bounds_at(words, next, hi, hi_scalar)
+    var slot = _OwnerSlot()
+    slot.lo = lo^
+    slot.lo_scalar = lo_scalar
+    slot.hi = hi^
+    slot.hi_scalar = hi_scalar
+    slot.words = words^
     var family = Int(slot.words[II_OWNER_FAMILY])
     if family >= 0:
         if family == MEMBER_FAMILY_ENSEMBLE:
@@ -498,7 +507,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     try:
         _ = member_call(slot[].inner_plan.member, MEMBER_OP_FIT, run)
     except error:
-        iterimp_member_free(box.member, box.fit)  # the step states made so far (none after the RUN's own cleanup)
+        var made = box.member.copy()  # a copy: `box.fit` is borrowed mutably beside it (the door's `run_member`)
+        iterimp_member_free(made, box.fit)  # the step states made so far (none after the RUN's own cleanup)
         box.out.free()
         box.rounds.free()
         raise error^
@@ -563,7 +573,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].scalar_words = [Float64(d), Float64(slot[].n_iter), Float64(slot[].n_missing), Float64(slot[].out_cols)]
         slot[].fitted = True
     finally:
-        iterimp_member_free(box.member, box.fit)  # nothing when the states became this state's
+        var held = box.member.copy()  # a copy: `box.fit` is borrowed mutably beside it (the door's `run_member`)
+        iterimp_member_free(held, box.fit)  # nothing when the states became this state's
         box.out.free()  # nothing when kept as the rounds words
         box.rounds.free()
         if not kept_rounds:

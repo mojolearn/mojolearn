@@ -503,7 +503,11 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     words[II_OWNER_MAX_ITER] = Float64(Int(max_iter.integer)) if max_iter.kind == SCHEMA_VALUE_INT else 0.0
     words[II_OWNER_TOL] = _number(_given(e, keys, values, String("tol")), 0.0)
     var nnf = _given(e, keys, values, String("n_nearest_features"))
-    words[II_OWNER_NNF] = -1.0 if nnf.kind == SCHEMA_VALUE_NONE else Float64(Int(_number(nnf, 1.0)))
+    if nnf.kind == SCHEMA_VALUE_NONE:
+        words[II_OWNER_NNF] = -1.0
+    else:
+        var count = _number(nnf, 1.0)  # a float or a str is refused by its fit stage; read leniently here
+        words[II_OWNER_NNF] = Float64(Int(count)) if not (isnan(count) or isinf(count)) else 1.0
     var strategies: List[String] = ["mean", "median", "most_frequent", "constant"]
     var strategy = _code(_given(e, keys, values, String("initial_strategy")), strategies)
     words[II_OWNER_STRATEGY] = Float64(strategy)
