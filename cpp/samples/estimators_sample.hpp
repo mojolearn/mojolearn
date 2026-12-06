@@ -26,7 +26,7 @@ namespace mojolearn {
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
 inline constexpr std::int64_t schema_hash = 944799813528532527LL;
-inline constexpr std::int64_t abi_version = 9;
+inline constexpr std::int64_t abi_version = 10;
 static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "estimators.hpp was generated from another estimator schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION,
@@ -91,6 +91,11 @@ public:
     /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
     explicit KMeans(const Params &params = Params()) : Model("KMeans", params.pack()) {
     }
+
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<KMeans>(path)).
+    static constexpr const char *python_class = "KMeans";
+    /// A model of a state the core made for the caller (clone<KMeans>(), mojolearn::load<KMeans>), of this class.
+    explicit KMeans(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     KMeans &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -204,6 +209,11 @@ public:
     explicit LogisticRegression(const Params &params = Params()) : Model("LogisticRegression", params.pack()) {
     }
 
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LogisticRegression>(path)).
+    static constexpr const char *python_class = "LogisticRegression";
+    /// A model of a state the core made for the caller (clone<LogisticRegression>(), mojolearn::load<LogisticRegression>), of this class.
+    explicit LogisticRegression(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
     /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     LogisticRegression &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
@@ -306,6 +316,11 @@ public:
     explicit StandardScaler(const Params &params = Params()) : Model("StandardScaler", params.pack()) {
     }
 
+    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<StandardScaler>(path)).
+    static constexpr const char *python_class = "StandardScaler";
+    /// A model of a state the core made for the caller (clone<StandardScaler>(), mojolearn::load<StandardScaler>), of this class.
+    explicit StandardScaler(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     StandardScaler &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords);
@@ -340,7 +355,7 @@ public:
 
     /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
     StandardScaler &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT, nullptr);
         return *this;
     }
 

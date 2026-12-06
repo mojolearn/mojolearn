@@ -54,6 +54,41 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
     (void)e.call_text("predict", in);
     const mojolearn::SavedModel saved = e.save();
     e.restore(saved);
+    // ABI 10 (lane A3-CPP): digests, the column used, params, clone, model files, shapes, handle-valued attributes,
+    // RESULT outputs, the INTEGERS / TEXTS values, a sparse X
+    (void)e.training_digest();
+    (void)e.numeric_mode_used();
+    (void)e.vendor_used();
+    e.set_params(mojolearn::Keywords{{"ints", mojolearn::Value::integers({1, 2, 3})},
+                                     {"texts", mojolearn::Value::texts({"a", "b"})}});
+    (void)e.get_param("n_clusters").items();
+    mojolearn::Estimator twin = e.clone();
+    mojolearn::KMeans typed = twin.clone<mojolearn::KMeans>();
+    (void)typed;
+    const std::vector<unsigned char> bytes = e.save_bytes();
+    e.save(std::string("model.npz"));
+    (void)mojolearn::model_format(bytes);
+    mojolearn::KMeans loaded = mojolearn::load_bytes<mojolearn::KMeans>(bytes);
+    mojolearn::Estimator any = mojolearn::load("model.npz", "KMeans");
+    (void)loaded;
+    (void)any;
+    (void)e.attribute_shape("covariances_");
+    (void)e.shaped_attribute("covariances_");
+    std::vector<mojolearn::Estimator> nested = e.estimators_attribute("best_estimator_", {"KMeans"});
+    (void)nested;
+    const mojolearn::Outputs result = e.call_outputs("split", in);
+    (void)result.texts("names");
+    const std::vector<std::int32_t> indptr = {0, 1}, indices = {0};
+    const std::vector<float> values = {1.0f};
+    const mojolearn::SparseMatrix sparse =
+        mojolearn::SparseMatrix::csr(1, 1, values.data(), indices.data(), indptr.data(), 1);
+    const mojolearn::Input sparse_in(sparse);
+    (void)sparse_in;
+    // audit-a3-cpp: a pattern matrix (data nullptr) and SavedModel's model-file form
+    const mojolearn::SparseMatrix pattern =
+        mojolearn::SparseMatrix::coo(1, 1, nullptr, indices.data(), indices.data(), 1);
+    (void)pattern;
+    (void)saved.file.size();
 #if MOJOLEARN_CPP_HAS_SPAN
     const mojolearn::Input s{std::span<const float>(x)};
     (void)s;

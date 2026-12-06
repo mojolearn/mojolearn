@@ -74,8 +74,25 @@ written into the program as run-time search paths.
   `mojolearn::TextLabels` you pack once and reuse): `classes_text()` lists the classes in Python's order (sorted by
   code point), `predict_text(X)` returns the predicted texts, `score(X, texts)` scores against texts, and `predict(X)`
   returns each row's class index into `classes_text()`.
-- **Saving.** `mojolearn::SavedModel saved = model.save();` holds every fitted block and the classes; make a new model with the
-  same parameters and call `restore(saved)` on it.
+- **Saving.** `model.save("model.bin")` writes the same model file Python's `save` writes (Python loads it, and a file
+  Python saved loads here): `auto km = mojolearn::load<mojolearn::KMeans>("model.bin")`, or
+  `mojolearn::load("model.bin", "KMeans")` for an `Estimator`; `save_bytes()` / `load_bytes` keep it in memory, and
+  `mojolearn::model_format(bytes)` names its format. `mojolearn::SavedModel saved = model.save();` holds that same
+  model file where the estimator has one, and otherwise (an estimator Python's `save` does not cover) every fitted
+  block and the classes; `restore(saved)` on a model of the same estimator brings either back.
+- **Parameters after construction.** `model.set_params({{"alpha", 0.5}})` (a fitted model keeps its fit),
+  `model.get_param("alpha")` (a `Value`; a list's elements in `elements()`, `exact()` or `items()`), and
+  `model.clone()` (a new unfitted model with the same parameters; `clone<mojolearn::KMeans>()` for the typed class).
+  `Value::integers({...})` passes exact 64-bit integers and `Value::texts({...})` a list of texts.
+- **Several outputs.** A method with several or data-sized outputs (`kfold.split(X)`, `nn.kneighbors(X)`,
+  `pls.transform(X, Y)`) returns `mojolearn::Outputs`, read by name: `out.array("test")`, `out.scalar("n_splits")`,
+  `out.texts("names")`. Methods without `X` take none (`tree.get_depth()`); Python's `len(grid)`, `iter` and `grid[i]`
+  are `size()`, `items()` and `at(i)`.
+- **More of a fitted model.** `training_digest()` beside `fitted_digest()`; `numeric_mode_used()` and `vendor_used()`;
+  an attribute whose shape a setting decides (`covariances_`) as a `mojolearn::AnyArray` of its run-time shape; an
+  estimator held by a model (`best_estimator_`) as new models you own, naming their class.
+- **Sparse X.** `mojolearn::SparseMatrix::csr(rows, cols, data, indices, indptr, nnz)` (or `csc`, `coo`) passes your
+  arrays as they are, where the method takes a sparse X (UMAP with `metric='precomputed'`).
 - **Keywords of a method** go by name: `forest.fit(X, y, {}, {{"feature_importances", true}})`.
 - **Fitted attributes** are methods of the same name (`km.cluster_centers_()`), and `attribute<T>("name")` reads any
   of them by name.
@@ -87,7 +104,7 @@ written into the program as run-time search paths.
   moved-from model is empty. `reset()` frees it early.
 - **Threads.** Use a model from one thread at a time. Different models may run on different threads at once: the
   estimators that allow it run in parallel, and the library makes the others take turns (one call at a time per
-  process for each such estimator family), as it does for functions. Do not fit, reset or destroy a model on one thread
+  process, whatever their family), as it does for functions. Do not fit, reset or destroy a model on one thread
   while another thread is constructing a model that holds it as a parameter.
 - **Any estimator by name:** `mojolearn::Estimator m("Ridge", {{"alpha", 0.5}}); m.fit(X, y);
   m.call<double>("predict", X)`.
