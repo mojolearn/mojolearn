@@ -6,7 +6,7 @@
       "name": "host_model", "python": "bindings/mojolearn/_host_common.py host_model",
       "doc": "Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.",
       "signature": ["path"], "devices": ["cpu"], "modes": ["identical"],
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 10, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 10, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [],
       "params": [
@@ -22,7 +22,7 @@
       "name": "host_predict", "python": "bindings/mojolearn/_host_common.py host_predict",
       "doc": "Predict on the CPU with a saved model: host_model(path).predict(X).",
       "signature": ["path", "X"], "devices": ["cpu"], "modes": ["identical"],
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 11, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 11, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"n": {"int": 4}, "k": {"int": 5}, "m": null},
       "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,k]", "pack": {"address": 3}, "doc": "Input data (n_samples, n_features)."}],
       "params": [
@@ -38,7 +38,7 @@
       "name": "host_predict_proba", "python": "bindings/mojolearn/_host_common.py host_predict_proba",
       "doc": "Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).",
       "signature": ["path", "X"], "devices": ["cpu"], "modes": ["identical"],
-      "entry": {"table": "mojolearn.runtime.v1", "operation": 12, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 12, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"n": {"int": 4}, "k": {"int": 5}, "m": null},
       "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,k]", "pack": {"address": 3}, "doc": "Input data (n_samples, n_features)."}],
       "params": [

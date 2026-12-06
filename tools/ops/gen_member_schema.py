@@ -433,7 +433,11 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # SN-TEXT); a dtype each read answers (audit-p3-n-mixbayes R2-G); a state list of ANOTHER family and
                   # the fitted blocks each item carries (audit-p3-n-surv SN-STATE); Python's composed object of other
                   # attributes (audit-p3-n-seqss SN6; manifest only); the 0-based position mark (decision (m))
-                  "none", "text_block", "dtype_from_block", "state_family", "state_fitted", "compose", "positions"}
+                  "none", "text_block", "dtype_from_block", "state_family", "state_fitted", "compose", "positions",
+                  # lane GENFIX3 (AUDIT-W2-GEN FOR GENFIX (a)): a meta-estimator's RESULT attribute (cv_results_,
+                  # best_estimator_, estimators_, ...), served by mojolearn_estimator_result (core/meta_admit_named.mojo
+                  # `meta_admit_result`); mojolearn_estimator_attribute refuses it pointing there
+                  "result"}
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
 # ab450870a9. AGENTS.md "remove what a change made unnecessary".)
@@ -1961,11 +1965,17 @@ def check_attribute(e, a, where):
     if not a.get("doc"):
         problem(w, "no doc")
     sources = [k for k in ("block", "shape_query", "labels", "constant", "constant_text", "c_pending", "new_words",
-                           "mode_text", "fit_copied", "none") if k in a]
+                           "mode_text", "fit_copied", "none", "result") if k in a]
     if len(sources) != 1:
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending / "
-                   "new_words / mode_text / fit_copied / none (spec 0.9; the last four pass 3 waves 1-2); got %s"
-                % sources)
+                   "new_words / mode_text / fit_copied / none / result (spec 0.9; the last five pass 3 waves 1-2 and "
+                   "ABI 11); got %s" % sources)
+    if "result" in a and (a["result"] is not True or e.get("_family_name") not in (None, "ENSEMBLE")):
+        # (a RESULT attribute is the meta-estimators' only: capi mojolearn_estimator_result serves MEMBER_FAMILY_ENSEMBLE
+        # by name through meta_admit_result; a handle-valued attribute of another family is "state": true beside its
+        # block)
+        problem(w, "result takes true, on a meta-estimator's attribute (family ENSEMBLE: served by "
+                   "mojolearn_estimator_result)")
     if "state" in a and "block" not in a:
         problem(w, "state (a NEW state handle made from an export block's spec words) goes with block")
     for key in ("state_family", "state_fitted"):
@@ -2576,6 +2586,12 @@ def attribute_words(a, abi):
         extra["rank_by"] = [0 if s == "scalar" else len(s.strip("[]").split(",")) for s in sb["shapes"]]
     if "c_pending" in a:
         extra["text"] = a["c_pending"]
+        return ATTR_SOURCES["pending"], 0, 0, rank, dt(), extra
+    if a.get("result"):
+        # lane GENFIX3: a meta-estimator's RESULT attribute; mojolearn_estimator_attribute refuses it (the reader's
+        # SCHEMA_ATTR_PENDING text) naming the call that serves it, mojolearn_estimator_result
+        extra["text"] = ("NotImplementedError: mojolearn core C API: %s is a RESULT: read it with "
+                         "mojolearn_estimator_result(state, '%s')" % (a["name"], a["name"]))
         return ATTR_SOURCES["pending"], 0, 0, rank, dt(), extra
     if "none" in a:
         # audit-p3-n-rand N-1 (W2-GEN; SCHEMA_ATTR_NONE): always Python's None, fitted or not; a scalar, no block
@@ -3669,7 +3685,8 @@ def c_text(estimators, digest):
             src = (("MOJOLEARN_BLOCK_" + a["block"]) if "block" in a else
                    ("the fit's numeric labels (core/member_labels.mojo)" if a.get("labels") else
                     ("mojolearn_member_shape " + a["shape_query"]) if "shape_query" in a else
-                    ("not served yet" if "c_pending" in a else "a constant")))
+                    ("not served yet" if "c_pending" in a else
+                     ("mojolearn_estimator_result" if a.get("result") else "a constant"))))
             out.append(" *   %-22s %s %s %s" % (a["name"], src, a["shape"], a["dtype"]))
         out.append(" */")
         out.append("")
@@ -3871,6 +3888,7 @@ PROTOCOLS = {"__len__": "len", "__iter__": "iter", "__getitem__": "getitem",
 
 
 ARCHIVE_ENTRY = REPO / "core" / "archive_member_entry.mojo"
+META_ARCHIVE = REPO / "core" / "member_meta_archive.mojo"  # lane META-SAVE's meta-estimator archive
 _TAG_RE = re.compile(r'"(mojolearn[-.][A-Za-z0-9_.-]+)"')
 
 
@@ -3919,6 +3937,25 @@ def model_formats():
             for name in names:
                 tags[name] = found.group(1) if found else None
             names = []
+    # lane GENFIX3 (wiring-contracts.md "## META-SAVE" FOR GENFIX): the meta-estimators save through
+    # core/member_meta_archive.mojo (its `meta_class_format`, the same if / or / return shape): each class it names is
+    # served (model_file true) with its tag ("mojolearn-meta-1"); nothing when the file is absent
+    if META_ARCHIVE.exists():
+        meta_text = META_ARCHIVE.read_text()
+        found_fn = re.search(r"^def meta_class_format\(.*?(?=^def |\Z)", meta_text, re.M | re.S)
+        names = []
+        for line in (found_fn.group(0) if found_fn else "").splitlines():
+            if re.match(r"^\s+(el)?if ", line):
+                names = re.findall(r'name == "(\w+)"', line)
+            elif re.match(r"^\s+or ", line):
+                names += re.findall(r'name == "(\w+)"', line)
+            elif re.match(r"^\s+return ", line):
+                found = _TAG_RE.search(line)
+                if found:
+                    for name in names:
+                        served.add(name)
+                        tags[name] = found.group(1)
+                names = []
     out = {}
     for name in served | set(tags):
         out[name] = (name in served, tags.get(name) if name in served else None)
@@ -4110,7 +4147,9 @@ def manifest_estimators(estimators):
                 attr["shapes"] = list(a["shape_by_word"]["shapes"])
             # W2-GEN (manifest only): always None (N-1), 0-based positions (decision (m)), Python's composed object
             # (seqss SN6), a dtype each read answers (mixbayes R2-G), the family of a state list's items (surv SN-STATE)
-            for key in ("none", "positions", "dtype_from_block"):
+            # lane GENFIX3: a meta-estimator's RESULT attribute, read through mojolearn_estimator_result (the Python
+            # template's _ResultAttribute; AUDIT-W2-GEN FOR GENFIX (a))
+            for key in ("none", "positions", "dtype_from_block", "result"):
                 if a.get(key):
                     attr[key] = True
             if "compose" in a:

@@ -672,6 +672,9 @@ def attribute_type(a):
     """(Rust return type, runtime accessor) of a fitted attribute, or None (with the reason) when not offered."""
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
+    if a.get("result"):
+        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
+        return None, "a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet"
     if a.get("none"):
         # ABI 11 (W2-GEN T-CR): always Python's None: no C read
         return ("Value", "none"), None

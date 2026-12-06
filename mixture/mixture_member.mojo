@@ -139,7 +139,7 @@ from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.mixture_native_api import MIXTURE_CAP_DEV_STORE
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
 # lane P3-M-MIX: the schema form (bic / aic queries, sample's option word, the option route on the x_cluster member)
-from core.member_abi import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT
+from core.member_abi import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_FAMILY_QUERY
 from core.cluster_member_words import member_words_f32_slots
 from mixture.mixture_door_run import (
     MIX_GMM, mixture_rows_cover, mixture_weights_size, mixture_means_shape, mixture_precision_values,
@@ -541,6 +541,26 @@ def _score_rows(slot: _Slot, call: _Call, x: MemberScopeRows, operation: Int) ra
         GmmDriver(call[].route.entry.call).score_store(operation, request)
     else:
         GmmDriver(call[].route.entry.call).score(operation, request)
+
+
+def _sample_outputs(slot: _Slot, call: _Call):
+    """OUTPUTS of THE SCHEMA FORM of sample(n_samples) (lane GENFIX3, AUDIT-W2-CORE "MEMBERS": core/member_host_door.mojo
+    `member_host_call_result` asks it with the query and the option words): float32 `call.dst.rows` n_samples x
+    out_cols features (the components, the method's second output, n_samples x 1 by its schema rank), n_samples read
+    as `_sample` reads it (option word 0, else 1). A call `_sample` refuses (an option-route fit, unfitted, random_state
+    None, n_samples < 1) is answered 1 x 1: it refuses before it writes. One word read, once per sizing call."""
+    call[].classes = 0
+    call[].out_dtype = MEMBER_F32
+    call[].dst.rows = 1
+    call[].out_cols = 1
+    if slot[].ext or not slot[].fitted or slot[].seed_none:
+        return
+    var n = 1
+    if call[].param_count >= 1 and call[].params:
+        n = Int(_Words(unsafe_from_address=call[].params)[0])
+    if n >= 1:
+        call[].dst.rows = n
+        call[].out_cols = slot[].features
 
 
 def _sample(slot: _Slot, call: _Call) raises:
@@ -1121,6 +1141,9 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == MIXTURE_SAMPLE and call[].state != 0:
+            _sample_outputs(_Slot(unsafe_from_address=_lookup(call[].state, False)), call)
+            return 0
         var components = 0
         if call[].state != 0:
             components = _Slot(unsafe_from_address=_lookup(call[].state, False))[].components

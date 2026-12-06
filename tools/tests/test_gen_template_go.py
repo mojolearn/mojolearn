@@ -193,9 +193,14 @@ def test_conformance_new_keys_are_left_per_case():
         {"name": "U", "unknown_keyword": "TypeError: x", "fit_form": 3},
         {"name": "V", "unknown_keyword": "TypeError: x", "skip": 5}])
     text = render(manifest([estimator("T"), estimator("U"), estimator("V")]), conf)[CONFORMANCE]
-    assert '{"T", "LEFT: fit_keywords k: conformance_test.go passes no keyword on the fit"}' in text
-    assert '{"U", "LEFT: fit_form y_column: conformance_test.go caseXY has no Go replay of it"}' in text
+    # audit-w2-gen (8cb3d72816): conformance_test.go caseFit replays fit_keywords and the y_column / y_pairs fit forms,
+    # so T and U are cases now; an unknown fit form is still LEFT per case
+    assert '{estimator: "T",' in text and 'fitKeywords: []CallOption{Keyword("k", Int(1))}' in text
+    assert '{estimator: "U",' in text and 'fitForm: "y_column"' in text
     assert '{"V", "nested"}' in text
+    odd = dict(CONFORMANCE_DOC, estimators=[{"name": "W", "unknown_keyword": "TypeError: x", "fit_form": 9}])
+    text = render(manifest([estimator("W")]), odd)[CONFORMANCE]
+    assert '{"W", "LEFT: fit_form 9: conformance_test.go caseXY has no Go replay of it"}' in text
     assert "var conformanceCases = []conformanceCase{}" in text
 
 
@@ -211,7 +216,9 @@ def test_function_cases_new_kinds():
     text = render(manifest(functions=[f]), function_conformance=fc)[CONFORMANCE]
     assert 'With("t", Texts("a", "b")), With("i", Integers(1, 2))' in text
     assert "[]complex64{complex(1.0, 2.0), complex(3.0, 4.0)}" in text
-    assert "// LEFT: m.f: case 1 (t): expectation out is an exact text" in text
+    # audit-w2-gen (8cb3d72816, go_template inline_case_go expect_go): an exact TEXT expectation is replayed (text / hasText), no longer LEFT
+    assert 'text: "ab\\u0000c\\u0000", hasText: true' in text
+    assert "// LEFT: m.f: case 1" not in text
 
 
 def test_a_broken_manifest_entry_never_raises():

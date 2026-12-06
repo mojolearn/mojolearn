@@ -532,13 +532,16 @@ def find_tables(root: str, scans: list[FileScan], literal_arms: dict[str, list])
                         for value, line, var in literal_arms.get(f, []):
                             if re.fullmatch(spec["literals"], var):
                                 literals.append((value, f, line))
-            else:
+            derived: list[tuple[Const, Const]] = []
+            if not spec:
                 named = _stem_codes(scan, m.group("stem"), count)
                 codes = _string_codes(scan, m.group("stem"))
                 if codes is None:
                     codes = named
+                else:
+                    derived = _derived_names(scan, m.group("stem"), codes)
             tables.append({"count": count, "codes": codes, "literals": literals, "spec": spec, "path": scan.path,
-                           "above": above, "named": codes if spec else named})
+                           "above": above, "named": codes if spec else named, "derived": derived})
     return tables
 
 
@@ -564,6 +567,24 @@ def _string_codes(scan: FileScan, stem: str) -> list[Const] | None:
             codes.append(Const(f"{name}[{em.group('name')}]", em.group("code"), scan.path, line,
                                int(em.group("code"))))
     return codes or None
+
+
+def _derived_names(scan: FileScan, stem: str, codes: list[Const]) -> list[tuple[Const, Const]]:
+    """The named code constants of a text-listed table that the list names (lane GENFIX3, settling GENFIX2's doubt):
+    entry `<code> <name>` of `<stem>_OPERATIONS` is the constant `<stem>_<NAME>` (LINALG_FN_EXPM_MULTIPLY for
+    "18 expm_multiply") when the file defines it; each such (constant, entry) pair must carry one value
+    (`check_tables`), so a reader's name can never dispatch another entry's code, and two names can never share one.
+    Names the list does not derive (LINALG_FN_PROFILE_OP, the word positions beside the count) are not read."""
+    by_name = {c.name: c for c in scan.consts if c.value is not None}
+    out = []
+    for code in codes:
+        entry = code.name[code.name.index("[") + 1:-1]
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", entry):
+            continue
+        const = by_name.get(f"{stem}_{entry.upper()}")
+        if const is not None:
+            out.append((const, code))
+    return out
 
 
 def _stem_codes(scan: FileScan, stem: str, count: Const) -> list[Const]:
@@ -634,6 +655,11 @@ def check_tables(root: str, tables: list[dict], problems: list[str]) -> None:
         if not codes and not table["literals"]:
             problems.append(f"TABLE {count.name} ({where}): no codes found; name its codes in TABLES")
             continue
+        for const, code in table.get("derived", []):
+            # a text-listed table's reader name must carry its list entry's code (`_derived_names`)
+            if const.value != code.value:
+                problems.append(f"TABLE {count.name}: {const.name} ({rel(root, const.path)}:{const.line}) = "
+                                f"{const.value}, but the list's entry {code.name} is code {code.value}")
         seen: dict[int, str] = {}
         for code in codes:
             label = f"{code.name} ({rel(root, code.path)}:{code.line})"

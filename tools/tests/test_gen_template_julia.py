@@ -172,7 +172,9 @@ def test_function_slot_lists_positions_out():
             'dst_of = Dict{String,String}("out" => "stacked")') in text
     assert "stack(arrays; out = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stack, " \
            "(arrays = arrays,), (out = out,), kwargs)" in text
-    assert "LEFT: a C-only part of arrays" in text and "LEFT: BF16" in text
+    # audit-w2-gen (d5eca13fb8): a BF16 array is passed (Core.BFloat16 / BFloat16s; src/runtime.jl _is_bf16), not LEFT;
+    # a BF16 CASE array is still LEFT (function_cases_jl, test_function_cases_new_forms_never_raise)
+    assert "LEFT: a C-only part of arrays" in text and "LEFT: BF16" not in text
 
 
 def test_function_cases_new_forms_never_raise():

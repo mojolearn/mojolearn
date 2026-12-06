@@ -377,6 +377,9 @@ def attribute_reason(a):
     if a.get("c_pending"):
         # the C library refuses it in these words (mojo_template.py leaves it out the same way)
         return "C path: %s" % a["c_pending"]
+    if a.get("result"):
+        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
+        return "a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet"
     if a.get("state") or a.get("none") or a.get("compose") or a.get("dtype_from_block"):
         # ABI 10 decision (d): new models the caller owns (Model.TypedEstimators over mojolearn_estimator_result);
         # ABI 11: Python's None (nil, no read), Python's composed object (a struct of reads), the read's own dtype

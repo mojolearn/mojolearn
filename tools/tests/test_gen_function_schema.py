@@ -701,6 +701,19 @@ def test_genfix_entry_decided_dtype(repo):
     assert any("dtype 'entry'" in x for x in checked(plain)[1])
 
 
+def test_genfix3_float_form_value_word_is_a_float_slot(repo):
+    # lane GENFIX3: a number form's "value" word below the entry's ints is an int slot (the core writes the Int64 of
+    # the value there: AUDIT-W2-CORE, SchemaEstimator.int_words); expm_multiply's start named int 16 after ints 71
+    def with_word(word):
+        q = {"name": "q", "type": "union", "default": None, "stage": "construct", "value": "float|None", "doc": "Q.",
+             "forms": [{"accept": "none", "words": {"2": 0}}, {"accept": "number", "words": {word: "value", "2": 1}}],
+             "kind_texts": ["", "", "", "TypeError: q takes a number or None, got {repr}", ""]}
+        return beta(params=[value(), q])
+    message = "a number form's value word 1 is an int slot (the entry's ints are 3)"
+    assert any(message in x for x in checked(with_word("1"))[1])
+    assert not any("a number form's value word" in x for x in checked(with_word("3"))[1])
+
+
 def test_genfix_fixed_length_array_output(repo):
     # lane GENFIX (pharmacometrics.npde's npde_tests "[11]"): an array output of a fixed length: rank 1, no symbol,
     # its rows the count (bound_add; dim0 stays -1)
@@ -759,7 +772,9 @@ def test_w2_array_list_and_per_item(repo):
     assert "    a0.list = True" in layout and "    o0.per_item = 0" in layout
     # (Texts.add returns the constant as `String(<name>)`, as every other text line of the layout)
     assert "    a0.min_text = String(SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN)" in layout
-    assert '    var o0 = FunctionOutputSpec(String("train"), 2, -1, 1, -1)' in layout
+    # (a per_item output's rank is its item's: FUNCTION_RANK_ANY, W2-GEN 4fe259a59e output_rank; core/function_call.mojo
+    # _per_item_fields takes each item view's rank, never the spec's)
+    assert '    var o0 = FunctionOutputSpec(String("train"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
     m = fn.manifest_function(gen, f)
     assert m["arrays"][0]["list"] is True and m["arrays"][0]["min_items"] == 1 and m["outputs"][0]["per_item"] == "arrays"
     bad = list_fn()

@@ -713,8 +713,9 @@ def test_stated_value_reads_each_kind():
 
 def test_r_conformance_no_refusal_and_skip_kinds():
     fit = manifest_method("fit", ["X:F32[n,d]"])
-    manifest = {"estimators": [{"name": "A", "routed": True, "methods": [fit]},
-                               {"name": "C", "routed": True, "c_pending": "later", "methods": [fit]}]}
+    # (every manifest estimator carries "params": gen_member_schema.py manifest; r_template reads its position params)
+    manifest = {"estimators": [{"name": "A", "routed": True, "params": [], "methods": [fit]},
+                               {"name": "C", "routed": True, "c_pending": "later", "params": [], "methods": [fit]}]}
     fx = gen.fixtures()
     conformance = {"schema_hash": 1, "fixture": fx["shared"], "fixtures": fx,
                    "estimators": [{"name": "A", "fixture": "shared", "skip": "no_refusal", "construct": [],
@@ -1156,6 +1157,30 @@ def test_pass3_list_and_text_attributes():
     del gen._PROBLEMS[:]
     gen.check_attribute(e, dict(coefs, row=1), "T")
     assert any("not ['row', 'list']" in x for x in gen._PROBLEMS)
+
+
+def test_genfix3_meta_result_attribute():
+    # lane GENFIX3 (AUDIT-W2-GEN FOR GENFIX (a)): a meta-estimator's RESULT attribute: no c_pending (adapters offer it
+    # through mojolearn_estimator_result), the core's attribute reader refuses it naming that call
+    a = {"name": "cv_results_", "result": True, "shape": "scalar", "dtype": "F64", "doc": "C."}
+    words = gen.attribute_words(a, ABI)
+    assert words[0] == gen.ATTR_SOURCES["pending"]
+    assert words[5]["text"] == ("NotImplementedError: mojolearn core C API: cv_results_ is a RESULT: read it with "
+                                "mojolearn_estimator_result(state, 'cv_results_')")
+    e = full_est([param()], attributes=[a])
+    e["_family_name"] = "ENSEMBLE"
+    del gen._PROBLEMS[:]
+    gen.check_attribute(e, a, "T")
+    assert gen._PROBLEMS == []
+    for bad, want in ((dict(a, c_pending="NotImplementedError: x"), "exactly one source"),
+                      (dict(a, result="yes"), "result takes true")):
+        del gen._PROBLEMS[:]
+        gen.check_attribute(e, bad, "T")
+        assert any(want in x for x in gen._PROBLEMS), gen._PROBLEMS
+    e["_family_name"] = "LINEAR"
+    del gen._PROBLEMS[:]
+    gen.check_attribute(e, a, "T")
+    assert any("result takes true, on a meta-estimator's attribute" in x for x in gen._PROBLEMS)
 
 
 FN_MANIFEST = {
@@ -1639,6 +1664,18 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
     formats = gen.model_formats()
     assert formats["KMeans"] == (True, "mojolearn-kmeans-1") and formats["Ridge"] == (True, "mojolearn-linear-2")
     assert "GaussianProcessRegressor" not in formats
+    # lane GENFIX3 (META-SAVE's FOR GENFIX): the meta-estimators' format is core/member_meta_archive.mojo's
+    meta = tmp_path / "member_meta_archive.mojo"
+    meta.write_text('def meta_class_format(name: String) -> String:\n'
+                    '    """Doc."""\n'
+                    '    if (name == "VotingClassifier" or name == "VotingRegressor"\n'
+                    '            or name == "RFE"):\n'
+                    '        return String("mojolearn-meta-1")\n'
+                    '    return archive_class_format(name)\n')
+    monkeypatch.setattr(gen, "META_ARCHIVE", meta)
+    formats = gen.model_formats()
+    assert formats["VotingClassifier"] == (True, "mojolearn-meta-1") and formats["RFE"] == (True, "mojolearn-meta-1")
+    assert formats["KMeans"] == (True, "mojolearn-kmeans-1")
     # audit-new-finance SN1 / new-biomed SN1: a core-first estimator's signature is not read
     assert gen.signature_problems([est([param()], python=""), est([param()], python="mojolearn.CoxTime")]) == []
 

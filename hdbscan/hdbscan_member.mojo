@@ -929,7 +929,9 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         call[].classes = 0
         call[].out_cols = 1
-        var asked = call[].flags & ~MEMBER_FAMILY_QUERY
+        # (lane GENFIX3: the core's RESULT sizing, core/member_host_door.mojo `member_host_call_result`, asks with the
+        # call's option words too: MEMBER_FIT_OPTIONS is not part of the operation asked)
+        var asked = call[].flags & ~(MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS)
         call[].out_dtype = MEMBER_I32 if asked == MEMBER_OP_PREDICT else MEMBER_F32
         if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and asked == MEMBER_OP_TRANSFORM and call[].state != 0:
             # THE C FORM: a membership query's width is the fitted state's n_clusters_ (its rows are the points', or
@@ -942,6 +944,9 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
                 raise Error(hdbscan_query_not_fitted(String("membership_vector") if call[].block == HDB_QUERY_MEMBERSHIP
                     else String("all_points_membership_vectors")))
             call[].out_cols = asked_slot[].clusters
+            # lane GENFIX3 (AUDIT-W2-CORE "MEMBERS"): the rows too, so the core can size the X-less
+            # all_points_membership_vectors (the fit's rows) and membership_vector (X's rows) in a RESULT
+            call[].dst.rows = asked_slot[].rows if call[].block == HDB_QUERY_ALL_POINTS else call[].x.rows
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:
