@@ -26,9 +26,10 @@ generated from, the header's and the library's must agree), naming both.
 
 ## What the package offers
 
-Host CPU only. The estimators of the core schema: `standard_scaler()`, `k_means()`, `linear_regression()`,
-`ridge()`, `random_forest_classifier()`, `random_forest_regressor()` (every parameter of the Python class,
-same names, order and defaults), and every method the schema lists through generics: `fit`, `predict`,
+Host CPU only. The estimators of the core schema: `standard_scaler()`, `min_max_scaler()`, `k_means()`,
+`linear_regression()`, `ridge()`, `random_forest_classifier()`, `random_forest_regressor()` (every parameter of
+the Python class, same names, order and defaults; Python's keyword-only parameters come after `...`, so they are
+given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`), and every method the schema lists through generics: `fit`, `predict`,
 `transform`, `inverse_transform`, `predict_proba`, `fit_predict`, `fit_transform`, `score`, plus
 `attribute(model, name)` for every fitted attribute. R's idiom on top (tools/ops/adapter_templates/r_template.py):
 `kmeans_fit(X, ...)` fits at once and keeps the training clusters in `$cluster` (as `stats::kmeans`),
@@ -40,9 +41,12 @@ parameters and its fitted shape. `fit` returns a NEW fitted model (R value seman
 unchanged. Cluster numbers are 1-based in R (the method's role says "cluster labels"); a classifier's `y` may
 be a factor, character or whole-number vector and `predict` returns a factor with the fit's levels (the role
 "class codes"). A value R holds is passed as the core's kind: NULL is None, TRUE / FALSE a bool, a string a
-str, an R integer an int, a double an int when the parameter takes an int and no float and the double is
-whole (`n_clusters = 8`), else a float (so `max_features = 3L` is a count, `max_features = 0.5` a fraction).
-An NA, a vector or a matrix is refused in R (it is not one value the core takes).
+str, an R integer an int, a `bit64::integer64` an int (its exact 64 bits), a double an int when the parameter
+takes an int and the double is whole, and either the parameter takes no float or the double is above 1 in
+magnitude (`n_clusters = 8`; `max_features = 3` is a count, `max_features = 0.5` a fraction), else a float. An
+int reaches the core as an exact int64 (a whole double above 2**53 too); one outside int64 is refused. A numeric
+vector of other than one element is a tuple where the parameter takes one (`feature_range = c(2, 3)`). An NA, any
+other vector or a matrix is refused in R (it is not one value the core takes).
 
 INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words). The R side checks R
 TYPES only (numeric matrix or data frame of numeric columns, numeric vectors) and turns a classifier's labels
@@ -54,8 +58,8 @@ The core's members take dense row-major float32 (header, "DTYPES"); R holds colu
 integers. Per call:
 
 - X is passed AS IT IS (`MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR`, ABI 5): the core casts it ONCE into
-  row-major float32 with the Python door's cast (core/admitted_input.mojo `admitted_cast_f32`, split over the
-  host's cores; values are ROUNDED to float32 there). An integer matrix is made double in R first so that an NA
+  row-major float32 with the Python door's cast (core/member_host_door.mojo `member_host_cast` over
+  core/admitted_input.mojo `admitted_cast_f32`, split over the host's cores; values are ROUNDED to float32 there). An integer matrix is made double in R first so that an NA
   stays NaN (one R copy, integer matrices only).
 - A regressor's y is passed as doubles (the core casts it); a classifier's int32 codes are passed without a copy
   (R integers are int32). Sample weights are converted to float32 in the glue (the API takes float32 weights).

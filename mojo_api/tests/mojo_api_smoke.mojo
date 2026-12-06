@@ -15,10 +15,11 @@ or with no Python adapter present: `bash tools/ops/core_only_build.sh mojo_api/t
 It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
 """
 from std.math import sqrt, nan
+from std.collections import Optional
 from core.member_families import MEMBER_FAMILY_GBDT
 from mojo_api.member import Member
 from mojo_api.estimators_generated import (
-    StandardScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
+    StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
 )
 from core.member_schema_table import SCHEMA_HASH
 
@@ -223,8 +224,36 @@ def named_case() raises:
              "KMeans(n_clusters=2**53+1).fit: " + text)
 
 
+def minmax_case() raises:
+    """MinMaxScaler, generated like the rest (lane AUDIT-GEN): feature_range is a tuple value (the core's
+    SCHEMA_VALUE_NUMBERS), checked at fit with the Python door's words."""
+    var x: List[Float32] = [0.0, 10.0, 1.0, 20.0, 2.0, 30.0, 3.0, 40.0]
+    var range23: Tuple[Float64, Float64] = (2.0, 3.0)
+    var scaler = MinMaxScaler(feature_range=Optional[Tuple[Float64, Float64]](range23^))
+    scaler.fit(x, 4, 2)
+    var z = scaler.transform(x, 4, 2)
+    _require(abs(Float64(z[0]) - 2.0) <= 1e-6 and abs(Float64(z[7]) - 3.0) <= 1e-6,
+             "MinMaxScaler(feature_range=(2, 3)).transform: " + String(z[0]) + " .. " + String(z[7]))
+    var maxes = scaler.data_max_()
+    _require(len(maxes) == 2 and maxes[1] == Float32(40.0), "MinMaxScaler.data_max_")
+    var plain = MinMaxScaler()
+    plain.fit(x, 4, 2)
+    var unit = plain.transform(x, 4, 2)
+    _require(abs(Float64(unit[0])) <= 1e-6 and abs(Float64(unit[7]) - 1.0) <= 1e-6, "MinMaxScaler() default range")
+    var range11: Tuple[Float64, Float64] = (1.0, 1.0)
+    var bad = MinMaxScaler(feature_range=Optional[Tuple[Float64, Float64]](range11^))
+    var text = String("")
+    try:
+        bad.fit(x, 4, 2)
+    except error:
+        text = String(error)
+    _require(text == "feature_range must have lower < upper after Float32 conversion",
+             "MinMaxScaler(feature_range=(1, 1)).fit: " + text)
+
+
 def main() raises:
     named_case()
+    minmax_case()
     scaler_case()
     kmeans_case()
     linear_case()

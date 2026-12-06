@@ -61,7 +61,9 @@ const char *keys[] = {"n_clusters", "random_state"};
 int64_t kinds[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, ints[] = {3, 42};
 double nums[] = {0, 0};
 int64_t family, km;
-mojolearn_estimator_new_named("KMeans", 2, keys, kinds, nums, ints, NULL, &family, &km);
+mojolearn_estimator_new_named("KMeans", 2, keys, kinds, nums, ints, NULL, NULL, &family, &km);
+/* a tuple of numbers (MinMaxScaler's feature_range): kind MOJOLEARN_VALUE_NUMBERS, ints[i] its length,
+ * tuples[i] its doubles: const double range[2] = {2, 3}; const double *tuples[] = {range}; ... */
 mojolearn_member_fit(family, km, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, 0, 0, 0);
 int64_t r, c, t;
 mojolearn_estimator_attribute("KMeans", km, "cluster_centers_", NULL, 0, &r, &c, &t);   /* size */
@@ -81,11 +83,14 @@ mojolearn_member_free(family, km);
 - **Inputs are borrowed for the call only.** After a fit, a kind whose state would keep reading the fit
   buffers (`MEMBER_BORROWS_FIT`) is told to copy them (`MEMBER_EXPORT_OWN`), once per fit, so R may free
   or move its vectors after any call returns.
-- **The library casts X once, for every adapter (ABI 5).** A float32 row-major X is read as it is. A float64 /
-  int32 / int64 X, or a column-major one (`MOJOLEARN_LAYOUT_COLUMN_MAJOR` or-ed into its dtype word: an R or
-  Julia matrix as it is), and a float64 or column-major float y, are cast once per call into row-major float32 by
-  the core's admission cast (core/admitted_input.mojo `admitted_cast_f32`, the Python door's cast and float64
-  overflow refusal, split over the host's cores). No adapter keeps a cast-transpose loop.
+- **The core casts X once, for every adapter (ABI 5).** A float32 row-major X (and a column-major one of one row
+  or one column: the same layout) is read as it is, no copy. A float64 / int32 / int64 X, or a column-major one
+  (`MOJOLEARN_LAYOUT_COLUMN_MAJOR` or-ed into its dtype word: an R or Julia matrix as it is), and a float64 or
+  column-major float y, are cast once per call into row-major float32 by core/member_host_door.mojo
+  `member_host_cast` (core/admitted_input.mojo `admitted_cast_f32`: the Python door's cast and float64 overflow
+  refusal, row tasks split over the host's cores, into an uninitialised buffer: one pass). It runs where the Python
+  door admits X: after a named state's fit-stage checks, so the refusal order is Python's. The Mojo API shares it.
+  No adapter keeps a cast-transpose loop.
 
 ## ADDING A LANGUAGE (lane ADAPTER-GEN)
 
@@ -97,10 +102,14 @@ changes nothing in the core, the header or any other adapter:
    1. *Load and check.* Load `libmojolearn_core`; refuse, naming both numbers, unless
       `mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION` and `mojolearn_core_schema_hash()` equals the
       `"schema_hash"` of the `capi/mojolearn_api.json` the wrappers were generated from.
-   2. *Values.* Turn each language value into the core's `(kind, number, integer, text)` by the manifest
-      parameter's `"value"` type (an int as an exact int64 in `integers`; None, bool, str as such) and make the
-      model with `mojolearn_estimator_new_named`. Every check, default and refusal text is the core's.
-   3. *Arrays in and out.* X as dense row-major float32 (one copy where the language's layout differs); y as
+   2. *Values.* Turn each language value into the core's `(kind, number, integer, text, tuple)` by the manifest
+      parameter's `"value"` type (an int as an exact int64 in `integers`, never through a double: R sends a
+      whole double exactly and a bit64::integer64 by its bits; a `"tuple"` as MOJOLEARN_VALUE_NUMBERS, its length
+      in `integers`, its doubles in `tuples`; None, bool, str as such) and make the model with
+      `mojolearn_estimator_new_named`. A parameter after `"*"` (`"keyword_only": true`) takes no positional value
+      in a language that has positional arguments. Every check, default and refusal text is the core's.
+   3. *Arrays in and out.* X as the language holds it when it is float32 / float64 / int32 / int64, row- or
+      column-major (`MOJOLEARN_LAYOUT_COLUMN_MAJOR`): the core casts it once; y as
       float32, or as int32 class codes when the method's inputs carry `MOJOLEARN_INPUT_Y_CODES` (the language's
       labels to codes 0 .. classes-1); `mojolearn_member_outputs` sizes an output; a fit method with a
       `fit_output` writes the training rows' output in the same `mojolearn_member_fit`. Outputs come back by the
@@ -139,6 +148,11 @@ One schema entry, zero C symbols, zero adapter code:
 3. Core work stays per family, never per adapter: the family's host route row (`core/member_route_resolve.mojo`)
    and its admission rows (`core/member_host_surface.mojo`), and its Python doors switched to the schema in the
    same pass (the family brief: `~/mojolearn-evidence/briefs-20261205/capi-family-brief-v2.md`).
+
+A parameter whose values the schema's value kinds (int, float, bool, str, None, a tuple of numbers) cannot carry is
+the one case that is not data: a new value kind is core work (core/member_schema_types.mojo SCHEMA_VALUE_*, a
+reading in core/member_schema.mojo), generator work and one line in each template, done once for every estimator
+that needs it (the tuple kind: lane AUDIT-GEN, for MinMaxScaler's feature_range).
 
 No signature of the header grows: every adapter calls only the generic functions (`mojolearn_estimator_new_named`,
 `mojolearn_member_fit`, `mojolearn_member_call`, `mojolearn_member_outputs`, `mojolearn_estimator_method`,
@@ -179,16 +193,22 @@ No signature of the header grows: every adapter calls only the generic functions
   Ridge. The stages are in `capi/mojolearn_estimators.h` and `core/schema/*.json`. Infinity in a StandardScaler X is
   refused at fit (the scaler core's own test, core/scaler_fit_impl.mojo, the same on every path).
 
-- **5** (lane ADAPTER-GEN: ONE bump for methods / attributes by name and exact integers, built to stop the churn):
+- **5** (lane ADAPTER-GEN: ONE bump for methods / attributes by name and exact integers, built to stop the churn;
+  completed by lane AUDIT-GEN before it was first built: number tuples, refused short name buffers, the cast in core):
   `mojolearn_estimator_method(estimator, method, index, ...)` and `mojolearn_estimator_attribute_info(...)` enumerate
   or name a method (its operation, fit output, inputs mask MOJOLEARN_INPUT_*, output form MOJOLEARN_OUTPUT_*, dtype,
   role MOJOLEARN_ROLE_*) or a fitted attribute (rank, dtype); `mojolearn_estimator_attribute(estimator, state, name,
   dst, dst_bytes, &rows, &cols, &dtype)` reads one (size, then copy): no adapter knows where an attribute is stored
-  (core/member_schema_run.mojo). `mojolearn_estimator_new_named` takes `const int64_t *integers` after `numbers`:
+  (core/member_schema_run.mojo); a name buffer too short for the whole name is refused, nothing written
+  (`_method`, `_attribute_info`, `_param`). `mojolearn_estimator_new_named` takes `const int64_t *integers` after
+  `numbers` and `const double *const *tuples` after `texts` (MOJOLEARN_VALUE_NUMBERS: a tuple of numbers, its
+  length in `integers`; MinMaxScaler's feature_range):
   an INT value travels as an exact int64 (a seed above 2**53 keeps its bits); a whole number a member reads as a
-  float64 word is refused beyond 2**53 at its stage, never rounded. `mojolearn_core_schema_hash()` ==
-  MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == "schema_hash" of capi/mojolearn_api.json: an adapter
-  generated from other data refuses at load. X (and a float y) of float64 / int32 / int64 or column-major
+  float64 word (or an int code of an enum) is refused beyond 2**53 at its stage, never rounded.
+  `mojolearn_core_schema_hash()` == MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == "schema_hash" of
+  capi/mojolearn_api.json, computed from the manifest's adapter-visible body (names, signatures, value types,
+  defaults, choices, stages, docs, methods, attributes; not refusal texts or word positions): an adapter generated
+  from other data refuses at load. X (and a float y) of float64 / int32 / int64 or column-major
   (`MOJOLEARN_LAYOUT_COLUMN_MAJOR` or-ed into the dtype word) is cast once by the core (row-major float32 X is read
   as it is). R glue: rewritten generic (r/mojolearn/src/mojolearn_glue.c), passes R's matrices as they are.
 

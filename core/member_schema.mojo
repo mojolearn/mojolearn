@@ -40,9 +40,11 @@ from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_KINDS,
+    SCHEMA_VALUE_NUMBERS,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
-    SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES,
+    SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES, SCHEMA_NUMBERS,
     SCHEMA_PACK_NONE, SCHEMA_PACK_WORD, SCHEMA_PACK_WORD_BITS, SCHEMA_PACK_SLOT, SCHEMA_PACK_APPEND_SLOT,
+    SCHEMA_PACK_WORDS,
 )
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name
 
@@ -78,6 +80,16 @@ def schema_repr(value: SchemaValue) -> String:
         return String("True") if value.number != 0.0 else String("False")
     if value.kind == SCHEMA_VALUE_TEXT:
         return "'" + value.text + "'"
+    if value.kind == SCHEMA_VALUE_NUMBERS:
+        # Python's repr of a tuple of floats: (0.0, 1.0); one element (0.5,)
+        var shown = String("(")
+        for k in range(len(value.numbers)):  # small-loop(the elements of one tuple value, in a refusal text)
+            if k > 0:
+                shown += ", "
+            shown += String(value.numbers[k])
+        if len(value.numbers) == 1:
+            shown += ","
+        return shown + ")"
     return String("None")
 
 
@@ -97,6 +109,8 @@ def schema_type_name(value: SchemaValue) -> String:
         return String("bool")
     if value.kind == SCHEMA_VALUE_TEXT:
         return String("str")
+    if value.kind == SCHEMA_VALUE_NUMBERS:
+        return String("tuple")
     return String("NoneType")
 
 
@@ -117,6 +131,8 @@ def _truthy(value: SchemaValue) -> Bool:
         return value.text.byte_length() > 0
     if value.kind == SCHEMA_VALUE_NONE:
         return False
+    if value.kind == SCHEMA_VALUE_NUMBERS:
+        return len(value.numbers) > 0
     return value.number != 0.0
 
 
@@ -153,6 +169,17 @@ def _put(e: SchemaEstimator, p: SchemaParam, mut words: List[Float64], x: Float6
 def _packs_int64(p: SchemaParam) -> Bool:
     """The parameter lands in an int64 word (a seed's bits, a forest slot's int word)."""
     return p.pack == SCHEMA_PACK_WORD_BITS or p.pack == SCHEMA_PACK_SLOT or p.pack == SCHEMA_PACK_APPEND_SLOT
+
+
+def _exact(p: SchemaParam, value: SchemaValue, integer: Int64) raises:
+    """INTEGERS STAY INTEGERS: an INT whose word is a float64 (not an int64 word) and beyond 2**53 in magnitude is
+    REFUSED, never rounded, in either mode: a door's admitted int64 at its packing point, the staged C / Mojo path
+    at the parameter's stage (lane ADAPTER-GEN; shared by the NUMBER and ENUM readings, lane AUDIT-GEN)."""
+    if (value.kind == SCHEMA_VALUE_INT and not _packs_int64(p) and p.pack != SCHEMA_PACK_NONE
+            and (integer > _EXACT_FLOAT_INT or integer < -_EXACT_FLOAT_INT)):
+        raise Error("ValueError: mojolearn core: " + p.name + "=" + schema_repr(value)
+            + " is not exactly representable: the member reads " + p.name
+            + " as a float64 word, exact for whole numbers up to 2**53 in magnitude")
 
 
 def _refuse(validate: Bool, text: String) raises -> Bool:
@@ -214,13 +241,7 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
                 raise Error(schema_format(p.low_text, value, e.name))
             if p.has_high and (x > p.high or (not p.high_inclusive and x == p.high)):
                 raise Error(schema_format(p.high_text, value, e.name))
-        if (value.kind == SCHEMA_VALUE_INT and not _packs_int64(p) and p.pack != SCHEMA_PACK_NONE
-                and (integer > _EXACT_FLOAT_INT or integer < -_EXACT_FLOAT_INT)):
-            # never rounded, in either mode: a door's admitted int64 that its float64 word cannot hold is refused
-            # at its packing point; the staged C / Mojo path refuses it at the parameter's stage
-            raise Error("ValueError: mojolearn core: " + p.name + "=" + schema_repr(value)
-                + " is not exactly representable: the member reads " + p.name
-                + " as a float64 word, exact for whole numbers up to 2**53 in magnitude")
+        _exact(p, value, integer)
         _put(e, p, words, x, integer)
         return
     if p.reads == SCHEMA_ENUM:
@@ -228,6 +249,7 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
             return
         if value.kind != SCHEMA_VALUE_TEXT:
             var code = value.integer if value.kind != SCHEMA_VALUE_FLOAT else _int64_of(value.number)
+            _exact(p, value, code)  # an int code (the C path's `init=1`) is never rounded either
             _put(e, p, words, Float64(Int(code)), code)
             return
         if c_path:
@@ -309,6 +331,30 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
         words[p.index] = Float64(form)
         words[p.index + 1] = Float64(count)
         words[p.index + 2] = fraction
+        return
+    if p.reads == SCHEMA_NUMBERS:
+        # a tuple of numbers (its kind texts refused every other kind above): its length, each element finite in
+        # float32 range, strictly increasing after the float32 rounding (MinMaxScaler's feature_range: the Python
+        # door's minmax_range_values / minmax_range_plan, in that order and words)
+        if value.kind != SCHEMA_VALUE_NUMBERS:
+            return  # an accepted other kind (none today): nothing to pack
+        if len(value.numbers) != p.length:
+            _ = _refuse(validate, schema_format(p.length_text, value, e.name))
+            return
+        if p.finite32_text.byte_length() > 0:
+            for k in range(len(value.numbers)):  # small-loop(the elements of one tuple value)
+                var v = value.numbers[k]
+                if v != v or v - v != v - v or v > 3.4028234663852886e38 or v < -3.4028234663852886e38:
+                    _ = _refuse(validate, schema_format(p.finite32_text, value, e.name))
+                    return
+        if p.increasing32_text.byte_length() > 0:
+            for k in range(1, len(value.numbers)):  # small-loop(the elements of one tuple value)
+                if not Float32(value.numbers[k - 1]) < Float32(value.numbers[k]):
+                    _ = _refuse(validate, schema_format(p.increasing32_text, value, e.name))
+                    return
+        if p.pack == SCHEMA_PACK_WORDS:
+            for k in range(len(value.numbers)):  # small-loop(the elements of one tuple value)
+                words[p.index + k] = Float64(Float32(value.numbers[k])) if p.round32 else value.numbers[k]
         return
     _ = _refuse(validate, "RuntimeError: mojolearn core: schema parameter " + p.name + " of " + e.name
         + " has reading " + String(p.reads))

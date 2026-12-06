@@ -84,9 +84,14 @@ MEMBER_ABI = REPO / "core" / "member_abi.mojo"
 
 READS = {"ignored": "SCHEMA_IGNORED", "truthy": "SCHEMA_TRUTHY", "number": "SCHEMA_NUMBER", "enum": "SCHEMA_ENUM",
          "mode": "SCHEMA_MODE", "device": "SCHEMA_DEVICE", "refuse_unless_default": "SCHEMA_REFUSE_UNLESS_DEFAULT",
-         "max_leaves": "SCHEMA_MAX_LEAVES", "max_features": "SCHEMA_MAX_FEATURES"}
+         "max_leaves": "SCHEMA_MAX_LEAVES", "max_features": "SCHEMA_MAX_FEATURES", "numbers": "SCHEMA_NUMBERS"}
 PACKS = {"word": "SCHEMA_PACK_WORD", "word_bits": "SCHEMA_PACK_WORD_BITS", "slot": "SCHEMA_PACK_SLOT",
-         "append_slot": "SCHEMA_PACK_APPEND_SLOT"}
+         "append_slot": "SCHEMA_PACK_APPEND_SLOT", "words": "SCHEMA_PACK_WORDS"}
+# The value kinds, in SCHEMA_VALUE_* order (core/member_schema_types.mojo). A param's "kind_texts" lists the first
+# five (the Python kinds); the sixth, NUMBERS (a tuple of numbers, lane AUDIT-GEN), may be given as a sixth text,
+# else it is derived (`numbers_text`).
+KIND_WORDS = ["SCHEMA_VALUE_INT", "SCHEMA_VALUE_FLOAT", "SCHEMA_VALUE_BOOL", "SCHEMA_VALUE_TEXT", "SCHEMA_VALUE_NONE",
+              "SCHEMA_VALUE_NUMBERS"]
 STAGES = {"construct": "SCHEMA_STAGE_CONSTRUCT", "fit": "SCHEMA_STAGE_FIT", "fit_xy": "SCHEMA_STAGE_FIT_XY",
           "fit_data": "SCHEMA_STAGE_FIT_DATA"}
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
@@ -116,7 +121,11 @@ def mojo_float(x):
 
 
 def value_words(v):
-    """(SCHEMA_VALUE_* name, number, text) of a JSON default."""
+    """(SCHEMA_VALUE_* name, number, text) of a JSON default (a list: a NUMBERS default, its elements apart)."""
+    if isinstance(v, list):
+        if not v or not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
+            raise SchemaError("default %r: a list default is a nonempty tuple of numbers" % (v,))
+        return "SCHEMA_VALUE_NUMBERS", 0.0, ""
     if v is None:
         return "SCHEMA_VALUE_NONE", 0.0, ""
     if isinstance(v, bool):
@@ -189,11 +198,15 @@ def attribute_words(a, abi):
     return ATTR_SOURCES["block"], block, 0, rank, abi[a["dtype"]]
 
 
-def schema_hash(docs):
-    """THE SCHEMA HASH: the first 60 bits of the SHA-256 of the canonical JSON of every schema file (sorted by
-    name, keys sorted, no spaces): a positive int64 the library (SCHEMA_HASH), the header (MOJOLEARN_SCHEMA_HASH)
-    and the manifest carry, so an adapter generated from other data refuses at load."""
-    canonical = json.dumps(docs, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+def schema_hash(body):
+    """THE SCHEMA HASH: the first 60 bits of the SHA-256 of the canonical JSON (keys sorted, no spaces, UTF-8) of
+    the manifest's ADAPTER-VISIBLE body (`manifest_body`: every estimator's name, family, kind, role, doc, params
+    in signature order with their value types, defaults, choices, keyword-only marks, stages and docs, methods,
+    attributes, and the word tables), never of the JSON files as written: it changes when and only when data an
+    adapter is generated from changes, not for a refusal text, a packing word, a "source" or "stages" note, key
+    order, whitespace or a file name (lane AUDIT-GEN). A positive int64 the library (SCHEMA_HASH), the header
+    (MOJOLEARN_SCHEMA_HASH) and the manifest carry, so an adapter generated from other data refuses at load."""
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return int(hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:15], 16)
 
 
@@ -219,10 +232,8 @@ def load():
     families = family_numbers()
     abi = abi_numbers()
     estimators = []
-    docs = []
     for path in sorted(SCHEMA_DIR.glob("*.json")):
         doc = json.loads(path.read_text())
-        docs.append([path.name, json.loads(path.read_text())])
         fam = doc.get("family")
         if fam not in families:
             raise SchemaError("%s: family %r is not a MEMBER_FAMILY_ of core/member_families.mojo" % (path.name, fam))
@@ -237,10 +248,31 @@ def load():
     names = [e["name"] for e in estimators]
     if len(set(names)) != len(names):
         raise SchemaError("an estimator name appears twice: %s" % names)
-    return estimators, schema_hash(docs)
+    return estimators, schema_hash(manifest_body(estimators))
 
 
-VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict"}
+VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple"}
+
+
+def kind_texts(p):
+    """The six kind texts of a param (SCHEMA_VALUE_* order): the JSON's, with a derived sixth (`numbers_text`)."""
+    texts = list(p["kind_texts"])
+    if len(texts) == 5:
+        texts.append(numbers_text(p))
+    return texts
+
+
+def numbers_text(p):
+    """The NUMBERS kind's text of a param whose JSON gives the five Python kinds only: accepted ("") by a numbers
+    reading; else the text the param gives a str value when that text names no type (a tuple fails the same
+    Python check: "copy, with_mean and with_std must be bools"), else a plain TypeError naming the value types."""
+    if p["type"] == "numbers":
+        return ""
+    t = p["kind_texts"][3]
+    if t and "str" not in t:
+        return t
+    return "TypeError: {estimator}: %s takes %s, not a tuple of numbers; got {repr}" % (
+        p["name"], " or ".join(p.get("value", "").split("|")))
 ROLES_OF_ESTIMATOR = {"transformer", "clusterer", "regressor", "classifier"}
 
 
@@ -269,16 +301,20 @@ def check(e):
             raise SchemaError("%s: %s: stage %r (construct | fit | fit_xy | fit_data)" % (where, p["name"], p.get("stage")))
         if p.get("type") not in READS:
             raise SchemaError("%s: %s: type %r" % (where, p["name"], p.get("type")))
-        if len(p.get("kind_texts", [])) != 5:
-            raise SchemaError("%s: %s: kind_texts must hold 5 texts" % (where, p["name"]))
+        if len(p.get("kind_texts", [])) not in (5, 6):
+            raise SchemaError("%s: %s: kind_texts must hold 5 texts (or 6 with the tuple kind's)" % (where, p["name"]))
+        if p["type"] == "numbers":
+            if not isinstance(p.get("length"), int) or p["length"] < 1 or not p.get("length_text"):
+                raise SchemaError("%s: %s: a numbers param needs \"length\" and \"length_text\"" % (where, p["name"]))
+            if "tuple" not in p.get("value", "").split("|"):
+                raise SchemaError("%s: %s: a numbers param's value type includes tuple" % (where, p["name"]))
         pack = p.get("pack", {})
         if len(pack) > 1 or any(k not in PACKS for k in pack):
             raise SchemaError("%s: %s: pack %r" % (where, p["name"], pack))
         if "slot" in pack and "slots" not in e:
             raise SchemaError("%s: %s: a slot pack needs the estimator's slots" % (where, p["name"]))
-        kind = ["SCHEMA_VALUE_INT", "SCHEMA_VALUE_FLOAT", "SCHEMA_VALUE_BOOL", "SCHEMA_VALUE_TEXT",
-                "SCHEMA_VALUE_NONE"].index(value_words(p.get("default"))[0])
-        if p["kind_texts"][kind]:
+        kind = KIND_WORDS.index(value_words(p.get("default"))[0])
+        if kind_texts(p)[kind]:
             raise SchemaError("%s: %s: the default's own kind is refused" % (where, p["name"]))
         if "requires" in p and p["requires"]["param"] not in [q["name"] for q in e["params"]]:
             raise SchemaError("%s: %s: requires an unknown parameter" % (where, p["name"]))
@@ -293,9 +329,11 @@ HEAD = '''# SPDX-License-Identifier: Apache-2.0
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaMethod, SchemaAttribute,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NUMBERS,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
-    SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES,
+    SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES, SCHEMA_NUMBERS,
     SCHEMA_PACK_NONE, SCHEMA_PACK_WORD, SCHEMA_PACK_WORD_BITS, SCHEMA_PACK_SLOT, SCHEMA_PACK_APPEND_SLOT,
+    SCHEMA_PACK_WORDS,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 '''
@@ -308,9 +346,13 @@ def const_name(e, p, what):
 def param_texts(e, p):
     """[(constant name, text)] of every refusal text of a parameter: the constants the Python doors raise too."""
     out = []
-    for k, t in enumerate(p["kind_texts"]):
+    for k, t in enumerate(kind_texts(p)):
         if t:
             out.append((const_name(e, p, "KIND%d" % k), t))
+    for key, what in (("length_text", "LENGTH"), ("finite_float32_text", "FINITE32"),
+                      ("increasing_float32_text", "INCREASING32")):
+        if key in p:
+            out.append((const_name(e, p, what), p[key]))
     for key, what in (("min", "LOW"), ("max", "HIGH")):
         if key in p:
             out.append((const_name(e, p, what), p[key]["text"]))
@@ -329,8 +371,14 @@ def param_texts(e, p):
 def mojo_param(lines, p, v_name, e):
     v = value_words(p.get("default"))
     lines.append("    var " + v_name + " = SchemaParam(%s, %s)" % (mojo_str(p["name"]), READS[p["type"]]))
-    lines.append("    " + v_name + ".default_value = SchemaValue(%s, %s, String(%s))" % (v[0], mojo_float(v[1]), mojo_str(v[2])))
-    for k, t in enumerate(p["kind_texts"]):
+    if v[0] == "SCHEMA_VALUE_NUMBERS":
+        lines.append("    var %s_default: List[Float64] = [%s]" % (v_name, ", ".join(mojo_float(float(x))
+                                                                             for x in p["default"])))
+        lines.append("    " + v_name + ".default_value = SchemaValue(%s_default^)" % v_name)
+    else:
+        lines.append("    " + v_name + ".default_value = SchemaValue(%s, %s, String(%s))" % (v[0], mojo_float(v[1]),
+                                                                                              mojo_str(v[2])))
+    for k, t in enumerate(kind_texts(p)):
         if t:
             lines.append("    " + v_name + ".kind_texts[%d] = String(%s)" % (k, const_name(e, p, "KIND%d" % k)))
     pack = p.get("pack", {})
@@ -338,6 +386,15 @@ def mojo_param(lines, p, v_name, e):
         lines.append("    " + v_name + ".pack = %s" % PACKS[kind])
         if kind != "append_slot":
             lines.append("    " + v_name + ".index = %d" % index)
+    if p["type"] == "numbers":
+        lines.append("    " + v_name + ".length = %d" % p["length"])
+        lines.append("    " + v_name + ".length_text = String(%s)" % const_name(e, p, "LENGTH"))
+        if "finite_float32_text" in p:
+            lines.append("    " + v_name + ".finite32_text = String(%s)" % const_name(e, p, "FINITE32"))
+        if "increasing_float32_text" in p:
+            lines.append("    " + v_name + ".increasing32_text = String(%s)" % const_name(e, p, "INCREASING32"))
+        if p.get("float32"):
+            lines.append("    " + v_name + ".round32 = True")
     if p.get("truncate"):
         lines.append("    " + v_name + ".truncate = True")
     if p.get("nan_refused"):
@@ -500,8 +557,15 @@ def manifest_method(m):
 
 def manifest_text(estimators, digest):
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-           "abi_version": abi_version(), "schema_hash": digest,
-           "value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4},
+           "abi_version": abi_version(), "schema_hash": digest}
+    out.update(manifest_body(estimators))
+    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+
+
+def manifest_body(estimators):
+    """The manifest's adapter-visible body (everything but "generated", "abi_version" and "schema_hash"): what the
+    schema hash is computed from."""
+    out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "tuple": 5},
            "stages": {"construct": 0, "fit": 1, "fit_xy": 2, "fit_data": 3},
            "inputs": {"X": INPUT_BITS["X"], "y": INPUT_BITS["y"], "y_codes": INPUT_BITS["codes"],
                       "sample_weight": INPUT_BITS["sample_weight"]},
@@ -518,6 +582,8 @@ def manifest_text(estimators, digest):
             p = by_name[name]
             entry = {"name": name, "value": p["value"], "default": p.get("default"), "keyword_only": keyword_only,
                      "stage": p["stage"], "doc": p["doc"]}
+            if p["type"] == "numbers":
+                entry["length"] = p["length"]
             c = choices(p)
             if c is not None:
                 entry["choices"] = c
@@ -527,7 +593,7 @@ def manifest_text(estimators, digest):
             "params": params, "methods": [manifest_method(m) for m in e["methods"]],
             "attributes": [{"name": a["name"], "shape": a["shape"], "rank": w[3],
                             "dtype": a["dtype"], "doc": a["doc"]} for a, w in zip(e["attributes"], e["_attributes"])]})
-    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+    return out
 
 
 # ---- THE CONFORMANCE CASES (capi/tests/conformance.json, conformance.h)
@@ -645,6 +711,10 @@ def _default(node, consts):
 
 
 def _same(a, b):
+    """A Python default against the JSON's: the same type and value (1 is not 1.0); a Python tuple against a JSON
+    list element by element (JSON has no tuple)."""
+    if isinstance(a, tuple) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
     return type(a) is type(b) and a == b
 
 

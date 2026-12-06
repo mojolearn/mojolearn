@@ -6,9 +6,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 6
+#define MOJOLEARN_ESTIMATOR_COUNT 7
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 192793805778674308LL
+#define MOJOLEARN_SCHEMA_HASH 676660330144741942LL
 
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER "RandomForestClassifier"
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_FAMILY MOJOLEARN_FAMILY_FOREST
@@ -175,6 +175,32 @@
  *   mean_                  MOJOLEARN_BLOCK_FAMILY [d] F32
  *   var_                   MOJOLEARN_BLOCK_FAMILY [d] F32
  *   scale_                 MOJOLEARN_BLOCK_FAMILY [d] F32
+ */
+
+#define MOJOLEARN_EST_MINMAXSCALER "MinMaxScaler"
+#define MOJOLEARN_EST_MINMAXSCALER_FAMILY MOJOLEARN_FAMILY_SCALER
+#define MOJOLEARN_EST_MINMAXSCALER_KIND 1
+#define MOJOLEARN_EST_MINMAXSCALER_PARAMS 5
+/* MinMaxScaler parameters:
+ *   copy                       ignored                fit       default true
+ *   clip                       truthy                 fit       default false
+ *   numeric_mode               mode                   fit       default null
+ *   feature_range              numbers                fit       default [0, 1]
+ *   device                     device                 construct default null
+ * MinMaxScaler methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]) -> self
+ * MinMaxScaler attributes:
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ *   n_samples_seen_        MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   data_min_              MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   data_max_              MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   data_range_            MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   scale_                 MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   min_                   MOJOLEARN_BLOCK_FAMILY [d] F32
  */
 
 #endif /* MOJOLEARN_ESTIMATORS_H */

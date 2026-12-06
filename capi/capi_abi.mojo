@@ -12,10 +12,9 @@ comptime CAPI_ABI_VERSION = 5
 #: 2 (2026-12-05): fit-output buffer on fit, export name / count, import, defaults, shape, the admission.
 #: Return words of every member function: 0 success; the core refused (its text kept); this library
 #: refused the arguments before calling the core (its text kept).
-#: Or-ed into an x_dtype / y_dtype word of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R, Julia,
-#: Fortran order). Such a matrix, or one of float64 / int32 / int64, is cast ONCE by the core into dense row-major
-#: float32 (core/admitted_input.mojo `admitted_cast_f32`, the Python door's cast; lane ADAPTER-GEN).
-comptime CAPI_LAYOUT_COLUMN_MAJOR = 256
+#: MOJOLEARN_LAYOUT_COLUMN_MAJOR (or-ed into an x_dtype / y_dtype word: a column-major matrix) is core's
+#: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR: the core casts such a matrix, or a float64 / int32 / int64
+#: X, ONCE (`member_host_cast`, after a named state's FIT stage; lanes ADAPTER-GEN, AUDIT-GEN).
 comptime CAPI_OK = 0
 comptime CAPI_REFUSED = 1
 comptime CAPI_ARGUMENTS = 2

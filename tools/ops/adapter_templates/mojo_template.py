@@ -30,6 +30,7 @@ VALUE_TYPES = {
 }
 NOT_OFFERED = {"None", "array|None"}            # only None (the default) is accepted: the core's default holds
 MULTI = "Value"                                 # any other union: mojo_api/member.mojo Value
+TUPLE_PREFIX = "Tuple["                         # a fixed-length number tuple ("tuple" with its "length")
 
 
 def mojo_literal(value, mojo_type):
@@ -39,14 +40,6 @@ def mojo_literal(value, mojo_type):
         return "True"
     if value is False:
         return "False"
-    if mojo_type == MULTI:
-        if isinstance(value, bool):
-            return "Value.boolean(%s)" % ("True" if value else "False")
-        if isinstance(value, int):
-            return "Value.integer(%d)" % value
-        if isinstance(value, float):
-            return "Value.number(%r)" % value
-        return "Value.text(%s)" % json.dumps(value)
     if isinstance(value, float):
         return repr(value)
     if isinstance(value, int):
@@ -59,13 +52,20 @@ def param_type(p):
         return None, None
     if p["value"] in VALUE_TYPES:
         return VALUE_TYPES[p["value"]]
+    if p["value"] == "tuple":
+        return TUPLE_PREFIX + ", ".join(["Float64"] * p["length"]) + "]", None
     return MULTI, None
 
 
 def init_text(e):
+    """The constructor. Every default is a LITERAL (AGENTS.md part 6: no call as a default argument value; lane
+    AUDIT-GEN): a parameter of one Mojo type takes the manifest's default as its literal; a parameter of several
+    types (`Value`) or a number tuple is `Optional[...] = None`, where None means NOT GIVEN, so the core's schema
+    default applies (`Value.none()` is Python's None)."""
     args = []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     star = False
+    unset = []
     for p in e["params"]:
         mojo_type, helper = param_type(p)
         if mojo_type is None:
@@ -73,19 +73,38 @@ def init_text(e):
         if p["keyword_only"] and not star:
             args.append("*")
             star = True
+        if mojo_type == MULTI or mojo_type.startswith(TUPLE_PREFIX):
+            args.append("%s: Optional[%s] = None" % (p["name"], mojo_type))
+            unset.append((p["name"], p["default"], mojo_type == MULTI))
+            body.append("        if %s:" % p["name"])
+            body.append("            keys.append(String(%s))" % json.dumps(p["name"]))
+            if mojo_type == MULTI:
+                body.append("            values.append(%s.value().named())" % p["name"])
+            else:
+                count = int(mojo_type[len(TUPLE_PREFIX):].count("Float64"))
+                body.append("            var numbers: List[Float64] = [%s]" % ", ".join(
+                    "%s.value()[%d]" % (p["name"], k) for k in range(count)))
+                body.append("            values.append(named_numbers(numbers))")
+            continue
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
         body.append("        keys.append(String(%s))" % json.dumps(p["name"]))
-        if mojo_type == MULTI:
-            body.append("        values.append(%s.named())" % p["name"])
-        else:
-            body.append("        values.append(%s(%s))" % (helper, p["name"]))
+        body.append("        values.append(%s(%s))" % (helper, p["name"]))
     body.append("        self.member = Member(String(%s), keys^, values^)" % json.dumps(e["name"]))
-    return ["    def __init__(out self, %s) raises:" % ", ".join(args),
-            '        """%s (the Python class\'s parameters, names, order and defaults)."""' % e["doc"].rstrip(".")] + body
+    doc = "%s (the Python class's parameters, names, order and defaults" % e["doc"].rstrip(".")
+    if unset:
+        shown = ", ".join("%s=%s" % (name, ("(%s)" % ", ".join(repr(v) for v in default))
+                                     if isinstance(default, list) else repr(default))
+                          for name, default, _ in unset)
+        doc += "; a parameter left None takes the core's default: %s" % shown
+        if any(multi for _, _, multi in unset):
+            doc += "; `Value.none()` is Python's None"
+    return ["    def __init__(out self, %s) raises:" % ", ".join(args), '        """%s)."""' % doc] + body
 
 
-def data_args(m):
-    """The method's data arguments and the views they make (X, y, sample_weight, classes, targets)."""
+def data_args(m, weighted):
+    """The method's data arguments and the views they make (X, y, sample_weight, classes, targets). `weighted`:
+    the overload that takes sample_weight (no default: a `List[Float32]()` default would be a call as a default
+    argument value, AGENTS.md part 6; the overload without it passes no weights)."""
     names = {i["name"]: i for i in m["inputs"]}
     args = ["x: List[Float32]"]
     y_view = "MemberMatrix()"
@@ -106,8 +125,8 @@ def data_args(m):
         args.append("classes: Int")
         classes = "classes"
     w_view = "MemberMatrix()"
-    if "sample_weight" in names:
-        tail.insert(0, "sample_weight: List[Float32] = List[Float32]()")
+    if weighted:
+        args.append("sample_weight: List[Float32]")
         w_view = "weights_matrix(sample_weight, rows)"
     return args + tail, y_view, w_view, classes
 
@@ -122,12 +141,24 @@ def out_cols(shape):
 
 
 def method_text(m):
-    args, y_view, w_view, classes = data_args(m)
+    """One method; a method taking sample_weight is two overloads (with and without it)."""
+    takes_weights = any(i["name"] == "sample_weight" for i in m["inputs"])
+    out = []
+    for weighted in ([False, True] if takes_weights else [False]):
+        if out:
+            out.append("")
+        out += _method_variant(m, weighted)
+    return out
+
+
+def _method_variant(m, weighted):
+    args, y_view, w_view, classes = data_args(m, weighted)
     op = "MEMBER_OP_" + m["op"]
     x_view = 'f32_matrix(x, rows, cols, "X")'
     form = m["output"]["form"]
     elem = {"F32": "Float32", "I32": "Int32"}.get(m["output"]["dtype"] or "", None)
-    doc = '        """`%s`: %s -> %s."""' % (m["name"], ", ".join(i["name"] for i in m["inputs"]),
+    doc = '        """`%s`: %s -> %s."""' % (m["name"], ", ".join(
+        i["name"] for i in m["inputs"] if weighted or i["name"] != "sample_weight"),
                                              "self" if form == "self" else (m["output"]["dtype"] + (
                                                  m["output"]["shape"] or "")))
     if m["op"] == "FIT" and m["fit_output"] is None:
@@ -187,7 +218,8 @@ def render(manifest, conformance):
            "from core.member_schema_types import SchemaValue",
            "from mojo_api.member import (",
            "    Member, Value, f32_matrix, i32_matrix, weights_matrix, out_matrix, apply_float32, apply_int32,",
-           "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
+           "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,"
+           + (" named_numbers," if any(p["value"] == "tuple" for e in manifest["estimators"] for p in e["params"]) else ""),
            ")",
            "",
            "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",

@@ -80,9 +80,14 @@ centers <- function(model, ...) UseMethod("centers")
 # ---- R values -> the core's named values ---------------------------------------------------------------------
 
 # One R value per parameter becomes (kind, number, integer, text): NULL is None, TRUE / FALSE a bool, a string a
-# str, an R integer an int, a double an int when the parameter's manifest value type takes an int and no float and
-# the double is whole (R writes 8 for 8L), else a float. Anything else is not one value the core can take: a
-# vector, a matrix, a list or NA (a live R object the core cannot see: refused here).
+# str, an R integer an int, a bit64::integer64 an int carried as its exact int64 bits (`bits`), a double an int when
+# the parameter's manifest value type takes an int and the double is whole (R writes 8 for 8L) and either the type
+# takes no float or the double is above 1 in magnitude (a fraction is at most 1: `max_features = 3` is a count, as
+# before the wrappers were generated), else a float. A whole double travels EXACT to the core as an int64 (every
+# double above 2**53 is a whole number; the glue refuses one outside int64). Anything else is not one value the
+# core can take: a vector, a matrix, a list or NA (a live R object the core cannot see: refused here), except that a
+# numeric vector of other than one element is a tuple of numbers (MOJOLEARN_VALUE_NUMBERS: c(0, 1) for Python's
+# (0, 1)) when the parameter's manifest value type takes a tuple; its length and values are the core's to check.
 .ml_values <- function(estimator, params) {
   types <- .ml_estimators[[estimator]]$values
   keys <- names(params)
@@ -90,12 +95,31 @@ centers <- function(model, ...) UseMethod("centers")
   kinds <- integer(n)
   numbers <- double(n)
   integers <- double(n)
+  bits <- logical(n)
   texts <- rep(NA_character_, n)
+  tuples <- vector("list", n)
   for (i in seq_len(n)) {
     key <- keys[[i]]
     v <- params[[i]]
     if (is.null(v)) {
       kinds[i] <- .ml_value_kinds[["None"]]
+      next
+    }
+    if (inherits(v, "integer64")) {
+      # bit64's int64: the double vector holds the int64's bits (its NA is refused by the glue)
+      if (length(v) != 1L || !is.null(dim(v))) {
+        stop(sprintf("%s: integer64 of length %d is not one parameter value", key, length(v)), call. = FALSE)
+      }
+      kinds[i] <- .ml_value_kinds[["int"]]
+      integers[i] <- unclass(v)
+      bits[i] <- TRUE
+      next
+    }
+    parts <- if (is.null(types) || is.na(types[key])) character(0) else strsplit(types[[key]], "|", fixed = TRUE)[[1L]]
+    if ("tuple" %in% parts && is.numeric(v) && is.null(dim(v)) && length(v) != 1L) {
+      kinds[i] <- .ml_value_kinds[["tuple"]]
+      tuples[[i]] <- as.double(v)
+      integers[i] <- length(v)
       next
     }
     if (!is.atomic(v) || length(v) != 1L || !is.null(dim(v)) || !(is.logical(v) || is.numeric(v) || is.character(v))) {
@@ -117,8 +141,8 @@ centers <- function(model, ...) UseMethod("centers")
       numbers[i] <- as.double(v)
       integers[i] <- as.double(v)
     } else {
-      parts <- if (is.null(types) || is.na(types[key])) character(0) else strsplit(types[[key]], "|", fixed = TRUE)[[1L]]
-      if ("int" %in% parts && !("float" %in% parts) && is.finite(v) && v == round(v)) {
+      whole <- is.finite(v) && v == round(v)
+      if ("int" %in% parts && whole && (!("float" %in% parts) || abs(v) > 1)) {
         kinds[i] <- .ml_value_kinds[["int"]]
         integers[i] <- v
       } else {
@@ -127,13 +151,29 @@ centers <- function(model, ...) UseMethod("centers")
       numbers[i] <- v
     }
   }
-  list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, texts = texts)
+  list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts,
+       tuples = tuples)
+}
+
+# The `...` of a generated constructor (its keyword-only parameters come after it): a NAMED extra is passed on, so
+# the core refuses an unknown name in Python's words ("got an unexpected keyword argument"); an unnamed one is a
+# positional value beyond Python's positional parameters, refused here, never moved onto a keyword-only one.
+.ml_extra <- function(fn, n_positional, ...) {
+  extra <- list(...)
+  if (length(extra) > 0L) {
+    nm <- names(extra)
+    if (is.null(nm) || any(nm == "")) {
+      stop(sprintf("%s() takes %d positional argument%s; give the others by name", fn, n_positional,
+                   if (n_positional == 1L) "" else "s"), call. = FALSE)
+    }
+  }
+  extra
 }
 
 # A new native state of the model's estimator from its named values (the core's NEW by name).
 .ml_state_new <- function(model) {
   v <- .ml_values(model$estimator, model$params)
-  .Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$texts)
+  .Call(C_ml_new_named, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples)
 }
 
 # The unfitted model of a generated estimator function. The constructor's checks (the schema's construct stage)
@@ -407,8 +447,8 @@ mojolearn_restore_state <- function(saved) {
   }
   model <- saved$model
   v <- .ml_values(model$estimator, model$params)
-  model$state <- .Call(C_ml_restore, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$texts,
-                       n$classes, n$blocks)
+  model$state <- .Call(C_ml_restore, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
+                       v$tuples, n$classes, n$blocks)
   model
 }
 

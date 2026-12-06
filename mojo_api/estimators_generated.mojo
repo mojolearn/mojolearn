@@ -19,11 +19,11 @@ from core.member_abi import (
 from core.member_schema_types import SchemaValue
 from mojo_api.member import (
     Member, Value, f32_matrix, i32_matrix, weights_matrix, out_matrix, apply_float32, apply_int32,
-    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,
+    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, named_numbers,
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 192793805778674308
+comptime MOJO_API_SCHEMA_HASH = 676660330144741942
 
 
 struct RandomForestClassifier(Movable):
@@ -31,8 +31,8 @@ struct RandomForestClassifier(Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Value = Value.text("sqrt"), min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto") raises:
-        """Random forest classifier with cuML's defaults (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto") raises:
+        """Random forest classifier with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("n_estimators"))
@@ -47,8 +47,9 @@ struct RandomForestClassifier(Movable):
         values.append(named_int(min_samples_leaf))
         keys.append(String("min_weight_fraction_leaf"))
         values.append(named_float(min_weight_fraction_leaf))
-        keys.append(String("max_features"))
-        values.append(max_features.named())
+        if max_features:
+            keys.append(String("max_features"))
+            values.append(max_features.value().named())
         keys.append(String("min_impurity_decrease"))
         values.append(named_float(min_impurity_decrease))
         keys.append(String("bootstrap"))
@@ -81,7 +82,11 @@ struct RandomForestClassifier(Movable):
         values.append(named_text(inference_engine))
         self.member = Member(String("RandomForestClassifier"), keys^, values^)
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32] = List[Float32]()) raises:
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
 
@@ -115,8 +120,8 @@ struct RandomForestRegressor(Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Value = Value.number(1.0), min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto") raises:
-        """Random forest regressor with cuML's defaults (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto") raises:
+        """Random forest regressor with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("n_estimators"))
@@ -131,8 +136,9 @@ struct RandomForestRegressor(Movable):
         values.append(named_int(min_samples_leaf))
         keys.append(String("min_weight_fraction_leaf"))
         values.append(named_float(min_weight_fraction_leaf))
-        keys.append(String("max_features"))
-        values.append(max_features.named())
+        if max_features:
+            keys.append(String("max_features"))
+            values.append(max_features.value().named())
         keys.append(String("min_impurity_decrease"))
         values.append(named_float(min_impurity_decrease))
         keys.append(String("bootstrap"))
@@ -163,7 +169,11 @@ struct RandomForestRegressor(Movable):
         values.append(named_text(inference_engine))
         self.member = Member(String("RandomForestRegressor"), keys^, values^)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32] = List[Float32]()) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
 
@@ -215,7 +225,11 @@ struct KMeans(Movable):
         values.append(named_opt_text(device))
         self.member = Member(String("KMeans"), keys^, values^)
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32] = List[Float32]()) raises:
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, sample_weight -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
@@ -223,7 +237,13 @@ struct KMeans(Movable):
         """`predict`: X -> I32[n]."""
         return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32] = List[Float32]()) raises -> List[Int32]:
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`fit_predict`: X -> I32[n]."""
+        var out = List[Int32](length=rows * 1, fill=0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
+        return out^
+
+    def fit_predict(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Int32]:
         """`fit_predict`: X, sample_weight -> I32[n]."""
         var out = List[Int32](length=rows * 1, fill=0)
         self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_PREDICT, out_matrix(out, rows, 1, MEMBER_I32))
@@ -263,7 +283,11 @@ struct LinearRegression(Movable):
         values.append(named_opt_text(device))
         self.member = Member(String("LinearRegression"), keys^, values^)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32] = List[Float32]()) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
 
@@ -307,7 +331,11 @@ struct Ridge(Movable):
         values.append(named_opt_text(device))
         self.member = Member(String("Ridge"), keys^, values^)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32] = List[Float32](), targets: Int = 1) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
         """`fit`: X, y, sample_weight -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), 0)
 
@@ -349,7 +377,11 @@ struct StandardScaler(Movable):
         values.append(named_opt_text(device))
         self.member = Member(String("StandardScaler"), keys^, values^)
 
-    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32] = List[Float32]()) raises:
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, sample_weight -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
@@ -357,7 +389,13 @@ struct StandardScaler(Movable):
         """`transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32] = List[Float32]()) raises -> List[Float32]:
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float32]:
         """`fit_transform`: X, sample_weight -> F32[n,d]."""
         var out = List[Float32](length=rows * cols, fill=0.0)
         self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
@@ -367,7 +405,11 @@ struct StandardScaler(Movable):
         """`inverse_transform`: X -> F32[n,d]."""
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
-    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32] = List[Float32]()) raises:
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X -> self."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`partial_fit`: X, sample_weight -> self."""
         self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
@@ -386,3 +428,77 @@ struct StandardScaler(Movable):
     def scale_(self) raises -> List[Float32]:
         """Per-feature scale; None when `with_std=False` (shape [d], F32)."""
         return self.member.attribute_f32(String("scale_"))
+
+
+struct MinMaxScaler(Movable):
+    """Scale each feature to a given range"""
+
+    var member: Member
+
+    def __init__(out self, feature_range: Optional[Tuple[Float64, Float64]] = None, *, copy: Bool = True, clip: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Scale each feature to a given range (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: feature_range=(0, 1))."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if feature_range:
+            keys.append(String("feature_range"))
+            var numbers: List[Float64] = [feature_range.value()[0], feature_range.value()[1]]
+            values.append(named_numbers(numbers))
+        keys.append(String("copy"))
+        values.append(named_bool(copy))
+        keys.append(String("clip"))
+        values.append(named_bool(clip))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("MinMaxScaler"), keys^, values^)
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,d]."""
+        var out = List[Float32](length=rows * cols, fill=0.0)
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, rows, cols, MEMBER_F32))
+        return out^
+
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`inverse_transform`: X -> F32[n,d]."""
+        return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X -> self."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen during `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_samples_seen_(self) raises -> Float64:
+        """Number of rows processed (shape scalar, F64)."""
+        return self.member.attribute_float(String("n_samples_seen_"))
+
+    def data_min_(self) raises -> List[Float32]:
+        """Per-feature minimum seen (shape [d], F32)."""
+        return self.member.attribute_f32(String("data_min_"))
+
+    def data_max_(self) raises -> List[Float32]:
+        """Per-feature maximum seen (shape [d], F32)."""
+        return self.member.attribute_f32(String("data_max_"))
+
+    def data_range_(self) raises -> List[Float32]:
+        """`data_max_ - data_min_` (shape [d], F32)."""
+        return self.member.attribute_f32(String("data_range_"))
+
+    def scale_(self) raises -> List[Float32]:
+        """Per-feature scale factor (shape [d], F32)."""
+        return self.member.attribute_f32(String("scale_"))
+
+    def min_(self) raises -> List[Float32]:
+        """Per-feature offset (shape [d], F32)."""
+        return self.member.attribute_f32(String("min_"))

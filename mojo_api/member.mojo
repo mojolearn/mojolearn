@@ -16,7 +16,7 @@ admission, refusal texts and fixes every other adapter gets:
               the typed wrappers are GENERATED from capi/mojolearn_api.json into mojo_api/estimators_generated.mojo
               (python3 tools/ops/gen_adapters.py --lang mojo, lane ADAPTER-GEN)
   attributes  core/member_schema_run.mojo: a fitted attribute read BY NAME (no wrapper knows its storage)
-  defaults    core/member_host_surface.mojo `member_host_defaults` (MinMaxScaler, which has no schema yet)
+  defaults    core/member_host_surface.mojo `member_host_defaults` (positional callers of `Member(family, params)`)
   shape       core/member_host_surface.mojo `member_host_shape`
 
 Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` sends
@@ -128,6 +128,11 @@ def named_none() -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
+def named_numbers(values: List[Float64]) -> SchemaValue:
+    """A tuple of numbers (MinMaxScaler's feature_range; core/member_schema_types.mojo SCHEMA_VALUE_NUMBERS)."""
+    return SchemaValue(values.copy())
+
+
 def named_opt_int(value: Optional[Int]) -> SchemaValue:
     if value:
         return named_int(value.value())
@@ -218,7 +223,7 @@ struct Member(Movable):
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on the host column with the NEW words `params` (the family's documented
-        order; mojo_api/estimators.mojo builds them from the library's defaults)."""
+        order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
         var plan = member_route_host(family, DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0)
         var new = MemberCall(plan.route)
         new.params = Int(params.unsafe_ptr()) if len(params) > 0 else 0

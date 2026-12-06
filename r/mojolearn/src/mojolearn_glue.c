@@ -12,8 +12,9 @@
  * THE RUNTIME'S FIVE DUTIES (capi/README.md "ADDING A LANGUAGE"):
  *   1. load and check: ml_abi_check compares the library's ABI version and schema hash with this header's and
  *      with the hash the generated R wrappers were made from, and refuses a mismatch in words;
- *   2. values: R values arrive already sorted into (kind, number, integer, text) by R/model.R `.ml_values`;
- *      here they become the C arrays of mojolearn_estimator_new_named (an INT as an exact int64);
+ *   2. values: R values arrive already sorted into (kind, number, integer, bits, text, tuple) by R/model.R
+ *      `.ml_values`; here they become the C arrays of mojolearn_estimator_new_named (an INT as an exact int64:
+ *      a whole double converted exactly, or a bit64::integer64's own bits);
  *   3. arrays in and out: R matrices are column-major doubles (R/model.R turns an integer matrix into doubles so
  *      that an NA stays NaN); X and a regressor's y are passed AS THEY ARE, as MOJOLEARN_DTYPE_F64 |
  *      MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core casts them once into row-major float32 (header "DTYPES", ABI 5),
@@ -236,32 +237,61 @@ static const char *ml_string(SEXP x, const char *arg) {
 
 /* ---- 2. values: NEW from named values ------------------------------------------------------------ */
 
-/* The state of `estimator` from named values (keys, kinds MOJOLEARN_VALUE_*, numbers, integers as whole doubles,
- * texts), wrapped at once in an external pointer with its finalizer. Returns it PROTECTed: the caller UNPROTECTs
- * one slot. R doubles hold whole numbers exactly up to 2**53, so an INT travels exactly as far as R can say it. */
-static SEXP ml_new(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP texts) {
+/* The state of `estimator` from named values (keys, kinds MOJOLEARN_VALUE_*, numbers, integers, bits, texts),
+ * wrapped at once in an external pointer with its finalizer. Returns it PROTECTed: the caller UNPROTECTs one slot.
+ * An INT travels EXACT as an int64 (INTEGERS STAY INTEGERS): integers[i] is a whole double (R's integer, or a whole
+ * double the R runtime sorted as an int: every double above 2**53 is whole, so it converts exactly), or, with
+ * bits[i] TRUE, the int64's own bits (a bit64::integer64, whose NA is refused). A whole double outside int64 is
+ * refused in words, never wrapped or zeroed. */
+static SEXP ml_new(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
+                   SEXP tuples) {
     ml_check_library();
     const char *name = ml_string(estimator, "estimator");
     if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
+    if (!Rf_isString(keys)) Rf_error("mojolearn: the named values are malformed (keys is not a character vector)");
     R_xlen_t n = XLENGTH(keys);
-    if (!Rf_isString(keys) || TYPEOF(kinds) != INTSXP || TYPEOF(numbers) != REALSXP || TYPEOF(integers) != REALSXP ||
-        !Rf_isString(texts) || XLENGTH(kinds) != n || XLENGTH(numbers) != n || XLENGTH(integers) != n ||
-        XLENGTH(texts) != n) {
-        Rf_error("mojolearn: the named values are malformed (keys, kinds, numbers, integers and texts of one length)");
+    if (TYPEOF(kinds) != INTSXP || TYPEOF(numbers) != REALSXP || TYPEOF(integers) != REALSXP ||
+        TYPEOF(bits) != LGLSXP || !Rf_isString(texts) || XLENGTH(kinds) != n || XLENGTH(numbers) != n ||
+        XLENGTH(integers) != n || XLENGTH(bits) != n || XLENGTH(texts) != n || TYPEOF(tuples) != VECSXP ||
+        XLENGTH(tuples) != n) {
+        Rf_error("mojolearn: the named values are malformed (keys, kinds, numbers, integers, bits, texts and tuples "
+                 "of one length)");
     }
     const char **k = (const char **)ml_alloc((int64_t)n, sizeof(char *));
     const char **t = (const char **)ml_alloc((int64_t)n, sizeof(char *));
     int64_t *kd = (int64_t *)ml_alloc((int64_t)n, sizeof(int64_t));
     int64_t *iv = (int64_t *)ml_alloc((int64_t)n, sizeof(int64_t));
+    const double **tp = (const double **)ml_alloc((int64_t)n, sizeof(double *));
     for (R_xlen_t i = 0; i < n; i++) {
         k[i] = CHAR(STRING_ELT(keys, i));
         t[i] = STRING_ELT(texts, i) == NA_STRING ? NULL : CHAR(STRING_ELT(texts, i));
         kd[i] = (int64_t)INTEGER(kinds)[i];
+        iv[i] = 0;
+        tp[i] = NULL;
+        if (kd[i] == MOJOLEARN_VALUE_NUMBERS) {
+            /* a tuple of numbers: the R double vector as it is (borrowed for the call), its length in integers */
+            SEXP tv = VECTOR_ELT(tuples, i);
+            if (TYPEOF(tv) != REALSXP) Rf_error("mojolearn: %s: a tuple value is a double vector", k[i]);
+            tp[i] = REAL(tv);
+            iv[i] = (int64_t)XLENGTH(tv);
+            continue;
+        }
+        if (kd[i] != MOJOLEARN_VALUE_INT) continue;
         double whole = REAL(integers)[i];
-        iv[i] = (whole == whole && fabs(whole) <= 9007199254740992.0) ? (int64_t)whole : 0;
+        if (LOGICAL(bits)[i] == TRUE) {
+            int64_t raw;
+            memcpy(&raw, &whole, sizeof raw);
+            if (raw == INT64_MIN) Rf_error("%s is NA: give a value (NULL for None)", k[i]);
+            iv[i] = raw;
+        } else if (whole == floor(whole) && whole >= -9223372036854775808.0 && whole < 9223372036854775808.0) {
+            iv[i] = (int64_t)whole;
+        } else {
+            Rf_error("%s = %.17g is not a whole number an int64 holds (give a bit64::integer64 for an exact large "
+                     "integer)", k[i], whole);
+        }
     }
     int64_t family = -1, state = 0;
-    ML_CHECK("estimator_new_named", mojolearn_estimator_new_named(name, (int64_t)n, k, kd, REAL(numbers), iv, t,
+    ML_CHECK("estimator_new_named", mojolearn_estimator_new_named(name, (int64_t)n, k, kd, REAL(numbers), iv, t, tp,
                                                                   &family, &state));
     ml_handle *h = (ml_handle *)malloc(sizeof(ml_handle));
     if (h == NULL) {
@@ -276,8 +306,9 @@ static SEXP ml_new(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP int
     return ptr;
 }
 
-SEXP ml_new_named(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP texts) {
-    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, texts);
+SEXP ml_new_named(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
+                  SEXP tuples) {
+    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples);
     UNPROTECT(1);
     return ptr;
 }
@@ -472,11 +503,11 @@ static int64_t ml_whole(SEXP x, const char *arg) {
 }
 
 /* RESTORE = NEW from the saved named values, then import every saved block, the last with MOJOLEARN_IMPORT_DONE. */
-SEXP ml_restore(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP texts, SEXP classes,
-                SEXP blocks) {
+SEXP ml_restore(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
+                SEXP tuples, SEXP classes, SEXP blocks) {
     if (TYPEOF(blocks) != VECSXP || XLENGTH(blocks) < 1) Rf_error("mojolearn: the saved state has no blocks");
     int64_t cls = ml_whole(classes, "classes");
-    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, texts);
+    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples);
     ml_handle *h = (ml_handle *)R_ExternalPtrAddr(ptr);
     R_xlen_t n = XLENGTH(blocks);
     for (R_xlen_t i = 0; i < n; i++) {

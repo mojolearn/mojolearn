@@ -20,6 +20,7 @@ export(k_means)
 export(linear_regression)
 export(ridge)
 export(standard_scaler)
+export(min_max_scaler)
 export(kmeans_fit)
 export(random_forest)
 

@@ -64,6 +64,8 @@ def literal(value):
         return str(value)
     if isinstance(value, float):
         return repr(value)
+    if isinstance(value, list):
+        return "c(%s)" % ", ".join(literal(float(v)) for v in value)  # a tuple of numbers: an R double vector
     return json.dumps(value)
 
 
@@ -72,11 +74,20 @@ def doc_line(text):
 
 
 def signature(params):
-    return ", ".join("%s = %s" % (p["name"], literal(p["default"])) for p in params)
+    """The R formals: the Python positional parameters, then `...`, then the KEYWORD-ONLY ones (the manifest's
+    keyword_only mark; R's keyword-only form: a formal after `...` is matched by its full name only), so a
+    positional value never lands silently on a keyword-only parameter (lane AUDIT-GEN)."""
+    positional = ["%s = %s" % (p["name"], literal(p["default"])) for p in params if not p["keyword_only"]]
+    keyword = ["%s = %s" % (p["name"], literal(p["default"])) for p in params if p["keyword_only"]]
+    return ", ".join(positional + (["..."] + keyword if keyword else []))
 
 
 def forward(params):
     return ", ".join("%s = %s" % (p["name"], p["name"]) for p in params)
+
+
+def has_dots(params):
+    return any(p["keyword_only"] for p in params)
 
 
 def constructor(e):
@@ -84,9 +95,15 @@ def constructor(e):
     out = ["#' %s" % doc_line(e["doc"]), "#'"]
     for p in e["params"]:
         out.append("#' @param %s %s (default %s)" % (p["name"], doc_line(p["doc"]), literal(p["default"])))
+    if has_dots(e["params"]):
+        out.append("#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only"
+                   " ones); a misspelled name is refused by the core in Python's words.")
     out.append("#' @return an unfitted model; `fit()` returns the fitted one.")
     out.append("%s <- function(%s) {" % (name, signature(e["params"])))
-    out.append("  .ml_model(%s, list(%s))" % (json.dumps(e["name"]), forward(e["params"])))
+    extra = ""
+    if has_dots(e["params"]):
+        extra = ", .ml_extra(%s, %dL, ...)" % (json.dumps(name), sum(1 for p in e["params"] if not p["keyword_only"]))
+    out.append("  .ml_model(%s, c(list(%s)%s))" % (json.dumps(e["name"]), forward(e["params"]), extra))
     out.append("}")
     return "\n".join(out)
 
@@ -130,8 +147,9 @@ def generated_r(manifest):
         e = by_name[spec["estimator"]]
         out.append("#' %s" % spec["doc"])
         out.append("%s <- function(X, %s) {" % (alias, signature(e["params"])))
-        out.append("  fitted <- .ml_fit(%s(%s), %s, X, NULL, NULL)" % (snake(e["name"]), forward(e["params"]),
-                                                                      json.dumps(spec["method"])))
+        out.append("  fitted <- .ml_fit(%s(%s%s), %s, X, NULL, NULL)" % (
+            snake(e["name"]), forward(e["params"]), ", ..." if has_dots(e["params"]) else "",
+            json.dumps(spec["method"])))
         out.append("  model <- fitted$model")
         out.append("  model$%s <- fitted$output" % spec["field"])
         out.append("  model")
