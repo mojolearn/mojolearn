@@ -576,6 +576,10 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut codes: List[Int32], mut k
     """`_proba` (bindings/metrics_exp_rank_door.mojo:160-209): y_true's codes for the probabilities (the positive
     flags of a one-column y_proba, else the codes into the sorted chosen labels), the column count `k` (2 for one
     column). Answers whether the probabilities are one column. The row counts were checked by the call surface."""
+    if a[FA_PRED] == 0:
+        # d2_log_loss_score's y_proba=None (its Python default): `mx_f32_view(None)` admits no array (DOUBT: the
+        # exact Python words of that admission were not traced)
+        raise Error("TypeError: mojolearn " + caller + ": y_proba must have dtype float32 or float64")
     var lab = _targets(a, q, caller)
     var present = lab.classes.copy()
     var cols = q[FI_COLS]

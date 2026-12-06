@@ -31,7 +31,6 @@ from core.metrics_exp_common_run import (
     CLU_MAX_CELLS,
 )
 from core.metrics_exp_impl import mexp_cast_i64
-from core.native_string import unsafe_string_from_utf8_cstr
 from core.metrics_fn_labels import FnClasses, FnLab, fn_lab, fn_i32_labels, fn_refuse_multilabel, fn_sized
 from core.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_shape, fn_scalar,
@@ -289,8 +288,10 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     var code = -1
     if not has_eps and a[FA_POS_TEXT] != 0:
-        code = contingency_dtype_code(unsafe_string_from_utf8_cstr(
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[FA_POS_TEXT])))
+        # the lent dtype name: its byte count in FI_POS_LENGTH (the lent bytes carry no NUL); copied NUL-ended
+        var name = FnClasses(True)
+        name.append_text(a[FA_POS_TEXT], q[FI_POS_LENGTH])
+        code = contingency_dtype_code(name.item_text(0, False))
     var counts = List[Int64](length=max(cells, 1), fill=Int64(0))
     _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
     if a[FA_OUT4] == 0:
