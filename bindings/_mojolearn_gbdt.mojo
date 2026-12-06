@@ -138,7 +138,8 @@ def gbdt_per_round_paths_binding() raises -> PythonObject:
 # `gbdt_fit_two_level_feature_freq_native`, `gbdt_fit_ordered_rmse_native`, the registry steps
 # `_gbdt_locked_insert`, `_gbdt_registry_release`, `_gbdt_registry_info`, GBDT_PAIR_SABOTAGE), `_GbdtGpuImage` and
 # `_GbdtMemberGpuImage` live in gbdt/gbdt_gpu_native_entry.mojo, Python-free and unchanged, so the C library's GPU
-# column runs the same gbdt entry and member. This binding's Python entries and `gbdt_gpu_entry_v1` release the GIL
+# column can run the same gbdt entry and member once Gbdt is served there (not yet: core/member_route_rows_fam2c.mojo,
+# THE GBDT GPU GUARD, lane afam2-c). This binding's Python entries and `gbdt_gpu_entry_v1` release the GIL
 # around them exactly as before.
 
 

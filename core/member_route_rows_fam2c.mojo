@@ -26,17 +26,30 @@ Every entry is named DIRECTLY, never resolved from a table a Python image publis
                (`trees_native_key`, the same door line)
                both rows: core/member_route_rows.mojo `forest_route_row` (entry, mode, vendor), the forest member
                RUN's slots (core/forest_member_run.mojo), word for word the Python door's (`forest_member_route`)
-  GBDT 16      gbdt_host_entry_native                                  gbdt_gpu_entry_native
-               (gbdt/gbdt_host_native_entry.mojo:265)                   (gbdt/gbdt_gpu_native_entry.mojo:388, moved
-                                                                        from bindings/_mojolearn_gbdt.mojo)
-               member gbdt_member_v2[GbdtMemberHostNativeImage]        gbdt_member_v2[_GbdtMemberGpuImage]
+  GBDT 16      gbdt_host_entry_native                                  NOT ROUTED YET (THE GBDT GPU GUARD below)
+               (gbdt/gbdt_host_native_entry.mojo:265)
+               member gbdt_member_v2[GbdtMemberHostNativeImage]
                (`gbdt_route_row`: entry, mode, vendor: gbdt/gbdt_member.mojo "Route slots"; the Python door's
                bindings/member_gbdt_boundary_door.mojo:284-291). No `third` (the R^2 entry): only
                GradientBoostingRegressor's own SCORE reads it, and the C path composes score through predict (spec
                C25); no `fourth` (the forest host entry of HostGBDT and the CPU CTR apply): HostGBDT is no schema
                estimator, and a CTR model's raw predict without it runs the entry's own XG_PREDICT, which expands CTR
                itself (gbdt/gbdt_host_native_entry.mojo `gbdt_host_native_predict`). Every Gbdt estimator is
-               `c_pending` in core/schema/gbdt.json (the GBDT validator pass): the route is ready for that pass.
+               `c_pending` in core/schema/gbdt.json (the GBDT validator pass): the host route is ready for that pass.
+
+THE GBDT GPU GUARD (lane afam2-c, 2026-12-06): a GPU library does NOT route Gbdt and does not import its GPU twin
+(gbdt/gbdt_gpu_native_entry.mojo), so the GPU C library carries none of the GBDT kernels while every Gbdt estimator is
+`c_pending` (nothing could call them through C). Reason: bindings/_mojolearn_gbdt.mojo:8-28 records the Mojo defect
+that DROPS KERNELS as the entry module grows (the GBDT blob count declining 85 -> 56 as the combined extension grew);
+the C library is one large module, so compiling the GBDT kernels into it before a check of its kernel count could
+ship a library whose GBDT launches find no kernel. The guard is the absence itself: `fam2c_route_serves` leaves Gbdt
+out on a GPU column (compile-time: MEMBER_ROUTE_COLUMN_HOST), `fam2c_route_refusal` names the reason, and no GPU name
+of the family is imported. The pass that serves Gbdt (removes its `c_pending`) restores, together with a count of
+the GPU C library's GBDT kernels against the `_mojolearn_gbdt` image's: the import
+`from gbdt.gbdt_gpu_native_entry import gbdt_gpu_entry_native, _GbdtMemberGpuImage`, the GPU row
+`route = gbdt_route_row(m, v, EntryRef(gbdt_gpu_entry_native, entry_ref_word(m, v, XG_OP_COUNT)))` and the member
+`MemberRef(EntryRef(gbdt_member_v2[_GbdtMemberGpuImage], 0), 0)` (lane fam2-c's lines, recoverable at af2eae820c),
+and Gbdt in `fam2c_route_serves` on both columns.
   DART 17      entry x_trees_dart_host_v1 (xtrees/dart_runs_host.mojo:74)       x_trees_dart_device_v1
                                                                                 (xtrees/dart_runs_device.mojo:97)
                second x_trees_glue_v1 (xtrees/glue_runs.mojo:2116; the column's own compile of it)
@@ -61,7 +74,8 @@ DART, RandomForest / DecisionTree, ExtraTrees, IsolationForest; bindings/merged_
 in both tiers): a fast library compiles these same entries in fast mode, so its routes name its fast kernels with
 mode word 0; an identical library answers `fast` with its identical kernels (core/member_route_rule.mojo, the one
 mode rule). No vendor refusal: every family has a kernel on Metal, CUDA and HIP (the `_mojolearn_native_trees` group
-builds on every GPU target; bindings/macos/smoke.py exercises the iforest image on Metal).
+builds on every GPU target; bindings/macos/smoke.py exercises the iforest image on Metal); Gbdt is left out of every
+GPU column alike by the GBDT GPU guard (above), not by vendor.
 
 ROUTE WORDS (spec C20): none of the five schema files declares route words. The image's bin count of a DecisionTree
 n_bins=None and of the DART members (`bins_image`) is read by the member from its forest entry (XF_DT_DEFAULT_BINS),
@@ -100,7 +114,7 @@ from extratrees.mojolearn_et_gpu_run import et_gpu_forest_entry_native
 from gbdt.fit_request import XG_OP_COUNT
 from gbdt.gbdt_member import gbdt_member_v2
 from gbdt.gbdt_host_native_entry import gbdt_host_entry_native, GbdtMemberHostNativeImage
-from gbdt.gbdt_gpu_native_entry import gbdt_gpu_entry_native, _GbdtMemberGpuImage
+# no import of gbdt/gbdt_gpu_native_entry.mojo: THE GBDT GPU GUARD (module note)
 # DARTRegressor / DARTClassifier
 from xtrees.dart_abi import XD_OP_COUNT
 from xtrees.glue_abi import XT_OP_COUNT
@@ -119,8 +133,12 @@ comptime FAM2C_ROUTE_FAMILIES = "Tree (13), ExtraTrees (15), Gbdt (16), Dart (17
 
 
 def fam2c_route_serves(family: Int) -> Bool:
-    """Whether these rows route `family` on this library's column (the five tree families, on both columns)."""
-    return (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES or family == MEMBER_FAMILY_GBDT
+    """Whether these rows route `family` on this library's column: the five tree families on the CPU column; Tree,
+    ExtraTrees, Dart and IsolationForest on a GPU column (Gbdt: THE GBDT GPU GUARD, module note)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        if family == MEMBER_FAMILY_GBDT:
+            return True
+    return (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES
             or family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_ISOLATION_FOREST)
 
 
@@ -166,6 +184,11 @@ def fam2c_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> Str
     call; the success path builds nothing."""
     if family < 0 or family >= MEMBER_FAMILY_COUNT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if family == MEMBER_FAMILY_GBDT:
+            return (String("NotImplementedError: mojolearn core: the Gbdt member family (16) has no route on a GPU ")
+                + "column of the C library yet: its estimators wait for the GBDT validator pass (core/schema/gbdt.json "
+                + "c_pending), and its GPU kernels are compiled in only with that pass")
     if not fam2c_route_serves(family):
         return ("NotImplementedError: mojolearn core: member family " + String(family)
             + " is not one of the tree families these rows route (" + FAM2C_ROUTE_FAMILIES + ")")
@@ -214,8 +237,6 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route = forest_route_row(m, v, EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         elif family == MEMBER_FAMILY_EXTRA_TREES:
             route = forest_route_row(m, v, EntryRef(et_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
-        elif family == MEMBER_FAMILY_GBDT:
-            route = gbdt_route_row(m, v, EntryRef(gbdt_gpu_entry_native, entry_ref_word(m, v, XG_OP_COUNT)))
         elif family == MEMBER_FAMILY_DART:
             route = dart_route_row(m, v,
                 EntryRef(x_trees_dart_device_v1, entry_ref_word(m, v, XD_OP_COUNT)),
@@ -228,11 +249,10 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     elif family == MEMBER_FAMILY_EXTRA_TREES:
         plan.member = MemberRef(EntryRef(extra_trees_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_GBDT:
-        # the member's resident-model release is its image's (the host image holds none)
+        # the member's resident-model release is its image's (the host image holds none); a GPU column never reaches
+        # here (THE GBDT GPU GUARD: `fam2c_route_refusal` refused it above)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             plan.member = MemberRef(EntryRef(gbdt_member_v2[GbdtMemberHostNativeImage], 0), 0)
-        else:
-            plan.member = MemberRef(EntryRef(gbdt_member_v2[_GbdtMemberGpuImage], 0), 0)
     elif family == MEMBER_FAMILY_DART:
         plan.member = MemberRef(EntryRef(dart_member_v2, 0), 0)
     else:

@@ -23,7 +23,10 @@ resident-model registry (gbdt/resident_model.mojo GBDT_MODEL_REGISTRY) under its
 and the Gbdt member store (gbdt/gbdt_member.mojo, a SharedSlot by name with its own lock): one value per name per
 process, whichever binary creates it, so both reach the same value under the same lock. The C library never
 PUBLISHES this entry or its member (the gbdt entry table and the Gbdt member table refuse a second publisher): its
-route names `gbdt_gpu_entry_native` and `gbdt_member_v2[_GbdtMemberGpuImage]` directly in the MemberPlan.
+route will name `gbdt_gpu_entry_native` and `gbdt_member_v2[_GbdtMemberGpuImage]` directly in the MemberPlan.
+NOT YET IN THE C LIBRARY (lane afam2-c): while every Gbdt estimator is `c_pending` the GPU C library does not import
+this module (core/member_route_rows_fam2c.mojo, THE GBDT GPU GUARD: the kernel-dropping defect of
+bindings/_mojolearn_gbdt.mojo:8-28); today only the `_mojolearn_gbdt` image compiles it.
 
 SERIAL BY NATURE at this level: one gbdt operation per call; the fits and predicts are parallel inside (the device
 kernels).

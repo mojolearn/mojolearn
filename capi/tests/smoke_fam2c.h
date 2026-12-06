@@ -20,7 +20,8 @@
  *   DARTClassifier(n_estimators=5, min_child_samples=2)    drop_seed=-1 at construction
  *   GradientBoosting, GradientBoostingClassifier, GradientBoostingRegressor, OrderedRMSE,
  *   ExperimentalTwoLevelFeatureFreq: c_pending (the GBDT validator pass): refused by name in their schema words.
- * Also: the five families route on this library's column (mojolearn_member_route_check) and serve exactly its device.
+ * Also: the five families route on this library's column (mojolearn_member_route_check) and serve exactly its device;
+ * on a GPU column Gbdt is refused and serves none (core/member_route_rows_fam2c.mojo, THE GBDT GPU GUARD).
  * Classifiers are fitted on numeric labels {0.0, 1.0} (float64, MOJOLEARN_CLASSES_LABELS: the core encodes them), so
  * predict writes labels and score takes labels, as core_admit_case does for the RandomForest. Every float output is
  * asked as float64 (the core casts the member's float32 once), every label output as float64.
@@ -184,9 +185,20 @@ static void fam2c_same(const char *est, const char *a, const char *b) {
 }
 
 static void fam2c_routes(void) {
-    const int64_t families[5] = {MOJOLEARN_FAMILY_TREE, MOJOLEARN_FAMILY_EXTRA_TREES, MOJOLEARN_FAMILY_GBDT,
-                                 MOJOLEARN_FAMILY_DART, MOJOLEARN_FAMILY_ISOLATION_FOREST};
-    for (int f = 0; f < 5; f++) {
+    /* Gbdt routes on the CPU column only: a GPU library leaves it out until the GBDT validator pass (THE GBDT GPU
+       GUARD, core/member_route_rows_fam2c.mojo) and serves it on no device */
+    const int64_t families[5] = {MOJOLEARN_FAMILY_TREE, MOJOLEARN_FAMILY_EXTRA_TREES, MOJOLEARN_FAMILY_DART,
+                                 MOJOLEARN_FAMILY_ISOLATION_FOREST, MOJOLEARN_FAMILY_GBDT};
+    int routed = fam2c_column_device == MOJOLEARN_DEVICE_CPU ? 5 : 4;
+    if (routed == 4) {
+        int64_t devices = -1, modes = -1;
+        REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_GBDT, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT),
+                "Gbdt on a GPU column");
+        OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_GBDT, 0, NULL, &devices, &modes));
+        CHECK(devices == 0 && modes == 0, "Gbdt on a GPU column serves devices %lld modes %lld", (long long)devices,
+              (long long)modes);
+    }
+    for (int f = 0; f < routed; f++) {
         OK(mojolearn_member_route_check(families[f], MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
         OK(mojolearn_member_route_check(families[f], fam2c_column_device, fam2c_column_mode));
         int64_t devices = -1, modes = -1;
