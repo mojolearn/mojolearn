@@ -151,6 +151,18 @@ test_that("duplicated cell and gene names: results stay with their position, reo
   expect_identical(SummarizedExperiment::rowData(vg)[["means"]], as.vector(attribute(hv, "means_")))
 })
 
+test_that("text batch labels reach the core as TEXT; an estimator without classes_ keeps none (no SCE needed)", {
+  # lane AUDIT-A2-R: highly_variable_genes' y is labels (its batches) but it has no classes_: the fit must not ask
+  # for one. The batches as text and as a factor are the same labels, so the same fit.
+  X <- log1p(t(sc_counts()))
+  batch <- rep(c("a", "b"), 15L)
+  by_text <- fit(highly_variable_genes(n_top_genes = 5L, n_bins = 2L), X, batch)
+  expect_null(by_text$classes)
+  by_factor <- fit(highly_variable_genes(n_top_genes = 5L, n_bins = 2L), X, factor(batch, levels = c("b", "a")))
+  expect_identical(attribute(by_factor, "highly_variable_nbatches_"), attribute(by_text, "highly_variable_nbatches_"))
+  expect_identical(attribute(by_factor, "means_"), attribute(by_text, "means_"))
+})
+
 # ---- 3. from counts --------------------------------------------------------------------------------------------
 
 test_that("sce_normalize stores the wrappers' normalized and log assays, genes x cells, names kept", {
