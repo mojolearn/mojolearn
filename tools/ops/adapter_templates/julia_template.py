@@ -347,6 +347,10 @@ def julia_offered(manifest):
         for a in e["attributes"]:
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
+            elif a.get("state"):
+                # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a handle the caller frees (mojolearn_estimator_result)
+                left.append((e["name"], a["name"], "Julia: a state attribute (a handle, mojolearn_estimator_result) "
+                                                   "has no accessor yet"))
             elif a["name"] in MODEL_FIELDS:
                 left.append((e["name"], a["name"], "Julia: a field of the model struct has this name; read it with "
                                                    "attribute(model, :%s)" % a["name"]))
@@ -727,22 +731,34 @@ WHOLE_SKIPS = REFUSED_BY_NAME + ("spec", "nested", "own_smoke")  # lanes E1a / W
 def case_value(kind, value, cols=None):
     """A conformance value as a Julia literal: a Python tuple of numbers a Tuple of Float64 (the runtime sends a
     Tuple as a tuple), an array a Matrix (rows given) or a Vector of Float64, None `nothing` (the runtime sends
-    `nothing` as None)."""
-    if kind == "None":
+    `nothing` as None). Lane FIX-TEMPLATES: the value is read as its kind first (offer.py `stated_value`: a function
+    schema states kind int, value "3", the Int64 3 the refused call passes; kind bool, value "False", false); a value
+    of no Julia form raises Refused, which every caller turns into a skip or a LEFT line."""
+    value, why = offer.stated_value(kind, value)
+    if why:
+        raise Refused(why)
+    if kind in ("None", "none"):
         return "nothing"
     if kind == "int":
         return jl_value(int(value))
     if kind == "float":
         return jl_float(value)
+    if kind == "bool":
+        return "true" if value else "false"
+    if kind == "str":
+        return jl_string(value)
     if kind == "numbers":
         return "(%s%s)" % (", ".join(jl_float(x) for x in value), "," if len(value) == 1 else "")
-    if kind == "array":
-        if value and isinstance(value[0], list):
-            rows, width = len(value), len(value[0])
-            flat = ", ".join(jl_float(x) for row in value for x in row)
-            return "permutedims(reshape(Float64[%s], %d, %d))" % (flat, width, rows)
-        return "Float64[%s]" % ", ".join(jl_float(x) for x in value)
-    return jl_value(value)
+    if value and isinstance(value[0], list):  # kind array: a Matrix (rows given), else a Vector
+        rows, width = len(value), len(value[0])
+        if not all(isinstance(row, list) and len(row) == width and
+                   all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in row) for row in value):
+            raise Refused("an array value that is no matrix of numbers (rank above 2, ragged rows)")
+        flat = ", ".join(jl_float(x) for row in value for x in row)
+        return "permutedims(reshape(Float64[%s], %d, %d))" % (flat, width, rows)
+    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in value):
+        raise Refused("an array value that is no vector of numbers")
+    return "Float64[%s]" % ", ".join(jl_float(x) for x in value)
 
 
 def fixture_jl(fx):
@@ -783,22 +799,27 @@ def function_case_value(v):
     """An inline case's named value {key, kind, number | integer | text | tuple} as `:key => literal` (the runtime
     sends a Julia value as the kind it is: an Int64 as int, a Float64 as float, a Bool, a String, `nothing` as None, a
     Tuple of numbers as numbers)."""
-    kind = v["kind"]
-    if kind == "int":
-        literal = str(int(v["integer"] if v.get("integer") is not None else v["number"]))
-    elif kind == "float":
-        literal = jl_float(float(v["number"]))
-    elif kind == "bool":
-        literal = "true" if (v.get("integer") or v.get("number")) else "false"
-    elif kind == "str":
-        literal = jl_string(v["text"])
-    elif kind == "None":
-        literal = "nothing"
-    elif kind == "numbers":
-        t = v["tuple"]
-        literal = "(%s%s)" % (", ".join(jl_float(float(x)) for x in t), "," if len(t) == 1 else "")
-    else:
-        raise Refused("a case value of kind %s has no Julia form" % kind)
+    kind = v.get("kind")
+    # lane FIX-TEMPLATES: each kind's own field read AS that kind (offer.py `stated_value`, through case_value); a
+    # value that does not read as its kind raises Refused (the case is LEFT), never another error
+    try:
+        if kind == "numbers":
+            t = v.get("tuple") or []
+            literal = "(%s%s)" % (", ".join(jl_float(float(x)) for x in t), "," if len(t) == 1 else "")
+        elif kind == "float" and isinstance(v.get("number"), str):
+            literal = jl_float(float(v["number"]))  # "inf" / "-inf" / "nan"
+        elif kind in ("int", "float", "bool", "str", "None"):
+            field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}.get(kind)
+            raw = v.get(field) if field else None
+            if raw is None and kind in ("int", "bool"):
+                raw = v.get("number", 0)
+            if raw is None and kind in ("float", "str"):
+                raw = 0.0 if kind == "float" else ""
+            literal = case_value(kind, raw)
+        else:
+            raise Refused("a case value of kind %s has no Julia form" % kind)
+    except (ValueError, TypeError) as why:
+        raise Refused("the value %s: %s" % (v.get("key"), why))
     return "Symbol(%s) => %s" % (jl_string(v["key"]), literal)
 
 
@@ -829,30 +850,38 @@ def function_cases_jl(function_conformance):
     """The functions' conformance (capi/tests/function_conformance.json, handed over by gen_adapters.py) as Julia data:
     each function's cases INLINE (values, arrays as data, expectations, refusal), the schema's refusal and the
     unknown keyword; test/runtests.jl replays every case. A case this template cannot express is listed with its
-    reason in `skip` (rule zero), never dropped."""
+    reason in `skip` (rule zero), never dropped; a case or stated refusal it cannot pass is a LEFT line (returned
+    with the text: (text, left lines))."""
     entries = (function_conformance or {}).get("functions", [])
-    rows = []
+    rows, left = [], []
     for f in entries:
         r = f.get("refusal")
         skip = f.get("skip")
         cases = []
+        refusal = "nothing"
         if not skip:
-            try:
-                cases = [function_case_jl(c) for c in f.get("cases", [])]
-                refusal = ("(param = %s, value = %s, stage = %s, text = %s)" % (
-                    jl_string(r["param"]), case_value(r["kind"], r["value"]), jl_string(r.get("stage", "")),
-                    jl_string(r["text"])) if r else "nothing")
-            except Refused as why:
-                skip, cases, refusal = "Julia: %s" % why, [], "nothing"
-        else:
-            refusal = "nothing"
+            # lane FIX-TEMPLATES: one case (or the stated refusal) Julia cannot pass is LEFT with its reason (a comment
+            # line above FUNCTION_CASES); the function's other cases still replay
+            for n, c in enumerate(f.get("cases", [])):
+                try:
+                    cases.append(function_case_jl(c))
+                except (Refused, ValueError, TypeError, KeyError) as why:
+                    left.append("# LEFT: %s: case %d (%s): %s" % (f["function"], n, c.get("source") or "",
+                                                                 " ".join(str(why).split())))
+            if r:
+                try:
+                    refusal = "(param = %s, value = %s, stage = %s, text = %s)" % (
+                        jl_string(r["param"]), case_value(r["kind"], r.get("value")), jl_string(r.get("stage", "")),
+                        jl_string(r["text"]))
+                except (Refused, ValueError, TypeError, KeyError) as why:
+                    left.append("# LEFT: %s: its stated refusal: %s" % (f["function"], " ".join(str(why).split())))
         rows.append("  (path = %s, skip = %s, owes_case = %s, unknown_keyword = %s, refusal = %s,\n"
                     "   cases = Any[%s])" % (
                         jl_string(f["function"]), jl_string(skip) if skip else "nothing",
                         "true" if f.get("owes_case") else "false",
                         jl_string(f["unknown_keyword"]) if f.get("unknown_keyword") else "nothing", refusal,
                         "".join("\n    %s," % c for c in cases)))
-    return "Any[\n%s\n]" % ",\n".join(rows) if rows else "Any[]"
+    return ("Any[\n%s\n]" % ",\n".join(rows) if rows else "Any[]"), left
 
 
 def conformance_jl(conformance, manifest, function_conformance=None):
@@ -866,6 +895,12 @@ def conformance_jl(conformance, manifest, function_conformance=None):
             skipped.append((e["name"], e["skip"]))
         elif e["name"] not in served:
             skipped.append((e["name"], reasons.get(e["name"]) or "not offered in Julia (see estimators_generated.jl)"))
+        else:
+            # lane FIX-TEMPLATES: a construct value Julia cannot pass as its kind skips the case with its reason
+            try:
+                construct_jl(e.get("construct", []))
+            except Refused as why:
+                skipped.append((e["name"], "LEFT: a construct value Julia cannot pass: %s" % why))
     left = {name for name, _ in skipped}
     out = ["# SPDX-License-Identifier: Apache-2.0",
            "# GENERATED by tools/ops/gen_adapters.py --lang julia from capi/tests/conformance.json; do not edit.",
@@ -877,12 +912,22 @@ def conformance_jl(conformance, manifest, function_conformance=None):
     out += [")", "", "# estimator => why it has no case here (c_pending / unrouted: the core refuses it by name)",
             "const SKIPPED = Pair{String,String}["]
     out.append(",\n".join("  %s => %s" % (jl_string(n), jl_string(w)) for n, w in skipped))
-    out += ["]", "", "const CASES = Any["]
-    cases = []
+    out += ["]", ""]
+    cases_at = len(out)
+    out += ["const CASES = Any["]
+    cases, cases_left = [], []
     for e in conformance["estimators"]:
         if e["name"] in left:
             continue
         r = e.get("refusal")
+        if r:
+            # lane FIX-TEMPLATES: a refusal value Julia cannot pass as its kind: the case replays without it (param
+            # nothing, as a "no_refusal" one), its reason a LEFT comment line
+            try:
+                case_value(r["kind"], r.get("value"))
+            except Refused as why:
+                cases_left.append("# LEFT: %s: its refusal case: %s" % (e["name"], " ".join(str(why).split())))
+                r = None
         device, mode = column_case(e)
         cases.append(
             "  (estimator = %s, fixture = %s, param = %s, value = %s, stage = %s,\n   text = %s,\n"
@@ -890,11 +935,12 @@ def conformance_jl(conformance, manifest, function_conformance=None):
             "   device = %s,\n   mode = %s)" % (
                 jl_string(e["name"]), jl_string(e.get("fixture", "shared")),
                 jl_string(r["param"]) if r else "nothing",
-                case_value(r["kind"], r["value"]) if r else "nothing",
+                case_value(r["kind"], r.get("value")) if r else "nothing",
                 jl_string(r["stage"]) if r else "nothing", jl_string(r["text"]) if r else "nothing",
                 construct_jl(e.get("construct", [])), jl_string(e["unknown_keyword"]),
                 "true" if e["labels"] else "false", e["targets"], "true" if e.get("digest") else "false",
                 device, mode))
+    out[cases_at:cases_at] = cases_left
     out.append(",\n".join(cases))
     out += ["]", ""]
     # the estimators with a nested-estimator parameter (pass 3, spec 3.3): the runtime's handle path is replayed on them
@@ -902,8 +948,10 @@ def conformance_jl(conformance, manifest, function_conformance=None):
               if p.get("reading") in ("estimator", "estimator_list")]
     out.append("const NESTED_PARAMS = Tuple{String,String}[%s]" % ", ".join(
         "(%s, %s)" % (jl_string(a), jl_string(b)) for a, b in nested))
-    out += ["", "# the functions' conformance, cases inline (capi/tests/function_conformance.json)",
-            "const FUNCTION_CASES = %s" % function_cases_jl(function_conformance)]
+    function_cases, function_left = function_cases_jl(function_conformance)
+    out += ["", "# the functions' conformance, cases inline (capi/tests/function_conformance.json)"]
+    out += function_left
+    out += ["const FUNCTION_CASES = %s" % function_cases]
     return "\n".join(out) + "\n"
 
 
