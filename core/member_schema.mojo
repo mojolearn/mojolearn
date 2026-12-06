@@ -107,7 +107,7 @@ from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name, schema_finish, schema_hook,
 )
 # lane LOOP-SPINE: each estimator built once per binary, read by index (was built at every by-index use)
-from core.member_schema_cache import schema_estimator_ref, schema_find_cached
+from core.member_schema_cache import schema_estimator_ref, schema_find_cached, schema_method_view
 
 
 struct SchemaPacked(Movable):
@@ -1956,23 +1956,20 @@ def schema_method_estimator(e: SchemaEstimator, which: Int) raises -> SchemaEsti
     for an unknown keyword: "<Name>.fit() got an unexpected keyword argument ...") and whose NEW words are the
     method's option words, so the method's keywords are checked (`schema_check_on`, at their stages) and packed
     (`schema_words_on`) by the constructor's machinery. The view keeps `e`'s conditions (a method param's cond
-    indexes the estimator's table). Once per call that is given keywords."""
-    if which < 0 or which >= len(e.methods):
-        raise Error("ValueError: mojolearn core: " + e.name + " has no method " + String(which))
-    var view = SchemaEstimator(e.name.copy(), e.family, e.kind, e.methods[which].options)
-    view.function = e.methods[which].name.copy()
-    for k in range(len(e.methods[which].params)):  # small-loop(the method's keyword parameters)
-        view.params.append(e.methods[which].params[k].copy())
-    for k in range(len(e.conds)):  # small-loop(the estimator's cond nodes)
-        view.conds.append(e.conds[k].copy())
-    view.role = e.role
-    return view^
+    indexes the estimator's table). Builds it: a caller with the estimator's table index reads the kept one
+    (core/member_schema_cache.mojo `schema_method_view_ref`, lane LOOP-SPINE), whose body this is."""
+    return schema_method_view(e, which)
 
 
 def schema_words_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
     """`schema_words` of an estimator the caller holds (a method's keyword view: its option words)."""
-    var given = _given(e, keys, values)
-    var finals = _finals(e, given, values)
+    return schema_words_read(e, schema_given(e, keys, values))
+
+
+def schema_words_read(e: SchemaEstimator, read: SchemaGiven) raises -> SchemaPacked:
+    """`schema_words_on` on values already read (`schema_given`; lane LOOP-SPINE: a call given keywords checks and
+    packs them on one reading)."""
+    ref finals = read.finals
     var sink = _layout(e)
     var at = SchemaAt()
     at.packing = True  # no data yet: a read_when on the data reads a given value (`_read_when`)

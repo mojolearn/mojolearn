@@ -144,7 +144,7 @@ from core.member_labels import (
 from core.member_schema import (
     schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
     schema_words_on, SchemaAt, SchemaPacked, schema_cond_holds, schema_check_param,
-    SchemaGiven, schema_given, schema_check_given,
+    SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
 )
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -157,7 +157,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_table import schema_estimator
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
-from core.member_schema_cache import schema_estimator_ref, SchemaEstimatorPtr
+from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
@@ -499,11 +499,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     for k in range(len(record.pending_ops)):  # small-loop(the pending methods of one estimator)
         if record.pending_ops[k] == operation and (partial or record.pending_queries[k] == call.fit_output):
             raise Error(record.pending_texts[k])
-    var fit_e = SchemaEstimator(String(""), plan.family, 0, 0)
+    # the fit method's keyword view, kept once per binary and read in place (lane LOOP-SPINE: it copied the method's
+    # params and every cond per fit given keywords); none without keywords (a blank, never read: `keywords` tests)
+    var fit_blank = SchemaEstimator(String(""), plan.family, 0, 0)
+    var fit_at = SchemaEstimatorPtr(unsafe_from_address=Int(MutPointer(to=fit_blank)))
     if keywords:
-        # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
-        fit_e = schema_method_estimator(e, _fit_method(e, String("partial_fit") if partial else String("fit")))
-        schema_names_check(fit_e, fit_keys, fit_values)
+        # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above)
+        fit_at = schema_method_view_ref(named, _fit_method(e, String("partial_fit") if partial else String("fit")))
+        schema_names_check(fit_at[], fit_keys, fit_values)
+    ref fit_e = fit_at[]
     if named >= 0 and not call.y.given():
         # A MISSING REQUIRED y (lane P3-W1B, audit-rsce G): the fit method that takes y without the schema's optional
         # mark ("y:...?", SCHEMA_INPUT_Y_OPTIONAL) is refused in Python's argument-binding words, after an unknown
@@ -632,7 +636,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var options = List[Float64]()
     if keywords:
         schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_DATA, True, at)
-        options = schema_words_on(fit_e, fit_keys, fit_values).words.copy()
+        var fit_packed = schema_words_read(fit_e, fit_read)  # the one reading (lane LOOP-SPINE)
+        swap(options, fit_packed.words)  # moved out, not copied
     _nested_stage(record, SCHEMA_STAGE_FIT_DATA, at)
     if len(record.fit_words) > 0:
         # the constructor's fit_option words (C21) merged with the keywords': the generator gives the two disjoint
@@ -724,6 +729,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(w_held)
     _ = len(codes)
     _ = len(options)
+    _ = fit_blank.family  # `fit_e` reads it through `fit_at` (no keywords): keep it alive past every read
     _ = blank.family  # `e` may read it through `e_at` (a state not made by name): keep it alive past every read
 
 
@@ -943,13 +949,18 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     if len(keys) > 0:
         # the method's keyword view: an unknown keyword is refused first (Python's call), then every check of its
         # keywords at this call (they are the call's own arguments), then their option words
-        var view = schema_method_estimator(e, m)
-        schema_names_check(view, keys, values)
+        ref view = schema_method_view_ref(record.index, m)[]  # kept once per binary (lane LOOP-SPINE: built per call)
+        # ONE reading of the keywords (lane LOOP-SPINE: the names check, the stage check and the packing each matched
+        # every key and copied every value): an unknown keyword is refused here first, as before
+        var read = schema_given(view, keys, values)
         var at = SchemaAt()
         at.n_samples = call.x.rows if call.x.given() else -1
         at.n_features = call.x.cols if call.x.given() else -1
-        schema_check_at(view, keys, values, -1, True, at)
-        var words = schema_words_on(view, keys, values).words.copy()
+        schema_check_missing(view, read)
+        schema_check_given(view, read, -1, True, at)
+        var packed = schema_words_read(view, read)
+        var words = List[Float64]()
+        swap(words, packed.words)  # moved out, not copied
         while len(options) < len(words):  # small-loop(the call's option words, once per call given keywords)
             options.append(0.0)
         for k in range(len(words)):  # small-loop(the method's option words)
