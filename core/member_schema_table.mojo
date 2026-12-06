@@ -28,17 +28,18 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_TRANSFORMER, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_HOOK, SCHEMA_IGNORED,
     SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_SCALARS,
     SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
-    SCHEMA_INPUT_Y_LABELS, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES, SCHEMA_MODE, SCHEMA_NUMBER,
-    SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR,
-    SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX, SCHEMA_PACK_CALL_OPTION, SCHEMA_PACK_COUNT_TAIL,
-    SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS, SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT, SCHEMA_PACK_SPLIT32,
-    SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS, SCHEMA_PARAM_GRID,
-    SCHEMA_PROGRAM, SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES, SCHEMA_ROLE_CLUSTER_LABELS,
-    SCHEMA_ROLE_VALUES, SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_R2,
-    SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA,
-    SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_TRUTHY, SCHEMA_UNION, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL,
-    SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
+    SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES,
+    SCHEMA_MODE, SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS,
+    SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX, SCHEMA_PACK_CALL_OPTION,
+    SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS, SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT,
+    SCHEMA_PACK_SPLIT32, SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS,
+    SCHEMA_PARAM_GRID, SCHEMA_PROGRAM, SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES,
+    SCHEMA_ROLE_CLUSTER_LABELS, SCHEMA_ROLE_VALUES, SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER,
+    SCHEMA_SCORE_R2, SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR, SCHEMA_SIZE_UNKNOWN,
+    SCHEMA_STAGE_CALL, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X,
+    SCHEMA_STAGE_FIT_XY, SCHEMA_TRUTHY, SCHEMA_UNION, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
 )
 
 from core.decomposition_schema import pca_n_components_hook
@@ -57,7 +58,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 160
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 944799813528532527
+comptime SCHEMA_HASH = 231369801489402573
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE = 4503599627370496
@@ -4726,7 +4727,7 @@ comptime SCHEMA_TEXT_NEARESTNEIGHBORS_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_NEARESTNEIGHBORS_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_NEARESTNEIGHBORS_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_NEARESTNEIGHBORS_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_NEARESTNEIGHBORS_METHOD_KNEIGHBORS_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"
+comptime SCHEMA_TEXT_NEARESTNEIGHBORS_METHOD_KNEIGHBORS_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"
 comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_ALGORITHM_KIND0: StaticString = "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
 comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_ALGORITHM_KIND1: StaticString = "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
 comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_ALGORITHM_KIND2: StaticString = "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
@@ -4789,7 +4790,7 @@ comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_DEVICE_KIND5: StaticString = "TypeErro
 comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_METHOD_KNEIGHBORS_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"
+comptime SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_METHOD_KNEIGHBORS_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"
 comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_ALGORITHM_KIND0: StaticString = "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
 comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_ALGORITHM_KIND1: StaticString = "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
 comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_ALGORITHM_KIND2: StaticString = "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
@@ -4852,7 +4853,7 @@ comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_DEVICE_KIND5: StaticString = "TypeError
 comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_METHOD_KNEIGHBORS_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"
+comptime SCHEMA_TEXT_KNEIGHBORSREGRESSOR_METHOD_KNEIGHBORS_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)"
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_METRIC_KIND0: StaticString = "mojolearn RadiusNeighbors: metric must be a name, got {repr}"
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_METRIC_KIND1: StaticString = "mojolearn RadiusNeighbors: metric must be a name, got {repr}"
@@ -14331,9 +14332,11 @@ def _estimator_10() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m3.query = 1
+    m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 2
+    m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
     e.methods.append(m5^)
@@ -14561,9 +14564,11 @@ def _estimator_11() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m3.query = 1
+    m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 2
+    m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
     e.methods.append(m5^)
@@ -20451,14 +20456,17 @@ def _estimator_29() -> SchemaEstimator:
     var m3 = SchemaMethod("predict_cov", 4, 0, 1, 1, 0, 0)
     m3.query = 1
     m3.c_pending = String(SCHEMA_TEXT_GAUSSIANPROCESSREGRESSOR_METHOD_PREDICT_COV_CPENDING)
+    m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("sample_y", 4, 0, 1, 1, 0, 0)
     m4.query = 2
     m4.c_pending = String(SCHEMA_TEXT_GAUSSIANPROCESSREGRESSOR_METHOD_SAMPLE_Y_CPENDING)
+    m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("log_marginal_likelihood", 4, 0, 256, 2, 1, 0)
     m5.query = 3
     m5.c_pending = String(SCHEMA_TEXT_GAUSSIANPROCESSREGRESSOR_METHOD_LOG_MARGINAL_LIKELIHOOD_CPENDING)
+    m5.size_rule = 1
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
     m6.score = SCHEMA_SCORE_R2
@@ -20697,10 +20705,12 @@ def _estimator_30() -> SchemaEstimator:
     var m3 = SchemaMethod("latent_mean_and_variance", 4, 0, 1, 1, 1, 0)
     m3.query = 4
     m3.c_pending = String(SCHEMA_TEXT_GAUSSIANPROCESSCLASSIFIER_METHOD_LATENT_MEAN_AND_VARIANCE_CPENDING)
+    m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("log_marginal_likelihood", 4, 0, 256, 2, 1, 0)
     m4.query = 3
     m4.c_pending = String(SCHEMA_TEXT_GAUSSIANPROCESSCLASSIFIER_METHOD_LOG_MARGINAL_LIKELIHOOD_CPENDING)
+    m4.size_rule = 1
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m5.score = SCHEMA_SCORE_ACCURACY
@@ -22407,6 +22417,7 @@ def _estimator_37() -> SchemaEstimator:
     var m4 = SchemaMethod("predict_log_proba", 5, 0, 1, 1, 1, 0)
     m4.query = 4
     m4.c_pending = String(SCHEMA_TEXT_SVC_METHOD_PREDICT_LOG_PROBA_CPENDING)
+    m4.size_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     e.methods.append(m5^)
@@ -24811,7 +24822,7 @@ def _estimator_46() -> SchemaEstimator:
     p23.value_stage = SCHEMA_STAGE_FIT
     p23.fold = 2
     e.params.append(p23^)
-    var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2051, 0, -1, 0)
     m0.options = 0
     # fit.graph
     var m0_p0 = SchemaParam("graph", SCHEMA_REFUSE_UNLESS_DEFAULT)
@@ -24823,7 +24834,7 @@ def _estimator_46() -> SchemaEstimator:
     m0_p0.value_stage = SCHEMA_STAGE_FIT
     m0.params.append(m0_p0^)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("fit_transform", 3, 9, 3, 1, 0, 0)
+    var m1 = SchemaMethod("fit_transform", 3, 9, 2051, 1, 0, 0)
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
     e.methods.append(m2^)
@@ -25088,14 +25099,17 @@ def _estimator_47() -> SchemaEstimator:
     var m6 = SchemaMethod("bic", 7, 0, 1, 2, 1, 0)
     m6.query = 69
     m6.c_pending = String(SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_BIC_CPENDING)
+    m6.size_rule = 1
     e.methods.append(m6^)
     var m7 = SchemaMethod("aic", 7, 0, 1, 2, 1, 0)
     m7.query = 69
     m7.c_pending = String(SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_AIC_CPENDING)
+    m7.size_rule = 1
     e.methods.append(m7^)
     var m8 = SchemaMethod("sample", 4, 0, 256, 1, 0, 0)
     m8.query = 70
     m8.c_pending = String(SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_SAMPLE_CPENDING)
+    m8.size_rule = -1
     e.methods.append(m8^)
     var a0 = SchemaAttribute("weights_", 0, 64, 0, 1, 0)
     e.attributes.append(a0^)
@@ -26084,9 +26098,11 @@ def _estimator_50() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
+    m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
+    m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26205,9 +26221,11 @@ def _estimator_51() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
+    m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
+    m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26354,9 +26372,11 @@ def _estimator_52() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
+    m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
+    m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26483,9 +26503,11 @@ def _estimator_53() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
+    m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
+    m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26638,9 +26660,11 @@ def _estimator_54() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
+    m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
+    m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26859,6 +26883,7 @@ def _estimator_55() -> SchemaEstimator:
     var m1 = SchemaMethod("kneighbors", 4, 0, 1, 1, 0, 0)
     m1.query = 1
     m1.c_pending = String(SCHEMA_TEXT_NEARESTNEIGHBORS_METHOD_KNEIGHBORS_CPENDING)
+    m1.size_rule = -1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("n_samples_fit_", 3, 0, 3, 0, 3)
     e.attributes.append(a0^)
@@ -27096,6 +27121,7 @@ def _estimator_56() -> SchemaEstimator:
     var m4 = SchemaMethod("kneighbors", 4, 0, 1, 1, 0, 0)
     m4.query = 1
     m4.c_pending = String(SCHEMA_TEXT_KNEIGHBORSCLASSIFIER_METHOD_KNEIGHBORS_CPENDING)
+    m4.size_rule = -1
     e.methods.append(m4^)
     var a0 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     e.attributes.append(a0^)
@@ -27333,6 +27359,7 @@ def _estimator_57() -> SchemaEstimator:
     var m3 = SchemaMethod("kneighbors", 4, 0, 1, 1, 0, 0)
     m3.query = 1
     m3.c_pending = String(SCHEMA_TEXT_KNEIGHBORSREGRESSOR_METHOD_KNEIGHBORS_CPENDING)
+    m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("n_samples_fit_", 3, 0, 3, 0, 3)
     e.attributes.append(a0^)
@@ -28107,6 +28134,7 @@ def _estimator_61() -> SchemaEstimator:
     var m1 = SchemaMethod("search", 4, 0, 1, 1, 0, 0)
     m1.query = 5
     m1.c_pending = String(SCHEMA_TEXT_IVFINDEX_METHOD_SEARCH_CPENDING)
+    m1.size_rule = -1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
@@ -30989,11 +31017,11 @@ def _estimator_83() -> SchemaEstimator:
     p8.stage = SCHEMA_STAGE_FIT
     p8.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p8^)
-    var m0 = SchemaMethod("fit", 3, 0, 23, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2071, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
-    var m2 = SchemaMethod("fit_transform", 3, 9, 23, 1, 0, 0)
+    var m2 = SchemaMethod("fit_transform", 3, 9, 2071, 1, 0, 0)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
