@@ -2,7 +2,7 @@
   "family": "FFT",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane N-SIGSPEC (pass 3, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 5.1 row FFT, 7.1 row N-SIGSPEC). bindings/mojolearn/fft.py:412 RealSHT, :470 InverseRealSHT, :509 RealVectorSHT, :570 InverseRealVectorSHT: __init__(nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None) makes the plan (bindings/x_fft_door.mojo:529-601 `_sht_init`: nlat, nlon, their extent, grid, the sizes, norm, csphase, device, the table's admission, the table); __call__(x, *, pairs=False) transforms (:611-673 `_sht_apply`). Member: x_fft/sht_member.mojo (NEW words 8: kind, nlat, nlon, lmax (0 None), mmax (0 None), grid, norm, csphase). The plan has no fit: role spec (made by name, used at once; the generic conformance case skips it, the family's smoke covers it). THE C FORM OF __call__: X holds one field per row (the row-major words of Python's trailing axes). COMPLEX VALUES as Python takes and returns them (audit N-SIGSPEC, on the C interface's complex dtypes of audit-p3-f3b SN4, MOJOLEARN_DTYPE_C64 / _C128): a forward transform writes complex64 (a C64 dst, rows x the complex count) or with pairs=True float32 (re, im) pairs (an F32 dst of twice the columns); an inverse transform reads complex64 X (C128 narrowed once) or with pairs=True float32 pairs, and refuses a real X without pairs, as the door does (x_fft/sht_member.mojo `_transform`). The methods' \"inputs\" / \"output\" below say F32 because the generator's input and output forms have no complex dtype yet (audit N-SIGSPEC SHARED NEED G2: \"X:C64\" / \"C64[n,c]\"; then RealSHT / RealVectorSHT output \"C64[n,c]\", InverseRealSHT / InverseRealVectorSHT input \"X:C64[n,c]\"); mojolearn_member_outputs answers C64 for a forward transform already. The names lmax and mmax are both parameters (as given: None) and attributes (resolved: Python sets the object's lmax / mmax to the resolved sizes).",
+  "source": "lane N-SIGSPEC (pass 3, 2026-12-06; C_LIBRARY_PASS3_SPEC.md 5.1 row FFT, 7.1 row N-SIGSPEC). bindings/mojolearn/fft.py:412 RealSHT, :470 InverseRealSHT, :509 RealVectorSHT, :570 InverseRealVectorSHT: __init__(nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None) makes the plan (bindings/x_fft_door.mojo:529-601 `_sht_init`: nlat, nlon, their extent, grid, the sizes, norm, csphase, device, the table's admission, the table); __call__(x, *, pairs=False) transforms (:611-673 `_sht_apply`). Member: x_fft/sht_member.mojo (NEW words 8: kind, nlat, nlon, lmax (0 None), mmax (0 None), grid, norm, csphase). The plan has no fit: role spec (made by name, used at once; the generic conformance case skips it, the family's smoke covers it). THE C FORM OF __call__: X holds one field per row (the row-major words of Python's trailing axes). COMPLEX VALUES as Python takes and returns them (audit N-SIGSPEC, on the C interface's complex dtypes of audit-p3-f3b SN4, MOJOLEARN_DTYPE_C64 / _C128): a forward transform writes complex64 (a C64 dst, rows x the complex count) or with pairs=True float32 (re, im) pairs (an F32 dst of twice the columns); an inverse transform reads complex64 X (C128 narrowed once) or with pairs=True float32 pairs, and refuses a real X without pairs, as the door does (x_fft/sht_member.mojo `_transform`). The methods say so (audit N-SIGSPEC SHARED NEED G2, W2-GEN): RealSHT / RealVectorSHT output \"C64[n,c]\", InverseRealSHT / InverseRealVectorSHT input \"X:C64[n,c]\" (the member's mask decides the cast); mojolearn_member_outputs answers C64 for a forward transform. The names lmax and mmax are both parameters (as given: None) and attributes (resolved: Python sets the object's lmax / mmax to the resolved sizes).",
   "estimators": [
     {
       "name": "RealSHT",
@@ -25,8 +25,8 @@
       ],
       "methods": [
         {
-          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
-          "note": "One real field per row (nlat * nlon words); the coefficients lmax * mmax complex values per row, each its float32 (re, im) pair (2 * lmax * mmax words).",
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "C64[n,c]",
+          "note": "One real field per row (nlat * nlon words); the coefficients lmax * mmax complex values per row (complex64; with pairs=True each its float32 (re, im) pair, 2 * lmax * mmax words).",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
           ]
@@ -63,8 +63,8 @@
       ],
       "methods": [
         {
-          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
-          "note": "One coefficient set per row (lmax * mmax complex values as float32 (re, im) pairs: 2 * lmax * mmax words); the real fields nlat * nlon words per row.",
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:C64[n,c]"], "output": "F32[n,c]",
+          "note": "One coefficient set per row (lmax * mmax complex64 values; with pairs=True float32 (re, im) pairs: 2 * lmax * mmax words); the real fields nlat * nlon words per row.",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
           ]
@@ -101,8 +101,8 @@
       ],
       "methods": [
         {
-          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
-          "note": "One tangent field per row (theta then phi: 2 * nlat * nlon words); the spheroidal then toroidal coefficients, float32 (re, im) pairs (2 * 2 * lmax * mmax words).",
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "C64[n,c]",
+          "note": "One tangent field per row (theta then phi: 2 * nlat * nlon words); the spheroidal then toroidal coefficients, complex64 (with pairs=True float32 (re, im) pairs, 2 * 2 * lmax * mmax words).",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
           ]
@@ -139,8 +139,8 @@
       ],
       "methods": [
         {
-          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
-          "note": "One coefficient pair per row (spheroidal then toroidal, float32 (re, im) pairs: 2 * 2 * lmax * mmax words); the tangent fields (theta then phi) 2 * nlat * nlon words per row.",
+          "name": "__call__", "op": "TRANSFORM", "inputs": ["X:C64[n,c]"], "output": "F32[n,c]",
+          "note": "One coefficient pair per row (spheroidal then toroidal, complex64; with pairs=True float32 (re, im) pairs: 2 * 2 * lmax * mmax words); the tangent fields (theta then phi) 2 * nlat * nlon words per row.",
           "params": [
             {"name": "pairs", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "call", "value": "bool", "doc": "Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."}
           ]

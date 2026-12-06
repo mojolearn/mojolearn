@@ -13,7 +13,7 @@
       "signature": ["model", "custom_cost", "min_size", "jump", "params", "*", "device"],
       "words": 4,
       "fixed": {"0": 0.0},
-      "note": "The signal is X (n_samples x n_features; a 1-D signal is n x 1). Python admits it as float64 (`_samples64`); the member READS X AS GIVEN (its capability MEMBER_X_AS_GIVEN, audit N-SIGSPEC SHARED NEED X1: the core skips its float32 cast of X for such a kind), so a float64 signal is segmented exactly as Python segments it; float32 / int32 / int64 words are widened by the member, column-major too. The input form below stays \"X:F32[n,d]\" (the generator's INPUT_RE has no float64 form; adapters pass float64 by pointer already). digest_ / training_digest_ are lane M-DIGEST's.",
+      "note": "The signal is X (n_samples x n_features; a 1-D signal is n x 1). Python admits it as float64 (`_samples64`); the member READS X AS GIVEN (its capability MEMBER_X_AS_GIVEN, audit N-SIGSPEC SHARED NEED X1: the core skips its float32 cast of X for such a kind), so a float64 signal is segmented exactly as Python segments it; float32 / int32 / int64 words are widened by the member, column-major too. The input form below is \"X:given[n,d]\" (W2-GEN: X in the caller's dtype; signal/signal_member.mojo answers `_X_AS_GIVEN` for the Pelt kind, the value of MEMBER_X_AS_GIVEN). digest_ / training_digest_ are lane M-DIGEST's.",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -60,7 +60,7 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "fit(signal): Python's argument is named signal and takes no y."},
+        {"name": "fit", "op": "FIT", "inputs": ["X:given[n,d]"], "output": "self", "note": "fit(signal): Python's argument is named signal and takes no y."},
         {
           "name": "predict", "op": "PREDICT", "inputs": [],
           "note": "X-less: the signal is the fit's. The breakpoints are a RESULT (signal/signal_member.mojo block FAMILY + 1: Python's list of ints, sorted, the last n_samples). The door refuses an unfitted object first, then pen; here pen's own checks come at the call, before the member's refusals (the order differs only for a call that is wrong twice).",
@@ -82,7 +82,7 @@
           ]
         },
         {
-          "name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"],
+          "name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:given[n,d]"],
           "note": "fit(signal) then predict(pen) in ONE call (bindings/mojolearn/_signal_api.py:1043-1045): a FIT method whose output is a RESULT (audit-p3-m-trees SN2: mojolearn_member_call_named op FIT, query field = fit_output PREDICT; core/member_host_door.mojo `member_host_fit_result`), the breakpoints the member keeps as block FAMILY + 1 (signal/signal_member.mojo `_pelt_fit`). pen is this method's keyword (Python's second positional argument): its keyword view is this method's, not fit's (audit N-SIGSPEC SHARED NEED X3: `_fit_steps` reads a fit_output method's own params); checked at the fit stage, so a call wrong in pen and in the signal names pen first (Python's fit refuses the signal first).",
           "params": [
             {
@@ -116,6 +116,7 @@
       "words": 5,
       "fixed": {"0": 1.0},
       "conformance_construct": {"wavelet": "haar"},
+      "construct_input": "data",
       "note": "Python's WaveletPacket(data, wavelet, ...) decomposes at construction; the C form takes `data` as fit's X (rows x cols; axis -1 / 1: each row a signal, -2 / 0: each column; a 1-D signal is X of one row) and decomposes there. A node is returned as its data (Python returns a node holder with path, node_name, level and data: the path is the natural index get_level answers, or the path the caller gave). THE ADAPTERS keep Python's call shape WaveletPacket(data, wavelet, mode='symmetric', maxlevel=None, axis=-1, *, device=None): the generated constructor takes `data` first and calls fit(data) itself, so no adapter user calls fit (template need W1C-GEN T1 of audit N-SIGSPEC: an estimator key \"construct_input\": \"data\", added to this object when the generator's allow-list takes it); __getitem__ is the language's index idiom (T2). digest_ / training_digest_ are lane M-DIGEST's.",
       "params": [
         {
