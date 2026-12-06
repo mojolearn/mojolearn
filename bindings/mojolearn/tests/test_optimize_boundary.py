@@ -164,13 +164,25 @@ def test_linprog_batch():
     (dict(options=[1]), TypeError, "options must be a dict"),
     (dict(method="pdlp", options={"step_size_factor": 1.5}), ValueError, "step_size_factor"),
     (dict(method="pdlp", options={"tol": 1e-3}), ValueError, "unknown key"),
-    (dict(device="gpu"), ValueError, "no GPU implementation"),
 ])
 def test_linprog_refusals(kw, exc, words):
     args = dict(DOC)
     args.update(kw)
     with pytest.raises(exc, match=words):
         optimize.linprog(**args)
+
+
+def test_linprog_device_gpu():
+    # The simplex method runs on the GPU since 81e39c1084 (cov-nf-b GPU-gap: one body, batched); the row of
+    # test_linprog_refusals that refused device="gpu" ('no GPU implementation') predates it (lane tfix2-misc).
+    # Refused only on a CPU-only installation; elsewhere the GPU column answers the host column's words.
+    if str(mojolearn.vendor()) == "cpu":
+        with pytest.raises(ValueError, match="gpu|GPU"):
+            optimize.linprog(**DOC, device="gpu")
+    else:
+        gpu = optimize.linprog(**DOC, device="gpu")
+        cpu = optimize.linprog(**DOC, device="cpu")
+        assert np.asarray(gpu.x).tobytes() == np.asarray(cpu.x).tobytes()
 
 
 def test_linprog_bounds_and_pairs():
