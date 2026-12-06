@@ -1,0 +1,479 @@
+{
+  "module": "mcrisk",
+  "source": "lane P3-F5 FN-SCI (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F5 of 7.1: the 20 public functions of mojolearn.mcrisk (bindings/mojolearn/mcrisk.py; the five copulas are classes, not functions) through the generic C function call, on the typed entry core/mcrisk_fn_entry.mojo (the door bindings/mcrisk_native_door.mojo's sequence: mcrisk/mcrisk_run.mojo, mcrisk/risk.mojo and mcrisk/api.mojo called), which runs the column's table mojolearn.mcrisk.native.v1 (the route row's companion).",
+  "note": "THE C FORM: the closed form's per-option inputs are vectors (a scalar: one element, broadcast by the door's McBroadcast); flag is TEXT: one word, or several joined by chr(31) (the sequence of flags; over scalar inputs only it is refused in words: the C output is sized by the array inputs); every answer Python gives as a float for an all-scalar call is a one-element vector; pnl is (scenarios,) or (scenarios, portfolios); the price functions, var_es and monte_carlo_var answer RESULT handles (Python's SimpleNamespace fields). The door reads its scalars with Python's float(), int() and bool() (bindings/mcrisk_native_door.mojo:89-95, 370, 521): their kind texts are those functions' own words and a str goes through text_read; random_state is None or a non-negative int (:97-121). The items symbol and the paths' n_steps + 1 are dim_max / dim_add / dim_fixed (SHARED NEED S6).",
+  "functions": [
+    {
+      "name": "black_scholes", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Black-Scholes price of a European call or put (py_vollib's black_scholes).",
+      "signature": ["flag", "S", "K", "t", "r", "sigma", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 1, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n_s": {"int": 0}, "n_k": {"int": 1}, "n_t": {"int": 2}, "n_r": {"int": 3}, "n_sigma": {"int": 4}, "items": null},
+      "dim_max": {"items": ["n_s", "n_k", "n_t", "n_r", "n_sigma"]},
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [
+        {"name": "S", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_s]", "pack": {"address": 0}, "shape_text": "ValueError: black_scholes: S is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_k]", "pack": {"address": 1}, "shape_text": "ValueError: black_scholes: K is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_t]", "pack": {"address": 2}, "shape_text": "ValueError: black_scholes: t is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_r]", "pack": {"address": 3}, "shape_text": "ValueError: black_scholes: r is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_sigma]", "pack": {"address": 4}, "shape_text": "ValueError: black_scholes: sigma is given to the C library as a vector (one element for a scalar), got {got} dimensions"}
+      ],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' (call) or 'p' (put), or several joined by chr(31) (read by the entry: mcrisk_flag_word)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "price", "kind": "array", "dtype": "F32", "shape": "[items]", "pack": {"address": 11}, "capacity": {"int": 16}, "doc": "The price of each option."}],
+      "conformance": {"refusal": {"param": "flag", "kind": "int", "value": 1, "text": "TypeError: object of type 'int' has no len()"}}
+    },
+    {
+      "name": "black_scholes_merton", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Black-Scholes-Merton price with a continuous dividend yield q (py_vollib's black_scholes_merton).",
+      "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 2, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n_s": {"int": 0}, "n_k": {"int": 1}, "n_t": {"int": 2}, "n_r": {"int": 3}, "n_sigma": {"int": 4}, "n_q": {"int": 5}, "items": null},
+      "dim_max": {"items": ["n_s", "n_k", "n_t", "n_r", "n_sigma", "n_q"]},
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [
+        {"name": "S", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_s]", "pack": {"address": 0}, "shape_text": "ValueError: black_scholes: S is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_k]", "pack": {"address": 1}, "shape_text": "ValueError: black_scholes: K is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_t]", "pack": {"address": 2}, "shape_text": "ValueError: black_scholes: t is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_r]", "pack": {"address": 3}, "shape_text": "ValueError: black_scholes: r is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_sigma]", "pack": {"address": 4}, "shape_text": "ValueError: black_scholes: sigma is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_q]", "pack": {"address": 5}, "shape_text": "ValueError: black_scholes: q is given to the C library as a vector (one element for a scalar), got {got} dimensions"}
+      ],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or several joined by chr(31)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "price", "kind": "array", "dtype": "F32", "shape": "[items]", "pack": {"address": 11}, "capacity": {"int": 16}, "doc": "The price of each option."}]
+    },
+    {
+      "name": "delta", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical delta (py_vollib's black_scholes_merton greeks).",
+      "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 3, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n_s": {"int": 0}, "n_k": {"int": 1}, "n_t": {"int": 2}, "n_r": {"int": 3}, "n_sigma": {"int": 4}, "n_q": {"int": 5}, "items": null},
+      "dim_max": {"items": ["n_s", "n_k", "n_t", "n_r", "n_sigma", "n_q"]},
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [
+        {"name": "S", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_s]", "pack": {"address": 0}, "shape_text": "ValueError: black_scholes: S is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_k]", "pack": {"address": 1}, "shape_text": "ValueError: black_scholes: K is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_t]", "pack": {"address": 2}, "shape_text": "ValueError: black_scholes: t is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_r]", "pack": {"address": 3}, "shape_text": "ValueError: black_scholes: r is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_sigma]", "pack": {"address": 4}, "shape_text": "ValueError: black_scholes: sigma is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_q]", "optional": true, "pack": {"address": 5}, "shape_text": "ValueError: black_scholes: q is given to the C library as a vector (one element for a scalar), got {got} dimensions"}
+      ],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or several joined by chr(31)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "delta", "kind": "array", "dtype": "F32", "shape": "[items]", "pack": {"address": 11}, "capacity": {"int": 16}, "doc": "e^{-qt} N(d1) for a call, -e^{-qt} N(-d1) for a put."}]
+    },
+    {
+      "name": "gamma", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical gamma (py_vollib's black_scholes_merton greeks).",
+      "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 4, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n_s": {"int": 0}, "n_k": {"int": 1}, "n_t": {"int": 2}, "n_r": {"int": 3}, "n_sigma": {"int": 4}, "n_q": {"int": 5}, "items": null},
+      "dim_max": {"items": ["n_s", "n_k", "n_t", "n_r", "n_sigma", "n_q"]},
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [
+        {"name": "S", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_s]", "pack": {"address": 0}, "shape_text": "ValueError: black_scholes: S is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_k]", "pack": {"address": 1}, "shape_text": "ValueError: black_scholes: K is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_t]", "pack": {"address": 2}, "shape_text": "ValueError: black_scholes: t is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_r]", "pack": {"address": 3}, "shape_text": "ValueError: black_scholes: r is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_sigma]", "pack": {"address": 4}, "shape_text": "ValueError: black_scholes: sigma is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_q]", "optional": true, "pack": {"address": 5}, "shape_text": "ValueError: black_scholes: q is given to the C library as a vector (one element for a scalar), got {got} dimensions"}
+      ],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or several joined by chr(31)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "gamma", "kind": "array", "dtype": "F32", "shape": "[items]", "pack": {"address": 11}, "capacity": {"int": 16}, "doc": "e^{-qt} n(d1) / (S sigma sqrt(t))."}]
+    },
+    {
+      "name": "vega", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical vega per one percentage point (py_vollib's units).",
+      "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 5, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n_s": {"int": 0}, "n_k": {"int": 1}, "n_t": {"int": 2}, "n_r": {"int": 3}, "n_sigma": {"int": 4}, "n_q": {"int": 5}, "items": null},
+      "dim_max": {"items": ["n_s", "n_k", "n_t", "n_r", "n_sigma", "n_q"]},
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [
+        {"name": "S", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_s]", "pack": {"address": 0}, "shape_text": "ValueError: black_scholes: S is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_k]", "pack": {"address": 1}, "shape_text": "ValueError: black_scholes: K is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_t]", "pack": {"address": 2}, "shape_text": "ValueError: black_scholes: t is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_r]", "pack": {"address": 3}, "shape_text": "ValueError: black_scholes: r is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_sigma]", "pack": {"address": 4}, "shape_text": "ValueError: black_scholes: sigma is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_q]", "optional": true, "pack": {"address": 5}, "shape_text": "ValueError: black_scholes: q is given to the C library as a vector (one element for a scalar), got {got} dimensions"}
+      ],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or several joined by chr(31)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "vega", "kind": "array", "dtype": "F32", "shape": "[items]", "pack": {"address": 11}, "capacity": {"int": 16}, "doc": "0.01 S e^{-qt} n(d1) sqrt(t)."}]
+    },
+    {
+      "name": "theta", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical theta per calendar day (py_vollib's units).",
+      "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 6, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n_s": {"int": 0}, "n_k": {"int": 1}, "n_t": {"int": 2}, "n_r": {"int": 3}, "n_sigma": {"int": 4}, "n_q": {"int": 5}, "items": null},
+      "dim_max": {"items": ["n_s", "n_k", "n_t", "n_r", "n_sigma", "n_q"]},
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [
+        {"name": "S", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_s]", "pack": {"address": 0}, "shape_text": "ValueError: black_scholes: S is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_k]", "pack": {"address": 1}, "shape_text": "ValueError: black_scholes: K is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_t]", "pack": {"address": 2}, "shape_text": "ValueError: black_scholes: t is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_r]", "pack": {"address": 3}, "shape_text": "ValueError: black_scholes: r is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_sigma]", "pack": {"address": 4}, "shape_text": "ValueError: black_scholes: sigma is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_q]", "optional": true, "pack": {"address": 5}, "shape_text": "ValueError: black_scholes: q is given to the C library as a vector (one element for a scalar), got {got} dimensions"}
+      ],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or several joined by chr(31)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "theta", "kind": "array", "dtype": "F32", "shape": "[items]", "pack": {"address": 11}, "capacity": {"int": 16}, "doc": "The daily theta."}]
+    },
+    {
+      "name": "rho", "python": "bindings/mojolearn/mcrisk.py", "doc": "The analytical rho per one percentage point (py_vollib's units).",
+      "signature": ["flag", "S", "K", "t", "r", "sigma", "q", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 7, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n_s": {"int": 0}, "n_k": {"int": 1}, "n_t": {"int": 2}, "n_r": {"int": 3}, "n_sigma": {"int": 4}, "n_q": {"int": 5}, "items": null},
+      "dim_max": {"items": ["n_s", "n_k", "n_t", "n_r", "n_sigma", "n_q"]},
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [
+        {"name": "S", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_s]", "pack": {"address": 0}, "shape_text": "ValueError: black_scholes: S is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_k]", "pack": {"address": 1}, "shape_text": "ValueError: black_scholes: K is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_t]", "pack": {"address": 2}, "shape_text": "ValueError: black_scholes: t is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_r]", "pack": {"address": 3}, "shape_text": "ValueError: black_scholes: r is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_sigma]", "pack": {"address": 4}, "shape_text": "ValueError: black_scholes: sigma is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_q]", "optional": true, "pack": {"address": 5}, "shape_text": "ValueError: black_scholes: q is given to the C library as a vector (one element for a scalar), got {got} dimensions"}
+      ],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or several joined by chr(31)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "rho", "kind": "array", "dtype": "F32", "shape": "[items]", "pack": {"address": 11}, "capacity": {"int": 16}, "doc": "0.01 K t e^{-rt} N(d2) for a call, -0.01 K t e^{-rt} N(-d2) for a put."}]
+    },
+    {
+      "name": "implied_volatility", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.",
+      "signature": ["price", "S", "K", "t", "r", "flag", "q", "*", "tol", "maxiter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 8, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n_price": {"int": 6}, "n_s": {"int": 0}, "n_k": {"int": 1}, "n_t": {"int": 2}, "n_r": {"int": 3}, "n_q": {"int": 5}, "items": null},
+      "dim_max": {"items": ["n_price", "n_s", "n_k", "n_t", "n_r", "n_q"]},
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [
+        {"name": "price", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_price]", "pack": {"address": 6}, "shape_text": "ValueError: implied_volatility: price is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "S", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_s]", "pack": {"address": 0}, "shape_text": "ValueError: implied_volatility: S is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_k]", "pack": {"address": 1}, "shape_text": "ValueError: implied_volatility: K is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_t]", "pack": {"address": 2}, "shape_text": "ValueError: implied_volatility: t is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_r]", "pack": {"address": 3}, "shape_text": "ValueError: implied_volatility: r is given to the C library as a vector (one element for a scalar), got {got} dimensions"},
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n_q]", "optional": true, "pack": {"address": 5}, "shape_text": "ValueError: implied_volatility: q is given to the C library as a vector (one element for a scalar), got {got} dimensions"}
+      ],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or several joined by chr(31)."},
+        {"name": "tol", "type": "number", "default": 1e-06, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The tolerance on the volatility, positive and finite."},
+        {"name": "maxiter", "type": "number", "truncate": true, "default": 100, "pack": {"int": 12}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "The most iterations, at least 1."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "volatility", "kind": "array", "dtype": "F32", "shape": "[items]", "pack": {"address": 11}, "capacity": {"int": 16}, "doc": "The implied volatility of each option (NaN where none fits)."}],
+      "conformance": {"refusal": {"param": "tol", "kind": "str", "value": "small", "text": "ValueError: could not convert string to float: 'small'"}}
+    },
+    {
+      "name": "simulate_gbm", "python": "bindings/mojolearn/mcrisk.py", "doc": "Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme.",
+      "signature": ["S0", "mu", "sigma", "T", "n_steps", "n_paths", "*", "method", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 9, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"np": null, "ns": null, "ns1": null},
+      "dim_params": {"np": {"int": 13}, "ns": {"int": 12}},
+      "dim_max": {"ns1": ["ns"]}, "dim_add": {"ns1": 1},
+      "texts": [{"param": "method", "address": 8, "length": {"int": 11}}],
+      "arrays": [],
+      "params": [
+        {"name": "S0", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The initial value."},
+        {"name": "mu", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The drift."},
+        {"name": "sigma", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The volatility, non-negative."},
+        {"name": "T", "type": "number", "default": null, "required": true, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The horizon, positive."},
+        {"name": "n_steps", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 12}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: simulate_gbm: n_steps must be at least 1"}, "stage": "construct", "value": "int", "doc": "Steps of each path, at least 1."},
+        {"name": "n_paths", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: simulate_gbm: n_paths must be between 1 and 2**32 - 1"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: simulate_gbm: n_paths must be between 1 and 2**32 - 1"}, "stage": "construct", "value": "int", "doc": "Paths, 1 to 2**32 - 1."},
+        {"name": "method", "type": "ignored", "default": "euler", "kind_texts": ["TypeError: simulate_gbm: method must be a string", "TypeError: simulate_gbm: method must be a string", "TypeError: simulate_gbm: method must be a string", "", "TypeError: simulate_gbm: method must be a string"], "stage": "construct", "value": "str", "doc": "'euler', 'milstein' or 'exact' (read by the entry: mcrisk_sde_method)."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 14}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: simulate_gbm: random_state must be None or a non-negative int", "TypeError: simulate_gbm: random_state must be None or a non-negative int", "TypeError: simulate_gbm: random_state must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The stream's seed: None (0) or a non-negative int."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "paths", "kind": "array", "dtype": "F32", "shape": "[np,ns1]", "pack": {"address": 11}, "doc": "(n_paths, n_steps + 1): each path at 0, dt, ..., T."}],
+      "conformance": {"refusal": {"param": "random_state", "kind": "float", "value": 1.5, "text": "TypeError: simulate_gbm: random_state must be None or a non-negative int"}}
+    },
+    {
+      "name": "simulate_ou", "python": "bindings/mojolearn/mcrisk.py", "doc": "Paths of the Ornstein-Uhlenbeck process by the Euler-Maruyama, Milstein or exact scheme.",
+      "signature": ["x0", "kappa", "theta", "sigma", "T", "n_steps", "n_paths", "*", "method", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 10, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"np": null, "ns": null, "ns1": null},
+      "dim_params": {"np": {"int": 13}, "ns": {"int": 12}},
+      "dim_max": {"ns1": ["ns"]}, "dim_add": {"ns1": 1},
+      "texts": [{"param": "method", "address": 8, "length": {"int": 11}}],
+      "arrays": [],
+      "params": [
+        {"name": "x0", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The initial value."},
+        {"name": "kappa", "type": "number", "default": null, "required": true, "pack": {"float": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The mean-reversion speed."},
+        {"name": "theta", "type": "number", "default": null, "required": true, "pack": {"float": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The long-run mean."},
+        {"name": "sigma", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The volatility, non-negative."},
+        {"name": "T", "type": "number", "default": null, "required": true, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The horizon, positive."},
+        {"name": "n_steps", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 12}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: simulate_ou: n_steps must be at least 1"}, "stage": "construct", "value": "int", "doc": "Steps of each path, at least 1."},
+        {"name": "n_paths", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: simulate_ou: n_paths must be between 1 and 2**32 - 1"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: simulate_ou: n_paths must be between 1 and 2**32 - 1"}, "stage": "construct", "value": "int", "doc": "Paths, 1 to 2**32 - 1."},
+        {"name": "method", "type": "ignored", "default": "euler", "kind_texts": ["TypeError: simulate_ou: method must be a string", "TypeError: simulate_ou: method must be a string", "TypeError: simulate_ou: method must be a string", "", "TypeError: simulate_ou: method must be a string"], "stage": "construct", "value": "str", "doc": "'euler', 'milstein' or 'exact'."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 14}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: simulate_ou: random_state must be None or a non-negative int", "TypeError: simulate_ou: random_state must be None or a non-negative int", "TypeError: simulate_ou: random_state must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The stream's seed: None (0) or a non-negative int."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "paths", "kind": "array", "dtype": "F32", "shape": "[np,ns1]", "pack": {"address": 11}, "doc": "(n_paths, n_steps + 1)."}]
+    },
+    {
+      "name": "simulate_heston", "python": "bindings/mojolearn/mcrisk.py", "doc": "Paths of the Heston model (price and variance) by the Euler-Maruyama or Milstein scheme.",
+      "signature": ["S0", "v0", "mu", "kappa", "theta", "xi", "rho", "T", "n_steps", "n_paths", "*", "method", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 11, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"np": null, "ns": null, "ns1": null, "two": null},
+      "dim_params": {"np": {"int": 13}, "ns": {"int": 12}},
+      "dim_max": {"ns1": ["ns"]}, "dim_add": {"ns1": 1}, "dim_fixed": {"two": 2},
+      "texts": [{"param": "method", "address": 8, "length": {"int": 11}}],
+      "arrays": [],
+      "params": [
+        {"name": "S0", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The initial price."},
+        {"name": "v0", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The initial variance, non-negative."},
+        {"name": "mu", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The drift."},
+        {"name": "kappa", "type": "number", "default": null, "required": true, "pack": {"float": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The variance's mean-reversion speed."},
+        {"name": "theta", "type": "number", "default": null, "required": true, "pack": {"float": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The long-run variance."},
+        {"name": "xi", "type": "number", "default": null, "required": true, "pack": {"float": 6}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The volatility of the variance."},
+        {"name": "rho", "type": "number", "default": null, "required": true, "pack": {"float": 7}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The correlation, in [-1, 1]."},
+        {"name": "T", "type": "number", "default": null, "required": true, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The horizon, positive."},
+        {"name": "n_steps", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 12}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: simulate_heston: n_steps must be at least 1"}, "stage": "construct", "value": "int", "doc": "Steps of each path, at least 1."},
+        {"name": "n_paths", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: simulate_heston: n_paths must be between 1 and 2**32 - 1"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: simulate_heston: n_paths must be between 1 and 2**32 - 1"}, "stage": "construct", "value": "int", "doc": "Paths, 1 to 2**32 - 1."},
+        {"name": "method", "type": "ignored", "default": "euler", "kind_texts": ["TypeError: simulate_heston: method must be a string", "TypeError: simulate_heston: method must be a string", "TypeError: simulate_heston: method must be a string", "", "TypeError: simulate_heston: method must be a string"], "stage": "construct", "value": "str", "doc": "'euler' or 'milstein'."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 14}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: simulate_heston: random_state must be None or a non-negative int", "TypeError: simulate_heston: random_state must be None or a non-negative int", "TypeError: simulate_heston: random_state must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The stream's seed: None (0) or a non-negative int."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "paths", "kind": "array", "dtype": "F32", "shape": "[np,ns1,two]", "pack": {"address": 11}, "doc": "(n_paths, n_steps + 1, 2): the price and the variance of each path."}],
+      "conformance": {"refusal": {"param": "rho", "kind": "None", "value": null, "text": "TypeError: float() argument must be a string or a real number, not 'NoneType'"}}
+    },
+    {
+      "name": "mc_european", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of a European option under geometric Brownian motion.",
+      "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 12, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {},
+      "result_object": true,
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mc_european: flag must be 'c' or 'p'", "TypeError: mc_european: flag must be 'c' or 'p'", "TypeError: mc_european: flag must be 'c' or 'p'", "", "TypeError: mc_european: flag must be 'c' or 'p'"], "stage": "construct", "value": "str", "doc": "'c' or 'p'."},
+        {"name": "S", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The spot, positive."},
+        {"name": "K", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The strike, positive."},
+        {"name": "T", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The maturity, positive."},
+        {"name": "r", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The risk-free rate."},
+        {"name": "sigma", "type": "number", "default": null, "required": true, "pack": {"float": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The volatility, non-negative."},
+        {"name": "q", "type": "number", "default": 0.0, "pack": {"float": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The dividend yield."},
+        {"name": "n_paths", "type": "number", "truncate": true, "default": 100000, "pack": {"int": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Paths, at least 2 (4 and even with antithetic)."},
+        {"name": "antithetic", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Antithetic sampling (Python's bool() of the value)."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 14}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mc_european: random_state must be None or a non-negative int", "TypeError: mc_european: random_state must be None or a non-negative int", "TypeError: mc_european: random_state must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The stream's seed: None (0) or a non-negative int."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "price", "kind": "scalar", "dtype": "F32", "pack": {"address": 11}, "elements": 1, "doc": "The price."},
+        {"name": "stderr", "kind": "scalar", "dtype": "F32", "pack": {"address": 12}, "elements": 1, "doc": "Its standard error."},
+        {"name": "n_paths", "kind": "scalar", "dtype": "I64", "pack": {"address": 13}, "elements": 1, "doc": "The paths simulated."}
+      ],
+      "conformance": {"refusal": {"param": "flag", "kind": "int", "value": 1, "text": "TypeError: mc_european: flag must be 'c' or 'p'"}}
+    },
+    {
+      "name": "mc_asian", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.",
+      "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "average", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 13, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {},
+      "result_object": true,
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}, {"param": "average", "address": 8, "length": {"int": 11}}],
+      "arrays": [],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mc_asian: flag must be 'c' or 'p'", "TypeError: mc_asian: flag must be 'c' or 'p'", "TypeError: mc_asian: flag must be 'c' or 'p'", "", "TypeError: mc_asian: flag must be 'c' or 'p'"], "stage": "construct", "value": "str", "doc": "'c' or 'p'."},
+        {"name": "S", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The spot, positive."},
+        {"name": "K", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The strike, positive."},
+        {"name": "T", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The maturity, positive."},
+        {"name": "r", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The risk-free rate."},
+        {"name": "sigma", "type": "number", "default": null, "required": true, "pack": {"float": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The volatility, non-negative."},
+        {"name": "q", "type": "number", "default": 0.0, "pack": {"float": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The dividend yield."},
+        {"name": "average", "type": "ignored", "default": "arithmetic", "kind_texts": ["TypeError: mc_asian: average must be a string", "TypeError: mc_asian: average must be a string", "TypeError: mc_asian: average must be a string", "", "TypeError: mc_asian: average must be a string"], "stage": "construct", "value": "str", "doc": "'arithmetic' or 'geometric' (mcrisk_price_kind)."},
+        {"name": "n_steps", "type": "number", "truncate": true, "default": 252, "pack": {"int": 12}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Averaging dates, at least 1."},
+        {"name": "n_paths", "type": "number", "truncate": true, "default": 100000, "pack": {"int": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Paths."},
+        {"name": "antithetic", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Antithetic sampling."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 14}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mc_asian: random_state must be None or a non-negative int", "TypeError: mc_asian: random_state must be None or a non-negative int", "TypeError: mc_asian: random_state must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The stream's seed."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "price", "kind": "scalar", "dtype": "F32", "pack": {"address": 11}, "elements": 1, "doc": "The price."},
+        {"name": "stderr", "kind": "scalar", "dtype": "F32", "pack": {"address": 12}, "elements": 1, "doc": "Its standard error."},
+        {"name": "n_paths", "kind": "scalar", "dtype": "I64", "pack": {"address": 13}, "elements": 1, "doc": "The paths simulated."}
+      ]
+    },
+    {
+      "name": "mc_barrier", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.",
+      "signature": ["flag", "S", "K", "T", "r", "sigma", "barrier", "barrier_type", "q", "*", "rebate", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 14, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {},
+      "result_object": true,
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}, {"param": "barrier_type", "address": 8, "length": {"int": 11}}],
+      "arrays": [],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mc_barrier: flag must be 'c' or 'p'", "TypeError: mc_barrier: flag must be 'c' or 'p'", "TypeError: mc_barrier: flag must be 'c' or 'p'", "", "TypeError: mc_barrier: flag must be 'c' or 'p'"], "stage": "construct", "value": "str", "doc": "'c' or 'p'."},
+        {"name": "S", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The spot, positive."},
+        {"name": "K", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The strike, positive."},
+        {"name": "T", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The maturity, positive."},
+        {"name": "r", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The risk-free rate."},
+        {"name": "sigma", "type": "number", "default": null, "required": true, "pack": {"float": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The volatility, non-negative."},
+        {"name": "barrier", "type": "number", "default": null, "required": true, "pack": {"float": 6}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The barrier level, positive and finite."},
+        {"name": "barrier_type", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mc_barrier: barrier_type must be a string", "TypeError: mc_barrier: barrier_type must be a string", "TypeError: mc_barrier: barrier_type must be a string", "", "TypeError: mc_barrier: barrier_type must be a string"], "stage": "construct", "value": "str", "doc": "'up-and-out', 'up-and-in', 'down-and-out' or 'down-and-in' (mcrisk_barrier_kind)."},
+        {"name": "q", "type": "number", "default": 0.0, "pack": {"float": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The dividend yield."},
+        {"name": "rebate", "type": "number", "default": 0.0, "pack": {"float": 7}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The rebate, non-negative."},
+        {"name": "n_steps", "type": "number", "truncate": true, "default": 252, "pack": {"int": 12}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Monitoring dates, at least 1."},
+        {"name": "n_paths", "type": "number", "truncate": true, "default": 100000, "pack": {"int": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Paths."},
+        {"name": "antithetic", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Antithetic sampling."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 14}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mc_barrier: random_state must be None or a non-negative int", "TypeError: mc_barrier: random_state must be None or a non-negative int", "TypeError: mc_barrier: random_state must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The stream's seed."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "price", "kind": "scalar", "dtype": "F32", "pack": {"address": 11}, "elements": 1, "doc": "The price."},
+        {"name": "stderr", "kind": "scalar", "dtype": "F32", "pack": {"address": 12}, "elements": 1, "doc": "Its standard error."},
+        {"name": "n_paths", "kind": "scalar", "dtype": "I64", "pack": {"address": 13}, "elements": 1, "doc": "The paths simulated."}
+      ]
+    },
+    {
+      "name": "mc_american", "python": "bindings/mojolearn/mcrisk.py", "doc": "The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.",
+      "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 15, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {},
+      "result_object": true,
+      "texts": [{"param": "flag", "address": 7, "length": {"int": 10}}],
+      "arrays": [],
+      "params": [
+        {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mc_american: flag must be 'c' or 'p'", "TypeError: mc_american: flag must be 'c' or 'p'", "TypeError: mc_american: flag must be 'c' or 'p'", "", "TypeError: mc_american: flag must be 'c' or 'p'"], "stage": "construct", "value": "str", "doc": "'c' or 'p'."},
+        {"name": "S", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The spot, positive."},
+        {"name": "K", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The strike, positive."},
+        {"name": "T", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The maturity, positive."},
+        {"name": "r", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The risk-free rate."},
+        {"name": "sigma", "type": "number", "default": null, "required": true, "pack": {"float": 4}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The volatility, non-negative."},
+        {"name": "q", "type": "number", "default": 0.0, "pack": {"float": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The dividend yield."},
+        {"name": "n_steps", "type": "number", "truncate": true, "default": 50, "pack": {"int": 12}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Exercise dates, at least 2."},
+        {"name": "n_paths", "type": "number", "truncate": true, "default": 100000, "pack": {"int": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "construct", "value": "int", "doc": "Paths."},
+        {"name": "antithetic", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Antithetic sampling."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 14}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mc_american: random_state must be None or a non-negative int", "TypeError: mc_american: random_state must be None or a non-negative int", "TypeError: mc_american: random_state must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The stream's seed."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "price", "kind": "scalar", "dtype": "F32", "pack": {"address": 11}, "elements": 1, "doc": "The price."},
+        {"name": "stderr", "kind": "scalar", "dtype": "F32", "pack": {"address": 12}, "elements": 1, "doc": "Its standard error."},
+        {"name": "n_paths", "kind": "scalar", "dtype": "I64", "pack": {"address": 13}, "elements": 1, "doc": "The paths simulated."}
+      ]
+    },
+    {
+      "name": "var_es", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).",
+      "signature": ["pnl", "confidence", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 16, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n": {"int": 0}, "m": {"int": 7}},
+      "result_object": true,
+      "arrays": [
+        {"name": "pnl", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,m]", "pack": {"address": 0}, "shape_text": "ValueError: var_es: pnl must be 1-D (scenarios) or 2-D (scenarios, portfolios)"}
+      ],
+      "params": [
+        {"name": "confidence", "type": "number", "default": 0.99, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The confidence level, in (0, 1)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "value_at_risk", "kind": "array", "dtype": "F32", "shape": "[m]", "pack": {"address": 11}, "doc": "The value at risk of each portfolio (positive for a loss)."},
+        {"name": "expected_shortfall", "kind": "array", "dtype": "F32", "shape": "[m]", "pack": {"address": 12}, "doc": "The expected shortfall of each portfolio."},
+        {"name": "k", "kind": "scalar", "dtype": "I64", "pack": {"address": 13}, "elements": 1, "doc": "The tail's scenario count."}
+      ],
+      "conformance": {"refusal": {"param": "confidence", "kind": "None", "value": null, "text": "TypeError: float() argument must be a string or a real number, not 'NoneType'"}}
+    },
+    {
+      "name": "value_at_risk", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical value at risk of a P&L sample (see var_es).",
+      "signature": ["pnl", "confidence", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 17, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n": {"int": 0}, "m": {"int": 7}},
+      "arrays": [
+        {"name": "pnl", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,m]", "pack": {"address": 0}, "shape_text": "ValueError: value_at_risk: pnl must be 1-D (scenarios) or 2-D (scenarios, portfolios)"}
+      ],
+      "params": [
+        {"name": "confidence", "type": "number", "default": 0.99, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The confidence level, in (0, 1)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "value_at_risk", "kind": "array", "dtype": "F32", "shape": "[m]", "pack": {"address": 11}, "doc": "The value at risk of each portfolio (positive for a loss)."}]
+    },
+    {
+      "name": "expected_shortfall", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical expected shortfall of a P&L sample (see var_es).",
+      "signature": ["pnl", "confidence", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 18, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"n": {"int": 0}, "m": {"int": 7}},
+      "arrays": [
+        {"name": "pnl", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,m]", "pack": {"address": 0}, "shape_text": "ValueError: expected_shortfall: pnl must be 1-D (scenarios) or 2-D (scenarios, portfolios)"}
+      ],
+      "params": [
+        {"name": "confidence", "type": "number", "default": 0.99, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The confidence level, in (0, 1)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "expected_shortfall", "kind": "array", "dtype": "F32", "shape": "[m]", "pack": {"address": 11}, "doc": "The expected shortfall of each portfolio (positive for a loss)."}]
+    },
+    {
+      "name": "monte_carlo_var", "python": "bindings/mojolearn/mcrisk.py", "doc": "Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.",
+      "signature": ["weights", "mean", "cov", "confidence", "*", "n_scenarios", "distribution", "df", "random_state", "return_pnl", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 19, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"m": {"int": 0}, "mm": {"int": 1}, "c0": {"int": 2}, "c1": {"int": 8}, "nsc": null},
+      "dim_params": {"nsc": {"int": 13}},
+      "result_object": true,
+      "texts": [{"param": "distribution", "address": 8, "length": {"int": 11}}],
+      "arrays": [
+        {"name": "weights", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m]", "pack": {"address": 0}, "shape_text": "ValueError: monte_carlo_var: weights must be 1-D (risk factors)"},
+        {"name": "mean", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[mm]", "pack": {"address": 1}, "shape_text": "ValueError: monte_carlo_var: mean must have the shape of weights"},
+        {"name": "cov", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[c0,c1]", "pack": {"address": 2}, "shape_text": "ValueError: monte_carlo_var: cov must be (m, m) for m weights"}
+      ],
+      "params": [
+        {"name": "confidence", "type": "number", "default": 0.99, "pack": {"float": 8}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "float", "doc": "The confidence level, in (0, 1)."},
+        {"name": "n_scenarios", "type": "number", "truncate": true, "default": 100000, "pack": {"int": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "min": {"value": 1, "inclusive": true, "text": "ValueError: monte_carlo_var: n_scenarios must be between 1 and 2**32 - 1"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: monte_carlo_var: n_scenarios must be between 1 and 2**32 - 1"}, "stage": "construct", "value": "int", "doc": "Scenarios, 1 to 2**32 - 1."},
+        {"name": "distribution", "type": "ignored", "default": "normal", "kind_texts": ["TypeError: monte_carlo_var: distribution must be a string", "TypeError: monte_carlo_var: distribution must be a string", "TypeError: monte_carlo_var: distribution must be a string", "", "TypeError: monte_carlo_var: distribution must be a string"], "stage": "construct", "value": "str", "doc": "'normal' or 't' (mcrisk_mcvar_dist)."},
+        {"name": "df", "type": "union", "default": null, "text_read": "float", "forms": [{"accept": "none", "words": {"27": 0}}, {"accept": "number", "words": {"26": "value", "27": 1}}, {"accept": "bool", "words": {"26": "value", "27": 1}}], "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The Student t degrees of freedom (needed with distribution='t'), positive."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 14}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: monte_carlo_var: random_state must be None or a non-negative int", "TypeError: monte_carlo_var: random_state must be None or a non-negative int", "TypeError: monte_carlo_var: random_state must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The stream's seed."},
+        {"name": "return_pnl", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the simulated P&L (Python's bool() of the value)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "value_at_risk", "kind": "scalar", "dtype": "F32", "pack": {"address": 11}, "elements": 1, "doc": "The value at risk."},
+        {"name": "expected_shortfall", "kind": "scalar", "dtype": "F32", "pack": {"address": 12}, "elements": 1, "doc": "The expected shortfall."},
+        {"name": "k", "kind": "scalar", "dtype": "I64", "pack": {"address": 13}, "elements": 1, "doc": "The tail's scenario count."},
+        {"name": "pnl", "kind": "array", "dtype": "F32", "shape": "[nsc]", "pack": {"address": 14}, "when": {"int": 15, "equals": 1}, "doc": "The simulated P&L (with return_pnl)."}
+      ],
+      "conformance": {"refusal": {"param": "distribution", "kind": "float", "value": 2.0, "text": "TypeError: monte_carlo_var: distribution must be a string"}}
+    },
+    {
+      "name": "stress_test", "python": "bindings/mojolearn/mcrisk.py", "doc": "The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.",
+      "signature": ["positions", "scenarios", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 20, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 17, "floats": 11},
+      "dims": {"m": {"int": 0}, "s0": {"int": 1}, "s1": {"int": 9}},
+      "arrays": [
+        {"name": "positions", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m]", "pack": {"address": 0}, "shape_text": "ValueError: stress_test: positions must be 1-D (risk factors)"},
+        {"name": "scenarios", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[s0,s1]", "pack": {"address": 1}, "shape_text": "ValueError: stress_test: scenarios must be (n_scenarios, m) for m positions"}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [{"name": "pnl", "kind": "array", "dtype": "F32", "shape": "[s0]", "pack": {"address": 11}, "doc": "The P&L of each scenario."}]
+    }
+  ]
+}
