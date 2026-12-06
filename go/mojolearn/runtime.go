@@ -334,8 +334,12 @@ func (l Labels) Shape() []int { return []int{len(l), 1} }
 // like a number array: the only copy of the labels. A label holding a NUL byte cannot be passed in that form (the
 // header's words) and is refused here: the core cannot see where such a label ends.
 func (l Labels) view() (arrayView, error) {
-	if len(l) == 0 {
+	if l == nil {
 		return arrayView{absent: true}, nil
+	}
+	if len(l) == 0 {
+		// Labels{}: given and empty (Python's y=[]: the core refuses it in its words)
+		return arrayView{rows: 0, cols: 1, dtype: int64(Text)}, nil
 	}
 	packed, err := packText(l)
 	if err != nil {
@@ -449,6 +453,21 @@ func viewOf(a Array) (arrayView, error) {
 		return arrayView{absent: true}, nil
 	}
 	return a.view()
+}
+
+// emptyGiven is the non-NULL pointer of an array that is GIVEN and holds no element (a package variable: never moved,
+// never written through, since a 0-element array is never read).
+var emptyGiven [8]byte
+
+// yViewOf is y's view as mojolearn_member_fit / _call / _call_named take it: a nil y is NULL (not given); a y that is
+// given and empty (a 0-row Matrix, Labels{}) is a non-NULL pointer with 0 rows, Python's y=[] (ABI 11, decision (o):
+// refused by the core as an empty y in Python's words, not as a missing one).
+func yViewOf(y Array) (arrayView, error) {
+	v, err := viewOf(y)
+	if err == nil && !v.absent && v.ptr == nil {
+		v.ptr = unsafe.Pointer(&emptyGiven[0])
+	}
+	return v, err
 }
 
 // newMatrixOf allocates the rows x cols Matrix of dtype dt the core writes (an output, an attribute, a result).
@@ -1661,7 +1680,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if err != nil {
 		return nil, err
 	}
-	yv, err := viewOf(y)
+	yv, err := yViewOf(y)
 	if err != nil {
 		return nil, err
 	}
@@ -1836,7 +1855,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if err != nil {
 		return nil, err
 	}
-	yv, err := viewOf(y)
+	yv, err := yViewOf(y)
 	if err != nil {
 		return nil, err
 	}
@@ -1888,7 +1907,7 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	if err != nil {
 		return 0, err
 	}
-	yv, err := viewOf(y)
+	yv, err := yViewOf(y)
 	if err != nil {
 		return 0, err
 	}
@@ -2089,7 +2108,7 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 	if err != nil {
 		return 0, err
 	}
-	yv, err := viewOf(y)
+	yv, err := yViewOf(y)
 	if err != nil {
 		return 0, err
 	}
