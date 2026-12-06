@@ -425,10 +425,11 @@ def method_form(e, m):
         return "partial_fit", None
     if form == "rows":
         if x is None and (y is None or y.get("optional")):
-            # its rows come from a keyword (sample's n_samples, a forecaster's h): mojolearn_member_outputs takes no
-            # keywords and refuses to size it (capi/mojolearn_core.h "THE TWO-CALL PROTOCOL")
-            return None, ("C++ runtime: a rows output whose rows come from a keyword (mojolearn_member_outputs takes no "
-                          "keywords and refuses to size a method without X: SHARED NEED)")
+            # its rows come from a keyword (sample's n_samples) or from the fitted state (get_covariance's d x d):
+            # mojolearn_member_outputs takes no keywords and refuses to size a method without X that is not a label
+            # transformer's (core/member_host_door.mojo member_host_outputs_sized: NotImplementedError)
+            return None, ("C++ runtime: a rows output without X or y, whose rows come from a keyword or the fitted state "
+                          "(mojolearn_member_outputs refuses to size it: SHARED NEED of audit-a3-cpp)")
         # audit-a3-cpp: without X but with a required y (a label transformer's transform(y)) the runtime asks with y's
         # rows, which the core sizes it by (core/member_host_door.mojo member_host_outputs_sized `label_sized`) or
         # refuses in words (the round-two LEFT "sizing by y's rows" is served by the core already)

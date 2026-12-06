@@ -2546,14 +2546,17 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name, cons
         const std::int64_t bytes = static_cast<std::int64_t>(handles.size() * sizeof(std::int64_t));
         if (bytes > 0) {
             // both fields first (a state is freed by its family and handle), then every handle owned at once: EVERY
-            // HANDLE IS A NEW STATE THE CALLER OWNS, so any later refusal frees each one (detail::Adopted)
+            // HANDLE IS A NEW STATE THE CALLER OWNS, so any later refusal frees each one (detail::Adopted). The one
+            // allocation is made BEFORE the handles are read (audit-a3-cpp: a bad_alloc after the reads leaked them);
+            // a refused read of the RESULT just minted leaves its states unfreeable here (no family word to free them
+            // by): a core defect if it ever happens, never a path of a working library.
+            states.reserve(handles.size());
             detail::check(mojolearn_result_get(kept.handle, name, handles.data(), bytes, MOJOLEARN_DTYPE_I64, &rows,
                                                &cols, &dtype),
                           "result_get");
             detail::check(mojolearn_result_get(kept.handle, "family", families.data(), bytes, MOJOLEARN_DTYPE_I64,
                                                &rows, &cols, &dtype),
                           "result_get");
-            states.reserve(handles.size());
             for (std::size_t k = 0; k < handles.size(); ++k) {
                 states.emplace_back(std::string(), families[k], handles[k], true);
             }
