@@ -20,8 +20,10 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
+    csp_gram64_cell, csp_fold64_cell, csp_rank64_serial, csp_basis_cell, csp_basis_project_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
+from signal.design_words import DW
 
 #: units per host task
 comptime CSP_HOST_CHUNK = 256
@@ -94,9 +96,9 @@ struct CspHost(CspColumn):
 
         host_parallelize(task, _tasks(units))
 
-    def fourth(mut self, n: Int, c: Int, t: Int, dst: Int) raises:
+    def fourth(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
         var f = self._f()
-        var x = self._xp()
+        var x = self._xp() if src < 0 else f + src
         var units = n * t
 
         def task(k: Int) {imm f, imm x, imm c, imm t, imm dst, imm units}:
@@ -107,9 +109,9 @@ struct CspHost(CspColumn):
         host_parallelize(task, _tasks(units))
 
     def range_gram(mut self, units: Int, folds: Int, c: Int, t: Int, by_class: Bool, kk: Int, counts: Int,
-                   dst: Int) raises:
+                   src: Int, dst: Int) raises:
         var f = self._f()
-        var x = self._xp()
+        var x = self._xp() if src < 0 else f + src
         var codes = self._codes()
         var cells = units * folds * c * c
 
@@ -120,6 +122,70 @@ struct CspHost(CspColumn):
 
         host_parallelize(task, _tasks(cells))
         _ = kk
+
+    def rank64(mut self, n: Int, c: Int, t: Int, one_group: Bool) raises -> List[Int]:
+        # every epoch's float64 Gram (one unit per (epoch, i, j)), the groups' sums, one pivoted count per group
+        var x = self._xp()
+        var cc = c * c
+        var cells = n * cc
+        var g = List[UInt64](length=max(cells, 1), fill=0)
+        var gp = DW(unsafe_from_address=Int(g.unsafe_ptr()))
+
+        def gram_task(k: Int) {imm x, imm gp, imm c, imm t, imm cc, imm cells}:
+            for u in range(k * CSP_HOST_CHUNK, min((k + 1) * CSP_HOST_CHUNK, cells)):  # the task's (epoch, i, j)
+                var e = u // cc
+                var ij = u - e * cc
+                var i = ij // c
+                gp[u] = csp_gram64_cell(x, e, i, ij - i * c, c, t)
+
+        host_parallelize(gram_task, _tasks(cells))
+        var groups = 1 if one_group else n
+        var a = List[UInt64](length=max(groups * cc, 1), fill=0)
+        var ap = DW(unsafe_from_address=Int(a.unsafe_ptr()))
+        if one_group:
+
+            def fold_task(k: Int) {imm gp, imm ap, imm n, imm cc}:
+                for w in range(k * CSP_HOST_CHUNK, min((k + 1) * CSP_HOST_CHUNK, cc)):  # the task's words
+                    ap[w] = csp_fold64_cell(gp, w, n, cc)
+
+            host_parallelize(fold_task, _tasks(cc))
+        else:
+            unsafe_memcpy(dest=a.unsafe_ptr(), src=g.unsafe_ptr(), count=cells)
+        var used = List[Int32](length=max(groups * c, 1), fill=Int32(0))
+        var up = used.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ranks = List[Int](length=groups, fill=0)
+        var rp = ranks.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def rank_task(u: Int) {imm ap, imm up, imm rp, imm c, imm cc}:
+            rp[u] = csp_rank64_serial(ap + u * cc, up + u * c, c)
+
+        host_parallelize(rank_task, groups)
+        _ = len(g)
+        _ = len(a)
+        _ = len(used)
+        return ranks^
+
+    def basis(mut self, units: Int, c: Int, d: Int, v: Int, rk: Int, dst: Int) raises:
+        var f = self._f()
+        var cells = units * c * d
+
+        def task(q: Int) {imm f, imm c, imm d, imm v, imm rk, imm dst, imm cells}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
+                f[dst + w] = csp_basis_cell(f, w, c, d, v, rk)
+
+        host_parallelize(task, _tasks(cells))
+
+    def project_basis(mut self, n: Int, c: Int, t: Int, d: Int, bas: Int, by_code: Bool, dst: Int) raises:
+        var f = self._f()
+        var x = self._xp()
+        var codes = self._codes()
+        var cells = n * d * t
+
+        def task(q: Int) {imm f, imm x, imm codes, imm c, imm t, imm d, imm bas, imm by_code, imm dst, imm cells}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
+                f[dst + w] = csp_basis_project_cell(x, codes, f, w, c, t, d, bas, by_code)
+
+        host_parallelize(task, _tasks(cells))
 
     def fold(mut self, src: Int, per: Int, count: Int, groups: Int, by_code: Bool, weights: Int, div_at: Int,
              div_mul: Float32, dst: Int) raises:
@@ -212,28 +278,28 @@ struct CspHost(CspColumn):
 
         host_parallelize(task, count)
 
-    def shrink(mut self, count: Int, d: Int, rank: Int, reg: Int, m: Int, lam: Int, beta: Int, nsamp: Int,
-               proj: Int, info: Int) raises:
+    def shrink(mut self, count: Int, d: Int, rk: Int, reg: Int, m: Int, lam: Int, beta: Int, nsamp: Int, info: Int
+               ) raises:
         var f = self._f()
 
-        def lam_task(u: Int) {imm f, imm d, imm rank, imm reg, imm m, imm lam, imm beta, imm nsamp, imm info}:
-            csp_shrink_info(f, m + u * d * d, d, rank, reg, f[lam + u], f[beta + u], f[nsamp + u], info + 4 * u)
+        def lam_task(u: Int) {imm f, imm d, imm rk, imm reg, imm m, imm lam, imm beta, imm nsamp, imm info}:
+            csp_shrink_info(f, m + u * d * d, d, Int(f[rk + u]), reg, f[lam + u], f[beta + u], f[nsamp + u],
+                            info + 4 * u)
 
         host_parallelize(lam_task, count)
         var cells = count * d * d
-        var projected = proj >= 0
 
-        def apply_task(q: Int) {imm f, imm d, imm m, imm proj, imm info, imm projected, imm cells}:
+        def apply_task(q: Int) {imm f, imm d, imm m, imm rk, imm info, imm cells}:
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
-                csp_shrink_apply_cell(f, w, d, m, proj, info, projected)
+                csp_shrink_apply_cell(f, w, d, m, rk, info)
 
         host_parallelize(apply_task, _tasks(cells))
 
-    def cv_scores(mut self, units: Int, folds: Int, d: Int, e: Int, dt: Int, grid: Int, lam: Int) raises:
+    def cv_scores(mut self, units: Int, folds: Int, d: Int, e: Int, dt: Int, grid: Int, rk: Int, lam: Int) raises:
         var f = self._f()
 
-        def task(u: Int) {imm f, imm folds, imm d, imm e, imm dt, imm grid, imm lam}:
-            f[lam + u] = csp_cv_best(f, e, dt, d, folds, grid, u)
+        def task(u: Int) {imm f, imm folds, imm d, imm e, imm dt, imm grid, imm rk, imm lam}:
+            f[lam + u] = csp_cv_best(f, e, dt, d, folds, grid, u, rk)
 
         host_parallelize(task, units)
 

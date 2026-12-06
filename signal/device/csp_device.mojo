@@ -38,8 +38,12 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
+    csp_gram64_cell, csp_fold64_cell, csp_piv_tol, csp_piv_pick, csp_piv_update, csp_basis_cell,
+    csp_basis_project_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
+from signal.design_words import DW
+from core.d64_words import dgt
 
 comptime _TPB = 256
 #: the joint diagonalization's one block
@@ -144,25 +148,88 @@ def csp_trace_norm_kernel(f: FP, count: Int32, d: Int32, m: Int32):
         csp_trace_norm_matrix(f, Int(m) + u * Int(d) * Int(d), Int(d))
 
 
-def csp_shrink_info_kernel(f: FP, count: Int32, d: Int32, rank: Int32, reg: Int32, m: Int32, lam: Int32, beta: Int32,
+def csp_shrink_info_kernel(f: FP, count: Int32, d: Int32, rk: Int32, reg: Int32, m: Int32, lam: Int32, beta: Int32,
                            nsamp: Int32, info: Int32):
     var u = _tid()
     if u < Int(count):
         var dd = Int(d) * Int(d)
-        csp_shrink_info(f, Int(m) + u * dd, Int(d), Int(rank), Int(reg), f[Int(lam) + u], f[Int(beta) + u],
+        csp_shrink_info(f, Int(m) + u * dd, Int(d), Int(f[Int(rk) + u]), Int(reg), f[Int(lam) + u], f[Int(beta) + u],
                         f[Int(nsamp) + u], Int(info) + 4 * u)
 
 
-def csp_shrink_apply_kernel(f: FP, cells: Int32, d: Int32, m: Int32, proj: Int32, info: Int32, projected: Int32):
+def csp_shrink_apply_kernel(f: FP, cells: Int32, d: Int32, m: Int32, rk: Int32, info: Int32):
     var w = _tid()
     if w < Int(cells):
-        csp_shrink_apply_cell(f, w, Int(d), Int(m), Int(proj), Int(info), projected != 0)
+        csp_shrink_apply_cell(f, w, Int(d), Int(m), Int(rk), Int(info))
 
 
-def csp_cv_kernel(f: FP, units: Int32, folds: Int32, d: Int32, e: Int32, dt: Int32, grid: Int32, lam: Int32):
+def csp_gram64_kernel(x: FP, g: DW, cells: Int32, c: Int32, t: Int32):
+    var u = _tid()
+    if u < Int(cells):
+        var cc = Int(c) * Int(c)
+        var e = u // cc
+        var ij = u - e * cc
+        var i = ij // Int(c)
+        g[u] = csp_gram64_cell(x, e, i, ij - i * Int(c), Int(c), Int(t))
+
+
+def csp_fold64_kernel(g: DW, a: DW, n: Int32, cc: Int32):
+    var w = _tid()
+    if w < Int(cc):
+        a[w] = csp_fold64_cell(g, w, Int(n), Int(cc))
+
+
+def csp_rank64_kernel(a: DW, used: CspCodes, piv: CspCodes, ranks: CspCodes, c_in: Int32):
+    """One block per group: the pivoted Cholesky count (signal/csp.mojo `csp_rank64_serial`, the same words):
+    thread 0 picks each pivot (a scan of the c diagonals), the block's threads update the trailing words, a barrier
+    between. Serial by nature over the pivots."""
+    var u = Int(block_idx.x)
+    var tid = Int(thread_idx.x)
+    var nt = Int(block_dim.x)
+    var c = Int(c_in)
+    var cc = c * c
+    var au = a + u * cc
+    var uu = used + u * c
+    var tol = csp_piv_tol(au, c)
+    if tid == 0:
+        ranks[u] = Int32(c)
+    barrier()
+    for k in range(c):  # serial by nature: the pivots
+        if tid == 0:
+            var p = csp_piv_pick(au, uu, c)
+            if p < 0 or not dgt(au[p * c + p], tol):
+                piv[u] = Int32(-1)
+                ranks[u] = Int32(k)
+            else:
+                piv[u] = Int32(p)
+                uu[p] = Int32(1)
+        barrier()
+        var p = Int(piv[u])
+        if p < 0:
+            break
+        for w in range(tid, cc, nt):  # the trailing words
+            csp_piv_update(au, uu, c, p, w)
+        barrier()
+
+
+def csp_basis_kernel(f: FP, cells: Int32, c: Int32, d: Int32, v: Int32, rk: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_basis_cell(f, w, Int(c), Int(d), Int(v), Int(rk))
+
+
+def csp_basis_project_kernel(x: FP, codes: CspCodes, f: FP, cells: Int32, c: Int32, t: Int32, d: Int32, bas: Int32,
+                             by_code: Int32, dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_basis_project_cell(x, codes, f, w, Int(c), Int(t), Int(d), Int(bas), by_code != 0)
+
+
+def csp_cv_kernel(f: FP, units: Int32, folds: Int32, d: Int32, e: Int32, dt: Int32, grid: Int32, rk: Int32,
+                  lam: Int32):
     var u = _tid()
     if u < Int(units):
-        f[Int(lam) + u] = csp_cv_best(f, Int(e), Int(dt), Int(d), Int(folds), Int(grid), u)
+        f[Int(lam) + u] = csp_cv_best(f, Int(e), Int(dt), Int(d), Int(folds), Int(grid), u, Int(rk))
 
 
 def csp_col_dot_kernel(f: FP, cells: Int32, rows: Int32, cols: Int32, a: Int32, a_bs: Int32, b: Int32, b_bs: Int32,
@@ -325,17 +392,65 @@ struct CspDevice(CspColumn):
         self.ctx.enqueue_function[csp_gram_kernel](self._xp(), self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
                                                    grid_dim=_grid(n * c * c), block_dim=_TPB)
 
-    def fourth(mut self, n: Int, c: Int, t: Int, dst: Int) raises:
-        self.ctx.enqueue_function[csp_fourth_kernel](self._xp(), self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
+    def fourth(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
+        var x = self._xp() if src < 0 else self._f() + src
+        self.ctx.enqueue_function[csp_fourth_kernel](x, self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
                                                      grid_dim=_grid(n * t), block_dim=_TPB)
 
     def range_gram(mut self, units: Int, folds: Int, c: Int, t: Int, by_class: Bool, kk: Int, counts: Int,
-                   dst: Int) raises:
+                   src: Int, dst: Int) raises:
         var cells = units * folds * c * c
-        self.ctx.enqueue_function[csp_range_kernel](self._xp(), self._f(), self._cp(), Int32(cells), Int32(folds),
+        var x = self._xp() if src < 0 else self._f() + src
+        self.ctx.enqueue_function[csp_range_kernel](x, self._f(), self._cp(), Int32(cells), Int32(folds),
                                                     Int32(c), Int32(t), Int32(1 if by_class else 0), Int32(counts),
                                                     Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
         _ = kk
+
+    def rank64(mut self, n: Int, c: Int, t: Int, one_group: Bool) raises -> List[Int]:
+        # every epoch's float64 Gram in one launch, the one group's sum (or each epoch its own), one block a group
+        var cc = c * c
+        var cells = n * cc
+        var g = self.ctx.enqueue_create_buffer[DType.uint64](max(cells, 1))
+        self.ctx.enqueue_function[csp_gram64_kernel](self._xp(), g.unsafe_ptr(), Int32(cells), Int32(c), Int32(t),
+                                                     grid_dim=_grid(cells), block_dim=_TPB)
+        var groups = 1 if one_group else n
+        # the one group's sum (each epoch is its own group otherwise: its Gram is read in place)
+        var a = self.ctx.enqueue_create_buffer[DType.uint64](cc if one_group else 1)
+        if one_group:
+            self.ctx.enqueue_function[csp_fold64_kernel](g.unsafe_ptr(), a.unsafe_ptr(), Int32(n), Int32(cc),
+                                                         grid_dim=_grid(cc), block_dim=_TPB)
+        var ap = a.unsafe_ptr() if one_group else g.unsafe_ptr()
+        var used = self.ctx.enqueue_create_buffer[DType.int32](max(groups * c, 1))
+        self.ctx.enqueue_memset(used, Int32(0))
+        var piv = self.ctx.enqueue_create_buffer[DType.int32](max(groups, 1))
+        var rk = self.ctx.enqueue_create_buffer[DType.int32](max(groups, 1))
+        self.ctx.enqueue_function[csp_rank64_kernel](ap, used.unsafe_ptr(), piv.unsafe_ptr(),
+                                                     rk.unsafe_ptr(), Int32(c), grid_dim=groups,
+                                                     block_dim=CSP_PHAM_TPB)
+        var got = List[Int32](length=max(groups, 1), fill=Int32(0))
+        self.ctx.enqueue_copy(dst_ptr=got.unsafe_ptr(), src_buf=rk)
+        self.ctx.synchronize()
+        var ranks = List[Int](length=groups, fill=0)
+        for u in range(groups):  # small-loop(the groups' rank words, once per fit)
+            ranks[u] = Int(got[u])
+        _ = g^
+        _ = a^
+        _ = used^
+        _ = piv^
+        _ = rk^
+        return ranks^
+
+    def basis(mut self, units: Int, c: Int, d: Int, v: Int, rk: Int, dst: Int) raises:
+        var cells = units * c * d
+        self.ctx.enqueue_function[csp_basis_kernel](self._f(), Int32(cells), Int32(c), Int32(d), Int32(v), Int32(rk),
+                                                    Int32(dst), grid_dim=_grid(cells), block_dim=_TPB)
+
+    def project_basis(mut self, n: Int, c: Int, t: Int, d: Int, bas: Int, by_code: Bool, dst: Int) raises:
+        var cells = n * d * t
+        self.ctx.enqueue_function[csp_basis_project_kernel](self._xp(), self._cp(), self._f(), Int32(cells), Int32(c),
+                                                            Int32(t), Int32(d), Int32(bas),
+                                                            Int32(1 if by_code else 0), Int32(dst),
+                                                            grid_dim=_grid(cells), block_dim=_TPB)
 
     def fold(mut self, src: Int, per: Int, count: Int, groups: Int, by_code: Bool, weights: Int, div_at: Int,
              div_mul: Float32, dst: Int) raises:
@@ -391,19 +506,19 @@ struct CspDevice(CspColumn):
         self.ctx.enqueue_function[csp_trace_norm_kernel](self._f(), Int32(count), Int32(d), Int32(m),
                                                          grid_dim=_grid(count), block_dim=_TPB)
 
-    def shrink(mut self, count: Int, d: Int, rank: Int, reg: Int, m: Int, lam: Int, beta: Int, nsamp: Int,
-               proj: Int, info: Int) raises:
-        self.ctx.enqueue_function[csp_shrink_info_kernel](self._f(), Int32(count), Int32(d), Int32(rank), Int32(reg),
+    def shrink(mut self, count: Int, d: Int, rk: Int, reg: Int, m: Int, lam: Int, beta: Int, nsamp: Int, info: Int
+               ) raises:
+        self.ctx.enqueue_function[csp_shrink_info_kernel](self._f(), Int32(count), Int32(d), Int32(rk), Int32(reg),
                                                           Int32(m), Int32(lam), Int32(beta), Int32(nsamp),
                                                           Int32(info), grid_dim=_grid(count), block_dim=_TPB)
         var cells = count * d * d
-        self.ctx.enqueue_function[csp_shrink_apply_kernel](self._f(), Int32(cells), Int32(d), Int32(m), Int32(proj),
-                                                           Int32(info), Int32(1 if proj >= 0 else 0),
-                                                           grid_dim=_grid(cells), block_dim=_TPB)
+        self.ctx.enqueue_function[csp_shrink_apply_kernel](self._f(), Int32(cells), Int32(d), Int32(m), Int32(rk),
+                                                           Int32(info), grid_dim=_grid(cells), block_dim=_TPB)
 
-    def cv_scores(mut self, units: Int, folds: Int, d: Int, e: Int, dt: Int, grid: Int, lam: Int) raises:
+    def cv_scores(mut self, units: Int, folds: Int, d: Int, e: Int, dt: Int, grid: Int, rk: Int, lam: Int) raises:
         self.ctx.enqueue_function[csp_cv_kernel](self._f(), Int32(units), Int32(folds), Int32(d), Int32(e), Int32(dt),
-                                                 Int32(grid), Int32(lam), grid_dim=_grid(units), block_dim=_TPB)
+                                                 Int32(grid), Int32(rk), Int32(lam), grid_dim=_grid(units),
+                                                 block_dim=_TPB)
 
     def col_dot(mut self, batch: Int, rows: Int, cols: Int, a: Int, a_bs: Int, b: Int, b_bs: Int, dst: Int) raises:
         var cells = batch * cols

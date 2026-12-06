@@ -343,9 +343,11 @@ def _inverse(slot: _Slot, call: _Call) raises:
                     + String(x.cols) + ")")
     var k = slot[].k()
     if k != ncomp:
-        # MNE broadcasts X (n, n_components) against patterns_[:n_components] (k < n_components rows): numpy's words
+        # MNE: X[:, np.newaxis, :] * patterns_[:n_components].T, shapes (n, 1, n_components) and (C, k) with k < n_components
+        # rows kept: numpy's words print the operands' own shapes, a trailing space after the last (AUDIT FIX,
+        # audit-new-csp: printed (1, C, k), a shape no operand has). Unverified until the oracle generator captures it.
         raise Error("ValueError: operands could not be broadcast together with shapes (" + String(x.rows) + ",1,"
-                    + String(ncomp) + ") (1," + String(slot[].channels()) + "," + String(k) + ")")
+                    + String(ncomp) + ") (" + String(slot[].channels()) + "," + String(k) + ") ")
     var c = slot[].channels()
     var dst = call[].dst
     if (not dst.given() or dst.home != 0 or dst.stride != dst.cols or dst.offset != 0 or dst.rows != x.rows
