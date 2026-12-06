@@ -25,7 +25,7 @@ compile's positional options (python/mojolearn/_x_sequence_model.py):
 """
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_setitem, py_type
-from bindings.sequential_keys_unpack import sequential_keys
+from bindings.sequential_keys_unpack import sequential_keys, NN_SCALE_FN_WORDS
 from autograd.nn_optim import (
     NN_OPT_ADAFACTOR, NN_LAMB_BIAS_CORRECTION, NN_LAMB_CLIP, NN_LAMB_GRAD_AVERAGING, NN_SCHED_ARGS, NN_SCHED_COSINE,
     NN_SCHED_LINEAR_WARMUP, NN_SCHED_MULTI_STEP, NN_SCHED_ONE_CYCLE, NN_SCHED_PLATEAU, NN_SCHED_WARM_RESTARTS,
@@ -231,8 +231,7 @@ def nn_optim_compile_words(
                 raise Error("ValueError: cyclic with cycle_momentum=True (PyTorch's default) is not available: "
                             + "this schedule cycles the learning rate only; pass cycle_momentum=False")
             if extra[_X_SCALE_FN] is not None:
-                raise Error("TypeError: scale_fn takes a Python function, which a fit cannot call; use "
-                            + "mode='triangular', 'triangular2' or 'exp_range'")
+                raise Error(NN_SCALE_FN_WORDS)
             var scale_mode = String(py=py_call(b.str, extra[_X_SCALE_MODE]))
             if scale_mode != "cycle" and scale_mode != "iterations":
                 raise Error("ValueError: scale_mode must be 'cycle' or 'iterations'")

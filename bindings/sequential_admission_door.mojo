@@ -26,6 +26,8 @@ from bindings.sequential_keys_unpack import (
     SEQUENTIAL_OPN_TO,
     SEQUENTIAL_OPN_UNET,  # lane nn-unet-2
     SEQUENTIAL_OPN_LAYER_SPEC,  # lane nn-layers-3d
+    SEQUENTIAL_OPN_COMPILE,  # lane tfix2-misc: the scale_fn refusal's words
+    NN_SCALE_FN_WORDS,
 )
 from bindings.py_balanced import py_item
 
@@ -464,4 +466,16 @@ def sequential_admit(mut mods: NativeModules, model: PythonObject, operation: In
     # refuses; its arguments are admitted by exact type in
     # bindings/torch_to_unpack.mojo before anything reads them.
     if operation != SEQUENTIAL_OPN_TO:
-        _sequential_admit_value(mods, args, context, types, 0)
+        try:
+            _sequential_admit_value(mods, args, context, types, 0)
+        except refused:
+            # A Python scale_fn (CyclicLR's callable) is refused by name, in compile's own words (lane tfix2-misc;
+            # test_sequential_optim2_boundary refusals[scale_fn]): the walk meets the callable before compile's
+            # cyclic branch and answered the generic 'native input types' text, naming no parameter ("a parameter we
+            # cannot honour is refused with a message that names the supported alternative"). Refusal path only:
+            # an admitted call pays one try.
+            if (operation == SEQUENTIAL_OPN_COMPILE and len(args) == 4 and len(args[3]) > 9
+                    and args[3][9] is not None
+                    and Bool(py=py_call(native_loaded_module("builtins").callable, args[3][9]))):
+                raise Error(NN_SCALE_FN_WORDS)
+            raise refused^
