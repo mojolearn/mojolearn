@@ -169,6 +169,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
+    SCHEMA_INPUT_Y_RAW,
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
 from core.member_schema_text import schema_float_repr
@@ -728,6 +729,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
     # value is refused before an overflowing float64 X, as in Python)
     var labels = call.classes == MEMBER_CLASSES_LABELS
+    if record.y_raw:
+        # y AS GIVEN (audit-p3-m-xcl X3, "y:batch[n,c]": Harmony's batch covariates in any dtype, TEXT included): no
+        # label encoding, no cast below; the member encodes its own batch. One Bool for every other state
+        labels = False
+        if call.classes == MEMBER_CLASSES_LABELS:
+            call.classes = 0
     if (not labels and not partial and named >= 0 and e.y_by_param >= 0 and call.classes == 0 and call.y.given()
             and _fit_takes_labels(e, keys, values)):
         # spec C41 (lane cfix-f SHARED FIX 2): a spelling whose y is labels (SelectKBest's default f_classif, chi2,
@@ -767,7 +774,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # takes an int y; `ints` False passed an int32 y through to the member, which refused it as "not a float32
     # column"). One extra `_fit_takes_labels` read per fit of such an estimator only.
     var y_by_param = named >= 0 and e.y_by_param >= 0
-    if not labels and not y_by_param:
+    if not labels and not y_by_param and not record.y_raw:
         call.y = member_host_cast(call.y, False, y_held)
     # the kind-exact mask and the public class (the schema estimator a state was made from, spec C30, else the
     # capability mask's rule), both read once at construction into the record (lane CAPI-STATE: was a metadata call
@@ -2069,6 +2076,8 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
             record.pending_texts.append(unavailable^)
         elif method.op == MEMBER_OP_SCORE:
             record.score = method.score
+        if method.op == MEMBER_OP_FIT and (method.inputs & SCHEMA_INPUT_Y_RAW) != 0:
+            record.y_raw = True  # y handed as given (audit-p3-m-xcl X3: Harmony's batch)
         if (method.inputs & SCHEMA_INPUT_NO_X) != 0 and method.op != MEMBER_OP_FIT:
             # a method without X (spec 2.6: sample, log_marginal_likelihood, a forecaster's predict(h)): its call
             # skips X's cast and admission (`member_host_call`)

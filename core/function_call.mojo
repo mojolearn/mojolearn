@@ -110,6 +110,8 @@ comptime FUNCTION_DTYPE_F64 = 2
 comptime FUNCTION_DTYPE_I32 = 4
 comptime FUNCTION_DTYPE_I64 = 8
 comptime FUNCTION_DTYPE_LABELS = 64
+#: TEXT labels' dtype word (core/member_labels.mojo MEMBER_LABELS_TEXT, capi MOJOLEARN_DTYPE_TEXT): decision (c)
+comptime _FUNCTION_DTYPE_TEXT = 5
 #: ABI 9's array words carry a RANK and a SHAPE (lane RECONCILE; decided for fftn / image volumes and the neural
 #: surface, docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): an array's or an output's rank is 0 .. FUNCTION_RANK_MAX.
 #: Rows / cols stay the rank-2 case (a vector: cols 0), so a rank 0-2 call reads no shape array.
@@ -889,6 +891,13 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], arrays: List[Functio
         var wrong_order = column_major
         if spec.column_major:
             wrong_order = not column_major and v.rows > 1 and cols > 1
+        if base == _FUNCTION_DTYPE_TEXT and (spec.dtypes & FUNCTION_DTYPE_LABELS) != 0:
+            # decision (c) (lane W1C-CORE): TEXT labels as a function input: `rows` NUL-ended UTF-8 values packed at
+            # the view's address (the member TEXT y form, capi MOJOLEARN_DTYPE_TEXT), borrowed as they are with their
+            # dtype word (the entry's `dtype_slot` tells it TEXT); a labels array only, nothing cast or scanned
+            held.address[i] = v.data
+            held.dtype[i] = base
+            continue
         var item = result_item_bytes(base)
         if item == 0:
             var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)

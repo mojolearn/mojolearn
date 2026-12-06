@@ -200,6 +200,9 @@ comptime SCHEMA_INPUT_LENGTHS = 128        # a sequence fit's per-row lengths (o
 comptime SCHEMA_INPUT_NO_X = 256           # a method without X (a forecaster's fit, a y-only transformer)
 comptime SCHEMA_INPUT_X3 = 512             # X of rank 3 (rows x steps x features: x.steps = steps)
 comptime SCHEMA_INPUT_SCALARS = 1024       # scalar arguments (steps / h / start / end)
+comptime SCHEMA_INPUT_Y_RAW = 4096         # audit-p3-m-xcl X3 ("y:batch[n,c]"): y handed to the member AS GIVEN (no
+                                           # float32 cast, no label encoding; any of F32 / F64 / I32 / I64 / TEXT, n x
+                                           # c): Harmony's batch covariates; GEN's input form (lane W1C-CORE)
 comptime SCHEMA_INPUT_Y_OPTIONAL = 2048    # y may be left out ("y:...?", Python's y=None); without it a method that
                                            # takes y refuses a missing one in Python's words (lane P3-W1B)
 comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
