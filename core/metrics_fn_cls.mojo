@@ -36,7 +36,7 @@ from core.metrics_entry_table import (
 from core.metrics_fn_labels import (
     FnClasses, FnLab, FnPair, fn_pair, fn_selected, fn_order, fn_index_in, fn_compose, fn_mapped, fn_pair_codes,
     fn_pos_label, fn_list_text, fn_sized, fn_sized_text, fn_given_labels, fn_text_values, fn_refuse_multilabel,
-    fn_i32_labels, FN_NONE, FN_INT32_MAX,
+    fn_i32_labels, FN_NONE, FN_INT32_MAX, FN_FLOAT_LABELS,
 )
 from core.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_shape, fn_scalar, fn_zero_division, fn_zd_warns,
@@ -138,25 +138,11 @@ def _pos_given(a: FnWords, q: FnWords) -> Bool:
     return a[FA_POS_TEXT] != 0 or q[FI_POS] != FN_NONE
 
 
-def _pos_repr(a: FnWords, q: FnWords) -> String:
-    """`repr(pos_label)` (None, an int, or a str's repr)."""
+def _pos_listed(a: FnWords, q: FnWords) raises -> FnClasses:
+    """`mx_list_labels([pos_label], "pos_label")` / `mc_positive`: None is neither an int nor a str."""
     if not _pos_given(a, q):
-        return "None"
-    return _pos(a, q).item_text(0, True)
-
-
-def _average_repr(avg: Int) -> String:
-    if avg == FN_AVG_MICRO:
-        return "'micro'"
-    if avg == FN_AVG_MACRO:
-        return "'macro'"
-    if avg == FN_AVG_WEIGHTED:
-        return "'weighted'"
-    if avg == FN_AVG_SAMPLES:
-        return "'samples'"
-    if avg == FN_AVG_BINARY:
-        return "'binary'"
-    return "None"
+        raise Error("TypeError: pos_label" + FN_FLOAT_LABELS)
+    return _pos(a, q)
 
 
 def _epi_avg(avg: Int) -> Int:
@@ -180,7 +166,7 @@ def _set_wise(a: FnWords, q: FnWords, pair: FnPair, avg: Int, caller: String, mu
         if pair.present.count() > 2:
             raise Error("Target is multiclass but average='binary'. Please choose another "
                         + "average setting, one of [None, 'micro', 'macro', 'weighted'].")
-        var pos = _pos(a, q)
+        var pos = _pos_listed(a, q)
         if pos.text != pair.kind_text():
             raise Error("pos_label must use the same type as the targets")
         if pair.present.find(pos, 0) < 0 and pair.present.count() >= 2:
@@ -565,8 +551,10 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var head = _Head()
     _run(a, q, CLS_REPORT, t, p, pair.w, order.count(), k, 0, zd, 2, 1.0, 0, head, ap, ar, af, asup)
     if a[FA_OUT8] != 0:
-        fn_shape(a, 4, k, 0, 0, MEMBER_LABELS_TEXT)
-        _ = fn_sized_text(a[FA_OUT8], names)
+        # a TEXT field in the TEXT attribute's form (capi/mojolearn_core.h: rows 1 x cols its byte count, the values
+        # NUL-ended one after the other; SHARED NEED S8)
+        var bytes = fn_sized_text(a[FA_OUT8], names)
+        fn_shape(a, 4, 1, bytes, 0, MEMBER_LABELS_TEXT)
     var warns = fn_zd_warns(f)
     if warns:
         warn |= head.i32(0) & 7
@@ -763,7 +751,7 @@ def _prf_selected(a: FnWords, q: FnWords, pair: FnPair, binary: Bool, mut positi
         return _chosen(a, q, pair)
     if pair.present.count() > 2:
         raise Error("average='binary' requires at most two observed classes")
-    var pos = _pos(a, q)
+    var pos = _pos_listed(a, q)
     if pos.text != pair.kind_text():
         raise Error("pos_label must use the same type as the targets")
     var at = pair.present.find(pos, 0)

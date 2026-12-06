@@ -457,9 +457,11 @@ def _average_precision(a: FnWords, q: FnWords) raises -> Int:
     if lab.classes.count() <= 2:
         # `_ap_binary`
         var pos = _pos(a, q)
-        if lab.classes.count() == 2 and (pos.text != lab.classes.text or lab.classes.find(pos, 0) < 0):
-            raise Error("pos_label=" + pos.item_text(0, False) + " is not a valid label. It should be one of "
-                        + fn_list_text(lab.classes))
+        # `pos_label not in present`: None (FN_NONE) and a label of the other kind are in no present list
+        var absent = _pos_none(a, q) or pos.text != lab.classes.text or lab.classes.find(pos, 0) < 0
+        if lab.classes.count() == 2 and absent:
+            raise Error("pos_label=" + (String("None") if _pos_none(a, q) else pos.item_text(0, False))
+                        + " is not a valid label. It should be one of " + fn_list_text(lab.classes))
         _score_dims(q, caller, "y_score", 1)
         var w = _weights(a, n, caller)
         var flags = _flags(lab, pos)
