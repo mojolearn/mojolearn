@@ -30,7 +30,7 @@ random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth 
 \item{n_bins}{Number of per-feature quantile bins searched for splits (default 128).}
 \item{n_streams}{cuML's stream count parameter (default 4).}
 \item{max_batch_size}{cuML's node batch size for the tree builder (default 4096).}
-\item{device}{Where the model is fitted and predicts (default NULL).}
+\item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{inference_engine}{How `predict` reduces over trees (default "auto").}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

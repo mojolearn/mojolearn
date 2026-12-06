@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "abi_version": 6,
-  "schema_hash": 930939959379253546,
+  "abi_version": 7,
+  "schema_hash": 271769244826895647,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -34,6 +34,16 @@
     "cluster_labels": 2
   },
   "classes_labels": -1,
+  "device_codes": {
+    "gpu": 0,
+    "cpu": 1,
+    "default": 2
+  },
+  "mode_codes": {
+    "fast": 0,
+    "identical": 1,
+    "default": -1
+  },
   "estimators": [
     {
       "name": "RandomForestClassifier",
@@ -41,6 +51,14 @@
       "kind": 0,
       "role": "classifier",
       "doc": "Random forest classifier with cuML's defaults.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
       "params": [
         {
           "name": "n_estimators",
@@ -421,6 +439,14 @@
       "kind": 1,
       "role": "regressor",
       "doc": "Random forest regressor with cuML's defaults.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
       "params": [
         {
           "name": "n_estimators",
@@ -728,6 +754,14 @@
       "kind": 0,
       "role": "clusterer",
       "doc": "K-means clustering.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
       "params": [
         {
           "name": "n_clusters",
@@ -997,6 +1031,14 @@
       "kind": 0,
       "role": "regressor",
       "doc": "Ordinary least squares linear regression.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
       "params": [
         {
           "name": "fit_intercept",
@@ -1121,6 +1163,14 @@
       "kind": 1,
       "role": "regressor",
       "doc": "Linear least squares with l2 regularization.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
       "params": [
         {
           "name": "alpha",
@@ -1273,6 +1323,14 @@
       "kind": 0,
       "role": "transformer",
       "doc": "Standardize features by removing the mean and scaling to unit variance.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
       "params": [
         {
           "name": "copy",
@@ -1491,6 +1549,14 @@
       "kind": 1,
       "role": "transformer",
       "doc": "Scale each feature to a given range.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
       "params": [
         {
           "name": "feature_range",

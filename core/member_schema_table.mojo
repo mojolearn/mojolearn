@@ -14,7 +14,7 @@ from core.member_schema_types import (
 
 comptime SCHEMA_ESTIMATOR_COUNT = 7
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 930939959379253546
+comptime SCHEMA_HASH = 271769244826895647
 # The table index of each estimator (a door names its estimator by it: no name search).
 comptime SCHEMA_INDEX_RANDOMFORESTCLASSIFIER = 0
 comptime SCHEMA_INDEX_RANDOMFORESTREGRESSOR = 1
@@ -375,6 +375,11 @@ def schema_estimator(index: Int) raises -> SchemaEstimator:
 def _estimator_0() -> SchemaEstimator:
     """RandomForestClassifier (core/schema/forest.json; MEMBER_FAMILY_FOREST, kind 0)."""
     var e = SchemaEstimator("RandomForestClassifier", 14, 0, 13)
+    e.devices = 3
+    e.modes = 3
+    e.mode_word = 8
+    e.mode_identical = 0.0
+    e.mode_fast = 1.0
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(1)
@@ -689,6 +694,8 @@ def _estimator_0() -> SchemaEstimator:
     p23.codes.append(0.0)
     p23.spellings.append("parallel_groves")
     p23.codes.append(1.0)
+    p23.fast_spellings.append("auto")
+    p23.fast_codes.append(1.0)
     p23.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_INFERENCE_ENGINE_ENUM)
     p23.stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p23^)
@@ -725,6 +732,11 @@ def _estimator_0() -> SchemaEstimator:
 def _estimator_1() -> SchemaEstimator:
     """RandomForestRegressor (core/schema/forest.json; MEMBER_FAMILY_FOREST, kind 1)."""
     var e = SchemaEstimator("RandomForestRegressor", 14, 1, 13)
+    e.devices = 3
+    e.modes = 3
+    e.mode_word = 8
+    e.mode_identical = 0.0
+    e.mode_fast = 1.0
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(1)
@@ -1029,6 +1041,8 @@ def _estimator_1() -> SchemaEstimator:
     p22.codes.append(0.0)
     p22.spellings.append("parallel_groves")
     p22.codes.append(1.0)
+    p22.fast_spellings.append("auto")
+    p22.fast_codes.append(1.0)
     p22.enum_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_INFERENCE_ENGINE_ENUM)
     p22.stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p22^)
@@ -1061,6 +1075,8 @@ def _estimator_1() -> SchemaEstimator:
 def _estimator_2() -> SchemaEstimator:
     """KMeans (core/schema/kmeans.json; MEMBER_FAMILY_KMEANS, kind 0)."""
     var e = SchemaEstimator("KMeans", 24, 0, 8)
+    e.devices = 3
+    e.modes = 3
     # init
     var p0 = SchemaParam("init", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("k-means++"))
@@ -1220,6 +1236,8 @@ def _estimator_2() -> SchemaEstimator:
 def _estimator_3() -> SchemaEstimator:
     """LinearRegression (core/schema/linear.json; MEMBER_FAMILY_LINEAR, kind 0)."""
     var e = SchemaEstimator("LinearRegression", 0, 0, 3)
+    e.devices = 3
+    e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
@@ -1263,6 +1281,8 @@ def _estimator_3() -> SchemaEstimator:
 def _estimator_4() -> SchemaEstimator:
     """Ridge (core/schema/linear.json; MEMBER_FAMILY_LINEAR, kind 1)."""
     var e = SchemaEstimator("Ridge", 0, 1, 3)
+    e.devices = 3
+    e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     # alpha
@@ -1345,6 +1365,11 @@ def _estimator_4() -> SchemaEstimator:
 def _estimator_5() -> SchemaEstimator:
     """StandardScaler (core/schema/scaler.json; MEMBER_FAMILY_SCALER, kind 0)."""
     var e = SchemaEstimator("StandardScaler", 34, 0, 6)
+    e.devices = 3
+    e.modes = 3
+    e.mode_word = 5
+    e.mode_identical = 1.0
+    e.mode_fast = 0.0
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(3)
@@ -1422,6 +1447,11 @@ def _estimator_5() -> SchemaEstimator:
 def _estimator_6() -> SchemaEstimator:
     """MinMaxScaler (core/schema/scaler.json; MEMBER_FAMILY_SCALER, kind 1)."""
     var e = SchemaEstimator("MinMaxScaler", 34, 1, 6)
+    e.devices = 3
+    e.modes = 3
+    e.mode_word = 5
+    e.mode_identical = 1.0
+    e.mode_fast = 0.0
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(2)

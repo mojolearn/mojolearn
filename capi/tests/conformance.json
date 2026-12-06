@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 930939959379253546,
+  "schema_hash": 271769244826895647,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -85,7 +85,20 @@
       },
       "unknown_keyword": "TypeError: RandomForestClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
-      "targets": 0
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      }
     },
     {
       "name": "RandomForestRegressor",
@@ -99,7 +112,20 @@
       },
       "unknown_keyword": "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
-      "targets": 0
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      }
     },
     {
       "name": "KMeans",
@@ -113,7 +139,32 @@
       },
       "unknown_keyword": "TypeError: KMeans.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
-      "targets": 0
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        },
+        "on_identical_macos": {
+          "value": "fast",
+          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
+        }
+      }
     },
     {
       "name": "LinearRegression",
@@ -127,7 +178,32 @@
       },
       "unknown_keyword": "TypeError: LinearRegression.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
-      "targets": 0
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        },
+        "on_identical_macos": {
+          "value": "fast",
+          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
+        }
+      }
     },
     {
       "name": "Ridge",
@@ -141,7 +217,32 @@
       },
       "unknown_keyword": "TypeError: Ridge.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
-      "targets": 2
+      "targets": 2,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        },
+        "on_identical_macos": {
+          "value": "fast",
+          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
+        }
+      }
     },
     {
       "name": "StandardScaler",
@@ -155,7 +256,32 @@
       },
       "unknown_keyword": "TypeError: StandardScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
-      "targets": 0
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        },
+        "on_identical_macos": {
+          "value": "fast",
+          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
+        }
+      }
     },
     {
       "name": "MinMaxScaler",
@@ -169,7 +295,32 @@
       },
       "unknown_keyword": "TypeError: MinMaxScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
-      "targets": 0
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        },
+        "on_identical_macos": {
+          "value": "fast",
+          "text": "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
+        }
+      }
     }
   ]
 }

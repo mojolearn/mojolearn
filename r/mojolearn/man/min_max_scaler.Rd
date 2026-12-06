@@ -10,8 +10,8 @@ min_max_scaler(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip = FALSE, nume
 \item{feature_range}{Target range `(min, max)`; both finite in float32, with `min < max` after rounding (default c(0.0, 1.0)).}
 \item{copy}{If False, transform in place when `X` is already a writable C-contiguous float32 buffer (default TRUE).}
 \item{clip}{Clip transformed values to `feature_range` (default FALSE).}
-\item{numeric_mode}{Numeric mode; None uses the library default (default NULL).}
-\item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (default NULL).}
+\item{numeric_mode}{Numeric mode; None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

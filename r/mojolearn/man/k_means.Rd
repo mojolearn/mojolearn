@@ -18,8 +18,8 @@ k_means(n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.
 \item{oversampling_factor}{Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling (default 2.0).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{copy_x}{Accepted for scikit-learn compatibility; ignored (default TRUE).}
-\item{numeric_mode}{Numeric mode for this estimator (default NULL).}
-\item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (default NULL).}
+\item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

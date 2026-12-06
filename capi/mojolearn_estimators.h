@@ -8,12 +8,14 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 7
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 930939959379253546LL
+#define MOJOLEARN_SCHEMA_HASH 271769244826895647LL
 
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER "RandomForestClassifier"
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_FAMILY MOJOLEARN_FAMILY_FOREST
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_KIND 0
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_PARAMS 25
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_DEVICES 3
+#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_MODES 3
 /* RandomForestClassifier parameters:
  *   criterion                  enum                   construct default "gini"
  *   min_weight_fraction_leaf   number                 construct default 0.0
@@ -56,6 +58,8 @@
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_FAMILY MOJOLEARN_FAMILY_FOREST
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_KIND 1
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_PARAMS 24
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_DEVICES 3
+#define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_MODES 3
 /* RandomForestRegressor parameters:
  *   criterion                  enum                   construct default "squared_error"
  *   min_weight_fraction_leaf   number                 construct default 0.0
@@ -93,6 +97,8 @@
 #define MOJOLEARN_EST_KMEANS_FAMILY MOJOLEARN_FAMILY_KMEANS
 #define MOJOLEARN_EST_KMEANS_KIND 0
 #define MOJOLEARN_EST_KMEANS_PARAMS 13
+#define MOJOLEARN_EST_KMEANS_DEVICES 3
+#define MOJOLEARN_EST_KMEANS_MODES 3
 /* KMeans parameters:
  *   init                       enum                   fit       default "k-means++"
  *   init_centroids             refuse_unless_default  fit       default null
@@ -122,6 +128,8 @@
 #define MOJOLEARN_EST_LINEARREGRESSION_FAMILY MOJOLEARN_FAMILY_LINEAR
 #define MOJOLEARN_EST_LINEARREGRESSION_KIND 0
 #define MOJOLEARN_EST_LINEARREGRESSION_PARAMS 3
+#define MOJOLEARN_EST_LINEARREGRESSION_DEVICES 3
+#define MOJOLEARN_EST_LINEARREGRESSION_MODES 3
 /* LinearRegression parameters:
  *   fit_intercept              truthy                 fit       default true
  *   numeric_mode               mode                   fit       default null
@@ -139,6 +147,8 @@
 #define MOJOLEARN_EST_RIDGE_FAMILY MOJOLEARN_FAMILY_LINEAR
 #define MOJOLEARN_EST_RIDGE_KIND 1
 #define MOJOLEARN_EST_RIDGE_PARAMS 6
+#define MOJOLEARN_EST_RIDGE_DEVICES 3
+#define MOJOLEARN_EST_RIDGE_MODES 3
 /* Ridge parameters:
  *   alpha                      number                 fit_xy    default 1.0
  *   solver                     enum                   fit_xy    default "auto"
@@ -159,6 +169,8 @@
 #define MOJOLEARN_EST_STANDARDSCALER_FAMILY MOJOLEARN_FAMILY_SCALER
 #define MOJOLEARN_EST_STANDARDSCALER_KIND 0
 #define MOJOLEARN_EST_STANDARDSCALER_PARAMS 5
+#define MOJOLEARN_EST_STANDARDSCALER_DEVICES 3
+#define MOJOLEARN_EST_STANDARDSCALER_MODES 3
 /* StandardScaler parameters:
  *   copy                       ignored                fit       default true
  *   with_mean                  truthy                 fit       default true
@@ -182,6 +194,8 @@
 #define MOJOLEARN_EST_MINMAXSCALER_FAMILY MOJOLEARN_FAMILY_SCALER
 #define MOJOLEARN_EST_MINMAXSCALER_KIND 1
 #define MOJOLEARN_EST_MINMAXSCALER_PARAMS 5
+#define MOJOLEARN_EST_MINMAXSCALER_DEVICES 3
+#define MOJOLEARN_EST_MINMAXSCALER_MODES 3
 /* MinMaxScaler parameters:
  *   copy                       ignored                fit       default true
  *   clip                       truthy                 fit       default false
