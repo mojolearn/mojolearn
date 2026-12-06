@@ -355,12 +355,12 @@ static char *p3n_read_nmtran(int64_t function, const char *text) {
         return NULL;
     int64_t rows = -1, cols = -1, dtype = -1;
     char *spec = NULL;
-    if (mojolearn_result_get(result, "spec", NULL, 0, -1, &rows, &cols, &dtype) == 0) {
+    if (mojolearn_result_get(result, "value", NULL, 0, -1, &rows, &cols, &dtype) == 0) {
         int64_t n = rows * (cols > 0 ? cols : 1);
         CHECK(dtype == MOJOLEARN_DTYPE_U8 && n > 0, "read_nmtran spec: dtype %lld, %lld bytes", (long long)dtype,
               (long long)n);
         spec = (char *)calloc((size_t)(n > 0 ? n : 0) + 1, 1);
-        if (spec && n > 0 && mojolearn_result_get(result, "spec", spec, n, -1, &rows, &cols, &dtype) != 0) {
+        if (spec && n > 0 && mojolearn_result_get(result, "value", spec, n, -1, &rows, &cols, &dtype) != 0) {
             free(spec);
             spec = NULL;
         }
