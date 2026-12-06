@@ -42,7 +42,8 @@ that silently skips a field it should hold.
 THE NAMES (the meaning of `bindings/mojolearn/_digest_fields.py` TRAINING and NOT_STATE, which the existing Python
 `digest_` uses; written here once for the core, plus the member schemas' own training records that list lacks:
 elbo_, sweeps_, test_loss_curve_, validation_loss_, reconstruction_error_, and the run records numeric_mode_ /
-numerical_profile_): a TRAINING name records how the model was trained (counters, losses, histories, convergence,
+numerical_profile_ and GaussianProcessRegressor's clamped_ / n_clamped_ (the last predict_std call's clamp flags)):
+a TRAINING name records how the model was trained (counters, losses, histories, convergence,
 optimizer state); a RUN name records how a call ran (whether the input was copied, the fit loop's time, the route's
 round count). Neither decides an answer, so `digest_` hashes neither; `training_digest_` hashes the first.
 
