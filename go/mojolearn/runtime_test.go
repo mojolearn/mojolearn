@@ -182,9 +182,16 @@ func TestNestedEstimatorValues(t *testing.T) {
 	_, err = NewKMeans(With("random_state", NestedList(Item(live), NamedItem("b", live))))
 	expectOwnRefusal(t, err, "TypeError", "all (name, estimator) pairs or all estimators")
 	// a parameter that takes no estimator refuses one in the reader's words (docs/plans/C_LIBRARY_PASS3_SPEC.md 9.1
-	// D3): the handle reached the core and came back as an *Error, not a crash
-	_, err = NewKMeans(With("n_clusters", Nested(live)))
-	expectOwnRefusal(t, err, "TypeError", "is an estimator, which n_clusters does not take")
+	// D3; core/member_schema.mojo "is an estimator, which <param> does not take"): the handle reached the core and
+	// came back as an *Error, not a crash. n_clusters is checked at its stage, fit_xy (core/schema/kmeans.json, as
+	// scikit-learn's KMeans validates in fit), so the construction keeps the value and the FIT refuses it, as
+	// capi/tests/smoke_p3w1.h w1_handles_case states it (audit P3-W1-AUDIT, 480d848c49)
+	km, err := NewKMeans(With("n_clusters", Nested(live)))
+	if err != nil {
+		t.Fatalf("KMeans(n_clusters=<estimator>) is refused at its fit, not at construction: %v", err)
+	}
+	defer km.Close()
+	expectOwnRefusal(t, km.Fit(fixtureOf(t, "shared").X()), "TypeError", "is an estimator, which n_clusters does not take")
 }
 
 func TestModelsOnSeveralGoroutines(t *testing.T) {
