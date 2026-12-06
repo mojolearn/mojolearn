@@ -47,15 +47,26 @@ door, "the caller takes its own path", which C does not have: spec 3.2 item 4):
     META's (a regressor tree under BaggingClassifier): `meta_nested_serves` False (`_admit_nested` False);
   * a DecisionTree* with splitter='random' (Python admits its inner one-tree ExtraTrees forest as the base,
     `forest_dt_random_inner`, META_ADA_DT_RANDOM 1; Bagging keeps its door). Lane M-TREES makes such a tree by name
-    with the inner forest's ET-layout words on the Tree route's second entry; serving it here is owed one check that
-    its AdaBoost rounds give the Python admission's bits (then META_ADA_DT_RANDOM 1 and this refusal goes);
+    with the inner forest's ET-layout words (word 1 = 2) on the Tree route's second entry; serving it here is owed
+    one check that its AdaBoost rounds give the Python admission's bits (then META_ADA_DT_RANDOM 1 and this refusal
+    goes; `_ada_config` already reads word 1 != 0 as the ET layout and `_fit_ada` sets tree_base for the TREE
+    family) and, for Bagging, that the per-member units of a Tree-by-name ET-layout base give the Python door's bits
+    (then the Bagging refusal goes: `_may_be_batched` already answers False for it). UNBLOCKED BY: the merge of
+    lane M-TREES (origin/lane/p3-m-trees 6d23cb1eb3 item 2) and one smoke run (audit p3-e1b);
   * a BaggingRegressor whose base has a deviance criterion (poisson, gamma, inverse_gaussian): the per-member route
-    admits no target check (`forest_member_admit_common` without caller rows answers False);
+    admits no target check (`forest_member_admit_common` without caller rows answers False). OWED (lane E0's file):
+    core/ensemble_member.mojo `_fit_bag` runs core/forest_config_run.mojo's target check on each unit's drawn
+    targets before its fit, as xtrees/trees_ada_fit_run.mojo `_target_check` does per AdaBoost round, with the
+    target codes as three more META_BAG words (this admission writes them as `_admit_ada` does); no lane's merge
+    unblocks it, it is wave-2 work (audit p3-e1b);
   * a class_weight DICT on the base: its K weights are read over the fit's labels, which a construction does not
     have; the words carry K = -1 and the member's FIT refuses in its own words (core/ensemble_member.mojo
     `_tree_class_rows`: "a member whose tree has a class_weight dict is fitted only by a caller that hands over its
     labels"), as a Python admission without labels does (`_tree_cw_words`); the tree's own reader refuses a dict
     on the C path first (lane M-TREES, core/schema/tree.json), at the META's fit (the nested fit-stage checks).
+    OWED: the reader's dict value (R1, C5: a tree by name takes {label: weight}) and the dict's (label, weight)
+    pairs in the class-weight tail, matched to the fit's labels in core/ensemble_member.mojo `_tree_class_rows`
+    (lane E0's file, wave 2; audit p3-e1b).
 A class_weight='balanced' base IS served: the tree's fit option word 1 (lane M-TREES) is the one option word these
 kinds take over (`_SERVED_FIT_WORDS`), as the class-weight tail the member applies as caller rows.
 
@@ -426,13 +437,16 @@ def _unserved(mut nested: List[MetaNested], e: SchemaEstimator, why: String) rai
         + "; c_pending, docs/plans/C_LIBRARY_PASS3_SPEC.md 3.2 item 4)")
 
 
-def _refused_first(kind: Int, var words: String, mut nested: List[MetaNested]) raises -> MemberPlan:
+def _refused_first(kind: Int, cap: Int, var words: String, mut nested: List[MetaNested]) raises -> MemberPlan:
     """THE DOOR'S REFUSAL first (the Python `_refuse_first`, lane mf-refuse5): a plan entry with no members whose
     FIT raises `words` before it reads anything. The clones made so far go (no nested check may run before the
-    words: the Python door checks the META's settings first)."""
+    words: the Python door checks the META's settings first). `cap`: the worker bound word the Python
+    `_refuse_first` writes too (its `_finish` reads `_cap_of(fields)` for every plan, bindings/
+    member_ensemble_boundary_door.mojo:962, :1089; audit p3-e1b: this wrote 0 for a Bagging whose n_jobs is an
+    exact int, so the refused plan's NEW words differed from the Python plan's)."""
     _release_all(nested)
     var none = List[MetaNested]()
-    var plan = meta_admit_plan(kind, 0.0, 0, 0, False, none, List[Float64](), List[Int](), List[Float64](),
+    var plan = meta_admit_plan(kind, 0.0, 0, cap, False, none, List[Float64](), List[Int](), List[Float64](),
                                List[List[Int32]](), List[List[Int32]]())
     try:
         meta_plan_refuse(meta_admit_handle(plan), words^, False)
@@ -594,6 +608,8 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     """`_admit_unit`'s Bagging branch (module note), in its order."""
     var classifier = e.kind == META_BAG_CLASSIFIER
     var owner = String("BaggingClassifier") if classifier else String("BaggingRegressor")
+    # the nested sets' worker bound (`_cap_of`, never raises), on the refused plan too (`_refused_first`)
+    var cap = meta_admit_cap(_cap_word(_final(e, keys, values, "n_jobs")))
     var given = _final(e, keys, values, "estimator")
     _clone_base(given, String("DecisionTreeClassifier") if classifier else String("DecisionTreeRegressor"), 0, nested)
     # THE DOOR'S REFUSAL: `meta_bagging_validate`, the readings, `meta_require_tree`, `boost_member_device`, in order
@@ -618,7 +634,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     except error:
         refusal = String(error)
     if refusal.byte_length() > 0:
-        return _refused_first(e.kind, refusal^, nested)
+        return _refused_first(e.kind, cap, refusal^, nested)
     try:
         var bootstrap = _truthy(_final(e, keys, values, "bootstrap"))
         var words = List[Float64](capacity=META_BAG_WORDS + 3)
@@ -659,8 +675,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         try:
             _cw_tail(nested[0], cw, words)  # None when the base has none or for a regressor
         except error:
-            return _refused_first(e.kind, String(error), nested)
-        var cap = meta_admit_cap(_cap_word(_final(e, keys, values, "n_jobs")))
+            return _refused_first(e.kind, cap, String(error), nested)
         return meta_admit_plan(e.kind, 0.0, 0, cap, False, nested, List[Float64](), List[Int](), words^,
                                List[List[Int32]](), List[List[Int32]]())
     except error:
@@ -727,7 +742,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
     except error:
         refusal = String(error)
     if refusal.byte_length() > 0:
-        return _refused_first(e.kind, refusal^, nested)
+        return _refused_first(e.kind, 0, refusal^, nested)  # no n_jobs: `_cap_of` answers 0
     try:
         if nested[0].plan.family == MEMBER_FAMILY_TREE and _is_text(_nested_value(nested[0], "splitter"), "random"):
             _unserved(nested, e, "a splitter='random' tree's rounds fit its inner ExtraTrees forest in Python")
@@ -788,7 +803,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         try:
             _cw_tail(nested[0], cw, words)
         except error:
-            return _refused_first(e.kind, String(error), nested)
+            return _refused_first(e.kind, 0, String(error), nested)
         return meta_admit_plan(e.kind, 0.0, 0, 0, False, nested, List[Float64](), List[Int](), words^,
                                List[List[Int32]](), List[List[Int32]]())
     except error:
