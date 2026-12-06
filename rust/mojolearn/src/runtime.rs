@@ -3221,12 +3221,22 @@ impl Estimator {
             return Err(Error::adapter("RuntimeError", "mojolearn core answered a handle-valued attribute not as int64"));
         };
         if handles.len() != families.len() {
+            // "EVERY HANDLE IS A NEW STATE THE CALLER OWNS": the pairs that can be read are freed, never leaked
+            free_states(&handles, &families);
             return Err(Error::adapter("RuntimeError", "mojolearn core answered handles and families of different counts"));
         }
-        // own every state first (Drop frees each, also when a later step refuses), then name them
+        // own every state first (Drop frees each, also when a later step refuses), then name them. An adoption that
+        // refuses frees its own state (adopt drops it); the states after it, not yet owned by any Estimator, are freed
+        // here (audit-a3-rust: they leaked before)
         let mut out = Vec::with_capacity(handles.len());
-        for (&h, &f) in handles.iter().zip(&families) {
-            out.push(Estimator::adopt(Cow::Borrowed(c""), f, h, Params::new(), false)?);
+        for (i, (&h, &f)) in handles.iter().zip(&families).enumerate() {
+            match Estimator::adopt(Cow::Borrowed(c""), f, h, Params::new(), false) {
+                Ok(est) => out.push(est),
+                Err(e) => {
+                    free_states(handles.get(i + 1..).unwrap_or_default(), families.get(i + 1..).unwrap_or_default());
+                    return Err(e);
+                }
+            }
         }
         let given = self.given_nested();
         let in_order: Vec<&StateRef> = given.iter().copied().filter(|s| s.family >= 0).collect();
@@ -4070,6 +4080,20 @@ fn texts_of(bytes: &[u8]) -> Vec<String> {
 
 fn empty_attribute(attribute: &CStr) -> Error {
     Error::adapter("ValueError", format!("attribute {} is empty", attribute.to_string_lossy()))
+}
+
+/// Frees states the core minted for this caller that no [`Estimator`] owns yet (a handle-valued attribute's states
+/// when a step before their adoption refuses), each exactly once, pairwise with its family. No process lock
+/// ("CONSTRUCTION and FREE ... may run on any thread at once"); a state nobody else has seen has no use lock. Error
+/// path only: one free per state, never on a row.
+fn free_states(handles: &[i64], families: &[i64]) {
+    for (&h, &f) in handles.iter().zip(families) {
+        if h > 0 {
+            // SAFETY: a live handle of family `f` the core handed to this caller ("EVERY HANDLE IS A NEW STATE THE
+            // CALLER OWNS: free each with mojolearn_member_free"), wrapped by no Estimator, so freed once, here.
+            let _ = ffi(None, || unsafe { sys::mojolearn_member_free(f, h) });
+        }
+    }
 }
 
 impl Drop for Estimator {
