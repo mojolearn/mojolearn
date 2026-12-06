@@ -3,7 +3,30 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 10
+comptime CAPI_ABI_VERSION = 11
+#: 11 (2026-12-06, lane W2-CAPI, ONE bump for the second wiring pass of pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 9.9;
+#:   decisions (m)-(v) of ~/mojolearn-evidence/briefs-20261206/w2-common.md): new entries mojolearn_estimator_class (a
+#:   state's Python class name), mojolearn_estimator_model_format (a class's model file format), mojolearn_result_notice
+#:   (the warnings a RESULT carries); dtype codes U32 9, I8 10, C64 11, C128 12, ESTIMATOR 13, NONE 14, DATETIME_NS 15
+#:   (THE ONE dtype table, audit-p3-n-prophet; 8 stays unused); value kinds DATETIMES 13 and CALLABLE 14 and the LENT
+#:   flag 256; the capability words MOJOLEARN_X_AS_GIVEN / _Y_AS_GIVEN; the function words RANK_ANY 13, RANK_2_OR_3 14
+#:   and the dtype mask bits U8 .. C128; the families BIOMED 73, SIGNAL_SPATIAL 74, COVARIANCE 75 (COUNT 76; 62-72 the
+#:   neural surface's). Amended meanings: call_named with no output buffers keeps every output in the RESULT; a given
+#:   empty y is given; get_param's *number of an ARRAY is its column count; a META state's RESULT attributes through
+#:   mojolearn_estimator_result; a None attribute answers dtype NONE.
+#: The C words of ABI 11 the core may have no constant for (tools/ops/check_capi_header.py pairs each with MEMBER_<N>
+#: when core/member_abi.mojo declares it, else with these): the new dtype codes, and the LENT flag (a flag or-ed into an
+#: ARRAY / INTEGERS / DATETIMES value's kind word, never a kind of its own).
+comptime CAPI_DTYPE_U32 = 9
+comptime CAPI_DTYPE_I8 = 10
+comptime CAPI_DTYPE_C64 = 11
+comptime CAPI_DTYPE_C128 = 12
+comptime CAPI_DTYPE_ESTIMATOR = 13
+comptime CAPI_DTYPE_NONE = 14
+comptime CAPI_DTYPE_DATETIME_NS = 15
+comptime CAPI_VALUE_DATETIMES = 13
+comptime CAPI_VALUE_CALLABLE = 14
+comptime CAPI_VALUE_LENT = 256
 #: 10 (2026-12-06, lane W1C-CAPI, ONE bump for the wave-1 wiring of pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 9.8):
 #:   new entries mojolearn_core_version, mojolearn_member_training_digest (lane M-DIGEST), mojolearn_member_used (lane
 #:   F9), mojolearn_model_save / _load / _format (lane S1 as revised by its audit: the sizing call keeps the bytes on the

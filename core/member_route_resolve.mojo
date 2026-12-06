@@ -140,13 +140,38 @@ from core.member_route_rows_split import split_route_serves, split_route, split_
 from core.member_route_rows_fam2c import forest_auxiliary_route
 from xtrees.glue_runs import x_trees_glue_v1
 from xtrees.glue_abi import XT_OP_COUNT
+# ---- the second batch's rows files (wired by W2-CAPI, 2026-12-06: each lane's audited WIRING LINES)
+# lane N-SURV: Survival (44), Survx (45)
+from core.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
+# lane N-SEQSS: SeqMC (46), StateSpace (47)
+from core.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
+# lane N-MIXBAYES: MixedModels (48), Bayes (49)
+from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
+# lane N-NLME: Nlme (50)
+from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
+# lane N-GEO: Geostat (51)
+from core.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
+# lane N-RAND: Copula (52), RandStream (53)
+from core.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
+# lane N-FCST: ForecastX (58) (its row depends on the kind; AutoARIMA's and ProphetForecaster's members by kind)
+from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
+# lane N-GRAPH: Graph (59)
+from core.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+# lane N-SIGSPEC: Signal (60), Fft (61)
+from core.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
+# lane NEW-BIOMED: Biomed (73)
+from core.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
+# lane NEW-CSP: SignalSpatial (74)
+from core.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
+# lane NEW-FINANCE: Covariance (75)
+from core.member_route_rows_new_finance import finance_route_serves, finance_route
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).
 #: Gbdt (16) is routed on both columns (core/member_route_rows_p3gbdt.mojo, lane M-GBDT; HostGBDT on the CPU only).
 #: The literal spells P3GBDT_ROUTE_FAMILIES ("Gbdt (16)") and SPLIT_ROUTE_FAMILIES ("Split (57)") out, as the
-#: generator reads this one line.
-comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57)"
+#: generator reads this one line; so the second batch's (W2-CAPI: each rows file's *_ROUTE_FAMILIES, numbered).
+comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75)"
 
 #: `member_route`'s kind when none is named (refused for a kind-dependent family) and when the question names no
 #: estimator (the route check, the family's union capabilities: the kind rule is skipped). The words of
@@ -198,16 +223,36 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return meta_route_refusal(family, device, mode, vendor)
     if split_route_serves(family):
         return split_route_refusal(family, device, mode, vendor)
+    # the second batch's family rules (W2-CAPI; the lanes whose WIRING LINES name a refusal: graph, rand, surv,
+    # sigspec, biomed; the others' refusal is the generic rule's above)
+    if surv_route_serves(family):
+        return surv_route_refusal(family, device, mode, vendor)
+    if p3rand_route_serves(family):
+        return p3rand_route_refusal(family, device, mode, vendor)
+    if graph_route_serves(family):
+        return graph_route_refusal(family, device, mode, vendor)
+    if sigspec_route_serves(family):
+        return sigspec_route_refusal(family, device, mode, vendor)
+    if biomed_route_serves(family):
+        return biomed_route_refusal(family, device, mode, vendor)
     return String("")
 
 
 def member_route_serves(family: Int) -> Bool:
-    """Whether this library routes `family` on its column (the four families of this file, every pass 2 lane's and
-    the META family's)."""
+    """Whether this library routes `family` on its column (the four families of this file, every pass 2 lane's, the
+    META family's and the pass 3 lanes')."""
     return (_own_serves(family) or fam2a_route_serves(family) or fam2b_route_serves(family)
             or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
             or fam2f_route_serves(family) or fam2g_route_serves(family) or meta_route_serves(family)
-            or p3gbdt_route_serves(family) or split_route_serves(family))
+            or p3gbdt_route_serves(family) or split_route_serves(family) or _second_batch_serves(family))
+
+
+def _second_batch_serves(family: Int) -> Bool:
+    """The second batch's families (W2-CAPI): one compare each, once per state (construction) or route question."""
+    return (surv_route_serves(family) or p3seqss_route_serves(family) or p3mixbayes_route_serves(family)
+            or p3nlme_route_serves(family) or p3geo_route_serves(family) or p3rand_route_serves(family)
+            or forecast_x_route_serves(family) or graph_route_serves(family) or sigspec_route_serves(family)
+            or biomed_route_serves(family) or signal_spatial_route_serves(family) or finance_route_serves(family))
 
 
 def member_route_new_kind(family: Int, params: Int, count: Int) -> Int:
@@ -281,6 +326,31 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(meta_route(family, device, mode, vendor), kind)
     if split_route_serves(family):
         return _with_kind(split_route(family, device, mode, vendor), kind)
+    # the second batch (W2-CAPI, each lane's WIRING LINES)
+    if surv_route_serves(family):
+        return _with_kind(surv_route(family, device, mode, vendor), kind)
+    if p3seqss_route_serves(family):
+        return _with_kind(p3seqss_route(family, device, mode, vendor), kind)
+    if p3mixbayes_route_serves(family):
+        return _with_kind(p3mixbayes_route(family, device, mode, vendor), kind)
+    if p3nlme_route_serves(family):
+        return _with_kind(p3nlme_route(family, device, mode, vendor), kind)
+    if p3geo_route_serves(family):
+        return _with_kind(p3geo_route(family, device, mode, vendor), kind)
+    if p3rand_route_serves(family):
+        return _with_kind(p3rand_route(family, device, mode, vendor), kind)
+    if forecast_x_route_serves(family):
+        return forecast_x_route(family, kind, device, mode, vendor)  # the row depends on the kind; sets plan.kind
+    if graph_route_serves(family):
+        return _with_kind(graph_route(family, device, mode, vendor), kind)
+    if sigspec_route_serves(family):
+        return _with_kind(sigspec_route(family, device, mode, vendor), kind)
+    if biomed_route_serves(family):
+        return _with_kind(biomed_route(family, device, mode, vendor), kind)
+    if signal_spatial_route_serves(family):
+        return _with_kind(signal_spatial_route(family, device, mode, vendor), kind)
+    if finance_route_serves(family):
+        return _with_kind(finance_route(family, device, mode, vendor), kind)
     return _with_kind(_own_route(family, device, mode, vendor), kind)
 
 

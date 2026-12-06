@@ -37,8 +37,12 @@ admission, refusal texts and fixes every other adapter gets:
               new Member), `get_param`, `call_named` (keywords, two outputs, a RESULT: `NamedOutputs`, methods without
               X), `fit_result` (a fit whose outputs are a RESULT), `partial_fit` with keywords (classes), the INTEGERS /
               TEXTS values (`named_integers`, `named_texts`) and sparse X (`SparseInput`, the header's descriptor).
-              set_params on a state is the C library's body (capi `mojolearn_estimator_set_params`), not a core
-              function yet: LEFT here (lane A3-R SHARED NEED: move it into core so both share it).
+  ABI 11      (lane W2-CAPI; decision (r), audit-a3-r SHARED NEED 7) `get_param` and `set_params` are the core's one body
+              (core/member_host_params.mojo `member_host_param_value` / `member_host_set_params`, the C API's too: the
+              copy that was here is gone); `call_result` (every output of a method in a RESULT, sized by the core:
+              core/member_host_door.mojo `member_host_call_result`); `model_format` (a class's model file format).
+              A meta-estimator is still made through the C API only: its nested estimators are state-table handles,
+              which a Member is not (core/member_host_params.mojo `member_host_meta_new_named` is the C API's).
 
 THREADS (capi/mojolearn_core.h "THREADS", ABI 10): one Member is used from one thread at a time (Movable, not
 Copyable: its owner's); different Members of a kind without MOJOLEARN_GIL_FREE, and every function call, are the
@@ -69,8 +73,11 @@ from core.member_route_resolve import member_route, member_route_new_kind
 from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_new_named, member_host_outputs_sized, member_host_partial_fit,
     member_host_record, MemberNamed, member_host_clone, member_host_fit_outputs_sized, member_host_call,
-    member_host_fit_result, member_host_attribute_state,
+    member_host_fit_result, member_host_attribute_state, member_host_call_result,
 )
+# ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
+from core.member_host_params import member_host_param_value, member_host_set_params
+from core.archive_member_entry import archive_class_format
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
 from core.member_used import member_used
@@ -854,17 +861,42 @@ struct Member(Movable):
     def get_param(self, key: String) raises -> SchemaValue:
         """scikit-learn's get_params()[key] of a state made by name (the C API's mojolearn_estimator_get_param /
         _get_param_items): the value it was made with (its INTEGERS' `exact`, its TEXTS' `texts` as given), else the
-        parameter's default; an unknown key refused with Python's KeyError words."""
-        if not self.record.named():
-            raise mojo_api_error("get_param reads the schema: this state was not made by name")
-        for k in range(len(self.record.keys)):  # small-loop(the state's named values, once per read)
-            if self.record.keys[k] == key:
-                return self.record.values[k].copy()
-        ref e = schema_estimator_ref(self.record.index)[]
-        for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per read)
-            if e.params[j].name == key:
-                return e.params[j].default_value.copy()
-        raise Error("KeyError: '" + key + "'")
+        parameter's default; an unknown key refused with Python's KeyError words. ABI 11 (decision (r)): the core's
+        one body, core/member_host_params.mojo `member_host_param_value` (this file's copy is gone)."""
+        return member_host_param_value(self.record, key)
+
+    def set_params(mut self, keys: List[String], values: List[SchemaValue]) raises:
+        """ABI 11 (decision (r); the C API's mojolearn_estimator_set_params): scikit-learn's set_params of a state made
+        by name, the core's one body (core/member_host_params.mojo `member_host_set_params`): the values replace or join
+        the state's own, the state is made again from them, a fitted state keeps its fit (carried) or is refused in
+        words and left as it was; this Member keeps owning the (new) state."""
+        member_host_set_params(self.plan, self.state, self.record, keys, values)  # classes_text stays: the fit carried
+
+    @staticmethod
+    def model_format(estimator: String) raises -> String:
+        """ABI 11 (the C API's mojolearn_estimator_model_format): the model file format class `estimator` saves ("" when
+        it has none: save its blocks instead); core/archive_member_entry.mojo `archive_class_format`."""
+        if schema_find(estimator) < 0:
+            raise mojo_api_error("no estimator named '" + estimator + "' in the core schema")
+        return archive_class_format(estimator)
+
+    def call_result(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
+                    keys: List[String], values: List[SchemaValue]) raises -> NamedOutputs:
+        """ABI 11 (decision (m); the C API's mojolearn_member_call_named with no output buffers and a RESULT): every
+        output of the method (several, keyword-sized, X-less: kneighbors, sample, a forecaster's predict(h)) sized and
+        allocated by the core and returned as the RESULT's fields (core/member_host_door.mojo
+        `member_host_call_result`)."""
+        var call = MemberCall(self.plan.route, self.state)
+        call.x = x
+        call.y = y
+        call.weights = weights
+        call.flags = 0
+        if query >= 0:
+            call.flags = MEMBER_FAMILY_QUERY
+            call.block = query
+        var kept = List[ResultArray]()
+        member_host_call_result(self.plan, self.record, operation, call, keys, values, kept)
+        return NamedOutputs(call.value, kept^)
 
     def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
                    keys: List[String], values: List[SchemaValue], dst: MemberMatrix,

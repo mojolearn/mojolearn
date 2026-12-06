@@ -36,8 +36,8 @@ slots are the ones each family's Python door fills (cited per family below):
                        DBSCAN (1): entry dbscan_native_v1[DBSCANHostKernels], flags DBSCAN_CAPABILITIES:
                        THE KIND DECIDES THE ENTRY (bindings/member_density_boundary_door.mojo:176-196, :234-260)
   HDBSCAN 28           entry hdbscan_fit_host_v1, flags HDB_ROUTE_HOST from HDBSCAN_FIT_HOST   hdbscan_fit_device_v1
-                       (bindings/hdbscan_fit_boundary_unpack.mojo:199-245; the estimator is c_pending: section of
-                       core/schema/hdbscan.json)
+                       (bindings/hdbscan_fit_boundary_unpack.mojo:199-245); second = the query provider
+                       (hdbscan_query_host_v1 / hdbscan_query_device_v1), read by the member's C form (lane M-HDB)
   HIERARCHY 29         entry dbscan_native_v1[DBSCANHostKernels] + DBSCAN_CAPABILITIES (the labeled reference);
                        second hierarchy_solver_host_v1; third hierarchy_cluster_host_v1; fourth xn_native_v1
                        (bindings/member_hierarchy_boundary_door.mojo:201-240, :278-282). The door fills either the
@@ -166,6 +166,9 @@ from hdbscan.hdbscan_member import hdbscan_member_v2, HDB_ROUTE_HOST
 from core.hdbscan_fit_api import HdbscanFitDriver, HDBSCAN_FIT_COUNT, HDBSCAN_FIT_HOST
 from hdbscan.native_fit_host import hdbscan_fit_host_v1
 from hdbscan.native_fit_device import hdbscan_fit_device_v1
+from core.hdbscan_query_api import HDBSCAN_QUERY_COUNT
+from hdbscan.native_query_host import hdbscan_query_host_v1
+from hdbscan.native_query_device import hdbscan_query_device_v1
 # Hierarchy (29)
 from hierarchy.hierarchy_member import hierarchy_member_v2
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_OPERATIONS
@@ -334,6 +337,8 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     elif family == MEMBER_FAMILY_HDBSCAN:
         route.entry = EntryRef(hdbscan_fit_host_v1, entry_ref_word(m, v, HDBSCAN_FIT_COUNT))
         route.flags = HDB_ROUTE_HOST if HdbscanFitDriver(route.entry.call).metadata(HDBSCAN_FIT_HOST) != 0 else 0
+        route.second = EntryRef(hdbscan_query_host_v1, entry_ref_word(m, v, HDBSCAN_QUERY_COUNT))
+        route.has_second = True
     elif family == MEMBER_FAMILY_HIERARCHY:
         route.entry = EntryRef(dbscan_native_v1[DBSCANHostKernels], entry_ref_word(m, v, DBSCAN_NATIVE_COUNT))
         route.flags = DBSCANNativeDriver(route.entry.call).metadata(DBSCAN_CAPABILITIES)
@@ -420,6 +425,8 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     elif family == MEMBER_FAMILY_HDBSCAN:
         route.entry = EntryRef(hdbscan_fit_device_v1, entry_ref_word(m, v, HDBSCAN_FIT_COUNT))
         route.flags = HDB_ROUTE_HOST if HdbscanFitDriver(route.entry.call).metadata(HDBSCAN_FIT_HOST) != 0 else 0
+        route.second = EntryRef(hdbscan_query_device_v1, entry_ref_word(m, v, HDBSCAN_QUERY_COUNT))
+        route.has_second = True
     elif family == MEMBER_FAMILY_HIERARCHY:
         route.entry = EntryRef(dbscan_native_v1[DBSCANDeviceKernels], entry_ref_word(m, v, DBSCAN_NATIVE_COUNT))
         route.flags = DBSCANNativeDriver(route.entry.call).metadata(DBSCAN_CAPABILITIES)

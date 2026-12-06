@@ -187,7 +187,13 @@ static void ps_grid_case(void) {
         CHECK(ranks[c] == (double)P3SEARCH_PY_RANK[c], "rank_test_score[%d] %g, Python %d", c, ranks[c],
               P3SEARCH_PY_RANK[c]);
     }
+#define P3SEARCH_HAVE_PY_ROWS 1
 #endif
+#endif
+#ifndef P3SEARCH_HAVE_PY_ROWS
+    /* lane W2-CAPI: the stored rows are the orchestrator's to generate; until then the comparison SKIPS, saying why */
+    printf("capi_smoke: p3search SKIP: Python's cv_results_ rows (capi/tests/fixtures/p3search_cv_results.h) are not "
+           "generated yet (RUN OWED); the properties above ran\n");
 #endif
     OK(mojolearn_member_free(family, search));
 }
@@ -518,7 +524,10 @@ static void smoke_p3search(void) {
 }
 
 #else
-static void smoke_p3search(void) {}
+static void smoke_p3search(void) {
+    printf("capi_smoke: p3search SKIP: GridSearchCV is not in this library's schema (capi/mojolearn_estimators.h has no "
+           "MOJOLEARN_EST_GRIDSEARCHCV: regenerate with tools/ops/gen_member_schema.py)\n");
+}
 #endif /* MOJOLEARN_EST_GRIDSEARCHCV */
 
 #endif /* MOJOLEARN_SMOKE_P3SEARCH_H */

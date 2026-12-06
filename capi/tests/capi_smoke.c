@@ -250,7 +250,8 @@ static void linear_case(void) {
         float bad[4] = {1.0f, NAN, 0.0f, 1.0f};
         REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, bad, 2, d, MOJOLEARN_DTYPE_F32,
                                       NULL, 0, 0, 0, NULL, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL), "a NaN in X");
-        CHECK(strstr(last_error(), "Input X contains NaN or infinity (LinearRegression).") != NULL,
+        /* decision (n): Python's exception class first (lane W2-CORE's sweep of core/admitted_rows_plan.mojo) */
+        CHECK(strcmp(last_error(), "ValueError: Input X contains NaN or infinity (LinearRegression).") == 0,
               "NaN refusal text: %s", last_error());
     }
     REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, query, 1, 3,
@@ -934,7 +935,8 @@ static void core_admit_case(void) {
     REFUSED(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, bad, n, 1, MOJOLEARN_DTYPE_F64, NULL, 0,
                                  MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
                                  NULL, NULL, NULL), "a NaN label");
-    EXPECT_TEXT("Input y contains NaN or infinity (RandomForestClassifier).");
+    /* decision (n) (lane W2-CORE's sweep): the core's refusal names Python's exception class first */
+    EXPECT_TEXT("ValueError: Input y contains NaN or infinity (RandomForestClassifier).");
 
     /* FIT KEYWORDS: feature_importances=True serves feature_importances_ (1 x d float32); an unknown keyword is
        refused with Python's words */
@@ -1808,6 +1810,49 @@ static void restore_case(void) {
 /* lane W1C-CAPI: ABI 10's own entries (version, used, clone, get_param items, the wire value kinds, fit-output sizing
    on a refit, model format refusals) */
 #include "smoke_w1c.h"
+/* the second batch (pass 3; wired by lane W2-CAPI, one include and one part each; a part whose stored fixture the
+   orchestrator has not generated yet prints SKIP and its reason, and runs its property checks) */
+/* lane M-HDB: HDBSCAN through C (fit, approximate_predict, membership_vector, all_points, the no-cluster notice) */
+#include "smoke_p3hdb.h"
+/* lane E1a (META-VOTE): Voting / Stacking / OneVsRest / Calibrated / MultiOutput */
+#include "smoke_p3vote.h"
+/* lane E1b (META-BOOST): Bagging / AdaBoost */
+#include "smoke_p3boost.h"
+/* lane E1c (META-SEARCH): GridSearchCV / RandomizedSearchCV */
+#include "smoke_p3search.h"
+/* lane E1d (META-SELECT): RFE / IterativeImputer */
+#include "smoke_p3select.h"
+/* lane N-SURV: SURVIVAL (44) / SURVX (45); its audit's part p3sv_audit (input forms, refused refits, numeric strings) */
+#include "smoke_p3surv.h"
+/* lane N-SEQSS: SEQMC (46) / STATESPACE (47) */
+#include "smoke_p3seqss.h"
+/* lane N-MIXBAYES: MIXEDMODELS (48) / BAYES (49) */
+#include "smoke_p3mixbayes.h"
+/* lane N-NLME: NLME (50) and pharmacometrics.read_nmtran */
+#include "smoke_p3nlme.h"
+/* lane N-GEO: GEOSTAT (51) */
+#include "smoke_p3geo.h"
+/* lane N-RAND: COPULA (52) / RANDSTREAM (53) */
+#include "smoke_p3rand.h"
+/* lane N-FCST: FORECAST_X (58) */
+#include "smoke_p3fcstx.h"
+/* lane N-PROPHET: ProphetForecaster (FORECAST_X kind 8) */
+#include "smoke_p3prophet.h"
+/* lane N-AUTOARIMA: AutoARIMA (FORECAST_X kind 7) */
+#include "smoke_p3autoarima.h"
+/* lane N-GRAPH: GRAPH (59) */
+#include "smoke_p3graph.h"
+/* lane N-SIGSPEC: SIGNAL (60) / FFT (61) */
+#include "smoke_p3sigspec.h"
+/* lane NEW-FINANCE: COVARIANCE (75) and the covariance / CVaR functions */
+#include "smoke_new_finance.h"
+/* lane NEW-CSP: SIGNAL_SPATIAL (74) and the cross-spectral functions */
+#include "smoke_new_csp.h"
+/* lane NEW-BIOMED: BIOMED (73): the time-varying Cox model, the ECG detectors, ComBat */
+#include "smoke_biomed.h"
+/* lane W2-CAPI: ABI 11's own entries and words (class, model format, result notices, families, a given empty y, the
+   array value's columns, LENT, CALLABLE) */
+#include "smoke_w2c.h"
 
 /* capi_smoke                 the whole smoke (the deciding run)
    capi_smoke base            the hand-written cases of the first families
@@ -1818,6 +1863,10 @@ static void restore_case(void) {
    capi_smoke p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr
               p3xcl digest    one wave-1 lane's cases (pass 3)
    capi_smoke abi10           ABI 10's entries (lane W1C-CAPI)
+   capi_smoke p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx
+              p3prophet p3autoarima p3graph p3sigspec new_finance new_csp biomed
+                              one second-batch lane's cases (pass 3, wired by lane W2-CAPI)
+   capi_smoke abi11           ABI 11's entries (lane W2-CAPI: class, model format, result notices, the new words)
    (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
 int main(int argc, char **argv) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
@@ -1888,6 +1937,28 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3xcl")) smoke_p3xcl();
     if (!part || !strcmp(part, "digest")) smoke_p3digest();
     if (!part || !strcmp(part, "abi10")) smoke_w1c();
+    /* pass 3, the second batch (wired by lane W2-CAPI) */
+    if (!part || !strcmp(part, "p3hdb")) smoke_p3hdb();
+    if (!part || !strcmp(part, "p3vote")) smoke_p3vote();
+    if (!part || !strcmp(part, "p3boost")) smoke_p3boost();
+    if (!part || !strcmp(part, "p3search")) smoke_p3search();
+    if (!part || !strcmp(part, "p3select")) smoke_p3select();
+    if (!part || !strcmp(part, "p3surv")) smoke_p3surv(); /* its audit's cases too (p3sv_audit) */
+    if (part && !strcmp(part, "p3sv_audit")) p3sv_audit(); /* the audit's cases alone */
+    if (!part || !strcmp(part, "p3seqss")) smoke_p3seqss();
+    if (!part || !strcmp(part, "p3mixbayes")) smoke_p3mixbayes();
+    if (!part || !strcmp(part, "p3nlme")) smoke_p3nlme();
+    if (!part || !strcmp(part, "p3geo")) smoke_p3geo();
+    if (!part || !strcmp(part, "p3rand")) smoke_p3rand();
+    if (!part || !strcmp(part, "p3fcstx")) smoke_p3fcstx();
+    if (!part || !strcmp(part, "p3prophet")) smoke_p3prophet();
+    if (!part || !strcmp(part, "p3autoarima")) smoke_p3autoarima();
+    if (!part || !strcmp(part, "p3graph")) smoke_p3graph();
+    if (!part || !strcmp(part, "p3sigspec")) smoke_p3sigspec();
+    if (!part || !strcmp(part, "new_finance")) smoke_new_finance();
+    if (!part || !strcmp(part, "new_csp")) smoke_new_csp();
+    if (!part || !strcmp(part, "biomed")) smoke_biomed();
+    if (!part || !strcmp(part, "abi11")) smoke_abi11();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

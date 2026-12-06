@@ -95,7 +95,15 @@ comptime MEMBER_FAMILY_FORECAST_X = 58
 comptime MEMBER_FAMILY_GRAPH = 59
 comptime MEMBER_FAMILY_SIGNAL = 60
 comptime MEMBER_FAMILY_FFT = 61
-comptime MEMBER_FAMILY_COUNT = 62
+# 62 .. 72 are the neural / LM surface's (docs/plans/C_LIBRARY_NN_SURFACE.md section 8), reserved and not assigned here.
+# The second wiring pass (lane W2-CAPI, 2026-12-06; w2-common.md FAMILY NUMBERS) takes the next free numbers for the
+# families the new lanes named by constant, in their order: BIOMED (lane new-biomed: CoxTimeVaryingFitter, the ECG
+# detectors, ComBat), SIGNAL_SPATIAL (lane new-csp: CSP, SPoC, Xdawn), COVARIANCE (lane new-finance: the covariance
+# estimators). The wave-2 parallel lanes (NN surface section 8: P1b, P1c) take 76 onward. COUNT is the highest + 1.
+comptime MEMBER_FAMILY_BIOMED = 73
+comptime MEMBER_FAMILY_SIGNAL_SPATIAL = 74
+comptime MEMBER_FAMILY_COVARIANCE = 75
+comptime MEMBER_FAMILY_COUNT = 76
 
 
 def member_family_name(family: Int) -> String:
@@ -224,6 +232,12 @@ def member_family_name(family: Int) -> String:
         return String("Signal")
     if family == MEMBER_FAMILY_FFT:
         return String("Fft")
+    if family == MEMBER_FAMILY_BIOMED:
+        return String("Biomed")
+    if family == MEMBER_FAMILY_SIGNAL_SPATIAL:
+        return String("SignalSpatial")
+    if family == MEMBER_FAMILY_COVARIANCE:
+        return String("Covariance")
     return String("unknown")
 
 
@@ -706,6 +720,27 @@ def member_table[family: Int, publish: Int](mode: Int, vendor: Int, publisher: I
             "MojolearnMemberFftIdenticalCUDAV2", "MojolearnMemberFftFastCUDAV2",
             "MojolearnMemberFftIdenticalHIPV2", "MojolearnMemberFftFastHIPV2",
             publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_BIOMED:
+        return _member_slots[
+            "MojolearnMemberBiomedIdenticalCPUV2", "MojolearnMemberBiomedFastCPUV2",
+            "MojolearnMemberBiomedIdenticalMetalV2", "MojolearnMemberBiomedFastMetalV2",
+            "MojolearnMemberBiomedIdenticalCUDAV2", "MojolearnMemberBiomedFastCUDAV2",
+            "MojolearnMemberBiomedIdenticalHIPV2", "MojolearnMemberBiomedFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_SIGNAL_SPATIAL:
+        return _member_slots[
+            "MojolearnMemberSignalSpatialIdenticalCPUV2", "MojolearnMemberSignalSpatialFastCPUV2",
+            "MojolearnMemberSignalSpatialIdenticalMetalV2", "MojolearnMemberSignalSpatialFastMetalV2",
+            "MojolearnMemberSignalSpatialIdenticalCUDAV2", "MojolearnMemberSignalSpatialFastCUDAV2",
+            "MojolearnMemberSignalSpatialIdenticalHIPV2", "MojolearnMemberSignalSpatialFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_COVARIANCE:
+        return _member_slots[
+            "MojolearnMemberCovarianceIdenticalCPUV2", "MojolearnMemberCovarianceFastCPUV2",
+            "MojolearnMemberCovarianceIdenticalMetalV2", "MojolearnMemberCovarianceFastMetalV2",
+            "MojolearnMemberCovarianceIdenticalCUDAV2", "MojolearnMemberCovarianceFastCUDAV2",
+            "MojolearnMemberCovarianceIdenticalHIPV2", "MojolearnMemberCovarianceFastHIPV2",
+            publish](mode, vendor, publisher, entry)
     raise Error("member table: unknown family")
 
 
@@ -837,4 +872,10 @@ def member_table_resolve(family: Int, mode: Int, vendor: Int, absent: NativeDesc
         return member_table[MEMBER_FAMILY_SIGNAL, 0](mode, vendor, 0, absent)
     if family == MEMBER_FAMILY_FFT:
         return member_table[MEMBER_FAMILY_FFT, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_BIOMED:
+        return member_table[MEMBER_FAMILY_BIOMED, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_SIGNAL_SPATIAL:
+        return member_table[MEMBER_FAMILY_SIGNAL_SPATIAL, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_COVARIANCE:
+        return member_table[MEMBER_FAMILY_COVARIANCE, 0](mode, vendor, 0, absent)
     raise Error("member table: unknown family number " + String(family))

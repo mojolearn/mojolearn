@@ -75,6 +75,10 @@ from core.function_call import (
     FunctionPlan, FunctionLayout, FunctionRoute, FunctionView, function_plan_make, function_call_body,
     function_admit_keys, function_bind_dims, function_dims_from_params, function_output_active,
     function_output_extent, FUNCTION_OUTPUT_DATA, FUNCTION_SIZE_WORDS,
+    # the second batch's sizing (W2-CORE's names: audit-p3-f6b SN-SIZE `function_size_call`, audit-p3-f6a N1
+    # `function_aux_counts`, audit-p3-f3a S-SHAPE-OF `function_output_shape_of`; FunctionOutputSpec `by_entry` /
+    # `count_axis` / `shape_of` read below)
+    function_size_call, function_aux_counts, function_output_shape_of,
 )
 # THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5)
 from core.function_schema_table import (
@@ -98,6 +102,40 @@ from core.function_rows_formats import fn_formats_route_serves, fn_formats_route
 from core.function_rows_f9 import fn_f9_route_serves, fn_f9_route, FN_F9_ROUTE_TABLES
 # lane M-GBDT (wired by W1C-CAPI, audit-p3-m-gbdt-RESULT.md WIRING LINES): catboost_auto_learning_rate's table
 from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, FN_P3GBDT_ROUTE_TABLES
+# ---- the second batch (wired by W2-CAPI, 2026-12-06: each lane's audited WIRING LINES; every rows file keeps its device
+#      tables behind `comptime if MEMBER_ROUTE_COLUMN_HOST`, so a CPU library elaborates none of them)
+# lane F1 / F1b: the metrics function table (46 ops; its own cluster / R2 companions)
+from core.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
+# lane F2a: stats, preprocessing functions
+from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
+# lane F2b: survival functions, scorecard
+from core.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
+# lane F3a: linalg, linalg_fast
+from core.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A_ROUTE_TABLES
+# lane F3b: fft, decomposition functions
+from core.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
+# lane F4: image, medimg, signal, neuralops
+from core.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
+# lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
+from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
+# lane F6a: conformal, causal, resample
+from core.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
+# lane F6b: bayes, chem, geostat functions
+from core.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
+# lane F7: graph, manifold functions
+from core.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
+# lane F8: model_selection functions
+from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
+# lane N-NLME: pharmacometrics.read_nmtran / write
+from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
+# lane NEW-SIGNAL: the spectral table
+from core.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route, FN_NEW_SIGNAL_ROUTE_TABLES
+# lane NEW-CSP: the cross-spectral table
+from core.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route, FN_NEW_CSP_ROUTE_TABLES
+# lane NEW-FINANCE: covariance, portfolio CVaR
+from core.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route, FN_NEW_FINANCE_ROUTE_TABLES
+# lane NEW-BIOMED: time-varying Cox, the Cox path, ECG
+from core.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, FN_BIOMED_ROUTE_TABLES
 
 #: The tables this file routes itself (the refusal's words name them with every rows file's).
 comptime FUNCTION_ROUTE_OWN_TABLES = "mojolearn.metrics.regression.v1, mojolearn.metrics.classification.v1, mojolearn.metrics.clustering.v1, mojolearn.metrics.curves.v1, mojolearn.metrics.ranking.v1"
@@ -171,9 +209,47 @@ def _rows_route(table: String) raises -> FunctionRoute:
         return fn_f9_route(table)
     if fn_p3gbdt_route_serves(table):
         return fn_p3gbdt_route(table)
+    # the second batch (W2-CAPI): one compare chain per table, once per function per process (at its plan)
+    if fn_f1_route_serves(table):
+        return fn_f1_route(table)
+    if fn_f2a_route_serves(table):
+        return fn_f2a_route(table)
+    if fn_f2b_route_serves(table):
+        return fn_f2b_route(table)
+    if fn_f3a_route_serves(table):
+        return fn_f3a_route(table)
+    if fn_f3b_route_serves(table):
+        return fn_f3b_route(table)
+    if fn_f4_route_serves(table):
+        return fn_f4_route(table)
+    if fn_f5_route_serves(table):
+        return fn_f5_route(table)
+    if fn_f6a_route_serves(table):
+        return fn_f6a_route(table)
+    if fn_f6b_route_serves(table):
+        return fn_f6b_route(table)
+    if fn_f7_route_serves(table):
+        return fn_f7_route(table)
+    if fn_f8_route_serves(table):
+        return fn_f8_route(table)
+    if fn_p3nlme_route_serves(table):
+        return fn_p3nlme_route(table)
+    if fn_new_signal_route_serves(table):
+        return fn_new_signal_route(table)
+    if fn_new_csp_route_serves(table):
+        return fn_new_csp_route(table)
+    if fn_new_finance_route_serves(table):
+        return fn_new_finance_route(table)
+    if fn_biomed_route_serves(table):
+        return fn_biomed_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
-        + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES)
+        + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
+        + FN_F1_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES
+        + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
+        + FN_F6A_ROUTE_TABLES + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
+        + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
+        + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES)
 
 
 def _column_refusal(layout: FunctionLayout) -> String:
@@ -321,7 +397,12 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
     var packed = schema_words_staged_on(plan[].params, keys, values)
     if len(packed.words) == 0:
         packed.words.append(0.0)
+    function_aux_counts(plan[], packed)  # the aux values' counts into their ints (audit-p3-f6a N1), as the call packs them
     function_dims_from_params(plan[], dims, packed.words)
+    if plan[].route.served:
+        # the entry decides the dims the inputs do not give (audit-p3-f6b SN-SIZE: one ints-only entry call; an entry
+        # without "sizes" pays one compare inside)
+        function_size_call(plan[], dims, packed.words)
     var sizes = List[Int](length=FUNCTION_SIZE_WORDS * len(plan[].visible), fill=0)
     for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
         var i = plan[].visible[k]
@@ -330,10 +411,25 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
             sizes[at + 1] = -1
             continue
         ref o = lay.outputs[i]
+        if o.by_entry:
+            # an output the ENTRY mints into the RESULT (audit-p3-f3b SN2, "entry_result"): its rank and extents are
+            # known after the call; read them from the RESULT (mojolearn_result_shape)
+            sizes[at] = -1
+            sizes[at + 1] = o.dtype
+            continue
+        if o.shape_of >= 0:
+            # an ARRAY output of an input array's full shape, any rank (audit-p3-f3a S-SHAPE-OF): [rank, extents ...]
+            var shaped = function_output_shape_of(plan[], i, view_of, arrays)
+            sizes[at] = shaped[0]
+            sizes[at + 1] = o.dtype
+            for axis in range(len(shaped) - 1):  # small-loop(the array's axes: at most FUNCTION_RANK_MAX)
+                sizes[at + 2 + axis] = shaped[1 + axis]
+            continue
         sizes[at] = o.rank
         sizes[at + 1] = o.dtype
         for axis in range(o.rank):  # small-loop(the output's axes: at most FUNCTION_RANK_MAX)
             sizes[at + 2 + axis] = function_output_extent(plan[], i, dims, axis)
         if o.kind == FUNCTION_OUTPUT_DATA and o.rank > 0:
-            sizes[at + 2] = -1
+            # the data-sized axis (lane new-csp 2e: `count_axis`, 0 the rows) is known after the call
+            sizes[at + 2 + o.count_axis] = -1
     return sizes^

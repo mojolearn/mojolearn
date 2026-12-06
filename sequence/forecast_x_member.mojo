@@ -1291,6 +1291,9 @@ def _new(call: _CallP) raises:
         raise Error("member ABI: a FORECAST_X member takes its kind word first")
     var w = _F64P(unsafe_from_address=call[].params)
     var kind = Int(w[0])
+    if kind == 8:  # FX_KIND_PROPHET (sequence/prophet_member_form.mojo): its own member, routed by its kind
+        raise Error("member ABI: a ProphetForecaster state (FORECAST_X kind 8) is made through its own member: "
+            + "construct it with its kind (sequence/prophet_member_form.mojo prophet_member_v2)")
     if Float64(kind) != w[0] or kind < 0 or kind >= FX_KIND_COUNT:
         raise Error("member ABI: unknown FORECAST_X member kind")
     var count = _word_count(kind)

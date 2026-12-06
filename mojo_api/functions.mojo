@@ -12,7 +12,8 @@ texts and outputs. Core-side like mojo_api/member.mojo: it imports core only (ne
             (core/result_store.mojo), read back once each as float64 (one conversion by the core: result_copy) and
             the RESULT released before the call returns
   outputs   `FunctionOutputs`: each visible output by name, row-major float64 elements and its shape; an output
-            absent for these values (`present` False) holds nothing
+            absent for these values (`present` False) holds nothing; ABI 11: a complex output as its (re, im) parts,
+            an entry-minted output read from the RESULT, and the call's warnings (`notices`, `notice_categories`)
 
 THREADS (capi/mojolearn_core.h "THREADS"): a function is called one call at a time per process unless its plan says
 MOJOLEARN_GIL_FREE (no function does yet): the caller serializes calls of this module; the core's device lock covers
@@ -21,7 +22,11 @@ the device. Serial by nature (one call); the function's body is parallel inside 
 from core.function_route import function_find, function_sizes, function_run, function_plan_at
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
 from core.result_store import result_at, result_field, result_copy, result_release, RESULT_DTYPE_TEXT
+from core.result_store import result_notice_at
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+# THE ONE dtype table's complex codes (lane W2-CORE's core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_C64 /
+# _C128)
+from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_schema_types import SchemaValue
 from mojo_api.member import mojo_api_error, text_labels, text_values
 
@@ -126,6 +131,10 @@ struct FunctionOutputs(Movable):
     # ABI 10 (decision (a)): a TEXT output's values (get_feature_names_out's names; empty for every other output, whose
     # `values` hold its numbers)
     var texts: List[List[String]]
+    # ABI 11 (THE ONE LIST row 2): the warnings the call left on its RESULT, in Python's order, and their categories
+    # (1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning): the C API's mojolearn_result_notice
+    var notices: List[String]
+    var notice_categories: List[Int]
 
     def __init__(out self):
         self.names = List[String]()
@@ -134,6 +143,8 @@ struct FunctionOutputs(Movable):
         self.rows = List[Int]()
         self.cols = List[Int]()
         self.texts = List[List[String]]()
+        self.notices = List[String]()
+        self.notice_categories = List[Int]()
 
     def text(self, name: String) raises -> List[String]:
         """TEXT output `name`'s values; refused in words when the function has no such output or it is absent."""
@@ -212,6 +223,8 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
                 out.cols.append(0)
                 continue
             var count = field.rows * (field.cols if field.cols > 0 else 1)
+            if field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128:
+                count *= 2  # ABI 11: a complex field read as its (re, im) parts (the header's DTYPES)
             var elements = List[Float64](length=count, fill=0.0)
             if count > 0:
                 result_copy(field, Int(elements.unsafe_ptr()), count * 8, MEMBER_F64)
@@ -219,6 +232,17 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
             out.values.append(elements^)
             out.rows.append(field.rows)
             out.cols.append(field.cols)
+        if handle != 0:
+            # ABI 11: the call's warnings (core/result_store.mojo `result_notice_at`, the C API's mojolearn_result_notice)
+            var at = 0
+            while True:  # small-loop(the call's warnings: a handful)
+                var category = -1
+                var text = String("")
+                if not result_notice_at(handle, at, category, text):
+                    break
+                out.notices.append(text^)
+                out.notice_categories.append(category)
+                at += 1
     finally:
         if handle != 0:
             result_release(handle)
