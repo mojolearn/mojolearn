@@ -224,6 +224,48 @@ def test_sequential_checkpoint_and_export(tmp_path, capsys):
     print(f"MODEL_VERIFY_DIGEST sequential {rc['outputs'][0]['digest']}")
 
 
+def test_probe_ring_graph_words():
+    # autograd/model_verify.mojo verify_ring_graph: edge k < N is k -> (k + 1) mod N, edge N + k the reverse
+    g = np.empty((2, 10), dtype=np.int32)
+    assert _b().verify_ring_graph(g.ctypes.data, 5) == 10
+    assert g.tolist() == [[0, 1, 2, 3, 4, 1, 2, 3, 4, 0], [1, 2, 3, 4, 0, 0, 1, 2, 3, 4]]
+    one = np.empty((2, 2), dtype=np.int32)
+    assert _b().verify_ring_graph(one.ctypes.data, 1) == 2
+    assert one.tolist() == [[0, 0], [0, 0]]
+
+
+@pytest.mark.parametrize("method", ["gcn_conv", "sage_conv", "gat_conv", "gin_conv"])
+def test_graph_model_saves_and_replays_on_the_seeded_ring(method, tmp_path, capsys):
+    # Andrew 2026-12-06: a model with graph layers takes one graph a batch, so its report probes ONE seeded sample
+    # on the seeded ring over its nodes (recorded as the report's graph words); verify-model replays it with no
+    # user input, and a weight moved by one ulp changes the recorded output digest.
+    from mojolearn._verify_api_neural import SEQUENTIAL_GRAPH_FIXTURE, SEQUENTIAL_LAYER_FIXTURES
+    shape, build = SEQUENTIAL_LAYER_FIXTURES[method]
+    S = ml.Sequential
+    m = build(S(input_shape=shape, numeric_mode="identical"), S)
+    m.flatten().linear(1).compile(optimizer="sgd", lr=0.125)
+    x = ((np.arange(int(np.prod(shape)), dtype=np.float32) % 7) - 3).reshape((1,) + shape) / 8
+    m.fit(x, np.array([0.25], np.float32), epochs=1, batch_size=1, shuffle=False, seed=7,
+          graph=np.array(SEQUENTIAL_GRAPH_FIXTURE, np.int64))
+    ck, ex = tmp_path / "g.ckpt", tmp_path / "g.export"
+    m.save_checkpoint(ck)
+    m.export(ex)
+    rep = _read(_verify_model.sidecar_path(ck))
+    assert rep["graph"] == {"kind": "ring", "nodes": shape[0], "edges": 2 * shape[0]}
+    assert rep["inputs"][0]["shape"] == [1, int(np.prod(shape))]
+    assert cli(["verify-model", str(ck)]) == 0
+    assert cli(["verify-model", str(ex)]) == 0
+    capsys.readouterr()
+    # every weight scaled (a one-ulp move of one weight can vanish behind a relu or an attention softmax on so
+    # small a model): the probe's output must change with the weights
+    m.params_ = m.params_.copy() * np.float32(1.5)
+    moved = tmp_path / "moved.export"
+    m.export(moved)
+    assert _read(_verify_model.sidecar_path(moved))["outputs"][0]["digest"] != rep["outputs"][0]["digest"]
+    assert cli(["verify-model", str(moved), "--expect", _verify_model.sidecar_path(ex)]) == 1
+    assert "verdict  DIFFER" in capsys.readouterr().out
+
+
 def test_inputs_from_a_file(tmp_path, capsys):
     path = tmp_path / "mlp.mlprog"
     s = _program(path)

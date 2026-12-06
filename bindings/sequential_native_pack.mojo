@@ -208,7 +208,10 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             # (X, lengths, dtype); lane fp16-infer-2: dtype read once, the body's float32 or float16 instantiation
             result = sequential_predict_dtype(mods, model, args, operation == SEQUENTIAL_OPN_PREDICT_PROBA, context)
         elif operation == SEQUENTIAL_OPN_FORWARD:
-            result = sequential_forward(mods, model, args[0], Int(py=args[1]), args[2], sequential_entries(model, context), context)
+            # (X, transform, width, graph): graph as predict's graph= (verify-model's probe ring, 2026-12-06)
+            var graph = args[3] if len(args) > 3 else PythonObject(None)
+            result = sequential_forward(mods, model, args[0], Int(py=args[1]), args[2], sequential_entries(model, context),
+                                        context, PythonObject(None), PythonObject(None), graph)
         elif operation == SEQUENTIAL_OPN_TARGETS:
             result = sequential_targets(mods, model, args[0], Int(py=args[1]), Int(py=args[2]), String(args[3]), sequential_entries(model, context), context)
         elif operation == SEQUENTIAL_OPN_LOAD_WEIGHTS:

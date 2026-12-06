@@ -29,6 +29,7 @@ from sequence.ops import FP
 from autograd.model_checkpoint import _seq_record
 from autograd.model import ModelSpec
 from autograd.model_blocks import block_input_id_range, is_block
+from autograd.nn_graph_kinds import ngk_has_graph_layer
 from training.checkpoint import (
     CKPT_SECTION_PROGRAM, CKPT_SECTION_SEQUENTIAL, read_checkpoint_unchecked,
 )
@@ -181,3 +182,44 @@ def verify_fill(addr: Int, count: Int, s: Int, st: Int, id_range: Int = 0) raise
         else:
             p[i] = Float32(Int(u)) * step - Float32(1.0)
     return count
+
+
+# ---------------------------------------------------------------- the probe graph (Andrew 2026-12-06)
+# A model with graph layers (gcn_conv, sage_conv, gat_conv, gin_conv) takes one graph a batch and refuses a call
+# without one, so its report cannot probe 16 seeded rows alone. Its report probes ONE seeded sample (shape
+# (1, n_features_in_): verify_fill, the report's seed, stream 0) on the SEEDED RING GRAPH below, which depends on
+# the sample's node count N only; the report records `"graph": {"kind": "ring", "nodes": N, "edges": 2N}` and
+# verify-model rebuilds the same graph from those words (bindings/mojolearn/_verify_model.py), with no user input.
+
+comptime VERIFY_GRAPH_RING = "ring"
+
+
+def model_reads_graph(spec: ModelSpec) -> Bool:
+    """True when the model has a layer that reads the call's graph (autograd/nn_graph_kinds.mojo
+    `ngk_has_graph_layer`: the four graph convolutions; the spectral convolution reads none)."""
+    return ngk_has_graph_layer(spec.kinds)
+
+
+def verify_ring_edges(nodes: Int) -> Int:
+    """The ring's edge count: 2N (each of its N undirected edges both ways)."""
+    return 2 * nodes
+
+
+def verify_ring_graph(addr: Int, nodes: Int) raises -> Int:
+    """Write the probe's ring over `nodes` = N nodes as PyTorch Geometric's edge index, int32 (2, 2N) C order at
+    `addr` (row 0 the sources, row 1 the targets), and return 2N. Edge k < N is k -> (k + 1) mod N; edge N + k is
+    (k + 1) mod N -> k. No edge weights (a gcn_conv reads weight 1). One node is its own neighbour both ways.
+    Exact integers: the same words on every install. SERIAL BY NATURE: 4N integer stores once per save or
+    verify-model run (cpu-route: a verification input made on the host before the run)."""
+    if nodes < 1 or nodes > 0x10000000:
+        # 2N edges within graph='s 2^29 (bindings/sequential_graph_unpack.mojo _MAX_EDGES)
+        raise Error("mojolearn: verify_ring_graph takes 1 to 2^28 nodes")
+    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
+    var e = verify_ring_edges(nodes)
+    for k in range(nodes):  # cpu-route: verification graph made on the host before the run
+        var after = (k + 1) % nodes
+        p[k] = Int32(k)
+        p[e + k] = Int32(after)
+        p[nodes + k] = Int32(after)
+        p[e + nodes + k] = Int32(k)
+    return e

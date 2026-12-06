@@ -3,7 +3,7 @@
 # converts its arguments and results, nothing else.
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call
-from autograd.model_verify import verify_digest, verify_file_sha256, verify_model_info, verify_fill
+from autograd.model_verify import verify_digest, verify_file_sha256, verify_model_info, verify_fill, verify_ring_graph
 
 
 def verify_digest_py(addr: PythonObject, nbytes: PythonObject) raises -> PythonObject:
@@ -33,3 +33,9 @@ def verify_fill_py(addr: PythonObject, n: PythonObject, seed: PythonObject, stre
                    id_range: PythonObject) raises -> PythonObject:
     """Fill `n` float32 values at `addr` with the report's seeded inputs (ids in [0, id_range) when id_range > 0)."""
     return PythonObject(verify_fill(Int(py=addr), Int(py=n), Int(py=seed), Int(py=stream), Int(py=id_range)))
+
+
+def verify_ring_graph_py(addr: PythonObject, nodes: PythonObject) raises -> PythonObject:
+    """Write the report's probe ring over `nodes` nodes as an int32 (2, 2 nodes) edge index at `addr`; returns
+    its edge count (autograd/model_verify.mojo verify_ring_graph)."""
+    return PythonObject(verify_ring_graph(Int(py=addr), Int(py=nodes)))

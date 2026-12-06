@@ -21,7 +21,9 @@ from bindings.sequential_keys_unpack import sequential_keys
 from bindings.py_balanced import py_item
 from autograd.model import FIT_STATE_WORDS, parse_model
 from autograd.model_execution import model_float_words
-from autograd.model_verify import model_input_id_range
+from autograd.model_verify import (
+    model_input_id_range, model_reads_graph, verify_ring_graph, verify_ring_edges, VERIFY_GRAPH_RING,
+)
 from autograd.nn_optim import NN_SCHED_ARGS, nn_opt_keeps_third
 from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS  # lane p090n-optim
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS  # lane p090n-loss2
@@ -49,14 +51,29 @@ def _report_array(value: PythonObject, name: String, input: Bool, entries: Pytho
 
 
 def _sidecar(mut mods: NativeModules, model: PythonObject, path: PythonObject, entries: PythonObject, context: PythonObject,
-             id_range: Int) raises:
+             id_range: Int, graph_nodes: Int) raises:
+    """The verify-model report beside the saved file: the seeded probe's input and output digests. `graph_nodes`
+    > 0 (a model with graph layers, which takes one graph a batch): ONE seeded sample on the seeded ring graph
+    over that many nodes (autograd/model_verify.mojo `verify_ring_graph`), recorded as the report's `graph`
+    words so verify-model replays it with no user input; 0: the 16 seeded rows and no graph, as before."""
     var nk = sequential_keys()
     var fields = sequential_fields(model)
-    var x = sequential_array(mods, Python.tuple(16, py_item(fields, nk[].k_n_features_in_)), py_item(context, nk[].k_float32), context)
+    var rows = 1 if graph_nodes > 0 else 16
+    var x = sequential_array(mods, Python.tuple(rows, py_item(fields, nk[].k_n_features_in_)), py_item(context, nk[].k_float32), context)
     # a model whose first layer reads ids (an embedding) is probed with ids in its range, never floats
     _ = sequential_file_fill(entries, Int(py=sequential_address(x)), Int(py=x.size), 0, 0, id_range)
     mods.released()
-    var output = sequential_forward(mods, model, x, 0, PythonObject(None), entries, context)
+    var graph = PythonObject(None)
+    var graph_json = String("")
+    if graph_nodes > 0:
+        var edges = verify_ring_edges(graph_nodes)
+        graph = sequential_array(mods, Python.tuple(2, edges), py_item(context, nk[].k_int32), context)
+        _ = verify_ring_graph(Int(py=sequential_address(graph)), graph_nodes)
+        graph_json = (",\"graph\":{\"kind\":" + _quote(VERIFY_GRAPH_RING) + ",\"nodes\":" + String(graph_nodes)
+                      + ",\"edges\":" + String(edges) + "}")
+    var output = sequential_forward(mods, model, x, 0, PythonObject(None), entries, context, PythonObject(None),
+                                    PythonObject(None), graph)
+    _ = graph  # the edge index stays owned through the forward above
     var input_json = _report_array(x, "X", True, entries, id_range)
     mods.released()
     var output_json = _report_array(output, "output", False, entries)
@@ -89,7 +106,8 @@ def _sidecar(mut mods: NativeModules, model: PythonObject, path: PythonObject, e
     report += ",\"platform\":" + _quote(String(uname[0]) + " " + String(uname[4])) + "},\"model\":{\"file\":"
     report += _quote(String(parts[len(parts) - 1])) + ",\"kind\":" + _quote(info[0])
     report += ",\"sha256\":" + _quote(sha[0]) + ",\"bytes\":" + String(sha[1])
-    report += ",\"description_hash\":" + _quote(info[1]) + "},\"input_source\":\"seeded\",\"seed\":0,\"inputs\":["
+    report += ",\"description_hash\":" + _quote(info[1]) + "},\"input_source\":\"seeded\",\"seed\":0" + graph_json
+    report += ",\"inputs\":["
     report += input_json + "],\"outputs\":[" + output_json + "]}\n"
     with open(file + ".verify.json", "w") as stream:
         stream.write(report)
@@ -150,7 +168,15 @@ def sequential_save(mut mods: NativeModules, model: PythonObject, path: PythonOb
     var description = description_owner.downcast_value_ptr[SequentialDescription]()
     var program = description[].program.copy()
     # the ids the model's first layer reads (0: it reads values), for the verify report's seeded probe
-    var id_range = model_input_id_range(parse_model(program, model_float_words(description[].scalars)))
+    var spec = parse_model(program, model_float_words(description[].scalars))
+    var id_range = model_input_id_range(spec)
+    # a model with graph layers is probed with one sample on the seeded ring over its sample's nodes
+    # (autograd/model_verify.mojo, Andrew 2026-12-06); 0: the 16 seeded rows, as before
+    var graph_nodes = 0
+    if model_reads_graph(spec):
+        if sample is None or len(sample) != 2:
+            raise Error("ValueError: a model with graph layers has samples of shape (nodes, channels)")
+        graph_nodes = Int(py=sample[0])
     for k in range(len(description[].scalars)):  # driver-loop: over layer scalar options
         fp.append(description[].scalars[k])
     # lane nn-optim: the schedule's argument words after the layers' (autograd/model_checkpoint.mojo record v2)
@@ -199,7 +225,7 @@ def sequential_save(mut mods: NativeModules, model: PythonObject, path: PythonOb
     _ = sequential_file_save(entries, String(normalized), buffers, program, ip, fp, class_words)
     _ = third^  # the buffer the save read by address
     mods.released()
-    _sidecar(mods, model, normalized, entries, context, id_range)
+    _sidecar(mods, model, normalized, entries, context, id_range, graph_nodes)
     _ = fields^
     _ = classes^
     return PythonObject(None)

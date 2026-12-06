@@ -96,6 +96,7 @@ from bindings.autograd_import_frontend_pyapi_door import ops_import_model_c
 from bindings.autograd_graph_metadata_pyapi_door import graph_record_c
 from bindings.autograd_import_lower_pyapi_unpack import onnx_import_py, onnx_import_file_py
 from bindings.autograd_model_verify_pyapi_pack import verify_digest_py, verify_file_sha256_py, verify_fill_py, verify_model_info_py
+from bindings.autograd_model_verify_pyapi_pack import verify_ring_graph_py
 from bindings.autograd_model_checkpoint_pyapi_pack import model_checkpoint_info_py, model_load_checkpoint_py, model_save_checkpoint_py
 from bindings.sequence_pyapi_door import opt_step_py, rnn_fit_py, rnn_predict_py, mlp_fit_py, mlp_predict_py, layer_norm_py, moe_forward_py
 from bindings.sequence_pyapi_door import moe_backward_py
@@ -549,6 +550,10 @@ def verify_fill_binding(addr: PythonObject, n: PythonObject, seed: PythonObject,
     return verify_fill_py(addr, n, seed, stream, id_range)
 
 
+def verify_ring_graph_binding(addr: PythonObject, nodes: PythonObject) raises -> PythonObject:
+    return verify_ring_graph_py(addr, nodes)
+
+
 def model_load_checkpoint_binding(path: PythonObject, addrs: PythonObject) raises -> PythonObject:
     return model_load_checkpoint_py(path, addrs)
 
@@ -693,6 +698,7 @@ def build__mojolearn_x_sequence_host() -> PythonObject:
         m.def_function[verify_file_sha256_binding]("verify_file_sha256")
         m.def_function[verify_model_info_binding]("verify_model_info")
         m.def_function[verify_fill_binding]("verify_fill")
+        m.def_function[verify_ring_graph_binding]("verify_ring_graph")
         # TOMBSTONE: ops_* per-op session entries + lamb_step (dead native entries: no live caller; ops.Session runs ops_session_call) deleted 2026-10-26 by e4236afa3; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_sequence.patch
         m.def_function[layer_norm_binding]("layer_norm")
