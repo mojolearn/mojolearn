@@ -5,6 +5,7 @@
 # fields until every replaced owner passes. Identical retained owners need no
 # release admission. This helper never mutates or frees the admitted value.
 from std.python import Python, PythonObject
+from std.collections import Set
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
@@ -61,7 +62,41 @@ def native_release_weakrefs(value: PythonObject, context: PythonObject) raises:
             raise Error("TypeError: native owner reinitialization cannot release weak-reference callbacks")
 
 
+struct _OwnerWalk(Movable):
+    """The objects one admission walk has entered (lane audit-tfix4, 2026-12-06). The walk below follows every
+    reference of a replaced field (containers, Array slots, memoryview `.obj`, ndarray `.base`, the 3.12+ buffer
+    wrapper's two referents, native owner pins, dtype metadata) and had no visited set: an object reached by two
+    paths was walked twice, so a graph whose levels share objects (an Array, its NumPy view's buffer wrapper, which
+    holds the Array and an inner memoryview, the view kept in another field...) doubled the walk per level up to the
+    depth bound of 64, which is a hang, not a refusal. Admission is a pure test of the object (this helper never
+    mutates it), so the first entry decides and every later path to the same object skips it. Keyed by the object's
+    address; `kept` holds a reference to each entered object for the walk, so a temporary the walk read (a
+    `subdtype` tuple, a slot read) cannot be freed and its address reused by another object inside one walk. Built
+    once per public admission (`native_release_admit`), freed when it returns."""
+    var seen: Set[Int]
+    var kept: List[PythonObject]
+
+    def __init__(out self):
+        self.seen = Set[Int]()
+        self.kept = List[PythonObject]()
+
+    def enter(mut self, value: PythonObject) -> Bool:
+        """True on the first entry of `value` in this walk (recorded), False when it was entered before."""
+        var key = Int(value._obj_ptr)
+        if key in self.seen:
+            return False
+        self.seen.add(key)
+        self.kept.append(value)
+        return True
+
+
 def _released_dtype(value: PythonObject, context: PythonObject, depth: Int) raises -> Bool:
+    """`_released_dtype_walk` as one admission of its own (bindings/admitted_input_unpack.mojo's caller)."""
+    var walk = _OwnerWalk()
+    return _released_dtype_walk(value, context, depth, walk)
+
+
+def _released_dtype_walk(value: PythonObject, context: PythonObject, depth: Int, mut walk: _OwnerWalk) raises -> Bool:
     var nk = native_keys()
     if py_get(context,nk[].k_ndarray) is None:
         return False
@@ -87,10 +122,10 @@ def _released_dtype(value: PythonObject, context: PythonObject, depth: Int) rais
                 if mapping is not None:
                     var pairs = py_call(py_item(py_item(context, nk[].k_owner_native_types), nk[].k_list),mapping.items())
                     for j in range(len(pairs)):  # driver-loop: native dtype key/value ownership, no key lookups
-                        native_release_admit(pairs[j][0],context,depth+1)
-                        native_release_admit(pairs[j][1],context,depth+1)
-            native_release_admit(value.names,context,depth+1)
-            native_release_admit(value.subdtype,context,depth+1)
+                        _admit_walk(pairs[j][0],context,depth+1,False,walk)
+                        _admit_walk(pairs[j][1],context,depth+1,False,walk)
+            _admit_walk(value.names,context,depth+1,False,walk)
+            _admit_walk(value.subdtype,context,depth+1,False,walk)
             return True
     return False
 
@@ -105,7 +140,7 @@ def _native_item(value: PythonObject, index: PythonObject) raises -> PythonObjec
     return PythonObject(from_owned=result)
 
 
-def _released_object_elements(value: PythonObject, context: PythonObject, depth: Int) raises:
+def _released_object_elements(value: PythonObject, context: PythonObject, depth: Int, mut walk: _OwnerWalk) raises:
     # Follow field views without following their .base back to the array:
     # dtype ownership and the original buffer owner are checked separately.
     var dtype = value.dtype
@@ -113,11 +148,11 @@ def _released_object_elements(value: PythonObject, context: PythonObject, depth:
         var names = dtype.names
         for i in range(len(names)):  # driver-loop: structured fields retain object owners independently of native numeric bytes
             var field = _native_item(value,names[i])
-            _released_object_elements(field,context,depth+1)
+            _released_object_elements(field,context,depth+1,walk)
     elif Bool(py=dtype.hasobject):
         var flattened = value.flat
         for i in range(Int(py=value.size)):  # driver-loop: object-array indexing returns the retained object reference, without conversion
-            native_release_admit(_native_item(flattened,PythonObject(i)),context,depth+1)
+            _admit_walk(_native_item(flattened,PythonObject(i)),context,depth+1,False,walk)
 
 
 def _is_class_labels(cls: PythonObject, b: PythonObject, context: PythonObject) raises -> Bool:
@@ -319,6 +354,12 @@ def _interface_carrier_slots(value: PythonObject, cls: PythonObject, b: PythonOb
 
 
 def native_release_admit(value: PythonObject, context: PythonObject, depth: Int = 0, via_view: Bool = False) raises:
+    """Admit every owner `value` retains before a reinitialization drops it (the walk below), once per object."""
+    var walk = _OwnerWalk()
+    _admit_walk(value, context, depth, via_view, walk)
+
+
+def _admit_walk(value: PythonObject, context: PythonObject, depth: Int, via_view: Bool, mut walk: _OwnerWalk) raises:
     # Reinitialization decrements the previous fields' references. Admit the
     # complete owners that could be destroyed before replacing any field.
     # Keeping an identical value is handled by the caller and drops no owner.
@@ -335,10 +376,13 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
         return
     if depth > 64:
         raise Error("TypeError: native owner reinitialization owner nesting exceeds the native bound")
+    # Once per object per walk (`_OwnerWalk`): a second path to an admitted object admits nothing new.
+    if not walk.enter(value):
+        return
     native_release_weakrefs(value,context)
     if cls is py_item(b, nk[].k_tuple) or cls is py_item(b, nk[].k_list):
         for i in range(len(value)):  # driver-loop: old metadata containers may own application finalizers transitively
-            native_release_admit(value[i],context,depth+1)
+            _admit_walk(value[i],context,depth+1,False,walk)
         return
     if _is_class_labels(cls, b, context):
         # A fitted classifier's `classes_` (mojolearn._labels.ClassLabels, an
@@ -348,13 +392,13 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
         var table = cpython_table()
         var n_classes = table[].PyList_Size(value._obj_ptr)
         for i in range(n_classes):  # driver-loop: over the fitted classes of the model, no element protocols
-            native_release_admit(PythonObject(from_borrowed=table[].PyList_GetItem(value._obj_ptr, i)),context,depth+1)
+            _admit_walk(PythonObject(from_borrowed=table[].PyList_GetItem(value._obj_ptr, i)),context,depth+1,False,walk)
         return
     if cls is py_item(b, nk[].k_dict):
         var pairs = py_call(py_item(b, nk[].k_list),value.items())
         for i in range(len(pairs)):  # driver-loop: inspect dictionary owners without key equality lookups
-            native_release_admit(pairs[i][0],context,depth+1)
-            native_release_admit(pairs[i][1],context,depth+1)
+            _admit_walk(pairs[i][0],context,depth+1,False,walk)
+            _admit_walk(pairs[i][1],context,depth+1,False,walk)
         return
     if cls is py_item(context, nk[].k_array_class):
         var slots = py_item(context, nk[].k_owner_array_slots)
@@ -376,7 +420,7 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
                 var plain_descriptor = slots[owners[i]]
                 if py_get(plain_mapping,owners[i]) is not plain_descriptor:
                     raise Error("TypeError: native owner reinitialization requires native Array owner slots")
-                native_release_admit(py_call(plain_descriptor.__get__,value,cls),context,depth+1)
+                _admit_walk(py_call(plain_descriptor.__get__,value,cls),context,depth+1,False,walk)
             return
         # The Array class admission (ancestry, exact keys, no lifecycle hooks,
         # connected slot descriptors) depends only on the class rows and the
@@ -408,22 +452,22 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
                 _ = py_call(descriptors.append,descriptor)
             class_admit(mods, _ARRAY_CLASS_SLOT, cls, Python.tuple(slots, PythonObject(len(owners)), py_call(py_item(b, nk[].k_tuple),descriptors)))
         for i in range(len(owners)):  # driver-loop: over all retained Array slot owners, including otherwise unused metadata
-            native_release_admit(py_call(slots[owners[i]].__get__,value,cls),context,depth+1)
+            _admit_walk(py_call(slots[owners[i]].__get__,value,cls),context,depth+1,False,walk)
         return
     if cls is py_item(b, nk[].k_memoryview):
-        native_release_admit(value.obj,context,depth+1,True)
+        _admit_walk(value.obj,context,depth+1,True,walk)
         return
     if cls is py_item(context, nk[].k_array_type) or cls is py_item(context, nk[].k_owner_mmap_class):
         return
     if cls is py_get(context,nk[].k_ndarray):
         var dtype = value.dtype
-        if not _released_dtype(dtype,context,depth+1):
+        if not _released_dtype_walk(dtype,context,depth+1,walk):
             raise Error("TypeError: native owner reinitialization requires an admitted native dtype")
         if Bool(py=dtype.hasobject):
-            _released_object_elements(value,context,depth+1)
-        native_release_admit(value.base,context,depth+1)
+            _released_object_elements(value,context,depth+1,walk)
+        _admit_walk(value.base,context,depth+1,False,walk)
         return
-    if _released_dtype(value,context,depth):
+    if _released_dtype_walk(value,context,depth,walk):
         return
     var scalars = py_get(context,nk[].k_owner_dtype_scalars)
     if scalars is not None:
@@ -444,7 +488,7 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
             if address <= 0:
                 raise Error("TypeError: native owner reinitialization cannot inspect retained native owners")
             var held = borrowed_native_owner(address)
-            native_release_admit(held, context, depth + 1)
+            _admit_walk(held, context, depth + 1, False, walk)
         _ = value  # the inspector returns borrowed pins from this retained owner
         return
     if via_view:
@@ -457,7 +501,7 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
         var viewed = _buffer_wrapper_referents(value, cls, b, context)
         if viewed is not None:
             for i in range(len(viewed)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
-                native_release_admit(viewed[i], context, depth + 1)
+                _admit_walk(viewed[i], context, depth + 1, False, walk)
             return
     if _retained_module(value, cls, b, context):
         return
@@ -485,7 +529,7 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
         var wrapped = _buffer_wrapper_referents(value, cls, b, context)
         if wrapped is not None:
             for i in range(len(wrapped)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
-                native_release_admit(wrapped[i], context, depth + 1)
+                _admit_walk(wrapped[i], context, depth + 1, False, walk)
             return
     # The base of the ndarray a user reads from a native-Array VIEW field (bindings/native_array_view_pack.mojo
     # `_pinned_ndarray`; also `Array.__array__`): the `_ArrayInterface` carrier, whose two slots hold the Array
@@ -495,7 +539,7 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
     var carried = _interface_carrier_slots(value, cls, b, context)
     if carried is not None:
         for i in range(len(carried)):  # driver-loop: the carrier's two slots (the Array, its interface dict)
-            native_release_admit(carried[i], context, depth + 1)
+            _admit_walk(carried[i], context, depth + 1, False, walk)
         return
     # The refused value's class leads the words (lane gs-fix-2: GaussianProcessClassifier.set_params on the GPU
     # install was refused with no hint of which fitted field held it). Refusal path only.
