@@ -635,7 +635,11 @@ def _harmony_tail(w: _Words, which: Int) -> Int:
         return max(Int(w[13]), 0) if w[11] == 1.0 else 0
     if which == 1:
         return max(Int(w[16]), 0) if w[14] == 2.0 else 0
-    return max(Int(w[19]), 0) if w[17] == 1.0 else 0
+    # reference_values: a list of numbers (mode 1: word 19 its count) or ONE TEXT label (mode 2, audit M-XCL: word 19
+    # its packed byte words' count; core/xcluster_schema.mojo `harmony_reference_hook`). Mode 2 was missed here, so
+    # NEW refused every text reference ("a Harmony member takes 20 parameter words") and theta's / lamb's tails would
+    # have been read over the text's words (smoke p3xcl:413)
+    return max(Int(w[19]), 0) if (w[17] == 1.0 or w[17] == 2.0) else 0
 
 
 def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
@@ -1671,6 +1675,14 @@ def _bgmm_named_export(slot: _Slot, call: _Call, block: Int) raises:
         j = 7
         rows = 1
         cols = 1 if ct == 1 else k
+        if ct == 1:
+            # tied: scikit-learn's `_estimate_wishart_tied` makes ONE float (prior + nk.sum() / n_components); the fit
+            # keeps it in every one of f[7]'s k words (the door reads word 0: bindings/member_xcluster_public_door.mojo
+            # :1294-1297), so the C read is that word 0 as 1 x 1 (smoke p3xcl: "f[7] holds 2 values, not 1 x 1")
+            if len(slot[].mixture[j]) < 1:
+                raise Error("member ABI: the BayesianGaussianMixture block f[7] holds no degrees_of_freedom_ value")
+            call[].dst = _f32_view(slot[].mixture[j], 1, 1)
+            return
     else:
         # weight_concentration_
         if w[4] == 0.0:
