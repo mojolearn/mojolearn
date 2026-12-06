@@ -1446,6 +1446,8 @@ class _Estimator:
                     _raise("member_outputs", rc)
                 code = o_dtype.value if o_dtype.value >= 0 else (slot.output_dtype if slot.output_dtype >= 0
                                                                  else DTYPE_F32)
+                if label_kind is not None and label_kind != LABELS_TEXT and slot.role == _ROLE["class_codes"]:
+                    code = label_kind  # numeric labels come back in the dtype the fit gave them
                 dst_rows = o_rows.value if o_rows.value > 0 else x.rows
                 dst_cols = o_cols.value
                 vector = slot.shape == 1 or (slot.shape == 3 and dst_cols == 1 and not y_matrix)
@@ -1541,6 +1543,9 @@ class _Estimator:
                 _raise("member_outputs", rc)
             code = o_dtype.value if o_dtype.value >= 0 else (slot.output_dtype if slot.output_dtype >= 0
                                                              else DTYPE_F32)
+            labels = d["_labels"]
+            if labels is not None and labels != LABELS_TEXT and slot.role == _ROLE["class_codes"]:
+                code = labels  # numeric labels come back in the dtype the fit gave them (the core converts once)
             rows = o_rows.value if o_rows.value > 0 else x.rows
             cols = o_cols.value
             vector = slot.shape == 1 or (slot.shape == 3 and cols == 1 and not d["_y_matrix"])
@@ -1587,6 +1592,9 @@ class _Estimator:
         attribute's presented dtype), a list of str (a TEXT attribute), a bool array (a byte attribute), or a list of
         arrays (a list attribute)."""
         d = self.__dict__
+        labels = d["_labels"]
+        if key == b"classes_" and labels is not None and labels != LABELS_TEXT:
+            want = labels  # classes_ in the dtype the fit's labels had (the core converts once)
         with d["_lock"]:
             h = self._live()
             if rank < 0:
