@@ -51,11 +51,11 @@ def member_route_host_more(family: Int, mode: Int) raises -> MemberPlan:
     route.flags = 0
     var plan = MemberPlan()
     plan.family = family
-    if False:
-        pass
     # TREE / EXTRA_TREES rows deleted 2026-12-06 by lane afam2-c: superseded by core/member_route_rows_fam2c.mojo
     # `fam2c_route` (both columns, through `forest_route_row`); this file's function has no caller (rg). Not an
     # experiment arm; recoverable at af2eae820c.
+    if False:
+        pass
     elif family == MEMBER_FAMILY_LOGISTIC:
         # checks/native_tests/mf_split5_spec.mojo:404 (the QN host entry, no fold, binary/multiclass by fit).
         route = logistic_route_pack(LogisticRoute(DEVICE_CPU, mode, 0, False, False, QnNativeDriver(qn_host_native_v1)))
