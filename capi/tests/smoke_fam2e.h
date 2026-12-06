@@ -140,6 +140,13 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
         OK(mojolearn_estimator_method(est, NULL, m, name, sizeof name, NULL, &op, &fit_output, &inputs, &output,
                                       &out_dtype, &role, &query));
         if (op == MOJOLEARN_OP_FIT && fit_output == 0) continue; /* fit: the case's own */
+        if ((inputs & MOJOLEARN_INPUT_NO_X) && query >= 0 && output == MOJOLEARN_OUTPUT_ROWS) {
+            /* lane P3-M-XDEC: an X-less query whose array is not sized by X's rows (FactorAnalysis get_covariance /
+             * get_precision, MinCovDet get_precision: n_features_in_ x n_features_in_; the pending
+             * get_feature_names_out) is called with its own size and words in capi/tests/smoke_p3xdec.h */
+            printf("capi_smoke: %s.%s: an X-less query, called in smoke_p3xdec\n", est, name);
+            continue;
+        }
         const void *y = NULL;
         int64_t y_rows = 0, y_dtype = MOJOLEARN_DTYPE_F32;
         if (inputs & MOJOLEARN_INPUT_Y_CODES) {
@@ -193,9 +200,11 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
                                       fy_rows ? 1 : 0, fy_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, classes,
                                       MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL);
         } else {
-            rc = mojolearn_member_call(family, state, op, in, rows, in_cols, MOJOLEARN_DTYPE_F32, y, y_rows,
-                                       y_rows ? 1 : 0, y_dtype, NULL, 0, 0, dst, dst ? rows : 0, dst ? width : 0, dtype,
-                                       query >= 0 ? query + 1 : 0, &value);
+            /* lane P3-M-XDEC: a method without X (Isomap reconstruction_error: a SCORE query) is called without one */
+            const float *call_x = (inputs & MOJOLEARN_INPUT_NO_X) ? NULL : in;
+            rc = mojolearn_member_call(family, state, op, call_x, call_x ? rows : 0, call_x ? in_cols : 0,
+                                       MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0, y_dtype, NULL, 0, 0, dst,
+                                       dst ? rows : 0, dst ? width : 0, dtype, query >= 0 ? query + 1 : 0, &value);
         }
         if (rc != 0) {
             CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s refused: %s", est, name, last_error());
@@ -379,8 +388,11 @@ static void smoke_fam2e(void) {
          {2, 1, 50, 0}, {NULL, NULL, NULL, NULL}, 0, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         {"ClassicalMDS", 1, {"n_components"}, {FAM2E_I}, {2}, {NULL}, 0,
          "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
-        {"AlternatingLeastSquares", 3, {"factors", "iterations", "random_state"}, {FAM2E_I, FAM2E_I, FAM2E_I},
-         {2, 3, 0}, {NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
+        /* calculate_training_loss=True (lane P3-M-XDEC): training_loss_ is served with it and refused in Python's
+         * missing-attribute words without it (core/xdecomp_member.mojo XDECOMP_BLOCK_ALS_LOSS) */
+        {"AlternatingLeastSquares", 4, {"factors", "iterations", "random_state", "calculate_training_loss"},
+         {FAM2E_I, FAM2E_I, FAM2E_I, FAM2E_B}, {2, 3, 0, 1}, {NULL, NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0,
+         FAM2E_MODE_TEXT},
         /* UMAP init='random': the start runs on the route's x_decomp images (route.second / third, words 24 .. 29);
          * n_components=40 is refused at construction (bindings/umap_parameters_native_door.mojo; fam1-e RESULT).
          * UMAP's y is optional: this case fits SUPERVISED on the row numbers with target_metric='l2' (the C path
