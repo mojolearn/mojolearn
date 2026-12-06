@@ -58,15 +58,13 @@ from naive_bayes.da import (
     da_shrink_unit, da_pool_unit, sym_fn_unit, da_intercept_unit, evr_unit,
 )
 from x_prep.cat_cls2 import CAT_CLS2_PACK, CAT_PACK_OPS, cat_zero_unit, cat_present_unit, pres_count_unit, pres_write_unit, cat_pack_unit
-from x_prep.calib import (
-    CALIB_FOLDS, cal_fold_part_unit, cal_fold_scan_unit, cal_fold_rank_unit, cal_fold_assign_unit,
-    cal_lofo_merge_unit, cal_eps_folds_unit, cal_params_folds_unit, cal_jll_folds_unit, cal_platt_init_unit,
-    cal_platt_setup_unit, cal_platt_part_unit, cal_platt_step_unit, cal_platt_ls_part_unit, cal_platt_ls_pick_unit,
-    cal_sigmoid_avg_unit,
-)
+# TOMBSTONE: x_prep/calib.mojo (ops 142-156, CalibratedClassifierCV(GaussianNB)'s one-program FAST fold units) deleted
+# 2026-12-05 by lane/audit-num: unreachable since e1ba62a736 (2026-10-22) deleted their only stager (the Python
+# `_cal_fast_*` route) and bb4259d55 the x_prep_calib_folds entry; code recoverable at the deletion commit's parent.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/x_prep_calib_folds_units.patch
 
-#: ops 142-156 (x_prep/calib.mojo) exist only under CALIB_FOLDS (FAST + Apple,
-#: default on, -D MOJOLEARN_CALIB_GNB_FOLDS_OFF off); every other binding keeps the 142-op table.
+#: op ids 142-156 are empty (x_prep/calib.mojo deleted, see the TOMBSTONE above); every image with ops past them
+#: (CAT_CLS2_PACK and later) keeps them as empty ids, as 92 and 108.
 #: lane idn-int-prep: IDENTICAL compiles the presence ops 157-160 (IDN_LABEL,
 #: x_prep/label_fast.mojo) and ops 162-163 (IDN_NB_ONEPASS, x_prep/blocked.mojo)
 #: on every vendor and in the host column; the op numbers between are empty there.
@@ -81,7 +79,7 @@ comptime IDN_FAM_OPS = IDN_CLASS_ONEPASS or IDN_SELECT_BLOCKED or IDN_PT_BLOCKED
 #: (op 178, LDA transform's centered_matmul, went with it.) Ops 190-192 (C61 single-pass class
 #: statistics, csbm_*) were tried and deleted 2026-10-08 (run ge123e6f9: gaussian-nb / lda-clf
 #: NV 1.38-1.58x, AMD 1.02-1.11x SLOWER, quality SAME); recoverable at main bc10b8b56.
-comptime N_OPS = 178 if C08_DICTIONARY else (177 if IDN_FAM_OPS else (165 if IDN_INT_OPS else (162 if CAT_CLS2_PACK else (157 if CALIB_FOLDS else 142))))
+comptime N_OPS = 178 if C08_DICTIONARY else (177 if IDN_FAM_OPS else (165 if IDN_INT_OPS else (162 if CAT_CLS2_PACK else 142)))
 #: ops 157-161 (x_prep/cat_cls2.mojo, lane/apple-fast-gap-cls2) exist under CAT_PACK_OPS
 #: (CAT_CLS2_PACK, the FAST + Apple default, or IDN_LABEL, every IDENTICAL image)
 # TOMBSTONE: MOJOLEARN_X_PREP_FAST_CLS2_PACK_OFF (old path; the pack is the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel2-09-base (comment only here); code recoverable at ddfc18c027.
@@ -374,37 +372,7 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         hcat_unit(t, f, q)
     comptime if OP == 141:
         colblock_unit(t, f, q)
-    comptime if CALIB_FOLDS:
-        comptime if OP == 142:
-            cal_fold_part_unit(t, f, q)
-        comptime if OP == 143:
-            cal_fold_scan_unit(t, f, q)
-        comptime if OP == 144:
-            cal_fold_rank_unit(t, f, q)
-        comptime if OP == 145:
-            cal_fold_assign_unit(t, f, q)
-        comptime if OP == 146:
-            cal_lofo_merge_unit(t, f, q)
-        comptime if OP == 147:
-            cal_eps_folds_unit(t, f, q)
-        comptime if OP == 148:
-            cal_params_folds_unit(t, f, q)
-        comptime if OP == 149:
-            cal_jll_folds_unit(t, f, q)
-        comptime if OP == 150:
-            cal_platt_init_unit(t, f, q)
-        comptime if OP == 151:
-            cal_platt_setup_unit(t, f, q)
-        comptime if OP == 152:
-            cal_platt_part_unit(t, f, q)
-        comptime if OP == 153:
-            cal_platt_step_unit(t, f, q)
-        comptime if OP == 154:
-            cal_platt_ls_part_unit(t, f, q)
-        comptime if OP == 155:
-            cal_platt_ls_pick_unit(t, f, q)
-        comptime if OP == 156:
-            cal_sigmoid_avg_unit(t, f, q)
+    # ops 142-156: deleted with x_prep/calib.mojo (TOMBSTONE at the imports)
     # lane w3-fix-c (2026-11-23): op 161 is in every image that has the presence ops 157-160
     # (CAT_PACK_OPS), so the CAT_FIT_PACK_* routes the encoder members accept run whole there;
     # before, the identical images compiled 157-160 but left 161 an empty unit and a packed fit

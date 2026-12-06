@@ -49,12 +49,8 @@ _OPS = dict(
     colb_part=124, colb_fold=125, colb_ss=126, colb_var=127, maxabs_fold=128, csb_part=129, csb_fold=130, csb_ss=131, csb_var=132, cat_hpart=133, cat_hfold=134,
     row_ones=135, ii_rcount=136, ii_rwrite=137, ii_gather=138, ii_scatter=139,
     hcat=140, colblock=141,
-    # lane apple-fast-meta (x_prep/calib.mojo): only the FAST + Apple binding built with
-    # -D MOJOLEARN_CALIB_GNB_FOLDS runs them; nothing stages
-    # them otherwise
-    cal_fold_part=142, cal_fold_scan=143, cal_fold_rank=144, cal_fold_assign=145, cal_lofo_merge=146,
-    cal_eps_folds=147, cal_params_folds=148, cal_jll_folds=149, cal_platt_init=150, cal_platt_setup=151,
-    cal_platt_part=152, cal_platt_step=153, cal_platt_ls_part=154, cal_platt_ls_pick=155, cal_sigmoid_avg=156,
+    # ids 142-156 (x_prep/calib.mojo's CalibratedClassifierCV fold units) are empty: deleted 2026-12-05
+    # (lane audit-num), unreachable since their stager went on 2026-10-22
     # lane apple-fast-gap-cls2 (x_prep/cat_cls2.mojo): only the FAST + Apple binding (default)
     # runs them (it exports x_prep_cls2_cat)
     cat_zero=157, cat_present=158, pres_count=159, pres_write=160, cat_pack=161,

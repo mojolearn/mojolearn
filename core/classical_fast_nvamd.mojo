@@ -164,7 +164,6 @@ comptime CF_UMAP_FUSED_EPOCH = CLASSICAL_FAST_NVAMD
 #     CF_MI_FA                               x_prep/device.mojo
 #     CF_CAT_CLS2_PACK                       x_prep/cat_cls2.mojo
 #     CF_SELECT_FAST_APPLE                   x_prep/select_fast.mojo
-#     CF_CALIB_FOLDS                         x_prep/calib.mojo
 #     CF_PREP2_FAST                          x_prep/fastprep2.mojo
 #     CF_PREP3_FAST_APPLE                    x_prep/prep3.mojo
 #     CF_PT_SCORE_STABLE                     x_prep/pt_center.mojo
@@ -272,7 +271,7 @@ comptime CF_RR_EIGH = CLASSICAL_FAST_NVAMD
 comptime CF_MI_FA = CLASSICAL_FAST_NVAMD
 comptime CF_CAT_CLS2_PACK = CLASSICAL_FAST_NVAMD
 comptime CF_SELECT_FAST_APPLE = CLASSICAL_FAST_NVAMD
-comptime CF_CALIB_FOLDS = CLASSICAL_FAST_NVAMD
+# CF_CALIB_FOLDS deleted 2026-12-05 (lane/audit-num) with x_prep/calib.mojo: its ops had no stager since 2026-10-22.
 comptime CF_PREP2_FAST = CLASSICAL_FAST_NVAMD
 comptime CF_PREP3_FAST_APPLE = CLASSICAL_FAST_NVAMD
 comptime CF_PT_SCORE_STABLE = CLASSICAL_FAST_NVAMD
