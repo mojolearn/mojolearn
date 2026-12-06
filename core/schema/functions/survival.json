@@ -1,7 +1,7 @@
 {
   "module": "",
   "source": "lane P3-F2b FN-SURVSC (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F2b of 7.1: the 8 public survival functions (bindings/mojolearn/_survival.py logrank_test, multivariate_logrank_test; bindings/mojolearn/_survival_metrics.py the six metrics) through the generic C function call, every one SERVED by the typed entry survival/host_entry.mojo (mojolearn.survival.functions.v1), which holds the doors' steps between UNPACK and the survival RUN (bindings/survival_metrics_door.mojo, bindings/survival_native_door.mojo) and runs the family's request on the column's RUN entry (core/function_rows_f2b.mojo).",
-  "note": "A survival pair (survival_train, survival_test) is a 2 x n float64 matrix through C: row 0 the event flags, row 1 the times (Python's tuple (event, time); a structured array's two fields are those rows). Event flags are numbers 0 / 1 (a bool array is given as integers). Every input is cast once to float64 by core/function_call.mojo, as the doors' admit_family_f64. The log-rank tests' text fields (test_name, null_distribution, weightings) are owed a text output kind (~/mojolearn-evidence/briefs-20261206/p3-f2b-RESULT.md SHARED NEED S-TEXTOUT); their numbers are served.",
+  "note": "A survival pair (survival_train, survival_test) is a 2 x n float64 matrix through C: row 0 the event flags, row 1 the times (Python's tuple (event, time); a structured array's two fields are those rows). Event flags are numbers 0 / 1 (a bool array is given as integers). Every input is cast once to float64 by core/function_call.mojo, as the doors' admit_family_f64. A one-dimensional input takes Python's (n, 1) column too (\"[n] or [n,c]\", its column symbol in ints 11-16; another column count is refused in the door's words). None of p, q and tau is the absent-value flag (none_flag_word, ints 9 and 10: ~/mojolearn-evidence/briefs-20261206/audit-p3-f3b-RESULT.md SN5), never an in-band NaN. The log-rank tests mint their RESULT in the entry (entry_result: audit-p3-f3b SN2) with lifelines' text fields as TEXT fields (W1C-CORE decision (a)); audit-p3-f2b-RESULT.md SHARED NEEDS.",
   "functions": [
     {
       "name": "logrank_test",
@@ -9,33 +9,37 @@
       "doc": "Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).",
       "signature": ["durations_A", "durations_B", "event_observed_A", "event_observed_B", "t_0", "weights_A", "weights_B", "weightings", "p", "q", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 0, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 10, "floats": 3},
-      "dims": {"na": {"int": 0}, "nb": {"int": 1}},
+      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 0, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 17, "floats": 3},
+      "dims": {"na": {"int": 0}, "nb": {"int": 1}, "ca": {"int": 11}, "cb": {"int": 12}, "cea": {"int": 13}, "ceb": {"int": 14}, "cwa": {"int": 15}, "cwb": {"int": 16}},
       "mismatch_text": "ValueError: logrank_test: {name} has {got} values for {expected} durations",
       "result_object": true,
+      "entry_result": true,
       "arrays": [
-        {"name": "durations_A", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[na]", "pack": {"address": 0}, "shape_text": "ValueError: logrank_test: durations_A must be one-dimensional", "finite_text": "ValueError: logrank_test: durations_A must be finite (NaN or infinity found)"},
-        {"name": "durations_B", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[nb]", "pack": {"address": 1}, "shape_text": "ValueError: logrank_test: durations_B must be one-dimensional", "finite_text": "ValueError: logrank_test: durations_B must be finite (NaN or infinity found)"},
-        {"name": "event_observed_A", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[na]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: logrank_test: event_observed_A must be one-dimensional", "finite_text": "ValueError: logrank_test: event_observed_A must be finite (NaN or infinity found)"},
-        {"name": "event_observed_B", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[nb]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: logrank_test: event_observed_B must be one-dimensional", "finite_text": "ValueError: logrank_test: event_observed_B must be finite (NaN or infinity found)"},
-        {"name": "weights_A", "role": "weights", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[na]", "optional": true, "pack": {"address": 4}, "shape_text": "ValueError: logrank_test: weights_A must be one-dimensional", "finite_text": "ValueError: logrank_test: weights_A must be finite (NaN or infinity found)"},
-        {"name": "weights_B", "role": "weights", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[nb]", "optional": true, "pack": {"address": 5}, "shape_text": "ValueError: logrank_test: weights_B must be one-dimensional", "finite_text": "ValueError: logrank_test: weights_B must be finite (NaN or infinity found)"}
+        {"name": "durations_A", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[na] or [na,ca]", "pack": {"address": 0}, "shape_text": "ValueError: logrank_test: durations_A must be one-dimensional", "finite_text": "ValueError: logrank_test: durations_A must be finite (NaN or infinity found)"},
+        {"name": "durations_B", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[nb] or [nb,cb]", "pack": {"address": 1}, "shape_text": "ValueError: logrank_test: durations_B must be one-dimensional", "finite_text": "ValueError: logrank_test: durations_B must be finite (NaN or infinity found)"},
+        {"name": "event_observed_A", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[na] or [na,cea]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: logrank_test: event_observed_A must be one-dimensional", "finite_text": "ValueError: logrank_test: event_observed_A must be finite (NaN or infinity found)"},
+        {"name": "event_observed_B", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[nb] or [nb,ceb]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: logrank_test: event_observed_B must be one-dimensional", "finite_text": "ValueError: logrank_test: event_observed_B must be finite (NaN or infinity found)"},
+        {"name": "weights_A", "role": "weights", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[na] or [na,cwa]", "optional": true, "pack": {"address": 4}, "shape_text": "ValueError: logrank_test: weights_A must be one-dimensional", "finite_text": "ValueError: logrank_test: weights_A must be finite (NaN or infinity found)"},
+        {"name": "weights_B", "role": "weights", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[nb] or [nb,cwb]", "optional": true, "pack": {"address": 5}, "shape_text": "ValueError: logrank_test: weights_B must be one-dimensional", "finite_text": "ValueError: logrank_test: weights_B must be finite (NaN or infinity found)"}
       ],
       "params": [
         {"name": "t_0", "type": "number", "default": -1, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int|float", "doc": "Durations past t_0 are censored at t_0; -1 uses the whole follow-up."},
         {"name": "weightings", "type": "enum", "default": null, "pack": {"int": 7}, "spellings": {"wilcoxon": 1, "tarone-ware": 2, "peto": 3, "fleming-harrington": 4}, "enum_text": "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'", "kind_texts": ["ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'", "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'", "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'", "", ""], "stage": "fit_data", "value": "str|None", "doc": "None is the log-rank test (code 0); 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington' weight the event times."},
-        {"name": "p", "type": "number", "default": null, "none": "nan", "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "The Fleming-Harrington exponent of S(t-) (required with that weighting; None packs NaN)."},
-        {"name": "q", "type": "number", "default": null, "none": "nan", "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "The Fleming-Harrington exponent of 1 - S(t-) (required with that weighting; None packs NaN)."},
+        {"name": "p", "type": "number", "default": null, "none": 0, "none_flag_word": 9, "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "The Fleming-Harrington exponent of S(t-) (required with that weighting; None is the absent-value flag, int 9)."},
+        {"name": "q", "type": "number", "default": null, "none": 0, "none_flag_word": 10, "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "The Fleming-Harrington exponent of 1 - S(t-) (required with that weighting; None is the absent-value flag, int 10)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "test_statistic", "kind": "scalar", "dtype": "F64", "pack": {"address": 7}, "elements": 1, "doc": "The chi-square statistic."},
-        {"name": "p_value", "kind": "scalar", "dtype": "F64", "pack": {"address": 8}, "elements": 1, "doc": "Its chi-square tail (float64)."},
-        {"name": "degrees_of_freedom", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "doc": "1."},
-        {"name": "t_0", "kind": "scalar", "dtype": "F64", "pack": {"address": 10}, "elements": 1, "doc": "The truncation time as given (-1 for none)."},
-        {"name": "n_groups", "kind": "scalar", "dtype": "I64", "pack": {"address": 11}, "elements": 1, "doc": "2."},
-        {"name": "p", "kind": "scalar", "dtype": "F64", "pack": {"address": 12}, "elements": 1, "when": {"int": 7, "equals": 4}, "doc": "The Fleming-Harrington p (that weighting only)."},
-        {"name": "q", "kind": "scalar", "dtype": "F64", "pack": {"address": 13}, "elements": 1, "when": {"int": 7, "equals": 4}, "doc": "The Fleming-Harrington q (that weighting only)."}
+        {"name": "test_statistic", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The chi-square statistic."},
+        {"name": "p_value", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "Its chi-square tail (float64)."},
+        {"name": "degrees_of_freedom", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "1."},
+        {"name": "t_0", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The truncation time as given (-1 for none)."},
+        {"name": "n_groups", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "2."},
+        {"name": "test_name", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "lifelines' test name: 'logrank_test', the weighting's name in place of 'logrank' ('Wilcoxon_test', 'Tarone-Ware_test', 'Peto_test', 'Flemington-Harrington_test'); one value."},
+        {"name": "null_distribution", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'chi squared' (one value)."},
+        {"name": "weightings", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The weightings as given: one value, or none for None."},
+        {"name": "p", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
+        {"name": "q", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
       ],
       "conformance": {"refusal": {"param": "weightings", "kind": "str", "value": "gehan", "text": "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'"}}
     },
@@ -45,31 +49,35 @@
       "doc": "Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test).",
       "signature": ["event_durations", "groups", "event_observed", "weights", "t_0", "weightings", "p", "q", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 1, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 10, "floats": 3},
-      "dims": {"n": {"int": 0}, "g": {"int": 1}},
+      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 1, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 17, "floats": 3},
+      "dims": {"n": {"int": 0}, "g": {"int": 1}, "cd": {"int": 11}, "ce": {"int": 13}, "cw": {"int": 14}},
       "mismatch_text": "ValueError: multivariate_logrank_test: {name} has {got} values for {expected} durations",
       "result_object": true,
+      "entry_result": true,
       "arrays": [
-        {"name": "event_durations", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: multivariate_logrank_test: event_durations must be one-dimensional", "finite_text": "ValueError: multivariate_logrank_test: event_durations must be finite (NaN or infinity found)"},
+        {"name": "event_durations", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n] or [n,cd]", "pack": {"address": 0}, "shape_text": "ValueError: multivariate_logrank_test: event_durations must be one-dimensional", "finite_text": "ValueError: multivariate_logrank_test: event_durations must be finite (NaN or infinity found)"},
         {"name": "groups", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 8}, "shape": "[g]", "pack": {"address": 1}, "shape_text": "ValueError: multivariate_logrank_test: groups must be one-dimensional"},
-        {"name": "event_observed", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: multivariate_logrank_test: event_observed must be one-dimensional", "finite_text": "ValueError: multivariate_logrank_test: event_observed must be finite (NaN or infinity found)"},
-        {"name": "weights", "role": "weights", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: multivariate_logrank_test: weights must be one-dimensional", "finite_text": "ValueError: multivariate_logrank_test: weights must be finite (NaN or infinity found)"}
+        {"name": "event_observed", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n] or [n,ce]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: multivariate_logrank_test: event_observed must be one-dimensional", "finite_text": "ValueError: multivariate_logrank_test: event_observed must be finite (NaN or infinity found)"},
+        {"name": "weights", "role": "weights", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n] or [n,cw]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: multivariate_logrank_test: weights must be one-dimensional", "finite_text": "ValueError: multivariate_logrank_test: weights must be finite (NaN or infinity found)"}
       ],
       "params": [
         {"name": "t_0", "type": "number", "default": -1, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int|float", "doc": "Durations past t_0 are censored at t_0; -1 uses the whole follow-up."},
         {"name": "weightings", "type": "enum", "default": null, "pack": {"int": 7}, "spellings": {"wilcoxon": 1, "tarone-ware": 2, "peto": 3, "fleming-harrington": 4}, "enum_text": "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'", "kind_texts": ["ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'", "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'", "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'", "", ""], "stage": "fit_data", "value": "str|None", "doc": "Weighting of the event times, as in logrank_test (None: code 0)."},
-        {"name": "p", "type": "number", "default": null, "none": "nan", "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "The Fleming-Harrington exponent of S(t-) (None packs NaN)."},
-        {"name": "q", "type": "number", "default": null, "none": "nan", "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "The Fleming-Harrington exponent of 1 - S(t-) (None packs NaN)."},
+        {"name": "p", "type": "number", "default": null, "none": 0, "none_flag_word": 9, "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "The Fleming-Harrington exponent of S(t-) (None is the absent-value flag, int 9)."},
+        {"name": "q", "type": "number", "default": null, "none": 0, "none_flag_word": 10, "pack": {"float": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "The Fleming-Harrington exponent of 1 - S(t-) (None is the absent-value flag, int 10)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "test_statistic", "kind": "scalar", "dtype": "F64", "pack": {"address": 7}, "elements": 1, "doc": "The chi-square statistic."},
-        {"name": "p_value", "kind": "scalar", "dtype": "F64", "pack": {"address": 8}, "elements": 1, "doc": "Its chi-square tail (float64)."},
-        {"name": "degrees_of_freedom", "kind": "scalar", "dtype": "I64", "pack": {"address": 9}, "elements": 1, "doc": "The groups less one."},
-        {"name": "t_0", "kind": "scalar", "dtype": "F64", "pack": {"address": 10}, "elements": 1, "doc": "The truncation time as given (-1 for none)."},
-        {"name": "n_groups", "kind": "scalar", "dtype": "I64", "pack": {"address": 11}, "elements": 1, "doc": "The number of groups compared."},
-        {"name": "p", "kind": "scalar", "dtype": "F64", "pack": {"address": 12}, "elements": 1, "when": {"int": 7, "equals": 4}, "doc": "The Fleming-Harrington p (that weighting only)."},
-        {"name": "q", "kind": "scalar", "dtype": "F64", "pack": {"address": 13}, "elements": 1, "when": {"int": 7, "equals": 4}, "doc": "The Fleming-Harrington q (that weighting only)."}
+        {"name": "test_statistic", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The chi-square statistic."},
+        {"name": "p_value", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "Its chi-square tail (float64)."},
+        {"name": "degrees_of_freedom", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The groups less one."},
+        {"name": "t_0", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The truncation time as given (-1 for none)."},
+        {"name": "n_groups", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The number of groups compared."},
+        {"name": "test_name", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "lifelines' test name: 'multivariate_logrank_test', the weighting's name in place of 'logrank'; one value."},
+        {"name": "null_distribution", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'chi squared' (one value)."},
+        {"name": "weightings", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The weightings as given: one value, or none for None."},
+        {"name": "p", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
+        {"name": "q", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
       ],
       "conformance": {"refusal": {"param": "weightings", "kind": "str", "value": "gehan", "text": "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'"}}
     },
@@ -79,13 +87,13 @@
       "doc": "Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times.",
       "signature": ["event_times", "predicted_scores", "event_observed", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 2, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 10, "floats": 3},
-      "dims": {"n": {"int": 0}, "s": {"int": 1}},
+      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 2, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 17, "floats": 3},
+      "dims": {"n": {"int": 0}, "s": {"int": 1}, "c0": {"int": 11}, "c1": {"int": 12}, "c2": {"int": 13}},
       "mismatch_text": "ValueError: concordance_index: {name} has {got} values for {expected} durations",
       "arrays": [
-        {"name": "event_times", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: concordance_index: event_times must be one-dimensional", "finite_text": "ValueError: concordance_index: event_times must be finite (NaN or infinity found)"},
-        {"name": "predicted_scores", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s]", "pack": {"address": 1}, "shape_text": "ValueError: concordance_index: predicted_scores must be one-dimensional", "finite_text": "ValueError: concordance_index: predicted_scores must be finite (NaN or infinity found)"},
-        {"name": "event_observed", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: concordance_index: event_observed must be one-dimensional", "finite_text": "ValueError: concordance_index: event_observed must be finite (NaN or infinity found)"}
+        {"name": "event_times", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n] or [n,c0]", "pack": {"address": 0}, "shape_text": "ValueError: concordance_index: event_times must be one-dimensional", "finite_text": "ValueError: concordance_index: event_times must be finite (NaN or infinity found)"},
+        {"name": "predicted_scores", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s] or [s,c1]", "pack": {"address": 1}, "shape_text": "ValueError: concordance_index: predicted_scores must be one-dimensional", "finite_text": "ValueError: concordance_index: predicted_scores must be finite (NaN or infinity found)"},
+        {"name": "event_observed", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n] or [n,c2]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: concordance_index: event_observed must be one-dimensional", "finite_text": "ValueError: concordance_index: event_observed must be finite (NaN or infinity found)"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -101,12 +109,12 @@
       "doc": "Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk.",
       "signature": ["event_indicator", "event_time", "estimate", "tied_tol", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 3, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 10, "floats": 3},
-      "dims": {"n": {"int": 0}, "s": {"int": 1}, "e": {"int": 2}},
+      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 3, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 17, "floats": 3},
+      "dims": {"n": {"int": 0}, "s": {"int": 1}, "e": {"int": 2}, "c0": {"int": 11}, "c1": {"int": 12}, "c2": {"int": 13}},
       "arrays": [
-        {"name": "event_indicator", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[e]", "pack": {"address": 0}, "shape_text": "ValueError: concordance_index_censored: event_indicator must be one-dimensional", "finite_text": "ValueError: concordance_index_censored: event_indicator must be finite (NaN or infinity found)"},
-        {"name": "event_time", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: concordance_index_censored: event_time must be one-dimensional", "finite_text": "ValueError: concordance_index_censored: event_time must be finite (NaN or infinity found)"},
-        {"name": "estimate", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s]", "pack": {"address": 2}, "shape_text": "ValueError: concordance_index_censored: estimate must be one-dimensional", "finite_text": "ValueError: concordance_index_censored: estimate must be finite (NaN or infinity found)"}
+        {"name": "event_indicator", "role": "events", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[e] or [e,c0]", "pack": {"address": 0}, "shape_text": "ValueError: concordance_index_censored: event_indicator must be one-dimensional", "finite_text": "ValueError: concordance_index_censored: event_indicator must be finite (NaN or infinity found)"},
+        {"name": "event_time", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n] or [n,c1]", "pack": {"address": 1}, "shape_text": "ValueError: concordance_index_censored: event_time must be one-dimensional", "finite_text": "ValueError: concordance_index_censored: event_time must be finite (NaN or infinity found)"},
+        {"name": "estimate", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s] or [s,c2]", "pack": {"address": 2}, "shape_text": "ValueError: concordance_index_censored: estimate must be one-dimensional", "finite_text": "ValueError: concordance_index_censored: estimate must be finite (NaN or infinity found)"}
       ],
       "params": [
         {"name": "tied_tol", "type": "number", "default": 1e-08, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int|float", "doc": "Risks within tied_tol of each other count one half (non-negative)."},
@@ -127,15 +135,15 @@
       "doc": "Uno's concordance index with inverse probability of censoring weights (scikit-survival's metrics.concordance_index_ipcw).",
       "signature": ["survival_train", "survival_test", "estimate", "tau", "tied_tol", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 4, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 10, "floats": 3},
-      "dims": {"m": {"int": 0}, "n": {"int": 1}, "ta": {"int": 2}, "tb": {"int": 3}, "s": {"int": 4}},
+      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 4, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 17, "floats": 3},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "ta": {"int": 2}, "tb": {"int": 3}, "s": {"int": 4}, "sc": {"int": 13}},
       "arrays": [
         {"name": "survival_train", "role": "survival", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[ta,m]", "pack": {"address": 0}, "shape_text": "ValueError: concordance_index_ipcw: survival_train must be a pair (event, time) or a structured array with the two fields (event, time)"},
         {"name": "survival_test", "role": "survival", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[tb,n]", "pack": {"address": 1}, "shape_text": "ValueError: concordance_index_ipcw: survival_test must be a pair (event, time) or a structured array with the two fields (event, time)"},
-        {"name": "estimate", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s]", "pack": {"address": 2}, "shape_text": "ValueError: concordance_index_ipcw: estimate must be one-dimensional"}
+        {"name": "estimate", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s] or [s,sc]", "pack": {"address": 2}, "shape_text": "ValueError: concordance_index_ipcw: estimate must be one-dimensional"}
       ],
       "params": [
-        {"name": "tau", "type": "number", "default": null, "none": "nan", "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "Test subjects at or past tau get weight 0 as the earlier subject (None packs NaN: no truncation)."},
+        {"name": "tau", "type": "number", "default": null, "none": 0, "none_flag_word": 9, "pack": {"float": 1}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "Test subjects at or past tau get weight 0 as the earlier subject (None: no truncation, the absent-value flag int 9)."},
         {"name": "tied_tol", "type": "number", "default": 1e-08, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int|float", "doc": "Risks within tied_tol of each other count one half (non-negative)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -154,13 +162,13 @@
       "doc": "The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc).",
       "signature": ["survival_train", "survival_test", "estimate", "times", "tied_tol", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 5, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 10, "floats": 3},
-      "dims": {"m": {"int": 0}, "n": {"int": 1}, "ta": {"int": 2}, "tb": {"int": 3}, "s": {"int": 4}, "c": {"int": 5}, "t": {"int": 6}},
+      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 5, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 17, "floats": 3},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "ta": {"int": 2}, "tb": {"int": 3}, "s": {"int": 4}, "c": {"int": 5}, "t": {"int": 6}, "tc": {"int": 14}},
       "arrays": [
         {"name": "survival_train", "role": "survival", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[ta,m]", "pack": {"address": 0}, "shape_text": "ValueError: cumulative_dynamic_auc: survival_train must be a pair (event, time) or a structured array with the two fields (event, time)"},
         {"name": "survival_test", "role": "survival", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[tb,n]", "pack": {"address": 1}, "shape_text": "ValueError: cumulative_dynamic_auc: survival_test must be a pair (event, time) or a structured array with the two fields (event, time)"},
         {"name": "estimate", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s] or [s,c]", "pack": {"address": 2}, "shape_text": "ValueError: cumulative_dynamic_auc: estimate must have one row per test subject and one column, or one column per time"},
-        {"name": "times", "role": "times", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t]", "pack": {"address": 3}, "shape_text": "ValueError: cumulative_dynamic_auc: times must be one-dimensional"}
+        {"name": "times", "role": "times", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 3}, "shape_text": "ValueError: cumulative_dynamic_auc: times must be one-dimensional"}
       ],
       "params": [
         {"name": "tied_tol", "type": "number", "default": 1e-08, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int|float", "doc": "Risks within tied_tol of each other count one half (non-negative)."},
@@ -178,13 +186,13 @@
       "doc": "The time-dependent Brier score with censoring weights (scikit-survival's metrics.brier_score).",
       "signature": ["survival_train", "survival_test", "estimate", "times", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 6, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 10, "floats": 3},
-      "dims": {"m": {"int": 0}, "n": {"int": 1}, "ta": {"int": 2}, "tb": {"int": 3}, "s": {"int": 4}, "c": {"int": 5}, "t": {"int": 6}},
+      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 6, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 17, "floats": 3},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "ta": {"int": 2}, "tb": {"int": 3}, "s": {"int": 4}, "c": {"int": 5}, "t": {"int": 6}, "tc": {"int": 14}},
       "arrays": [
         {"name": "survival_train", "role": "survival", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[ta,m]", "pack": {"address": 0}, "shape_text": "ValueError: brier_score: survival_train must be a pair (event, time) or a structured array with the two fields (event, time)"},
         {"name": "survival_test", "role": "survival", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[tb,n]", "pack": {"address": 1}, "shape_text": "ValueError: brier_score: survival_test must be a pair (event, time) or a structured array with the two fields (event, time)"},
         {"name": "estimate", "role": "probabilities", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s] or [s,c]", "pack": {"address": 2}, "shape_text": "ValueError: brier_score: estimate must hold one survival probability per test subject and time"},
-        {"name": "times", "role": "times", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t]", "pack": {"address": 3}, "shape_text": "ValueError: brier_score: times must be one-dimensional"}
+        {"name": "times", "role": "times", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 3}, "shape_text": "ValueError: brier_score: times must be one-dimensional"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -201,13 +209,13 @@
       "doc": "The Brier score integrated over the times (trapezoid rule) and divided by their range (scikit-survival's metrics.integrated_brier_score).",
       "signature": ["survival_train", "survival_test", "estimate", "times", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 7, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 10, "floats": 3},
-      "dims": {"m": {"int": 0}, "n": {"int": 1}, "ta": {"int": 2}, "tb": {"int": 3}, "s": {"int": 4}, "c": {"int": 5}, "t": {"int": 6}},
+      "entry": {"table": "mojolearn.survival.functions.v1", "operation": 7, "host": "survival/host_entry.mojo survival_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 17, "floats": 3},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "ta": {"int": 2}, "tb": {"int": 3}, "s": {"int": 4}, "c": {"int": 5}, "t": {"int": 6}, "tc": {"int": 14}},
       "arrays": [
         {"name": "survival_train", "role": "survival", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[ta,m]", "pack": {"address": 0}, "shape_text": "ValueError: integrated_brier_score: survival_train must be a pair (event, time) or a structured array with the two fields (event, time)"},
         {"name": "survival_test", "role": "survival", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[tb,n]", "pack": {"address": 1}, "shape_text": "ValueError: integrated_brier_score: survival_test must be a pair (event, time) or a structured array with the two fields (event, time)"},
         {"name": "estimate", "role": "probabilities", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s] or [s,c]", "pack": {"address": 2}, "shape_text": "ValueError: integrated_brier_score: estimate must hold one survival probability per test subject and time"},
-        {"name": "times", "role": "times", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t]", "pack": {"address": 3}, "shape_text": "ValueError: integrated_brier_score: times must be one-dimensional"}
+        {"name": "times", "role": "times", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 3}, "shape_text": "ValueError: integrated_brier_score: times must be one-dimensional"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
