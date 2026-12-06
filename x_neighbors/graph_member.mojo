@@ -20,7 +20,8 @@ runs the same graph operations on the same image. The device-work lock is the ou
 member's ref holds it; the inner ref carries none, so nothing is taken twice).
 
 KINDS (NEW word 0) and NEW words (Float64, packed by the schema; core/schema/graph.json gives each word's parameter):
-  0 PageRank (11 words, then tails): [1] alpha, [2] max_iter (Python's int()), [3] tol, [4] the edge weights are used
+  0 PageRank (11 words, then tails): [1] alpha, [2] max_iter as given (the member takes Python's int() of it where the
+    door does, after the vectors, and names it as given when the run does not converge), [3] tol, [4] the edge weights are used
     (`weight`: 0 for None or False, Python's `weight is None or weight is False`; 1 otherwise), [5] personalization's
     element count, [6] personalization given (0: None), [7] dangling's count, [8] dangling given, [9] nstart's count,
     [10] nstart given; then the given vectors' elements (float64 words, the schema's count_tail), end to end in that
@@ -37,12 +38,16 @@ KINDS (NEW word 0) and NEW words (Float64, packed by the schema; core/schema/gra
     partition type's quality code, [10] seed's int64 bits (None: 0), [11] use_weights. The Leiden words [6] .. [11]
     hold their defaults under clustering_algo='louvain' (the schema's read_when), as the door's Louvain branch uses.
 
-FIT (`call.x`): the graph as a dense float32 n x n adjacency (PhenoGraph: the data, n x d float32 rows), or a CSR X
-(`call.x.dtype` MEMBER_CSR, the ONE C form of core/member_csr_input.mojo, admitted by `member_csr_admit`; its int64
-offsets narrowed once to the int32 the graph kernels read, core/admitted_ids.mojo `admitted_narrow_i32`). PAGA reads
-`call.y`: the group of each node, int32 (borrowed) or int64 (narrowed once). `fit_output` MEMBER_OP_PREDICT (Louvain,
-Leiden, PhenoGraph: fit_predict) writes labels_ (int32, n) into `dst` from the new state's block. No weights, no
-row / column index, no device view.
+FIT (`call.x`): the graph as a dense float32 n x n adjacency (PhenoGraph: the data, n x d float32 rows), or a sparse X
+(`call.x.dtype` carries MEMBER_LAYOUT_SPARSE: one borrowed mojolearn_sparse descriptor, docs/plans/
+C_LIBRARY_SPARSE_INPUT.md 2.1, the ONE C form of core/member_csr_input.mojo, admitted by `member_csr_admit`: CSR,
+zero- or one-based, int32 or int64 indices; `_graph`). PageRank, Louvain and Leiden read its values as the weights; a
+NULL data array is Python's (indptr, indices, n) tuple, every edge weight 1. PAGA and PhenoGraph never read the
+values. The offsets reach the kernels as int32 (the caller's zero-based int32 ones borrowed). PAGA reads `call.y`: the
+group of each node as given (int32 borrowed; int64 / float32 / float64 by the door's `admit_typed(<i4)` rule, core/
+admitted_convert.mojo). `fit_output` MEMBER_OP_PREDICT (Louvain, Leiden, PhenoGraph: fit_predict) writes labels_
+(int32, n) into `dst` from the new state's block. A y given to the other four is ignored, as Python's fit(A, y=None)
+ignores it. No weights, no row / column index, no device view.
 
 BLOCKS: the inner kind's, by name or index, unchanged (core/xneighbors_member.mojo): PageRank 64 pagerank_ (float32
 1 x n), 65 [n_iter_] (float64); Louvain / Leiden 64 labels_ (int32 1 x max(n, 1)), 65 [n_communities_, modularity_ or
@@ -79,12 +84,14 @@ from core.entry_table import EntryRef
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.admitted_ids import admitted_narrow_i32
+from std.math import isinf
+from core.admitted_convert import admitted_convert_vector
 from core.admitted_input import admitted_cast_f32
 from core.admitted_refusals import admitted_finite_refuse
 from core.cast_in import CAST_KIND_FLOAT
-# THE ONE CSR FORM (lane M-MANI, core/member_csr_input.mojo; in the tree after the pass-3 merge): called by name
-from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_given
+from core.tensor_view import shape_text
+# THE ONE CSR FORM (lane M-MANI, core/member_csr_input.mojo, on the design's descriptor after its audit): called by name
+from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_given, MEMBER_SPARSE_ONE_BASED
 from core.neighbors_native_driver import XnDriver
 from core.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_PAGERANK, XNEIGHBORS_KIND_LOUVAIN, XNEIGHBORS_KIND_LEIDEN,
@@ -92,7 +99,7 @@ from core.xneighbors_member import (
 )
 from neighbors.graph_fit_run import XN_CAPABILITY_UNIT, xn_capabilities_run
 from neighbors.neighbors_graph_run import (
-    xn_graph_square_check, xn_unit_length_check, xn_unit_missing, xn_pagerank_converged_check,
+    xn_graph_square_check, xn_graph_csr_check, xn_unit_length_check, xn_unit_missing, xn_pagerank_converged_check,
     xn_leiden_kl_check, xn_leiden_iterations_check, xn_paga_size_check, xn_ph_k_check,
     xn_graph_dense_counts, xn_graph_dense_fill, XN_PH_LOUVAIN,
 )
@@ -382,31 +389,49 @@ struct _Graph(Movable):
         return MemberMatrix(self.dense, self.n, self.cols)
 
 
-def _graph(call: _CallPtr, est: String, square: Bool) raises -> _Graph:
+def _graph(call: _CallPtr, est: String, square: Bool, weighted: Bool, name: String) raises -> _Graph:
     """The call's graph in the Python door's admission (bindings/neighbors_graph_native_door.mojo `_csr_lists`,
-    `_adjacency`): a CSR X must be square (a SciPy CSR's stored shape, the door's words), is admitted by the ONE C form
-    (`member_csr_admit`) and its offsets narrowed to int32 (the door's `_as_i32(indptr)`); a dense X (already float32
-    from the host door's cast) is square for an adjacency (`square`), as `_adjacency` refuses it. Once per fit."""
+    `_adjacency`; `admit_family` of PhenoGraph's X). A sparse X (MOJOLEARN_LAYOUT_SPARSE, the design's descriptor:
+    zero- or one-based, int32 or int64 indices) must be square (a SciPy CSR's stored shape, the door's words, before
+    anything else is read), is admitted by the ONE C form (`member_csr_admit`; `weighted`: the door's `_csr_graph_of`,
+    PageRank / Louvain / Leiden, whose NULL-data pattern form is Python's (indptr, indices, n) tuple, unweighted;
+    else `_csr_of`, PAGA / PhenoGraph, whose values are never read), its offsets as the kernels' int32 (the caller's
+    zero-based int32 offsets borrowed; any other narrowed once by the door's `_as_i32` = `admit_typed(<i4)` rule and
+    words, core/admitted_convert.mojo), then the door's CSR check of indptr[n] against the stored entry count
+    (`xn_graph_csr_check`, graph form: the door runs it for `_csr_graph_of`; for `_csr_of` a SciPy CSR always passes
+    it and a C caller's malformed one would read past its indices, so it is refused in the same words). A dense X
+    (already float32 from the host door's cast) is refused empty in `admit_family`'s words (`name`: "adjacency", or
+    PhenoGraph's "X"), then square for an adjacency (`square`), as `_adjacency` refuses it. Once per fit."""
     var g = _Graph()
     var x = call[].x
     if member_csr_given(x):
         xn_graph_square_check(x.rows, x.cols)
-        g.held = member_csr_admit(x, est)
+        g.held = member_csr_admit(x, est, pattern=weighted, read_values=weighted)
         g.csr = True
         g.n = g.held.rows
         g.cols = g.held.cols
         g.nnz = g.held.nnz
-        g.offsets = List[Int32](unsafe_uninit_length=g.n + 1)
-        if not admitted_narrow_i32(_I64P(unsafe_from_address=g.held.words[0]), g.n + 1,
-                                   _I32P(unsafe_from_address=Int(g.offsets.unsafe_ptr()))):
-            raise Error("ValueError: mojolearn: indptr holds an id outside int32")
-        g.indptr = Int(g.offsets.unsafe_ptr())
+        var descriptor = _I64P(unsafe_from_address=x.data)
+        if (Int(descriptor[9]) & 255) == MEMBER_I32 and (Int(descriptor[10]) & MEMBER_SPARSE_ONE_BASED) == 0:
+            g.indptr = Int(descriptor[8])  # the caller's own zero-based int32 offsets, borrowed (no copy)
+        else:
+            g.offsets = List[Int32](unsafe_uninit_length=g.n + 1)
+            _ = admitted_convert_vector(g.held.words[0], "<i8", Int(g.offsets.unsafe_ptr()), "<i4", g.n + 1)
+            g.indptr = Int(g.offsets.unsafe_ptr())
+        xn_graph_csr_check(g.n + 1, g.n, True, g.indptr, g.nnz, -1)
         g.indices = g.held.words[1]
         g.vals = g.held.words[2]
         return g^
+    if x.rows <= 0 or x.cols <= 0:
+        # `admit_family`'s emptiness refusal (bindings/admitted_family_door.mojo:134-142 `admit_family_refuse_empty`)
+        var shape: List[Int] = [x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0]
+        var text = shape_text(shape)
+        var what = String("feature(s)") if shape[0] != 0 else String("sample(s)")
+        raise Error("mojolearn: " + name + " is empty, shape " + text + ": Found array with 0 " + what + " (shape="
+            + text + ") while a minimum of 1 is required.")
     if not x.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + est + " member reads X as a dense host float32 matrix or a CSR X "
-            + "(MOJOLEARN_DTYPE_CSR)")
+        raise Error("TypeError: a " + est + " member reads X as a dense host float32 matrix or a sparse X "
+            + "(MOJOLEARN_LAYOUT_SPARSE: a CSR mojolearn_sparse descriptor)")
     if square:
         xn_graph_square_check(x.rows, x.cols)
     g.n = x.rows
@@ -431,6 +456,28 @@ def _dense_unweighted_csr(mut g: _Graph):
 
 
 # ---------------------------------------------------------------- PageRank
+
+
+def _python_int(value: Float64) raises -> Int:
+    """Python's `int()` of a number (truncation toward zero), its refusals in CPython's words: NaN, infinity, and a
+    value the door's `Int(py=...)` cannot hold (a C long)."""
+    if value != value:
+        raise Error("ValueError: cannot convert float NaN to integer")
+    if isinf(value):
+        raise Error("OverflowError: cannot convert float infinity to integer")
+    if value >= 9223372036854775808.0 or value < -9223372036854775808.0:
+        raise Error("OverflowError: Python int too large to convert to C long")
+    return Int(value)
+
+
+def _python_str(value: Float64) -> String:
+    """Python's `str()` of the given number as the refusal names it: a whole value as an int ("100"), else the float
+    ("100.5"). A C value carries no int / float kind, so a whole float (Python "100.0") reads as the int."""
+    if value == value and not isinf(value) and value < 9223372036854775808.0 and value >= -9223372036854775808.0:
+        var whole = Int(value)
+        if Float64(whole) == value:
+            return String(whole)
+    return String(value)
 
 
 def _pr_vector(driver: XnDriver, words: List[Float64], count_word: Int, given_word: Int, mut at: Int, n: Int,
@@ -464,7 +511,7 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     graph, then the three vectors in its order, the inner fit, and the refusal of a run that did not converge with
     max_iter's text."""
     ref w = slot[].words
-    var g = _graph(call, "PageRank", True)
+    var g = _graph(call, "PageRank", True, True, "adjacency")
     var n = g.n
     var driver = XnDriver(call[].route.entry.call)
     var caps = -1
@@ -475,7 +522,10 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var p_at = _pr_vector(driver, w, GRAPH_PR_P_COUNT, GRAPH_PR_P_GIVEN, at, n, "personalization", caps, p)
     var d_at = _pr_vector(driver, w, GRAPH_PR_D_COUNT, GRAPH_PR_D_GIVEN, at, n, "dangling", caps, d)
     var s_at = _pr_vector(driver, w, GRAPH_PR_S_COUNT, GRAPH_PR_S_GIVEN, at, n, "nstart", caps, s)
-    var max_iter = Int(w[GRAPH_PR_MAX_ITER])
+    # the door's `int(max_iter)` here, after the vectors (bindings/xneighbors_public_door.mojo:2618; the schema packs
+    # the value as given, no truncation): Python's int() and its refusals; the refusal of a run that does not converge
+    # names max_iter as Python's str() of the given value (:2656 `family_str`)
+    var max_iter = _python_int(w[GRAPH_PR_MAX_ITER])
     var binary = w[GRAPH_PR_WEIGHTED] == 0.0
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGERANK), Float64(max_iter), w[GRAPH_PR_TOL],
         1.0 if binary else 0.0, w[GRAPH_PR_ALPHA], 1.0 if g.csr else 0.0, Float64(g.indptr), Float64(g.indices),
@@ -489,7 +539,7 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if fitted.value == 0.0:
         # not converged: the door freed its state, published nothing and refused with max_iter's text
         _free_inner(call[].route, fitted.state)
-        xn_pagerank_converged_check(False, String(max_iter))
+        xn_pagerank_converged_check(False, _python_str(w[GRAPH_PR_MAX_ITER]))
     _adopt(slot, call, fitted, n, 0)
 
 
@@ -500,7 +550,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`Louvain.fit(A)` / `fit_predict(A)`: the door's `_louvain_public_fit` reads after its fit-stage parameters: the
     graph, the inner fit (labels by size when label_order='size')."""
     ref w = slot[].words
-    var g = _graph(call, "Louvain", True)
+    var g = _graph(call, "Louvain", True, True, "adjacency")
     var n = g.n
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LOUVAIN), w[3], w[1], w[2], w[4], 1.0 if g.csr else 0.0,
         Float64(g.indptr), Float64(g.indices), Float64(g.vals), Float64(g.nnz), Float64(n)]
@@ -517,11 +567,13 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
     ref w = slot[].words
     var n_iterations = xn_leiden_iterations_check(Int(w[1]))
     var quality = Int(w[2])
-    var g = _graph(call, "Leiden", True)
+    var g = _graph(call, "Leiden", True, True, "adjacency")
     var n = g.n
     var use_weights = w[7] != 0.0
-    # a C CSR always carries its values (no (indptr, indices, n) tuple form): the door's "weighted" is use_weights
-    xn_leiden_kl_check(quality, w[5] != 0.0, w[4], use_weights, "resolution", "Leiden")
+    # the door's "weighted" (:2847-2848): use_weights, and a CSR with its values (a NULL-data pattern CSR is Python's
+    # (indptr, indices, n) tuple: unweighted)
+    xn_leiden_kl_check(quality, w[5] != 0.0, w[4], use_weights and (not g.csr or g.vals != 0), "resolution",
+                       "Leiden")
     if not use_weights and not g.csr:
         _dense_unweighted_csr(g)
     var has_vals = g.csr and g.vals != 0 and use_weights
@@ -543,23 +595,37 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
     ref y = call[].y
     if not y.given():
         raise Error("TypeError: PAGA.fit() missing 1 required positional argument: 'y'")
-    var g = _graph(call, "PAGA", True)
+    var g = _graph(call, "PAGA", True, False, "adjacency")
     var n = g.n
+    # the door's `admit_typed(labels, "<i4", 1, "labels")` (:2971; bindings/admitted_input_unpack.mojo:1203-1238): the
+    # rank and emptiness refusals in its words, then int32 as given (borrowed), any other numeric dtype by Array.astype's
+    # rules (core/admitted_convert.mojo: a float truncated toward zero, NaN / infinity / a value outside int32 refused
+    # in its words; split over the host's cores). The host door hands a float64 y on as float32 (its one cast).
     if y.cols != 1:
-        raise Error("mojolearn: labels must be 1-D, got 2-D shape (" + String(y.rows) + ", " + String(y.cols) + ")")
+        var dims: List[Int] = [y.rows, y.cols]
+        raise Error("mojolearn: labels must be 1-D, got 2-D shape " + shape_text(dims))
     var count = y.rows
+    if count <= 0:
+        raise Error("mojolearn: labels is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) while a "
+            + "minimum of 1 is required.")
     var narrowed = List[Int32]()
     var labels = 0
     if y.dense_host(MEMBER_I32):
         labels = y.data
-    elif y.dense_host(MEMBER_I64):
-        narrowed = List[Int32](unsafe_uninit_length=max(count, 1))
-        if not admitted_narrow_i32(_I64P(unsafe_from_address=y.data), count,
-                                   _I32P(unsafe_from_address=Int(narrowed.unsafe_ptr()))):
-            raise Error("ValueError: mojolearn: labels holds an id outside int32")
-        labels = Int(narrowed.unsafe_ptr())
     else:
-        raise Error("TypeError: PAGA: y holds the group of each node as integers (a dense host int32 or int64 vector)")
+        var typestr = String("")
+        if y.dense_host(MEMBER_I64):
+            typestr = "<i8"
+        elif y.dense_host(MEMBER_F32):
+            typestr = "<f4"
+        elif y.dense_host(MEMBER_F64):
+            typestr = "<f8"
+        else:
+            raise Error("TypeError: PAGA: y holds the group of each node as numbers (a dense host int32, int64, "
+                + "float32 or float64 vector)")
+        narrowed = List[Int32](unsafe_uninit_length=count)
+        _ = admitted_convert_vector(y.data, typestr, Int(narrowed.unsafe_ptr()), "<i4", count)
+        labels = Int(narrowed.unsafe_ptr())
     xn_paga_size_check(n, count)
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGA), 1.0 if g.csr else 0.0, Float64(g.indptr),
         Float64(g.indices), Float64(g.nnz), Float64(n), Float64(labels)]
@@ -585,7 +651,7 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if leiden:
         xn_leiden_kl_check(Int(w[9]), w[7] != 0.0, w[6], w[11] != 0.0, "resolution_parameter", "PhenoGraph")
         n_iterations = xn_leiden_iterations_check(Int(w[8]))
-    var g = _graph(call, "PhenoGraph", False)
+    var g = _graph(call, "PhenoGraph", False, False, "X")
     var n = g.n
     var k = 0
     if not g.csr:
