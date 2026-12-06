@@ -46,6 +46,9 @@ from core.label_weights_native import label_weights_native_v1
 #: and 'balanced' (the schemas' `class_weight` spelling code, core/schema/tree.json, forest.json, extra_trees.json).
 comptime FOREST_CW_NONE = 0
 comptime FOREST_CW_BALANCED = 1
+#: a dict class_weight: its k weights in the fit's class order follow as option words (core/forest_member_run.mojo
+#: FM_OPTION_CW_TABLE; audit of lane M-TREES)
+comptime FOREST_CW_DICT = 2
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

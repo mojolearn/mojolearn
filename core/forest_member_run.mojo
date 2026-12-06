@@ -165,7 +165,9 @@ from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
 from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs
-from core.forest_class_weight import forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED
+from core.forest_class_weight import (
+    forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
+)
 from core.forest_config_run import ForestConfig, forest_request
 from core.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
@@ -214,6 +216,11 @@ comptime FM_OPTION_IMPORTANCES = 0
 #: from its codes, core/forest_class_weight.mojo). A caller that hands the row weights itself (the Python doors,
 #: the ensemble member's `_tree_class_rows`) writes 0 or no option word: nothing changes for it.
 comptime FM_OPTION_CLASS_WEIGHT = 1
+#: With option word 1 = FOREST_CW_DICT (audit of lane M-TREES): option words FM_OPTION_CW_TABLE .. are the dict's
+#: table in the fit's class order: [k, 1.0 when every weight is exactly 1, the k float64 weights]
+#: (core/forest_class_weight.mojo `forest_class_rows`, the inputs the Python door's `class_weight_dictionary_values`
+#: makes; the C reader matches the dict's keys to the encoded labels).
+comptime FM_OPTION_CW_TABLE = 2
 comptime FM_WORD_OOB = 11
 comptime FM_WORD_SLOTS = 12
 comptime FM_HEAD = 13
@@ -1366,13 +1373,29 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # constructor `class_weight='balanced'` packed as a fit option word of every fit of the state (spec C21); the
     # row weights are made below from this fit's codes (core/forest_class_weight.mojo). One compare per fit.
     var cw_balanced = False
+    # A DICT class_weight (audit of lane M-TREES): option word 1 = FOREST_CW_DICT, then FM_OPTION_CW_TABLE the
+    # table's count k, its all-one flag, and the k weights in the fit's class order (the reader matches the dict's
+    # keys to the encoded labels: SHARED NEED in the audit RESULT); read once per fit into the plan's inputs.
+    var cw_dict = False
+    var cw_inputs = ClassWeightInputs()
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > FM_OPTION_CLASS_WEIGHT:
-        var cw = _F64P(unsafe_from_address=call[].params)[FM_OPTION_CLASS_WEIGHT]
+        var options = _F64P(unsafe_from_address=call[].params)
+        var cw = options[FM_OPTION_CLASS_WEIGHT]
         if cw == Float64(FOREST_CW_BALANCED):
             cw_balanced = True
+        elif cw == Float64(FOREST_CW_DICT):
+            if call[].param_count < FM_OPTION_CW_TABLE + 2:
+                raise Error("member ABI: a forest member's class_weight table option words are [k, all-one, k weights]")
+            var table = Int(options[FM_OPTION_CW_TABLE])
+            if table < 0 or call[].param_count < FM_OPTION_CW_TABLE + 2 + table:
+                raise Error("member ABI: a forest member's class_weight table option words are [k, all-one, k weights]")
+            for c in range(table):  # small-loop(the k dict weights, once per fit)
+                cw_inputs.values.append(options[FM_OPTION_CW_TABLE + 2 + c])
+            cw_inputs.all_one = options[FM_OPTION_CW_TABLE + 1] != 0.0
+            cw_dict = True
         elif cw != Float64(FOREST_CW_NONE):
-            raise Error("member ABI: the forest member's class-weight option word is 0 or 1")
-    if cw_balanced and not slot[].classifier:
+            raise Error("member ABI: the forest member's class-weight option word is 0, 1 or 2")
+    if (cw_balanced or cw_dict) and not slot[].classifier:
         raise Error("TypeError: a " + estimator + " regressor takes no class_weight")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     if call[].y.cols != 1:
@@ -1473,12 +1496,14 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var cw_rows = List[Float32]()
     var cw_ones = List[Float32]()
     var cw_product = List[Float32]()
-    if cw_balanced:
+    if cw_balanced or cw_dict:
         if y_dev or w_dev:
-            raise Error("NotImplementedError: mojolearn: class_weight='balanced' is computed from host class codes "
+            raise Error("NotImplementedError: mojolearn: class_weight is computed from host class codes "
                         + "and host weights; this fit keeps them on the device")
-        var inputs = ClassWeightInputs()
-        var class_rows = forest_class_rows(True, inputs, y_addr, rows, classes, cw_rows)
+        if cw_dict and len(cw_inputs.values) != classes:
+            raise Error("member ABI: the class_weight table has " + String(len(cw_inputs.values)) + " entries for "
+                        + String(classes) + " classes")
+        var class_rows = forest_class_rows(cw_balanced, cw_inputs, y_addr, rows, classes, cw_rows)
         w_addr = forest_weighted_rows(w_addr, class_rows, rows, slot[].et, cw_ones, cw_product)
         weighted = w_addr != 0
     # The ET classifier reads float32 codes; the cast lives until the launch
