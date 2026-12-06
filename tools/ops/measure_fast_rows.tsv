@@ -125,8 +125,6 @@ algos/power-transformer/taxi/rows=full	fast:CF_PT_SCORE_STABLE	-	-	-
 algos/select-mutual-info/taxi/rows=full	fast:CF_MI_FA,fast:CF_X_PREP_POOL_ARENA,fast:CF_PAR_STAGES,fast:CF_DEC_TILE	-	-	-
 # univariate feature selection
 algos/select-f-classif/taxi/rows=full	fast:CF_SELECT_FAST_APPLE	-	-	-
-# CalibratedClassifierCV
-algos/calibrated/taxi/rows=full	fast:CF_CALIB_FOLDS	-	-	-
 # KernelRidge
 classical2/kernel-ridge/taxi/rows=full	fast:CF_KM_FAST_PTR_IN	-	-	-
 # chi2 samplers
