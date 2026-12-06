@@ -35,7 +35,7 @@ from core.member_schema_types import (
     SchemaEstimator, SchemaAttribute, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT,
     SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_BLOCK_LEAD, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_STRIDE,
     SCHEMA_ATTR_COLUMNS, SCHEMA_ATTR_BLOCK_DIM, SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_CODES_AS_LABELS, SCHEMA_ATTR_PART,
-    SCHEMA_ATTR_PENDING,
+    SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL,
 )
 from core.member_labels import member_labels_get
 from core.member_convert import member_convert
@@ -159,7 +159,7 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
     call.block = a.block
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var view = call.dst
-    var converted = a.as_dtype >= 0 or a.negate or a.source == SCHEMA_ATTR_CODES_AS_LABELS
+    var converted = a.as_dtype != -1 or a.negate or a.source == SCHEMA_ATTR_CODES_AS_LABELS
     if view.dtype != a.dtype and not converted:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is stored with dtype "
             + String(view.dtype) + ", the schema says " + String(a.dtype))
@@ -193,6 +193,14 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is " + String(count)
                 + " columns of a block of " + String(view.cols))
         return _converted(a, SchemaAttributeRead(view.rows, count, view.dtype, first, view.stride))
+    if a.source == SCHEMA_ATTR_LIST_FROM:
+        # the elements of a dense block from element arg0 to its end, a vector (afam1-e2 A6: DictionaryLearning /
+        # SparsePCA error_ from SCALARS 4)
+        var total = view.rows * view.cols
+        if view.rows > 1 and view.stride != view.cols:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " reads a dense block")
+        var count = total - a.arg0 if total > a.arg0 else 0
+        return _converted(a, SchemaAttributeRead(1, count, view.dtype, first + a.arg0 * element, count))
     if a.source == SCHEMA_ATTR_STRIDE or a.source == SCHEMA_ATTR_PART:
         # elements of a 1 x m block: every arg1-th from arg0 (STRIDE), or the arg0-th of arg1 equal parts (PART)
         var m = view.rows * view.cols
@@ -270,10 +278,12 @@ def _converted(a: SchemaAttribute, var view: SchemaAttributeRead) -> SchemaAttri
     """The C26 modifiers of a view: `negate` (float64 words, negated), `as_dtype` MEMBER_I64 (a float64 word
     given as a Python int) or MEMBER_U8 (as a bool, one byte 0 / 1); none: the view as it is. One copy of the
     attribute's elements, once per attribute read."""
-    if not a.negate and a.as_dtype < 0:
+    if not a.negate and a.as_dtype == -1:
         return view^
     var n = view.rows * view.cols
-    if a.as_dtype == MEMBER_U8:
+    # "as": "BOOL" is SCHEMA_AS_BOOL (-2) in the generated table (lane AUDIT-READER: this tested MEMBER_U8 only, so a
+    # BOOL attribute fell through to the dtype refusal); MEMBER_U8 is read the same way
+    if a.as_dtype == SCHEMA_AS_BOOL or a.as_dtype == MEMBER_U8:
         var bits = List[UInt64](length=(n + 7) // 8 + 1, fill=UInt64(0))
         var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bits.unsafe_ptr()))
         for i in range(view.rows):  # small-loop(the rows of one fitted attribute, once per attribute read)
