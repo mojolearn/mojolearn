@@ -14,8 +14,10 @@ runs the rule itself, so it is correct wherever the two lines are placed). The r
 
 THE ROWS, each the route the family's Python member door builds from the image it loads, named here directly
 (the tables compiled into this library; the host images' entries on the CPU column, the GPU images' on a GPU
-column, which every GPU vendor builds: bindings/merged_groups.json "fast" / "identical" dirs carry _mojolearn_x_prep,
-_mojolearn_svm, _mojolearn_kernel_methods and _mojolearn_gp for every target, darwin_metal1 included):
+column, which every GPU vendor builds: bindings/merged_groups.json "fast" / "identical" dirs carry _mojolearn_x_prep
+(_mojolearn_native_prep), _mojolearn_svm, _mojolearn_kernel_methods and _mojolearn_gp (_mojolearn_native_kernel) for
+every target; on macOS _mojolearn_x_prep is a `darwin_metal1` member (--target-accelerator metal:1) and the other three
+are default-class files compiled for the builder's Metal GPU, bindings/merged_build.sh:22-40):
 
   family            CPU column                                 GPU column (metal, cuda, hip)
   KERNEL_SVM        entry svc_host_v1 (SVC_TABLE_COUNT)        entry svc_binary_v1, second svc_device_native_v1

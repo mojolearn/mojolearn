@@ -1443,8 +1443,8 @@ def cls_lda_transform_program(mut program: ClsProgram, n: Int, d: Int, mc: Int, 
     (d, d) scalings."""
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C04_LDA (opt-in arm, EXP:1532 DROPPED-serial) deleted 2026-11-15 by
     # lane/expdel2-02-base; its leftover `centered` argument and CLS_OP_CENTERED_MATMUL stage (op 178, whose kernel
-    # went with the arm: x_prep/units.mojo) removed 2026-12-06 by lane fam2-b; recoverable at this commit's parent.
-    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C04_LDA.expdel2-02-base.patch
+    # went with the arm: x_prep/units.mojo) removed 2026-12-06 by lane fam2-b (1c5a987ff2); recoverable at 1c5a987ff2^.
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_C04_LDA.expdel2-02-base.patch
     var xo = cls_buffer(program, n * d)
     var xb = cls_buffer(program, d)
     var sc = cls_buffer(program, d * d)

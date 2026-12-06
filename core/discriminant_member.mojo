@@ -346,8 +346,11 @@ def _family_capabilities(flags: Int) -> Int:
 # (bindings/member_discriminant_boundary_door.mojo:145-147 `cls_da_mode`: `x_prep_idn_fam` bits 1 / 2 and
 # `x_prep_idn_fam2` whole, 0 unless the mode is identical, prep_classify_common_door.mojo:168-175 `_bits`). This
 # member is compiled into the same binary as those switches (the x_prep images publish it; the C library names it),
-# so a Python fit and a C fit on one column lay out the same programs: same bits by construction. Before, the C
-# path packed the words as 0 (the serial statistics fold where Python's identical fit is blocked: different bits).
+# so a Python fit and a C fit on one column lay out the same programs: same bits by construction. The C schema
+# packs no value for words 7-9 (0: the serial statistics fold where Python's identical fit is blocked). The door's
+# `mode` is the ANSWERED process mode (bindings/mojolearn/_backend.py `select` / `set_default`: a `fast` that the
+# identical set answers is stored as 'identical'), so the door never packed 0 beside identical kernels: Python
+# bits are unchanged on every column and mode (audit afam2-b).
 # Words 7-9 are no longer read (the door still writes them: its removal is the Python pass's, AGENTS.md "The order").
 comptime _DA_IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 comptime DA_MODE_STATS_BLOCKED = _DA_IDENTICAL and IDN_STATS_BLOCKED
@@ -680,8 +683,8 @@ def _transform(slot: _Slot, call: _Call) raises:
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C04_LDA (opt-in arm, EXP:1532 DROPPED-serial) deleted 2026-11-15 by
     # lane/expdel2-02-base; its leftover read of word 11 (always 0: the export's bit 4 is retired) and the
     # `centered` arm of `cls_lda_transform_program` (staging op 178, whose kernel went with the arm) removed
-    # 2026-12-06 by lane fam2-b. Code recoverable at 93b7a49f96 (the arm) and at this commit's parent (the leftover).
-    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C04_LDA.expdel2-02-base.patch
+    # 2026-12-06 by lane fam2-b (1c5a987ff2). Code recoverable at 93b7a49f96 (the arm) and at 1c5a987ff2^ (the leftover).
+    # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CLASSICAL_C04_LDA.expdel2-02-base.patch
     var dst = cls_lda_transform_program(program, n, d, mc, eigen)
     var sources = List[ClsBorrowed](capacity=3)
     sources.append(_x_source(call, rows))
