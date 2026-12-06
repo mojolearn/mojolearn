@@ -446,7 +446,11 @@ def test_fixtures():
     # C29 (lane cfix-shared): one fixture per FIXTURES code, each X rows x cols, y and codes one per row
     fx = gen.fixtures()
     assert set(fx) == set(gen.FIXTURES) == {"shared", "counts", "positive_y", "one_feature", "square", "series",
-                                             "class_y"}
+                                             "class_y", "two_features", "records", "series_times"}
+    # W2-GEN: geo S-D (two coordinate columns), nlme S1 (ID, TIME records of 5 subjects), prophet X4 (series + times)
+    assert fx["two_features"]["cols"] == 2 and fx["two_features"]["x"][:2] == fx["shared"]["x"][:2]
+    assert fx["records"]["rows"] == 25 and fx["records"]["cols"] == 2 and fx["records"]["x"][:4] == [1.0, 0.0, 1.0, 1.0]
+    assert fx["series_times"]["y"] == fx["series"]["y"] and fx["series_times"]["x"][1] == 1.0
     # class_y (lane AUDIT-CFIX): a float y read as labels has repeated classes (two classes of six rows), so
     # f_classif's within-class variance and degrees of freedom are not 0
     cy = fx["class_y"]["y"]
@@ -637,8 +641,9 @@ OFFER = [
     ("offered", manifest_method("predict", ["X:F32[n,d]"]), None),
     ("c_pending", manifest_method("predict", ["X:F32[n,d]"], c_pending="NotImplementedError: later"), "C path"),
     ("scalar argument", manifest_method("forecast", ["steps:int"]), "scalar argument"),
-    ("y only", manifest_method("fit", ["y:F32[n]"]), "takes no X"),
-    ("exog", manifest_method("predict", ["X:F32[n,d]", "exog:F32[n,e]?"]), "takes exog"),
+    # W2-GEN (decision (m)): an X-less call and exog / lengths / classes as array keywords are offered now
+    ("y only", manifest_method("fit", ["y:F32[n]"]), None),
+    ("exog", manifest_method("predict", ["X:F32[n,d]", "exog:F32[n,e]?"]), None),
     ("rank-3 X", manifest_method("predict", ["X:F32[n,t,f]"]), "shape [n,t,f]"),
 ]
 
@@ -689,8 +694,8 @@ def test_stated_value_reads_each_kind():
     assert offer.stated_value("bool", "False") == (False, None) and offer.stated_value("bool", True) == (True, None)
     assert offer.stated_value("float", "inf")[0] == float("inf") and offer.stated_value("float", 0.5) == (0.5, None)
     assert offer.stated_value("str", "one") == ("one", None)
-    for kind, value in (("int", "many"), ("int", True), ("bool", "maybe"), ("str", 3), ("integers", [1]),
-                        ("numbers", "x")):
+    for kind, value in (("int", "many"), ("int", True), ("bool", "maybe"), ("str", 3), ("integers", [1.5]),
+                        ("numbers", "x"), ("texts", [1]), ("complex", 1)):
         got, why = offer.stated_value(kind, value)
         assert got is None and why, (kind, value)
     assert offer.stated_case_value("name", "int", "3") == ({"key": "name", "kind": "int", "integer": 3}, None)

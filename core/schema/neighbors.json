@@ -162,21 +162,21 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "note": "lane M-NBR: the member form's kneighbors (core/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
-           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "doc": "Row indices of the neighbors into the fitted data, nearest first."}
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
            {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
          ]},
-        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
          "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
-           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Row indices into the fitted data, row after row."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
            {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
          ],
          "params": [
@@ -184,7 +184,7 @@
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
-        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
          "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
@@ -357,21 +357,21 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes accuracy over its predict (bindings/mojolearn/neighbors.py:722, scikit-learn's ClassifierMixin.score) before the C path serves it"},
-        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "note": "lane M-NBR: the member form's kneighbors (core/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
-           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "doc": "Row indices of the neighbors into the fitted data, nearest first."}
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
            {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
          ]},
-        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
          "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
-           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Row indices into the fitted data, row after row."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
            {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
          ],
          "params": [
@@ -379,7 +379,7 @@
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
-        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
          "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
@@ -553,21 +553,21 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "member_op_owed: core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes R^2 over its predict (bindings/mojolearn/neighbors.py:924, scikit-learn's RegressorMixin.score) before the C path serves it"},
-        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "python_positional": ["n_neighbors", "return_distance"],
          "note": "lane M-NBR: the member form's kneighbors (core/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
-           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "doc": "Row indices of the neighbors into the fitted data, nearest first."}
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted data, nearest first."}
          ],
          "params": [
            {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
          ]},
-        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
          "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
-           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Row indices into the fitted data, row after row."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
            {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
          ],
          "params": [
@@ -575,7 +575,7 @@
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
-        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
          "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
@@ -715,11 +715,11 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
          "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`, Python's `radius_query_csr` order: the radius, then sort_results against return_distance); a RESULT (CSR); X None (not given) queries the fitted rows and KEEPS each row's own entry (this class's DEVIATION 2375, bindings/mojolearn/neighbors.py:1151)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
-           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Row indices into the fitted data, row after row."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted data, row after row."},
            {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
          ],
          "params": [
@@ -906,11 +906,11 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "lane M-NBR: composed by the core over the member form's radius vote (core/neighbors_member.mojo `_member_radius_vote`; the member publishes no MEMBER_OP_SCORE): accuracy, bindings/mojolearn/neighbors.py:1458"},
-        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
          "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR); X None (not given) queries the training rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
-           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Training row indices, row after row."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Training row indices, row after row."},
            {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
          ],
          "params": [
@@ -918,7 +918,7 @@
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
-        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
          "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
@@ -1102,11 +1102,11 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane M-NBR: composed by the core over the member form's radius average (core/neighbors_member.mojo `_member_radius_vote`; the member publishes no MEMBER_OP_SCORE): R^2, bindings/mojolearn/neighbors.py:1585"},
-        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
          "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR); X None (not given) queries the training rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
-           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Training row indices, row after row."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Training row indices, row after row."},
            {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
          ],
          "params": [
@@ -1114,7 +1114,7 @@
            {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
            {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
          ]},
-        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
          "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
          "outputs": [
            {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
@@ -1276,7 +1276,7 @@
          "note": "lane M-NBR: NB_QUERY_IVF_SEARCH (core/neighbors_ivf_words.mojo), the member form's search (x_ann/ann_member_form.mojo `ivf_member_search`); call option words [n_neighbors, n_probes]; Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances under `metric`, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},
-           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Original row ids of the neighbors (-1 in a padded slot)."}
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Original row ids of the neighbors (-1 in a padded slot)."}
          ],
          "params": [
            {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet (the member's search takes it as its row_index view, core/neighbors_member.mojo NB_QUERY_IVF_SEARCH)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never scored."}
@@ -1288,7 +1288,7 @@
         {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
         {"name": "center_norms_", "block": "FAMILY+8", "shape": "[l]", "dtype": "F32", "doc": "Squared norm of each center."},
         {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `list_data_` (n_lists + 1 values)."},
-        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "doc": "Original row ids, grouped by list and ascending within each list."},
+        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "positions": true, "doc": "Original row ids, grouped by list and ascending within each list."},
         {"name": "list_data_", "block": "FAMILY+13", "shape": "[n,d]", "dtype": "F32", "doc": "The indexed rows, in the order of `list_indices_` (copied from the device at the first read)."},
         {"name": "n_rows_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of indexed rows, including rows added by `extend`."},
         {"name": "n_lists_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The fitted value of `n_lists`."},

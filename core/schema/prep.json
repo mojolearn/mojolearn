@@ -1040,7 +1040,7 @@
           "name": "columns", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
           "refuse_text": "NotImplementedError: mojolearn core C API: columns (column indices or a boolean mask) is not supported yet",
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit_xy", "value": "array|None",
+          "stage": "fit_xy", "value": "array|None", "positions": true,
           "doc": "The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``."
         }
       ],
@@ -1465,7 +1465,7 @@
         {"name": "doublet_scores_sim_", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "doc": "The simulated doublets' scores."},
         {"name": "doublet_errors_sim_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "The simulated doublets' standard errors."},
         {"name": "z_scores_", "block": "FAMILY+4", "shape": "[n]", "dtype": "F32", "doc": "``(doublet_scores_ - threshold_) / doublet_errors_``."},
-        {"name": "doublet_parents_", "block": "FAMILY+5", "shape": "[m,2]", "dtype": "I32", "doc": "The two observed cells each simulated doublet was made from."},
+        {"name": "doublet_parents_", "block": "FAMILY+5", "shape": "[m,2]", "dtype": "I32", "positions": true, "doc": "The two observed cells each simulated doublet was made from."},
         {"name": "predicted_doublets_", "block": "FAMILY+6", "as": "I32", "shape": "[n]", "dtype": "F32", "doc": "1 for a cell called a doublet, 0 otherwise."}
       ]
     }

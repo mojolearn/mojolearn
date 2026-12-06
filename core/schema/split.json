@@ -25,16 +25,18 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (read by the group splitters only)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (read by the group splitters only)."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "note": "Python yields (train, test) int64 pairs; the C form is the four arrays of `mojolearn_estimator_folds`' layout (split s: train[train_ends[s-1]:train_ends[s]], the same for test). X is read for its row count only."},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels (read by the group-out splitters only)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels (read by the group-out splitters only)."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -60,16 +62,18 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "note": "y holds the class labels (int32, int64, float32 or float64; a 2-D y of several columns is refused in scikit-learn's type_of_target words). The least-populated-class warning is the state's notice MEMBER_NOTICE_SPLIT_LEAST after the call (mojolearn_estimator_notice)."},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -95,15 +99,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -129,15 +135,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -160,15 +168,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -187,16 +197,18 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "note": "Python yields the splits lazily (one per row); the C form holds them all."},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -217,16 +229,18 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "note": "Python yields the combinations lazily, in lexicographic order; the C form holds them all."},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -245,15 +259,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -274,15 +290,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -303,15 +321,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -334,15 +354,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -366,15 +388,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Group labels of the rows (required)."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -398,16 +422,18 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
          "note": "y is required (Python's split(X, y, groups=None)); a 2-D y stratifies on its joined rows, as scikit-learn 1.9 (core/msel_split_spec_run.mojo `msel_joined_row_codes`)."},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -429,15 +455,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []
@@ -459,15 +487,17 @@
       ],
       "methods": [
         {"name": "split", "op": "TRANSFORM", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [
-           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "doc": "Every split's train rows, end to end, in split order."},
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "Every split's train rows, end to end, in split order."},
            {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each split's train rows end in train."},
-           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "Every split's test rows, end to end, in split order."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ]},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
-         "params": [{"name": "groups", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
+         "python_positional": ["groups"],
+         "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],
          "outputs": [{"name": "n_splits", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "doc": "The number of splitting iterations, one exact int64."}]}
       ],
       "attributes": []

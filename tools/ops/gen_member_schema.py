@@ -394,7 +394,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # get_precision; SCHEMA_SIZE_SQUARE); manifest only: Python's public name and the keywords it takes by
                # position (audit-p3-n-mixbayes R2-F, audit-a3-python SN3), a nested dict result built from fields
                # "a__b" (R2-J), the Python result object a method returns (STL's DecomposeResult: its attributes)
-               "size_square", "python_name", "python_positional", "nested_result", "result_object"}
+               "size_square", "python_name", "python_positional", "nested_result", "result_object",
+               # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
+               # entry carries its own mark)
+               "positions"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -1727,6 +1730,10 @@ def check_method(e, m, where):
                 or not isinstance(ro.get("attributes"), list) or not ro["attributes"]
                 or not all(x in attrs for x in ro["attributes"])):
             problem(w, "result_object is {\"class\": <Python class>, \"attributes\": [attributes of %s]}" % e.get("name"))
+    if "positions" in m and (m["positions"] is not True or not isinstance(m.get("output"), str)
+                             or not OUTPUT_RE.match(m["output"]) or m["output"].startswith(("F32", "F64"))):
+        problem(w, "positions takes true, on a method whose one integer \"output\" holds positions (an \"outputs\" "
+                   "entry carries its own)")
     if "size_square" in m and (m["size_square"] is not True or m.get("query") is None):
         problem(w, "size_square takes true, on a query method (its dst is d x d, d its op's OUTPUTS width)")
     if not isinstance(m.get("inputs"), list):
@@ -3765,6 +3772,8 @@ def manifest_method(m):
         output = {"form": "rows" if found.group(2) else "scalar", "dtype": found.group(1),
                   "shape": ("[%s]" % found.group(2)) if found.group(2) else None}
     output["role"] = m.get("role", "values")
+    if m.get("positions"):
+        output["positions"] = True  # decision (m): 0-based positions (R / Julia convert)
     # audit-p3-n-mixbayes R2-F / audit-a3-python SN3 (W2-GEN): the keywords Python takes by position follow the inputs
     # in "positional" and are not keyword-only
     by_position = list(m.get("python_positional") or [])

@@ -414,8 +414,9 @@ def test_lanes_cases_header(repo):
                  'static const double MOJOLEARN_FC0_T1[] = {1.0, 2.0};',
                  'static const int64_t MOJOLEARN_FC0_KINDS[] = {1, 5};',
                  'static const int64_t MOJOLEARN_FC0_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};',
-                 # 21 fields: capi/tests/function_smoke.c mojolearn_function_case
-                 '    {"metrics.beta", "x.py:1", %s, "ValueError: no"},' % ", ".join(["0"] * 18),
+                 # 25 fields: capi/tests/function_smoke.c mojolearn_function_case (W2-GEN: + ranks, shapes, etexts,
+                 # edtypes)
+                 '    {"metrics.beta", "x.py:1", %s, "ValueError: no", 0, 0, 0, 0},' % ", ".join(["0"] * 18),
                  "#define MOJOLEARN_FUNCTION_CASE_COUNT 2"):
         assert want in text, want
     (repo / "capi" / "tests" / "function_conformance_f9.json").write_text(json.dumps({"cases": [
@@ -534,8 +535,9 @@ WIDE_RULE_ZERO = [
      "param 'n' takes no str"),
     ("aux count of no lent value", {"aux_counts": [{"address": 2, "count": {"int": 5}}]},
      "address 2 is no param's"),
-    ("inplace optional", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], optional=True)]},
-     "an inplace array is not optional"),
+    # (W2-GEN, audit-p3-f3b SN3: an inplace array may be optional now; a cast one is still refused)
+    ("inplace cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], optional=True, cast="F64")]},
+     "an inplace array is never cast"),
     ("cast_from without cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], inplace=None,
                                                                       cast_from=["F32"])]},
      "cast_from goes with cast"),
@@ -581,7 +583,7 @@ def test_w1_u8_and_json_outputs(repo):
     bad = good()
     bad["outputs"] = [dict(bad["outputs"][0], dtype="U8"), dict(bad["outputs"][1], text="json"), bad["outputs"][2]]
     found = checked(bad)[1]
-    assert any("U8 an array or data output's" in x for x in found) and any("text is json" in x for x in found)
+    assert any("a scalar one of F32 / F64 / I32 / I64" in x for x in found) and any("text is json" in x for x in found)
 
 
 def test_w1_array_order_rank_and_mismatch(repo):
@@ -604,6 +606,210 @@ def test_w1_array_order_rank_and_mismatch(repo):
     bad["arrays"] = [bad["arrays"][0], dict(bad["arrays"][1], order="K", mismatch_text={"z": "x"})]
     found = checked(bad)[1]
     assert any("order is \"C\"" in x for x in found) and any("mismatch_text names 'z'" in x for x in found)
+
+
+# ---- W2-GEN (the second wiring pass: the function audits' settled names, one spelling each)
+
+
+def entry_fn(**kw):
+    """An entry-minted function on yfam (ints 8: 0 rank, 1 .. 7 nothing yet; addresses 8): an any-rank array with its
+    rank / extents words, an entry output of any rank and a list of fields."""
+    f = wide()
+    f.update({"dims": {"b": None}, "arrays": [{"name": "x", "role": "x", "dtypes": ["F32", "C64"], "cast": "F32",
+                                               "cast_from": ["F64", "U8"], "shape": "[...]", "pack": {"address": 0},
+                                               "rank_pack": {"int": 0}}],
+              "params": [], "texts": [], "aux_counts": [], "signature": ["x"], "entry_result": True,
+              "outputs": [{"name": "out", "kind": "data", "entry": True, "dtype": "C64", "shape": "[...]"},
+                          {"name": "coeffs", "kind": "data", "entry": True, "list": True, "dtype": "F64"}]})
+    f.pop("dim_params", None)
+    f.update(kw)
+    return f
+
+
+def test_w2_entry_result_and_any_rank(repo):
+    f = entry_fn()
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    for want in ('    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_C64, 0, '
+                 'FUNCTION_RANK_ANY, 0)', "    a0.rank_slot = 0",
+                 "    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_U8",
+                 '    var o0 = FunctionOutputSpec(String("out"), 2, 11, FUNCTION_RANK_ANY, -1)', "    o0.by_entry = True",
+                 "    lay.entry_result = True"):
+        assert want in layout, want
+    m = fn.manifest_function(gen, f)
+    assert m["entry_result"] is True and m["arrays"][0]["rank"] == "any"
+    assert m["outputs"][0]["rank"] == "any" and m["outputs"][1]["list"] is True
+    imports = fn.function_imports([f])
+    assert "FUNCTION_DTYPE_C64" in imports and "FUNCTION_RANK_ANY" in imports and "FUNCTION_DTYPE_U8" in imports
+    # extents_pack takes eight ints: 1 .. 8 is past yfam's 8 ints
+    bad = entry_fn(arrays=[dict(entry_fn()["arrays"][0], extents_pack={"int": 1})])
+    assert any("goes to int word 8; the request has 8" in x for x in checked(bad)[1])
+    # every visible output is "entry" exactly when "entry_result"
+    mixed = entry_fn(outputs=[entry_fn()["outputs"][0], {"name": "t", "kind": "scalar", "dtype": "F64",
+                                                         "pack": {"address": 1}}])
+    assert any("every visible output is \"entry\"" in x for x in checked(mixed)[1])
+    assert any("entry_result takes true" in x for x in checked(entry_fn(entry_result={"address": 13}))[1])
+    # F3a's plain any-rank array (W2-CORE's map: declared shape kept, rank + extents words)
+    plain = entry_fn(dims={"n": None}, arrays=[dict(entry_fn()["arrays"][0], shape="[n,n]", any_rank=True,
+                                                    extents_pack={"int": 0}, rank_pack={"int": 0})])
+    assert any("both go to int word 0" in x for x in checked(plain)[1])
+    lone = entry_fn(dims={"n": None}, arrays=[dict(entry_fn()["arrays"][0], shape="[n,n]", any_rank=True)])
+    assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
+
+
+def test_w2_shapes_ranks_and_dtypes(repo):
+    assert fn.shape_dims("[...]") == (fn.RANK_ANY, []) and fn.RANK_ANY == 13 and fn.RANK_2_OR_3 == 14
+    assert fn.shape_dims("[a,b] or [a,b,c]") == (fn.RANK_2_OR_3, ["a", "b", "c"])
+    assert fn.shape_dims("[a,b] or [b,a,c]") is None
+    assert fn.rank_word(fn.RANK_2_OR_3) == "FUNCTION_RANK_2_OR_3"
+    assert fn.ARRAY_DTYPE_MASK["C64"] == 2048 and fn.ARRAY_DTYPE_MASK["text"] == 32 and fn.ARRAY_DTYPE_MASK["I8"] == 1024
+    assert fn.output_code(gen, ABI, "TEXT") == 5 and fn.output_code(gen, ABI, "as_item") == -1
+    f = good()
+    f["arrays"] = [dict(f["arrays"][0], dtypes=["labels", "text"], shape="[n] or [n,k]"), f["arrays"][1]]
+    f["arrays"][0].pop("cast")
+    ok, found = checked(f)
+    assert ok and found == [], found
+    bad = good()
+    bad["arrays"] = [dict(bad["arrays"][0], dtypes=["text"], shape="[n]"), bad["arrays"][1]]
+    found = checked(bad)[1]
+    assert any("a text array's shape is" in x for x in found) and any("never cast" in x for x in found)
+
+
+def list_fn():
+    """train_test_split-like: an ARRAY LIST and its per-item outputs, counted by a hidden frame output."""
+    f = good()
+    f["arrays"] = [{"name": "arrays", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]",
+                    "pack": {"address": 0}, "list": True, "min_text": "At least one array required as input",
+                    "same_rows": True}]
+    f["signature"] = ["arrays", "*", "p"]
+    f["outputs"] = [{"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n",
+                     "count": {"output": "sizes", "at": 0}},
+                    {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 2}, "hidden": True,
+                     "elements": 2}]
+    return f
+
+
+def test_w2_array_list_and_per_item(repo):
+    f = list_fn()
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert "    a0.list = True" in layout and "    o0.per_item = 0" in layout
+    assert any(x.startswith("    a0.min_text = SCHEMA_TEXT_FN_METRICS_BETA_ARRAYS_MIN") for x in layout)
+    assert '    var o0 = FunctionOutputSpec(String("train"), 2, -1, 1, -1)' in layout
+    m = fn.manifest_function(gen, f)
+    assert m["arrays"][0]["list"] is True and m["arrays"][0]["min_items"] == 1 and m["outputs"][0]["per_item"] == "arrays"
+    bad = list_fn()
+    bad["arrays"] = [dict(bad["arrays"][0], list=None, named=True)]
+    bad["outputs"] = [dict(bad["outputs"][0], per_item="nope"), bad["outputs"][1]]
+    found = checked(bad)[1]
+    assert any("belong to an ARRAY LIST" in x for x in found) and any("per_item names an ARRAY LIST" in x for x in found)
+
+
+def test_w2_layout_keys(repo):
+    # sizes (f6b SN-SIZE), aux_keys (f2b S-DICT), aux_exact (f2a S-EXACT), dim_select (f3a N7), texts count (f2b SN5),
+    # none_flag_word on a function param (f3b SN5), bound "n * k" and bound_plus, count_axis, shape_of, dst_of, sparse
+    f = wide()
+    f["dims"] = {"b": {"int": 0}, "h": None, "w": None, "m": {"int": 1}}
+    f["params"][0] = dict(f["params"][0], none_flag_word=7)
+    f["params"][3] = dict(f["params"][3])
+    f["texts"] = [{"param": "program", "address": 2, "length": {"int": 4}, "count": {"int": 6}}]
+    f["sizes"] = {"address": 7}
+    f["dim_select"] = {"m": {"int": 3, "of": ["h", "w"]}}
+    f["arrays"] = [dict(f["arrays"][0], sparse={"rule": "kernel"}), f["arrays"][1]]
+    f["outputs"] = [{"name": "full", "kind": "array", "dtype": "F64", "shape_of": "x", "pack": {"address": 5}},
+                    {"name": "pairs", "kind": "data", "dtype": "F64", "shape": "[b,h]", "pack": {"address": 4},
+                     "bound": "b * h", "bound_plus": "w", "count": "result", "count_axis": 1},
+                    {"name": "total", "kind": "scalar", "dtype": "F64", "pack": {"address": 6}}]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    for want in ("    lay.sizes_slot = 7", "    lay.dim_select_slot.append(3)", "    lay.dim_select_first.append(1)",
+                 "    lay.dim_select_second.append(2)", "    t0.count_slot = 6", "    a0.sparse = True",
+                 "    o0.shape_of = 0", "    o1.bound_mul_dim = 1", "    o1.bound_dim2 = 2", "    o1.count_axis = 1"):
+        assert want in layout, want
+    assert "    p0.none_flag_word = 7" in fn.params_lines(gen, 0, f, gen.Texts())
+    assert fn.manifest_function(gen, f)["arrays"][0]["sparse"] == {"rule": "kernel"}
+    for change, want in ((dict(sizes={"int": 7}), "sizes is"), (dict(dim_select={"m": {"int": 3, "of": ["m", "w"]}}),
+                                                                "two other symbols"),
+                         (dict(aux_keys=[{"address": 9, "keys": {"address": 7}, "length": {"int": 6}}]),
+                          "address 9 is no param's"),
+                         (dict(arrays=[dict(f["arrays"][0], sparse=True), f["arrays"][1]]), "sparse is")):
+        g = dict(f, **change)
+        assert any(want in x for x in checked(g)[1]), (change, checked(g)[1])
+
+
+def test_w2_dst_of_part_of_none_positional_and_notices(repo):
+    # audit-p3-f3a S-DST-OF (out= of a function), p3-f3a N3 (part_of), audit-p3-f4 SN-NP (none_positional), audit-p3-f1b
+    # ONE LIST 2 (notices on an I64 result word)
+    f = good()
+    f["params"] = [value(), {"name": "out", "type": "ignored", "value": "array|None", "default": None,
+                             "stage": "construct", "doc": "O.", "kind_texts": ["", "", "", "", ""],
+                             "dst_of": "per_row"}]
+    f["signature"] = ["y_true", "y_pred", "*", "p", "out"]
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, f)["params"][1]["dst_of"] == "per_row"
+    bad = dict(f, params=[value(), dict(f["params"][1], dst_of="curve")])
+    assert any("dst_of names an array output" in x for x in checked(bad)[1])
+    w = wide()
+    w["outputs"] = w["outputs"] + [{"name": "warning", "kind": "scalar", "dtype": "I64", "result": True, "notices": [
+        {"bit": 0, "category": "undefined_metric", "text": "R^2 score is not well-defined"}]}]
+    w["arrays"] = [w["arrays"][0], dict(w["arrays"][1], optional=True, none_positional=True),
+                   {"name": "x_exp", "role": "exponents", "dtypes": ["I32"], "shape": "[b]", "pack": {"address": 7},
+                    "part_of": "x", "optional": True}]
+    ok, found = checked(w)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, w, ABI, gen.Texts())
+    assert "    o3.notice_bits.append(0)" in layout and "    o3.notice_categories.append(3)" in layout
+    py = repo / "bindings" / "mojolearn"
+    py.mkdir(parents=True)
+    (py / "m.py").write_text("def gamma(x, out_buf, *, n=-1, norm=0, program=None, weights=None):\n    pass\n")
+    w["python"] = "bindings/mojolearn/m.py"
+    assert fn.signature_problems(gen, [w]) == []
+    no_mark = dict(w, arrays=[w["arrays"][0], dict(w["arrays"][1], none_positional=None), w["arrays"][2]])
+    assert any("(out_buf): optional True" in x for x in fn.signature_problems(gen, [no_mark]))
+    notice = dict(w, outputs=w["outputs"][:3] + [dict(w["outputs"][3], dtype="F64")])
+    assert any("notices is a nonempty list, on an I64" in x for x in checked(notice)[1])
+
+
+def test_w2_case_kinds_shapes_texts(repo):
+    f = good()
+    checked(f)
+    (repo / "capi" / "tests" / "function_conformance_w2.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.beta", "fixture": "x.py:1",
+         "values": [{"key": "names", "kind": "texts", "texts": ["a", "bc"]},
+                    {"key": "picks", "kind": "integers", "integers": [0, 5]}],
+         "arrays": [{"key": "y_true", "dtype": "TEXT", "rows": 2, "cols": 5, "data": ["a", "bc"]},
+                    {"key": "y_pred", "dtype": "C64", "rows": 2, "cols": 0, "data": [1.0, 0.0, 2.0, -1.0],
+                     "shape": [2]}],
+         "expect": [{"name": "report", "text": "ok", "dtype": "TEXT"}, {"name": "score", "values": [1.0]}]}]}))
+    del gen._PROBLEMS[:]
+    cases = fn.load_cases(gen, [f])
+    assert gen._PROBLEMS == [] and len(cases) == 1, gen._PROBLEMS
+    text = fn.cases_c_text(gen, cases, 7)
+    for want in ("static const char MOJOLEARN_FC0_X0[] = {97, 0, 98, 99, 0};",
+                 "static const int64_t MOJOLEARN_FC0_T1[] = {0LL, 5LL};",
+                 "static const int64_t MOJOLEARN_FC0_KINDS[] = {12, 11};",
+                 "static const int64_t MOJOLEARN_FC0_INTEGERS[] = {2LL, 2LL};",
+                 "static const uint8_t MOJOLEARN_FC0_A0[] = {97, 0, 98, 99, 0};",
+                 "static const float MOJOLEARN_FC0_A1[] = {1.0f, 0.0f, 2.0f, -1.0f};",
+                 "static const int64_t MOJOLEARN_FC0_RANKS[] = {1LL, 1LL};",
+                 "static const int64_t *const MOJOLEARN_FC0_SHAPES[] = {0, MOJOLEARN_FC0_S1};",
+                 'static const char *const MOJOLEARN_FC0_ETEXTS[] = {"ok", 0};',
+                 "static const int64_t MOJOLEARN_FC0_EDTYPES[] = {MOJOLEARN_DTYPE_TEXT, -1};"):
+        assert want in text, want
+    (repo / "capi" / "tests" / "function_conformance_w2.json").write_text(json.dumps({"cases": [
+        {"function": "metrics.beta", "fixture": "x", "arrays": [
+            {"key": "a", "dtype": "TEXT", "rows": 2, "cols": 3, "data": ["a", "bc"]},
+            {"key": "b", "dtype": "C64", "rows": 2, "data": [1.0, 0.0]}],
+         "values": [{"key": "t", "kind": "texts", "texts": "ab"}]}]}))
+    del gen._PROBLEMS[:]
+    fn.load_cases(gen, [f])
+    found = list(gen._PROBLEMS)
+    assert any("a TEXT array's data are its rows strings" in x for x in found)
+    assert any("x 2 (re, im)" in x for x in found) and any("a texts value gives its texts" in x for x in found)
 
 
 def test_repository_function_schemas_load():
