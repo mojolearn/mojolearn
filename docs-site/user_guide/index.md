@@ -32,6 +32,7 @@ medical_images
 autograd
 custom_models
 model_import
+import_formats
 verified_models*
 language_models
 cross_vendor_training
