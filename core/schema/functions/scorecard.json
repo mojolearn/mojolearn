@@ -1,0 +1,360 @@
+{
+  "module": "",
+  "source": "lane P3-F2b FN-SURVSC (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F2b of 7.1: the 10 public scorecard and inference functions (bindings/mojolearn/_prep_scorecard.py __all__) through the generic C function call, every one SERVED by the typed entry core/scorecard_fn_entry.mojo (mojolearn.preprocessing.scorecard.functions.v1), which holds the door's UNPACK-to-table steps and its PACK (bindings/prep_scorecard_native_door.mojo) and runs the scorecard table on the column's entry (core/function_rows_f2b.mojo).",
+  "note": "THE BINNING THROUGH C (core/scorecard_fn_entry.mojo module note): woe_binning's RESULT field `_binning` (a float64 matrix, column per feature) is the `binning` array of woe_transform, select_features_by_iv, scorecard_points and scorecard_score; scorecard_points' `_points` is scorecard_score's `points`. PYTHON'S SHAPES (audit-p3-f2b): woe_binning, woe_transform, scorecard_points, the two stability indices, ks_2samp and logistic_inference mint their RESULT in the entry (entry_result, ~/mojolearn-evidence/briefs-20261206/audit-p3-f3b-RESULT.md SN2) with Python's ranks, extents and orientation: the (n_features, max_n_bins + 3) tables and CSI's (n_features, bins + 1) tables as 2-D fields, a Python list of per-feature arrays as their concatenation with its lengths, a Python list of texts as a TEXT field (W1C-CORE decision (a)), shapes that follow the rank the caller gave (rank_pack: F9 SN7). None of every parameter is its absent-value flag (none_flag_word: audit-p3-f3b SN5), never an in-band value. Labels are numbers (int32 / int64 / float with integral values), the larger one the event. Shared needs: ~/mojolearn-evidence/briefs-20261206/audit-p3-f2b-RESULT.md.",
+  "functions": [
+    {
+      "name": "woe_binning",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).",
+      "signature": ["X", "y", "*", "dtype", "prebinning_method", "max_n_prebins", "min_prebin_size", "min_n_bins", "max_n_bins", "min_bin_size", "max_bin_size", "min_bin_n_nonevent", "max_bin_n_nonevent", "min_bin_n_event", "max_bin_n_event", "monotonic_trend", "min_event_rate_diff", "special_codes", "cat_cutoff", "divergence", "solver", "max_pvalue", "gamma", "user_splits", "cat_unknown", "class_weight", "outlier_detector", "split_digits", "outlier_params", "user_splits_fixed", "max_pvalue_policy", "mip_solver", "time_limit", "verbose", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 0, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}, "ny": {"int": 2}, "s": {"int": 3}},
+      "result_object": true,
+      "entry_result": true,
+      "texts": [{"param": "dtype", "address": 4, "length": {"int": 16}, "count": {"int": 17}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: woe_binning: X must be 1-D or 2-D"},
+        {"name": "y", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 4}, "shape": "[ny]", "pack": {"address": 2}, "shape_text": "ValueError: woe_binning: y must be one-dimensional"},
+        {"name": "special_codes", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[s]", "optional": true, "pack": {"address": 3}, "shape_text": "ValueError: woe_binning: special_codes must be a flat list of numbers", "finite_text": "ValueError: woe_binning: special_codes must be finite"}
+      ],
+      "params": [
+        {"name": "dtype", "type": "union", "default": "numerical", "pack": {"int": 5}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"numerical": 0, "categorical": 1}}, {"accept": "text", "words": {"27": 1}}], "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "", "ValueError: woe_binning: every dtype entry must be 'numerical' or 'categorical'", "ValueError: woe_binning: every dtype entry must be 'numerical' or 'categorical'"], "stage": "fit_data", "value": "str|None|list", "doc": "The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of texts: C's MOJOLEARN_VALUE_TEXTS, lent to the entry with its item count)."},
+        {"name": "prebinning_method", "type": "enum", "default": "cart", "pack": {"int": 6}, "spellings": {"cart": 0, "quantile": 1, "uniform": 2}, "refused": {"mdlp": "NotImplementedError: woe_binning: prebinning_method 'mdlp' is not supported"}, "enum_text": "ValueError: woe_binning: prebinning_method must be 'cart', 'quantile' or 'uniform'", "kind_texts": ["ValueError: woe_binning: prebinning_method must be one of 'cart', 'quantile', 'uniform', got {repr}", "ValueError: woe_binning: prebinning_method must be one of 'cart', 'quantile', 'uniform', got {repr}", "ValueError: woe_binning: prebinning_method must be one of 'cart', 'quantile', 'uniform', got {repr}", "", "ValueError: woe_binning: prebinning_method must be one of 'cart', 'quantile', 'uniform', got {repr}"], "stage": "fit_data", "value": "str", "doc": "Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid."},
+        {"name": "max_n_prebins", "type": "number", "default": 20, "pack": {"int": 7}, "kind_texts": ["", "TypeError: woe_binning: max_n_prebins must be an integer, got {repr}", "TypeError: woe_binning: max_n_prebins must be an integer, got {repr}", "TypeError: woe_binning: max_n_prebins must be an integer, got {repr}", "TypeError: woe_binning: max_n_prebins must be an integer, got {repr}"], "stage": "fit_data", "value": "int", "doc": "Maximum number of prebins (2 to 256)."},
+        {"name": "min_prebin_size", "type": "number", "default": 0.05, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: woe_binning: min_prebin_size must be a real number, got {repr}", "TypeError: woe_binning: min_prebin_size must be a real number, got {repr}", "TypeError: woe_binning: min_prebin_size must be a real number, got {repr}"], "stage": "fit_data", "value": "int|float", "doc": "Minimum fraction of records in a prebin, in (0, 0.5]."},
+        {"name": "min_n_bins", "type": "number", "default": null, "none": 0, "none_flag_word": 18, "pack": {"int": 8}, "kind_texts": ["", "TypeError: woe_binning: min_n_bins must be an integer, got {repr}", "TypeError: woe_binning: min_n_bins must be an integer, got {repr}", "TypeError: woe_binning: min_n_bins must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Lower bound on the number of bins (None: none)."},
+        {"name": "max_n_bins", "type": "number", "default": null, "none": 0, "none_flag_word": 19, "pack": {"int": 9}, "kind_texts": ["", "TypeError: woe_binning: max_n_bins must be an integer, got {repr}", "TypeError: woe_binning: max_n_bins must be an integer, got {repr}", "TypeError: woe_binning: max_n_bins must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Upper bound on the number of bins (None: max_n_prebins)."},
+        {"name": "min_bin_size", "type": "number", "default": null, "none": 0, "none_flag_word": 24, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: woe_binning: min_bin_size must be a real number, got {repr}", "TypeError: woe_binning: min_bin_size must be a real number, got {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "Lower bound on the fraction of records in a bin, in (0, 0.5] (None: none)."},
+        {"name": "max_bin_size", "type": "number", "default": null, "none": 0, "none_flag_word": 25, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: woe_binning: max_bin_size must be a real number, got {repr}", "TypeError: woe_binning: max_bin_size must be a real number, got {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "Upper bound on the fraction of records in a bin, in (0, 1] (None: none)."},
+        {"name": "min_bin_n_nonevent", "type": "number", "default": null, "none": 0, "none_flag_word": 20, "pack": {"int": 10}, "kind_texts": ["", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Lower bound on a bin's non-event count."},
+        {"name": "max_bin_n_nonevent", "type": "number", "default": null, "none": 0, "none_flag_word": 21, "pack": {"int": 11}, "kind_texts": ["", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Upper bound on a bin's non-event count."},
+        {"name": "min_bin_n_event", "type": "number", "default": null, "none": 0, "none_flag_word": 22, "pack": {"int": 12}, "kind_texts": ["", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Lower bound on a bin's event count."},
+        {"name": "max_bin_n_event", "type": "number", "default": null, "none": 0, "none_flag_word": 23, "pack": {"int": 13}, "kind_texts": ["", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", "TypeError: woe_binning: min_bin_n_nonevent, max_bin_n_nonevent, min_bin_n_event and max_bin_n_event must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Upper bound on a bin's event count."},
+        {"name": "monotonic_trend", "type": "enum", "default": "auto", "pack": {"int": 14}, "spellings": {"ascending": 1, "descending": 2, "peak": 3, "valley": 4, "auto": 5, "auto_asc_desc": 6}, "refused": {"concave": "NotImplementedError: woe_binning: monotonic_trend 'concave' is not supported", "convex": "NotImplementedError: woe_binning: monotonic_trend 'convex' is not supported", "auto_heuristic": "NotImplementedError: woe_binning: monotonic_trend 'auto_heuristic' is not supported", "peak_heuristic": "NotImplementedError: woe_binning: monotonic_trend 'peak_heuristic' is not supported", "valley_heuristic": "NotImplementedError: woe_binning: monotonic_trend 'valley_heuristic' is not supported"}, "enum_text": "ValueError: woe_binning: monotonic_trend must be 'auto', 'auto_asc_desc', 'ascending', 'descending', 'peak', 'valley' or None", "kind_texts": ["ValueError: woe_binning: monotonic_trend must be one of 'auto', 'auto_asc_desc', 'ascending', 'descending', 'peak', 'valley', None, got {repr}", "ValueError: woe_binning: monotonic_trend must be one of 'auto', 'auto_asc_desc', 'ascending', 'descending', 'peak', 'valley', None, got {repr}", "ValueError: woe_binning: monotonic_trend must be one of 'auto', 'auto_asc_desc', 'ascending', 'descending', 'peak', 'valley', None, got {repr}", "", ""], "stage": "fit_data", "value": "str|None", "doc": "The event-rate trend over the bins (None: no trend, code 0)."},
+        {"name": "min_event_rate_diff", "type": "number", "default": 0, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: woe_binning: min_event_rate_diff must be a real number, got {repr}", "TypeError: woe_binning: min_event_rate_diff must be a real number, got {repr}", "TypeError: woe_binning: min_event_rate_diff must be a real number, got {repr}"], "stage": "fit_data", "value": "int|float", "doc": "Minimum event-rate difference between consecutive bins, in [0, 1)."},
+        {"name": "cat_cutoff", "type": "number", "default": null, "none": 0, "none_flag_word": 26, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: woe_binning: cat_cutoff must be a real number, got {repr}", "TypeError: woe_binning: cat_cutoff must be a real number, got {repr}", ""], "stage": "fit_data", "value": "int|float|None", "doc": "Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none)."},
+        {"name": "divergence", "type": "enum", "default": "iv", "spellings": {"iv": 0}, "enum_text": "NotImplementedError: woe_binning: divergence must be 'iv' (the objective of the exact merge)", "kind_texts": ["ValueError: woe_binning: divergence must be one of 'iv', got {repr}", "ValueError: woe_binning: divergence must be one of 'iv', got {repr}", "ValueError: woe_binning: divergence must be one of 'iv', got {repr}", "", "ValueError: woe_binning: divergence must be one of 'iv', got {repr}"], "stage": "construct", "value": "str", "doc": "The merge's objective: 'iv'."},
+        {"name": "solver", "type": "enum", "default": "cp", "spellings": {"cp": 0, "mip": 1, "dp": 2}, "refused": {"ls": "NotImplementedError: woe_binning: solver 'ls' (a local-search heuristic) is not supported; the exact solvers 'cp', 'mip' and 'dp' all run the exact dynamic programme"}, "enum_text": "ValueError: woe_binning: solver must be 'cp', 'mip' or 'dp'", "kind_texts": ["ValueError: woe_binning: solver must be one of 'cp', 'mip', 'dp', got {repr}", "ValueError: woe_binning: solver must be one of 'cp', 'mip', 'dp', got {repr}", "ValueError: woe_binning: solver must be one of 'cp', 'mip', 'dp', got {repr}", "", "ValueError: woe_binning: solver must be one of 'cp', 'mip', 'dp', got {repr}"], "stage": "construct", "value": "str", "doc": "Every exact solver name runs the exact dynamic programme."},
+        {"name": "max_pvalue", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|float|None", "doc": "Must be None."},
+        {"name": "gamma", "type": "number", "default": 0, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: woe_binning: gamma must be a real number, got {repr}", "TypeError: woe_binning: gamma must be a real number, got {repr}", "TypeError: woe_binning: gamma must be a real number, got {repr}"], "stage": "construct", "value": "int|float", "doc": "Must be 0 (no IV regularization)."},
+        {"name": "user_splits", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: woe_binning: user_splits is not supported (the prebins come from prebinning_method)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|array|None", "doc": "Must be None."},
+        {"name": "cat_unknown", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: woe_binning: cat_unknown is not supported (an unseen category is transformed as the missing bin)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|float|str|None", "doc": "Must be None."},
+        {"name": "class_weight", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: woe_binning: class_weight is not supported (the table counts records)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|dict|None", "doc": "Must be None."},
+        {"name": "outlier_detector", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: woe_binning: outlier_detector is not supported (no outlier filtering)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Must be None."},
+        {"name": "split_digits", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: woe_binning: split_digits is not supported (splits are float32 words)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Must be None."},
+        {"name": "outlier_params", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: woe_binning: outlier_params is not supported (no outlier filtering)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "dict|None", "doc": "Must be None."},
+        {"name": "user_splits_fixed", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: woe_binning: user_splits_fixed is not supported (the prebins come from prebinning_method)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|array|None", "doc": "Must be None."},
+        {"name": "max_pvalue_policy", "type": "enum", "default": "consecutive", "pack": {"int": 15}, "spellings": {"consecutive": 0, "all": 1}, "enum_text": "ValueError: woe_binning: max_pvalue_policy must be 'consecutive' or 'all'", "kind_texts": ["ValueError: woe_binning: max_pvalue_policy must be one of 'consecutive', 'all', got {repr}", "ValueError: woe_binning: max_pvalue_policy must be one of 'consecutive', 'all', got {repr}", "ValueError: woe_binning: max_pvalue_policy must be one of 'consecutive', 'all', got {repr}", "", "ValueError: woe_binning: max_pvalue_policy must be one of 'consecutive', 'all', got {repr}"], "stage": "construct", "value": "str", "doc": "Only used with max_pvalue, which is not supported."},
+        {"name": "mip_solver", "type": "ignored", "default": "bop", "kind_texts": ["ValueError: woe_binning: mip_solver must be one of a solver name, got {repr}", "ValueError: woe_binning: mip_solver must be one of a solver name, got {repr}", "ValueError: woe_binning: mip_solver must be one of a solver name, got {repr}", "", "ValueError: woe_binning: mip_solver must be one of a solver name, got {repr}"], "stage": "construct", "value": "str", "doc": "Accepted; the dynamic programme has no backend choice."},
+        {"name": "time_limit", "type": "number", "default": 100, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: woe_binning: time_limit must be a real number, got {repr}", "TypeError: woe_binning: time_limit must be a real number, got {repr}", "TypeError: woe_binning: time_limit must be a real number, got {repr}"], "stage": "construct", "value": "int|float", "doc": "Accepted (positive); the dynamic programme has no time limit."},
+        {"name": "verbose", "type": "truthy", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted; nothing is printed."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "n_features", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of features."},
+        {"name": "max_n_bins", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The bins' bound the tables are laid out by (the tables have max_n_bins + 3 columns)."},
+        {"name": "dtype", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Each feature's type, 'numerical' or 'categorical' (n_features values)."},
+        {"name": "n_bins", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's number of bins (n_features,)."},
+        {"name": "n_prebins", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's number of prebins (n_features,)."},
+        {"name": "n_valid", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's non-missing, non-special records (n_features,)."},
+        {"name": "splits", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Python's list of each feature's split points, concatenated feature by feature (feature j's n_splits[j] of them; a value equal to a split goes to the bin above it)."},
+        {"name": "n_splits", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The length of each feature's splits (n_features,): how the concatenated splits divide into Python's list."},
+        {"name": "categories", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Python's list of each feature's categories, concatenated feature by feature (n_categories[j] of feature j's)."},
+        {"name": "category_bins", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each category's bin, as categories."},
+        {"name": "n_categories", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The length of each feature's categories (0 for a numerical feature), (n_features,)."},
+        {"name": "status", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Each feature's status: 'OPTIMAL', 'INFEASIBLE' or 'NO_VALUES' (n_features values)."},
+        {"name": "monotonic_trend", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The trend each feature used (n_features values; 'none' for no trend)."},
+        {"name": "count", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Records per bin, (n_features, max_n_bins + 3): column max_n_bins the special bin, + 1 missing, + 2 others."},
+        {"name": "event", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Events per bin, as count."},
+        {"name": "non_event", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Non-events per bin, as count."},
+        {"name": "event_rate", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Event rate per bin, as count."},
+        {"name": "woe", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Weight of evidence per bin, as count."},
+        {"name": "iv", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Information value per bin, as count."},
+        {"name": "js", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Jensen-Shannon term per bin, as count."},
+        {"name": "total_iv", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each feature's information value (n_features,)."},
+        {"name": "total_js", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each feature's Jensen-Shannon divergence (n_features,)."},
+        {"name": "_binning", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The fitted binning's words, (w, n_features), column per feature: the binning argument of woe_transform, select_features_by_iv, scorecard_points and scorecard_score."}
+      ],
+      "conformance": {"refusal": {"param": "max_pvalue", "kind": "float", "value": 0.05, "text": "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)"}}
+    },
+    {
+      "name": "woe_transform",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).",
+      "signature": ["X", "binning", "*", "metric", "metric_special", "metric_missing", "show_digits", "check_input", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 1, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}, "w": {"int": 2}},
+      "mismatch_text": "ValueError: woe_transform: X has {expected} features, the binning has {got}",
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 4}, "pack": {"address": 1}, "shape_text": "ValueError: woe_transform: X must be 1-D or 2-D"},
+        {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 2}, "shape_text": "TypeError: woe_transform: binning must be the dict woe_binning returned"}
+      ],
+      "params": [
+        {"name": "metric", "type": "enum", "default": "woe", "pack": {"int": 3}, "spellings": {"woe": 0, "event_rate": 1, "indices": 2}, "refused": {"bins": "NotImplementedError: woe_transform: metric 'bins' (the bins' text labels) is not supported; use 'indices'"}, "enum_text": "ValueError: woe_transform: metric must be 'woe', 'event_rate' or 'indices'", "kind_texts": ["ValueError: woe_transform: metric must be one of 'woe', 'event_rate', 'indices', got {repr}", "ValueError: woe_transform: metric must be one of 'woe', 'event_rate', 'indices', got {repr}", "ValueError: woe_transform: metric must be one of 'woe', 'event_rate', 'indices', got {repr}", "", "ValueError: woe_transform: metric must be one of 'woe', 'event_rate', 'indices', got {repr}"], "stage": "fit", "value": "str", "doc": "The value returned per element: 'woe', 'event_rate' or 'indices' (the table row)."},
+        {"name": "metric_special", "type": "union", "default": 0, "pack": {"float": 0}, "forms": [{"accept": "number"}, {"accept": "spelling", "spellings": {"empirical": 1}, "words": {"5": "code"}, "enum_text": "ValueError: woe_transform: metric_special and metric_missing must be a number or 'empirical'"}], "kind_texts": ["", "", "TypeError: woe_transform: metric_special and metric_missing must be a real number, got {repr}", "", "TypeError: woe_transform: metric_special and metric_missing must be a real number, got {repr}"], "stage": "fit", "value": "int|float|str", "doc": "The value of special elements, or 'empirical' (their bin's metric)."},
+        {"name": "metric_missing", "type": "union", "default": 0, "pack": {"float": 1}, "forms": [{"accept": "number"}, {"accept": "spelling", "spellings": {"empirical": 1}, "words": {"6": "code"}, "enum_text": "ValueError: woe_transform: metric_special and metric_missing must be a number or 'empirical'"}], "kind_texts": ["", "", "TypeError: woe_transform: metric_special and metric_missing must be a real number, got {repr}", "", "TypeError: woe_transform: metric_special and metric_missing must be a real number, got {repr}"], "stage": "fit", "value": "int|float|str", "doc": "The value of missing elements, or 'empirical' (their bin's metric)."},
+        {"name": "show_digits", "type": "ignored", "default": 2, "kind_texts": ["", "TypeError: woe_transform: show_digits must be an integer, got {repr}", "TypeError: woe_transform: show_digits must be an integer, got {repr}", "TypeError: woe_transform: show_digits must be an integer, got {repr}", "TypeError: woe_transform: show_digits must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "Only affects text labels, which are not supported."},
+        {"name": "check_input", "type": "truthy", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "The input is always checked."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "transformed", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The float32 metric of every element (metric 'woe' or 'event_rate'), in X's shape: (n,) for a 1-D X, (n, n_features) for a 2-D one."},
+        {"name": "indices", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The int32 table row of every element (metric 'indices'), in X's shape."}
+      ],
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "bins", "text": "NotImplementedError: woe_transform: metric 'bins' (the bins' text labels) is not supported; use 'indices'"}}
+    },
+    {
+      "name": "select_features_by_iv",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).",
+      "signature": ["binning", "*", "min_iv", "max_iv", "top", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 2, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"w": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 1}, "shape_text": "TypeError: select_features_by_iv: binning must be the dict woe_binning returned"}
+      ],
+      "params": [
+        {"name": "min_iv", "type": "number", "default": 0.02, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: select_features_by_iv: min_iv must be a real number, got {repr}", "TypeError: select_features_by_iv: min_iv must be a real number, got {repr}", "TypeError: select_features_by_iv: min_iv must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "Minimum total IV."},
+        {"name": "max_iv", "type": "number", "default": null, "none": 0, "none_flag_word": 5, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: select_features_by_iv: max_iv must be a real number, got {repr}", "TypeError: select_features_by_iv: max_iv must be a real number, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "Maximum total IV (None: no maximum)."},
+        {"name": "top", "type": "number", "default": null, "none": 0, "none_flag_word": 4, "pack": {"int": 2}, "kind_texts": ["", "TypeError: select_features_by_iv: top must be an integer, got {repr}", "TypeError: select_features_by_iv: top must be an integer, got {repr}", "TypeError: select_features_by_iv: top must be an integer, got {repr}", ""], "stage": "fit", "value": "int|None", "doc": "Keep at most this many features (None: all)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "indices", "kind": "data", "dtype": "I32", "pack": {"address": 2}, "capacity": {"int": 3}, "bound": "d", "count": {"output": "sizes", "at": 0}, "doc": "Feature indices by total IV descending, a tie going to the lower index."},
+        {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 1, "hidden": true, "doc": "The number kept."}
+      ],
+      "conformance": {"refusal": {"param": "top", "kind": "float", "value": 2.5, "text": "TypeError: select_features_by_iv: top must be an integer, got 2.5"}}
+    },
+    {
+      "name": "scorecard_points",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).",
+      "signature": ["binning", "coef", "intercept", "*", "scaling_method", "scaling_method_params", "intercept_based", "reverse_scorecard", "rounding", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 3, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"w": {"int": 0}, "d": {"int": 1}, "r": {"int": 2}, "c": {"int": 3}},
+      "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 6}}],
+      "aux_keys": [{"address": 4, "keys": {"address": 5}, "length": {"int": 7}}],
+      "result_object": true,
+      "entry_result": true,
+      "arrays": [
+        {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 1}, "shape_text": "TypeError: scorecard_points: binning must be the dict woe_binning returned"},
+        {"name": "coef", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,c]", "rank_pack": {"int": 11}, "pack": {"address": 2}, "shape_text": "ValueError: scorecard_points: coef must be 1-D or 2-D", "finite_text": "ValueError: scorecard_points: coef must be finite"}
+      ],
+      "params": [
+        {"name": "intercept", "type": "number_list", "required": true, "pack": {"address": 3}, "scalar_as_list": true, "kind_texts": ["", "", "TypeError: scorecard_points: intercept must be a real number, got {repr}", "TypeError: scorecard_points: intercept must be a real number, got {repr}", "TypeError: scorecard_points: intercept must be a real number, got {repr}"], "stage": "fit_data", "value": "int|float|list|tuple|array", "doc": "The intercept: a number or a one-element array."},
+        {"name": "scaling_method", "type": "enum", "default": null, "pack": {"int": 5}, "spellings": {"pdo_odds": 1, "min_max": 2}, "enum_text": "ValueError: scorecard_points: scaling_method must be 'pdo_odds', 'min_max' or None", "kind_texts": ["ValueError: scorecard_points: scaling_method must be one of 'pdo_odds', 'min_max', None, got {repr}", "ValueError: scorecard_points: scaling_method must be one of 'pdo_odds', 'min_max', None, got {repr}", "ValueError: scorecard_points: scaling_method must be one of 'pdo_odds', 'min_max', None, got {repr}", "", ""], "stage": "fit_data", "value": "str|None", "doc": "'pdo_odds', 'min_max' or None (unscaled: code 0)."},
+        {"name": "scaling_method_params", "type": "dict", "dict_keys": "text", "default": null, "pack": {"address": 4}, "kind_texts": ["TypeError: scorecard_points: scaling_method_params must be a dict or None", "TypeError: scorecard_points: scaling_method_params must be a dict or None", "TypeError: scorecard_points: scaling_method_params must be a dict or None", "TypeError: scorecard_points: scaling_method_params must be a dict or None", ""], "stage": "fit_data", "value": "dict|None", "doc": "{'pdo', 'odds', 'scorecard_points'} for 'pdo_odds' (defaults 20, 50, 600); {'min', 'max'} for 'min_max'."},
+        {"name": "intercept_based", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Shift each feature's points so its lowest bin has 0; the shifts' sum is the intercept term."},
+        {"name": "reverse_scorecard", "type": "truthy", "default": false, "pack": {"int": 9}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Higher scores for a higher event probability."},
+        {"name": "rounding", "type": "truthy", "default": false, "pack": {"int": 10}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Round the points to integers (half to even)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "points", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The points, (n_features, max_n_bins + 3) in the columns of the binning tables."},
+        {"name": "factor", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The scaling factor."},
+        {"name": "offset", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The scaling offset."},
+        {"name": "min_log_odds", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The lowest log-odds over the bins."},
+        {"name": "max_log_odds", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The highest log-odds over the bins."},
+        {"name": "intercept_points", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The intercept term (intercept_based; else 0)."},
+        {"name": "scaling_method", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The scaling_method as given: one value, or none for None."},
+        {"name": "_points", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The points' words, (6 + max_n_bins + 3, n_features), column per feature: the points argument of scorecard_score."}
+      ],
+      "conformance": {"refusal": {"param": "scaling_method", "kind": "str", "value": "linear", "text": "ValueError: scorecard_points: scaling_method must be 'pdo_odds', 'min_max' or None"}}
+    },
+    {
+      "name": "scorecard_score",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).",
+      "signature": ["X", "binning", "points", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 4, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}, "w": {"int": 2}, "p": {"int": 3}, "e": {"int": 4}},
+      "mismatch_text": "ValueError: scorecard_score: X has {expected} features, the binning has {got}",
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: scorecard_score: X must be 1-D or 2-D"},
+        {"name": "binning", "role": "binning", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[w,d]", "pack": {"address": 2}, "shape_text": "TypeError: scorecard_score: binning must be the dict woe_binning returned"},
+        {"name": "points", "role": "points", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[p,e]", "pack": {"address": 3}, "shape_text": "TypeError: scorecard_score: points must be the dict scorecard_points returned"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "array", "dtype": "F32", "shape": "[n]", "pack": {"address": 4}, "doc": "The float32 score of every row."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "population_stability_index",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "Population stability index (PSI) of one variable, the bins taken from the expected sample.",
+      "signature": ["expected", "actual", "*", "bins", "strategy", "eps", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 5, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"ne": {"int": 0}, "d": {"int": 1}, "na": {"int": 2}, "da": {"int": 3}},
+      "aux_counts": [{"address": 3, "count": {"int": 4}}],
+      "result_object": true,
+      "entry_result": true,
+      "arrays": [
+        {"name": "expected", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[ne] or [ne,d]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "shape_text": "ValueError: population_stability_index: expected must be 1-D or 2-D"},
+        {"name": "actual", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na] or [na,da]", "rank_pack": {"int": 7}, "pack": {"address": 2}, "shape_text": "ValueError: population_stability_index: actual must be 1-D or 2-D"}
+      ],
+      "params": [
+        {"name": "bins", "type": "union", "default": 10, "pack": {"address": 3}, "forms": [{"accept": "int", "words": {"29": "value"}}, {"accept": "array"}], "kind_texts": ["", "ValueError: population_stability_index: bins must be 1-D or 2-D", "ValueError: population_stability_index: bins must be 1-D or 2-D", "ValueError: population_stability_index: bins must be 1-D or 2-D", "ValueError: population_stability_index: bins must be 1-D or 2-D", "", ""], "stage": "fit_data", "value": "int|list|array", "doc": "The number of bins (at least 2: an int, float word 1), or their interior edges (a 1-D array, strictly increasing, lent by address 3 with its count in int 4): the value kind the caller gives decides."},
+        {"name": "strategy", "type": "enum", "default": "quantile", "pack": {"int": 5}, "spellings": {"quantile": 0, "uniform": 1}, "enum_text": "ValueError: population_stability_index: strategy must be 'quantile' or 'uniform'", "kind_texts": ["ValueError: population_stability_index: strategy must be one of 'quantile', 'uniform', got {repr}", "ValueError: population_stability_index: strategy must be one of 'quantile', 'uniform', got {repr}", "ValueError: population_stability_index: strategy must be one of 'quantile', 'uniform', got {repr}", "", "ValueError: population_stability_index: strategy must be one of 'quantile', 'uniform', got {repr}"], "stage": "fit_data", "value": "str", "doc": "How the bins are taken from the expected sample."},
+        {"name": "eps", "type": "number", "default": 0.0001, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: population_stability_index: eps must be a real number, got {repr}", "TypeError: population_stability_index: eps must be a real number, got {repr}", "TypeError: population_stability_index: eps must be a real number, got {repr}"], "stage": "fit_data", "value": "int|float", "doc": "The proportion used for an empty bin, in (0, 1)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "psi", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The PSI."},
+        {"name": "edges", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The interior edges (n_edges,)."},
+        {"name": "expected_count", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Expected records per bin, the missing bin last (n_edges + 2,)."},
+        {"name": "actual_count", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Actual records per bin."},
+        {"name": "expected_pct", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Expected proportion per bin."},
+        {"name": "actual_pct", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Actual proportion per bin."},
+        {"name": "contribution", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each bin's term of the PSI."}
+      ],
+      "conformance": {"refusal": {"param": "strategy", "kind": "str", "value": "kmeans", "text": "ValueError: population_stability_index: strategy must be 'quantile' or 'uniform'"}}
+    },
+    {
+      "name": "characteristic_stability_index",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "Characteristic stability index (CSI) of every column: the PSI of each feature.",
+      "signature": ["expected", "actual", "*", "bins", "strategy", "eps", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 6, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"ne": {"int": 0}, "d": {"int": 1}, "na": {"int": 2}, "da": {"int": 3}},
+      "aux_counts": [{"address": 3, "count": {"int": 4}}],
+      "result_object": true,
+      "entry_result": true,
+      "arrays": [
+        {"name": "expected", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[ne] or [ne,d]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "shape_text": "ValueError: characteristic_stability_index: expected must be 1-D or 2-D"},
+        {"name": "actual", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na] or [na,da]", "rank_pack": {"int": 7}, "pack": {"address": 2}, "shape_text": "ValueError: characteristic_stability_index: actual must be 1-D or 2-D"}
+      ],
+      "params": [
+        {"name": "bins", "type": "union", "default": 10, "pack": {"address": 3}, "forms": [{"accept": "int", "words": {"29": "value"}}, {"accept": "array"}], "kind_texts": ["", "ValueError: characteristic_stability_index: bins must be 1-D or 2-D", "ValueError: characteristic_stability_index: bins must be 1-D or 2-D", "ValueError: characteristic_stability_index: bins must be 1-D or 2-D", "ValueError: characteristic_stability_index: bins must be 1-D or 2-D", "", ""], "stage": "fit_data", "value": "int|list|array", "doc": "The number of bins (at least 2: an int, float word 1), or their interior edges (a 1-D array, strictly increasing, lent by address 3 with its count in int 4): the value kind the caller gives decides."},
+        {"name": "strategy", "type": "enum", "default": "quantile", "pack": {"int": 5}, "spellings": {"quantile": 0, "uniform": 1}, "enum_text": "ValueError: characteristic_stability_index: strategy must be 'quantile' or 'uniform'", "kind_texts": ["ValueError: characteristic_stability_index: strategy must be one of 'quantile', 'uniform', got {repr}", "ValueError: characteristic_stability_index: strategy must be one of 'quantile', 'uniform', got {repr}", "ValueError: characteristic_stability_index: strategy must be one of 'quantile', 'uniform', got {repr}", "", "ValueError: characteristic_stability_index: strategy must be one of 'quantile', 'uniform', got {repr}"], "stage": "fit_data", "value": "str", "doc": "How the bins are taken from the expected sample."},
+        {"name": "eps", "type": "number", "default": 0.0001, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: characteristic_stability_index: eps must be a real number, got {repr}", "TypeError: characteristic_stability_index: eps must be a real number, got {repr}", "TypeError: characteristic_stability_index: eps must be a real number, got {repr}"], "stage": "fit_data", "value": "int|float", "doc": "The proportion used for an empty bin, in (0, 1)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "csi", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each column's index (n_features,)."},
+        {"name": "n_bins", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each column's bins (its edges plus one), (n_features,)."},
+        {"name": "edges", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Python's list of each column's interior edges, concatenated column by column (n_bins[j] - 1 of column j's)."},
+        {"name": "expected_count", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Expected records per bin, (n_features, bins + 1): the missing bin last; entries past a column's bins 0."},
+        {"name": "actual_count", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Actual records per bin, as expected_count."},
+        {"name": "expected_pct", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Expected proportion per bin, as expected_count."},
+        {"name": "actual_pct", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Actual proportion per bin, as expected_count."},
+        {"name": "contribution", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each bin's term, as expected_count."}
+      ],
+      "conformance": {"refusal": {"param": "strategy", "kind": "str", "value": "kmeans", "text": "ValueError: characteristic_stability_index: strategy must be 'quantile' or 'uniform'"}}
+    },
+    {
+      "name": "ks_2samp",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.",
+      "signature": ["data1", "data2", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 7, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"n1": {"int": 0}, "d": {"int": 1}, "n2": {"int": 2}, "d2": {"int": 3}},
+      "texts": [{"param": "alternative", "address": 3, "length": {"int": 4}}],
+      "result_object": true,
+      "entry_result": true,
+      "arrays": [
+        {"name": "data1", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n1] or [n1,d]", "rank_pack": {"int": 9}, "pack": {"address": 1}, "shape_text": "ValueError: ks_2samp: data1 must be 1-D or 2-D"},
+        {"name": "data2", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n2] or [n2,d2]", "rank_pack": {"int": 10}, "pack": {"address": 2}, "shape_text": "ValueError: ks_2samp: data2 must be 1-D or 2-D"}
+      ],
+      "params": [
+        {"name": "alternative", "type": "ignored", "default": "two-sided", "kind_texts": ["ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}"], "stage": "construct", "value": "str", "doc": "'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case)."},
+        {"name": "method", "type": "enum", "default": "auto", "pack": {"int": 5}, "spellings": {"auto": 0, "exact": 1, "asymp": 2}, "enum_text": "ValueError: ks_2samp: method must be 'auto', 'exact' or 'asymp'", "kind_texts": ["ValueError: ks_2samp: method must be one of 'auto', 'exact', 'asymp', got {repr}", "ValueError: ks_2samp: method must be one of 'auto', 'exact', 'asymp', got {repr}", "ValueError: ks_2samp: method must be one of 'auto', 'exact', 'asymp', got {repr}", "", "ValueError: ks_2samp: method must be one of 'auto', 'exact', 'asymp', got {repr}"], "stage": "construct", "value": "str", "doc": "How the p-value is computed: exact, asymptotic, or exact up to 10000 values."},
+        {"name": "axis", "type": "number", "default": 0, "pack": {"int": 6}, "kind_texts": ["", "TypeError: ks_2samp: axis must be an integer, got {repr}", "TypeError: ks_2samp: axis must be an integer, got {repr}", "TypeError: ks_2samp: axis must be an integer, got {repr}", "TypeError: ks_2samp: axis must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "Only 0 (the samples along the rows) is supported."},
+        {"name": "nan_policy", "type": "enum", "default": "propagate", "pack": {"int": 7}, "spellings": {"propagate": 0, "raise": 1}, "refused": {"omit": "NotImplementedError: ks_2samp: nan_policy 'omit' is not supported"}, "enum_text": "ValueError: ks_2samp: nan_policy must be 'propagate' or 'raise'", "kind_texts": ["ValueError: ks_2samp: nan_policy must be one of 'propagate', 'raise', got {repr}", "ValueError: ks_2samp: nan_policy must be one of 'propagate', 'raise', got {repr}", "ValueError: ks_2samp: nan_policy must be one of 'propagate', 'raise', got {repr}", "", "ValueError: ks_2samp: nan_policy must be one of 'propagate', 'raise', got {repr}"], "stage": "construct", "value": "str", "doc": "A NaN gives NaN results, or raises ValueError."},
+        {"name": "keepdims", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False is supported."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The KS statistic: a float64 number for 1-D samples, a float32 array (n_columns,) for 2-D ones (the field's dtype and rank say which)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Its p-value, as statistic."},
+        {"name": "statistic_location", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The pooled value where the statistic is attained, as statistic."},
+        {"name": "statistic_sign", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "+1 when data1's distribution function is above data2's there, else -1: an int64 number for 1-D samples, an int32 array for 2-D ones."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "permutation", "text": "ValueError: ks_2samp: method must be 'auto', 'exact' or 'asymp'"}}
+    },
+    {
+      "name": "scorecard_ks",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.",
+      "signature": ["y_true", "y_score", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 8, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"ny": {"int": 0}, "n": {"int": 1}},
+      "result_object": true,
+      "arrays": [
+        {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 2}, "shape": "[ny]", "pack": {"address": 1}, "shape_text": "ValueError: scorecard_ks: y_true must be one-dimensional"},
+        {"name": "y_score", "role": "scores", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 2}, "shape_text": "ValueError: scorecard_ks: y_score must be 1-D", "finite_text": "ValueError: scorecard_ks: y_score must be finite"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The KS statistic."},
+        {"name": "pvalue", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "elements": 1, "doc": "Its two-sided p-value (ks_2samp's)."},
+        {"name": "threshold", "kind": "scalar", "dtype": "F64", "pack": {"address": 5}, "elements": 1, "doc": "The score where the maximum is attained."},
+        {"name": "n_event", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "doc": "The events."},
+        {"name": "n_non_event", "kind": "scalar", "dtype": "I64", "pack": {"address": 7}, "elements": 1, "doc": "The non-events."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "logistic_inference",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).",
+      "signature": ["estimator", "X", "y", "*", "cov_type", "alpha", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 9, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}, "ny": {"int": 2}},
+      "takes_estimator": true,
+      "result_object": true,
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: logistic_inference: X must be 1-D or 2-D", "finite_text": "ValueError: logistic_inference: X must be finite"},
+        {"name": "y", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[ny]", "pack": {"address": 2}, "shape_text": "ValueError: logistic_inference: y must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "roles": ["classifier"], "role_text": "TypeError: logistic_inference: estimator must be a fitted mojolearn LogisticRegression", "pack": {"int": 4}, "kind_texts": ["TypeError: logistic_inference: estimator must be a fitted mojolearn LogisticRegression", "TypeError: logistic_inference: estimator must be a fitted mojolearn LogisticRegression", "TypeError: logistic_inference: estimator must be a fitted mojolearn LogisticRegression", "TypeError: logistic_inference: estimator must be a fitted mojolearn LogisticRegression", "TypeError: logistic_inference: estimator must be a fitted mojolearn LogisticRegression"], "stage": "construct", "value": "estimator", "doc": "A fitted two-class LogisticRegression state of this library with penalty 'l2' or None and no class_weight (its handle reaches the entry: S-EST)."},
+        {"name": "cov_type", "type": "enum", "default": "nonrobust", "pack": {"int": 5}, "spellings": {"nonrobust": 0, "HC0": 1, "HC1": 2}, "refused": {"HC2": "NotImplementedError: logistic_inference: cov_type 'HC2' is not supported", "HC3": "NotImplementedError: logistic_inference: cov_type 'HC3' is not supported"}, "enum_text": "ValueError: logistic_inference: cov_type must be 'nonrobust', 'HC0' or 'HC1'", "kind_texts": ["ValueError: logistic_inference: cov_type must be one of 'nonrobust', 'HC0', 'HC1', got {repr}", "ValueError: logistic_inference: cov_type must be one of 'nonrobust', 'HC0', 'HC1', got {repr}", "ValueError: logistic_inference: cov_type must be one of 'nonrobust', 'HC0', 'HC1', got {repr}", "", "ValueError: logistic_inference: cov_type must be one of 'nonrobust', 'HC0', 'HC1', got {repr}"], "stage": "fit_data", "value": "str", "doc": "The covariance estimator."},
+        {"name": "alpha", "type": "number", "default": 0.05, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: logistic_inference: alpha must be a real number, got {repr}", "TypeError: logistic_inference: alpha must be a real number, got {repr}", "TypeError: logistic_inference: alpha must be a real number, got {repr}"], "stage": "fit_data", "value": "int|float", "doc": "The confidence intervals' level is 1 - alpha, in (0, 1)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "params", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The coefficients, the intercept first ('const'), (n_params,)."},
+        {"name": "bse", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Their standard errors."},
+        {"name": "tvalues", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The z statistics."},
+        {"name": "pvalues", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Their p-values."},
+        {"name": "_conf_int", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "conf_int() at alpha, (n_params, 2)."},
+        {"name": "_cov_params", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "cov_params(), (n_params, n_params)."},
+        {"name": "_alpha", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The alpha of the stored intervals."},
+        {"name": "exog_names", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The parameters' names: 'const' with an intercept, then 'x1', 'x2', ... (n_params values)."},
+        {"name": "llf", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The log-likelihood."},
+        {"name": "llnull", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The constant-only model's log-likelihood."},
+        {"name": "llr", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The likelihood-ratio statistic."},
+        {"name": "llr_pvalue", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Its p-value."},
+        {"name": "prsquared", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "McFadden's pseudo R-squared."},
+        {"name": "aic", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Akaike's information criterion."},
+        {"name": "bic", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Bayesian information criterion."},
+        {"name": "df_model", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The model's degrees of freedom: the parameters less one (statsmodels' rank(exog) - 1)."},
+        {"name": "df_resid", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The residual degrees of freedom."},
+        {"name": "nobs", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of observations."},
+        {"name": "k_constant", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1 with an intercept, else 0."},
+        {"name": "cov_type", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The covariance estimator as given (one value)."},
+        {"name": "penalized", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1 for an L2-penalized fit, else 0."}
+      ],
+      "conformance": {"refusal": {"param": "cov_type", "kind": "str", "value": "HC3", "text": "NotImplementedError: logistic_inference: cov_type 'HC3' is not supported"}}
+    }
+  ]
+}
