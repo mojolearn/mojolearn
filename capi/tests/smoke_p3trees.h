@@ -25,7 +25,10 @@
  *   6. DARTClassifier init_score_: one value for two classes (bindings/trees_public_dart_door.mojo:186).
  *   7. RandomTreesEmbedding(n_estimators=4, max_depth=2, random_state=0): every transform row is one-hot per tree (its
  *      values 0 / 1 summing to n_trees_; the door's `rte_transform_run`), apply n x n_trees_.
- *   8. HostForest, ImportedTreeModel: refused at construction in their c_pending words (core/schema/trees_extra.json).
+ *      fit_transform (a RESULT, op FIT with fit_output TRANSFORM) equals the fit then transform.
+ *   8. HostForest.from_file: a RandomForestClassifier / ExtraTreesRegressor file loads through mojolearn_model_load on
+ *      the CPU (decision (k)) and predicts what the saved model predicts. HostForest and ImportedTreeModel BY NAME:
+ *      refused at construction in their c_pending words (core/schema/trees_extra.json).
  */
 #ifndef MOJOLEARN_SMOKE_P3TREES_H
 #define MOJOLEARN_SMOKE_P3TREES_H
@@ -311,6 +314,28 @@ static void p3trees_embedding_case(void) {
     int32_t leaves[P3TREES_N * 4];
     OK(p3trees_call(family, state, MOJOLEARN_OP_PREDICT, 76, leaves, 4, MOJOLEARN_DTYPE_I32));  /* apply */
     for (int i = 0; i < P3TREES_N * 4; i++) CHECK(leaves[i] >= 0, "RandomTreesEmbedding.apply[%d] = %d", i, leaves[i]);
+    /* fit_transform as a RESULT (ABI 10, audit-p3-m-trees SHARED NEED 2): op FIT with the flags' query field the
+     * method's fit_output (MOJOLEARN_OP_TRANSFORM), no dst; the refit with the same random_state is the same forest,
+     * so its `embedding` equals the transform above (bindings/trees_public_dart_door.mojo `_rte_fit` then
+     * `_rte_transform` on the same X) */
+    int64_t result = 0, er = 0, ec = 0, et = -1;
+    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_FIT, MOJOLEARN_CONFORMANCE_X, P3TREES_N, P3TREES_D,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
+                                   NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                   MOJOLEARN_OP_TRANSFORM, NULL, &result));
+    if (result != 0) {
+        double embedded[P3TREES_N * P3TREES_MAXOUT];
+        OK(mojolearn_result_get(result, "embedding", embedded, (int64_t)sizeof embedded, MOJOLEARN_DTYPE_F64, &er, &ec,
+                                &et));
+        CHECK(er == P3TREES_N && ec == width, "RandomTreesEmbedding.fit_transform embedding %lld x %lld (want %d x %lld)",
+              (long long)er, (long long)ec, P3TREES_N, (long long)width);
+        if (er == P3TREES_N && ec == width)
+            CHECK(memcmp(embedded, out, (size_t)(P3TREES_N * width) * sizeof(double)) == 0,
+                  "RandomTreesEmbedding.fit_transform equals fit then transform");
+        OK(mojolearn_result_free(result));
+    } else {
+        CHECK(0, "RandomTreesEmbedding.fit_transform kept no RESULT");
+    }
     OK(mojolearn_member_free(family, state));
     /* sparse_output=True: refused by name at fit (bindings/trees_public_dart_door.mojo `_rte_validate` :294) */
     OK(p3trees_new1("RandomTreesEmbedding", "sparse_output", MOJOLEARN_VALUE_BOOL, 1.0, 1, NULL, &family, &state));
@@ -322,8 +347,52 @@ static void p3trees_embedding_case(void) {
     }
 }
 
+/* HostForest.from_file from C (decision (k), capi/mojolearn_core.h mojolearn_model_load: "a forest file Python's
+ * HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library"): the bytes a fitted
+ * forest saves load on MOJOLEARN_DEVICE_CPU (HostForest predicts on the CPU) and predict what the saved model
+ * predicts, bit for bit (Python's HostForest.predict / predict_proba: "the same values as the estimator's own",
+ * bindings/mojolearn/_forest_host.py:208-223; identical mode: the same bits on every device) */
+static void p3trees_host_forest_one(const char *est, int classifier) {
+    int64_t family = -1, state = 0, family2 = -1, state2 = 0, length = 0;
+    const char *k[2] = {"n_estimators", "random_state"};
+    int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, ii[2] = {5, 0};
+    double nn[2] = {0, 0};
+    double labels[P3TREES_N];
+    for (int i = 0; i < P3TREES_N; i++)
+        labels[i] = classifier ? (double)MOJOLEARN_CONFORMANCE_Y_CODES[i] : (double)MOJOLEARN_CONFORMANCE_Y[i];
+    OK(mojolearn_estimator_new_named(est, 2, k, kk, nn, ii, NULL, NULL, &family, &state));
+    if (state == 0) return;
+    OK(p3trees_fit(family, state, labels, MOJOLEARN_DTYPE_F64, classifier ? MOJOLEARN_CLASSES_LABELS : 0, NULL));
+    OK(mojolearn_model_save(family, state, NULL, 0, &length));
+    if (length <= 0) {
+        CHECK(0, "%s: model_save sized %lld bytes", est, (long long)length);
+        OK(mojolearn_member_free(family, state));
+        return;
+    }
+    void *file = malloc((size_t)length);
+    OK(mojolearn_model_save(family, state, file, length, &length));
+    OK(mojolearn_model_load(file, length, MOJOLEARN_DEVICE_CPU, &family2, &state2));
+    free(file);
+    if (state2 != 0) {
+        int64_t op = classifier ? MOJOLEARN_OP_PREDICT_PROBA : MOJOLEARN_OP_PREDICT;
+        int64_t cols = classifier ? MOJOLEARN_CONFORMANCE_CLASSES : 1;
+        double a[P3TREES_N * 2], b[P3TREES_N * 2];
+        memset(a, 0, sizeof a);
+        memset(b, 0, sizeof b);
+        OK(p3trees_call(family, state, op, -1, a, cols, MOJOLEARN_DTYPE_F64));
+        OK(p3trees_call(family2, state2, op, -1, b, cols, MOJOLEARN_DTYPE_F64));
+        CHECK(memcmp(a, b, sizeof a) == 0, "%s loaded from its file on the CPU (HostForest.from_file) predicts as the "
+              "saved model", est);
+        OK(mojolearn_member_free(family2, state2));
+    }
+    OK(mojolearn_member_free(family, state));
+}
+
 static void p3trees_pending_case(void) {
     int64_t family = -1, state = 0;
+    p3trees_host_forest_one("RandomForestClassifier", 1);
+    p3trees_host_forest_one("ExtraTreesRegressor", 0);
+    /* the HostForest CLASS by name (its arrays constructor) stays refused: audit-p3-m-trees SHARED NEED 5 */
     REFUSED(mojolearn_estimator_new_named("HostForest", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
             "HostForest by name");
     CHECK(strstr(last_error(), "HostForest is not served by name yet") != NULL, "HostForest refusal: %s", last_error());
