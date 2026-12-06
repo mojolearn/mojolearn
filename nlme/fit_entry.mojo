@@ -10,9 +10,11 @@ nlme/device_column.mojo `NlmeDeviceColumn`, the same bodies the door's routes an
   nlme_settings_of_words(words)        the NEW words (nlme/settings_words.mojo) as `NlmeSettings`; a packed refusal of
                                        the constructor values raised in the door's words (its `_parse`)
   nlme_saem_of_words(words)            `SaemSettings` (method='saem'); SAEM's packed refusal raised
-  nlme_record_table(x, dv, ...)        the records as the door's admitted columns (`_admit_records`): the C form's
-                                       record table X (ID, TIME[, AMT .. ADDL, COV ...]) split into the float32
-                                       columns `NlmeRecordInput` names, ONE pass over the rows across the host's cores
+  nlme_record_table(x, dv, ...)        the records as the door's admitted columns (`_admit_records`): X (ID, TIME)
+                                       split into two float32 columns (ONE pass over the rows across the host's cores),
+                                       DV (y), and the keyword arrays AMT .. ADDL, COV read in place in the method's
+                                       option words (Python's keyword arrays; audit p3-n-nlme: was a wide X with
+                                       default columns, a form Python does not have)
   nlme_fit_run[C](...)                 records -> the column's fit (or SAEM fit) -> `NlmeFitted` (the door's PACK, as
                                        typed blocks: every fitted attribute, in input order where per record)
   nlme_predict_run[C](...)             the fitted subjects' etas by id, the column's predict, PRED or IPRED in input
@@ -25,15 +27,21 @@ ONE BODY. Every step calls the bodies the door calls: nlme/records.mojo `nlme_re
 nlme/driver.mojo `nlme_omega`. Nothing is copied from the door: the door's own sequence stays in bindings/ until the
 Python pass, which switches its RUN to these functions (`_nlme_fit` -> `nlme_fit_run`, ...) and deletes its copy.
 
-BITS: the same as the Python door on the same column (the same bodies, the same float32 columns: the C form's X
-columns are the door's admitted columns, an absent item's default column being exactly what `_normalise` reads for
-an absent column). Subjects are the independent units: the column runs them across the host's cores or on the device;
-the record table's split and every per-record output are parallel over row chunks.
+BITS: the same as the Python door on the same column (the same bodies, the same float32 columns: the door admits
+every record column with admit_f32, so ID, TIME, DV, the doses and the covariates are float32 there too; the C path
+rounds each value to float32 once, X by the core's cast and a keyword array by its matrix_words pack, the same
+rounding; an absent keyword array is an absent column, address 0, exactly as the door passes None). Times are NOT read
+in float64 "as given": the door and the kernels read float32 times, so a float64 reading would differ from Python's
+bits (records whose float64 times differ but round to one float32 time are equal-time records on both paths). Subjects
+are the independent units: the column runs them across the host's cores or on the device; the split of X and every
+per-record output are parallel over row chunks.
 
 Typed Mojo only; no Python, no allocation per record beyond the door's own arrays.
 """
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
+from core.admitted_f32_plan import admitted_empty_refuse
+from core.cluster_member_words import member_words_f32_slots
 from nlme.layout import MKMAX, MQ, MC, METHOD_SAEM, DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
 from nlme.driver import NlmeShape, NlmeFitResult, nlme_omega
@@ -55,8 +63,18 @@ from nlme.settings_words import (
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
-#: the record table's columns before COV's (the C form, core/schema/nlme.json "source")
-comptime NLME_TABLE_ITEMS = 10
+#: X's columns on the C path: ID and TIME (Python's first two positional arrays; core/schema/nlme.json "source")
+comptime NLME_TABLE_ITEMS = 2
+#: the record items Python's fit / predict / simulate take as keyword arrays, in its signature's order: AMT, EVID, MDV,
+#: RATE, CMT, SS, II, ADDL, then COV. On the C path each is the method keyword of that name, packed by the schema as
+#: `matrix_words` (core/member_schema.mojo `_array_pack`): a header of three option words (given, rows, cols) at
+#: first + 3 j, and the given arrays' float32 values two per word after the nine headers, in this order (an absent
+#: array packs its header with given 0 and no values). The method's first header word: fit 0, predict 1 (after kind),
+#: simulate 2 (after seed, n_replicates).
+comptime NLME_KEYWORD_ITEMS = 9
+comptime NLME_FIT_FIRST = 0
+comptime NLME_PREDICT_FIRST = 1
+comptime NLME_SIMULATE_FIRST = 2
 
 #: covariance_message_'s codes (core/schema/nlme.json text_codes): the texts nlme/driver.mojo `_cov_fail` and
 #: nlme/saem_driver.mojo write, in that order
@@ -186,66 +204,125 @@ def nlme_saem_of_words(words: List[Float64]) raises -> SaemSettings:
 
 
 struct NlmeRecordTable(Movable):
-    """The admitted float32 columns of the C form's record table (the door's `_Columns`): the ten items
-    column-major (an absent one 0: the records read its default), COV row-major, kept alive while `input` is read."""
+    """The admitted float32 columns of the C call (the door's `_Columns`): ID and TIME split out of X column-major
+    (`items`, kept alive while `input` is read); AMT .. ADDL and COV are read IN PLACE in the method's option words
+    (the call's own storage, alive for the call), as the door reads each admitted column where it is."""
     var items: List[Float32]
-    var cov: List[Float32]
     var input: NlmeRecordInput
 
-    def __init__(out self, var items: List[Float32], var cov: List[Float32], var input: NlmeRecordInput):
+    def __init__(out self, var items: List[Float32], var input: NlmeRecordInput):
         self.items = items^
-        self.cov = cov^
         self.input = input^
 
 
+def _keyword_name(j: Int) -> String:
+    if j == 0:
+        return String("AMT")
+    if j == 1:
+        return String("EVID")
+    if j == 2:
+        return String("MDV")
+    if j == 3:
+        return String("RATE")
+    if j == 4:
+        return String("CMT")
+    if j == 5:
+        return String("SS")
+    if j == 6:
+        return String("II")
+    if j == 7:
+        return String("ADDL")
+    return String("COV")
+
+
+def _empty_refusal(name: String, shape: String) raises:
+    """The product's one empty-input refusal (core/admitted_f32_plan.mojo `admitted_empty_refuse`, which the door's
+    admit_f32 raises), as the ValueError the door raises it as."""
+    try:
+        admitted_empty_refuse(name, shape, False)
+    except error:
+        raise Error("ValueError: " + String(error))
+
+
 def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset: Int, dv_data: Int, dv_rows: Int,
-                      with_dv: Bool, model: Int, ncov_needed: Int) raises -> NlmeRecordTable:
-    """The door's `_admit_records` (bindings/nlme_native_door.mojo:506-547) over the C form: X `rows` x `cols`
-    float32 (row i at (x_offset + i) * x_stride), 2 columns (ID, TIME) or NLME_TABLE_ITEMS + c (ID, TIME, AMT, EVID,
-    MDV, RATE, CMT, SS, II, ADDL, then COV's c columns); DV `dv_rows` float32 at `dv_data` (fit). The refusals are the
-    door's (DV's length, COV's width); X's width is the C form's own rule. One pass over the rows across the host's
-    cores (the split is the one copy the C form costs: the door admitted each column where the caller held it)."""
-    if cols != 2 and cols < NLME_TABLE_ITEMS:
-        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects takes X as the records: 2 columns (ID, "
-                    "TIME) or " + String(NLME_TABLE_ITEMS) + " and more (ID, TIME, AMT, EVID, MDV, RATE, CMT, SS, II, "
-                    "ADDL, then COV's columns), got " + String(cols))
+                      with_dv: Bool, model: Int, ncov_needed: Int, params: Int, param_count: Int,
+                      first: Int) raises -> NlmeRecordTable:
+    """The door's `_admit_records` (bindings/nlme_native_door.mojo:506-547) over the C call, in its order: ID and TIME
+    from X (`rows` x 2 float32, row i at (x_offset + i) * x_stride), DV `dv_rows` float32 at `dv_data` (fit), then
+    the keyword arrays AMT .. ADDL and COV from the method's option words at `params` (`param_count` words; headers
+    from word `first`, module note on NLME_KEYWORD_ITEMS). The refusals are the door's, in its order: a 1-D item's
+    rank (admit_x's words), emptiness, its length against ID's; COV's rows; COV's width against the covariate effects.
+    The split of ID and TIME is one parallel pass over the rows; nothing else is copied."""
+    if cols != NLME_TABLE_ITEMS:
+        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects takes X as the records' ID and TIME "
+                    "columns (rows x 2; AMT, EVID, MDV, RATE, CMT, SS, II, ADDL and COV are keyword arrays, as "
+                    "Python's fit, predict and simulate take them), got " + String(cols) + " columns")
     var n = rows
     if with_dv:
         if dv_data == 0 or dv_rows == 0:
             raise Error("ValueError: DV is required to fit")
         if dv_rows != n:
             raise Error("ValueError: DV has " + String(dv_rows) + " values; ID has " + String(n))
-    var ncov = cols - NLME_TABLE_ITEMS if cols >= NLME_TABLE_ITEMS else 0
+    # the keyword arrays, in the door's order, read in place
+    var addr = List[Int](length=NLME_KEYWORD_ITEMS - 1, fill=0)
+    var cov = 0
+    var ncov = 0
+    var o = _F64P(unsafe_from_address=params)
+    var at = first + 3 * NLME_KEYWORD_ITEMS
+    for j in range(NLME_KEYWORD_ITEMS):  # small-loop(the nine keyword arrays' headers, once per call)
+        var h = first + 3 * j
+        if params == 0 or param_count < h + 3 or o[h] == 0.0:
+            continue
+        var r = Int(o[h + 1])
+        var c = Int(o[h + 2])
+        var count = r * c
+        var slots = member_words_f32_slots(count)
+        if at + slots > param_count:
+            raise Error("member ABI: NonlinearMixedEffects' option words end inside the keyword array "
+                        + _keyword_name(j))
+        var address = params + 8 * at
+        at += slots
+        var name = _keyword_name(j)
+        if j < NLME_KEYWORD_ITEMS - 1:
+            # the door's `_column`: admit_f32(value, 1, name) (rank 1: a matrix of more than one row is refused in
+            # admit_x's words; a 1 x m matrix is the C form of a vector), then its length against ID's
+            if r > 1:
+                raise Error("ValueError: mojolearn: " + name + " must be 1-D, got 2-D shape (" + String(r) + ", "
+                            + String(c) + ")")
+            if count == 0:
+                _empty_refusal(name, String("(0,)"))
+            if count != n:
+                raise Error("ValueError: " + name + " has " + String(count) + " values; ID has " + String(n))
+            addr[j] = address
+        else:
+            # COV: admit_f32(value, -1) row-major; a vector is one covariate (`ncov = cols if ndim == 2 else 1`)
+            if count == 0:
+                _empty_refusal(name, String("(0,)") if r <= 1 else "(" + String(r) + ", " + String(c) + ")")
+            ncov = 1 if (r == 1 and n != 1) else c
+            if count != n * ncov:
+                raise Error("ValueError: COV must have one row per record")
+            cov = address
     if ncov < ncov_needed:
         raise Error("ValueError: the covariate effects read COV column " + String(ncov_needed - 1) + " but COV has "
                     + String(ncov) + " column(s)")
-    var width = min(cols, NLME_TABLE_ITEMS)
-    var items = List[Float32](length=max(1, n * width), fill=Float32(0.0))
-    var cov = List[Float32](length=max(1, n * ncov), fill=Float32(0.0))
+    var items = List[Float32](length=max(1, n * NLME_TABLE_ITEMS), fill=Float32(0.0))
     var ip = _F32P(unsafe_from_address=Int(items.unsafe_ptr()))
-    var cp = _F32P(unsafe_from_address=Int(cov.unsafe_ptr()))
     var xp = _F32P(unsafe_from_address=x_data)
     var stride = x_stride if x_stride > 0 else cols
     var tasks = max(1, host_predict_task_count_work(n, n * cols))
     var chunk = (n + tasks - 1) // tasks
 
-    def split(t: Int) {imm ip, imm cp, imm xp, imm chunk, imm n, imm width, imm ncov, imm stride, imm x_offset}:
+    def split(t: Int) {imm ip, imm xp, imm chunk, imm n, imm stride, imm x_offset}:
         for i in range(t * chunk, min(n, t * chunk + chunk)):  # driver-loop: over one chunk's records (parallel chunks)
             var row = (x_offset + i) * stride
-            for j in range(width):  # driver-loop: over the record's items (at most ten)
-                ip[j * n + i] = xp[row + j]
-            for c in range(ncov):  # driver-loop: over the record's covariates
-                cp[i * ncov + c] = xp[row + NLME_TABLE_ITEMS + c]
+            ip[i] = xp[row]
+            ip[n + i] = xp[row + 1]
 
     host_parallelize(split, tasks)
     var base = Int(items.unsafe_ptr())
-    var col = List[Int](length=NLME_TABLE_ITEMS, fill=0)
-    for j in range(width):  # small-loop(the items the table carries)
-        col[j] = base + 4 * j * n
-    var input = NlmeRecordInput(n, ncov, model, with_dv, col[0], col[1], dv_data if with_dv else 0, col[2], col[3],
-                                col[4], col[5], col[6], col[7], col[8], col[9],
-                                Int(cov.unsafe_ptr()) if ncov > 0 else 0)
-    return NlmeRecordTable(items^, cov^, input^)
+    var input = NlmeRecordInput(n, ncov, model, with_dv, base, base + 4 * n, dv_data if with_dv else 0, addr[0],
+                                addr[1], addr[2], addr[3], addr[4], addr[5], addr[6], addr[7], cov)
+    return NlmeRecordTable(items^, input^)
 
 
 # ---------------------------------------------------------------- the fitted state (the door's PACK as typed blocks)

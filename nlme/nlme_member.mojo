@@ -14,12 +14,15 @@ host's cores, the device column on the GPU.
 THE MEMBER ENTRY `nlme_member_v2` (core/member_abi.mojo), one kind (0):
   NEW        the NEW words (core/schema/nlme.json: nlme/settings_words.mojo NW_*, 220 and the refusal texts) are kept;
              nothing is refused (Python's constructor refuses nothing)
-  FIT        x: the record table (float32 rows x 2 or 10 + c: ID, TIME[, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV
-             ...]), y: DV. In the door's order: the constructor values' packed refusal, `nlme_request`, SAEM's values
+  FIT        x: ID and TIME (float32 rows x 2), y: DV; the keyword arrays AMT, EVID, MDV, RATE, CMT, SS, II, ADDL,
+             COV as Python's fit takes them (option words: nlme/fit_entry.mojo NLME_KEYWORD_ITEMS, headers from word
+             0). In the door's order: the constructor values' packed refusal, `nlme_request`, SAEM's values
              (method='saem'), the records, the column's fit; the fitted blocks below replace the state's
-  PREDICT    no query: predict (option word 0: kind, 0 'ipred', 1 'pred'); x the record table; dst n float32 values
-             (n x 1 or 1 x n). Not fitted: NotFittedError, after the constructor values' checks (the door's order)
-             query 0: simulate (option words 0 seed, 1 n_replicates, 0 None); dst r x n float32, r = n_replicates or 1
+  PREDICT    no query: predict (option word 0: kind, 0 'ipred', 1 'pred'; the keyword arrays' headers from word 1);
+             x ID and TIME; dst n float32 values (n x 1 or 1 x n). Not fitted: NotFittedError, after the constructor
+             values' checks (the door's order)
+             query 0: simulate (option words 0 seed, 1 n_replicates, 0 None; the keyword arrays' headers from word 2);
+             dst r x n float32, r = n_replicates or 1
              (the elements r * n in any rows x cols the caller sized); an unfitted state simulates from the initial
              estimates (the door's `_fitted_phi(required=False)`)
              queries 1 (to_nmtran) and 2 (from_nmtran): c_pending in the schema (refused before the member)
@@ -29,8 +32,7 @@ THE MEMBER ENTRY `nlme_member_v2` (core/member_abi.mojo), one kind (0):
              index 0 .. 29 (29 SCALARS). A fit of another method exports SAEM's five blocks empty (0 x 0)
   IMPORT     the same blocks back, MEMBER_IMPORT_DONE on the last: the state is fitted (save / load, lane S1)
 
-WHAT IS NOT SERVED (refused in words, never different): the record columns as method keywords (the C form is X: the
-schema refuses AMT ... COV by name); to_nmtran, from_nmtran and the nm_* attributes (no C constructor from a control
+WHAT IS NOT SERVED (refused in words, never different): to_nmtran, from_nmtran and the nm_* attributes (no C constructor from a control
 stream yet: core/schema/nlme.json c_pending); a seed above 2**53 (the reader's float64 option word).
 
 SECOND BINARY: compiled into the C library only. Its state store is a process slot by name,
@@ -66,7 +68,7 @@ from nlme.settings_words import NW_WORDS, NW_MODEL, NW_NCOV_NEEDED
 from nlme.fit_entry import (
     NlmeFitted, NlmeRecordTable, nlme_request_of_words, nlme_is_saem, nlme_saem_of_words,
     nlme_record_table, nlme_fit_run, nlme_predict_run, nlme_simulate_run, NLME_F64_BLOCKS, NLME_F32_BLOCKS,
-    NLME_MESSAGE_TEXTS,
+    NLME_MESSAGE_TEXTS, NLME_FIT_FIRST, NLME_PREDICT_FIRST, NLME_SIMULATE_FIRST,
 )
 
 comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
@@ -205,12 +207,13 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
 # ---------------------------------------------------------------- the operations
 
 
-def _records(slot: _SlotPtr, call: _CallPtr, with_dv: Bool) raises -> NlmeRecordTable:
-    """The call's record table (x) and DV (y, fit) as the door's admitted columns (nlme/fit_entry.mojo)."""
+def _records(slot: _SlotPtr, call: _CallPtr, with_dv: Bool, first: Int) raises -> NlmeRecordTable:
+    """The call's records as the door's admitted columns (nlme/fit_entry.mojo): ID and TIME (x), DV (y, fit), and
+    the keyword arrays AMT .. ADDL, COV in the method's option words from header word `first`."""
     ref x = call[].x
     if not x.given() or x.home != MEMBER_HOME_HOST or x.dtype != MEMBER_F32:
-        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects takes X, the records, as a host float32 "
-                    "table (rows x 2 or 10 and more columns)")
+        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects takes X, the records' ID and TIME, as a "
+                    "host float32 table (rows x 2)")
     var dv = 0
     var dv_rows = 0
     if with_dv and call[].y.given():
@@ -219,8 +222,10 @@ def _records(slot: _SlotPtr, call: _CallPtr, with_dv: Bool) raises -> NlmeRecord
             raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects takes y, DV, as a host float32 vector")
         dv = y.data
         dv_rows = y.rows * y.cols
+    var options = (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0
     return nlme_record_table(x.data, x.rows, x.cols, x.stride, x.offset, dv, dv_rows, with_dv,
-                             Int(slot[].words[NW_MODEL]), Int(slot[].words[NW_NCOV_NEEDED]))
+                             Int(slot[].words[NW_MODEL]), Int(slot[].words[NW_NCOV_NEEDED]),
+                             call[].params if options else 0, call[].param_count if options else 0, first)
 
 
 def _option(call: _CallPtr, at: Int, default: Float64) -> Float64:
@@ -257,7 +262,7 @@ def _run_fit[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
     var sst = SaemSettings()
     if saem:
         sst = nlme_saem_of_words(slot[].words)
-    var table = _records(slot, call, True)
+    var table = _records(slot, call, True, NLME_FIT_FIRST)
     var fitted = nlme_fit_run[C](req, saem, sst, table)
     _ = table^
     _keep(slot, fitted^)
@@ -282,7 +287,7 @@ def _run_predict[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
         raise Error(_NOT_FITTED)
     var pred = _option(call, 0, 0.0) == 1.0
-    var table = _records(slot, call, False)
+    var table = _records(slot, call, False, NLME_PREDICT_FIRST)
     var fitted = NlmeFitted()
     fitted.phi = slot[].phi.copy()
     swap(fitted.f32, slot[].f32)  # the fitted ids and etas read in place (moved, never copied), given back below
@@ -304,7 +309,7 @@ def _run_simulate[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
     var phi = slot[].phi.copy() if slot[].fitted else List[Float64]()
     var seed = Int(_option(call, 0, 0.0))
     var reps = Int(_option(call, 1, 0.0))
-    var table = _records(slot, call, False)
+    var table = _records(slot, call, False, NLME_SIMULATE_FIRST)
     var out = nlme_simulate_run[C](req^, table, phi, seed, reps if reps >= 1 else 1)
     _ = table^
     _write_dst(call, out, "simulate")
