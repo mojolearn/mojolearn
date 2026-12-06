@@ -38,7 +38,10 @@ from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, ME
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
-from core.label_storage_impl import label_float_target_refusal, LABELS_FLOAT_NONFINITE, LABELS_FLOAT_CONTINUOUS
+from core.label_storage_impl import (
+    label_float_target_refusal, LABELS_FLOAT_NONFINITE, LABELS_FLOAT_CONTINUOUS, LABELS_CONTINUOUS_WORDS,
+)
+from core.admitted_refusals import admitted_finite_wording
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -135,10 +138,9 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32]) r
         var strides: List[Int] = [8 if code == 1 else 4]
         var refusal = label_float_target_refusal(address, code == 1, shape, strides)
         if refusal == LABELS_FLOAT_NONFINITE:
-            raise Error("Input y contains NaN or infinity (" + est + ").")
+            raise Error(admitted_finite_wording(est, "y"))
         if refusal == LABELS_FLOAT_CONTINUOUS:
-            raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects "
-                + "discrete classes on a regression target with continuous values.")
+            raise Error(LABELS_CONTINUOUS_WORDS)
     codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code: no fill pass
     var wide = List[UInt64](unsafe_uninit_length=n)  # it writes up to n classes (its unique fallback); k are read
     var request = LabelsPrepareRequest(address, Int(wide.unsafe_ptr()), Int(codes.unsafe_ptr()), 0, code, n, 0, 0)

@@ -15,6 +15,12 @@ comptime LABELS_FLOAT_OK = 0
 comptime LABELS_FLOAT_NONFINITE = 1
 comptime LABELS_FLOAT_CONTINUOUS = 2
 
+#: scikit-learn's classifier target refusal of a finite non-integral label (sklearn/utils/multiclass.py
+#: `check_classification_targets`): THE one text, raised by every door and by the core's own label admission
+#: (core/member_labels.mojo; lane CORE-ADMIT moved the doors' copies here). Its non-finite sibling is
+#: core/admitted_refusals.mojo `admitted_finite_wording(est, "y")`.
+comptime LABELS_CONTINUOUS_WORDS = "Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values."
+
 
 def label_float_target_refusal(address: Int, wide: Bool, shape: List[Int], strides: List[Int],
                                integral: Bool = True) -> Int:
