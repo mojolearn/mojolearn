@@ -1,10 +1,10 @@
 {
-  "source": "lane P3-F2b FN-SURVSC (2026-12-06): one inline case per function of core/schema/functions/survival.json and scorecard.json (18). Expectations are the reference's docstring examples or the definition on exact inputs worked by hand (the oracle fixtures of checks/oracle_fixtures/survival and prep hold float64 bit words, larger than a case may carry); refusals are the Python door's words with file:line. The binning matrix of the scorecard cases is a hand-made one-feature fit (core/scorecard_fn_entry.mojo module note): max_n_bins 2, one special code 9, one split at 0, WoE -1 / 1 for the bins, 0.25 special, 0.75 missing, IV 0.5.",
+  "source": "lane P3-F2b FN-SURVSC (2026-12-06): one inline case per function of core/schema/functions/survival.json and scorecard.json (18), and audit-p3-f2b's six (an absent-value flag, an (n, 1) column, PSI edges, two rank refusals and a (d, 1) coef: each fails when its fix is undone).Expectations are the reference's docstring examples or the definition on exact inputs worked by hand (the oracle fixtures of checks/oracle_fixtures/survival and prep hold float64 bit words, larger than a case may carry); refusals are the Python door's words with file:line. The binning matrix of the scorecard cases is a hand-made one-feature fit (core/scorecard_fn_entry.mojo module note): max_n_bins 2, one special code 9, one split at 0, WoE -1 / 1 for the bins, 0.25 special, 0.75 missing, IV 0.5.",
   "note": "Bool arrays are given as integers (the C surface has no bool dtype). Labels are int64.",
   "cases": [
     {
       "function": "logrank_test",
-      "fixture": "lifelines 0.30.3 statistics.logrank_test docstring example (bindings/mojolearn/_survival.py:280-283: degrees_of_freedom 1); test_statistic the log-rank definition on these exact durations worked by hand: (O_A - E_A)^2 / V with O_A 6, E_A 9.243073593, V 1.733959961 (every event observed, one death per time)",
+      "fixture": "lifelines 0.30.3 statistics.logrank_test docstring example (bindings/mojolearn/_survival.py:280-283: degrees_of_freedom 1); test_statistic and p_value by the log-rank definition (survival/logrank.mojo module note, weight 1), re-derived independently by audit-p3-f2b: the pooled times 1 3 4 5 (B) 6 7 (A) 8 9 (B) 10 15 19 25 (A), one event each, so E_A = sum n_A / n over them = 6/12 + 6/11 + 6/10 + 6/9 + 6/8 + 5/7 + 4/6 + 4/5 + 1 + 1 + 1 + 1 = 9.243073593 and V = sum n_A n_B / n^2 (d = 1: (n - d) / (n - 1) = 1) = 36/144 + 30/121 + 24/100 + 18/81 + 12/64 + 10/49 + 8/36 + 4/25 = 1.733959961; O_A = 6; Z^2 / V = 3.243073593^2 / 1.733959961 = 6.0656108; p = chi2.sf(6.0656108, 1) = erfc(sqrt(6.0656108 / 2)) = 2 Q(2.462846) = 0.013785 (normal tail tables, to 1e-4)",
       "arrays": [
         {"key": "durations_A", "dtype": "F64", "rows": 6, "cols": 0, "data": [6, 7, 10, 15, 19, 25]},
         {"key": "durations_B", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 3, 4, 5, 8, 9]}
@@ -12,7 +12,8 @@
       "expect": [
         {"name": "degrees_of_freedom", "values": [1], "tolerance": 0},
         {"name": "n_groups", "values": [2], "tolerance": 0},
-        {"name": "test_statistic", "values": [6.0656108], "tolerance": 0.0001}
+        {"name": "test_statistic", "values": [6.0656108], "tolerance": 0.0001},
+        {"name": "p_value", "values": [0.013785], "tolerance": 0.0001}
       ]
     },
     {
@@ -216,6 +217,68 @@
         {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}
       ],
       "refusal": "TypeError: logistic_inference() got an unexpected keyword argument 'penalty'"
+    },
+    {
+      "function": "logrank_test",
+      "fixture": "audit-p3-f2b: p=None is the absent-value flag, not a value: the door's words, bindings/survival_native_door.mojo:283-284 (_fh: p_word is None -> needs p and q)",
+      "values": [{"key": "weightings", "kind": "str", "text": "fleming-harrington"}, {"key": "p", "kind": "None"}, {"key": "q", "kind": "float", "number": 1.0}],
+      "arrays": [
+        {"key": "durations_A", "dtype": "F64", "rows": 3, "cols": 0, "data": [1, 2, 3]},
+        {"key": "durations_B", "dtype": "F64", "rows": 3, "cols": 0, "data": [4, 5, 6]}
+      ],
+      "refusal": "ValueError: weightings='fleming-harrington' needs p and q"
+    },
+    {
+      "function": "concordance_index",
+      "fixture": "audit-p3-f2b: an (n, 1) column is taken as Python's _vec takes it (bindings/survival_unpack.mojo:57: cols 1 accepted); the lifelines docstring example's value (bindings/mojolearn/_survival_metrics.py:44-46)",
+      "arrays": [
+        {"key": "event_times", "dtype": "F64", "rows": 4, "cols": 1, "data": [1, 2, 3, 4]},
+        {"key": "predicted_scores", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}
+      ],
+      "expect": [{"name": "cindex", "values": [1.0], "tolerance": 0}]
+    },
+    {
+      "function": "population_stability_index",
+      "fixture": "audit-p3-f2b: bins as interior edges (the union's array form; bindings/prep_scorecard_native_door.mojo:768-775 SC_PSI_GIVEN): edge 1.5, a value equal to an edge goes above it (bindings/mojolearn/_prep_scorecard.py:294), so 0, 1 fall in bin 0 and 2, 3 in bin 1, no missing; the same sample on both sides: PSI 0",
+      "values": [{"key": "bins", "kind": "numbers", "tuple": [1.5]}],
+      "arrays": [
+        {"key": "expected", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]},
+        {"key": "actual", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}
+      ],
+      "expect": [
+        {"name": "psi", "values": [0.0], "tolerance": 1e-06},
+        {"name": "edges", "values": [1.5], "tolerance": 0},
+        {"name": "expected_count", "values": [2, 2, 0], "tolerance": 0},
+        {"name": "actual_count", "values": [2, 2, 0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "population_stability_index",
+      "fixture": "audit-p3-f2b: the rank the caller gave decides (rank_pack): a (4, 1) matrix is 2-D, refused in the door's words, bindings/prep_scorecard_native_door.mojo:750-752",
+      "arrays": [
+        {"key": "expected", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]},
+        {"key": "actual", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}
+      ],
+      "refusal": "ValueError: population_stability_index: expected and actual must be 1-D; use characteristic_stability_index for columns"
+    },
+    {
+      "function": "ks_2samp",
+      "fixture": "audit-p3-f2b: a 1-D data1 and a (3, 1) data2 differ in rank: the door's words, bindings/prep_scorecard_native_door.mojo:948-949",
+      "arrays": [
+        {"key": "data1", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]},
+        {"key": "data2", "dtype": "F32", "rows": 3, "cols": 1, "data": [4.0, 5.0, 6.0]}
+      ],
+      "refusal": "ValueError: ks_2samp: data1 and data2 must both be 1-D, or 2-D with the same columns"
+    },
+    {
+      "function": "scorecard_points",
+      "fixture": "audit-p3-f2b: a (2, 1) coef for a two-feature binning (the select_features_by_iv case's) is refused by its rank, as the door's `coef.ndim == 2 and coef.rows != 1`, bindings/prep_scorecard_native_door.mojo:626-628",
+      "values": [{"key": "intercept", "kind": "float", "number": 0.0}],
+      "arrays": [
+        {"key": "binning", "dtype": "F64", "rows": 57, "cols": 2, "data": [20261206, 20261206, 2, 2, 1, 1, 0, 0, 0, 0, 9, 9, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0.25, 0.25, 0, 0, 0, 0, 0, 0, 0.75, 0.75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+        {"key": "coef", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 1.0]}
+      ],
+      "refusal": "ValueError: scorecard_points: coef must hold one coefficient per binned feature (2), as an (n_features,) or (1, n_features) array"
     }
   ]
 }
