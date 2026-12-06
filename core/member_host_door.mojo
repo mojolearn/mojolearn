@@ -478,7 +478,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var w_held = List[Float32]()
     var codes = List[Int32]()
     call.x = member_host_cast(call.x, True, x_held)
-    if not labels:
+    # the parameter that chooses y's form (spec C41: SelectKBest's score_func) is read BEFORE y, as the Python door
+    # reads it (bindings/select_public_door.mojo:365-388: the words, score_func's refusal, then y by the score function:
+    # `admit_f32(y, ...)` at :385, which casts an int y and refuses an overflowing float64 one): such an estimator's
+    # float32 target is cast after that check (below; lane P3-R1-AUDIT: it was cast here, so a bad y was refused
+    # before a bad score_func), with integers cast too when the spelling takes float32 targets (the door's admit_f32
+    # takes an int y; `ints` False passed an int32 y through to the member, which refused it as "not a float32
+    # column"). One extra `_fit_takes_labels` read per fit of such an estimator only.
+    var y_by_param = named >= 0 and e.y_by_param >= 0
+    if not labels and not y_by_param:
         call.y = member_host_cast(call.y, False, y_held)
     # the kind-exact mask and the public class (the schema estimator a state was made from, spec C30, else the
     # capability mask's rule), both read once at construction into the record (lane CAPI-STATE: was a metadata call
@@ -506,7 +514,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var y_labels = named >= 0 and _fit_takes_labels(e, keys, values)
         if (mask & MEMBER_CAN_CLASSIFIER) == 0 and not y_labels:
             raise Error("ValueError: mojolearn core: " + est + " is not a classifier: its y is not class labels")
-        if named >= 0 and e.y_by_param >= 0:
+        if y_by_param:
             # the parameter that chooses y's form is read BEFORE y (C_LIBRARY_PASS3_SPEC.md P35, lane R1 READER-3:
             # SelectKBest's door refuses score_func before it reads y, bindings/select_public_door.mojo:365-381; the
             # C path encoded y first, so a bad y was refused before a bad score_func). Its stage check repeats this
@@ -521,8 +529,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = classes[0].count()
     else:
-        if named >= 0 and e.y_by_param >= 0:
-            schema_check_param(e, keys, values, e.y_by_param, True, at)  # P35: before y is admitted (above)
+        if y_by_param:
+            schema_check_param(e, keys, values, e.y_by_param, True, at)  # P35: before y is read (above)
+            # the door's admit_f32 order and casts (above) for a spelling whose y is float32 targets; class codes
+            # given with their count (call.classes > 0) to a spelling that takes labels stay int32, as before
+            call.y = member_host_cast(call.y, not _fit_takes_labels(e, keys, values), y_held)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
     member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings,
