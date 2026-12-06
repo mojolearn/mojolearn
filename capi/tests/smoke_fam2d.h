@@ -43,7 +43,8 @@ static int64_t fam2d_mode = -1;
 
 /* a refusal the C path gives for a method or attribute it does not serve yet (its c_pending words) */
 static int fam2d_pending(const char *text) {
-    return strstr(text, "is not served yet") != NULL || strstr(text, "is not available when") != NULL;
+    /* "X is not served yet" and the shared form "X and Y are not served yet" (GaussianMixture bic / aic) */
+    return strstr(text, " not served yet") != NULL || strstr(text, "is not available when") != NULL;
 }
 
 /* `name` is one of the comma-separated names in `list` (NULL: none) */
