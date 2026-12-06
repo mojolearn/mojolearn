@@ -55,7 +55,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
-    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_NOTICES,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
@@ -1475,6 +1475,15 @@ def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, ca
     (MOJOLEARN_NOTICE_CATEGORY_*). Rendered per call (a handful of notices)."""
     try:
         var entry = _entry(family, state)
+        if (entry[].record.mask & MEMBER_CAN_NOTICES) == 0:
+            # a family that keeps no notices (most of them: every R fit asks once): no plan copy, no member call
+            # (audit P3-W1-AUDIT: the R runtime reads the notices after every fit)
+            if count != 0:
+                _put(count, 0)
+            if index < 0:
+                return CAPI_OK
+            return _arguments("mojolearn_estimator_notice: index " + String(index) + " is not in 0 .. -1 (the "
+                + "state has no warnings)")
         # the kept plan's member carries no capability mask (core/member_route_resolve.mojo: resolved with
         # capabilities 0), and core/member_notices.mojo `member_notices_take` asks MEMBER_CAN_NOTICES of it: the
         # state's kind-exact mask (its record's, read once at construction) is given to a copy of the plan here
@@ -1488,11 +1497,13 @@ def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, ca
         if index >= notes.count():
             return _arguments("mojolearn_estimator_notice: index " + String(index) + " is not in 0 .. "
                 + String(notes.count() - 1))
-        _copy_name(notes.texts[index], buf, cap, "the notice text")
+        # *length and *category first (audit P3-W1-AUDIT): a buffer too short is refused with nothing written into
+        # it, and the caller still learns the length it needs (buf NULL: the length alone)
         if length != 0:
             _put(length, notes.texts[index].byte_length())
         if category != 0:
             _put(category, notes.categories[index])
+        _copy_name(notes.texts[index], buf, cap, "the notice text")
         return CAPI_OK
     except error:
         return _refused(String(error))

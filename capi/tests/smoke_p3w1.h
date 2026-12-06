@@ -38,7 +38,9 @@ static const float W1_X[W1N * W1D] = {
     0.0f, 1.0f, 2.0f,   0.5f, 1.5f, 2.5f,   1.0f, 0.0f, 1.0f,   0.25f, 2.0f, 0.5f,
     10.0f, 11.0f, 12.0f, 10.5f, 11.5f, 12.5f, 11.0f, 10.0f, 11.0f, 10.25f, 12.0f, 10.5f,
 };
-static const int32_t W1_Y[W1N] = {0, 0, 0, 0, 1, 1, 1, 1};
+#ifdef MOJOLEARN_EST_VOTINGCLASSIFIER
+static const int32_t W1_Y[W1N] = {0, 0, 0, 0, 1, 1, 1, 1}; /* read only by the nested case (unused otherwise) */
+#endif
 
 static void w1_notice_case(void) {
     const char *k[3] = {"n_neighbors", "n_epochs", "random_state"};
@@ -143,13 +145,24 @@ static void w1_handles_case(void) {
     int64_t sf = -1, scaler = 0, family = -1, state = 0;
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &sf,
                                      &scaler));
-    /* an estimator where KMeans takes a number: the reader's refusal (spec 9.1 D3) */
+    /* an estimator where KMeans takes a number: the reader's refusal (spec 9.1 D3) at the parameter's own stage.
+     * n_clusters is checked at fit (core/schema/kmeans.json "stage": "fit_xy", as scikit-learn's KMeans validates
+     * its parameters in fit), so the construction keeps the value and the FIT refuses it (audit P3-W1-AUDIT: the
+     * case expected a refusal at construction, which no stage of n_clusters makes) */
     const char *k[1] = {"n_clusters"};
     int64_t est[1] = {MOJOLEARN_VALUE_ESTIMATOR};
     double nn[1] = {0.0};
     int64_t ii[1] = {scaler};
-    REFUSED(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_KMEANS, 1, k, est, nn, ii, NULL, NULL, NULL, &family,
-                                                 &state), "an estimator handle where a number is taken");
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_KMEANS, 1, k, est, nn, ii, NULL, NULL, NULL, &family,
+                                            &state));
+    REFUSED(mojolearn_member_fit(family, state, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
+            "an estimator handle where a number is taken");
+    CHECK(strstr(last_error(), "is an estimator, which n_clusters does not take") != NULL,
+          "the reader's words for an estimator given to n_clusters: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    family = -1;
+    state = 0;
     /* the same value through the ABI 8 call, which takes no handles: refused as an argument */
     REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, k, est, nn, ii, NULL, NULL, &family, &state),
             "an estimator value through mojolearn_estimator_new_named");

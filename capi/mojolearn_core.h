@@ -758,7 +758,8 @@ int64_t mojolearn_estimator_folds(int64_t state, int64_t fold, const int64_t *tr
 
 /* The WARNINGS a fit left (UMAP's n_neighbors truncation, a forest's max_samples ignored, ...), as Python raises
  * them: index -1 answers *count alone; index i writes warning i's text into buf (UTF-8 with a NUL; a buffer too
- * short is refused, nothing written), *length its length and *category its class
+ * short is refused, nothing written into it, *length still set: call again with *length + 1 bytes; buf NULL asks
+ * the length alone), *length its length in bytes without the NUL and *category its class
  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
  * UndefinedMetricWarning: mojolearn_estimators.h). Every pointer may be NULL. */
 int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
