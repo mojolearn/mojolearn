@@ -20,6 +20,7 @@ from core.entry_table import entry_table_same_call
 from core.image_identity import (
     ImageIdentity, image_identity_read, image_identity_answers,
     image_identity_provider_words, image_identity_provider_entry, IMAGE_PROVIDER_FOUND, IMAGE_PROVIDER_ABI_DIFFERS,
+    image_identity_gpu_word,
 )
 from core.neural_descriptor_run import (
     NeuralDescriptorRecord, neural_descriptor_record_admit,
@@ -27,6 +28,8 @@ from core.neural_descriptor_run import (
     neural_descriptor_reserved_end, neural_descriptor_admitted_find, neural_descriptor_admitted_store,
     NEURAL_DESCRIPTOR_ADMITTED_HIT,
 )
+from core.device_work_lock import device_work_at
+from checks.vendor import COMPILED_VENDOR
 
 
 # The neural doors' dispatch, fixed at build time (lane flag-native-dispatch-gate,
@@ -57,12 +60,20 @@ struct NeuralDescriptorProvider(Movable, Writable):
     var factory: PythonObject
     var record: List[NeuralDescriptorRecord]
 
-    def __init__(out self, module: PythonObject, capsule: PythonObject, factory: PythonObject, var name: String, entry: NativeDescriptorCall, operation_count: Int = 6):
+    def __init__(out self, module: PythonObject, capsule: PythonObject, factory: PythonObject, var name: String, entry: NativeDescriptorCall, operation_count: Int = 6) raises:
         self.module = module
         self.capsule = capsule
         self.factory = factory
         self.record = List[NeuralDescriptorRecord]()
         self.record.append(NeuralDescriptorRecord(name^, entry, operation_count))
+        # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): a provider whose IMAGE is a GPU image
+        # (its published identity record's vendor; core/image_identity.mojo) holds the device's lock in its core
+        # calls (core/neural_descriptor_run.mojo); the table address is resolved here, once per connection. An image
+        # that published no record is judged by this door's own binding (COMPILED_VENDOR): a host provider reached
+        # from a GPU binding then holds it too, never unsafe, it only waits behind that device's work.
+        var gpu = image_identity_gpu_word(Int(module._obj_ptr))
+        if gpu == 1 or (gpu < 0 and COMPILED_VENDOR != "none"):
+            self.record[0].work = device_work_at(1)
 
     def write_to(self, mut writer: Some[Writer]):
         writer.write("NeuralDescriptorProvider(", self.record[0].name, ", calls=", self.record[0].calls, ")")
@@ -623,11 +634,11 @@ def neural_descriptor_matches(provider: PythonObject, canonical: PythonObject) r
 
 def neural_descriptor_execute(
     provider: PythonObject, operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64],
-    release_gil: Bool = True, work: Int = 0,
+    release_gil: Bool = True,
 ) raises -> Int:
     var provider_id = neural_descriptor_provider_id(provider)
     try:
-        return neural_descriptor_execute_id(provider_id, operation, addresses, ints, floats, release_gil, work)
+        return neural_descriptor_execute_id(provider_id, operation, addresses, ints, floats, release_gil)
     finally:
         # The id word does not retain the provider.
         _ = provider
@@ -635,24 +646,25 @@ def neural_descriptor_execute(
 
 def neural_descriptor_execute_id(
     provider_id: Int, operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64],
-    release_gil: Bool = True, work: Int = 0,
+    release_gil: Bool = True,
 ) raises -> Int:
     """`neural_descriptor_execute` for a caller that unpacked the provider id
     once (`neural_descriptor_provider_id`) and keeps the provider pinned.
-    `work`: the device-work table address of a GPU request
-    (core/device_work_lock.mojo `device_work_at`), held by the core call
-    (`neural_descriptor_record_call`) inside the GIL release; 0 takes nothing
-    (every other caller, unchanged)."""
+    THE DEVICE-WORK LOCK is the core call's (lane device-lock:
+    `neural_descriptor_record_call` holds it with the record's address, set
+    once at the provider's connection); this door releases the GIL before it
+    and takes it back after it returns. Audit-tfix4's `work` argument (one
+    slot read per causal request) is removed: the record carries it."""
     neural_descriptor_record_admit(provider_id, operation)
     var result = 0
     if release_gil:
         with GILReleased(Python()):
-            result = neural_descriptor_record_call(provider_id, operation, addresses, ints, floats, work)
+            result = neural_descriptor_record_call(provider_id, operation, addresses, ints, floats)
     else:
         # Native resource registry admission/finalization whose ownership
         # requires the admission lock uses this branch; computation keeps True.
         # The core call never touches the GIL, so holding with it held is safe.
-        result = neural_descriptor_record_call(provider_id, operation, addresses, ints, floats, work)
+        result = neural_descriptor_record_call(provider_id, operation, addresses, ints, floats)
     return result
 
 

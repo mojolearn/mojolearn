@@ -478,7 +478,9 @@ struct Fam2eCholeskyRecord(Defaultable, Movable):
         self.records = List[NeuralDescriptorRecord]()
 
 
-comptime _CHOLESKY_RECORD = SharedSlot[Fam2eCholeskyRecord, "MojolearnCapiCholeskyLinalgRecordV1", 1]
+# V2 (lane device-lock): NeuralDescriptorRecord gained `work` (the element layout of `records`; core/shared_slot.mojo
+# THE RULE: the name and the version move together)
+comptime _CHOLESKY_RECORD = SharedSlot[Fam2eCholeskyRecord, "MojolearnCapiCholeskyLinalgRecordV2", 2]
 
 
 def cholesky_linalg_record() raises -> Int:
