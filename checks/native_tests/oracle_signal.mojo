@@ -37,7 +37,7 @@ from signal.design import (
     BT_BANDPASS, BT_BANDSTOP,
 )
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
-from signal.wavelets import WaveletFilters, dwt_max_level, CwtTables, cwt_taps
+from signal.wavelets import WaveletFilters, dwt_max_level, CwtTables, cwt_taps, CWT_PRECISION
 from signal.sig_math import sqrt64
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_plan, sig_seg_nperseg, sig_seg_finish,
@@ -950,7 +950,7 @@ def _cwt(c: OracleCase) raises -> List[List[Float64]]:
     var g = _Geo(c)
     var scales = _wide(c, 1)
     var period = c.real("PERIOD", 1.0)
-    var tables = CwtTables(c.word("KIND", 1))
+    var tables = CwtTables(c.word("KIND", 1), c.word("PRECISION", CWT_PRECISION))  # pywt.cwt's default 12
     var per = g.total(g.n)
     var job = _Job()
     var xk = job.own32(_f32_words(c, 0))

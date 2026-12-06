@@ -52,7 +52,7 @@ from signal.sig_plan import (
 )
 from signal.sig_body import PAD_ODD, PAD_ZEROS, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
 from signal.host.sig_host import sig_run_host
-from signal.wavelets import WaveletFilters, daubechies_rec_lo, CwtTables, CWT_MORL, CWT_MEXH
+from signal.wavelets import WaveletFilters, daubechies_rec_lo, CwtTables, CWT_MORL, CWT_MEXH, CWT_PRECISION
 from signal.changepoint import lgamma64, pelt_run, bocpd_run
 from signal.sig_plan import SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CUSUM
 from signal.sig_body import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, SIG_EXT_REFLECT, SIG_EXT_ANTISYMMETRIC
@@ -641,8 +641,8 @@ def check_wavelets() raises:
                 for t in range(n):
                     _close64(Float64(back[l * full + t]), Float64(x[l * n + t]), 2e-5,
                              "idwt(dwt(x)) db" + String(order) + " mode " + String(modes[mi]) + " at " + String(t))
-    _close64(CwtTables(CWT_MORL).central, 0.8125, 1e-15, "morl central frequency")
-    _close64(CwtTables(CWT_MEXH).central, 0.25, 1e-15, "mexh central frequency")
+    _close64(CwtTables(CWT_MORL, CWT_PRECISION).central, 0.8125, 1e-15, "morl central frequency")
+    _close64(CwtTables(CWT_MEXH, CWT_PRECISION).central, 0.25, 1e-15, "mexh central frequency")
 
 
 def check_changepoints() raises:

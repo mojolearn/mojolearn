@@ -40,7 +40,7 @@ from signal.native_abi import SIGNAL_NATIVE_ABI, SIGNAL_NATIVE_COUNT, SIGNAL_OP_
 from std.memory import bitcast
 from signal.sig_math import C64
 from bindings.x_fft_door import _complex_array, _admit_input, _WANT_COMPLEX_ONLY
-from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind
+from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, CWT_MAX_PRECISION
 from signal.sig_body import (
     SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
     PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
@@ -1887,12 +1887,12 @@ def _wp_reconstruct(args: PythonObject, context: PythonObject) raises -> SigJob:
 
 
 def _cwt(args: PythonObject, context: PythonObject) raises -> SigJob:
-    """cwt(data, scales, wavelet, sampling_period, method, axis, device) -> (coefs float32 (len(scales),) +
-    data.shape, frequencies float64): one program per scale (a driver loop over the scales)."""
+    """cwt(data, scales, wavelet, sampling_period, method, axis, device, precision) -> (coefs float32
+    (len(scales),) + data.shape, frequencies float64): one program per scale (a driver loop over the scales)."""
     var fname = String("cwt")
-    if len(args) != 7:
+    if len(args) != 8:
         raise Error("TypeError: mojolearn.signal.cwt takes (data, scales, wavelet, sampling_period, method, axis, "
-                    + "device)")
+                    + "device, precision)")
     var route = _route(args[6], fname, context)
     var b = _b()
     if py_type(args[2]) is not b.str:
@@ -1905,6 +1905,11 @@ def _cwt(args: PythonObject, context: PythonObject) raises -> SigJob:
     if method != "conv":
         raise Error("ValueError: mojolearn.signal.cwt: method='" + method + "' is not available; use method='conv'")
     var period = _float(args[3], "sampling_period", fname)
+    # pywt.cwt's `precision` (default 12): the wavelet sampled on 2^precision points; read once per call
+    var precision = _index(args[7], "precision", fname)
+    if precision < 1 or precision > CWT_MAX_PRECISION:
+        raise Error("ValueError: mojolearn.signal.cwt: precision must be between 1 and " + String(CWT_MAX_PRECISION)
+                    + " (the wavelet on 2**precision points), got " + String(precision))
     var scales = _floats(args[1], "scales", fname, context)
     if len(scales) == 0:
         raise Error("ValueError: mojolearn.signal.cwt: scales must not be empty")
@@ -1912,7 +1917,7 @@ def _cwt(args: PythonObject, context: PythonObject) raises -> SigJob:
         if not (scales[i] > Float64(0)):
             raise Error("ValueError: `scales` must only include positive values")
     var sig = _signal(args[0], args[5], fname, context)
-    var tables = CwtTables(kind)
+    var tables = CwtTables(kind, precision)
     var job = SigJob()
     job.run_here = route.here
     job.image = route.image
