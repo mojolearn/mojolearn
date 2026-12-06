@@ -491,8 +491,11 @@ static void smoke_p3xdec(void) {
         CHECK(p3xdec_attr("GaussianRandomProjection", state, "inverse_components_", &n) == NULL,
               "inverse_components_ refused without compute_inverse_components");
         EXPECT_TEXT("AttributeError: 'GaussianRandomProjection' object has no attribute 'inverse_components_'");
-        CHECK(smoke_names_call("GaussianRandomProjection", family, state, 2) == 2,
-              "GaussianRandomProjection.get_feature_names_out: %s", last_error());
+        /* lane SFIX-RESTORE: the count, and the core's words only when the call was refused (last_error() kept the
+           inverse_components_ refusal above, which this check printed as its own) */
+        int64_t grp_names = smoke_names_call("GaussianRandomProjection", family, state, 2);
+        CHECK(grp_names == 2, "GaussianRandomProjection.get_feature_names_out: %lld names%s%s", (long long)grp_names,
+              grp_names < 0 ? ": " : "", grp_names < 0 ? last_error() : "");
         OK(mojolearn_member_free(family, state));
     }
 
