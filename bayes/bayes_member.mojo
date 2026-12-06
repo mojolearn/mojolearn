@@ -19,9 +19,13 @@ that order).
 
 Kinds: 0 MCMC; the specifications 1-8 keep their words and nothing else (NEW only).
 
-FIT (run) option words (MEMBER_FIT_OPTIONS; absent: rng_key 0, no init_params): [0, 1] rng_key's low and high 32
-bits (split32), [2] init_params given, [3] its count, [4] its columns (0: one point), its values from word 5.
-PREDICT queries: 1 get_samples, 2 get_extra_fields (keyword group_by_chain, refused when truthy by the schema).
+FIT (run) option words (MEMBER_FIT_OPTIONS; absent: rng_key 0, no extra field, no init_params): [0, 1] rng_key's
+low and high 32 bits (split32), [2] extra_fields' bit mask (bayes/bayes_schema.mojo BAYES_EXTRA_*), [3] init_params
+given, [4] its count, [5] its columns (0: one point), its values from word 6.
+PREDICT queries: 1 get_samples, 2 get_extra_fields (option word 0: group_by_chain's truth: the shapes the export
+answers, R1-I), 3 summary (option word 0: var_names' site mask, 0 every site; its columns computed at the call,
+kept per site block for the RESULT: FAMILY + 64 + site block * 8 + column) (audit-p3-n-mixbayes served the three
+the lane refused: extra_fields, group_by_chain=True, summary).
 
 THE RUN'S ADMISSION (the door's, in its order and words: bindings/bayes_mcmc_door.mojo:318-413), after the reader's
 fit-stage checks of MCMC's own parameters: the sampler's kind, num_samples // thinning, the target's kind and data
@@ -84,7 +88,12 @@ from bayes.bayes_schema import (
     BAYES_KIND_MCMC, BAYES_SPEC_MVN, BAYES_SPEC_LINREG, BAYES_SPEC_LOGREG, BAYES_SPEC_HIER, BAYES_SPEC_USER,
     BAYES_SPEC_RWM, BAYES_SPEC_HMC, BAYES_SPEC_NUTS, BAYES_KIND_COUNT, BAYES_SAMPLER_SHIFT, BAYES_MCMC_HEAD,
     BAYES_USER_HEAD, bayes_is_spec, bayes_is_model, bayes_is_sampler, bayes_head,
+    BAYES_SITE_COUNT, bayes_site_name, BAYES_EXTRA_ACCEPT, BAYES_EXTRA_ENERGY, BAYES_EXTRA_DIVERGING,
+    BAYES_EXTRA_STEPS, BAYES_EXTRA_DEPTH,
 )
+from bayes.diagnostics import diag_run, DIAG_SUMMARY, SUM_COUNT
+from bayes.native_abi import BAYES_OP_DEVICE_DIAG
+from core.host_finite_scan import host_all_finite_f64
 
 # ---- MCMC's NEW words (bayes/bayes_schema.mojo)
 comptime _W_SAMPLER = 1
@@ -112,11 +121,17 @@ comptime _H_S2 = 8            # tau_scale (Hier)
 # ---- run's option words
 comptime _O_SEED_LO = 0
 comptime _O_SEED_HI = 1
-comptime _O_INIT = 2          # given, count, columns
-comptime _RUN_OPTIONS = 5
-# ---- the queries
+comptime _O_EXTRA = 2         # extra_fields: the bit mask BAYES_EXTRA_* (bayes/bayes_schema.mojo)
+comptime _O_INIT = 3          # given, count, columns
+comptime _RUN_OPTIONS = 6
+# ---- the queries (their option word 0: group_by_chain's truth for 1 and 2, var_names' site mask for 3)
 comptime BAYES_QUERY_SAMPLES = 1
 comptime BAYES_QUERY_EXTRA = 2
+comptime BAYES_QUERY_SUMMARY = 3
+#: summary's RESULT blocks: FAMILY + BAYES_B_SUMMARY + site block * 8 + column (SUM_MEAN .. SUM_RHAT)
+comptime BAYES_B_SUMMARY = 64
+#: the device diagnostic request's word count (bindings/bayes_diag_door.mojo `_DIAG_WORDS`, bayes/native_entry.mojo)
+comptime _DIAG_WORDS = 10
 # ---- the blocks
 comptime BAYES_SCALAR_COUNT = 8
 comptime BAYES_B_X = 0
@@ -182,6 +197,9 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
     var pos: List[Float32]
     var step: List[Float32]
     var invm: List[Float32]
+    var extra_mask: Int                # run(extra_fields=...)'s BAYES_EXTRA_* bits ('diverging' is always answered)
+    var grouped: Bool                  # the last get_samples / get_extra_fields asked group_by_chain=True
+    var summary: List[List[Float64]]   # the last summary: site block * SUM_COUNT + column, k words each ([]: absent)
 
     def __init__(out self):
         self.generation = 0
@@ -198,6 +216,9 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
         self.pos = List[Float32]()
         self.step = List[Float32]()
         self.invm = List[Float32]()
+        self.extra_mask = 0
+        self.grouped = False
+        self.summary = List[List[Float64]]()
 
 
 struct BayesMemberStore(Defaultable, Movable):
@@ -236,6 +257,9 @@ def _clear_run(slot: _SlotPtr):
     slot[].pos = List[Float32]()
     slot[].step = List[Float32]()
     slot[].invm = List[Float32]()
+    slot[].extra_mask = 0
+    slot[].grouped = False
+    slot[].summary = List[List[Float64]]()
 
 
 def _mint(words: _F64P, count: Int, kind: Int) raises -> Int:
@@ -317,6 +341,25 @@ def _target_arrays(w: List[Float64], m0: Int, head: Int, end: Int) raises -> Tup
         found[a] = _Arr(True, at, count, Int(w[base + 2]))
         at += count
     return (found[0], found[1])
+
+
+def _widen_f64(src: Int, dst: Int, count: Int):
+    """`count` float32 words at `src` widened (exactly) to float64 at `dst`, one task per chunk of words over the
+    host's cores (the door's admitted_typed_c "<f8" of a float32 array)."""
+    if count <= 0:
+        return
+    var units = host_predict_task_count_work(count, count)
+    if units < 1:
+        units = 1
+    var chunk = host_predict_chunk(count, units)
+
+    def task(unit: Int) {imm src, imm dst, imm chunk, imm count}:
+        var s = _F32P(unsafe_from_address=src)
+        var t = _F64P(unsafe_from_address=dst)
+        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
+            t[i] = Float64(s[i])
+
+    host_parallelize(task, units)
 
 
 def _cast_f32(src: Int, dst: Int, count: Int):
@@ -507,6 +550,9 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
             traj = w[s0 + _S_TRAJ]
     # the call's arguments (rng_key's kind and sign were checked by the reader)
     var seed = Int(_option(call, _O_SEED_LO, 0.0)) | (Int(_option(call, _O_SEED_HI, 0.0)) << 32)
+    # extra_fields' names were checked by the reader (bayes/bayes_schema.mojo `bayes_extra_fields_hook`); the run
+    # computes every field (bayes/run.mojo), get_extra_fields answers 'diverging' and these
+    var extra_mask = Int(_option(call, _O_EXTRA, 0.0))
     var init_list = List[Float32]()
     var has_init = _option(call, _O_INIT, 0.0) != 0.0
     if has_init:
@@ -619,6 +665,7 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     s[4] = Float64(algo)
     s[5] = Float64(inputs)
     slot[].scalars = s^
+    slot[].extra_mask = extra_mask
     slot[].fitted = True
 
 
@@ -631,15 +678,89 @@ def _stored(slot: _SlotPtr) raises:
         raise Error("RuntimeError: MCMC: no samples yet; call run() first")
 
 
+def _site_vector(kind: Int, t: Int) -> Bool:
+    """Whether site t keeps its own axis (a vector parameter) or is one value per draw: the door's `_site_vector`
+    (bindings/bayes_mcmc_door.mojo:90-98)."""
+    if kind == MODEL_USER or kind == MODEL_MVN:
+        return True
+    if kind == MODEL_HIER:
+        return t >= 2
+    return t == 0
+
+
+def _summary(slot: _SlotPtr, call: _CallPtr) raises:
+    """MCMC.summary (bindings/bayes_diag_door.mojo `bayes_summary` with from_mcmc: the stored (chain, draw, ...)
+    samples, `var_names` each a key of them, then per name the door's `_draws` checks and the family's summary body
+    on this state's column: bayes/diagnostics.mojo `diag_run` on the host cores, the GPU image's typed table
+    operation BAYES_OP_DEVICE_DIAG on a GPU column: the body lane F6b's function entry calls, bayes/host_entry.mojo).
+    The columns are kept per site block for the RESULT's export (FAMILY + BAYES_B_SUMMARY + block * 8 + column)."""
+    var who = String("mojolearn.bayes.summary")
+    var mask = Int(_option(call, 0, 0.0))  # 0: every site; bit BAYES_SITE_COUNT alone: an empty var_names
+    var chains = Int(slot[].scalars[0])
+    var draws = Int(slot[].scalars[1])
+    # every name given is a key of the samples, before any work (the door's `_names`, :214-224)
+    for b in range(BAYES_SITE_COUNT):  # small-loop(the twelve site names)
+        if ((mask >> b) & 1) == 0:
+            continue
+        var present = False
+        for t in range(len(slot[].site_block)):  # small-loop(the four sites)
+            present = present or slot[].site_block[t] == b
+        if not present:
+            raise Error("ValueError: " + who + ": var_names names " + bayes_site_name(b) + ", which is not in the data")
+    var out = List[List[Float64]](length=BAYES_SITE_COUNT * SUM_COUNT, fill=List[Float64]())
+    for t in range(len(slot[].site_block)):  # driver-loop: over the target's sites (at most four)
+        var b = slot[].site_block[t]
+        if b < 0 or (mask != 0 and ((mask >> b) & 1) == 0):
+            continue
+        var name = bayes_site_name(b)
+        var k = slot[].site_size[t]
+        var count = chains * draws * k
+        # the door's `_draws` (:119-138): the stored float32 draws widened once to float64 (C order (m, n, k):
+        # the state keeps them chain-major), then its checks in its order and words
+        var data = List[Float64](length=count if count > 0 else 1, fill=0.0)
+        _widen_f64(Int(slot[].sites[t].unsafe_ptr()), Int(data.unsafe_ptr()), count)
+        if chains < 1 or draws < 4:
+            raise Error("ValueError: " + who + ": " + name + " needs at least one chain and 4 draws, got shape ("
+                + String(chains) + ", " + String(draws) + ", ...)")
+        if k < 1:
+            raise Error("ValueError: " + who + ": " + name + " has no parameters")
+        if not host_all_finite_f64(_F64P(unsafe_from_address=Int(data.unsafe_ptr())), count):
+            raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
+        var values = List[Float64](length=k * SUM_COUNT, fill=0.0)
+        var src = Int(data.unsafe_ptr())
+        var dst = Int(values.unsafe_ptr())
+        if call[].route.vendor == 0:
+            diag_run(DIAG_SUMMARY, 0, False, UInt64(0), UInt64(0), src, chains, draws, k, dst)
+        else:
+            var words: List[Int64] = [Int64(DIAG_SUMMARY), Int64(0), Int64(0), Int64(src), Int64(chains),
+                                      Int64(draws), Int64(k), Int64(dst), Int64(0), Int64(0)]
+            var addresses: List[Int] = [Int(words.unsafe_ptr())]
+            var counts: List[Int] = [_DIAG_WORDS]
+            _ = entry_ref_call(call[].route.entry, BAYES_OP_DEVICE_DIAG, addresses, counts, List[Float64]())
+            _ = len(words)  # read in place by the device entry above
+        _ = len(data)  # read through its address above
+        for c in range(SUM_COUNT):  # driver-loop: over the summary's seven columns
+            var column = List[Float64](length=k, fill=0.0)
+            for j in range(k):  # small-loop(the site's parameters: one word each, column c)
+                column[j] = values[j * SUM_COUNT + c]
+            out[b * SUM_COUNT + c] = column^
+    slot[].summary = out^
+
+
 def _query(slot: _SlotPtr, call: _CallPtr) raises:
-    """get_samples / get_extra_fields: the RESULT is the blocks the state holds (read by their export right after
-    this call); group_by_chain=True is refused by the schema in words (no rank-3 RESULT yet)."""
+    """get_samples / get_extra_fields / summary: the RESULT is the blocks the state holds (read by their export right
+    after this call). group_by_chain (option word 0) chooses the shapes the export answers (`_export`); summary
+    computes its columns now."""
     if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
-        raise Error("TypeError: an MCMC member's predict is a query (get_samples 1, get_extra_fields 2)")
+        raise Error("TypeError: an MCMC member's predict is a query (get_samples 1, get_extra_fields 2, summary 3)")
     var query = call[].block
-    if query != BAYES_QUERY_SAMPLES and query != BAYES_QUERY_EXTRA:
+    if query != BAYES_QUERY_SAMPLES and query != BAYES_QUERY_EXTRA and query != BAYES_QUERY_SUMMARY:
         raise Error("member ABI: an MCMC member has no query " + String(query))
     _stored(slot)
+    if query == BAYES_QUERY_SUMMARY:
+        _summary(slot, call)
+        return
+    slot[].grouped = _option(call, 0, 0.0) != 0.0
 
 
 def _walk(slot: _SlotPtr) -> List[Int]:
@@ -670,28 +791,81 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + walk[block - 1]
     call[].out_cols = len(walk) + 1
     var chains = Int(slot[].scalars[0])
-    var draws = chains * Int(slot[].scalars[1])
+    var kept = Int(slot[].scalars[1])
+    var draws = chains * kept
     var d = Int(slot[].scalars[2])
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    # THE RESULT SHAPES (SHARED NEED R1-I: an output of "shape": "member" takes its rank from the export's `steps`:
+    # > 0 rank 3 (rows, steps, cols / steps), 0 rank 2, -1 rank 1). Python's (bindings/bayes_mcmc_door.mojo
+    # :552-592): group_by_chain=False (chains * draws, size) for a vector site, (chains * draws,) for a scalar site and
+    # an extra field; True (chains, draws, size), (chains, draws). The words are the same chain-major words either way.
+    # A BY_INDEX walk (the digest, a save) reads every block flat, as the state keeps it.
+    var grouped = slot[].grouped and not by_index
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, BAYES_SCALAR_COUNT, MEMBER_F64)
         call[].block = block
         return
     var k = block - MEMBER_BLOCK_FAMILY
+    if k >= BAYES_B_SUMMARY and k < BAYES_B_SUMMARY + BAYES_SITE_COUNT * 8:
+        # summary's column (FAMILY + 64 + site block * 8 + column), absent for a site the last summary did not read
+        var site = (k - BAYES_B_SUMMARY) // 8
+        var column = (k - BAYES_B_SUMMARY) % 8
+        var at = site * SUM_COUNT + column
+        if column >= SUM_COUNT or at >= len(slot[].summary) or len(slot[].summary[at]) == 0:
+            call[].dst = MemberMatrix()
+            call[].block = -1
+            return
+        var view = MemberMatrix(Int(slot[].summary[at].unsafe_ptr()), 1, len(slot[].summary[at]), MEMBER_F64)
+        # rank 0 for a scalar site (Python's float: bindings/bayes_diag_door.mojo `_pack` :141-144), 1 for a vector one
+        var vector = True
+        for t in range(len(slot[].site_block)):  # small-loop(the four sites)
+            if slot[].site_block[t] == site:
+                vector = _site_vector(Int(slot[].scalars[3]), t)
+        view.steps = -1 if vector else -2
+        call[].dst = view
+        call[].block = block
+        return
     if k >= BAYES_B_X and k < BAYES_B_DIVERGING:
         for t in range(len(slot[].site_block)):  # small-loop(the four sites)
             if slot[].site_block[t] == k:
-                call[].dst = MemberMatrix(Int(slot[].sites[t].unsafe_ptr()), draws, slot[].site_size[t], MEMBER_F32)
+                var size = slot[].site_size[t]
+                var vector = _site_vector(Int(slot[].scalars[3]), t)
+                var view = MemberMatrix(Int(slot[].sites[t].unsafe_ptr()), draws, size, MEMBER_F32)
+                if grouped:
+                    view = MemberMatrix(Int(slot[].sites[t].unsafe_ptr()), chains, kept * size, MEMBER_F32)
+                    view.steps = kept if vector else 0
+                elif not by_index:
+                    view.steps = 0 if vector else -1
+                call[].dst = view
                 call[].block = block
                 return
         call[].dst = MemberMatrix()
         call[].block = -1  # absent: this model has no such site
         return
+    if k >= BAYES_B_DIVERGING and k <= BAYES_B_DEPTH and not by_index:
+        # get_extra_fields: 'diverging' always, the others when run(extra_fields=...) named them (the door's
+        # `bayes_get_extra` :578-584); absent otherwise (SHARED NEED R1-E)
+        var bit = BAYES_EXTRA_DIVERGING
+        if k == BAYES_B_ACCEPT:
+            bit = BAYES_EXTRA_ACCEPT
+        elif k == BAYES_B_ENERGY:
+            bit = BAYES_EXTRA_ENERGY
+        elif k == BAYES_B_STEPS:
+            bit = BAYES_EXTRA_STEPS
+        elif k == BAYES_B_DEPTH:
+            bit = BAYES_EXTRA_DEPTH
+        if bit != BAYES_EXTRA_DIVERGING and (slot[].extra_mask & bit) == 0:
+            call[].dst = MemberMatrix()
+            call[].block = -1
+            return
+    var rows = chains if grouped else draws
+    var cols = kept if grouped else 1
     if k == BAYES_B_DIVERGING:
-        call[].dst = MemberMatrix(Int(slot[].extra_i[0].unsafe_ptr()), draws, 1, MEMBER_I64)
+        call[].dst = MemberMatrix(Int(slot[].extra_i[0].unsafe_ptr()), rows, cols, MEMBER_I64)
     elif k == BAYES_B_ACCEPT or k == BAYES_B_ENERGY:
-        call[].dst = MemberMatrix(Int(slot[].extra_f[k - BAYES_B_ACCEPT].unsafe_ptr()), draws, 1, MEMBER_F32)
+        call[].dst = MemberMatrix(Int(slot[].extra_f[k - BAYES_B_ACCEPT].unsafe_ptr()), rows, cols, MEMBER_F32)
     elif k == BAYES_B_STEPS or k == BAYES_B_DEPTH:
-        call[].dst = MemberMatrix(Int(slot[].extra_i[k - BAYES_B_STEPS + 1].unsafe_ptr()), draws, 1, MEMBER_I64)
+        call[].dst = MemberMatrix(Int(slot[].extra_i[k - BAYES_B_STEPS + 1].unsafe_ptr()), rows, cols, MEMBER_I64)
     elif k == BAYES_B_Z:
         call[].dst = MemberMatrix(Int(slot[].pos.unsafe_ptr()), chains, d, MEMBER_F32)
     elif k == BAYES_B_STEP_SIZE:
@@ -700,6 +874,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].invm.unsafe_ptr()), chains, d, MEMBER_F32)
     else:
         raise Error("member ABI: an MCMC member has no fitted block " + String(block))
+    if k >= BAYES_B_DIVERGING and k <= BAYES_B_DEPTH and not by_index and not grouped:
+        call[].dst.steps = -1  # (chains * draws,): rank 1 (R1-I)
     call[].block = block
 
 
