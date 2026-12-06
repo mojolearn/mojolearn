@@ -49,7 +49,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_OP_SCORE_SAMPLES,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE_SAMPLES,
-    MEMBER_CAN_TEST_ROWS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
 )
 from core.native_descriptor_abi import NativeDescriptorError
@@ -93,10 +93,12 @@ comptime COPULA_BLOCK_SAMPLES = MEMBER_BLOCK_FAMILY      # rvs: nobs x k_dim flo
 comptime COPULA_BLOCK_PARAM = MEMBER_BLOCK_FAMILY + 1    # fit_corr_param: float64, 1 x 1 or k_dim x k_dim
 comptime COPULA_BLOCK_COUNT = 2
 
-# A copula reads no finite scan of its observations: Python passes them as given (a point outside the open unit cube
-# has density NaN); MEMBER_CAN_TEST_ROWS tells every caller to make none.
-comptime _CAP_ELLIPTICAL = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_EXPORT
-                            | MEMBER_CAN_TEST_ROWS)
+# No finite scan of the observations anywhere: Python passes them as given (a point outside the open unit cube, NaN
+# included, has density NaN). The C host surface makes no scan for this family (core/member_host_surface.mojo
+# `member_host_admit` has no COPULA row: NaN is data, as the SCALER row says), so no flag is needed to skip one.
+# MEMBER_CAN_TEST_ROWS is NOT set: it states that the entry refuses non-finite rows itself, which a copula does not
+# (lane AUDIT-P3-N-RAND: the lane set it "to stop callers scanning", a false statement of the entry).
+comptime _CAP_ELLIPTICAL = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_EXPORT)
 comptime _CAP_ARCHIMEDEAN = _CAP_ELLIPTICAL | MEMBER_CAN_DECISION
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
