@@ -863,9 +863,8 @@
       "words": 17,
       "fixed": {"0": 12.0, "1": 0.0, "2": 0.0, "3": 1.0, "4": 0.0, "5": 0.0, "12": -1.0, "15": -1.0, "16": 0.0},
       "route_words": {"1": "the category fit route (`_encoder_route`)", "2": "the C08 route: x_prep_c08_routes bit 1 on the identical image", "3": "R3 work region: xprep_r3(\"work\")", "4": "codes kept in device scratch: x_prep_target_scratch on the fast image (bindings/prep_target_unpack.mojo `prep_target_scratch`)", "5": "1 on the host column (x_prep_host_column), else 0"},
-      "c_pending": "NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)",
       "y_by_param": {"target_type": {"binary": "labels", "multiclass": "labels", "continuous": "F32"}},
-      "note": "two_call_fit: the member's FIT is two calls (core/prep_member.mojo PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN with the 7 per-call words [y kind, T, K, folds kind, n_folds, apply, C08 codes]); words 7..10 (cv, the seed, shuffle) are read by fit_transform only",
+      "note": "the member's FIT is two calls for the Python door (core/prep_member.mojo PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN with the 7 per-call words [y kind, T, K, folds kind, n_folds, apply, C08 codes]) and ONE call for the C door, which the member stages into the same two (`_fit_target_c`, lane M-PREP); words 7..10 (cv, the seed, shuffle) are read by fit_transform only; target_type is fit option word 0. 'auto' takes y as float32 targets and the member's integral test decides (the door's `_target_info`): continuous, or the classes of an integral y (encoded by the one encoder; classes_ then holds their values, as no record labels exist).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -883,7 +882,7 @@
           "doc": "``'auto'`` takes the categories from the training data."
         },
         {
-          "name": "target_type", "type": "enum", "default": "auto",
+          "name": "target_type", "type": "enum", "default": "auto", "pack": {"fit_option": 0},
           "spellings": {"auto": 0, "binary": 1, "continuous": 2, "multiclass": 3},
           "enum_text": "mojolearn: invalid target_type {repr}",
           "kind_texts": ["mojolearn: invalid target_type {repr}", "mojolearn: invalid target_type {repr}", "mojolearn: invalid target_type {repr}", "", "mojolearn: invalid target_type {repr}"],
@@ -929,7 +928,12 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F32[n,k]"}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "classes_", "block": "FAMILY+4", "codes_as_labels": true, "shape": "[k]", "dtype": "labels", "doc": "The target's classes (a binary or multiclass target); empty for a continuous one."},
+        {"name": "target_type_", "block": "FAMILY+5", "text_codes": ["binary", "multiclass", "continuous"], "shape": "scalar", "dtype": "text", "doc": "``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y``."},
+        {"name": "target_mean_", "block": "FAMILY+3", "stride": [0, 2], "shape": "[t]", "dtype": "F32", "doc": "The target's mean: one value, or one per class of a multiclass target."},
+        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "doc": "Sorted categories of each column, float32: one array per column."},
+        {"name": "encodings_", "block": "FAMILY+17", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "doc": "Per-column encoding of each category (times the number of classes for a multiclass target): one array per column."}
       ]
     },
     {
@@ -1256,10 +1260,10 @@
       "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Encode target labels as integers ``0`` to ``n_classes - 1``.",
       "signature": ["*", "device"],
-      "words": 4,
-      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0},
+      "words": 5,
+      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 0.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none), the fast image's", "3": "the fallback category route"},
-      "c_pending": "NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)",
+      "note": "kind 18's C FORM (lane M-PREP; core/prep_member.mojo, its section note): five NEW words, word 4 = 0 names LabelEncoder (the Python door's states keep four words). The core encodes the caller's numeric or TEXT labels (core/member_labels.mojo, any numbers: the member's capability PREP_LABELS_ANY), keeps classes_ in the state's record, looks transform's labels up among them and decodes inverse_transform's codes; the member holds the class count. A TEXT fit's classes_ is TEXT and inverse_transform answers the class index (every adapter maps it through classes_, as a TEXT classifier's predict).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1286,10 +1290,10 @@
       "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Binarize labels in a one-vs-all fashion.",
       "signature": ["*", "neg_label", "pos_label", "sparse_output", "device"],
-      "words": 4,
-      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0},
+      "words": 5,
+      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 1.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
-      "c_pending": "NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])",
+      "note": "kind 18's C FORM (lane M-PREP), word 4 = 1 names LabelBinarizer: LabelEncoder's form (the core encodes the labels, classes_ in the record), neg_label / pos_label as fit option words 0 / 1, kept by the fit; transform is label_binarize of the codes (an unseen label a row of neg_label), inverse_transform the codes the core decodes (TEXT classes: the class index). A 2-D multilabel indicator y is not a C input: y is one label per row.",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1306,16 +1310,16 @@
           "doc": "Must be False; True raises ``NotImplementedError``."
         },
         {
-          "name": "neg_label", "type": "number", "default": 0,
-          "note": "transform_word: the per-call words after the NEW words: [K, W, neg_label, pos_label] (core/prep_member.mojo PREP_LABEL_BINARIZE): the member's call words are pass 2's (C22).",
+          "name": "neg_label", "type": "number", "default": 0, "pack": {"fit_option": 0},
+          "note": "fit option word 0 (lane M-PREP): the C form's fit keeps it for every transform and inverse_transform (the Python door hands it per call as [K, W, neg_label, pos_label]).",
           "refuse_when": [{"if": {"param": "@self", "ge_param": "pos_label"}, "text": "mojolearn: neg_label must be an integer below pos_label"}],
           "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
           "stage": "fit", "value": "int",
           "doc": "Value for negative entries."
         },
         {
-          "name": "pos_label", "type": "number", "default": 1,
-          "note": "transform_word: the per-call words after the NEW words: [K, W, neg_label, pos_label] (pass 2, C22).",
+          "name": "pos_label", "type": "number", "default": 1, "pack": {"fit_option": 1},
+          "note": "fit option word 1 (lane M-PREP), as neg_label's.",
           "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
           "stage": "fit", "value": "int",
           "doc": "Value for positive entries; must be greater than ``neg_label`` (``ValueError`` otherwise)."
@@ -1325,10 +1329,163 @@
         {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None (None: halfway between neg_label and pos_label, the member's; None packs 0 here and the member's call word reading is pass 2's, C22)."}]}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (core/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
       ],
       "attributes": [
-        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."}
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
+        {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, else ``'multiclass'``."}
+      ]
+    },
+    {
+      "name": "MultiLabelBinarizer",
+      "kind": 18,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Convert sets of labels to a binary indicator matrix.",
+      "signature": ["*", "classes", "sparse_output", "device"],
+      "words": 5,
+      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 2.0},
+      "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
+      "note": "kind 18's C FORM (lane M-PREP), word 4 = 2 names MultiLabelBinarizer. ITS RAGGED INPUT (C_LIBRARY_PASS3_SPEC.md 7.1): y holds every row's labels one row after the other (numbers, or TEXT, with classes = MOJOLEARN_CLASSES_LABELS) and X each row's label count (n_samples x 1 integers adding up to y's length): one row with no label is a count of 0. The core encodes the labels (any numbers: PREP_LABELS_ANY) and keeps classes_ in the record; transform is the door's ragged scatter (core/prep_member.mojo `_mlb_program`, SCATTER + CODES): an unseen label is ignored, as Python's (which also warns).",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn: MultiLabelBinarizer(sparse_output=True) is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Must be False; True raises ``NotImplementedError``."
+        },
+        {
+          "name": "classes", "type": "array", "default": null, "pack": {"aux": 0},
+          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: MultiLabelBinarizer classes given as a list is not supported yet (the output's columns in the given order: the core keeps the fit's sorted labels); pass classes=None",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "array|None",
+          "doc": "Class labels in the order of the output columns; None uses the sorted union of all labels in fit."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "c_pending": "NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels: the sorted union of the labels seen in fit."}
+      ]
+    },
+    {
+      "name": "Scrublet",
+      "kind": 19,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Detect doublets (two cells captured as one) in a single-cell count matrix.",
+      "signature": ["*", "sim_doublet_ratio", "n_neighbors", "expected_doublet_rate", "stdev_doublet_rate", "n_prin_comps", "gene_mask", "log_transform", "threshold", "random_state", "device"],
+      "words": 11,
+      "fixed": {"0": 19.0},
+      "aux_lent": true,
+      "fixture": "counts",
+      "conformance_construct": {"n_prin_comps": 2, "threshold": 0.5},
+      "note": "Prep kind 19 (lane M-PREP; core/prep_member.mojo PREP_KIND_SCRUBLET): the Python door's RUN (x_prep/scrublet_run.mojo, moved from bindings/ per spec Q11) over the Scrublet, PCA and neighbors tables of the library's column, which the C library publishes once (core/member_route_rows_fam2f.mojo). NEW words [19, sim_doublet_ratio, n_neighbors, expected_doublet_rate, stdev_doublet_rate, n_prin_comps, log_transform, threshold given, threshold, random_state, n_neighbors given]; gene_mask is the aux array lent at the fit (each value 0 or 1). X is dense: the door's CSR X has no C input form yet (spec 9.6, sparse X). fit_predict writes predicted_doublets_ as int32 0 / 1 (Python: a uint8 array of the same values). overall_doublet_rate_ is NaN where Python's is None (no simulated doublet above the threshold).",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the detector runs: ``'cpu'``, a GPU, or None for the default device."
+        },
+        {
+          "name": "sim_doublet_ratio", "type": "number", "default": 2.0, "pack": {"word": 1},
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn Scrublet: sim_doublet_ratio must be > 0, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: sim_doublet_ratio must be a real number, got {repr}", "TypeError: sim_doublet_ratio must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "Simulated doublets per observed cell."
+        },
+        {
+          "name": "expected_doublet_rate", "type": "number", "default": 0.1, "pack": {"word": 3},
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn Scrublet: expected_doublet_rate must be in (0, 1), got {repr}"},
+          "max": {"value": 1, "inclusive": false, "text": "ValueError: mojolearn Scrublet: expected_doublet_rate must be in (0, 1), got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: expected_doublet_rate must be a real number, got {repr}", "TypeError: expected_doublet_rate must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The fraction of observed cells expected to be doublets."
+        },
+        {
+          "name": "stdev_doublet_rate", "type": "number", "default": 0.02, "pack": {"word": 4},
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn Scrublet: stdev_doublet_rate must be a positive finite number, got {repr}"},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: mojolearn Scrublet: stdev_doublet_rate must be a positive finite number, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: stdev_doublet_rate must be a real number, got {repr}", "TypeError: stdev_doublet_rate must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The uncertainty of ``expected_doublet_rate``, used for the scores' standard errors."
+        },
+        {
+          "name": "n_prin_comps", "type": "number", "default": 30, "pack": {"word": 5},
+          "kind_texts": ["", "TypeError: n_prin_comps must be an integer, got {repr}", "TypeError: n_prin_comps must be an integer, got {repr}", "TypeError: n_prin_comps must be an integer, got {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int",
+          "doc": "PCA components of the embedding; checked against ``min(n_samples, n_genes)`` at the fit."
+        },
+        {
+          "name": "log_transform", "type": "truthy", "default": false, "pack": {"word": 6},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Take ``log10(1 + x)`` of the normalized counts before standardizing."
+        },
+        {
+          "name": "random_state", "type": "number", "default": 0, "pack": {"word": 9},
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn Scrublet: random_state must be a non-negative int, got {repr}"},
+          "kind_texts": ["", "TypeError: random_state must be an integer, got {repr}", "TypeError: random_state must be an integer, got {repr}", "TypeError: random_state must be an integer, got {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int",
+          "doc": "Seed of the doublet simulation."
+        },
+        {
+          "name": "threshold", "type": "number", "default": null, "pack": {"word": 8}, "none_flag_word": 7,
+          "min": {"value": -1.7976931348623157e308, "inclusive": true, "text": "ValueError: mojolearn Scrublet: threshold must be None or a finite number, got {repr}"},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: mojolearn Scrublet: threshold must be None or a finite number, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: threshold must be a real number, got {repr}", "TypeError: threshold must be a real number, got {repr}", ""],
+          "stage": "fit", "value": "float|None",
+          "doc": "The score above which a cell is called a doublet; None finds it automatically as the minimum between the two modes of the simulated doublets' score histogram."
+        },
+        {
+          "name": "gene_mask", "type": "array", "default": null, "pack": {"aux": 0},
+          "kind_texts": ["TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask", "TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask", "TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask", "TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask", ""],
+          "stage": "fit_xy", "value": "array|None",
+          "doc": "The genes used for the embedding (one 0 / 1 value per gene, for example the highly variable genes); None uses every gene."
+        },
+        {
+          "name": "n_neighbors", "type": "number", "default": null, "pack": {"word": 2}, "none_flag_word": 10,
+          "kind_texts": ["", "TypeError: n_neighbors must be an integer, got {repr}", "TypeError: n_neighbors must be an integer, got {repr}", "TypeError: n_neighbors must be an integer, got {repr}", ""],
+          "stage": "fit_xy", "value": "int|None",
+          "doc": "Neighbors per cell before the adjustment for the simulated cells; None takes ``round(0.5 * sqrt(n))``."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of genes seen in fit."},
+        {"name": "threshold_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The threshold used."},
+        {"name": "detected_doublet_rate_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The fraction of observed cells called doublets."},
+        {"name": "detectable_doublet_fraction_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The fraction of simulated doublets above the threshold."},
+        {"name": "overall_doublet_rate_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "``detected_doublet_rate_ / detectable_doublet_fraction_``; NaN when no simulated doublet is above the threshold."},
+        {"name": "n_neighbors_", "block": "SCALARS", "at": 5, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The neighbor count before the adjustment."},
+        {"name": "doublet_scores_", "block": "FAMILY", "shape": "[n]", "dtype": "F32", "doc": "Each observed cell's doublet score."},
+        {"name": "doublet_errors_", "block": "FAMILY+1", "shape": "[n]", "dtype": "F32", "doc": "The scores' standard errors."},
+        {"name": "doublet_scores_sim_", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "doc": "The simulated doublets' scores."},
+        {"name": "doublet_errors_sim_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "The simulated doublets' standard errors."},
+        {"name": "z_scores_", "block": "FAMILY+4", "shape": "[n]", "dtype": "F32", "doc": "``(doublet_scores_ - threshold_) / doublet_errors_``."},
+        {"name": "doublet_parents_", "block": "FAMILY+5", "shape": "[m,2]", "dtype": "I32", "doc": "The two observed cells each simulated doublet was made from."},
+        {"name": "predicted_doublets_", "block": "FAMILY+6", "as": "I32", "shape": "[n]", "dtype": "F32", "doc": "1 for a cell called a doublet, 0 otherwise."}
       ]
     }
   ],

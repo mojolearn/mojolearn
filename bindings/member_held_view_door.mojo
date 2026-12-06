@@ -278,6 +278,25 @@ def member_held_object_view(model: PythonObject, plan_key: PythonObject, context
     held one, and the owner was made for this `plan_key` and `context`.
     `published` False: the caller imports once and keeps (steps 1 and 2).
     Never frees anything."""
+    return _held_object_view(model, plan_key, context, keys, words, -1)
+
+
+def member_held_object_view_head(model: PythonObject, plan_key: PythonObject, context: PythonObject, keys: List[Int],
+    words: List[Float64], fixed: Int) raises -> MemberHeldView:
+    """`member_held_object_view` whose hit copies the owner's plan with only its first `fixed` parameter words (lane
+    M-PREP, loop-prep's finding handed to the Prep owner): KBinsDiscretizer's and SplineTransformer's transforms
+    replace every word past the kind's header (the per-column n_bins, the given knots) with the call's own, so a full
+    copy paid O(d) / O(r c) words per transform that nothing read (bindings/prep_encode_cats_unpack.mojo
+    `encode_held_plan_head` is the encoders' form of the same fix). The hit rule and every other field are
+    `member_held_object_view`'s (one body, `_held_object_view`)."""
+    return _held_object_view(model, plan_key, context, keys, words, fixed)
+
+
+def _held_object_view(model: PythonObject, plan_key: PythonObject, context: PythonObject, keys: List[Int],
+    words: List[Float64], fixed: Int) raises -> MemberHeldView:
+    """THE ONE BODY of the two object-form views. `fixed` < 0: the whole plan is copied (as before); else the plan
+    without its parameter words (swapped out for the copy and back: no allocation for them; the caller holds the GIL,
+    and every RUN reads its own copy) and then its first `fixed` words."""
     var held = MemberHeldView()
     var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
     if record is None:
@@ -295,7 +314,17 @@ def member_held_object_view(model: PythonObject, plan_key: PythonObject, context
     for i in range(len(words)):  # small-loop(the family's fixed fitted scalars)
         if not _held_word_same(native[].words[i], words[i]):
             return held^
-    held.plan = native[].plan.copy()
+    if fixed < 0:
+        held.plan = native[].plan.copy()
+    else:
+        var params = List[Float64]()
+        swap(params, native[].plan.params)
+        held.plan = native[].plan.copy()
+        swap(params, native[].plan.params)
+        var head = List[Float64](capacity=fixed)
+        for i in range(min(fixed, len(native[].plan.params))):  # small-loop(params: the kind's fixed words)
+            head.append(native[].plan.params[i])
+        held.plan.params = head^
     held.state = native[].state
     held.keeper = record
     held.published = True

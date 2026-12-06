@@ -22,8 +22,9 @@ comptime _FNV_PRIME = UInt64(0x100000001B3)
 comptime _LOOKUP_CHUNK = 4096  # labels per lookup task: each task runs thousands of binary searches, so the pool's dispatch cost is amortized whatever the label count
 
 
-struct StrTable(Movable):
-    """The code points of n labels, one contiguous UInt32 run each."""
+struct StrTable(Copyable, Movable):
+    """The code points of n labels, one contiguous UInt32 run each. Copyable (lane M-PREP): a fitted Prep label state
+    keeps its class table in this form, built once per fit (no layout change: the same three lists)."""
     var points: List[UInt32]
     var starts: List[Int]
     var lengths: List[Int]
@@ -224,11 +225,12 @@ def _str_unique_native(table: StrTable, n: Int, codes_address: Int) -> List[Int]
 
 
 @fieldwise_init
-struct StrClasses(Movable):
+struct StrClasses(Copyable, Movable):
     """Fitted str classes for lookup: the distinct classes in code-point
     order (`distinct`, rows of the classes table) and the index each answers
     with (`index`: a duplicated class keeps its LAST index, as
-    `{c: i for i, c in enumerate(classes)}` does)."""
+    `{c: i for i, c in enumerate(classes)}` does). Copyable (lane M-PREP): a
+    fitted state keeps its lookup form, built once per fit, beside its table."""
     var distinct: List[Int]
     var index: List[Int]
 

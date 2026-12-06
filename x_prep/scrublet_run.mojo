@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """RUN of `Scrublet.fit` (lane sc-scrublet-1, 2026-11-28; the device form lane sc-scrublet-2): typed values only,
-no Python object, made by the caller with the GIL released, no CPython between the calls.
+no Python object, made by the caller with the GIL released, no CPython between the calls. Moved here from
+bindings/prep_scrublet_run.mojo unchanged (lane M-PREP, C_LIBRARY_PASS3_SPEC.md Q11): the Python door
+(bindings/prep_scprep_native_door.mojo, its one import line) and the Prep member's Scrublet kind (core/prep_member.mojo
+PREP_KIND_SCRUBLET, the C library's) run this ONE body.
 
 A DEVICE KEY: one call of the Scrublet table's DB_OP_FIT (x_prep/scrublet_device.mojo): the whole fit on the
 device, the PCA and the k-NN through their tables' device-view ops over that call's device buffers; the only

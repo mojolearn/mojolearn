@@ -65,7 +65,7 @@ from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.neighbors_entry_table import NeighborsEntryKey
 from x_prep.scrublet import db_round_half_even, db_check, DB_THRESHOLD_OK
-from bindings.prep_scrublet_run import (
+from x_prep.scrublet_run import (
     ScrubletRequest, ScrubletOutputs, scrublet_run, scrublet_mask_genes, scrublet_every_gene,
 )
 

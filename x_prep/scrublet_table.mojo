@@ -2,7 +2,8 @@
 """The Scrublet operations table (lane sc-scrublet-1, 2026-11-28; DB_OP_FIT lane sc-scrublet-2): the doublet
 detector's x_prep entries of the GPU binding `_mojolearn_x_prep` (x_prep/scrublet_device.mojo) and of its CPU column
 `_mojolearn_x_prep_host` (x_prep/host/scrublet_host.mojo) as one `NativeDescriptorCall` per image. The doublet
-detector's door (bindings/prep_scrublet_run.mojo) calls them with plain values.
+detector's RUN (x_prep/scrublet_run.mojo, run by the Python door and by the Prep member's kind 19) calls them with
+plain values.
 
 THE TWO COLUMNS. The CPU column answers DB_OP_EMBED, DB_OP_PROJECT and DB_OP_SCORE over host words; the RUN calls
 them between its calls of the PCA owned-fit table (core/decomp_entry_table_pca.mojo) and the neighbors table's
