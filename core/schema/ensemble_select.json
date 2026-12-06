@@ -13,28 +13,29 @@
       "signature": ["estimator", "*", "n_features_to_select", "step", "verbose", "importance_getter", "device"],
       "words": 1,
       "fixed": {"0": 14.0},
-      "note": "kind 14 names the RFE kind; the admission writes 15 (META_RFE_REGRESSOR) for a regressor estimator, as the Python admission does. The admission (core/meta_admit_select.mojo `meta_admit_select`) runs at construction (spec 3.5, W1's `_meta_new_named`), so the estimator's refusals (bindings/member_rfe_boundary_door.mojo `_rfe_base_admit` raising, bindings/prep_select_native_door.mojo `_rfe_meta_base`) are raised by mojolearn_estimator_new_with_handles where Python raises them at fit (RESULT p3-e1d DOUBTS).",
+      "note": "kind 14 names the RFE kind; the admission writes 15 (META_RFE_REGRESSOR) for a regressor estimator, as the Python admission does. The admission (core/meta_admit_select.mojo `meta_admit_select`) runs at construction (spec 3.5, W1's `_meta_new_named`) but raises nothing Python raises at fit (audit-p3-e1d): a non-estimator by the fit stage of `estimator`; int() of n_features_to_select / step and the estimator's refusals (bindings/member_rfe_boundary_door.mojo `_rfe_base_admit` raising, bindings/prep_select_native_door.mojo `_rfe_meta_base`) kept in the plan and raised by the RFE kind's FIT where the door raises them (core/ensemble_member.mojo `_rfe_check`, SHARED NEED 7 of audit-p3-e1d).",
       "params": [
         {
           "name": "estimator", "type": "estimator", "default": null, "required": true,
           "fitted": "clone",
           "kind_texts": ["TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}", "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}"],
-          "stage": "construct", "value": "estimator",
-          "note": "bindings/prep_native_estimator_door.mojo:70 `prep_estimator_admit` (\"got NoneType\" for None). The leaf / META admission and its words: core/meta_admit_select.mojo.",
+          "enum_text": "TypeError: mojolearn: RFE requires a mojolearn estimator; got {type}",
+          "stage": "fit", "value": "estimator",
+          "note": "bindings/prep_native_estimator_door.mojo:70 `prep_estimator_admit` (\"got NoneType\" for None), raised by RFE.fit before X (bindings/prep_select_native_door.mojo:596; audit-p3-e1d: was the construct stage); enum_text: the same words for the kinds kind_texts does not list (a tuple, a list). The leaf / META admission's words are raised by the RFE kind's FIT after step's check (core/meta_admit_select.mojo, core/ensemble_member.mojo `meta_plan_rfe_door`).",
           "doc": "A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``, such as Ridge, BayesianRidge or SVR with a linear kernel."
         },
         {
           "name": "n_features_to_select", "type": "ignored", "default": null,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "int|float|None",
-          "note": "bindings/member_rfe_boundary_door.mojo:422 `rfe_count_words`: None keeps half, a float in (0, 1) a fraction, anything else int(value) (a str is parsed as int() parses it; its refusal and a NaN / infinite float's are raised by the admission in Python's int() words).",
+          "note": "bindings/member_rfe_boundary_door.mojo:422 `rfe_count_words`: None keeps half, a float in (0, 1) a fraction, anything else int(value) (a str is parsed as int() parses it; its refusal and a NaN / infinite float's, in Python's int() words, are raised by the RFE kind's FIT after X, before n_features_to_select is resolved: core/ensemble_member.mojo `_rfe_check`, audit-p3-e1d).",
           "doc": "Number of features to keep, or a fraction of them when a float in ``(0, 1)``. None keeps half."
         },
         {
           "name": "step", "type": "ignored", "default": 1,
-          "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "int|float",
-          "note": "`rfe_count_words`: a float below 1 is a fraction, anything else int(value); a count <= 0 is refused by the member's fit in the door's words (core/prep_select_run.mojo `rfe_step_count`: \"mojolearn: step must be > 0\").",
+          "note": "`rfe_count_words`: a float below 1 is a fraction, anything else int(value) (None: int()'s TypeError, raised with the other int() words by the RFE kind's FIT after X, where the door raises it; audit-p3-e1d: a kind text here raised it before X); a count <= 0 is refused by the member's fit in the door's words (core/prep_select_run.mojo `rfe_step_count`: \"mojolearn: step must be > 0\").",
           "doc": "Number of features removed per iteration, or a fraction of the features when a float in ``(0, 1)``. Must be greater than 0."
         },
         {
@@ -80,7 +81,7 @@
         {"name": "n_features_", "block": "FAMILY+8", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of selected features."},
         {"name": "support_", "block": "FAMILY+17", "shape": "[d]", "dtype": "F32", "as": "BOOL", "doc": "Mask of selected features.", "note": "core/ensemble_member.mojo META_BLOCK_RFE_SUPPORT (lane p3-e1d SHARED NEED 1: a view of the fitted support words)."},
         {"name": "ranking_", "block": "FAMILY+18", "shape": "[d]", "dtype": "F32", "as": "I64", "doc": "Rank of each feature; selected features have rank 1.", "note": "core/ensemble_member.mojo META_BLOCK_RFE_RANKING (lane p3-e1d SHARED NEED 1)."},
-        {"name": "estimator_", "c_pending": "AttributeError: mojolearn core C API: RFE.estimator_ is not served yet (a fitted estimator as an attribute: the state's nested member META_BLOCK_NESTED item 0 handed out as a new state handle of this library, an ESTIMATOR attribute of ABI 9 that W1 / W2 own)", "shape": "scalar", "dtype": "F64", "doc": "Estimator fitted on the selected features."},
+        {"name": "estimator_", "c_pending": "AttributeError: mojolearn core C API: RFE.estimator_ is not served yet (a fitted estimator as an attribute: ABI 9 has no attribute that hands out a state handle; owed: MOJOLEARN_DTYPE_ESTIMATOR, the state's nested member META_BLOCK_NESTED item 0 copied into a new state of this library)", "shape": "scalar", "dtype": "F64", "doc": "Estimator fitted on the selected features."},
         {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: RFE.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)", "shape": "scalar", "dtype": "text", "doc": "Numeric mode at fit time; transform runs in the same mode."}
       ]
     },
@@ -99,6 +100,7 @@
           "name": "estimator", "type": "estimator", "default": null,
           "fitted": "clone",
           "kind_texts": ["TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}", "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}", "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}", "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}", ""],
+          "enum_text": "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got {type}",
           "stage": "fit", "value": "estimator|None",
           "note": "None: the built-in Bayesian ridge (the kind's own rounds, not a member). A supplied estimator's fit and predict (its kind's mask), sample_posterior's predict_std and its family are checked by the state's FIT where the door's `_member` checks them (bindings/prep_iterimp_native_door.mojo:750), in its words.",
           "doc": "A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression."
@@ -232,11 +234,11 @@
         {"name": "n_features_in_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of rounds run."},
         {"name": "n_features_with_missing_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of features with missing values in fit."},
-        {"name": "initial_imputer_", "c_pending": "AttributeError: mojolearn core C API: IterativeImputer.initial_imputer_ is not served yet (a fitted SimpleImputer as an attribute has no C form: an ESTIMATOR attribute of ABI 9, W1 / W2; its statistics_ are this state's block FAMILY, core/meta_iterimp_owner.mojo)", "shape": "scalar", "dtype": "F64", "doc": "Imputer used for the initial fill."},
+        {"name": "initial_imputer_", "c_pending": "AttributeError: mojolearn core C API: IterativeImputer.initial_imputer_ is not served yet (a fitted SimpleImputer as an attribute: ABI 9 has no attribute that hands out a state handle; owed: MOJOLEARN_DTYPE_ESTIMATOR; its statistics_ are this state's block FAMILY, core/meta_iterimp_owner.mojo)", "shape": "scalar", "dtype": "F64", "doc": "Imputer used for the initial fill."},
         {"name": "imputation_sequence_", "c_pending": "AttributeError: mojolearn core C API: IterativeImputer.imputation_sequence_ is not served yet (a list of (feature, neighbours, fitted estimator) tuples has no C form: the steps' states are this state's own, core/meta_iterimp_owner.mojo)", "shape": "scalar", "dtype": "F64", "doc": "The fitted steps in the order they are applied."},
         {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: IterativeImputer.numeric_mode_ is not served yet (the library's own mode: the runtime function numeric_mode of lane F9 answers it for every state of this library)", "shape": "scalar", "dtype": "text", "doc": "Numeric mode the estimator was fitted in."}
       ]
     }
   ],
-  "stages": "RFE: construct (the admission): estimator; fit (before X): n_features_to_select, step, verbose, importance_getter, device, the fit keyword feature_importances; the step count and the rounds' refusals in the member's FIT. IterativeImputer: fit (before X): estimator, sample_posterior, max_iter, n_nearest_features, imputation_order, verbose, device (bindings/prep_iterimp_native_door.mojo `_refuse`); fit_x (after X): missing_values, tol, initial_strategy, fill_value, skip_complete, min_value, max_value, random_state, add_indicator, keep_empty_features (`_initial`, `_fit_request`); the supplied estimator's posterior and fit / predict checks in the state's FIT (core/meta_iterimp_owner.mojo), where the door's `_member` makes them."
+  "stages": "RFE: fit (before X): estimator, n_features_to_select, step, verbose, importance_getter, device, the fit keyword feature_importances; in the member's FIT (core/ensemble_member.mojo `_rfe_check`, after X): int() of n_features_to_select / step, step's count, the estimator's admission, sample_weight its estimator does not read; then the rounds' refusals (audit-p3-e1d: estimator was the construct stage, the int() and admission words were raised at construction). IterativeImputer: fit (before X): estimator, sample_posterior, max_iter, n_nearest_features, imputation_order, verbose, device (bindings/prep_iterimp_native_door.mojo `_refuse`); fit_x (after X): missing_values, tol, initial_strategy, fill_value, skip_complete, min_value, max_value, random_state, add_indicator, keep_empty_features (`_initial`, `_fit_request`); the supplied estimator's posterior and fit / predict checks in the state's FIT (core/meta_iterimp_owner.mojo), where the door's `_member` makes them."
 }

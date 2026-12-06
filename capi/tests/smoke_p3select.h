@@ -16,8 +16,10 @@
  *                   score is R^2 1 (float32 tolerance); a second fit of the same values gives the same bits
  *   rfe_classifier  RFE(LogisticRegression(), n_features_to_select=2) over the two well-separated groups of 8 rows x 3
  *                   (every column separates them): predict returns the classes (a classifier on separable groups)
- *   rfe_refusals    estimator=None at construction: "TypeError: mojolearn: RFE requires a mojolearn estimator; got
- *                   NoneType" (bindings/prep_native_estimator_door.mojo:83); step=0: the fit refuses "mojolearn: step
+ *   rfe_refusals    estimator=None constructs and its FIT refuses (audit-p3-e1d: Python's timing) "TypeError:
+ *                   mojolearn: RFE requires a mojolearn estimator; got NoneType" (bindings/prep_native_estimator_door.mojo
+ *                   :83); n_features_to_select='two' constructs and its fit refuses with CPython int()'s words
+ *                   "ValueError: invalid literal for int() with base 10: 'two'"; step=0: the fit refuses "mojolearn: step
  *                   must be > 0" (core/prep_select_run.mojo:346, before any round: bindings/prep_select_native_door.mojo
  *                   :653); GaussianNB (no coef_, no feature_importances_) with a round to run: the first round refuses
  *                   "mojolearn: RFE needs an estimator with coef_ or feature_importances_" (core/prep_select_run.mojo
@@ -34,7 +36,10 @@
  *                   observed words kept; sample_posterior=True over LinearRegression (no return_std) is refused at
  *                   the fit with "mojolearn: If 'sample_posterior' is True, the estimator must support 'return_std' in
  *                   its 'predict' method." (bindings/prep_iterimp_native_door.mojo:169, :211-215);
- *                   imputation_order='bogus' is refused "mojolearn: invalid imputation_order 'bogus'" (:204-207)
+ *                   imputation_order='bogus' is refused "mojolearn: invalid imputation_order 'bogus'" (:204-207);
+ *                   (audit-p3-e1d) two transforms of one fit give the same bits; estimator=5 is refused at the fit
+ *                   "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got int"; a splitter='random'
+ *                   DecisionTreeRegressor is refused at construction in the C_PENDING words
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -162,14 +167,38 @@ static void sel_rfe_refusals_case(void) {
     int64_t none[1] = {MOJOLEARN_VALUE_NONE};
     double nn[1] = {0.0};
     int64_t ii[1] = {0};
-    REFUSED(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_RFE, 1, k, none, nn, ii, NULL, NULL, NULL, &family,
-                                                 &state), "RFE(estimator=None)");
-    CHECK(strstr(last_error(), "TypeError: mojolearn: RFE requires a mojolearn estimator; got NoneType") != NULL,
-          "RFE(None) words: %s", last_error());
+    /* audit-p3-e1d: Python raises it at FIT (bindings/prep_select_native_door.mojo:596 `prep_estimator_admit`, before
+     * X), never at construction: RFE(None) constructs, its fit refuses */
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_RFE, 1, k, none, nn, ii, NULL, NULL, NULL, &family, &state));
     float y[SELN];
     sel_target(y);
+    REFUSED(mojolearn_member_fit(family, state, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, y, SELN, 1,
+                                 MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL,
+                                 NULL, NULL, NULL, NULL, NULL), "RFE(estimator=None).fit");
+    CHECK(strstr(last_error(), "TypeError: mojolearn: RFE requires a mojolearn estimator; got NoneType") != NULL,
+          "RFE(None) words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
     int64_t lf = -1;
     int64_t lr = sel_make(MOJOLEARN_EST_LINEARREGRESSION, &lf);
+    /* audit-p3-e1d: n_features_to_select='two' constructs (Python stores it); the fit refuses with int()'s words
+     * after X (bindings/member_rfe_boundary_door.mojo:422 `rfe_count_words`, called at
+     * bindings/prep_select_native_door.mojo:651; CPython's int('two')) */
+    {
+        const char *kt[2] = {"estimator", "n_features_to_select"};
+        int64_t kkt[2] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_TEXT};
+        double nnt[2] = {0.0, 0.0};
+        int64_t iit[2] = {lr, 0};
+        const char *tt[2] = {NULL, "two"};
+        state = 0;
+        OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_RFE, 2, kt, kkt, nnt, iit, tt, NULL, NULL, &family,
+                                                &state));
+        REFUSED(mojolearn_member_fit(family, state, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, y, SELN, 1,
+                                     MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL,
+                                     NULL, NULL, NULL, NULL, NULL), "RFE(n_features_to_select='two').fit");
+        CHECK(strstr(last_error(), "ValueError: invalid literal for int() with base 10: 'two'") != NULL,
+              "RFE n_features_to_select='two' words: %s", last_error());
+        OK(mojolearn_member_free(family, state));
+    }
     state = sel_rfe(lr, 2, 0, &family);
     REFUSED(mojolearn_member_fit(family, state, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, y, SELN, 1,
                                  MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL,
@@ -302,7 +331,54 @@ static void sel_iterimp_member_case(void) {
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                              NULL, 0, MOJOLEARN_DTYPE_F32, xt, IIN, IID, MOJOLEARN_DTYPE_F32, 0, NULL));
     ii_check(x, xt, IID, "IterativeImputer(BayesianRidge()) transform");
+    /* audit-p3-e1d: the fitted steps are lent to the kind's state ONCE per fit; a second transform reads the same
+     * steps and gives the same bits (sample_posterior False: no draw advances anything) */
+    float xt2[IIN * IID];
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, xt2, IIN, IID, MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(memcmp(xt, xt2, sizeof xt) == 0, "IterativeImputer(BayesianRidge()): two transforms differ");
     OK(mojolearn_member_free(family, state));
+    /* audit-p3-e1d: a value that is not an estimator is refused at FIT, before X (bindings/prep_iterimp_native_door.mojo
+     * :183-190 `_refuse` -> bindings/prep_native_estimator_door.mojo:83 `prep_estimator_admit`) */
+    {
+        const char *k5[1] = {"estimator"};
+        int64_t kk5[1] = {MOJOLEARN_VALUE_INT};
+        double nn5[1] = {5.0};
+        int64_t ii5[1] = {5};
+        state = 0;
+        OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ITERATIVEIMPUTER, 1, k5, kk5, nn5, ii5, NULL, NULL, NULL,
+                                                &family, &state));
+        REFUSED(mojolearn_member_fit(family, state, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                                     MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
+                "IterativeImputer(estimator=5)");
+        CHECK(strstr(last_error(), "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got int")
+              != NULL, "IterativeImputer(estimator=5) words: %s", last_error());
+        OK(mojolearn_member_free(family, state));
+    }
+#ifdef MOJOLEARN_EST_DECISIONTREEREGRESSOR
+    /* audit-p3-e1d C_PENDING: a splitter='random' tree is refused at construction in words (core/meta_admit_select.mojo
+     * `_iterimp_pending`), never stepped on a member other than the Python route's inner ExtraTrees forest */
+    {
+        const char *kd[1] = {"splitter"};
+        int64_t kkd[1] = {MOJOLEARN_VALUE_TEXT};
+        double nnd[1] = {0.0};
+        int64_t iid[1] = {0};
+        const char *ttd[1] = {"random"};
+        int64_t tf = -1, tree = 0;
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_DECISIONTREEREGRESSOR, 1, kd, kkd, nnd, iid, ttd, NULL, &tf,
+                                         &tree));
+        const char *kr[1] = {"estimator"};
+        int64_t kkr[1] = {MOJOLEARN_VALUE_ESTIMATOR};
+        double nnr[1] = {0.0};
+        int64_t iir[1] = {tree};
+        state = 0;
+        REFUSED(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ITERATIVEIMPUTER, 1, kr, kkr, nnr, iir, NULL, NULL,
+                                                     NULL, &family, &state), "IterativeImputer(DecisionTree random)");
+        CHECK(strstr(last_error(), "with splitter='random' (c_pending") != NULL, "splitter='random' words: %s",
+              last_error());
+        OK(mojolearn_member_free(tf, tree));
+    }
+#endif
     int64_t lf = -1;
     int64_t lr = sel_make(MOJOLEARN_EST_LINEARREGRESSION, &lf);
     state = ii_with(lr, "sample_posterior", MOJOLEARN_VALUE_BOOL, 1.0, NULL, &family);
