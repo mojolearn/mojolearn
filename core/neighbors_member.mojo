@@ -143,6 +143,10 @@ from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_c
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 # The resident mint's lock order (lane AUDIT-P3-M-NBR, `_resident_handle`): the device-work lock before `mint_lock`.
 from core.device_work_lock import DeviceWorkHold, device_work_at
+# RadiusNeighborsRegressor's predict notice (lane AUDIT-P3-M-NBR; MEMBER_NOTICE_RADIUS_NAN is the SHARED NEED of
+# ~/mojolearn-evidence/briefs-20261206/audit-p3-m-nbr-RESULT.md, added to core/member_notices.mojo by the wiring).
+from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_F64
+from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_RADIUS_NAN
 from std.atomic import Atomic, Ordering
 from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_classify_run, knn_regress_run,
@@ -367,6 +371,19 @@ comptime NEIGHBORS_BLOCK_CSR_IDS = MEMBER_BLOCK_FAMILY + 7
 comptime NEIGHBORS_BLOCK_CSR_DATA = MEMBER_BLOCK_FAMILY + 8
 #: `n_samples_fit_` (73), 1 x 1 int64 (lane M-NBR; by name only).
 comptime NEIGHBORS_BLOCK_ROWS = MEMBER_BLOCK_FAMILY + 9
+#: `effective_metric_` (74) of the radius estimators' member form (lane AUDIT-P3-M-NBR; by name only): 1 x 1 int32,
+#: the index of scikit-learn's value in core/schema/neighbors.json's text_codes (`_EFFECTIVE_*` below).
+comptime NEIGHBORS_BLOCK_EFFECTIVE_METRIC = MEMBER_BLOCK_FAMILY + 10
+#: THE RADIUS ESTIMATORS' METRIC SPELLINGS (lane AUDIT-P3-M-NBR): RadiusNeighborsClassifier / Regressor pack NEW word
+#: [2] as the ball cover's code (low four bits: 3 L1, 5 L2, 7 Linf, 9 Lp) plus 16 x the spelling's variant
+#: (euclidean 5, l2 21; cityblock 3, l1 19, manhattan 35, taxicab 51; chebyshev 7, linf 23; minkowski 9, lp 25), so the
+#: member keeps the name the caller chose for `effective_metric_` (scikit-learn's value is the caller's metric, or
+#: 'manhattan' / 'euclidean' for minkowski at p = 1 / 2: bindings/radius_estimators_door.mojo `_effective_metric`).
+comptime _COVER_BITS = 15
+#: `effective_metric_`'s text codes, in core/schema/neighbors.json's "text_codes" order.
+comptime _EFFECTIVE_EUCLIDEAN = 0
+comptime _EFFECTIVE_MANHATTAN = 4
+comptime _EFFECTIVE_MINKOWSKI = 8
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -468,6 +485,11 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var report_tile: Int
     var report_candidates: Int
     var report_words: List[Int64]
+    # `effective_metric_`'s text code (lane AUDIT-P3-M-NBR; the radius estimators' member form, made at NEW; -1 none)
+    # and the regressor's PREDICT NOTICES (the last predict's words: core/member_notices.mojo
+    # MEMBER_NOTICE_RADIUS_NAN, scikit-learn's "predicting NaN" UserWarning; empty: none)
+    var effective: List[Int32]
+    var notices: List[Float64]
     # THE MEMBER FORM's RESULT (a radius query's CSR, kept for the export that follows the call: the one state
     # one thread rule of the C library's THREADS paragraph): row starts int32 (n + 1), ids (int64, or int32 for
     # the graph form) and float32 data, replaced by the next radius query and dropped at fit, import and free.
@@ -542,6 +564,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.report_tile = -2
         self.report_candidates = -2
         self.report_words = List[Int64](length=3, fill=Int64(0))
+        self.effective = List[Int32](length=1, fill=Int32(-1))
+        self.notices = List[Float64]()
         self.csr_starts = List[Int32]()
         self.csr_ids = List[Int64]()
         self.csr_ids32 = List[Int32]()
@@ -603,11 +627,32 @@ def _rbc_code(brute: Int) -> Int:
     return -1
 
 
+def _effective_metric_code(spelled: Int, p: Float64) -> Int:
+    """`effective_metric_`'s text code of a radius estimator's packed metric spelling (THE RADIUS ESTIMATORS' METRIC
+    SPELLINGS; lane AUDIT-P3-M-NBR): the spelling's own name (euclidean 0, l2 1, cityblock 2, l1 3, manhattan 4,
+    taxicab 5, chebyshev 6, linf 7), except minkowski / lp: 'manhattan' at p = 1, 'euclidean' at p = 2, else
+    'minkowski' (bindings/radius_estimators_door.mojo `_effective_metric`, scikit-learn's rule). Once per NEW."""
+    var cover = spelled & _COVER_BITS
+    var variant = spelled // (_COVER_BITS + 1)
+    if cover == KNN_DIST_LP:
+        if p == 1.0:
+            return _EFFECTIVE_MANHATTAN
+        if p == 2.0:
+            return _EFFECTIVE_EUCLIDEAN
+        return _EFFECTIVE_MINKOWSKI
+    if cover == KNN_DIST_L2_SQRT_UNEXPANDED:
+        return variant  # euclidean 0, l2 1
+    if cover == KNN_DIST_L1:
+        return 2 + variant  # cityblock, l1, manhattan, taxicab
+    return 6 + variant  # chebyshev, linf
+
+
 def _reports_reset(slot: _SlotPtr):
     """The query reports unset (a new state, every fit and import): Python's holder dict is emptied after every
-    fit (bindings/mojolearn/neighbors.py `_mojolearn_after_fit`)."""
+    fit (bindings/mojolearn/neighbors.py `_mojolearn_after_fit`). The predict notices go with them."""
     slot[].report_tile = -2
     slot[].report_candidates = -2
+    slot[].notices = List[Float64]()
 
 
 def _csr_drop(slot: _SlotPtr):
@@ -666,6 +711,15 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
         # the radius kinds (3, 4, 5) pack the ball cover's own code (their schema's spellings); the k-NN kinds the
         # brute-force code, whose cover row is looked up once here
         slot[].rbc_metric = Int(words[2]) if slot[].kind >= 3 else _rbc_code(Int(words[2]))
+        slot[].effective[0] = Int32(-1)
+        if member_form and (slot[].kind == NB_KIND_RADIUS_CLASSIFIER or slot[].kind == NB_KIND_RADIUS_REGRESSOR):
+            # lane AUDIT-P3-M-NBR: the radius estimators' spelling codes (THE RADIUS ESTIMATORS' METRIC SPELLINGS):
+            # the cover's code in the low bits, `effective_metric_`'s text code once here
+            var spelled = Int(words[2])
+            if spelled >= 0 and spelled < KNN_DIST_FP_TANIMOTO:
+                slot[].rbc_metric = spelled & _COVER_BITS
+                slot[].metric = slot[].rbc_metric
+                slot[].effective[0] = Int32(_effective_metric_code(spelled, words[3]))
         slot[].radius = radius
         slot[].outlier = Int(words[5]) if member_form and slot[].kind == NB_KIND_RADIUS_CLASSIFIER else 0
         slot[].member_form = member_form
@@ -2340,7 +2394,16 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             slot[].targets_addr, call[].dst.data, 0, Int(counts.unsafe_ptr()), 0, 0, slot[].rows, nq, nnz, outputs,
             False, weighted, False, False, List[Int](), List[Int]())
         nb_radius_regress_call(entry, average)
-        _ = len(starts) + len(ids) + len(dist) + len(counts)  # read by the entry through their addresses
+        _ = len(starts) + len(ids) + len(dist)  # read by the entry through their addresses
+        # lane AUDIT-P3-M-NBR: scikit-learn's UserWarning "One or more samples have no neighbors within specified
+        # radius; predicting NaN." (bindings/radius_estimators_door.mojo:652-654) as this predict's notice (the
+        # state's notices are its last predict's: MEMBER_CAN_NOTICES, read by mojolearn_estimator_notice). One
+        # parallel minimum over the row counts, once per predict.
+        slot[].notices = List[Float64]()
+        if nq > 0 and _lowest_i32(Int(counts.unsafe_ptr()), nq) == 0:
+            var notice: List[Float64] = [Float64(MEMBER_NOTICE_RADIUS_NAN), 0.0, 0.0]
+            slot[].notices = notice^
+        _ = len(counts)
         return
     var total = slot[].class_off[outputs]
     var n_classes = List[Int](capacity=max(outputs, 1))
@@ -2467,6 +2530,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block. A block the state still borrows from the
     caller's fit views is copied into the slot here, once; the slot owns the
     words until this state's next fit, import or free."""
+    if call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & (MEMBER_BLOCK_BY_INDEX | MEMBER_EXPORT_OWN)) == 0:
+        # lane AUDIT-P3-M-NBR: the last predict's notices (RadiusNeighborsRegressor's member form; rows 0: none),
+        # fitted or not (a caller takes them after any call, as core/member_notices.mojo `member_notices_take`)
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
+        call[].block = MEMBER_BLOCK_NOTICES
+        return
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
@@ -2512,6 +2582,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # no rows entry (core/member_host_surface.mojo `member_host_shape`: -1), so the attribute was refused before
         slot[].report_words[2] = Int64(slot[].rows)
         call[].dst = MemberMatrix(Int(slot[].report_words.unsafe_ptr()) + 16, 1, 1, MEMBER_I64)
+    elif block == NEIGHBORS_BLOCK_EFFECTIVE_METRIC:
+        # lane AUDIT-P3-M-NBR: `effective_metric_` (the radius estimators' member form), 1 x 1 int32 text code
+        if slot[].effective[0] < 0:
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'effective_metric_'")
+        call[].dst = MemberMatrix(Int(slot[].effective.unsafe_ptr()), 1, 1, MEMBER_I32)
     elif block == NEIGHBORS_BLOCK_CSR_STARTS or block == NEIGHBORS_BLOCK_CSR_IDS or block == NEIGHBORS_BLOCK_CSR_DATA:
         # THE MEMBER FORM's radius RESULT (lane M-NBR), each array 1 x its count
         if slot[].csr_rows < 0:
@@ -2873,7 +2948,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             return _POINTS
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the radius estimators' member form reads whole host views (no fold form)
-            return _REGRESSOR if kind[].regressor else _CLASSIFIER
+            if kind[].regressor:
+                # lane AUDIT-P3-M-NBR: the member form's predict leaves scikit-learn's "predicting NaN" notice
+                return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0)
+            return _CLASSIFIER
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds
     if operation == MEMBER_OP_NEW:
         # Six words; THE DOOR ROUTE (lane L4c) may append the estimator's

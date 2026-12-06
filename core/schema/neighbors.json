@@ -798,7 +798,8 @@
           "fold": "lower",
           "default": "minkowski",
           "pack": {"word": 2},
-          "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "spellings": {"euclidean": 5, "l2": 21, "cityblock": 3, "l1": 19, "manhattan": 35, "taxicab": 51, "chebyshev": 7, "linf": 23, "minkowski": 9, "lp": 25, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "note": "lane AUDIT-P3-M-NBR: each spelling its own code, the ball cover's code (5 L2, 3 L1, 7 Linf, 9 Lp) in the low four bits plus 16 x the spelling's variant, so the member keeps the caller's name for effective_metric_ (core/neighbors_member.mojo THE RADIUS ESTIMATORS' METRIC SPELLINGS); p's read_when names both Lp codes (9 minkowski, 25 lp).",
           "refused": {
             "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 565), and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
             "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
@@ -827,7 +828,7 @@
           "type": "number",
           "default": 2,
           "pack": {"word": 3},
-          "read_when": {"param": "metric", "codes": [9]},
+          "read_when": {"param": "metric", "codes": [9, 25]},
           "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
@@ -929,7 +930,7 @@
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (a list of lists for a 2-D `y`)."},
         {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
-        {"name": "effective_metric_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_ is not served yet: scikit-learn's value is the metric as the caller spelled it (or 'manhattan' / 'euclidean' for minkowski at p = 1 / 2), and the member holds its code only (bindings/radius_estimators_door.mojo `_effective_metric`)", "shape": "scalar", "dtype": "text", "doc": "The metric the search uses."},
+        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "text_codes": ["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski"], "note": "lane AUDIT-P3-M-NBR: the member's text code (core/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC, `_effective_metric_code`): the metric's spelling, or 'manhattan' / 'euclidean' for minkowski / lp at p = 1 / 2, else 'minkowski' (bindings/radius_estimators_door.mojo `_effective_metric`). The spelling is shown in lower case (the schema folds the metric's case: 'L2' reads 'l2', where Python keeps 'L2').", "doc": "The metric the search uses."},
         {"name": "effective_metric_params_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry", "shape": "scalar", "dtype": "text", "doc": "The metric's extra parameters."},
         {"name": "outputs_2d_", "c_pending": "AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed", "shape": "scalar", "dtype": "U8", "doc": "Whether `y` was 2-D at `fit`."},
         {"name": "outlier_label_", "c_pending": "AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)", "shape": "[o]", "dtype": "labels", "doc": "The label given to a query with no neighbor, per output (None when no outlier rule is set)."}
@@ -1006,7 +1007,8 @@
           "fold": "lower",
           "default": "minkowski",
           "pack": {"word": 2},
-          "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "spellings": {"euclidean": 5, "l2": 21, "cityblock": 3, "l1": 19, "manhattan": 35, "taxicab": 51, "chebyshev": 7, "linf": 23, "minkowski": 9, "lp": 25, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "note": "lane AUDIT-P3-M-NBR: each spelling its own code, the ball cover's code (5 L2, 3 L1, 7 Linf, 9 Lp) in the low four bits plus 16 x the spelling's variant, so the member keeps the caller's name for effective_metric_ (core/neighbors_member.mojo THE RADIUS ESTIMATORS' METRIC SPELLINGS); p's read_when names both Lp codes (9 minkowski, 25 lp).",
           "refused": {
             "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 565), and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
             "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
@@ -1035,7 +1037,7 @@
           "type": "number",
           "default": 2,
           "pack": {"word": 3},
-          "read_when": {"param": "metric", "codes": [9]},
+          "read_when": {"param": "metric", "codes": [9, 25]},
           "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
@@ -1123,7 +1125,7 @@
       "attributes": [
         {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
-        {"name": "effective_metric_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_ is not served yet: scikit-learn's value is the metric as the caller spelled it (or 'manhattan' / 'euclidean' for minkowski at p = 1 / 2), and the member holds its code only (bindings/radius_estimators_door.mojo `_effective_metric`)", "shape": "scalar", "dtype": "text", "doc": "The metric the search uses."},
+        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "text_codes": ["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski"], "note": "lane AUDIT-P3-M-NBR: the member's text code (core/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC, `_effective_metric_code`): the metric's spelling, or 'manhattan' / 'euclidean' for minkowski / lp at p = 1 / 2, else 'minkowski' (bindings/radius_estimators_door.mojo `_effective_metric`). The spelling is shown in lower case (the schema folds the metric's case: 'L2' reads 'l2', where Python keeps 'L2').", "doc": "The metric the search uses."},
         {"name": "effective_metric_params_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry", "shape": "scalar", "dtype": "text", "doc": "The metric's extra parameters."},
         {"name": "outputs_2d_", "c_pending": "AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed", "shape": "scalar", "dtype": "U8", "doc": "Whether `y` was 2-D at `fit`."}
       ]
