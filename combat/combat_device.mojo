@@ -1,0 +1,429 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""ComBat on the GPU column (lane NEW-BIOMED, 2026-12-06): combat/combat.mojo's steps, each a kernel over the same
+body of combat/combat_body.mojo (one cell per thread), so the words equal the host column's.
+
+ONE UPLOAD, THE RESULTS DOWN ONCE. The table's words (Y, the design, the batch codes and grouping) go up once; every
+n- or d-sized step runs on the device:
+  Gram and cross products   one (column, column) or (column, feature) cell per thread, rows ascending
+  solves                    one feature per thread (the factor uploaded once)
+  grand mean, variances     one feature per thread
+  covariates' mean, S       one (row, feature) cell per thread
+  gamma_hat, delta_hat      one (batch, feature) cell per thread
+  priors                    one batch per thread
+  empirical Bayes           one (batch, feature) cell per thread per iteration, then one batch per thread for its
+                            change; non-parametric one (batch, feature) cell per thread
+  adjust                    one (row, feature) cell per thread, float32 out
+THE HOST, per fit: the two Cholesky factors (q x q and b x b, from the downloaded Gram words: the same factor the
+host column computes, combat/combat_work.mojo `combat_factor`), the d-sized zero-variance check (the pooled
+variances come down once: they are a fitted block), the batches' b convergence flags once per iteration (the
+driver loop), and the fitted blocks' download. No host loop over rows or features.
+
+Module state: this file's DeviceContext slot (one per tier), nothing else.
+"""
+from std.math import pi
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_ptr
+from core.d64_words import dw, D64_ZERO, D64_ONE
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from combat.combat_body import (
+    DP, IP, FP, gram_body, cross_body, solve_body, grand_body, varpool_body, modmean_body, standardize_body,
+    delta_body, prior_body, eb_step_body, eb_change_body, eb_mean_only_body, nonparam_body, adjust_body,
+)
+from combat.combat_work import (
+    CombatSpec, CombatDesign, CombatWork, combat_factor, combat_rank_check, combat_fix_zero_variance,
+    combat_varpool_rows, combat_batch_counts, COMBAT_MAX_ITERATIONS,
+)
+
+comptime CB_TPB = 256
+
+comptime _CB_DEVCTX_SLOT = (
+    "MojolearnBiomedCombatContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnBiomedCombatContextFastV1"
+)
+
+
+@always_inline
+def _tid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+def _grid(total: Int) -> Int:
+    return (max(total, 1) + CB_TPB - 1) // CB_TPB
+
+
+# ================================================================ kernels (one body each)
+
+
+def k_cb_gram(design: DP, n: Int32, q: Int32, cols: Int32, gram: DP):
+    var cell = _tid()
+    if cell >= Int(cols) * Int(cols):
+        return
+    gram_body(cell, design, Int(n), Int(q), Int(cols), gram)
+
+
+def k_cb_cross(design: DP, y: DP, n: Int32, q: Int32, cols: Int32, d: Int32, dst: DP):
+    var cell = _tid()
+    if cell >= Int(cols) * Int(d):
+        return
+    cross_body(cell, design, y, Int(n), Int(q), Int(cols), Int(d), dst)
+
+
+def k_cb_solve(lower: DP, rhs: DP, m: Int32, d: Int32, dst: DP):
+    var f = _tid()
+    if f >= Int(d):
+        return
+    solve_body(f, lower, rhs, Int(m), Int(d), dst)
+
+
+def k_cb_grand(b_hat: DP, d: Int32, b: Int32, counts: DP, n: Int32, has_ref: Int32, ref: Int32, grand: DP):
+    var f = _tid()
+    if f >= Int(d):
+        return
+    grand_body(f, b_hat, Int(d), Int(b), counts, Int(n), has_ref != 0, Int(ref), grand)
+
+
+def k_cb_varpool(design: DP, y: DP, b_hat: DP, q: Int32, d: Int32, rows: IP, count: Int32, var_out: DP):
+    var f = _tid()
+    if f >= Int(d):
+        return
+    varpool_body(f, design, y, b_hat, Int(q), Int(d), rows, Int(count), var_out)
+
+
+def k_cb_standardize(design: DP, b_hat: DP, y: DP, grand: DP, var_in: DP, n: Int32, q: Int32, d: Int32, b: Int32,
+                     mod_out: DP, s_out: DP):
+    var cell = _tid()
+    if cell >= Int(n) * Int(d):
+        return
+    modmean_body(cell, design, b_hat, Int(q), Int(d), Int(b), mod_out)
+    standardize_body(cell, y, grand, mod_out, var_in, Int(d), s_out)
+
+
+def k_cb_delta(s: DP, order: IP, bounds: IP, b: Int32, d: Int32, mean_only: Int32, delta: DP):
+    var cell = _tid()
+    if cell >= Int(b) * Int(d):
+        return
+    if mean_only != 0:
+        delta[cell] = D64_ONE
+    else:
+        delta_body(cell, s, order, bounds, Int(d), delta)
+
+
+def k_cb_prior(gamma_hat: DP, delta_hat: DP, b: Int32, d: Int32, mean_only: Int32, gamma_bar: DP, t2: DP,
+               a_prior: DP, b_prior: DP):
+    var j = _tid()
+    if j >= Int(b):
+        return
+    prior_body(j, gamma_hat, delta_hat, Int(d), mean_only != 0, gamma_bar, t2, a_prior, b_prior)
+
+
+def k_cb_copy(src: DP, dst: DP, count: Int32):
+    var i = _tid()
+    if i >= Int(count):
+        return
+    dst[i] = src[i]
+
+
+def k_cb_eb_step(s: DP, order: IP, bounds: IP, b: Int32, d: Int32, gamma_hat: DP, gamma_bar: DP, t2: DP,
+                 a_prior: DP, b_prior: DP, d_old: DP, g_new: DP, d_new: DP, active: IP):
+    var cell = _tid()
+    if cell >= Int(b) * Int(d):
+        return
+    eb_step_body(cell, s, order, bounds, Int(d), gamma_hat, gamma_bar, t2, a_prior, b_prior, d_old, g_new, d_new,
+                 active)
+
+
+def k_cb_eb_change(g_old: DP, g_new: DP, d_old: DP, d_new: DP, b: Int32, d: Int32, active: IP, count: IP):
+    var j = _tid()
+    if j >= Int(b):
+        return
+    eb_change_body(j, g_old, g_new, d_old, d_new, Int(d), active, count)
+
+
+def k_cb_mean_only(b: Int32, d: Int32, gamma_hat: DP, gamma_bar: DP, t2: DP, g_out: DP, d_out: DP):
+    var cell = _tid()
+    if cell >= Int(b) * Int(d):
+        return
+    eb_mean_only_body(cell, Int(d), gamma_hat, gamma_bar, t2, g_out, d_out)
+
+
+def k_cb_nonparam(s: DP, order: IP, bounds: IP, b: Int32, d: Int32, gamma_hat: DP, delta_hat: DP, two_pi: UInt64,
+                  g_out: DP, d_out: DP):
+    var cell = _tid()
+    if cell >= Int(b) * Int(d):
+        return
+    nonparam_body(cell, s, order, bounds, Int(d), gamma_hat, delta_hat, two_pi, g_out, d_out)
+
+
+def k_cb_ref(gamma_star: DP, delta_star: DP, ref: Int32, d: Int32):
+    var f = _tid()
+    if f >= Int(d):
+        return
+    gamma_star[Int(ref) * Int(d) + f] = D64_ZERO
+    delta_star[Int(ref) * Int(d) + f] = D64_ONE
+
+
+def k_cb_adjust(s: DP, design: DP, q: Int32, b: Int32, n: Int32, d: Int32, gamma_star: DP, delta_star: DP,
+                var_in: DP, grand: DP, mod_in: DP, code: IP, has_ref: Int32, ref: Int32, y: DP, dst: FP):
+    var cell = _tid()
+    if cell >= Int(n) * Int(d):
+        return
+    adjust_body(cell, s, design, Int(q), Int(b), Int(d), gamma_star, delta_star, var_in, grand, mod_in, code,
+                has_ref != 0, Int(ref), y, dst)
+
+
+# ================================================================ buffers
+
+
+def _up(ctx: DeviceContext, values: List[UInt64], count: Int) raises -> DeviceBuffer[DType.uint64]:
+    return transfer_upload_ptr[DType.uint64](
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())), count,
+        max(count, 1),
+    )
+
+
+def _up_i(ctx: DeviceContext, values: List[Int32], count: Int) raises -> DeviceBuffer[DType.int32]:
+    return transfer_upload_ptr[DType.int32](
+        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())), count,
+        max(count, 1),
+    )
+
+
+def _new(ctx: DeviceContext, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    return ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
+
+
+def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], count: Int, mut dst: List[UInt64]) raises:
+    """The first `count` words of `buf` into the host list (sized already); waits."""
+    if count <= 0:
+        return
+    var view = buf.create_sub_buffer[DType.uint64](0, count)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(dst.unsafe_ptr())),
+                     src_buf=view)
+    ctx.synchronize()
+    _ = view^
+
+
+def _down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], count: Int, mut dst: List[Int32]) raises:
+    if count <= 0:
+        return
+    var view = buf.create_sub_buffer[DType.int32](0, count)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(dst.unsafe_ptr())),
+                     src_buf=view)
+    ctx.synchronize()
+    _ = view^
+
+
+# ================================================================ the drivers
+
+
+def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool, ref: Int,
+                            mut work: CombatWork) raises:
+    """combat/combat.mojo `_host_fit` on the device, step for step; the fitted words come down into `work`."""
+    var ctx = process_ctx[_CB_DEVCTX_SLOT]()
+    var n = des.n
+    var d = des.d
+    var q = des.q
+    var b = des.b
+    var design = _up(ctx, des.design, n * q)
+    var y = _up(ctx, des.y, n * d)
+    var order = _up_i(ctx, des.order, n)
+    var bounds = _up_i(ctx, des.bounds, b + 1)
+    # B = (D'D)^-1 D'Y
+    var gram = _new(ctx, q * q)
+    var cross = _new(ctx, q * d)
+    ctx.enqueue_function[k_cb_gram](design.unsafe_ptr(), Int32(n), Int32(q), Int32(q), gram.unsafe_ptr(),
+                                    grid_dim=(_grid(q * q), 1, 1), block_dim=(CB_TPB, 1, 1))
+    ctx.enqueue_function[k_cb_cross](design.unsafe_ptr(), y.unsafe_ptr(), Int32(n), Int32(q), Int32(q), Int32(d),
+                                     cross.unsafe_ptr(), grid_dim=(_grid(q * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    var gram_h = List[UInt64](length=max(q * q, 1), fill=0)
+    _down(ctx, gram, q * q, gram_h)
+    var lower_h = combat_factor(gram_h, q)
+    var overlap = combat_rank_check(gram_h, lower_h, q, b, spec.has_ref, ref, n)
+    work.overlap = overlap[0]
+    work.overlap_col = overlap[1]
+    var lower = _up(ctx, lower_h, q * q)
+    var b_hat = _new(ctx, q * d)
+    ctx.enqueue_function[k_cb_solve](lower.unsafe_ptr(), cross.unsafe_ptr(), Int32(q), Int32(d), b_hat.unsafe_ptr(),
+                                     grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    # the grand mean and the pooled variance
+    var counts_h = combat_batch_counts(des)
+    var counts = _up(ctx, counts_h, b)
+    var grand = _new(ctx, d)
+    var has_ref = Int32(1) if spec.has_ref else Int32(0)
+    ctx.enqueue_function[k_cb_grand](b_hat.unsafe_ptr(), Int32(d), Int32(b), counts.unsafe_ptr(), Int32(n), has_ref,
+                                     Int32(ref), grand.unsafe_ptr(), grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    var vrows_h = combat_varpool_rows(des, spec.has_ref, ref)
+    var vcount = (Int(des.bounds[ref + 1]) - Int(des.bounds[ref])) if spec.has_ref else n
+    var vrows = _up_i(ctx, vrows_h, max(vcount, 1))
+    var var_pooled = _new(ctx, d)
+    ctx.enqueue_function[k_cb_varpool](design.unsafe_ptr(), y.unsafe_ptr(), b_hat.unsafe_ptr(), Int32(q), Int32(d),
+                                       vrows.unsafe_ptr(), Int32(vcount), var_pooled.unsafe_ptr(),
+                                       grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    _down(ctx, var_pooled, d, work.var_pooled)
+    combat_fix_zero_variance(work.var_pooled, d)
+    var_pooled = _up(ctx, work.var_pooled, d)
+    # the covariates' mean and the standardized data
+    var mod_mean = _new(ctx, n * d)
+    var s = _new(ctx, n * d)
+    ctx.enqueue_function[k_cb_standardize](design.unsafe_ptr(), b_hat.unsafe_ptr(), y.unsafe_ptr(),
+                                           grand.unsafe_ptr(), var_pooled.unsafe_ptr(), Int32(n), Int32(q), Int32(d),
+                                           Int32(b), mod_mean.unsafe_ptr(), s.unsafe_ptr(),
+                                           grid_dim=(_grid(n * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    # gamma_hat over the batch columns
+    var bgram = _new(ctx, b * b)
+    var bcross = _new(ctx, b * d)
+    ctx.enqueue_function[k_cb_gram](design.unsafe_ptr(), Int32(n), Int32(q), Int32(b), bgram.unsafe_ptr(),
+                                    grid_dim=(_grid(b * b), 1, 1), block_dim=(CB_TPB, 1, 1))
+    ctx.enqueue_function[k_cb_cross](design.unsafe_ptr(), s.unsafe_ptr(), Int32(n), Int32(q), Int32(b), Int32(d),
+                                     bcross.unsafe_ptr(), grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    var bgram_h = List[UInt64](length=max(b * b, 1), fill=0)
+    _down(ctx, bgram, b * b, bgram_h)
+    var blower_h = combat_factor(bgram_h, b)
+    var blower = _up(ctx, blower_h, b * b)
+    var gamma_hat = _new(ctx, b * d)
+    ctx.enqueue_function[k_cb_solve](blower.unsafe_ptr(), bcross.unsafe_ptr(), Int32(b), Int32(d),
+                                     gamma_hat.unsafe_ptr(), grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    var delta_hat = _new(ctx, b * d)
+    var mo = Int32(1) if mean_only else Int32(0)
+    ctx.enqueue_function[k_cb_delta](s.unsafe_ptr(), order.unsafe_ptr(), bounds.unsafe_ptr(), Int32(b), Int32(d), mo,
+                                     delta_hat.unsafe_ptr(), grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    var gamma_bar = _new(ctx, b)
+    var t2 = _new(ctx, b)
+    var a_prior = _new(ctx, b)
+    var b_prior = _new(ctx, b)
+    ctx.enqueue_function[k_cb_prior](gamma_hat.unsafe_ptr(), delta_hat.unsafe_ptr(), Int32(b), Int32(d), mo,
+                                     gamma_bar.unsafe_ptr(), t2.unsafe_ptr(), a_prior.unsafe_ptr(),
+                                     b_prior.unsafe_ptr(), grid_dim=(_grid(b), 1, 1), block_dim=(CB_TPB, 1, 1))
+    # the empirical Bayes estimates
+    var gamma_star = _new(ctx, b * d)
+    var delta_star = _new(ctx, b * d)
+    if not spec.eb:
+        ctx.enqueue_function[k_cb_copy](gamma_hat.unsafe_ptr(), gamma_star.unsafe_ptr(), Int32(b * d),
+                                        grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+        ctx.enqueue_function[k_cb_copy](delta_hat.unsafe_ptr(), delta_star.unsafe_ptr(), Int32(b * d),
+                                        grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    elif spec.parametric and mean_only:
+        ctx.enqueue_function[k_cb_mean_only](Int32(b), Int32(d), gamma_hat.unsafe_ptr(), gamma_bar.unsafe_ptr(),
+                                             t2.unsafe_ptr(), gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(),
+                                             grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    elif spec.parametric:
+        var g_old = _new(ctx, b * d)
+        var d_old = _new(ctx, b * d)
+        ctx.enqueue_copy(dst_buf=g_old, src_buf=gamma_hat)
+        ctx.enqueue_copy(dst_buf=d_old, src_buf=delta_hat)
+        var active_h = List[Int32](length=max(b, 1), fill=Int32(1))
+        var iters_h = List[Int32](length=max(b, 1), fill=Int32(0))
+        var active = _up_i(ctx, active_h, b)
+        var iters = _up_i(ctx, iters_h, b)
+        var rounds = 0
+        while True:  # driver-loop: over it_sol's iterations (every batch at once; a converged batch rests)
+            var any_active = False
+            for j in range(b):  # small-loop(batches: the downloaded flags)
+                if active_h[j] != 0:
+                    any_active = True
+            if not any_active or rounds >= COMBAT_MAX_ITERATIONS:
+                break
+            ctx.enqueue_function[k_cb_eb_step](s.unsafe_ptr(), order.unsafe_ptr(), bounds.unsafe_ptr(), Int32(b),
+                                               Int32(d), gamma_hat.unsafe_ptr(), gamma_bar.unsafe_ptr(),
+                                               t2.unsafe_ptr(), a_prior.unsafe_ptr(), b_prior.unsafe_ptr(),
+                                               d_old.unsafe_ptr(), gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(),
+                                               active.unsafe_ptr(), grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+            ctx.enqueue_function[k_cb_eb_change](g_old.unsafe_ptr(), gamma_star.unsafe_ptr(), d_old.unsafe_ptr(),
+                                                 delta_star.unsafe_ptr(), Int32(b), Int32(d), active.unsafe_ptr(),
+                                                 iters.unsafe_ptr(), grid_dim=(_grid(b), 1, 1), block_dim=(CB_TPB, 1, 1))
+            _down_i(ctx, active, b, active_h)
+            rounds += 1
+        work.iterations = rounds
+        _ = g_old^
+        _ = d_old^
+        _ = active^
+        _ = iters^
+    else:
+        ctx.enqueue_function[k_cb_nonparam](s.unsafe_ptr(), order.unsafe_ptr(), bounds.unsafe_ptr(), Int32(b),
+                                            Int32(d), gamma_hat.unsafe_ptr(), delta_hat.unsafe_ptr(), dw(2.0 * pi),
+                                            gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(),
+                                            grid_dim=(_grid(b * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    if spec.has_ref:  # every form (combat/combat.mojo `_host_fit`)
+        ctx.enqueue_function[k_cb_ref](gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(), Int32(ref), Int32(d),
+                                       grid_dim=(_grid(d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    # the fitted words down once
+    _down(ctx, b_hat, q * d, work.b_hat)
+    _down(ctx, grand, d, work.grand)
+    _down(ctx, mod_mean, n * d, work.mod_mean)
+    _down(ctx, s, n * d, work.s)
+    _down(ctx, gamma_hat, b * d, work.gamma_hat)
+    _down(ctx, delta_hat, b * d, work.delta_hat)
+    _down(ctx, gamma_bar, b, work.gamma_bar)
+    _down(ctx, t2, b, work.t2)
+    _down(ctx, a_prior, b, work.a_prior)
+    _down(ctx, b_prior, b, work.b_prior)
+    _down(ctx, gamma_star, b * d, work.gamma_star)
+    _down(ctx, delta_star, b * d, work.delta_star)
+    _ = design^
+    _ = y^
+    _ = order^
+    _ = bounds^
+    _ = gram^
+    _ = cross^
+    _ = lower^
+    _ = counts^
+    _ = vrows^
+    _ = var_pooled^
+    _ = bgram^
+    _ = bcross^
+    _ = blower^
+    _ = len(gram_h)
+    _ = len(lower_h)
+    _ = len(counts_h)
+    _ = len(vrows_h)
+    _ = len(bgram_h)
+    _ = len(blower_h)
+
+
+def combat_transform_device_steps(des: CombatDesign, work: CombatWork, has_ref: Bool, ref: Int, dst: Int) raises:
+    """combat/combat.mojo's host transform on the device: the covariates' mean, the standardized data and the
+    adjustment, one (row, feature) cell per thread, with the fitted words uploaded once; float32 down into `dst`."""
+    var ctx = process_ctx[_CB_DEVCTX_SLOT]()
+    var n = des.n
+    var d = des.d
+    var q = des.q
+    var b = des.b
+    var design = _up(ctx, des.design, n * q)
+    var y = _up(ctx, des.y, n * d)
+    var code = _up_i(ctx, des.code, n)
+    var b_hat = _up(ctx, work.b_hat, q * d)
+    var grand = _up(ctx, work.grand, d)
+    var var_pooled = _up(ctx, work.var_pooled, d)
+    var gamma_star = _up(ctx, work.gamma_star, b * d)
+    var delta_star = _up(ctx, work.delta_star, b * d)
+    var mod_mean = _new(ctx, n * d)
+    var s = _new(ctx, n * d)
+    ctx.enqueue_function[k_cb_standardize](design.unsafe_ptr(), b_hat.unsafe_ptr(), y.unsafe_ptr(),
+                                           grand.unsafe_ptr(), var_pooled.unsafe_ptr(), Int32(n), Int32(q), Int32(d),
+                                           Int32(b), mod_mean.unsafe_ptr(), s.unsafe_ptr(),
+                                           grid_dim=(_grid(n * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    var out = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    ctx.enqueue_function[k_cb_adjust](s.unsafe_ptr(), design.unsafe_ptr(), Int32(q), Int32(b), Int32(n), Int32(d),
+                                      gamma_star.unsafe_ptr(), delta_star.unsafe_ptr(), var_pooled.unsafe_ptr(),
+                                      grand.unsafe_ptr(), mod_mean.unsafe_ptr(), code.unsafe_ptr(),
+                                      Int32(1) if has_ref else Int32(0), Int32(ref), y.unsafe_ptr(), out.unsafe_ptr(),
+                                      grid_dim=(_grid(n * d), 1, 1), block_dim=(CB_TPB, 1, 1))
+    if n * d > 0:
+        var view = out.create_sub_buffer[DType.float32](0, n * d)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=view)
+        ctx.synchronize()
+        _ = view^
+    _ = design^
+    _ = y^
+    _ = code^
+    _ = b_hat^
+    _ = grand^
+    _ = var_pooled^
+    _ = gamma_star^
+    _ = delta_star^
+    _ = mod_mean^
+    _ = s^
+    _ = out^

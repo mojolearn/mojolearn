@@ -1,0 +1,150 @@
+{
+  "module": "ecg",
+  "source": "lane NEW-BIOMED (2026-12-06): ecg/ecg_entry.mojo (host) and ecg/ecg_entry_device.mojo (GPU column), table mojolearn.ecg.v1. References: Pan and Tompkins 1985 (the paper's decision rules, ecg/qrs_body.mojo module note), wfdb 6.x processing (correct_peaks, compare_annotations, calc_rr, calc_mean_hr). The C form batches m lines (recordings or leads) of one length: an index table holds each line's indices left-aligned, then -1.",
+  "functions": [
+    {
+      "name": "pan_tompkins_detect",
+      "python": "mojolearn.ecg.pan_tompkins_detect",
+      "doc": "QRS complexes of each ECG line by Pan-Tompkins: band-pass, derivative, squaring, moving-window integration, adaptive thresholds with a refractory period, T-wave discrimination and search-back; the R-peak sample of every beat.",
+      "signature": ["sig", "fs", "*", "lowcut", "highcut", "order"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 0, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}},
+      "arrays": [
+        {"name": "sig", "role": "data", "dtypes": ["F32"], "shape": "[m,n]", "cast": "F32", "cast_from": ["F64", "I32", "I64"], "min_rows": 1, "pack": {"address": 0}, "finite_text": "ValueError: pan_tompkins_detect: sig holds NaN or infinity", "doc": "The ECG lines (recordings or leads of one length), one per row, in any amplitude unit."}
+      ],
+      "params": [
+        {"name": "fs", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number, got {repr}", "TypeError: fs must be a number, got {repr}", "TypeError: fs must be a number, got None"], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "nan_refused": true, "stage": "construct", "value": "int|float", "doc": "Sampling frequency in Hz."},
+        {"name": "lowcut", "type": "number", "default": 5.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: lowcut must be a number, got {repr}", "TypeError: lowcut must be a number, got {repr}", "TypeError: lowcut must be a number, got None"], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: pan_tompkins_detect: the band must satisfy 0 < lowcut < highcut < fs / 2"}, "nan_refused": true, "stage": "construct", "value": "int|float", "doc": "Lower edge of the band-pass in Hz."},
+        {"name": "highcut", "type": "number", "default": 15.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: highcut must be a number, got {repr}", "TypeError: highcut must be a number, got {repr}", "TypeError: highcut must be a number, got None"], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: pan_tompkins_detect: the band must satisfy 0 < lowcut < highcut < fs / 2"}, "nan_refused": true, "stage": "construct", "value": "int|float", "doc": "Upper edge of the band-pass in Hz."},
+        {"name": "order", "type": "number", "default": 3, "pack": {"int": 2}, "kind_texts": ["", "TypeError: order must be an int, got {repr}", "TypeError: order must be an int, got {repr}", "TypeError: order must be an int, got {repr}", "TypeError: order must be an int, got None"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: pan_tompkins_detect: order must be a positive integer"}, "stage": "construct", "value": "int", "doc": "Order of the Butterworth band-pass (applied forward and backward: zero phase)."}
+      ],
+      "outputs": [
+        {"name": "qrs_inds", "kind": "array", "dtype": "I32", "shape": "[m,n]", "pack": {"address": 1}, "doc": "Each line's beat samples (0-based, ascending), left-aligned in its row, then -1."},
+        {"name": "counts", "kind": "array", "dtype": "I32", "shape": "[m]", "pack": {"address": 2}, "doc": "The number of beats of each line."}
+      ]
+    },
+    {
+      "name": "correct_peaks",
+      "python": "mojolearn.ecg.correct_peaks",
+      "doc": "Each detected peak moved to the local extremum of the signal less its moving average (wfdb.processing.correct_peaks).",
+      "signature": ["sig", "peak_inds", "search_radius", "smooth_window_size", "peak_dir"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 1, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
+      "arrays": [
+        {"name": "sig", "role": "data", "dtypes": ["F32"], "shape": "[m,n]", "cast": "F32", "cast_from": ["F64", "I32", "I64"], "pack": {"address": 0}, "doc": "The ECG lines, one per row."},
+        {"name": "peak_inds", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 1}, "doc": "Each line's peak samples, left-aligned, then -1."}
+      ],
+      "params": [
+        {"name": "search_radius", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got {repr}", "TypeError: search_radius must be an int number of samples, got None"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: search_radius must be a positive number of samples"}, "stage": "construct", "value": "int", "doc": "Samples searched on each side of a peak."},
+        {"name": "smooth_window_size", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: smooth_window_size must be an int number of samples, got {repr}", "TypeError: smooth_window_size must be an int number of samples, got {repr}", "TypeError: smooth_window_size must be an int number of samples, got {repr}", "TypeError: smooth_window_size must be an int number of samples, got None"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: smooth_window_size must be a positive number of samples"}, "stage": "construct", "value": "int", "doc": "Width of the moving average subtracted first."},
+        {"name": "peak_dir", "type": "enum", "default": "compare", "spellings": {"up": 0, "down": 1, "both": 2, "compare": 3}, "pack": {"int": 5}, "enum_text": "ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}", "kind_texts": ["ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}", "ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}", "ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}", "", "ValueError: peak_dir must be 'up', 'down', 'both' or 'compare', got {repr}"], "stage": "construct", "value": "str", "doc": "'up' maxima, 'down' minima, 'both' the largest magnitude, 'compare' whichever of up and down deviates more on average."}
+      ],
+      "outputs": [
+        {"name": "corrected_peak_inds", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 2}, "doc": "The corrected peaks, in the input's layout (-1 kept)."}
+      ]
+    },
+    {
+      "name": "compare_annotations",
+      "python": "mojolearn.ecg.compare_annotations",
+      "doc": "Matches test beats to reference beats within a window and reports the detection statistics (wfdb.processing.compare_annotations), one line per recording.",
+      "signature": ["ref_sample", "test_sample", "window_width", "signal"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 2, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "dims": {"m": {"int": 0}, "a": {"int": 1}, "b": {"int": 2}},
+      "arrays": [
+        {"name": "ref_sample", "role": "data", "dtypes": ["I32"], "shape": "[m,a]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 0}, "doc": "Each recording's reference beat samples (ascending), left-aligned, then -1."},
+        {"name": "test_sample", "role": "data", "dtypes": ["I32"], "shape": "[m,b]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 1}, "doc": "Each recording's detected beat samples (ascending), left-aligned, then -1."}
+      ],
+      "params": [
+        {"name": "window_width", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: window_width must be an int number of samples, got {repr}", "TypeError: window_width must be an int number of samples, got {repr}", "TypeError: window_width must be an int number of samples, got {repr}", "TypeError: window_width must be an int number of samples, got None"], "min": {"value": 1.0, "inclusive": true, "text": "ValueError: compare_annotations: window_width must be a positive number of samples"}, "stage": "construct", "value": "int", "doc": "A match is closer than this many samples."},
+        {"name": "signal", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: compare_annotations: signal is only read by wfdb's plot; the C form has no plot", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Must be None (wfdb reads it for plotting only)."}
+      ],
+      "outputs": [
+        {"name": "matching_sample_nums", "kind": "array", "dtype": "I32", "shape": "[m,a]", "pack": {"address": 2}, "doc": "The index of the test beat matched to each reference beat, or -1."},
+        {"name": "tp", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 3}, "doc": "Matched beats (true positives)."},
+        {"name": "fp", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 4}, "doc": "Unmatched test beats (false detections)."},
+        {"name": "fn", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 5}, "doc": "Unmatched reference beats (missed beats)."},
+        {"name": "sensitivity", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 6}, "doc": "tp / reference beats (wfdb's `sensitivity`; NaN with no reference beat)."},
+        {"name": "positive_predictivity", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 7}, "doc": "tp / test beats."},
+        {"name": "false_positive_rate", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 8}, "doc": "fp / test beats."},
+        {"name": "mean_abs_error", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 9}, "doc": "Mean |reference - test| over the matches, in samples (the timing error)."},
+        {"name": "mean_error", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 10}, "doc": "Mean (reference - test) over the matches, in samples (a systematic shift)."}
+      ]
+    },
+    {
+      "name": "calc_rr",
+      "python": "mojolearn.ecg.calc_rr",
+      "doc": "RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).",
+      "signature": ["qrs_locs", "fs", "min_rr", "max_rr", "qrs_units", "rr_units"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 3, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "dims": {"m": {"int": 0}, "k": {"int": 1}},
+      "arrays": [
+        {"name": "qrs_locs", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 0}, "doc": "Each line's beat samples, left-aligned, then -1."}
+      ],
+      "params": [
+        {"name": "fs", "type": "number", "default": null, "none": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number or None, got {repr}", "TypeError: fs must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "stage": "construct", "value": "int|float|None", "doc": "Sampling frequency in Hz (needed for rr_units='seconds')."},
+        {"name": "min_rr", "type": "number", "default": null, "none": -1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: min_rr must be a number or None, got {repr}", "TypeError: min_rr must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: min_rr must be >= 0"}, "stage": "construct", "value": "int|float|None", "doc": "Only intervals longer than this (in rr_units) are kept (wfdb: rr > min_rr)."},
+        {"name": "max_rr", "type": "number", "default": null, "none": -1.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: max_rr must be a number or None, got {repr}", "TypeError: max_rr must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: max_rr must be positive"}, "stage": "construct", "value": "int|float|None", "doc": "Only intervals shorter than this (in rr_units) are kept (wfdb: rr < max_rr)."},
+        {"name": "qrs_units", "type": "enum", "default": "samples", "spellings": {"samples": 0, "seconds": 1}, "c_refused": {"seconds": "NotImplementedError: calc_rr: qrs_units='seconds' has no C form (the beat tables are integer samples)"}, "enum_text": "ValueError: qrs_units must be 'samples' or 'seconds', got {repr}", "kind_texts": ["ValueError: qrs_units must be 'samples' or 'seconds', got {repr}", "ValueError: qrs_units must be 'samples' or 'seconds', got {repr}", "ValueError: qrs_units must be 'samples' or 'seconds', got {repr}", "", "ValueError: qrs_units must be 'samples' or 'seconds', got {repr}"], "stage": "construct", "value": "str", "doc": "The beats' unit: samples."},
+        {"name": "rr_units", "type": "enum", "default": "samples", "spellings": {"samples": 0, "seconds": 1}, "pack": {"int": 2}, "enum_text": "ValueError: rr_units must be 'samples' or 'seconds', got {repr}", "kind_texts": ["ValueError: rr_units must be 'samples' or 'seconds', got {repr}", "ValueError: rr_units must be 'samples' or 'seconds', got {repr}", "ValueError: rr_units must be 'samples' or 'seconds', got {repr}", "", "ValueError: rr_units must be 'samples' or 'seconds', got {repr}"], "stage": "construct", "value": "str", "doc": "The intervals' unit."}
+      ],
+      "outputs": [
+        {"name": "rr", "kind": "array", "dtype": "F64", "shape": "[m,k]", "pack": {"address": 1}, "doc": "Each line's RR intervals, left-aligned, then NaN."},
+        {"name": "counts", "kind": "array", "dtype": "I32", "shape": "[m]", "pack": {"address": 2}, "doc": "The number of intervals of each line."}
+      ]
+    },
+    {
+      "name": "calc_mean_hr",
+      "python": "mojolearn.ecg.calc_mean_hr",
+      "doc": "Mean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr).",
+      "signature": ["rr", "fs", "min_rr", "max_rr", "rr_units"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 4, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "dims": {"m": {"int": 0}, "k": {"int": 1}},
+      "arrays": [
+        {"name": "rr", "role": "data", "dtypes": ["F64"], "shape": "[m,k]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "doc": "Each line's RR intervals, left-aligned, then NaN (calc_rr's output)."}
+      ],
+      "params": [
+        {"name": "fs", "type": "number", "default": null, "none": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number or None, got {repr}", "TypeError: fs must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "stage": "construct", "value": "int|float|None", "doc": "Sampling frequency in Hz (needed for rr_units='samples')."},
+        {"name": "min_rr", "type": "number", "default": null, "none": -1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: min_rr must be a number or None, got {repr}", "TypeError: min_rr must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: min_rr must be >= 0"}, "stage": "construct", "value": "int|float|None", "doc": "Intervals shorter than this are left out of the mean."},
+        {"name": "max_rr", "type": "number", "default": null, "none": -1.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: max_rr must be a number or None, got {repr}", "TypeError: max_rr must be a number or None, got {repr}", ""], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: max_rr must be positive"}, "stage": "construct", "value": "int|float|None", "doc": "Intervals longer than this are left out of the mean."},
+        {"name": "rr_units", "type": "enum", "default": "samples", "spellings": {"samples": 0, "seconds": 1}, "pack": {"int": 2}, "enum_text": "ValueError: rr_units must be 'samples' or 'seconds', got {repr}", "kind_texts": ["ValueError: rr_units must be 'samples' or 'seconds', got {repr}", "ValueError: rr_units must be 'samples' or 'seconds', got {repr}", "ValueError: rr_units must be 'samples' or 'seconds', got {repr}", "", "ValueError: rr_units must be 'samples' or 'seconds', got {repr}"], "stage": "construct", "value": "str", "doc": "The intervals' unit."}
+      ],
+      "outputs": [
+        {"name": "mean_hr", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 1}, "doc": "Beats per minute of each line (0 when no interval is left, as wfdb)."}
+      ]
+    },
+    {
+      "name": "hrv_time_domain",
+      "python": "mojolearn.ecg.hrv_time_domain",
+      "doc": "Time-domain heart-rate variability of each line's beats: mean NN, SDNN, RMSSD, SDSD (milliseconds), pNN50 (percent) and the mean heart rate (beats per minute).",
+      "signature": ["qrs_locs", "fs"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ecg.v1", "operation": 5, "host": "ecg/ecg_entry.mojo ecg_host_v1", "device": "ecg/ecg_entry_device.mojo ecg_device_v1", "layout": "descriptor", "addresses": 11, "ints": 6, "floats": 3},
+      "dims": {"m": {"int": 0}, "k": {"int": 1}},
+      "arrays": [
+        {"name": "qrs_locs", "role": "data", "dtypes": ["I32"], "shape": "[m,k]", "cast": "I32", "cast_from": ["I64", "F64", "F32"], "pack": {"address": 0}, "doc": "Each line's beat samples (normal-to-normal beats), left-aligned, then -1."}
+      ],
+      "params": [
+        {"name": "fs", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: fs must be a number, got {repr}", "TypeError: fs must be a number, got {repr}", "TypeError: fs must be a number, got None"], "min": {"value": 0.0, "inclusive": false, "text": "ValueError: fs must be a positive sampling frequency in Hz"}, "stage": "construct", "value": "int|float", "doc": "Sampling frequency in Hz."}
+      ],
+      "outputs": [
+        {"name": "mean_nn", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 1}, "doc": "Mean RR interval (ms)."},
+        {"name": "sdnn", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 2}, "doc": "Standard deviation of the RR intervals, ddof 1 (ms)."},
+        {"name": "rmssd", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 3}, "doc": "Root mean square of the successive differences (ms)."},
+        {"name": "sdsd", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 4}, "doc": "Standard deviation of the successive differences, ddof 1 (ms)."},
+        {"name": "pnn50", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 5}, "doc": "Percent of successive differences above 50 ms."},
+        {"name": "mean_hr", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 6}, "doc": "60000 / mean RR (beats per minute)."}
+      ]
+    }
+  ]
+}

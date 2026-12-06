@@ -1,0 +1,166 @@
+{
+  "module": "survival",
+  "source": "lane NEW-BIOMED (2026-12-06): survival/cox_tv_entry.mojo (host) and survival/cox_tv_entry_device.mojo (GPU column), table mojolearn.survival.timevarying.v1. References: lifelines 0.30 utils.to_long_format / add_covariate_to_timeline, lifelines.statistics.proportional_hazard_test, R survival's residuals(type = 'schoenfeld'), survfit(coxph, id = ...) and concordance for counting-process data.",
+  "functions": [
+    {
+      "name": "to_long_format",
+      "python": "mojolearn.survival.to_long_format",
+      "doc": "The (start, stop] columns of one interval per subject, (0, duration] (lifelines' to_long_format: the other columns of the table are unchanged).",
+      "signature": ["durations"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 0, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 12, "floats": 1},
+      "dims": {"n": {"int": 0}},
+      "arrays": [
+        {"name": "durations", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "doc": "Each subject's duration (lifelines' duration_col)."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "start", "kind": "array", "dtype": "F64", "shape": "[n]", "pack": {"address": 1}, "doc": "0 for every subject."},
+        {"name": "stop", "kind": "array", "dtype": "F64", "shape": "[n]", "pack": {"address": 2}, "doc": "The duration of every subject."}
+      ]
+    },
+    {
+      "name": "add_covariate_to_timeline",
+      "python": "mojolearn.survival.add_covariate_to_timeline",
+      "doc": "Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.",
+      "signature": ["long_form", "cv_id", "cv_time", "cv_values", "id_col", "event_col", "start_col", "stop_col", "add_enum", "overwrite", "cumulative_sum", "cumulative_sum_prefix", "delay"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 1, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 12, "floats": 1},
+      "dims": {"n": {"int": 0}, "c": {"int": 1}, "m": {"int": 2}, "q": {"int": 3}, "r": null},
+      "arrays": [
+        {"name": "long_form", "role": "data", "dtypes": ["F64"], "shape": "[n,c]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "doc": "The long table: one row per interval, id, start, stop and event columns among its columns."},
+        {"name": "cv_id", "role": "data", "dtypes": ["F64"], "shape": "[m]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 1}, "doc": "The subject of each covariate change."},
+        {"name": "cv_time", "role": "data", "dtypes": ["F64"], "shape": "[m]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 2}, "doc": "The time of each change (lifelines' duration_col of cv)."},
+        {"name": "cv_values", "role": "data", "dtypes": ["F64"], "shape": "[m,q]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 3}, "doc": "The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna())."}
+      ],
+      "params": [
+        {"name": "id_col", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: add_covariate_to_timeline: id_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: id_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: id_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: id_col is a column position (an int), got None"], "stage": "construct", "value": "int", "doc": "Position of the id column of long_form."},
+        {"name": "event_col", "type": "number", "required": true, "default": null, "pack": {"int": 7}, "kind_texts": ["", "TypeError: add_covariate_to_timeline: event_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: event_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: event_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: event_col is a column position (an int), got None"], "stage": "construct", "value": "int", "doc": "Position of the event column of long_form."},
+        {"name": "start_col", "type": "number", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["", "TypeError: add_covariate_to_timeline: start_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: start_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: start_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: start_col is a column position (an int), got None"], "stage": "construct", "value": "int", "doc": "Position of the start column (lifelines' default name 'start')."},
+        {"name": "stop_col", "type": "number", "required": true, "default": null, "pack": {"int": 6}, "kind_texts": ["", "TypeError: add_covariate_to_timeline: stop_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: stop_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: stop_col is a column position (an int), got {repr}", "TypeError: add_covariate_to_timeline: stop_col is a column position (an int), got None"], "stage": "construct", "value": "int", "doc": "Position of the stop column (lifelines' default name 'stop')."},
+        {"name": "add_enum", "type": "truthy", "default": false, "pack": {"int": 9}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return each interval's number within its subject (1, 2, ...)."},
+        {"name": "overwrite", "type": "truthy", "default": true, "pack": {"int": 10}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table given by position has not."},
+        {"name": "cumulative_sum", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The covariates are the running sums of the changes (0 before the first)."},
+        {"name": "cumulative_sum_prefix", "type": "ignored", "default": "cumsum_", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "Fixed: it renames lifelines' cumulative columns; the C form's columns are positions, so it changes nothing."},
+        {"name": "delay", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: delay must be a number, got {repr}", "TypeError: delay must be a number, got None"], "min": {"value": 0.0, "inclusive": true, "text": "ValueError: delay parameter must be equal to or greater than 0"}, "stage": "construct", "value": "float", "doc": "Each change takes effect this long after its time."}
+      ],
+      "outputs": [
+        {"name": "long_form", "kind": "data", "dtype": "F64", "shape": "[r,c]", "pack": {"address": 4}, "capacity": {"int": 11}, "bound": "n", "bound_plus": "m", "count": "result", "doc": "The split table: long_form's columns, start, stop and event rewritten per interval."},
+        {"name": "covariates", "kind": "data", "dtype": "F64", "shape": "[r,q]", "pack": {"address": 5}, "bound": "n", "bound_plus": "m", "count": "result", "doc": "The changed covariates in force on each interval (NaN before the first change; 0 with cumulative_sum)."},
+        {"name": "enum", "kind": "data", "dtype": "F64", "shape": "[r]", "pack": {"address": 6}, "bound": "n", "bound_plus": "m", "count": "result", "when": {"int": 9, "equals": 1}, "doc": "With add_enum: each interval's number within its subject."}
+      ]
+    },
+    {
+      "name": "schoenfeld_residuals",
+      "python": "mojolearn.survival.schoenfeld_residuals",
+      "doc": "Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').",
+      "signature": ["X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "*", "weights", "strata", "ties"],
+      "devices": ["cpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 2, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 12, "floats": 1},
+      "dims": {"n": {"int": 0}, "p": {"int": 1}, "e": null},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[n,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "doc": "The covariates of every row."},
+        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
+        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
+        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 3}, "doc": "1 when the row's interval ended with the event."},
+        {"name": "params", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 6}, "doc": "The fitted params_."},
+        {"name": "variance_matrix", "role": "data", "dtypes": ["F64"], "shape": "[p,p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 7}, "doc": "The fitted variance_matrix_."},
+        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 8}, "doc": "The fitted norm_mean_."},
+        {"name": "norm_std", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 9}, "doc": "The fitted norm_std_."},
+        {"name": "weights", "role": "weights", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 4}, "doc": "The fit's row weights."},
+        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 5}, "doc": "The fit's stratum labels."}
+      ],
+      "params": [
+        {"name": "ties", "type": "enum", "default": "efron", "spellings": {"efron": 0, "breslow": 1}, "pack": {"int": 2}, "enum_text": "ValueError: ties must be 'efron' or 'breslow', got {repr}", "kind_texts": ["ValueError: ties must be 'efron' or 'breslow', got {repr}", "ValueError: ties must be 'efron' or 'breslow', got {repr}", "ValueError: ties must be 'efron' or 'breslow', got {repr}", "", "ValueError: ties must be 'efron' or 'breslow', got {repr}"], "stage": "construct", "value": "str", "doc": "The fit's tie handling (Efron's average over a tie group's terms, or Breslow's)."}
+      ],
+      "outputs": [
+        {"name": "residuals", "kind": "data", "dtype": "F64", "shape": "[e,p]", "pack": {"address": 10}, "bound": "n", "count": "result", "doc": "x_i minus the risk set's expected covariates, per event row (covariates' units)."},
+        {"name": "scaled_residuals", "kind": "data", "dtype": "F64", "shape": "[e,p]", "pack": {"address": 11}, "bound": "n", "count": "result", "doc": "n_events * variance_matrix @ r_i + params (R's cox.zph)."},
+        {"name": "rows", "kind": "data", "dtype": "F64", "shape": "[e]", "pack": {"address": 12}, "bound": "n", "count": "result", "doc": "Each residual's row of X."},
+        {"name": "times", "kind": "data", "dtype": "F64", "shape": "[e]", "pack": {"address": 13}, "bound": "n", "count": "result", "doc": "Each residual's event time, ascending."}
+      ]
+    },
+    {
+      "name": "proportional_hazard_test",
+      "python": "mojolearn.survival.proportional_hazard_test",
+      "doc": "The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).",
+      "signature": ["X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "standard_errors", "*", "weights", "strata", "ties", "time_transform"],
+      "devices": ["cpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 3, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 12, "floats": 1},
+      "dims": {"n": {"int": 0}, "p": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[n,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "doc": "The covariates of every row."},
+        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
+        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
+        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 3}, "doc": "1 when the row's interval ended with the event."},
+        {"name": "params", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 6}, "doc": "The fitted params_."},
+        {"name": "variance_matrix", "role": "data", "dtypes": ["F64"], "shape": "[p,p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 7}, "doc": "The fitted variance_matrix_."},
+        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 8}, "doc": "The fitted norm_mean_."},
+        {"name": "norm_std", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 9}, "doc": "The fitted norm_std_."},
+        {"name": "standard_errors", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 10}, "doc": "The fitted standard_errors_."},
+        {"name": "weights", "role": "weights", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 4}, "doc": "The fit's row weights."},
+        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 5}, "doc": "The fit's stratum labels."}
+      ],
+      "params": [
+        {"name": "ties", "type": "enum", "default": "efron", "spellings": {"efron": 0, "breslow": 1}, "pack": {"int": 2}, "enum_text": "ValueError: ties must be 'efron' or 'breslow', got {repr}", "kind_texts": ["ValueError: ties must be 'efron' or 'breslow', got {repr}", "ValueError: ties must be 'efron' or 'breslow', got {repr}", "ValueError: ties must be 'efron' or 'breslow', got {repr}", "", "ValueError: ties must be 'efron' or 'breslow', got {repr}"], "stage": "construct", "value": "str", "doc": "The fit's tie handling."},
+        {"name": "time_transform", "type": "enum", "default": "rank", "spellings": {"identity": 0, "log": 1, "rank": 2, "km": 3}, "pack": {"int": 3}, "enum_text": "ValueError: time_transform must be 'rank', 'km', 'identity' or 'log', got {repr}", "kind_texts": ["ValueError: time_transform must be 'rank', 'km', 'identity' or 'log', got {repr}", "ValueError: time_transform must be 'rank', 'km', 'identity' or 'log', got {repr}", "ValueError: time_transform must be 'rank', 'km', 'identity' or 'log', got {repr}", "", "ValueError: time_transform must be 'rank', 'km', 'identity' or 'log', got {repr}"], "stage": "construct", "value": "str", "doc": "The transform of the event times the residuals are tested against (lifelines' default 'rank')."}
+      ],
+      "outputs": [
+        {"name": "test_statistic", "kind": "array", "dtype": "F64", "shape": "[p]", "pack": {"address": 11}, "doc": "Each covariate's chi-squared statistic (one degree of freedom)."},
+        {"name": "p_value", "kind": "array", "dtype": "F64", "shape": "[p]", "pack": {"address": 12}, "doc": "Each covariate's p-value."}
+      ]
+    },
+    {
+      "name": "survival_along_path",
+      "python": "mojolearn.survival.survival_along_path",
+      "doc": "The cumulative hazard and survival of subjects whose covariates change along a path of (start, stop] rows, under a fitted Cox model's baseline (R's survfit(coxph, newdata, id = ...)); subjects x times.",
+      "signature": ["path_id", "start", "stop", "X", "norm_mean", "params", "baseline_timeline", "baseline_cumulative_hazard", "times", "*", "strata"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 4, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 12, "floats": 1},
+      "dims": {"r": {"int": 0}, "p": {"int": 1}, "b": {"int": 2}, "k": {"int": 3}, "t": {"int": 4}, "s": null},
+      "arrays": [
+        {"name": "path_id", "role": "labels", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "doc": "The subject of each row (a subject's rows contiguous, starts ascending)."},
+        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
+        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
+        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[r,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 3}, "doc": "The covariates holding on each row."},
+        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 5}, "doc": "The fitted norm_mean_."},
+        {"name": "params", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 6}, "doc": "The fitted params_."},
+        {"name": "baseline_timeline", "role": "data", "dtypes": ["F64"], "shape": "[b]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 7}, "doc": "The fitted baseline's event times, ascending."},
+        {"name": "baseline_cumulative_hazard", "role": "data", "dtypes": ["F64"], "shape": "[b,k]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 8}, "doc": "The fitted baseline cumulative hazard (one column per stratum)."},
+        {"name": "times", "role": "data", "dtypes": ["F64"], "shape": "[t]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 9}, "doc": "The evaluation times, ascending (the baseline timeline for lifelines' default)."},
+        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[r]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 4}, "doc": "The baseline column (0 .. k-1) of each row's stratum."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "cumulative_hazard", "kind": "data", "dtype": "F64", "shape": "[s,t]", "pack": {"address": 10}, "capacity": {"int": 5}, "bound": "r", "count": "result", "doc": "Each subject's cumulative hazard at the evaluation times (subjects x times)."},
+        {"name": "survival_function", "kind": "data", "dtype": "F64", "shape": "[s,t]", "pack": {"address": 11}, "bound": "r", "count": "result", "doc": "exp(-cumulative_hazard)."}
+      ]
+    },
+    {
+      "name": "concordance_index_time_varying",
+      "python": "mojolearn.survival.concordance_index_time_varying",
+      "doc": "Harrell's concordance of risk scores over the risk sets of (start, stop] data (R's concordance for counting-process data): each event row against every row at risk at its time.",
+      "signature": ["start", "stop", "event", "predicted_scores", "*", "strata"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 5, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 12, "floats": 1},
+      "dims": {"n": {"int": 0}},
+      "arrays": [
+        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 0}, "doc": "Each row's start (exclusive)."},
+        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 1}, "doc": "Each row's stop (inclusive)."},
+        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 2}, "doc": "Nonzero when the row's interval ended with the event."},
+        {"name": "predicted_scores", "role": "y_pred", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 3}, "doc": "Each row's risk score (higher: an earlier event expected), e.g. the log partial hazard."},
+        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 4}, "doc": "Stratum labels: pairs are compared within a stratum only."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "concordance_index", "kind": "scalar", "dtype": "F64", "pack": {"address": 5}, "doc": "The concordant pairs (ties in the score counting one half) over the comparable pairs; NaN when none."}
+      ]
+    }
+  ]
+}

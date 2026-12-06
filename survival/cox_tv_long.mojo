@@ -1,0 +1,361 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE LONG START-STOP TABLE (lane NEW-BIOMED, 2026-12-06): lifelines' `to_long_format` and
+`add_covariate_to_timeline` (lifelines.utils), the two helpers that turn a baseline table and a table of covariate
+changes into the (start, stop] rows a time-varying Cox fit reads (survival/cox_tv.mojo).
+
+  to_long_format(df, duration_col)          every subject's one interval (0, duration]: start = 0, stop = duration
+  add_covariate_to_timeline(long_form, cv, id_col, duration_col, event_col, start_col, stop_col, add_enum,
+                            overwrite, cumulative_sum, cumulative_sum_prefix, delay)
+                                            each subject's intervals split at the times its covariates change
+
+THE SPLIT, per subject (one subject per host task item; the subjects are independent units):
+  - the BREAKPOINTS are the starts of the subject's base rows and the times of its covariate changes (cv times plus
+    `delay`) strictly inside (first start, final stop); equal times are one breakpoint;
+  - each breakpoint b_j opens the interval (b_j, b_{j+1}], the last one (b_last, final stop];
+  - the base columns of an interval are those of the latest base row starting at or before b_j; its start, stop and
+    event columns are rewritten: the event is the subject's final event (its last base row's) on the LAST interval
+    only, 0 on every other one (lifelines' `expand`);
+  - the covariates of an interval are those of the latest change at or before b_j (a change before entry holds from
+    entry), NaN before the first change; with cumulative_sum the running sums of the changes (0 before the first);
+  - a change whose values equal the subject's previous change adds no breakpoint (lifelines'
+    `remove_redundant_rows`), except with cumulative_sum; a change row holding a NaN is dropped (lifelines'
+    `cv.dropna()`); `add_enum` numbers the intervals 1, 2, ... per subject.
+DIFFERENCES FROM lifelines 0.30, each where lifelines writes rows its own fitter refuses or that depend on the row
+order of other subjects: (1) a change at or after the final stop adds no interval (lifelines' `.loc[:final_stop]`
+keeps one AT the stop, a zero-length interval carrying the event, which CoxTimeVaryingFitter then refuses as a
+death on the day of entry); (2) a change before entry holds from entry (lifelines opens rows before the subject's
+first start); (3) a redundant change is judged against the same subject's previous change (lifelines compares with
+the previous row of the whole sorted table, across subjects). With a base from `to_long_format` and changes inside
+(0, duration) the rows are lifelines' rows.
+THE COLUMNS (the C form has positions, not names): the output's base block is the long table's columns in their
+order; the covariates block is the change table's value columns in their order (lifelines merges by name: a
+change column named like a base column replaces it with overwrite=True; here a base column the caller wants
+updated is given among the change values and the base copy is simply not read). overwrite=False (lifelines adds a
+change to a same-named base column) has no positional meaning and is refused in words by the caller.
+
+COST: one stable parallel sort of each table, two passes over the subjects (count, fill) across the host cores and
+one exclusive prefix over the subjects (serial by nature: each subject's first output row is the sum of the counts
+before it; O(subjects), integer). No module state.
+"""
+from std.math import nan
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from survival.common import F64P, I32P, WP, tasks_for, sort_ids
+from survival.cox import stable_by_code
+from survival.cox_tv import encode_codes
+
+comptime _DELAY_TEXT = "ValueError: delay parameter must be equal to or greater than 0"
+
+
+def to_long_format_columns(duration: F64P, n: Int, start_dst: F64P, stop_dst: F64P):
+    """lifelines `to_long_format`: start = 0 and stop = the duration of every row, across the host cores."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def fill(unit: Int) {imm n, imm chunk, imm duration, imm start_dst, imm stop_dst}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+            start_dst[i] = 0.0
+            stop_dst[i] = duration[i]
+
+    if n > 0:
+        host_parallelize(fill, units)
+
+
+struct Timeline(Movable):
+    """The split table: `rows` intervals, the base block (rows x c), the covariates block (rows x q) and the
+    interval numbers (rows)."""
+    var rows: Int
+    var base: List[Float64]
+    var covariates: List[Float64]
+    var enum: List[Float64]
+
+    def __init__(out self):
+        self.rows = 0
+        self.base = List[Float64]()
+        self.covariates = List[Float64]()
+        self.enum = List[Float64]()
+
+
+def _same_values(cv: F64P, q: Int, a: Int, b: Int) -> Bool:
+    for j in range(q):  # the change's value columns
+        if cv[a * q + j] != cv[b * q + j]:
+            return False
+    return True
+
+
+def _ranges(order: List[Int], codes: I32P, k: Int) -> List[Int]:
+    """For each code, its [lo, hi) range in `order` (rows sorted by code), -1 / -1 when absent: 2k words. One pass
+    across the host cores (a sorted position starts its code's range when the code differs from the previous one)."""
+    var n = len(order)
+    var out = List[Int](length=max(2 * k, 2), fill=-1)
+    var op = WP(unsafe_from_address=Int(out.unsafe_ptr()))
+    var odp = WP(unsafe_from_address=Int(order.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def mark(unit: Int) {imm n, imm chunk, imm op, imm odp, imm codes}:
+        for q in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
+            var c = Int(codes[odp[q]])
+            if q == 0 or Int(codes[odp[q - 1]]) != c:
+                op[2 * c] = q
+            if q == n - 1 or Int(codes[odp[q + 1]]) != c:
+                op[2 * c + 1] = q + 1
+
+    if n > 0:
+        host_parallelize(mark, units)
+    return out^
+
+
+def covariate_timeline(base: F64P, n: Int, c: Int, id_col: Int, start_col: Int, stop_col: Int, event_col: Int,
+                       cv_id: F64P, cv_time: F64P, cv_values: F64P, m: Int, q: Int, cumulative_sum: Bool,
+                       delay: Float64) raises -> Timeline:
+    """lifelines `add_covariate_to_timeline` (module note, THE SPLIT): `base` the long table (n x c, row-major
+    float64; id, start, stop and event columns by position), the changes as `cv_id`, `cv_time` (m each) and
+    `cv_values` (m x q)."""
+    if not (delay >= 0.0):
+        raise Error(_DELAY_TEXT)
+    var roles: List[Int] = [id_col, start_col, stop_col, event_col]
+    for r in range(len(roles)):  # small-loop(the four role columns)
+        var col = roles[r]
+        if col < 0 or col >= c:
+            raise Error("IndexError: Missing column in long_form_df (column " + String(col) + " of "
+                + String(c) + ")")
+    # the change rows that hold no NaN (lifelines' cv.dropna()), their delayed times
+    var keep = List[Int8](length=max(m, 1), fill=Int8(0))
+    var shifted = List[Float64](length=max(m, 1), fill=0.0)
+    var kp = MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=Int(keep.unsafe_ptr()))
+    var shp = F64P(unsafe_from_address=Int(shifted.unsafe_ptr()))
+    var m_units = tasks_for(m, m * (q + 2))
+    var m_chunk = host_predict_chunk(m, m_units)
+
+    def clean(unit: Int) {imm m, imm q, imm m_chunk, imm cv_id, imm cv_time, imm cv_values, imm kp, imm shp, imm delay}:
+        for r in range(unit * m_chunk, min((unit + 1) * m_chunk, m)):  # this task's change rows
+            var ok = cv_id[r] == cv_id[r] and cv_time[r] == cv_time[r]
+            for j in range(q):  # the row's values
+                var v = cv_values[r * q + j]
+                if v != v:
+                    ok = False
+            kp[r] = Int8(1) if ok else Int8(0)
+            shp[r] = cv_time[r] + delay
+
+    if m > 0:
+        host_parallelize(clean, m_units)
+    # the subjects: the base ids and the kept change ids coded together (ascending id order)
+    var keys = List[Float64](length=max(n + m, 1), fill=0.0)
+    for i in range(n):  # small-loop(a gather of the base ids into the key list; one word each)
+        keys[i] = base[i * c + id_col]
+    var kept = List[Int]()
+    for r in range(m):  # small-loop(the kept change rows, in table order)
+        if keep[r] != 0:
+            kept.append(r)
+    var mk = len(kept)
+    for r in range(mk):  # small-loop(a gather of the kept change ids; one word each)
+        keys[n + r] = cv_id[kept[r]]
+    var coded = encode_codes(F64P(unsafe_from_address=Int(keys.unsafe_ptr())), n + mk)
+    var codes = coded[0].copy()
+    var k = len(coded[1])
+    var cp = I32P(unsafe_from_address=Int(codes.unsafe_ptr()))
+    # the base rows by (subject, start), the kept changes by (subject, delayed time): stable sorts
+    var starts = List[Float64](length=max(n, 1), fill=0.0)
+    for i in range(n):  # small-loop(a gather of the base starts; one word each)
+        starts[i] = base[i * c + start_col]
+    var border = stable_by_code(sort_ids(F64P(unsafe_from_address=Int(starts.unsafe_ptr())), n), cp, k)
+    var ctimes = List[Float64](length=max(mk, 1), fill=0.0)
+    var ccodes = List[Int32](length=max(mk, 1), fill=Int32(0))
+    for r in range(mk):  # small-loop(a gather of the kept changes' times and codes; one word each)
+        ctimes[r] = shifted[kept[r]]
+        ccodes[r] = codes[n + r]
+    var ccp = I32P(unsafe_from_address=Int(ccodes.unsafe_ptr()))
+    var corder = stable_by_code(sort_ids(F64P(unsafe_from_address=Int(ctimes.unsafe_ptr())), mk), ccp, k)
+    var bran = _ranges(border, cp, k)
+    var cran = _ranges(corder, ccp, k)
+    # pass 1: each subject's interval count
+    var counts = List[Int](length=max(k, 1), fill=0)
+    var cnp = WP(unsafe_from_address=Int(counts.unsafe_ptr()))
+    var bop = WP(unsafe_from_address=Int(border.unsafe_ptr()))
+    var cop = WP(unsafe_from_address=Int(corder.unsafe_ptr()))
+    var brp = WP(unsafe_from_address=Int(bran.unsafe_ptr()))
+    var crp = WP(unsafe_from_address=Int(cran.unsafe_ptr()))
+    var ctp = F64P(unsafe_from_address=Int(ctimes.unsafe_ptr()))
+    var kep = WP(unsafe_from_address=Int(kept.unsafe_ptr()))
+    var k_units = tasks_for(k, n + mk)
+    var k_chunk = host_predict_chunk(k, k_units)
+
+    def count(unit: Int) {imm k, imm k_chunk, imm cnp, imm bop, imm cop, imm brp, imm crp, imm ctp, imm kep,
+                          imm base, imm c, imm start_col, imm stop_col, imm cv_values, imm q, imm cumulative_sum}:
+        for s in range(unit * k_chunk, min((unit + 1) * k_chunk, k)):  # this task's subjects
+            cnp[s] = _subject_rows(s, bop, cop, brp, crp, ctp, kep, base, c, start_col, stop_col, cv_values, q,
+                                   cumulative_sum)
+
+    if k > 0:
+        host_parallelize(count, k_units)
+    var offsets = List[Int](length=k + 1, fill=0)
+    for s in range(k):  # small-loop(subjects: the exclusive prefix, serial by nature; integer)
+        offsets[s + 1] = offsets[s] + counts[s]
+    var out = Timeline()
+    out.rows = offsets[k]
+    out.base = List[Float64](length=max(out.rows * c, 1), fill=0.0)
+    out.covariates = List[Float64](length=max(out.rows * q, 1), fill=0.0)
+    out.enum = List[Float64](length=max(out.rows, 1), fill=0.0)
+    var ofp = WP(unsafe_from_address=Int(offsets.unsafe_ptr()))
+    var obp = F64P(unsafe_from_address=Int(out.base.unsafe_ptr()))
+    var ocp = F64P(unsafe_from_address=Int(out.covariates.unsafe_ptr()))
+    var oep = F64P(unsafe_from_address=Int(out.enum.unsafe_ptr()))
+
+    def fill(unit: Int) {imm k, imm k_chunk, imm ofp, imm bop, imm cop, imm brp, imm crp, imm ctp, imm kep,
+                         imm base, imm c, imm start_col, imm stop_col, imm event_col, imm cv_values, imm q,
+                         imm cumulative_sum, imm obp, imm ocp, imm oep}:
+        for s in range(unit * k_chunk, min((unit + 1) * k_chunk, k)):  # this task's subjects
+            _subject_fill(s, ofp[s], bop, cop, brp, crp, ctp, kep, base, c, start_col, stop_col, event_col,
+                          cv_values, q, cumulative_sum, obp, ocp, oep)
+
+    if k > 0:
+        host_parallelize(fill, k_units)
+    _ = len(keep)
+    _ = len(shifted)
+    _ = len(keys)
+    _ = len(codes)
+    _ = len(starts)
+    _ = len(ctimes)
+    _ = len(ccodes)
+    _ = len(border)
+    _ = len(corder)
+    _ = len(bran)
+    _ = len(cran)
+    _ = len(kept)
+    _ = len(counts)
+    _ = len(offsets)
+    return out^
+
+
+@always_inline
+def _subject_rows(s: Int, bop: WP, cop: WP, brp: WP, crp: WP, ctp: F64P, kep: WP, base: F64P, c: Int,
+                  start_col: Int, stop_col: Int, cv_values: F64P, q: Int, cumulative_sum: Bool) -> Int:
+    """Subject s's interval count (THE SPLIT): its base rows' distinct starts and its non-redundant change times
+    strictly inside (first start, final stop), merged. 0 for a subject with no base row (lifelines groups the long
+    table)."""
+    var b0 = brp[2 * s]
+    var b1 = brp[2 * s + 1]
+    if b0 < 0:
+        return 0
+    var first = base[bop[b0] * c + start_col]
+    var final = base[bop[b1 - 1] * c + stop_col]
+    var c0 = crp[2 * s]
+    var c1 = crp[2 * s + 1]
+    var count = 0
+    var bi = b0
+    var ci = c0 if c0 >= 0 else 0
+    var ce = c1 if c0 >= 0 else 0
+    var last = first - 1.0
+    var have_last = False
+    var prev_change = -1
+    while bi < b1 or ci < ce:  # the merge of the subject's base starts and change times (ascending)
+        var tb = base[bop[bi] * c + start_col] if bi < b1 else final
+        var tc = final
+        var take_change = False
+        if ci < ce:
+            tc = ctp[cop[ci]]
+            take_change = bi >= b1 or tc < tb
+        var t: Float64
+        if take_change:
+            var r = kep[cop[ci]]
+            var redundant = (not cumulative_sum) and prev_change >= 0 and _same_values(cv_values, q, prev_change, r)
+            prev_change = r
+            ci += 1
+            if redundant or not (tc > first and tc < final):
+                continue
+            t = tc
+        else:
+            t = tb
+            bi += 1
+        if have_last and t == last:
+            continue
+        count += 1
+        last = t
+        have_last = True
+    return count
+
+
+@always_inline
+def _subject_fill(s: Int, at: Int, bop: WP, cop: WP, brp: WP, crp: WP, ctp: F64P, kep: WP, base: F64P, c: Int,
+                  start_col: Int, stop_col: Int, event_col: Int, cv_values: F64P, q: Int, cumulative_sum: Bool,
+                  obp: F64P, ocp: F64P, oep: F64P):
+    """Subject s's intervals into output rows at, at + 1, ... (THE SPLIT), in the order `_subject_rows` counts."""
+    var b0 = brp[2 * s]
+    var b1 = brp[2 * s + 1]
+    if b0 < 0:
+        return
+    var first = base[bop[b0] * c + start_col]
+    var final_row = bop[b1 - 1]
+    var final = base[final_row * c + stop_col]
+    var final_event = base[final_row * c + event_col]
+    var c0 = crp[2 * s]
+    var c1 = crp[2 * s + 1]
+    var bi = b0
+    var ci = c0 if c0 >= 0 else 0
+    var ce = c1 if c0 >= 0 else 0
+    var row = at - 1
+    var last = first - 1.0
+    var have_last = False
+    var in_force_base = bop[b0]
+    var prev_change = -1
+    # the covariates in force: NaN (or 0 with cumulative_sum) before the first change
+    var current = List[Float64](length=max(q, 1), fill=0.0 if cumulative_sum else nan[DType.float64]())
+    while bi < b1 or ci < ce:  # the same merge as `_subject_rows`
+        var tb = base[bop[bi] * c + start_col] if bi < b1 else final
+        var tc = final
+        var take_change = False
+        if ci < ce:
+            tc = ctp[cop[ci]]
+            take_change = bi >= b1 or tc < tb
+        var t: Float64
+        if take_change:
+            var r = kep[cop[ci]]
+            var redundant = (not cumulative_sum) and prev_change >= 0 and _same_values(cv_values, q, prev_change, r)
+            prev_change = r
+            ci += 1
+            if not redundant:
+                for j in range(q):  # the change's values (its running sums with cumulative_sum)
+                    if cumulative_sum:
+                        current[j] = current[j] + cv_values[r * q + j]
+                    else:
+                        current[j] = cv_values[r * q + j]
+            if redundant or not (tc > first and tc < final):
+                # a change at or before entry still holds from entry: its values are already in `current`; the
+                # open interval (if any) carries them only from its next breakpoint, as lifelines' forward fill
+                if not redundant and tc <= first and row >= at:
+                    for j in range(q):  # the first interval takes a change made at or before entry
+                        ocp[row * q + j] = current[j]
+                continue
+            t = tc
+        else:
+            t = tb
+            in_force_base = bop[bi]
+            bi += 1
+        if have_last and t == last:
+            # a base start equal to a change time: one breakpoint; the base row now in force refreshes the copy
+            for col in range(c):  # the base row's columns
+                obp[row * c + col] = base[in_force_base * c + col]
+            obp[row * c + start_col] = t
+            obp[row * c + event_col] = 0.0
+            for j in range(q):  # the covariates in force after this time's change
+                ocp[row * q + j] = current[j]
+            continue
+        # close the previous interval at t, open (t, next]
+        if row >= at:
+            obp[row * c + stop_col] = t
+        row += 1
+        for col in range(c):  # the base row in force
+            obp[row * c + col] = base[in_force_base * c + col]
+        obp[row * c + start_col] = t
+        obp[row * c + event_col] = 0.0
+        for j in range(q):  # the covariates in force
+            ocp[row * q + j] = current[j]
+        oep[row] = Float64(row - at + 1)
+        last = t
+        have_last = True
+    if row >= at:
+        obp[row * c + stop_col] = final
+        obp[row * c + event_col] = final_event
+    _ = len(current)

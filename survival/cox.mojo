@@ -1174,21 +1174,29 @@ def chol_inverse(lower: List[Float64], p: Int) -> List[Float64]:
 
 
 struct CoxOptions(Copyable, Movable):
+    """The Newton loop's settings. `soft_base` (the softabs sharpness a_i = soft_base^i) and `min_step` (the step
+    size at or below which the loop stops unconverged) are CoxPHFitter's 1.3 and 1e-5 by default; lifelines'
+    CoxTimeVaryingFitter uses 1.5 and 1e-4 (cox_time_varying_fitter.py `_newton_raphson_for_efron_model`:
+    `penalizer(beta, 1.5**i)`, `step_size <= 0.0001`; audit-new-biomed, 2026-12-06)."""
     var ties: Int
     var l1_ratio: Float64
     var step_size: Float64
     var precision: Float64
     var r_precision: Float64
     var max_steps: Int
+    var soft_base: Float64
+    var min_step: Float64
 
     def __init__(out self, ties: Int, l1_ratio: Float64, step_size: Float64, precision: Float64,
-                 r_precision: Float64, max_steps: Int):
+                 r_precision: Float64, max_steps: Int, soft_base: Float64 = 1.3, min_step: Float64 = 0.00001):
         self.ties = ties
         self.l1_ratio = l1_ratio
         self.step_size = step_size
         self.precision = precision
         self.r_precision = r_precision
         self.max_steps = max_steps
+        self.soft_base = soft_base
+        self.min_step = min_step
 
 
 struct CoxNewton(Movable):
@@ -1225,13 +1233,14 @@ def cox_newton[S: CoxSteps](mut steps: S, p: Int, n: Int, var beta: List[Float64
     for k in range(p):  # small-loop(p: coefficients)
         if pen[k] != 0.0:
             any_pen = True
+    var log_base = logd(opts.soft_base)
     while True:  # driver-loop: over Newton iterations
         for k in range(p):  # small-loop(p: coefficients)
             beta[k] += mul(step_size, delta[k])
         i += 1
         var step = steps.evaluate(beta, opts.ties)
         if any_pen:
-            var a = expd(mul(Float64(i), logd(1.3)))
+            var a = expd(mul(Float64(i), log_base))
             cox_penalize(step, beta, pen, opts.l1_ratio, a, p, n)
         if not (abs(step.loglik) < 1.0e308):
             raise Error("ValueError: CoxPHFitter: the log-likelihood is not finite (convergence halted); the "
@@ -1263,7 +1272,7 @@ def cox_newton[S: CoxSteps](mut steps: S, p: Int, n: Int, var beta: List[Float64
             success = True
         elif i >= opts.max_steps:
             stop = True
-        elif step_size <= 0.00001:
+        elif step_size <= opts.min_step:
             stop = True
         elif abs(step.loglik) < 0.0001 and norm_delta > 1.0:
             # lifelines 0.30.3 coxph_fitter.py:1588-1594: a log-likelihood near 0 with a large step (complete

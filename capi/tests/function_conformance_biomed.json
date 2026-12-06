@@ -1,0 +1,119 @@
+{
+  "source": "lane NEW-BIOMED (2026-12-06): hand-derived cases of the biomedical functions (the derivations are in checks/native_tests/biomed_check_suite.mojo's docstring) and their refusals' exact texts; the reference-library comparisons are checks/native_tests/oracle_biomed_suite.mojo's.",
+  "cases": [
+    {
+      "function": "ecg.compare_annotations",
+      "fixture": "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb Comparitor's walk traced by hand)",
+      "values": [{"key": "window_width", "kind": "int", "integer": 10}],
+      "arrays": [
+        {"key": "ref_sample", "dtype": "I32", "rows": 1, "cols": 3, "data": [100, 200, 300]},
+        {"key": "test_sample", "dtype": "I32", "rows": 1, "cols": 3, "data": [102, 205, 400]}
+      ],
+      "expect": [
+        {"name": "matching_sample_nums", "values": [0, 1, -1], "tolerance": 0},
+        {"name": "tp", "values": [2.0], "tolerance": 0},
+        {"name": "fp", "values": [1.0], "tolerance": 0},
+        {"name": "fn", "values": [1.0], "tolerance": 0},
+        {"name": "mean_abs_error", "values": [3.5], "tolerance": 0},
+        {"name": "mean_error", "values": [-3.5], "tolerance": 0}
+      ],
+      "refusal": null
+    },
+    {
+      "function": "ecg.hrv_time_domain",
+      "fixture": "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (RR 1000, 1000, 1100, 900 ms)",
+      "values": [{"key": "fs", "kind": "float", "number": 100.0}],
+      "arrays": [{"key": "qrs_locs", "dtype": "I32", "rows": 1, "cols": 5, "data": [0, 100, 200, 310, 400]}],
+      "expect": [
+        {"name": "mean_nn", "values": [1000.0], "tolerance": 1e-12},
+        {"name": "sdnn", "values": [81.64965809277261], "tolerance": 1e-12},
+        {"name": "rmssd", "values": [129.09944487358058], "tolerance": 1e-12},
+        {"name": "pnn50", "values": [66.66666666666667], "tolerance": 1e-12},
+        {"name": "mean_hr", "values": [60.0], "tolerance": 1e-12}
+      ],
+      "refusal": null
+    },
+    {
+      "function": "ecg.calc_rr",
+      "fixture": "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb calc_rr keeps rr > min_rr and rr < max_rr: RR 1.0, 1.0, 1.1, 0.9 s)",
+      "values": [{"key": "fs", "kind": "float", "number": 100.0}, {"key": "min_rr", "kind": "float", "number": 0.95}, {"key": "max_rr", "kind": "float", "number": 1.05}, {"key": "rr_units", "kind": "str", "text": "seconds"}],
+      "arrays": [{"key": "qrs_locs", "dtype": "I32", "rows": 1, "cols": 5, "data": [0, 100, 200, 310, 400]}],
+      "expect": [{"name": "counts", "values": [2], "tolerance": 0}],
+      "refusal": null
+    },
+    {
+      "function": "ecg.calc_rr",
+      "fixture": "wfdb hr.py calc_rr `rr = rr[rr > min_rr]` (exclusive): RR 1.0, 1.0, 1.1, 0.9 s with min_rr 1.0 keeps only 1.1 (the two intervals equal to the bound are dropped)",
+      "values": [{"key": "fs", "kind": "float", "number": 100.0}, {"key": "min_rr", "kind": "float", "number": 1.0}, {"key": "rr_units", "kind": "str", "text": "seconds"}],
+      "arrays": [{"key": "qrs_locs", "dtype": "I32", "rows": 1, "cols": 5, "data": [0, 100, 200, 310, 400]}],
+      "expect": [{"name": "counts", "values": [1], "tolerance": 0}],
+      "refusal": null
+    },
+    {
+      "function": "ecg.calc_mean_hr",
+      "fixture": "wfdb hr.py calc_mean_hr: `if not len(rr): return 0` after the bounds (rr 1.0 s, max_rr 0.5 drops it)",
+      "values": [{"key": "max_rr", "kind": "float", "number": 0.5}, {"key": "rr_units", "kind": "str", "text": "seconds"}],
+      "arrays": [{"key": "rr", "dtype": "F64", "rows": 1, "cols": 1, "data": [1.0]}],
+      "expect": [{"name": "mean_hr", "values": [0.0], "tolerance": 0}],
+      "refusal": null
+    },
+    {
+      "function": "ecg.compare_annotations",
+      "fixture": "wfdb evaluate.py Comparator.compare: a match needs smallest_samp_diff < window_width (strict): |100 - 110| = 10 with window_width 10 is no match",
+      "values": [{"key": "window_width", "kind": "int", "integer": 10}],
+      "arrays": [
+        {"key": "ref_sample", "dtype": "I32", "rows": 1, "cols": 1, "data": [100]},
+        {"key": "test_sample", "dtype": "I32", "rows": 1, "cols": 1, "data": [110]}
+      ],
+      "expect": [
+        {"name": "matching_sample_nums", "values": [-1], "tolerance": 0},
+        {"name": "tp", "values": [0.0], "tolerance": 0},
+        {"name": "fp", "values": [1.0], "tolerance": 0},
+        {"name": "fn", "values": [1.0], "tolerance": 0},
+        {"name": "sensitivity", "values": [0.0], "tolerance": 0},
+        {"name": "positive_predictivity", "values": [0.0], "tolerance": 0}
+      ],
+      "refusal": null
+    },
+    {
+      "function": "ecg.compare_annotations",
+      "fixture": "wfdb evaluate.py Comparator.__init__: a decreasing reference location is refused",
+      "values": [{"key": "window_width", "kind": "int", "integer": 10}],
+      "arrays": [
+        {"key": "ref_sample", "dtype": "I32", "rows": 1, "cols": 2, "data": [200, 100]},
+        {"key": "test_sample", "dtype": "I32", "rows": 1, "cols": 2, "data": [100, 200]}
+      ],
+      "expect": [],
+      "refusal": "ValueError: The sample locations must be monotonically increasing"
+    },
+    {
+      "function": "survival.concordance_index_time_varying",
+      "fixture": "checks/native_tests/biomed_check_suite.mojo check_tv_concordance (2 concordant of 5 comparable pairs)",
+      "values": [],
+      "arrays": [
+        {"key": "start", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 0.0, 0.0, 4.0]},
+        {"key": "stop", "dtype": "F64", "rows": 4, "cols": 0, "data": [5.0, 8.0, 3.0, 8.0]},
+        {"key": "event", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 0.0, 1.0, 1.0]},
+        {"key": "predicted_scores", "dtype": "F64", "rows": 4, "cols": 0, "data": [2.0, 1.0, 0.0, 3.0]}
+      ],
+      "expect": [{"name": "concordance_index", "values": [0.4], "tolerance": 0}],
+      "refusal": null
+    },
+    {
+      "function": "survival.to_long_format",
+      "fixture": "lifelines utils.to_long_format: start 0, stop the duration (lifelines/utils/__init__.py to_long_format)",
+      "values": [],
+      "arrays": [{"key": "durations", "dtype": "F64", "rows": 3, "cols": 0, "data": [5.0, 2.5, 9.0]}],
+      "expect": [{"name": "start", "values": [0.0, 0.0, 0.0], "tolerance": 0}, {"name": "stop", "values": [5.0, 2.5, 9.0], "tolerance": 0}],
+      "refusal": null
+    },
+    {
+      "function": "ecg.pan_tompkins_detect",
+      "fixture": "core/schema/functions/biomed_ecg.json fs min text (the C form's words; wfdb's detectors take fs as given)",
+      "values": [{"key": "fs", "kind": "float", "number": -360.0}],
+      "arrays": [{"key": "sig", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.0, 1.0, 0.0, 1.0]}],
+      "expect": [],
+      "refusal": "ValueError: fs must be a positive sampling frequency in Hz"
+    }
+  ]
+}
