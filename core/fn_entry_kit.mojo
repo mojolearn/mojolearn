@@ -22,6 +22,7 @@ from core.admitted_input import (
     admitted_cast_f32_words, admitted_cast_f64, admitted_f64_overflow_refuse, ADMITTED_ALL_FINITE,
 )
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
+from core.tensor_view import shape_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -223,11 +224,7 @@ def fn_widen_u8_i32(src: Int, dst: Int, n: Int):
         host_parallelize(_part, tasks)
 
 
+@always_inline
 def fn_shape_text(dims: List[Int]) -> String:
-    """A shape as Python prints the tuple. Refusals only."""
-    if len(dims) == 1:
-        return "(" + String(dims[0]) + ",)"
-    var text = String("(")
-    for a in range(len(dims)):  # small-loop(the shape's axes, refusal only)
-        text += (", " if a > 0 else "") + String(dims[a])
-    return text + ")"
+    """A shape as Python prints the tuple (core/tensor_view.mojo `shape_text`, the doors' own). Refusals only."""
+    return shape_text(dims)
