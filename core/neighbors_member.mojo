@@ -1090,21 +1090,14 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
     if route.vendor != 0:
         # The index stays on the device: minted at this state's first query
         # (the estimator's own rule), reused while the state keeps its fit.
-        if slot[].handle != 0 and not entry_ref_same(slot[].handle_entry, route.entry):
-            _release_index(slot)
-        if slot[].handle == 0:
-            # A fold-built index is re-minted from the fold's host rows. Borrowed
-            # points are minted from the caller's words (LIFETIME: they live until
-            # this state's next fit, import or free), never copied (lane L4c: the
-            # unguarded `_own_points` here copied every borrowed index once per state).
-            if slot[].fold_base != 0:
-                _own_points(slot)
-            request.index = slot[].points_addr
-            slot[].handle = nb_index_prepare_call(route.entry.call, slot[].points_addr, 0,
-                slot[].rows, slot[].features)
-            slot[].handle_entry = route.entry
+        # Lane M-NBR (loop-cluster-RESULT.md doubt 1): the mint runs under the slot's lock word, as THE SHARED
+        # INDEX's (`_resident_handle`): two threads' first queries on one state mint once (before: a plain read and
+        # write of `slot.handle`, so both minted and one device copy leaked). No finite test here: the C path's
+        # admission scanned X at fit (status address 0, as before).
+        request.handle = _resident_handle(slot, route, False)
+        # A fold-built index was gathered into the slot by the mint (`_own_points`): read its words from there.
+        request.index = slot[].points_addr
         request.resident = True
-        request.handle = slot[].handle
     return request^
 
 
@@ -1316,6 +1309,17 @@ def _door_handle(slot: _SlotPtr, call: _CallPtr) raises -> Int:
         raise Error("member ABI: a " + _name(slot) + " member fitted on fingerprint rows keeps no resident index")
     if route.vendor == 0:
         return 0
+    return _resident_handle(slot, route, True)
+
+
+def _resident_handle(slot: _SlotPtr, route: DeviceRoute, test: Bool) raises -> Int:
+    """THE MINT of the state's one resident index on the route's device, for every query form (lane M-NBR: one
+    body for `_door_handle` and the member form's `_request`, whose own unlocked copy minted twice under two
+    threads). A minted handle of this route's entry is read with one acquire load; otherwise, under the slot's
+    `mint_lock`, a copy another image minted is released through its minter and this image prepares its own.
+    `test`: the prepare tests the points behind its upload (the door form; a non-finite index is refused in
+    `admitted_finite_refuse`'s words and nothing is held); the member form passes no status word (its fit's
+    admission scanned X), as before."""
     var cell = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))
     var seen = Int(Atomic.load[ordering=Ordering.ACQUIRE](cell))
     if seen != 0 and entry_ref_same(slot[].handle_entry, route.entry):
@@ -1333,8 +1337,8 @@ def _door_handle(slot: _SlotPtr, call: _CallPtr) raises -> Int:
             if slot[].fold_base != 0:
                 _own_points(slot)
             var status = List[Int32](length=1, fill=Int32(0))
-            handle = nb_index_prepare_call(route.entry.call, slot[].points_addr, Int(status.unsafe_ptr()),
-                slot[].rows, slot[].features)
+            handle = nb_index_prepare_call(route.entry.call, slot[].points_addr,
+                Int(status.unsafe_ptr()) if test else 0, slot[].rows, slot[].features)
             var word = Int(status[0])
             _ = status^
             if word != 0:
