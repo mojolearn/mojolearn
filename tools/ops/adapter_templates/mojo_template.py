@@ -14,6 +14,12 @@ CORE-ADMIT: a method whose y may be NUMERIC labels (the manifest's input "labels
 a `List[Float64]` (the core encodes them; `predict_labels` returns them), and the fit method's keyword params are
 keyword-only `Optional[...] = None` arguments (None: not given) of every fit form.
 
+Lane A2-R (ABI 9 amended): a method whose y may be labels also takes TEXT labels (`y: List[String]`, fit and score:
+Member.fit_text / score_text; the core encodes them) and a predict of class codes gets `<name>_text` (the class index
+mapped through classes_); every output is sized by the core (Member.outputs: a query by its schema rule, a fit output
+asked of the unfitted state), so no width is guessed and no fit output is left out for its shape; the function
+conformance cases are replayed from Mojo (mojo_api/function_conformance_generated.mojo over mojo_api/functions.mojo).
+
 Lane SCHEMA-GEN (spec 3.2 step 5): only the estimators and methods tools/ops/adapter_templates/offer.py offers, less
 what Mojo has no form for (`mojo_reason`, `method_left`), each left-out item listed in the generated file's header;
 ARRAY / DICT / LIST parameters (the ARRAY note at VALUE_TYPES); QUERY methods through `Member.call` (C24); a required parameter
@@ -212,10 +218,15 @@ def keyword_args(m, fit_params):
     return args, body
 
 
+TEXT = "text"   # the third labels form (lane A2-R, ABI 9 amended): y a List[String] of TEXT labels the core encodes
+
+
 def data_args(m, weighted, labels=False):
     """The method's data arguments and the views they make (X, y, sample_weight, classes, targets). `weighted`:
     the overload that takes sample_weight (no default: a `List[Float32]()` default would be a call as a default
-    argument value, AGENTS.md part 6; the overload without it passes no weights)."""
+    argument value, AGENTS.md part 6; the overload without it passes no weights). `labels`: False (class codes),
+    True (numeric labels, List[Float64]) or TEXT (text labels, List[String]: the runtime packs them once and the core
+    encodes them; `y_view` is then the List itself, handed to Member.fit_text / score_text)."""
     names = {i["name"]: i for i in m["inputs"]}
     args = ["x: List[Float32]"]
     y_view = "MemberMatrix()"
@@ -223,7 +234,11 @@ def data_args(m, weighted, labels=False):
     tail = []
     if "y" in names:
         y = names["y"]
-        if y["class_codes"] and labels:
+        if y["class_codes"] and labels == TEXT:
+            args.append("y: List[String]")
+            y_view = "y"
+            classes = "MEMBER_CLASSES_LABELS"
+        elif y["class_codes"] and labels:
             args.append("y: List[Float64]")
             y_view = 'labels_matrix(y, rows, "y")'
             classes = "MEMBER_CLASSES_LABELS"
@@ -246,23 +261,22 @@ def data_args(m, weighted, labels=False):
     return args + tail, y_view, w_view, classes
 
 
-def out_cols(shape):
-    """The training output's width of a fit method, or None when the shape cannot be sized before the fit."""
-    inner = shape.strip("[]").split(",")
-    if len(inner) == 1:
-        return "1"
-    if inner[1] == "d":
-        return "cols"
-    return None
+def targets_word(m):
+    """The y columns of a method's coming call for the core's sizing (`Member.outputs`): the `targets` argument of a
+    "[n,t]" y, 1 for another y, 0 without one."""
+    for i in m["inputs"]:
+        if i["name"] == "y":
+            return "targets" if i["shape"].endswith(",t]") else "1"
+    return "0"
 
 
 def mojo_reason(m):
-    """Why the Mojo adapter does not offer an otherwise offered method (offer.method_reason), or None."""
+    """Why the Mojo adapter does not offer an otherwise offered method (offer.method_reason), or None. A fit output of
+    any shape is offered (lane A2-R): the core sizes it, asked of the unfitted state (`Member.outputs`, the two-call
+    protocol), and a member that cannot size it before the fit refuses in its own words."""
     form = m["output"]["form"]
     if form == "rows" and m["output"]["dtype"] not in ELEMENTS:
         return "an output of dtype %s has no Mojo form here" % m["output"]["dtype"]
-    if m["op"] == "FIT" and m["fit_output"] is not None and out_cols(m["output"]["shape"]) is None:
-        return "a training output of shape %s cannot be sized before the fit" % m["output"]["shape"]
     if form == "scalar" and m.get("query") is not None:
         return "a scalar query: no Member call for it"
     return None
@@ -291,8 +305,11 @@ def method_text(m, fit_params):
     `predict_labels` beside it; a fit form takes the fit method's keywords."""
     takes_weights = any(i["name"] == "sample_weight" for i in m["inputs"])
     takes_labels = any(i["name"] == "y" and i.get("labels") for i in m["inputs"])
+    # TEXT labels (lane A2-R, ABI 9 amended): a fit (no fit output) and a score take them; a partial fit takes class
+    # codes only (capi/mojolearn_core.h THE LABELS RULE) and a fit output of a text fit has no Member form
+    text_form = takes_labels and ((m["op"] == "FIT" and m["fit_output"] is None) or m["output"]["form"] == "scalar")
     out = []
-    for labels in ([False, True] if takes_labels else [False]):
+    for labels in ([False, True] + ([TEXT] if text_form else []) if takes_labels else [False]):
         for weighted in ([False, True] if takes_weights else [False]):
             if out:
                 out.append("")
@@ -302,7 +319,11 @@ def method_text(m, fit_params):
         out += ["", "    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
                 '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""'
                 % m["name"],
-                "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"]]
+                "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"],
+                "", "    def %s_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:" % m["name"],
+                '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
+                'classes_ (read once after the fit)."""' % m["name"],
+                '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]]
     return out
 
 
@@ -320,34 +341,43 @@ def _method_variant(m, weighted, labels, fit_params):
                                              "self" if form == "self" else (m["output"]["dtype"] + (
                                                  m["output"]["shape"] or "")))
     if m["op"] == "FIT" and m["fit_output"] is None:
+        if labels == TEXT:
+            # text labels: packed once and encoded by the core; classes_ read once after the fit (Member.fit_text)
+            return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
+                    ["        self.member.fit_text(%s, y, %s, %s, %s)" % (
+                        x_view, w_view, "fit_keys" if kw_args else "List[String]()",
+                        "fit_values" if kw_args else "List[SchemaValue]()")])
         if kw_args:
             return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
                     ["        self.member.fit(%s, %s, %s, %s, fit_keys, fit_values)" % (x_view, y_view, w_view, classes)])
         return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
                 "        self.member.fit(%s, %s, %s, %s)" % (x_view, y_view, w_view, classes)]
     if m["op"] == "FIT":
+        # a fit output, SIZED BY THE CORE (the two-call protocol): asked of this state before the fit with the fit's
+        # output operation (the member answers from its constructor words, or refuses in its words), then allocated
         return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
-                "        var out = List[%s](length=rows * %s, fill=%s)" % (elem, out_cols(m["output"]["shape"]), zero),
-                "        self.member.fit_output(%s, %s, %s, %s, MEMBER_OP_%s, out_matrix(out, rows, %s, %s))" % (
-                    x_view, y_view, w_view, classes, m["fit_output"], out_cols(m["output"]["shape"]), elem_dtype),
+                "        var size = self.member.outputs(MEMBER_OP_%s, -1, rows, cols, %s)" % (
+                    m["fit_output"], targets_word(m)),
+                "        var out = List[%s](length=size[0] * size[1], fill=%s)" % (elem, zero),
+                "        self.member.fit_output(%s, %s, %s, %s, MEMBER_OP_%s, out_matrix(out, size[0], size[1], %s))" % (
+                    x_view, y_view, w_view, classes, m["fit_output"], elem_dtype),
                 "        return out^"]
     if form == "self":
         return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
                 "        self.member.update(%s, %s, %s, %s, %s)" % (op, x_view, y_view, w_view, classes)]
     if form == "scalar":
+        if labels == TEXT:
+            return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
+                    "        return self.member.score_text(%s, %s, y, %s)" % (op, x_view, w_view)]
         return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
                 "        return self.member.score(%s, %s, %s, %s)" % (op, x_view, y_view, w_view)]
     if m.get("query") is not None:
-        # a QUERY method (C24): the base operation with the method's query word (Member.call), its width from the
-        # core's OUTPUTS of that operation
+        # a QUERY method (C24): the base operation with the method's query word (Member.call), SIZED BY ITS OWN RULE
+        # (the two-call protocol: predict_log_proba as predict_proba; a size the inputs do not give is refused in
+        # words, never its base operation's width)
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
                 doc,
-                '        var view = f32_matrix(x, rows, cols, "X")',
-                "        var width = self.member.outputs(%s, cols, 1)[0]" % op,
-                "        var out = List[%s](length=rows * width, fill=%s)" % (elem, zero),
-                "        _ = self.member.call(%s, view, out_matrix(out, rows, width, %s), %d)" % (
-                    op, elem_dtype, m["query"]),
-                "        return out^"]
+                "        return query_%s(self.member, %s, %d, x, rows, cols)" % (elem.lower(), op, m["query"])]
     if m["output"]["dtype"] == "I32":
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:" % m["name"], doc,
                 "        return apply_int32(self.member, %s, x, rows, cols)" % op]
@@ -500,10 +530,227 @@ def functions_text(manifest):
     return "\n".join(out) + "\n"
 
 
+# ---- THE FUNCTION CONFORMANCE REPLAY (lane A2-R): mojo_api/function_conformance_generated.mojo from
+# capi/tests/function_conformance.json (its cases INLINE, lane P3-W1B), called by mojo_api/tests/mojo_api_smoke.mojo
+# through the runtime's function call (mojo_api/functions.mojo). One Mojo function per public function (its cases in
+# straight-line code: the values, the arrays as typed list literals, the expectations), so no case data is parsed at
+# run time.
+
+FUNCTION_CASES_OUT = "mojo_api/function_conformance_generated.mojo"
+MOJO_ARRAY = {"F32": ("Float32", "f32", "DType.float32"), "F64": ("Float64", "f64", "DType.float64"),
+              "I32": ("Int32", "i32", None), "I64": ("Int64", "i64", None)}
+
+
+def mojo_string(text):
+    """A Mojo string literal of `text` (UTF-8 kept as is; backslash, quote and control characters escaped)."""
+    out = []
+    for ch in text:
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == '"':
+            out.append('\\"')
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ord(ch) < 32:
+            out.append("\\x%02x" % ord(ch))
+        else:
+            out.append(ch)
+    return '"%s"' % "".join(out)
+
+
+def mojo_number(x, dtype_word):
+    """A JSON number (or "inf" / "-inf" / "nan") as a Mojo literal of a float list (`dtype_word` DType.float32 /
+    float64: repr() is the shortest text that reads back to the same double; the compiler rounds it once)."""
+    if isinstance(x, str) or x != x or x in (float("inf"), float("-inf")):
+        word = x if isinstance(x, str) else ("nan" if x != x else ("inf" if x > 0 else "-inf"))
+        return {"inf": "inf[%s]()", "-inf": "-inf[%s]()", "nan": "nan[%s]()"}[word] % dtype_word
+    return repr(float(x))
+
+
+def mojo_value(v):
+    """A case's named value as the named-value helper of mojo_api/member.mojo the core reads as the same kind."""
+    kind = v["kind"]
+    if kind == "int":
+        return "named_int(%d)" % int(v.get("integer", v.get("number", 0)))
+    if kind == "float":
+        return "named_float(%s)" % mojo_number(v.get("number", 0.0), "DType.float64")
+    if kind == "bool":
+        return "named_bool(%s)" % ("True" if (v.get("integer") or v.get("number")) else "False")
+    if kind == "str":
+        return "named_text(String(%s))" % mojo_string(v.get("text", ""))
+    if kind == "None":
+        return "named_none()"
+    items = ", ".join(mojo_number(x, "DType.float64") for x in v.get("tuple", []))
+    return "named_numbers(List[Float64](%s))" % items if not v.get("tuple") else \
+        "named_numbers(_numbers([%s]))" % items
+
+
+def mojo_call_lines(tag, values, arrays):
+    """The lines that build one call's keys / values / array keys / arrays (`keys_<tag>` ...)."""
+    lines = ["    var keys_%s = List[String]()" % tag, "    var values_%s = List[SchemaValue]()" % tag,
+             "    var akeys_%s = List[String]()" % tag, "    var arrays_%s = List[FunctionArray]()" % tag]
+    for v in values:
+        lines.append("    keys_%s.append(String(%s))" % (tag, mojo_string(v["key"])))
+        lines.append("    values_%s.append(%s)" % (tag, mojo_value(v)))
+    for j, a in enumerate(arrays):
+        elem, maker, dword = MOJO_ARRAY[a["dtype"]]
+        name = "a_%s_%d" % (tag, j)
+        if a["data"]:
+            data = ", ".join(mojo_number(x, dword) if dword else str(int(x)) for x in a["data"])
+            lines.append("    var %s: List[%s] = [%s]" % (name, elem, data))
+        else:
+            lines.append("    var %s = List[%s]()" % (name, elem))
+        lines.append("    akeys_%s.append(String(%s))" % (tag, mojo_string(a["key"])))
+        lines.append("    arrays_%s.append(FunctionArray.%s(%s, %d, %d))" % (tag, maker, name, a["rows"],
+                                                                         a.get("cols", 0)))
+    return lines
+
+
+def function_cases_text(function_conformance, manifest):
+    """mojo_api/function_conformance_generated.mojo: `run_function_conformance()` replays every function's unknown
+    keyword, stated refusal and inline cases (each refused with its exact text, or each expected output within its
+    tolerance, 0 the same bits, and the same call twice the same bits), and prints each skip with its reason."""
+    doc = function_conformance or {"schema_hash": manifest["schema_hash"], "functions": []}
+    paths = {f["path"] for f in manifest.get("functions", []) if not f.get("c_pending")}
+    by_path = {f["path"]: f for f in manifest.get("functions", [])}
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/tests/function_conformance.json; do not edit.",
+           '"""THE PUBLIC FUNCTIONS\' CONFORMANCE CASES, REPLAYED FROM MOJO (lane A2-R): one function per public function',
+           "of capi/tests/function_conformance.json, its inline cases as straight-line calls through mojo_api/functions.mojo;",
+           "`run_function_conformance()` (mojo_api/tests/mojo_api_smoke.mojo calls it) raises at the first difference.",
+           '"""',
+           "from std.math import inf, nan",
+           "from core.member_schema_types import SchemaValue",
+           "from mojo_api.member import named_int, named_float, named_bool, named_text, named_none, named_numbers",
+           "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call",
+           "",
+           "#: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).",
+           "comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = %d" % int(doc.get("schema_hash", manifest["schema_hash"])),
+           "",
+           "",
+           "def _numbers(values: List[Float64]) -> List[Float64]:",
+           "    return values.copy()",
+           "",
+           "",
+           "def _same(a: Float64, b: Float64) -> Bool:",
+           '    """The same value (NaN equals NaN: the bits of a NaN the core writes are its own)."""',
+           "    return a == b or (a != a and b != b)",
+           "",
+           "",
+           "def _refused(fid: Int, keys: List[String], values: List[SchemaValue], akeys: List[String],",
+           "             arrays: List[FunctionArray], text: String, what: String) raises:",
+           "    var got = String(\"\")",
+           "    try:",
+           "        _ = function_call(fid, keys, values, akeys, arrays)",
+           "    except error:",
+           "        got = String(error)",
+           "    if got.byte_length() == 0:",
+           '        raise Error("function conformance: " + what + " was not refused (expected: " + text + ")")',
+           "    if got != text:",
+           '        raise Error("function conformance: " + what + " refused with \\"" + got + "\\", expected \\"" + text + "\\"")',
+           "",
+           "",
+           "def _expect(out: FunctionOutputs, name: String, want: List[Float64], tolerance: Float64, what: String) raises:",
+           "    var got = out.get(name)",
+           "    if len(got) != len(want):",
+           '        raise Error("function conformance: " + what + " " + name + ": " + String(len(got)) + " elements, expected "',
+           "            + String(len(want)))",
+           "    for i in range(len(want)):  # small-loop(one expectation's elements, a test)",
+           "        var good: Bool",
+           "        if tolerance == 0.0:",
+           "            good = _same(got[i], want[i])",
+           "        elif want[i] == inf[DType.float64]() or want[i] == -inf[DType.float64]():",
+           "            good = got[i] == want[i]",
+           "        else:",
+           "            good = abs(got[i] - want[i]) <= tolerance",
+           "        if not good:",
+           '            raise Error("function conformance: " + what + " " + name + "[" + String(i) + "] = " + String(got[i])',
+           '                + ", expected " + String(want[i]) + " (tolerance " + String(tolerance) + ")")',
+           "",
+           "",
+           "def _twice(a: FunctionOutputs, b: FunctionOutputs, what: String) raises:",
+           '    """The same call twice: the same outputs, bit for bit."""',
+           "    for k in range(len(a.names)):  # small-loop(the outputs, a test)",
+           "        if a.present[k] != b.present[k] or len(a.values[k]) != len(b.values[k]):",
+           '            raise Error("function conformance: " + what + ": two calls differ in " + a.names[k])',
+           "        for i in range(len(a.values[k])):  # small-loop(one output's elements, a test)",
+           "            if not _same(a.values[k][i], b.values[k][i]):",
+           '                raise Error("function conformance: " + what + ": two calls differ in " + a.names[k] + "["',
+           '                    + String(i) + "]")']
+    runs = []
+    for n, fc in enumerate(doc.get("functions", [])):
+        path = fc["function"]
+        fn = "_function_%d" % n
+        runs.append(fn)
+        out += ["", "", "def %s() raises -> Int:" % fn, '    """%s"""' % path.replace('"', "'")]
+        if fc.get("skip") or path not in paths:
+            reason = fc.get("skip") or "not served by the C library (capi/mojolearn_api.json)"
+            out += ['    print("function conformance: skip %s: " + String(%s))' % (path, mojo_string(reason)),
+                    "    return 0"]
+            continue
+        f = by_path[path]
+        required = sum(1 for a in f["arrays"] if not a.get("optional"))
+        out.append("    var fid = function_id(String(%s))" % mojo_string(path))
+        out.append("    var replayed = 0")
+        cases = fc.get("cases", [])
+        good = [c for c in cases if not c.get("refusal")]
+        base = good[0] if good else {"values": [], "arrays": []}
+        if required > 0 and not good:
+            out.append('    print("function conformance: %s takes %d arrays and has no succeeding case: the unknown '
+                       'keyword and the stated refusal are not replayed")' % (path, required))
+        else:
+            out += mojo_call_lines("kw", base["values"], base["arrays"])
+            out.append('    keys_kw.append(String("bogus"))')
+            out.append("    values_kw.append(named_bool(True))")
+            out.append("    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String(%s), String(%s))" % (
+                mojo_string(fc.get("unknown_keyword", "")), mojo_string(path + " unknown keyword")))
+            r = fc.get("refusal")
+            if r:
+                given = [v for v in base["values"] if v["key"] != r["param"]]
+                given.append({"key": r["param"], "kind": r["kind"], "integer": r.get("value"),
+                              "number": r.get("value"), "text": r.get("value"), "tuple": []})
+                out += mojo_call_lines("st", given, base["arrays"])
+                out.append("    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String(%s), String(%s))" % (
+                    mojo_string(r["text"]), mojo_string(path + " stated refusal")))
+        for k, c in enumerate(cases):
+            tag = "c%d" % k
+            what = mojo_string("%s case %d (%s)" % (path, k, c.get("source") or ""))
+            out += mojo_call_lines(tag, c.get("values", []), c.get("arrays", []))
+            if c.get("refusal"):
+                out.append("    _refused(fid, keys_%s, values_%s, akeys_%s, arrays_%s, String(%s), String(%s))" % (
+                    tag, tag, tag, tag, mojo_string(c["refusal"]), what))
+            else:
+                out.append("    var out_%s = function_call(fid, keys_%s, values_%s, akeys_%s, arrays_%s)" % (
+                    tag, tag, tag, tag, tag))
+                for j, x in enumerate(c.get("expect", [])):
+                    want = "want_%s_%d" % (tag, j)
+                    if x["values"]:
+                        out.append("    var %s: List[Float64] = [%s]" % (want, ", ".join(
+                            mojo_number(v, "DType.float64") for v in x["values"])))
+                    else:
+                        out.append("    var %s = List[Float64]()" % want)
+                    out.append("    _expect(out_%s, String(%s), %s, %s, String(%s))" % (
+                        tag, mojo_string(x["name"]), want, mojo_number(x.get("tolerance", 0), "DType.float64"), what))
+                if fc.get("twice", True):
+                    out.append("    _twice(out_%s, function_call(fid, keys_%s, values_%s, akeys_%s, arrays_%s), "
+                               "String(%s))" % (tag, tag, tag, tag, tag, what))
+            out.append("    replayed += 1")
+        if fc.get("owes_case"):
+            out.append('    print("function conformance: %s owes a case (no inline case in the schema)")' % path)
+        out.append("    return replayed")
+    out += ["", "", "def run_function_conformance() raises -> Int:",
+            '    """Every function\'s cases (module note); the number of cases replayed."""',
+            "    var replayed = 0"]
+    out += ["    replayed += %s()" % fn for fn in runs]
+    out.append("    return replayed")
+    return "\n".join(out) + "\n"
+
+
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py; the
-    # Mojo function replay is lane A-MOJO's (spec 7.3), so nothing is written from it yet
-    _ = function_conformance
+    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py;
+    # lane A2-R: its cases replayed from Mojo (mojo_api/function_conformance_generated.mojo, `function_cases_text`)
     estimators, left = mojo_offered(manifest)
     left += construct_left(estimators, conformance)
     ops = op_names(estimators)
@@ -529,7 +776,7 @@ def render(manifest, conformance, function_conformance=None):
            "from core.member_labels import MEMBER_CLASSES_LABELS",
            "from mojo_api.member import (",
            "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
-           "    apply_int32, apply_float64,",
+           "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
            "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
            "    named_numbers, named_array, named_dict,",
            ")",
@@ -548,6 +795,13 @@ def render(manifest, conformance, function_conformance=None):
         for a in e["offered_attributes"]:
             out.append("")
             out += attribute_text(a)
+        if any(i["name"] == "y" and i.get("labels") for m in e["offered_methods"] for i in m["inputs"]):
+            # TEXT labels (lane A2-R): the classes_ of a fit on text labels, read once after that fit, in the core's
+            # order (Python's sort of str: by code point)
+            out += ["", "    def classes_text(self) -> List[String]:",
+                    '        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by '
+                    'code point, as Python sorts str."""',
+                    "        return self.member.classes_text.copy()"]
         # ABI 7 (lane CAPI-DEVICES): the identity digest, and the columns and modes the family has kernels for
         out += ["", "    def digest(self) raises -> String:",
                 '        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the '
@@ -563,4 +817,5 @@ def render(manifest, conformance, function_conformance=None):
                 'mode."""',
                 "        var names: List[String] = [%s]" % ", ".join(json.dumps(m) for m in e["modes"]),
                 "        return names^"]
-    return {OUT: "\n".join(out) + "\n", FUNCTIONS_OUT: functions_text(manifest)}
+    return {OUT: "\n".join(out) + "\n", FUNCTIONS_OUT: functions_text(manifest),
+            FUNCTION_CASES_OUT: function_cases_text(function_conformance, manifest)}
