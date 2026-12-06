@@ -136,7 +136,7 @@ from core.member_families import (
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_GBDT,
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
-    member_family_name, MEMBER_FAMILY_GP,
+    member_family_name,
 )
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_partial_classes import (
@@ -2275,12 +2275,21 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
         return ("ValueError: mojolearn core C API: this " + record.name + " was given to a " + record.lent_to
                 + ", which copied it when it was made (Python's " + record.lent_to + " reads it at each call): set it "
                 + "on the holder (set_params(model=...) with a new " + record.name + ") instead")
-    if not record.named() or schema_estimator_ref(record.index)[].family != MEMBER_FAMILY_GP:
-        # Python's other specification classes HAVE set_params (seqmc's models, _seqmc_pf.py class _Model; the Kalman
-        # filters, ParticleFilter, the SHT plans and the split specifications): only the GP kernels lack it
-        # (audit-p3-n-seqss SN2: the refusal hit every spec-role state)
+    var name = record.name
+    if (name == "KalmanFilter" or name == "ExtendedKalmanFilter" or name == "UnscentedKalmanFilter"
+            or name == "LinearGauss" or name == "MVLinearGauss" or name == "StochVol" or name == "BearingsOnly"
+            or name == "UserStateSpace" or name == "ParticleFilter"):
+        # lane AUDIT-W2-CORE (SN2 as Python has it, class by class): only these specification classes HAVE set_params in
+        # the old package (bindings/mojolearn/statespace.py ParamsMixin; _seqmc_pf.py class _Model :25 and
+        # ParticleFilter :302). Every other one has none and Python raises AttributeError: the GP kernels (_gp_impl.py
+        # class Kernel), the SHT plans (fft.py), RandomStream / Sobol / Halton (randstreams.py), the bayes models and
+        # samplers (bayes.py, _bayes_usermodel.py), the mixed-model families and covariance structures
+        # (mixedmodels.py), the copulas (mcrisk.py _Copula: CheckMixin only), MonteCarloMethod / PermutationMethod
+        # (_stats.py), ParameterGrid / ParameterSampler (model_selection.py) and make_scorer's _Scorer. W2-CORE accepted
+        # set_params on all but the GP kernels
         return String("")
-    var shown = String("_Combined") if record.name == "Sum" or record.name == "Product" else record.name.copy()
+    var shown = String("_Combined") if record.name == "Sum" or record.name == "Product" else (
+        String("_Scorer") if record.name == "make_scorer" else record.name.copy())
     return "AttributeError: '" + shown + "' object has no attribute 'set_params'"
 
 
