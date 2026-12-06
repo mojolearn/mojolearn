@@ -121,6 +121,11 @@ runtime libraries) and writes `src/Makevars` from `src/Makevars.in`: `-I$MOJOLEA
 `-L$MOJOLEARN_LIB_DIR -lmojolearn_core` and the two rpaths. The same three can be configure arguments:
 `--configure-args="--with-mojolearn-capi=DIR --with-mojolearn-lib=DIR --with-mojolearn-runtime=DIR"`.
 
+A GPU column (C API 7): build its library (`pixi run capi-build --target sm_89 --mode identical` on Linux, `--target
+metal` on macOS) and install with `MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` (or
+`--with-mojolearn-lib-name=...`): every model of the package then runs on that GPU, in that numeric mode
+(`mojolearn_column()` says which; capi/README.md "The libraries").
+
 The tests (`r/mojolearn/tests/testthat/`): the scaler and KMeans cases of
 `core/tests/core_member_smoke.mojo` (same data, same expected values and tolerances), an exactly
 solvable LinearRegression system and a closed-form Ridge, two RandomForest sanity cases, a
