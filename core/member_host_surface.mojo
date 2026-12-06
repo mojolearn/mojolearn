@@ -67,6 +67,7 @@ from core.decomp_families_host_admit import (
 )
 from core.prep_admit import prep_host_admit_x, prep_host_admit_data
 from x_cluster.xcluster_admit import xcluster_check_finite
+from core.kmeans_variants_api import VARIANTS_CAP_DEVSCAN
 from hdbscan.hdbscan_admit import hdbscan_fit_rows
 from spectral.spectral_admit import spectral_check_matrix_square
 from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
@@ -142,6 +143,14 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
         return operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
     if plan.family == MEMBER_FAMILY_ISOLATION_FOREST:
         return (if_entry_caps(plan.route.entry) & IF_CAP_DEVICE_SCAN) != 0
+    if plan.family == MEMBER_FAMILY_XCLUSTER:
+        # lane PASS2-WIRE (brief step 6): MiniBatchKMeans' fit (kind 0) on an image whose variants entry scans X on the
+        # device (VARIANTS_CAP_DEVSCAN in the route's flags, the entry's capability word): the Python door then
+        # admits X with no host test (bindings/member_xcluster_public_door.mojo:625-628) and the member hands the
+        # device scan to the fit request (x_cluster/xcluster_member.mojo:672). The plan's kind is the state's
+        # (resolved once at its construction). Every other kind's fit keeps the door's host scan.
+        return (operation == MEMBER_OP_FIT and plan.kind == 0
+                and (plan.route.flags & VARIANTS_CAP_DEVSCAN) != 0)
     if (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_TREE
             or plan.family == MEMBER_FAMILY_EXTRA_TREES):
         var caps = xf_caps(plan.route.entry)
@@ -194,6 +203,14 @@ def member_host_entry_refuse(error: Error, est: String, family: Int) raises:
         if "Input X contains" in text or "does not accept non-finite" in text:
             raise Error(String(TREES_IFOREST_NONFINITE))
         return
+    if family == MEMBER_FAMILY_KERNEL_SVM:
+        # lane PASS2-WIRE: the member's query refusal ("ValueError: Input X contains NaN or infinity (SVC).") in the
+        # words the host column's scan and the Python GPU door give (`admitted_finite_refuse`)
+        if "Input X contains NaN or infinity" in text:
+            raise Error(admitted_finite_wording(est, "X"))
+        return
+    if family == MEMBER_FAMILY_XCLUSTER:
+        return  # MiniBatchKMeans' device scan: the member's own words, as the Python door passes them
     if admitted_entry_nonfinite(text, "X"):
         raise Error(admitted_finite_wording(est, "X"))
     if admitted_entry_nonfinite(text, "y"):
@@ -325,7 +342,8 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
     # (`member_host_admit_after_xy`, afam1-e2 A12)
     if family == MEMBER_FAMILY_XCLUSTER:
         if x.dense_host(MEMBER_F32):
-            xcluster_check_finite("X", x.data, x.rows * x.cols, False)
+            # `x_deferred`: MiniBatchKMeans' device scan (`member_host_x_deferred`), the door's `tested`
+            xcluster_check_finite("X", x.data, x.rows * x.cols, x_deferred)
         return
     if family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
         # the y and finite parts of the X admission (its shape part ran in member_host_admit_shape, the same body)
