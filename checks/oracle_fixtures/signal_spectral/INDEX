@@ -1,0 +1,6 @@
+dpss.oracle
+lombscargle.oracle
+lombscargle_false_alarm_probability.oracle
+lombscargle_model.oracle
+multitaper_ftest.oracle
+psd_array_multitaper.oracle
