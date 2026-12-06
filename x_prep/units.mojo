@@ -58,7 +58,10 @@ from naive_bayes.da import (
     da_shrink_unit, da_pool_unit, sym_fn_unit, da_intercept_unit, evr_unit,
 )
 from x_prep.cat_cls2 import CAT_CLS2_PACK, CAT_PACK_OPS, cat_zero_unit, cat_present_unit, pres_count_unit, pres_write_unit, cat_pack_unit
-# TOMBSTONE: x_prep/calib.mojo (ops 142-156, CalibratedClassifierCV(GaussianNB)'s one-program FAST fold units) deleted
+# TOMBSTONE: MOJOLEARN_CALIB_GNB_FOLDS_OFF (old path of the FAST Apple default, EXP:237 KEPT 24ed76679; FAST is Apple only, no NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 8bfe803d02.
+# Restore: git apply experiments/removed/MOJOLEARN_CALIB_GNB_FOLDS_OFF.patch; record in docs/TOMBSTONES.md.
+# (moved here from x_prep/calib.mojo when that file was deleted, below)
+# TOMBSTONE: CF_CALIB_FOLDS (x_prep/calib.mojo, ops 142-156, CalibratedClassifierCV(GaussianNB)'s one-program FAST fold units) deleted
 # 2026-12-05 by lane/audit-num: unreachable since e1ba62a736 (2026-10-22) deleted their only stager (the Python
 # `_cal_fast_*` route) and bb4259d55 the x_prep_calib_folds entry; code recoverable at the deletion commit's parent.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/x_prep_calib_folds_units.patch
