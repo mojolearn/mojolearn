@@ -33,6 +33,15 @@ does; a model that needs `y` and is given none is refused with the reference API
 keyword of `fit!` (and of `score` where the estimator takes weights). Further keywords of `fit!` are the fit method's
 (`fit!(forest, X, y; feature_importances = true)`).
 
+A method that takes no `X` takes what the reference API's takes: `fit!(LabelEncoder(), labels)`,
+`transform(encoder, labels)`, `fit!(forecaster, series)`. A sequence model's `X` is a
+3-dimensional array (samples, steps, features). `partial_fit!(model, X, y; classes = [0, 1])` takes the classes of the
+whole stream on its first call, as the reference API does.
+
+A method with several or data-sized outputs returns a `NamedTuple` of them by name (`split(KFold(n_splits = 5), X)`
+gives its folds). A splitter's `split` is Julia's own `split` extended for its type. Parameter grids iterate as Julia collections: `length(grid)`, `grid[1]`, `collect(grid)` (each
+candidate a `Dict` of the values you gave).
+
 ## Labels
 
 A classifier takes numeric or text class labels.
@@ -53,33 +62,42 @@ plain matrix, a view of whole columns, or the transpose of a matrix (`PermutedDi
 matrix (another element type, a view with gaps between rows) is copied once into a `Matrix` first. Outputs are new
 Julia arrays: a vector for one value per row, a matrix otherwise.
 
+With `using SparseArrays`, a `SparseMatrixCSC` (or its `transpose`) is read where it is by the methods that take a sparse
+`X`; every other method copies it once into a dense matrix.
+
 ## Fitted attributes
 
 ```julia
 model.coef_                          # the same as attribute(model, :coef_)
 model.n_features_in_
+gmm.covariances_                     # its rank follows covariance_type: a 3-dimensional array for "full"
 ```
 
-## Parameters, saving
+## Parameters, copies, saving
 
 ```julia
-set_params!(model; n_clusters = 5)   # before fit!
+set_params!(model; n_clusters = 5)   # before or after fit!: a fitted model keeps its fit
 get_params(model, :n_clusters)
+twin = clone_model(model)            # an unfitted model with the same parameters
+save_model("model.mojolearn", model) # the Python package's file format: loads there too
+model2 = load_model(KMeans, "model.mojolearn")
 saved = save_state(model)            # plain Julia data
-model2 = restore_state(saved)
+model3 = restore_state(saved)
 ```
 
 ## The device and mode
 
 `mojolearn_column()` says which device and numeric mode the loaded library runs: `device` (`:cpu` or `:gpu`),
-`vendor` and `numeric_mode` (`:identical` or `:fast`). Every model runs there. `fitted_digest(model)` is the identity
-digest of a fitted model, the same string the Python package gives for the same fit.
+`vendor` and `numeric_mode` (`:identical` or `:fast`). Every model runs there; `numeric_mode_used(model)` and
+`vendor_used(model)` say it for one model. `fitted_digest(model)` is the identity digest of a fitted model, the same
+string the Python package gives for the same fit, and `training_digest(model)` the digest of its training records.
+`mojolearn_version()` is the version of the loaded library.
 
 ## Resources and threads
 
 A model's native state is freed when the model is garbage collected, or at once with `close(model)`; a closed model
 refuses every call. Calls of one model from several tasks run one after the other, and `close(model)` waits for a
 call in flight. Different models may be used from different threads at once: models are made and freed concurrently,
-and the package itself runs one call at a time for the estimators (and the functions) whose native code is not safe to
-run concurrently. While a model is being made from a nested model, do not close or fit that nested model from another
+and the package itself runs one call at a time, across every model, for the estimators (and the functions) whose
+native code is not safe to run concurrently. While a model is being made from a nested model, do not close or fit that nested model from another
 task; once it is made, the nested model may be closed (its settings were copied).

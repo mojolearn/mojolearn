@@ -1,0 +1,5 @@
+# A library package commits no Manifest.toml: the user's environment resolves its dependencies (Pkg.develop /
+# Pkg.test make one locally). A committed one goes stale with every Project.toml change (weakdeps, extensions) and pins
+# the Julia version that wrote it.
+Manifest.toml
+Manifest-v*.toml
