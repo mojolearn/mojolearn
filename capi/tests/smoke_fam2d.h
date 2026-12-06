@@ -345,10 +345,11 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     }
     fam2d_params ncb = {1, {"metric"}, {FAM2D_T}, {0}, {"cosine"}};
     fam2d_refusal("NearestCentroid", &ncb, fx, "NearestCentroid: metric must be 'euclidean' or 'manhattan'");
-    /* LocalOutlierFactor(n_neighbors=3): fit, decision_function / score_samples (fit_predict and predict are the
-     * novelty-dependent methods: refused in their c_pending words) */
+    /* LocalOutlierFactor(n_neighbors=3): fit, fit_predict (novelty=False); predict, decision_function and
+     * score_samples exist only with novelty=True (scikit-learn's available_if: refused in Python's AttributeError
+     * words, lane M-XNB; their novelty=True case is capi/tests/smoke_p3xnb.h) */
     fam2d_params lof = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
-    fam2d_run("LocalOutlierFactor", &lof, fx, NULL, &family, &state);
+    fam2d_run("LocalOutlierFactor", &lof, fx, "predict,decision_function,score_samples", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
     fam2d_params lofb = {1, {"n_neighbors"}, {FAM2D_I}, {0}, {NULL}};
     fam2d_refusal("LocalOutlierFactor", &lofb, fx, "n_neighbors must be >= 1");
