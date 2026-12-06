@@ -1,7 +1,7 @@
 {
   "module": "chem",
   "source": "lane P3-F6B FN-BAYESCHEM (2026-12-06): the six functions of bindings/mojolearn/chem.py, served through the typed entry chem/host_entry.mojo (the door's sequence of bindings/chem_door.mojo moved into core over chem/'s bodies). chem.DESCRIPTOR_NAMES is a manifest constant (core/schema/constants/constants.json).",
-  "note": "SMILES pass as a TEXT array (p3-f6b-RESULT.md SHARED NEED S-TEXT): rows the strings, cols the buffer's bytes, each string NUL-ended (one str is one row). Python's graph-record form of `molecules` has no C form (DOUBTS). Packed fingerprints are uint8 (SHARED NEED S-U8); counts are written as uint32 words into an int32 output (the same bytes; every count is far below 2^31).",
+  "note": "SMILES pass as a TEXT array (audit-p3-f6b-RESULT.md SHARED NEED S-TEXT, the ABI's one TEXT buffer form, MOJOLEARN_DTYPE_TEXT): rows the strings, cols the buffer's byte count (every NUL included, as a TEXT attribute is read), each string NUL-ended (one str is one row). Python's graph-record form of `molecules` (read_smiles' record) is refused in words by each molecules array's dtype_text until its C form lands (audit-p3-f6b-RESULT.md SN-GRAPH: read_smiles' RESULT handle passed back). Packed fingerprints are uint8 (F9 SN5 / SN6 and SN-U8IN); counts are uint32 as Python's (SN-U32).",
   "functions": [
     {
       "name": "read_smiles",
@@ -41,7 +41,7 @@
       "sizes": {"address": 15},
       "dims": {"m": {"int": 0}, "t": {"int": 1}, "w": {"int": 9}, "f": {"int": 10}},
       "arrays": [
-        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."}
+        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "dtype_text": "TypeError: morgan_fingerprint: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
@@ -53,7 +53,7 @@
       ],
       "outputs": [
         {"name": "fingerprints", "kind": "array", "dtype": "U8", "shape": "[m,w]", "pack": {"address": 2}, "when": {"int": 5, "equals": 0}, "doc": "(n_molecules, fp_size // 8) rows packed as numpy.packbits(bits, axis=1) packs them (count=False)."},
-        {"name": "counts", "kind": "array", "dtype": "I32", "shape": "[m,f]", "pack": {"address": 3}, "when": {"int": 5, "equals": 1}, "doc": "(n_molecules, fp_size) identifier counts per bit, uint32 words (count=True)."}
+        {"name": "counts", "kind": "array", "dtype": "U32", "shape": "[m,f]", "pack": {"address": 3}, "when": {"int": 5, "equals": 1}, "doc": "(n_molecules, fp_size) identifier counts per bit, uint32 as Python's (count=True)."}
       ],
       "conformance": {"refusal": {"param": "radius", "kind": "bool", "value": true, "text": "TypeError: morgan_fingerprint: radius must be an integer, got a bool"}}
     },
@@ -67,7 +67,7 @@
       "sizes": {"address": 15},
       "dims": {"m": {"int": 0}, "t": {"int": 1}, "w": {"int": 9}, "f": {"int": 10}},
       "arrays": [
-        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."}
+        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "dtype_text": "TypeError: path_fingerprint: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
@@ -79,7 +79,7 @@
       ],
       "outputs": [
         {"name": "fingerprints", "kind": "array", "dtype": "U8", "shape": "[m,w]", "pack": {"address": 2}, "when": {"int": 6, "equals": 0}, "doc": "(n_molecules, fp_size // 8) packed rows (count=False)."},
-        {"name": "counts", "kind": "array", "dtype": "I32", "shape": "[m,f]", "pack": {"address": 3}, "when": {"int": 6, "equals": 1}, "doc": "(n_molecules, fp_size) path counts per bit, uint32 words (count=True)."}
+        {"name": "counts", "kind": "array", "dtype": "U32", "shape": "[m,f]", "pack": {"address": 3}, "when": {"int": 6, "equals": 1}, "doc": "(n_molecules, fp_size) path counts per bit, uint32 as Python's (count=True)."}
       ],
       "conformance": {"refusal": {"param": "max_path", "kind": "float", "value": 5.0, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
     },
@@ -94,7 +94,7 @@
       "fixture": "checks/oracle_fixtures/chem/molecular_descriptors.oracle",
       "dims": {"m": {"int": 0}, "t": {"int": 1}, "q": {"int": 9}, "u": {"int": 10}, "c": {"int": 11}},
       "arrays": [
-        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."},
+        {"name": "molecules", "role": "data", "dtypes": ["text"], "shape": "[m,t]", "pack": {"address": 0}, "dtype_text": "TypeError: molecular_descriptors: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet", "doc": "The SMILES strings, NUL-ended UTF-8 one after another (t bytes)."},
         {"name": "names", "role": "labels", "dtypes": ["text"], "shape": "[q,u]", "optional": true, "pack": {"address": 1}, "doc": "The columns to return, in this order (TEXT); None: every column of DESCRIPTOR_NAMES."}
       ],
       "params": [
@@ -148,7 +148,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
         {"name": "metric", "type": "ignored", "default": "tanimoto", "kind_texts": ["TypeError: maxmin_pick: metric must be a string", "TypeError: maxmin_pick: metric must be a string", "TypeError: maxmin_pick: metric must be a string", "", "TypeError: maxmin_pick: metric must be a string", "TypeError: maxmin_pick: metric must be a string"], "stage": "construct", "value": "str", "doc": "'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word)."},
         {"name": "pick_size", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maxmin_pick: pick_size must be an integer, got a bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "Number of fingerprints to pick, at most n_samples (checked by the entry)."},
-        {"name": "first_picks", "type": "number_list", "default": null, "pack": {"address": 1}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Indices picked first, in this order (integers; lent as float64, each checked by the entry: chem_check_first_pick)."},
+        {"name": "first_picks", "type": "int_list", "default": null, "pack": {"address": 1}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "TypeError: 'str' object cannot be interpreted as an integer", ""], "element_text": "TypeError: '{element_type}' object cannot be interpreted as an integer", "stage": "construct", "value": "list|tuple|None", "doc": "Indices picked first, in this order (integers: a fraction is refused in operator.index's words, bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry: chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS)."},
         {"name": "seed", "type": "number", "default": null, "pack": {"int": 4}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maxmin_pick: seed must be an integer, got a bool", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed)."}
       ],
       "outputs": [

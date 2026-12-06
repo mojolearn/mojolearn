@@ -19,7 +19,9 @@ THE MOLECULES (TEXT, p3-f6b-RESULT.md SHARED NEED S-TEXT): m NUL-ended UTF-8 SMI
 in t bytes (the TEXT label form of lane W1b: every language copies its strings once into one buffer). The entry
 splits them once (one pass over the t bytes, serial by nature: a running offset) into the reader's text and offsets
 and refuses a buffer that does not hold exactly m values. The graph-record form of Python's `molecules` (the ten
-arrays `read_smiles` returns) has no C form: a C caller passes the SMILES (p3-f6b-RESULT.md DOUBTS).
+arrays `read_smiles` returns) has no C form yet: a non-TEXT molecules array is refused in words by the schema's
+dtype_text; its form (read_smiles' RESULT handle given back as `molecules`, a second operation over the door's
+`_graph_batch` + `host_check`) is audit-p3-f6b-RESULT.md SN-GRAPH.
 
 THE REQUEST (descriptor; every address borrowed for the call):
   addresses (CHEM_FN_ADDRESSES):
