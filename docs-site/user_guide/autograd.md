@@ -545,7 +545,7 @@ with ops.Session() as s:
 ```
 
 An import supports the operations `mojolearn.importers.supported_ops()` lists, each with the attribute
-values it accepts. A model that uses anything else raises `mojolearn.importers.UnsupportedModel`, which
+values it accepts ([What Mojolearn imports](import_formats.md) shows the table). A model that uses anything else raises `mojolearn.importers.UnsupportedModel`, which
 names every node the import cannot run, so one attempt shows every change the model needs.
 Imported models run inference only; to train, build the model with `Sequential` or a session and load
 its weights as in [Import weights](#import-weights).

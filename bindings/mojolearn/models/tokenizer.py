@@ -16,17 +16,12 @@ _NATIVE = _binding()._module
 
 __all__ = ["Tokenizer", "PATTERNS", "pretokenize", "pattern_name"]
 
-_GPT2_TIKTOKEN = "'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s"
-_GPT2_HF = "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"
-_LLAMA3 = "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
-_QWEN2 = "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+#: pattern name -> the regex spellings that name it (the first is canonical). GENERATED from
+#: core/schema/imports/tokenizers.json (tools/ops/gen_import_formats.py; lane FORMATS), no hand-written copy here;
+#: core/import_formats_table.mojo holds the same rows, and checks/native_tests/import_formats_drift.mojo holds them to
+#: the core's PATTERN_* codes.
+from .._import_formats import TOKENIZER_PATTERNS as PATTERNS  # noqa: E402
 
-#: pattern name -> the regex spellings that name it (the first is canonical)
-PATTERNS = {
-    "gpt2": (_GPT2_TIKTOKEN, _GPT2_HF),
-    "llama3": (_LLAMA3,),
-    "qwen2": (_QWEN2,),
-}
 _NAME_OF = {spelling: name for name, spellings in PATTERNS.items() for spelling in spellings}
 
 

@@ -4,19 +4,19 @@
 \title{Hierarchical clustering by merging the closest pairs of clusters}
 \description{Hierarchical clustering by merging the closest pairs of clusters. The estimator AgglomerativeClustering of the mojolearn core.}
 \usage{
-agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL, linkage = "single", c = 15, memory = NULL, compute_full_tree = "auto", distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE)
+agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL, linkage = "ward", c = 15, memory = NULL, compute_full_tree = "auto", distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE)
 }
 \arguments{
 \item{n_clusters}{Number of clusters, between 1 and the number of samples; None with `distance_threshold` (default 2).}
 \item{metric}{One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed' (default "euclidean").}
 \item{connectivity}{'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges (default NULL).}
-\item{linkage}{Merge criterion (default "single").}
+\item{linkage}{Merge criterion. Only 'single' can predict (default "ward").}
 \item{c}{Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused (default 15).}
 \item{memory}{Must be None (default NULL).}
 \item{compute_full_tree}{With a connectivity matrix, whether to build the full tree or stop at n_clusters (default "auto").}
 \item{distance_threshold}{Merge distance at or above which clusters are no longer merged (default NULL).}
 \item{compute_distances}{Store the merge distances in `distances_` even without `distance_threshold` (default FALSE).}
-\item{prediction_data}{Keep a copy of the training rows so that `predict` and `save` work (default FALSE).}
+\item{prediction_data}{Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit (default FALSE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

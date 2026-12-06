@@ -6,31 +6,39 @@ functions of their arguments, no state (a second image compiling this file in ho
 from std.math import inf, nan
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaMethod, SchemaAttribute, SchemaCond, SchemaForm, SchemaGate,
+    SchemaDigestMember, SchemaDigestItem, SchemaDigestGuard,
     SCHEMA_ACCEPT_ARRAY, SCHEMA_ACCEPT_BOOL, SCHEMA_ACCEPT_DICT, SCHEMA_ACCEPT_FLOAT, SCHEMA_ACCEPT_INT,
     SCHEMA_ACCEPT_NONE, SCHEMA_ACCEPT_NUMBER, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_TEXT, SCHEMA_ARRAY,
     SCHEMA_AS_BOOL, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_AT, SCHEMA_ATTR_BLOCK_DIM, SCHEMA_ATTR_BLOCK_LEAD,
     SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_CODES_AS_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_COLUMNS,
-    SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_LIST_FROM, SCHEMA_ATTR_PART, SCHEMA_ATTR_PENDING,
-    SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_STRIDE, SCHEMA_COND_ALL, SCHEMA_COND_ANY, SCHEMA_COND_BELOW_ROWS,
-    SCHEMA_COND_CODES, SCHEMA_COND_DIFFERS, SCHEMA_COND_EQUALS, SCHEMA_COND_FALSY, SCHEMA_COND_GE,
-    SCHEMA_COND_GE_PARAM, SCHEMA_COND_GT, SCHEMA_COND_GT_PARAM, SCHEMA_COND_IN, SCHEMA_COND_INPUT_Y, SCHEMA_COND_LE,
-    SCHEMA_COND_LE_PARAM, SCHEMA_COND_LT, SCHEMA_COND_LT_PARAM, SCHEMA_COND_NONE, SCHEMA_COND_NOT_CODES,
-    SCHEMA_COND_NOT_EQUALS, SCHEMA_COND_NOT_IN, SCHEMA_COND_NOT_NONE, SCHEMA_COND_POSITIVE, SCHEMA_COND_TRUTHY,
-    SCHEMA_DEVICE, SCHEMA_DICT, SCHEMA_ENUM, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_CLUSTERER,
-    SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_ESTIMATOR_REGRESSOR,
-    SCHEMA_ESTIMATOR_TRANSFORMER, SCHEMA_HOOK, SCHEMA_IGNORED, SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_EXOG,
-    SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_SCALARS, SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X,
-    SCHEMA_INPUT_X3, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_INT_LIST,
-    SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES, SCHEMA_MODE, SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST,
-    SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX,
-    SCHEMA_PACK_CALL_OPTION, SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS,
-    SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT, SCHEMA_PACK_SPLIT32, SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS,
-    SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS, SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES,
-    SCHEMA_ROLE_CLUSTER_LABELS, SCHEMA_ROLE_VALUES, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_R2,
+    SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LIST_FROM, SCHEMA_ATTR_PART,
+    SCHEMA_ATTR_PENDING, SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_STRIDE, SCHEMA_ATTR_TEXT_CODES, SCHEMA_COND_ALL,
+    SCHEMA_COND_ANY, SCHEMA_COND_BELOW_ROWS, SCHEMA_COND_CODES, SCHEMA_COND_DIFFERS, SCHEMA_COND_EQUALS,
+    SCHEMA_COND_FALSY, SCHEMA_COND_GE, SCHEMA_COND_GE_PARAM, SCHEMA_COND_GT, SCHEMA_COND_GT_PARAM, SCHEMA_COND_IN,
+    SCHEMA_COND_INPUT_Y, SCHEMA_COND_LE, SCHEMA_COND_LE_PARAM, SCHEMA_COND_LT, SCHEMA_COND_LT_PARAM,
+    SCHEMA_COND_NONE, SCHEMA_COND_NOT_CODES, SCHEMA_COND_NOT_EQUALS, SCHEMA_COND_NOT_IN, SCHEMA_COND_NOT_NONE,
+    SCHEMA_COND_POSITIVE, SCHEMA_COND_TRUTHY, SCHEMA_CV, SCHEMA_DEVICE, SCHEMA_DICT, SCHEMA_DIGEST_ATTRIBUTE,
+    SCHEMA_DIGEST_BLOCK, SCHEMA_DIGEST_CLASS, SCHEMA_DIGEST_CLASSES, SCHEMA_DIGEST_FORM_MATRIX,
+    SCHEMA_DIGEST_FORM_SCALAR, SCHEMA_DIGEST_FORM_SQUEEZE, SCHEMA_DIGEST_FORM_VECTOR, SCHEMA_DIGEST_ITEM_BLOCK_AT,
+    SCHEMA_DIGEST_ITEM_BLOCK_DIM, SCHEMA_DIGEST_ITEM_CONST, SCHEMA_DIGEST_ITEM_SHAPE, SCHEMA_DIGEST_ITEM_WORD,
+    SCHEMA_DIGEST_ITEM_WORD_BITS, SCHEMA_DIGEST_ITEM_WORD_F32, SCHEMA_DIGEST_MODE, SCHEMA_DIGEST_PACK,
+    SCHEMA_DIGEST_PARAM_TEXT, SCHEMA_DIGEST_TEXT, SCHEMA_DTYPE_TEXT, SCHEMA_ENUM, SCHEMA_ESTIMATOR,
+    SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_CLUSTERER, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_LIST,
+    SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER,
+    SCHEMA_ESTIMATOR_TRANSFORMER, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_HOOK, SCHEMA_IGNORED,
+    SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_SCALARS,
+    SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
+    SCHEMA_INPUT_Y_LABELS, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES, SCHEMA_MODE, SCHEMA_NUMBER,
+    SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR,
+    SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX, SCHEMA_PACK_CALL_OPTION, SCHEMA_PACK_COUNT_TAIL,
+    SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS, SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT, SCHEMA_PACK_SPLIT32,
+    SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS, SCHEMA_PARAM_GRID,
+    SCHEMA_PROGRAM, SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES, SCHEMA_ROLE_CLUSTER_LABELS,
+    SCHEMA_ROLE_VALUES, SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_R2,
     SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA,
     SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_TRUTHY, SCHEMA_UNION, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL,
-    SCHEMA_VALUE_DICT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
-    SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
 )
 
 from core.decomposition_schema import pca_n_components_hook
@@ -49,7 +57,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 160
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 312068079616331631
+comptime SCHEMA_HASH = 45256146062337634
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE = 4503599627370496
@@ -3142,6 +3150,7 @@ comptime SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_PREDICTION_DATA_KIND4: StaticString
 comptime SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_PREDICTION_DATA_KIND5: StaticString = "TypeError: {estimator}: prediction_data takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_PREDICTION_DATA_KIND6: StaticString = "TypeError: {estimator}: prediction_data takes bool, not an array"
 comptime SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_PREDICTION_DATA_KIND7: StaticString = "TypeError: {estimator}: prediction_data takes bool, not a dict"
+comptime SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_PREDICTION_DATA_REFUSE0: StaticString = "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs linkage='single' with metric='euclidean' or 'l2', the only settings with a predict rule (the cluster of the nearest training row, DEVIATION 2740); fit with AgglomerativeClustering(linkage='single', prediction_data=True), or leave prediction_data=False"
 comptime SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_N_CLUSTERS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_N_CLUSTERS_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_N_CLUSTERS_KIND6: StaticString = "TypeError: {estimator}: n_clusters takes int or None, not an array"
@@ -3459,6 +3468,7 @@ comptime SCHEMA_TEXT_SVC_BREAK_TIES_KIND6: StaticString = "TypeError: {estimator
 comptime SCHEMA_TEXT_SVC_BREAK_TIES_KIND7: StaticString = "TypeError: {estimator}: break_ties takes bool, not a dict"
 comptime SCHEMA_TEXT_SVC_BREAK_TIES_REFUSE0: StaticString = "mojolearn SVC: break_ties must be False when decision_function_shape is 'ovo' (scikit-learn's rule)"
 comptime SCHEMA_TEXT_SVC_METHOD_PREDICT_LOG_PROBA_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)"
+comptime SCHEMA_TEXT_SVC_DIGEST_REFUSED: StaticString = "AttributeError: SVC has no digest_ through the C library yet: its digest_ hashes the save schema's kernel, gamma, hyper and meta members and, by its settings, prob_ab, labels, shape, break_ties and the one-vs-one pair_* members (docs/api/DIGEST_FIELDS.md), whose C sources are not traced into the core schema"
 comptime SCHEMA_TEXT_SVR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_SVR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_SVR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -3638,6 +3648,7 @@ comptime SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_LINEARREGRESSION_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_LINEARREGRESSION_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_LINEARREGRESSION_DIGEST_GUARD_0: StaticString = "AttributeError: LinearRegression has no digest_ through the C library yet: a multi-target fit's intercept_ (one per target) is not described in the core schema"
 comptime SCHEMA_TEXT_RIDGE_ALPHA_KIND3: StaticString = "TypeError: '<' not supported between instances of 'str' and 'float'"
 comptime SCHEMA_TEXT_RIDGE_ALPHA_KIND4: StaticString = "TypeError: must be real number, not NoneType"
 comptime SCHEMA_TEXT_RIDGE_ALPHA_KIND5: StaticString = "TypeError: {estimator}: alpha takes float, not a tuple of numbers; got {repr}"
@@ -4547,6 +4558,7 @@ comptime SCHEMA_TEXT_GAUSSIANNB_PRIORS_LENGTH: StaticString = "mojolearn: Gaussi
 comptime SCHEMA_TEXT_GAUSSIANNB_PRIORS_NONNEG: StaticString = "mojolearn: GaussianNB: priors must be non-negative"
 comptime SCHEMA_TEXT_GAUSSIANNB_PRIORS_SUMONE: StaticString = "mojolearn: GaussianNB: the sum of the priors should be 1"
 comptime SCHEMA_TEXT_GAUSSIANNB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
+comptime SCHEMA_TEXT_GAUSSIANNB_DIGEST_REFUSED: StaticString = "AttributeError: GaussianNB has no digest_ through the C library yet: its digest_ hashes every public fitted attribute and the private _const and _raw_var arrays the Python door keeps (bindings/mojolearn/_digest_fields.py EXTRA_BY_NAME), and the C blocks of _const and _raw_var (their dtype, shape and bytes) are not traced into the core schema"
 comptime SCHEMA_TEXT_MULTINOMIALNB_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_MULTINOMIALNB_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_MULTINOMIALNB_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -5891,6 +5903,7 @@ comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND3: StaticString =
 comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND5: StaticString = "copy, with_mean and with_std must be bools"
 comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND6: StaticString = "TypeError: {estimator}: copy takes bool or None, not an array"
 comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool or None, not a dict"
+comptime SCHEMA_TEXT_STANDARDSCALER_DIGEST_GUARD_0: StaticString = "AttributeError: StandardScaler has no digest_ through the C library yet: its n_samples_seen_ is a float or a per-feature row (a weighted fit, or NaN in X), which the core schema does not describe"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND0: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND1: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND3: StaticString = "copy must be a bool"
@@ -13378,6 +13391,49 @@ def _estimator_6() -> SchemaEstimator:
     e.attributes.append(a7^)
     var a8 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a8^)
+    var d0 = SchemaDigestMember("components", 4)
+    d0.attribute = 0
+    d0.form = 2
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("estimator", 1)
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("explained_variance", 4)
+    d2.attribute = 2
+    d2.form = 1
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("explained_variance_ratio", 4)
+    d3.attribute = 3
+    d3.form = 1
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("format", 0)
+    d4.text = String("mojolearn-pca-1")
+    e.digest.append(d4^)
+    var d5 = SchemaDigestMember("mean", 4)
+    d5.attribute = 1
+    d5.form = 1
+    e.digest.append(d5^)
+    var d6 = SchemaDigestMember("meta", 6)
+    d6.dtype = 3
+    d6.form = 1
+    d6.items.append(SchemaDigestItem(3, 4, 1, 0.0))
+    d6.items.append(SchemaDigestItem(3, 4, 2, 0.0))
+    d6.items.append(SchemaDigestItem(3, 4, 3, 0.0))
+    d6.items.append(SchemaDigestItem(0, 0, 5, 0.0))
+    e.digest.append(d6^)
+    var d7 = SchemaDigestMember("noise_variance", 6)
+    d7.dtype = 1
+    d7.form = 1
+    d7.items.append(SchemaDigestItem(3, 4, 0, 0.0))
+    e.digest.append(d7^)
+    var d8 = SchemaDigestMember("numeric_mode", 2)
+    e.digest.append(d8^)
+    var d9 = SchemaDigestMember("singular_values", 4)
+    d9.attribute = 4
+    d9.form = 1
+    e.digest.append(d9^)
+    var d10 = SchemaDigestMember("svd_solver", 3)
+    d10.param = 1
+    e.digest.append(d10^)
     return e^
 
 
@@ -13596,6 +13652,30 @@ def _estimator_7() -> SchemaEstimator:
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a5^)
+    var d0 = SchemaDigestMember("algorithm", 3)
+    d0.param = 1
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("components", 4)
+    d1.attribute = 0
+    d1.form = 2
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("estimator", 1)
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("format", 0)
+    d3.text = String("mojolearn-tsvd-1")
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("meta", 6)
+    d4.dtype = 3
+    d4.form = 1
+    d4.items.append(SchemaDigestItem(3, 4, 0, 0.0))
+    d4.items.append(SchemaDigestItem(3, 4, 1, 0.0))
+    e.digest.append(d4^)
+    var d5 = SchemaDigestMember("numeric_mode", 2)
+    e.digest.append(d5^)
+    var d6 = SchemaDigestMember("singular_values", 4)
+    d6.attribute = 3
+    d6.form = 1
+    e.digest.append(d6^)
     return e^
 
 
@@ -17047,6 +17127,58 @@ def _estimator_22() -> SchemaEstimator:
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
     e.attributes.append(a5^)
+    var d0 = SchemaDigestMember("classes", 7)
+    d0.form = 1
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("colid", 5)
+    d1.block = 65
+    d1.dtype = 2
+    d1.form = 1
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("device", 0)
+    d2.text = String("gpu")
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("estimator", 1)
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("format", 0)
+    d4.text = String("mojolearn-randomforest-1")
+    d4.when_words.append(9)
+    d4.when_nonzero = False
+    e.digest.append(d4^)
+    var d5 = SchemaDigestMember("format", 0)
+    d5.text = String("mojolearn-randomforest-1-parallel-groves-1")
+    d5.when_words.append(9)
+    e.digest.append(d5^)
+    var d6 = SchemaDigestMember("leaves", 5)
+    d6.block = 68
+    d6.dtype = 0
+    d6.form = 1
+    e.digest.append(d6^)
+    var d7 = SchemaDigestMember("left_child", 5)
+    d7.block = 67
+    d7.dtype = 2
+    d7.form = 1
+    e.digest.append(d7^)
+    var d8 = SchemaDigestMember("meta", 6)
+    d8.dtype = 3
+    d8.form = 1
+    d8.items.append(SchemaDigestItem(3, 4, 0, 0.0))
+    d8.items.append(SchemaDigestItem(3, 4, 1, 0.0))
+    d8.items.append(SchemaDigestItem(3, 4, 3, 0.0))
+    e.digest.append(d8^)
+    var d9 = SchemaDigestMember("numeric_mode", 2)
+    d9.when_words.append(9)
+    e.digest.append(d9^)
+    var d10 = SchemaDigestMember("offsets", 5)
+    d10.block = 64
+    d10.dtype = 2
+    d10.form = 1
+    e.digest.append(d10^)
+    var d11 = SchemaDigestMember("quesval", 5)
+    d11.block = 66
+    d11.dtype = 0
+    d11.form = 1
+    e.digest.append(d11^)
     return e^
 
 
@@ -17492,6 +17624,55 @@ def _estimator_23() -> SchemaEstimator:
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("oob_prediction_", 0, 69, 0, 1, 1)
     e.attributes.append(a3^)
+    var d0 = SchemaDigestMember("colid", 5)
+    d0.block = 65
+    d0.dtype = 2
+    d0.form = 1
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("device", 0)
+    d1.text = String("gpu")
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("estimator", 1)
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("format", 0)
+    d3.text = String("mojolearn-randomforest-1")
+    d3.when_words.append(9)
+    d3.when_nonzero = False
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("format", 0)
+    d4.text = String("mojolearn-randomforest-1-parallel-groves-1")
+    d4.when_words.append(9)
+    e.digest.append(d4^)
+    var d5 = SchemaDigestMember("leaves", 5)
+    d5.block = 68
+    d5.dtype = 0
+    d5.form = 1
+    e.digest.append(d5^)
+    var d6 = SchemaDigestMember("left_child", 5)
+    d6.block = 67
+    d6.dtype = 2
+    d6.form = 1
+    e.digest.append(d6^)
+    var d7 = SchemaDigestMember("meta", 6)
+    d7.dtype = 3
+    d7.form = 1
+    d7.items.append(SchemaDigestItem(3, 4, 0, 0.0))
+    d7.items.append(SchemaDigestItem(3, 4, 1, 0.0))
+    d7.items.append(SchemaDigestItem(3, 4, 3, 0.0))
+    e.digest.append(d7^)
+    var d8 = SchemaDigestMember("numeric_mode", 2)
+    d8.when_words.append(9)
+    e.digest.append(d8^)
+    var d9 = SchemaDigestMember("offsets", 5)
+    d9.block = 64
+    d9.dtype = 2
+    d9.form = 1
+    e.digest.append(d9^)
+    var d10 = SchemaDigestMember("quesval", 5)
+    d10.block = 66
+    d10.dtype = 0
+    d10.form = 1
+    e.digest.append(d10^)
     return e^
 
 
@@ -20771,29 +20952,46 @@ def _estimator_32() -> SchemaEstimator:
     c6.children.append(4)
     c6.children.append(5)
     e.conds.append(c6^)
-    var c7 = SchemaCond(SCHEMA_COND_NONE, 9)
+    var c7 = SchemaCond(SCHEMA_COND_TRUTHY, 8)
     e.conds.append(c7^)
-    var c8 = SchemaCond(SCHEMA_COND_NONE, 6)
+    var c8 = SchemaCond(SCHEMA_COND_NOT_IN, 0)
+    c8.texts.append("single")
     e.conds.append(c8^)
-    var c9 = SchemaCond(SCHEMA_COND_ALL, -1)
-    c9.children.append(7)
-    c9.children.append(8)
+    var c9 = SchemaCond(SCHEMA_COND_NOT_IN, 2)
+    c9.texts.append("euclidean")
+    c9.texts.append("l2")
     e.conds.append(c9^)
-    var c10 = SchemaCond(SCHEMA_COND_NOT_NONE, 9)
+    var c10 = SchemaCond(SCHEMA_COND_ANY, -1)
+    c10.children.append(8)
+    c10.children.append(9)
     e.conds.append(c10^)
-    var c11 = SchemaCond(SCHEMA_COND_NOT_NONE, 6)
+    var c11 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c11.children.append(7)
+    c11.children.append(10)
     e.conds.append(c11^)
-    var c12 = SchemaCond(SCHEMA_COND_ALL, -1)
-    c12.children.append(10)
-    c12.children.append(11)
+    var c12 = SchemaCond(SCHEMA_COND_NONE, 9)
     e.conds.append(c12^)
-    var c13 = SchemaCond(SCHEMA_COND_ANY, -1)
-    c13.children.append(9)
-    c13.children.append(12)
+    var c13 = SchemaCond(SCHEMA_COND_NONE, 6)
     e.conds.append(c13^)
+    var c14 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c14.children.append(12)
+    c14.children.append(13)
+    e.conds.append(c14^)
+    var c15 = SchemaCond(SCHEMA_COND_NOT_NONE, 9)
+    e.conds.append(c15^)
+    var c16 = SchemaCond(SCHEMA_COND_NOT_NONE, 6)
+    e.conds.append(c16^)
+    var c17 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c17.children.append(15)
+    c17.children.append(16)
+    e.conds.append(c17^)
+    var c18 = SchemaCond(SCHEMA_COND_ANY, -1)
+    c18.children.append(14)
+    c18.children.append(17)
+    e.conds.append(c18^)
     # linkage
     var p0 = SchemaParam("linkage", SCHEMA_ENUM)
-    p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("single"))
+    p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ward"))
     p0.kind_texts[0] = String(SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_LINKAGE_KIND0)
     p0.kind_texts[1] = String(SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_LINKAGE_KIND1)
     p0.kind_texts[2] = String(SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_LINKAGE_KIND2)
@@ -20974,6 +21172,9 @@ def _estimator_32() -> SchemaEstimator:
     p8.index = 8
     p8.stage = SCHEMA_STAGE_FIT_XY
     p8.value_stage = SCHEMA_STAGE_FIT_XY
+    p8.refuse_conds.append(11)
+    p8.refuse_cond_texts.append(String(SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_PREDICTION_DATA_REFUSE0))
+    p8.refuse_first.append(False)
     e.params.append(p8^)
     # n_clusters
     var p9 = SchemaParam("n_clusters", SCHEMA_NUMBER)
@@ -20994,7 +21195,7 @@ def _estimator_32() -> SchemaEstimator:
     p9.value_stage = SCHEMA_STAGE_FIT_DATA
     p9.text_read = 1
     p9.rows_text = String(SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_N_CLUSTERS_ROWS)
-    p9.refuse_conds.append(13)
+    p9.refuse_conds.append(18)
     p9.refuse_cond_texts.append(String(SCHEMA_TEXT_AGGLOMERATIVECLUSTERING_N_CLUSTERS_REFUSE0))
     p9.refuse_first.append(False)
     e.params.append(p9^)
@@ -22234,6 +22435,7 @@ def _estimator_37() -> SchemaEstimator:
     e.attributes.append(a9^)
     var a10 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a10^)
+    e.digest_refused = String(SCHEMA_TEXT_SVC_DIGEST_REFUSED)
     return e^
 
 
@@ -22796,6 +22998,52 @@ def _estimator_39() -> SchemaEstimator:
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a4^)
+    var d0 = SchemaDigestMember("centers", 4)
+    d0.attribute = 0
+    d0.form = 2
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("estimator", 1)
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("format", 0)
+    d2.text = String("mojolearn-kmeans-1")
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("init", 3)
+    d3.param = 1
+    d3.codes.append(String("k-means++"))
+    d3.codes.append(String("random"))
+    d3.codes.append(String("array"))
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("labels", 4)
+    d4.attribute = 1
+    d4.form = 1
+    e.digest.append(d4^)
+    var d5 = SchemaDigestMember("meta", 6)
+    d5.dtype = 3
+    d5.form = 1
+    d5.items.append(SchemaDigestItem(4, 64, 0, 0.0))
+    d5.items.append(SchemaDigestItem(4, 64, 1, 0.0))
+    d5.items.append(SchemaDigestItem(4, 65, 2, 0.0))
+    d5.items.append(SchemaDigestItem(0, 0, 6, 0.0))
+    d5.items.append(SchemaDigestItem(0, 0, 1, 0.0))
+    d5.items.append(SchemaDigestItem(0, 0, 2, 0.0))
+    d5.items.append(SchemaDigestItem(1, 0, 5, 0.0))
+    e.digest.append(d5^)
+    var d6 = SchemaDigestMember("metric", 3)
+    d6.param = 2
+    d6.codes.append(String("euclidean"))
+    d6.codes.append(String("l2_sqrt_expanded"))
+    e.digest.append(d6^)
+    var d7 = SchemaDigestMember("numeric_mode", 2)
+    e.digest.append(d7^)
+    var d8 = SchemaDigestMember("reals", 6)
+    d8.dtype = 1
+    d8.form = 1
+    d8.items.append(SchemaDigestItem(3, 4, 0, 0.0))
+    d8.items.append(SchemaDigestItem(3, 4, 2, 0.0))
+    d8.items.append(SchemaDigestItem(3, 4, 3, 0.0))
+    d8.items.append(SchemaDigestItem(0, 0, 7, 0.0))
+    e.digest.append(d8^)
+    e.digest_refuse_text.append(5)
     return e^
 
 
@@ -22857,6 +23105,17 @@ def _estimator_40() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a2^)
+    var d0 = SchemaDigestMember("coef_", 4)
+    d0.attribute = 0
+    d0.form = 3
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("intercept_", 4)
+    d1.attribute = 1
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("n_features_in_", 4)
+    d2.attribute = 2
+    e.digest.append(d2^)
+    e.digest_guards.append(SchemaDigestGuard(1, 0, 0, 1.0, String(SCHEMA_TEXT_LINEARREGRESSION_DIGEST_GUARD_0)))
     return e^
 
 
@@ -22966,6 +23225,20 @@ def _estimator_41() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a2^)
+    var d0 = SchemaDigestMember("coef_", 4)
+    d0.attribute = 0
+    d0.form = 3
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("intercept_", 4)
+    d1.attribute = 1
+    d1.form = 1
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("n_features_in_", 4)
+    d2.attribute = 2
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("solver_", 0)
+    d3.text = String("eig")
+    e.digest.append(d3^)
     return e^
 
 
@@ -23699,6 +23972,27 @@ def _estimator_44() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a6^)
+    var d0 = SchemaDigestMember("classes", 7)
+    d0.form = 1
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("estimator", 1)
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("format", 0)
+    d2.text = String("mojolearn-logistic-1")
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("meta", 6)
+    d3.dtype = 3
+    d3.form = 1
+    d3.items.append(SchemaDigestItem(3, 4, 3, 0.0))
+    d3.items.append(SchemaDigestItem(0, 0, 1, 0.0))
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("numeric_mode", 2)
+    e.digest.append(d4^)
+    var d5 = SchemaDigestMember("w", 5)
+    d5.block = 64
+    d5.dtype = 0
+    d5.form = 1
+    e.digest.append(d5^)
     return e^
 
 
@@ -24539,14 +24833,17 @@ def _estimator_46() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("b_", 2, 66, 1, 0, 1)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
+    var a3 = SchemaAttribute("_n_neighbors", 2, 66, 2, 0, 1)
+    a3.as_dtype = 3
     e.attributes.append(a3^)
-    var a4 = SchemaAttribute("input_copied_", 13, 0, 0, 0, 4)
-    a4.text = String(SCHEMA_TEXT_UMAP_ATTR_INPUT_COPIED__PENDING)
+    var a4 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a4^)
-    var a5 = SchemaAttribute("graph_", 13, 0, 0, 2, 0)
-    a5.text = String(SCHEMA_TEXT_UMAP_ATTR_GRAPH__PENDING)
+    var a5 = SchemaAttribute("input_copied_", 13, 0, 0, 0, 4)
+    a5.text = String(SCHEMA_TEXT_UMAP_ATTR_INPUT_COPIED__PENDING)
     e.attributes.append(a5^)
+    var a6 = SchemaAttribute("graph_", 13, 0, 0, 2, 0)
+    a6.text = String(SCHEMA_TEXT_UMAP_ATTR_GRAPH__PENDING)
+    e.attributes.append(a6^)
     return e^
 
 
@@ -25808,6 +26105,7 @@ def _estimator_50() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a6^)
+    e.digest_refused = String(SCHEMA_TEXT_GAUSSIANNB_DIGEST_REFUSED)
     return e^
 
 
@@ -28376,6 +28674,21 @@ def _estimator_65() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("scale_", 0, 65, 0, 1, 0)
     e.attributes.append(a2^)
+    var d0 = SchemaDigestMember("center_", 4)
+    d0.attribute = 1
+    d0.form = 1
+    d0.when_words.append(1)
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("n_features_in_", 4)
+    d1.attribute = 0
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("numeric_mode_", 2)
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("scale_", 4)
+    d3.attribute = 2
+    d3.form = 1
+    d3.when_words.append(2)
+    e.digest.append(d3^)
     return e^
 
 
@@ -28442,6 +28755,24 @@ def _estimator_66() -> SchemaEstimator:
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("scale_", 0, 65, 0, 1, 0)
     e.attributes.append(a3^)
+    var d0 = SchemaDigestMember("max_abs_", 4)
+    d0.attribute = 2
+    d0.form = 1
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("n_features_in_", 4)
+    d1.attribute = 0
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("n_samples_seen_", 6)
+    d2.dtype = 3
+    d2.form = 1
+    d2.items.append(SchemaDigestItem(3, 4, 1, 0.0))
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("numeric_mode_", 2)
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("scale_", 4)
+    d4.attribute = 3
+    d4.form = 1
+    e.digest.append(d4^)
     return e^
 
 
@@ -30957,6 +31288,43 @@ def _estimator_86() -> SchemaEstimator:
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("scale_", 1, 64, 2, 1, 0)
     e.attributes.append(a3^)
+    var d0 = SchemaDigestMember("mean_", 4)
+    d0.attribute = 1
+    d0.form = 1
+    d0.when_words.append(1)
+    d0.when_words.append(2)
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("n_features_in_", 4)
+    d1.attribute = 0
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("n_samples_seen_", 6)
+    d2.dtype = 3
+    d2.form = 1
+    d2.items.append(SchemaDigestItem(3, 4, 2, 0.0))
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("numeric_mode_", 2)
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("scale_", 4)
+    d4.attribute = 3
+    d4.form = 1
+    d4.when_words.append(2)
+    e.digest.append(d4^)
+    var d5 = SchemaDigestMember("var_", 4)
+    d5.attribute = 2
+    d5.form = 1
+    d5.when_words.append(2)
+    e.digest.append(d5^)
+    var d6 = SchemaDigestMember("with_mean_", 6)
+    d6.dtype = -2
+    d6.form = 1
+    d6.items.append(SchemaDigestItem(0, 0, 1, 0.0))
+    e.digest.append(d6^)
+    var d7 = SchemaDigestMember("with_std_", 6)
+    d7.dtype = -2
+    d7.form = 1
+    d7.items.append(SchemaDigestItem(0, 0, 2, 0.0))
+    e.digest.append(d7^)
+    e.digest_guards.append(SchemaDigestGuard(4, 1, -1, 0.0, String(SCHEMA_TEXT_STANDARDSCALER_DIGEST_GUARD_0)))
     return e^
 
 
@@ -31075,6 +31443,47 @@ def _estimator_87() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("min_", 1, 64, 4, 1, 0)
     e.attributes.append(a6^)
+    var d0 = SchemaDigestMember("clip_", 6)
+    d0.dtype = -2
+    d0.form = 1
+    d0.items.append(SchemaDigestItem(0, 0, 1, 0.0))
+    e.digest.append(d0^)
+    var d1 = SchemaDigestMember("data_max_", 4)
+    d1.attribute = 3
+    d1.form = 1
+    e.digest.append(d1^)
+    var d2 = SchemaDigestMember("data_min_", 4)
+    d2.attribute = 2
+    d2.form = 1
+    e.digest.append(d2^)
+    var d3 = SchemaDigestMember("data_range_", 4)
+    d3.attribute = 4
+    d3.form = 1
+    e.digest.append(d3^)
+    var d4 = SchemaDigestMember("feature_range_", 6)
+    d4.dtype = 1
+    d4.form = 1
+    d4.items.append(SchemaDigestItem(2, 0, 3, 0.0))
+    d4.items.append(SchemaDigestItem(2, 0, 4, 0.0))
+    e.digest.append(d4^)
+    var d5 = SchemaDigestMember("min_", 4)
+    d5.attribute = 6
+    d5.form = 1
+    e.digest.append(d5^)
+    var d6 = SchemaDigestMember("n_features_in_", 4)
+    d6.attribute = 0
+    e.digest.append(d6^)
+    var d7 = SchemaDigestMember("n_samples_seen_", 6)
+    d7.dtype = 3
+    d7.form = 1
+    d7.items.append(SchemaDigestItem(3, 4, 1, 0.0))
+    e.digest.append(d7^)
+    var d8 = SchemaDigestMember("numeric_mode_", 2)
+    e.digest.append(d8^)
+    var d9 = SchemaDigestMember("scale_", 4)
+    d9.attribute = 5
+    d9.form = 1
+    e.digest.append(d9^)
     return e^
 
 

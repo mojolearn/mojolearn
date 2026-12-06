@@ -7,7 +7,7 @@
 umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0, n_epochs = NULL, random_state = 0, set_op_mix_ratio = 1.0, local_connectivity = 1.0, metric = "euclidean", init = "spectral", learning_rate = 1.0, repulsion_strength = 1.0, negative_sample_rate = 5, a = NULL, b = NULL, metric_kwds = NULL, target_n_neighbors = -1, target_metric = "categorical", target_weight = 0.5, densmap = FALSE, output_metric = "euclidean", neighbors = "exact", numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{n_neighbors}{Size of the local neighborhood (default 15).}
+\item{n_neighbors}{Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused (default 15).}
 \item{n_components}{Embedding dimension (default 2).}
 \item{min_dist}{Minimum distance between embedded points (default 0.1).}
 \item{spread}{Scale of the embedded points (default 1.0).}

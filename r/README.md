@@ -36,6 +36,17 @@ given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`),
 `random_forest("classifier" / "regressor", ...)` chooses the forest, `centers()` reads `cluster_centers_`,
 `coef()` is `stats::lm`'s `(Intercept)` then one per feature.
 
+Bioconductor (hand-written glue, `R/single_cell.R`): `sce_normalize()`, `sce_variable_genes()`, `sce_reduce()` and
+`sce_cluster()` take a `SingleCellExperiment` (the first two also a `SummarizedExperiment`), run the package's own
+estimator functions on the assay (genes x cells, transposed once) or reduced dimension (cells x components), and
+return the same experiment with the result stored as Bioconductor tools read it: new assays, `rowData` columns,
+`reducedDim` (scater's attributes `rotation` / `varExplained` / `percentVar`, `basis`), `colData` labels
+(`colLabels()`), named by cell and gene. `SingleCellExperiment` and `SummarizedExperiment` are Suggests, checked
+when a helper is called. A sparse or disk-backed assay is made dense up to `options(mojolearn.densify_limit)`
+values (default 5e7) and refused above that in words: the C interface takes dense X only. Worked example:
+`?"mojolearn-single-cell"` (`man/mojolearn-single-cell.Rd`, a help page: the package has no vignette builder); tests
+`tests/testthat/test-single-cell.R`.
+
 Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
 parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is
 unchanged. Cluster numbers are 1-based in R (the method's role says "cluster labels"); a classifier's `y` may

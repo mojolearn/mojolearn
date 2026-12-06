@@ -136,12 +136,8 @@ out = lm.generate(Array.from_list([tok.encode("The capital of France is")], "<i4
 `generate` is greedy and produces exactly `max_new_tokens` per row. `forward`, `allocate_state` and `step`
 are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` weight storage.
 
-| `model_type` | Loader support |
-|---|---|
-| `llama` (Llama 3, TinyLlama, SmolLM, SmolLM2), `qwen2`, `qwen3`, `mamba`, `mamba2` | Config and weights mapped; byte-level BPE tokenizer |
-| `mistral` | Config and weights mapped (sliding window); v3 (tekken) byte-level BPE tokenizer; SentencePiece refused |
-| `phi3` | Weights mapped; its SentencePiece tokenizer is refused |
-| `gemma`, `gemma2` | Refused |
+The `model_type` values the loader accepts, with their tokenizers, the safetensors storage types and the
+tokenizer patterns are listed in [What Mojolearn imports](import_formats.md).
 
 Transformer models (`CausalLM`, `ParallelCausalLM`) compute their matrix products under `fixed15_v1` by
 default: 15-bit integer codes with exact integer sums for the projections, the output head and the attention

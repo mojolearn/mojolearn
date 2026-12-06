@@ -1,0 +1,11 @@
+{
+ "kind": "own_formats",
+ "doc": "Mojolearn's own checkpoint formats the model loader reads beside the outside ones. byte_lm: a config.json whose `format` field is `format` (and no model_type), tensors `embed`, `block{i}.*`, `lm_head`: the Llama layer order and (out, in) projection layout, rotate-half rotary and no final norm (the head reads the last residual stream); its tokenizer family and note (the row bindings/mojolearn/models/config.py keeps beside FAMILIES), the config fields fixed to the one value the stack spells (any other value is refused by name), and its layer table.",
+ "byte_lm": {
+  "format": "mojolearn.byte-lm",
+  "tokenizer": "bytelevel-bpe (GPT-2 pattern)",
+  "note": "byte-LM format: no final norm, untied head",
+  "fixed": {"positional_encoding": "rotary", "rope_pairing": "rotate_half", "norm": "rmsnorm", "norm_placement": "pre-norm, no final norm", "mlp": "swiglu", "bias": false, "tie_word_embeddings": false},
+  "layer": [["input_layernorm.weight", "block{i}.norm1_w"], ["post_attention_layernorm.weight", "block{i}.norm2_w"], ["q_proj.weight", "block{i}.w_q"], ["k_proj.weight", "block{i}.w_k"], ["v_proj.weight", "block{i}.w_v"], ["o_proj.weight", "block{i}.w_o"], ["gate_proj.weight", "block{i}.w_gate"], ["up_proj.weight", "block{i}.w_up"], ["down_proj.weight", "block{i}.w_down"]]
+ }
+}

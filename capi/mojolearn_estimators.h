@@ -10,7 +10,35 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 160
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 312068079616331631LL
+#define MOJOLEARN_SCHEMA_HASH 45256146062337634LL
+
+/* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
+ * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
+ * .mojo, the Python door's words) */
+#define MOJOLEARN_NOTICE_WORDS 3
+#define MOJOLEARN_NOTICE_FOREST 1
+#define MOJOLEARN_NOTICE_NYSTROEM_COMPONENTS 2
+#define MOJOLEARN_NOTICE_GP_RIDGE 3
+#define MOJOLEARN_NOTICE_PLS_RESIDUAL 4
+#define MOJOLEARN_NOTICE_SPLIT_LEAST 5
+#define MOJOLEARN_NOTICE_METRIC_PRF 6
+#define MOJOLEARN_NOTICE_METRIC_JACCARD 7
+#define MOJOLEARN_NOTICE_METRIC_BALANCED 8
+#define MOJOLEARN_NOTICE_METRIC_FEW 9
+#define MOJOLEARN_NOTICE_METRIC_TOP_K 10
+#define MOJOLEARN_NOTICE_R2_FEW 11
+#define MOJOLEARN_NOTICE_FOLD_LACKING 12
+#define MOJOLEARN_NOTICE_ONEHOT_UNKNOWN 13
+#define MOJOLEARN_NOTICE_METRIC_KAPPA 14
+#define MOJOLEARN_NOTICE_METRIC_CLR 15
+#define MOJOLEARN_NOTICE_METRIC_ROC_ONE 16
+#define MOJOLEARN_NOTICE_BAG_NO_BOOTSTRAP 17
+#define MOJOLEARN_NOTICE_SCORE_FAILED 18
+#define MOJOLEARN_NOTICE_UMAP_INIT 19
+#define MOJOLEARN_NOTICE_UMAP_NEIGHBORS 20
+#define MOJOLEARN_NOTICE_CATEGORY_USER 1
+#define MOJOLEARN_NOTICE_CATEGORY_RUNTIME 2
+#define MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC 3
 
 #define MOJOLEARN_EST_ELASTICNET "ElasticNet"
 #define MOJOLEARN_EST_ELASTICNET_FAMILY MOJOLEARN_FAMILY_CD
@@ -1124,7 +1152,7 @@
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_DEVICES 3
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_MODES 3
 /* AgglomerativeClustering parameters:
- *   linkage                    enum                   fit_xy    default "single"
+ *   linkage                    enum                   fit_xy    default "ward"
  *   connectivity               union                  fit_xy    default null
  *   metric                     enum                   fit_xy    default "euclidean"
  *   c                          refuse_unless_default  fit_xy    default 15
@@ -1586,6 +1614,7 @@
  *   embedding_             MOJOLEARN_BLOCK_FAMILY+1 [n,c] F32
  *   a_                     MOJOLEARN_BLOCK_FAMILY+2 scalar F64
  *   b_                     MOJOLEARN_BLOCK_FAMILY+2 scalar F64
+ *   _n_neighbors           MOJOLEARN_BLOCK_FAMILY+2 scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   input_copied_          not served yet scalar U8
  *   graph_                 not served yet [n,n] F32
