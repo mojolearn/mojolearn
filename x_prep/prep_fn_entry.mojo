@@ -213,6 +213,14 @@ struct _Labels(Movable):
         return one^
 
 
+def _labels_vector(q: _IntP) raises:
+    """A label array's shape "[m] or [m,t]" (t: a TEXT array's byte count, ints 18): numbers are one column (a vector
+    binds t to 1), as scikit-learn's `column_or_1d`, in its words."""
+    if q[3] != MEMBER_LABELS_TEXT and q[18] != 1:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(q[2]) + ", "
+                    + String(q[18]) + ") instead.")
+
+
 def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
     """bindings/classical_labels_door.mojo `classical_encode_words` over `n` labels at `address`: numbers by ONE
     `labels_prepare_targets` call (the sorted classes, one int32 code per label), a NaN label refused in the door's
@@ -279,6 +287,7 @@ def _scores(operation: Int, a: _IntP, q: _IntP) raises:
     var labels = _Labels(List[Int32](), List[UInt64](), _LABELS_INT, List[UInt8]())
     if classif:
         words[1] = Float64(SELECT_SCORE_CHI2 if operation == PREP_FN_CHI2 else SELECT_SCORE_F_CLASSIF)
+        _labels_vector(q)
         labels = _encode(a[1], q[3], q[2])
         if q[2] != n:
             raise Error(_ROWS_TEXT)
@@ -383,6 +392,7 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
     var classes = 0
     var labels = _Labels(List[Int32](), List[UInt64](), _LABELS_INT, List[UInt8]())
     if classif:
+        _labels_vector(q)
         labels = _encode(a[1], q[3], q[2])
         if q[2] != n:
             raise Error(_ROWS_TEXT)
@@ -641,6 +651,7 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise Error("RuntimeError: preprocessing function entry: rank_genes_groups method word " + String(q[5]))
     var bonferroni = q[6] == 1
     var tie_correct = q[10] != 0
+    _labels_vector(q)
     var labels = _encode(a[1], q[3], q[2])
     var k = labels.count()
     var reference = -1
