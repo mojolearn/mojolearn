@@ -255,10 +255,16 @@ def test_parameters():
     assert m._core_param("n_clusters") == 3
     m.fit(X)
     assert m.cluster_centers_.shape == (3, X.shape[1])
-    m.set_params(n_clusters=2)  # after a fit: takes effect at the next fit, as in scikit-learn
+    # after a fit (ABI 10): the core keeps the fit under the new value, or (its blocks no longer mean the same) the
+    # value takes effect at the next fit, as in scikit-learn; either way the fitted model still predicts from its fit
+    want = m.predict(X)
+    m.set_params(n_clusters=2)
+    assert m.get_params()["n_clusters"] == 2
     assert m.cluster_centers_.shape == (3, X.shape[1])
+    assert np.array_equal(m.predict(X), want)
     m.fit(X)
     assert m.cluster_centers_.shape == (2, X.shape[1])
+    assert m._core_param("n_clusters") == 2
     m.n_clusters = 4  # an attribute set: the next fit
     m.fit(np.vstack([X, X + 0.5]))
     assert m.cluster_centers_.shape == (4, X.shape[1])
@@ -351,3 +357,256 @@ def test_nested_estimators_are_state_handles(meta, param):
         return
     inner.close()  # cloned at construction: the outer estimator does not need it
     assert outer._handle != 0
+
+
+# ---- lane A3-PYTHON (ABI 10): one test per capability; each fails if its capability is wrong
+
+
+def need(name):
+    """The generated class `name`, or a skip naming why (not offered at this schema)."""
+    cls = getattr(gen, name, None)
+    if cls is None:
+        pytest.skip("%s is not offered at this schema (see _generated_estimators.py's header)" % name)
+    return cls
+
+
+class _FakeEntry:
+    def __init__(self, value):
+        self.value = value
+
+    def __call__(self, *args):
+        return self.value
+
+
+class _FakeLibrary:
+    """A library object with only some entries (the round-two failure: an ABI 9 library)."""
+
+    def __init__(self, abi):
+        self.mojolearn_core_abi_version = _FakeEntry(abi)
+
+
+def test_abi_version_is_read_first_and_a_missing_entry_is_named():
+    from mojolearn_capi import _generated_constants as K
+    assert rt._library_abi(rt._LIB) == K.ABI_VERSION == 10
+    with pytest.raises(rt.LibraryError) as info:
+        rt._library_abi(_FakeLibrary(9))
+    assert "version 9" in str(info.value) and "needs version 10" in str(info.value)
+    with pytest.raises(rt.LibraryError) as info:
+        rt._declare(_FakeLibrary(10), 10)  # reports 10, lacks every other entry: the first one is named
+    text = str(info.value)
+    assert "reports C API version 10" in text and "mojolearn_core_schema_hash" in text
+
+
+def test_one_process_wide_lock_for_kinds_without_gil_free():
+    a = kmeans()
+    b = need("StandardScaler")()
+    for m in (a, b):
+        if m._mask & rt.GIL_FREE:
+            assert m._lock is not rt._PROCESS_LOCK
+        else:
+            assert m._lock is rt._PROCESS_LOCK  # one lock whatever the family (was one per family)
+    assert rt._FUNCTION_LOCK is rt._PROCESS_LOCK
+
+
+def test_core_version_numeric_mode_and_vendor_used():
+    assert ml.core_version() == ml.__version__
+    m = kmeans()  # needs no fit
+    assert m.numeric_mode_used() == COLUMN["numeric_mode"]
+    assert m.vendor_used() == COLUMN["vendor"]
+
+
+def test_save_and_load_through_the_core_model_file(tmp_path):
+    m = kmeans().fit(X)
+    path = tmp_path / "kmeans.mojolearn"
+    m.save(path)
+    loaded = gen.KMeans.load(path)
+    assert loaded._fitted and loaded._handle != m._handle
+    assert np.array_equal(loaded.predict(X), m.predict(X))
+    assert np.array_equal(loaded.cluster_centers_, m.cluster_centers_)
+    assert loaded.get_params()["n_clusters"] == 2  # the file's parameters
+    assert gen.KMeans.load_bytes(m.save_bytes()).predict(X).tolist() == m.predict(X).tolist()
+    with pytest.raises(Exception) as info:
+        kmeans().save(tmp_path / "unfitted")
+    assert "fitted" in rt.core_text(info.value)
+    with pytest.raises(ValueError, match="device"):
+        gen.KMeans.load(path, device="tpu")
+
+
+def test_clone_is_the_cores():
+    m = kmeans().fit(X)
+    c = m.__sklearn_clone__()
+    assert c is not m and c._handle != m._handle and not c._fitted
+    assert c.get_params() == m.get_params()
+    assert c._core_param("n_clusters") == 2 and c._core_param("random_state") == 7
+    assert np.array_equal(c.fit(X).predict(X), m.predict(X))
+    m.n_clusters = 3  # pending (not sent yet): the clone carries it
+    assert m.__sklearn_clone__()._core_param("n_clusters") == 3
+
+
+def test_a_refit_is_sized_from_its_own_input():
+    cls = need("StandardScaler")
+    if not hasattr(cls, "fit_transform"):
+        pytest.skip("StandardScaler.fit_transform is not offered")
+    s = cls()
+    assert s.fit_transform(X).shape == X.shape
+    wide = np.hstack([X, X])
+    assert s.fit_transform(wide).shape == wide.shape  # never the last fit's width (MOJOLEARN_SIZE_FIT_OUTPUT)
+
+
+def test_set_params_on_a_fitted_state_keeps_the_fit():
+    s = need("StandardScaler")().fit(X)
+    want = s.transform(X)
+    s.set_params(copy=False)
+    assert s.get_params()["copy"] is False
+    assert np.array_equal(s.transform(X), want)
+
+
+def test_get_param_items():
+    cls = need("MinMaxScaler")
+    m = cls(feature_range=(-1.0, 2.0))
+    assert m._core_param("feature_range") == (-1.0, 2.0)
+
+
+def test_texts_and_integers_value_kinds():
+    named = rt._pack(rt._Named(), b"k", ["a", "bc"], "list")
+    assert named.kinds == [rt._VALUE["texts"]] and named.integers == [2]
+    assert named.texts[0] == b"a\0bc\0"
+    named = rt._pack(rt._Named(), b"k", np.asarray([1, 2 ** 60], dtype=np.int64), "list|None")
+    assert named.kinds == [rt._VALUE["integers"]] and named.integers == [2]
+    named = rt._pack(rt._Named(), b"k", np.asarray([1, 2], dtype=np.int64), "array|None")
+    assert named.kinds == [rt._VALUE["array"]]  # an "array" parameter keeps its float64 ARRAY form
+    with pytest.raises(ValueError, match="NUL"):
+        rt._pack(rt._Named(), b"k", ["a\0b"], "list")
+
+
+def test_an_attribute_shaped_by_a_setting():
+    cls = need("GaussianMixture")
+    k, d = 2, X.shape[1]
+    for kind, shape in (("full", (k, d, d)), ("diag", (k, d)), ("spherical", (k,)), ("tied", (d, d))):
+        g = cls(n_components=k, covariance_type=kind, random_state=0).fit(X)
+        assert np.asarray(g.covariances_).shape == shape, kind
+
+
+def test_get_feature_names_out_is_text():
+    cls = need("PCA")
+    if not hasattr(cls, "get_feature_names_out"):
+        pytest.skip("PCA.get_feature_names_out is not offered")
+    names = cls(n_components=2).fit(X).get_feature_names_out()
+    assert len(names) == 2 and all(isinstance(n, str) for n in names)
+
+
+def test_a_splitter_yields_train_and_test_rows():
+    cls = need("KFold")
+    cv = cls(n_splits=3)
+    folds = list(cv.split(X))
+    assert len(folds) == 3 == cv.get_n_splits()
+    seen = []
+    for train, test in folds:
+        assert not set(np.asarray(train).tolist()) & set(np.asarray(test).tolist())
+        seen += np.asarray(test).tolist()
+    assert sorted(seen) == list(range(X.shape[0]))
+
+
+def test_parameter_grid_is_a_sequence_of_dicts():
+    cls = need("ParameterGrid")
+    g = cls({"b": ["x", "y", "z"], "a": [1, 2]})
+    assert len(g) == 6
+    every = list(g)
+    assert every[0] == {"a": 1, "b": "x"} and every[1] == {"a": 1, "b": "y"}  # keys sorted, rightmost fastest
+    assert every[-1] == {"a": 2, "b": "z"}
+    assert g[0] == every[0] and g[-1] == every[-1]
+    assert all(v is orig for v, orig in ((every[0]["b"], g.param_grid["b"][0]),))  # the caller's own values
+
+
+def test_partial_fit_takes_classes():
+    cls = need("GaussianNB")
+    if not hasattr(cls, "partial_fit"):
+        pytest.skip("GaussianNB.partial_fit is not offered")
+    half = X.shape[0] // 2
+    m = cls().partial_fit(X[:half], CODES[:half], classes=[0, 1])
+    m.partial_fit(X[half:], CODES[half:])
+    assert m.classes_.tolist() == [0, 1]
+    text = np.where(CODES == 0, "no", "yes")
+    t = cls().partial_fit(X[:half], text[:half], classes=["no", "yes"])
+    t.partial_fit(X[half:], text[half:])
+    assert list(t.classes_) == ["no", "yes"]
+    assert set(t.predict(X).tolist()) <= {"no", "yes"}
+
+
+class _FakeCSR:
+    """The attributes a scipy.sparse CSR matrix has (SciPy is never imported)."""
+    format = "csr"
+
+    def __init__(self):
+        self.shape = (2, 3)
+        self.data = np.asarray([1.0, 2.0, 3.0])
+        self.indices = np.asarray([0, 2, 1], dtype=np.int32)
+        self.indptr = np.asarray([0, 2, 3], dtype=np.int32)
+        self.nnz = 3
+        self.has_canonical_format = True
+
+
+def test_sparse_x_is_one_descriptor_by_pointer():
+    s = _FakeCSR()
+    found = rt._x_in(s)
+    assert found.dtype == rt.LAYOUT_SPARSE and (found.rows, found.cols) == (2, 3) and not found.copied
+    d = found.keep[0]
+    assert (d.layout, d.rows, d.cols, d.nnz) == (rt.SPARSE_CSR, 2, 3, 3)
+    assert d.data == s.data.__array_interface__["data"][0] and d.data_dtype == rt.DTYPE_F64
+    assert d.indices == s.indices.__array_interface__["data"][0] and d.index_dtype == rt.DTYPE_I32
+    assert d.pointers == s.indptr.__array_interface__["data"][0] and d.pointer_dtype == rt.DTYPE_I32
+    assert d.flags == rt.SPARSE_CANONICAL and ctypes_sizeof(d) == 8 * 12
+    assert "scipy" not in rt.__dict__
+
+
+def ctypes_sizeof(x):
+    import ctypes
+    return ctypes.sizeof(x)
+
+
+def test_out_is_the_callers_buffer():
+    out = np.empty((2, 3), dtype=np.float32)
+    addr, rank, shape, code = rt._out_buffer(out, "out")
+    assert addr == out.__array_interface__["data"][0] and rank == 2 and list(shape) == [2, 3]
+    assert code == rt.DTYPE_F32
+    with pytest.raises(ValueError, match="C-contiguous"):
+        rt._out_buffer(np.empty((3, 2), dtype=np.float32).T, "out")
+    readonly = np.empty(3)
+    readonly.flags.writeable = False
+    with pytest.raises(ValueError):
+        rt._out_buffer(readonly, "out")
+
+
+def test_the_old_module_layout():
+    assert isinstance(gen.MODULES, dict)
+    for module, names in gen.MODULES.items():
+        sub = getattr(ml, module)
+        for name in names:
+            assert getattr(sub, name) is getattr(ml, name)
+    if "Ridge" in gen.ESTIMATORS and "linear_model" in gen.MODULES:
+        from mojolearn_capi.linear_model import Ridge
+        assert Ridge is ml.Ridge
+
+
+def test_a_functions_outputs_as_python_returns_them():
+    fn = getattr(ml, "kpss_test", None)
+    if fn is None:
+        pytest.skip("kpss_test is not offered")
+    y = np.random.default_rng(0).standard_normal((50, 2)).astype(np.float32)
+    alone = fn(y)
+    assert not isinstance(alone, tuple)
+    pair = fn(y, return_statistic=True)
+    assert isinstance(pair, tuple) and len(pair) == 2
+    assert np.array_equal(np.asarray(pair[0]), np.asarray(alone))
+
+
+def test_text_labels_transform_through_the_core():
+    cls = need("LabelEncoder")
+    if not hasattr(cls, "transform"):
+        pytest.skip("LabelEncoder.transform is not offered")
+    words = ["b", "a", "c", "a"]
+    enc = cls().fit(words)
+    assert list(enc.classes_) == ["a", "b", "c"]
+    assert np.asarray(enc.transform(words)).tolist() == [1, 0, 2, 0]
+    if hasattr(cls, "inverse_transform"):
+        assert list(enc.inverse_transform(np.asarray([1, 0, 2], dtype=np.int32))) == ["b", "a", "c"]

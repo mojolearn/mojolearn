@@ -22,8 +22,9 @@ THE RUNTIME'S DUTIES (capi/README.md "ADDING A LANGUAGE"):
 Cost per public call (the hot path is this glue; nothing here loops over rows or elements):
   fit             member_fit (+ member_outputs before it for fit_predict / fit_transform, asked with
                   MOJOLEARN_SIZE_FIT_OUTPUT; + the notice reads when the kind has MOJOLEARN_CAN_NOTICES; + 2 reads of
-                  classes_ after a fit on TEXT labels; + one estimator_set_params when a parameter was set as an
-                  attribute since the last fit)
+                  classes_ after a fit on TEXT labels; when a parameter was set as an attribute since the last fit: a
+                  new state (new_with_handles + capabilities, the old one freed) before a full fit, one
+                  estimator_set_params before a partial_fit, which keeps the fit)
   predict / transform / predict_proba / any rows method: member_outputs, then member_call (member_call_named when a
                   keyword is given)
   score           member_call
@@ -1519,7 +1520,19 @@ class _Estimator:
         for head, sub in nested.items():
             d[head].set_params(**sub)
             plain.setdefault(head, d[head])
-        self._send_params(plain)
+        if not d["_fitted"]:
+            self._send_params(plain)  # checked by the core now, in its words
+            return self
+        try:
+            # ABI 10: a fitted state keeps its fit under the new values (predict answers from it; a partial_fit or a
+            # warm start continues it)
+            self._send_params(plain)
+        except Exception:  # noqa: BLE001 - see below
+            # the core cannot carry this fit into these values (they change what its blocks mean) or refuses a value
+            # at its stage: scikit-learn's set_params never refuses a fitted estimator, so the values take effect at
+            # the next fit, which makes the state from every value and raises a value's refusal in the core's words
+            for key, value in plain.items():
+                setattr(self, key, value)
         return self
 
     def _send_params(self, plain):
@@ -1565,13 +1578,22 @@ class _Estimator:
         self.__dict__["_mask"] = mask.value
         return mask.value
 
-    def _apply_pending(self):
-        """Parameters set as attributes since the last fit (scikit-learn's `est.alpha = 2.0`): sent to the core's
-        set_params at the next fit (ABI 10: the state, and its fit for a partial_fit or a warm start, are kept). A
-        value the core refuses raises its words and stays pending, so the next fit refuses again, as scikit-learn's
-        does. (Before ABI 10 the state was made again from every value here: removed, set_params now carries it.)"""
+    def _apply_pending(self, carry=True):
+        """Parameters set as attributes (scikit-learn's `est.alpha = 2.0`), or by set_params on a fitted estimator
+        whose fit the core cannot carry, take effect at the next fit. Before a partial_fit, a warm start or any call
+        that keeps the fit (`carry`): the core's set_params (ABI 10: the fit is carried into the new values). Before a
+        full fit, which replaces the fit anyway: a new state made from every value (made FIRST: a value the core
+        refuses raises its words and leaves the estimator as it was, its names still pending, so the next fit refuses
+        again, as scikit-learn's does)."""
         d = self.__dict__
-        self._send_params({name: d[name] for name in d["_pending"]})
+        if carry and d["_fitted"]:
+            self._send_params({name: d[name] for name in d["_pending"]})
+            return
+        old = d["_finalizer"]
+        values = tuple(d[p] for p in self._PARAMS)
+        with d["_lock"]:
+            self._make(values)
+            old()
 
     def _core_param(self, key):
         """get_params()[key] as the core keeps it (mojolearn_estimator_get_param, and for a value with elements
@@ -1770,7 +1792,7 @@ class _Estimator:
         _usable(slot)
         d = self.__dict__
         if d["_pending"]:
-            self._apply_pending()
+            self._apply_pending(carry=slot.op == OP_PARTIAL_FIT)  # a full fit replaces the fit: a new state
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X)
         ya = _NO_IN
         classes = 0
@@ -1930,6 +1952,10 @@ class _Estimator:
             code = o_dtype.value if o_dtype.value >= 0 else (slot.output_dtype if slot.output_dtype >= 0
                                                              else DTYPE_F32)
             labels = d["_labels"]
+            if labels == LABELS_TEXT and o_dtype.value == DTYPE_TEXT:
+                # a label transformer's inverse on TEXT labels answers the labels' TEXT dtype, which no dst holds:
+                # the class index, mapped through classes_ below, as predict's (an index lookup, not an encoding)
+                text_labels = True
             if labels is not None and labels != LABELS_TEXT and slot.role == _ROLE["class_codes"]:
                 code = labels  # numeric labels come back in the dtype the fit gave them (the core converts once)
             elif text_labels:
@@ -1952,7 +1978,7 @@ class _Estimator:
         d = self.__dict__
         fit = slot.op == OP_FIT
         if fit and d["_pending"]:
-            self._apply_pending()
+            self._apply_pending(carry=False)
         x = self._call_x(slot, X)
         if y is None or not slot.takes_y:
             ya = _NO_IN
@@ -2266,7 +2292,7 @@ class _Estimator:
         try:
             obj._adopt(family.value, state.value, fitted=True)
         except BaseException:
-            _member_free(family.value, state.value)
+            _release_adopted(obj, family.value, state.value)
             raise
         # the parameters as the file holds them (scikit-learn's get_params of the loaded model): read once
         d["_extra"] = None
@@ -2304,12 +2330,13 @@ class _Estimator:
         state's own named values (mojolearn_estimator_clone; nested estimators cloned as scikit-learn clones them).
         A meta-estimator, whose clone the core makes through its META path, is made again from its parameters."""
         d = self.__dict__
-        if d["_pending"]:
-            self._apply_pending()  # a parameter set as an attribute is the clone's too
-        if self._GRID_PARAMS or self._FOLD_PARAMS:
-            # a grid / explicit folds travel entry by entry (mojolearn_estimator_grid / _folds), not as named values
-            # the core's clone carries: made again from the parameters
-            return type(self)(**self.get_params(deep=False))
+        if d["_pending"] or self._GRID_PARAMS or self._FOLD_PARAMS:
+            # a parameter set as an attribute and not yet sent (the state still holds the old value), or a grid /
+            # explicit folds (they travel entry by entry, not as named values the core's clone carries): made from
+            # the parameters, as scikit-learn's own clone makes it
+            params = {k: (v.__sklearn_clone__() if isinstance(v, _Estimator) else v)
+                      for k, v in self.get_params(deep=False).items()}
+            return type(self)(**params, **(d.get("_extra") or {}))
         family, state = c_int64(-1), c_int64(0)
         with d["_lock"]:
             rc = _estimator_clone(self._live(), byref(family), byref(state))
@@ -2329,7 +2356,7 @@ class _Estimator:
         try:
             obj._adopt(family.value, state.value)
         except BaseException:
-            _member_free(family.value, state.value)
+            _release_adopted(obj, family.value, state.value)
             raise
         for name in cls._PARAMS:
             v = d[name]
@@ -2346,6 +2373,17 @@ def _same(a, b):
         return type(a) is type(b) and bool(a == b)
     except Exception:  # an array compares element-wise
         return False
+
+
+def _release_adopted(obj, family, state):
+    """A state minted for `obj` whose adoption failed: freed once (by its finalizer when `_adopt` made one, which then
+    never runs again; else directly)."""
+    fin = obj.__dict__.get("_finalizer")
+    obj.__dict__["_handle"] = _FREED
+    if fin is not None:
+        fin()
+    else:
+        _member_free(family, state)
 
 
 _DEVICE_WORDS = {None: DEVICE_DEFAULT, "gpu": DEVICE_GPU, "cpu": DEVICE_CPU}

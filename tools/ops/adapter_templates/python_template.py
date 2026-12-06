@@ -72,6 +72,9 @@ RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "U
 INPUT_NAMES = ("X", "y", "sample_weight", "classes")
 # the methods offered as Python's own protocol (the manifest's "protocol": lane W1C-GEN RESULT 3 (5))
 PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__"}
+# the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
+# transformer's methods of y)
+Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
 ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "clusterer": "clusterer",
                    "outlier_detector": "outlier_detector", "density_estimator": "density_estimator"}
@@ -243,13 +246,15 @@ def python_method_reason(m):
     x = names.get("X")
     if x is not None and x["shape"] and x["shape"].count(",") != 1:
         return "takes X of shape %s: the runtime passes a matrix (MOJOLEARN_X_STEPS is not offered)" % x["shape"]
-    if y is not None and y.get("class_codes") and not y.get("labels"):
+    if y is not None and y.get("class_codes") and not y.get("labels") and op in ("FIT", "PARTIAL_FIT", "SCORE"):
         # the core takes a classifier's labels and encodes them (MOJOLEARN_CLASSES_LABELS); class codes would be the
-        # adapter's encoding (a sort of the distinct labels: computation), which no adapter does
+        # adapter's encoding (a sort of the distinct labels: computation), which no adapter does (a label
+        # transformer's inverse_transform takes codes as its DATA: no encoding, offered)
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    if op not in ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM"):
+    if op not in Y_OPS:
         if y is not None and not y.get("optional"):
-            return "takes y outside fit, score and transform: mojolearn_member_call reads y for SCORE and TRANSFORM"
+            return ("takes y outside fit, score, transform and inverse_transform: mojolearn_member_call reads y for "
+                    "those only")
     if op not in ("FIT", "PARTIAL_FIT", "SCORE") and "sample_weight" in names:
         return "takes sample_weight outside fit and score: mojolearn_member_call reads weights for SCORE only"
     if form == "self" and op not in ("FIT", "PARTIAL_FIT"):
@@ -267,14 +272,13 @@ def python_method_reason(m):
             return "an output of shape %s: the runtime writes a vector or a matrix" % m["output"]["shape"]
         if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "U8", "labels", None):
             return "an output of dtype %s has no array form here" % m["output"]["dtype"]
-        if x is None and y is None:
+        label_y = y is not None and (y.get("class_codes") or y.get("labels"))
+        if x is None and not label_y:
             # CORE STILL LACKS: core/member_host_door.mojo member_host_outputs_sized refuses a method without X (its
-            # rows come from its keywords, which the sizing call does not take)
+            # rows come from its keywords, which the sizing call does not take); a label transformer's methods of y
+            # are sized by its member (the rows of y), so those are offered
             return ("a rows output of a method without X: mojolearn_member_outputs does not size it (it takes no "
                     "keywords), and the core keeps no RESULT for it")
-        if op == "FIT" and x is None:
-            return ("a fit output of a fit without X: mojolearn_member_outputs does not size it (the output's rows "
-                    "come from a keyword)")
     if "positional" not in m:
         return ("the manifest gives no positional order (it predates lane P3-W1B): run python3 "
                 "tools/ops/gen_member_schema.py")
@@ -711,7 +715,7 @@ def method_lines(e, m):
             args.append(p["name"] if p.get("required") else "%s=_D%s[%d]" % (p["name"], slot, k))
     form = method_form(m)
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
-    takes_y = "y" in names and (is_fit or m["op"] in ("SCORE", "TRANSFORM"))
+    takes_y = "y" in names and m["op"] in Y_OPS
     takes_w = "sample_weight" in names and (is_fit or m["op"] == "SCORE")
     given = ("_given(_D%s, (%s%s), _K%s)" % (slot, ", ".join(p["name"] for p in kw), "," if len(kw) == 1 else "",
                                              slot)) if kw else "None"
