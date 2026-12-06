@@ -85,7 +85,10 @@ from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from x_neighbors.kfeat_dev import kfeat_flags, XN_KFEAT_ANY
 from x_neighbors.nan_cells_device import nc_fit_lean
 from core.neighbors_native_driver import XnDriver
-from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_DESCRIPTOR
+from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
+from core.ocsvm_resident_api import OcResidentAPI, OCSVM_RESIDENT_COUNT
+from x_neighbors.ocsvm_resident_native_device import OcDeviceResident
+from x_neighbors.ocsvm_dev import OCSVM_CLS2_RES
 # XCluster (25)
 from x_cluster.xcluster_member import xcluster_member_v2
 from core.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_CAPABILITIES, KMEANS_VARIANTS_COUNT
@@ -288,6 +291,13 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         route.entry = EntryRef(neighbors_ops_device_v1, entry_ref_word(m, v, NB_OPERATION_COUNT))
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+        comptime if m == 0 and OCSVM_CLS2_RES:
+            # OneClassSVM's resident solve on a FAST device image (the module's `ocsvm_resident_native_api_v1`,
+            # bindings/_mojolearn_x_neighbors.mojo:1043-1050, exported as `x_neighbors_ocsvm_resident` under
+            # OCSVM_CLS2_RES: bindings/member_xneighbors_boundary_door.mojo:305-318); no other kind reads `second`
+            # but KernelPCA, which is c_pending (core/xneighbors_member.mojo:1892, :2100)
+            route.second = EntryRef(OcResidentAPI[OcDeviceResident].entry, entry_ref_word(m, v, OCSVM_RESIDENT_COUNT))
+            route.has_second = True
     elif family == MEMBER_FAMILY_XCLUSTER:
         route.entry = EntryRef(kmeans_variants_device_v1, entry_ref_word(m, v, KMEANS_VARIANTS_COUNT))
         route.flags = KMeansVariantsDriver(route.entry.call).metadata(VARIANTS_CAPABILITIES)
@@ -398,17 +408,25 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
             words[4] = 1.0 if (caps & 32) != 0 else 0.0
             words[5] = 1.0 if (caps & 128) != 0 else 0.0
         elif kind == XNEIGHBORS_KIND_OCSVM:
-            # [9] solve, [10] fast tier, [11] fused labels (bindings/member_xneighbors_boundary_door.mojo:300-324),
-            # as the identical door's admitted snapshot answers them (no module: `_fast_tier_native` False, the
-            # descriptor's resident solve when capability bit 1, fused labels bit 16:
-            # bindings/svc_ocsvm_boundary_unpack.mojo:82-84, :227-230); a precomputed kernel ([13] 1) keeps the
-            # Gram solve its schema form packs (:275-284)
+            # [9] solve, [10] fast tier, [11] fused labels (bindings/member_xneighbors_boundary_door.mojo:300-324); a
+            # precomputed kernel ([13] 1) keeps the Gram solve its schema form packs (:275-284).
             _grow(words, 14)
             if words[13] == 0.0:
-                var caps = _xn_capabilities(plan)
-                words[9] = Float64(OC_SOLVE_DESCRIPTOR) if (caps & 1) != 0 else Float64(OC_SOLVE_GRAM)
-                words[10] = 0.0
-                words[11] = 1.0 if (caps & 16) != 0 else 0.0
+                comptime if MEMBER_ROUTE_MODE == 1:
+                    # IDENTICAL: the door's admitted snapshot (no module: `_fast_tier_native` False; the descriptor's
+                    # resident solve when capability bit 1; fused labels bit 16: bindings/svc_ocsvm_boundary_unpack.mojo:
+                    # 82-84, :227-230, bindings/x_neighbors_descriptor_pyapi_door.mojo:20-21)
+                    var caps = _xn_capabilities(plan)
+                    words[9] = Float64(OC_SOLVE_DESCRIPTOR) if (caps & 1) != 0 else Float64(OC_SOLVE_GRAM)
+                    words[10] = 0.0
+                    words[11] = 1.0 if (caps & 16) != 0 else 0.0
+                else:
+                    # FAST (a device image: the CPU column has no fast library): the module's own path, the fast tier,
+                    # its resident solve where OCSVM_CLS2_RES exports it (the route's `second`, `_device_slots`), the
+                    # `x_neighbors_ocsvm_labels` export every image carries (bindings/_mojolearn_x_neighbors.mojo:1174)
+                    words[9] = Float64(OC_SOLVE_RESIDENT) if plan.route.has_second else Float64(OC_SOLVE_GRAM)
+                    words[10] = 1.0
+                    words[11] = 1.0
         elif kind == XNEIGHBORS_KIND_PCS:
             _grow(words, 7)  # [6] reserved (core/xneighbors_member.mojo:3824)
         elif kind == XNEIGHBORS_KIND_ACHI2 or kind == XNEIGHBORS_KIND_SCHI2:
