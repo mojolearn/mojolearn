@@ -85,7 +85,8 @@ static void p3digest_every(void) {
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
         if (smoke_only && strcmp(smoke_only, k->estimator)) continue;
-        if (case_refused_by_name(k) || case_spec_only(k) || p3digest_seen(c)) continue;
+        if (case_refused_by_name(k) || case_spec_only(k) || case_nested_only(k) || case_gpu_only_here(k)
+            || p3digest_seen(c)) continue;
         const char *est = k->estimator;
         char a[65], at[65], b[65], bt[65];
         int first = p3digest_fixture(k, a, at);

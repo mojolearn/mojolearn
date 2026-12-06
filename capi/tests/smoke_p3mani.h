@@ -42,15 +42,10 @@
 
 enum { P3M_N = MOJOLEARN_CONFORMANCE_ROWS, P3M_D = MOJOLEARN_CONFORMANCE_COLS, P3M_C = 2 };
 
-#ifndef MOJOLEARN_LAYOUT_SPARSE
-/* the sparse X form of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1 (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE and
-   its descriptor words); the header struct and constants are W1's to add (audit-p3-m-mani-RESULT.md SHARED NEED 1):
-   until then the case names the core's values and builds the descriptor as its twelve int64 words */
-#define MOJOLEARN_LAYOUT_SPARSE 1024
-#define MOJOLEARN_SPARSE_CSR 1
-#define MOJOLEARN_SPARSE_CSC 2
-#define MOJOLEARN_SPARSE_ONE_BASED 1
-#endif
+/* the sparse X form of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1: capi/mojolearn_core.h's mojolearn_sparse and
+   MOJOLEARN_LAYOUT_SPARSE / MOJOLEARN_SPARSE_* (ABI 10, wired by W1C-CAPI); the case builds the descriptor as its twelve
+   int64 words (the same layout, MOJOLEARN_SPARSE_WORDS) */
+_Static_assert(sizeof(mojolearn_sparse) == MOJOLEARN_SPARSE_WORDS * sizeof(int64_t), "mojolearn_sparse is 12 words");
 
 /* a mojolearn_sparse descriptor as its twelve int64 words (layout, rows, cols, nnz, data, data dtype, indices, index
    dtype, pointers, pointer dtype, flags, reserved) */

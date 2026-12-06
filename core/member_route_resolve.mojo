@@ -20,8 +20,8 @@ exactly the ones those images publish (the host images on the CPU column, the GP
            flags: the entry's KMEANS_CAPABILITIES word (one metadata call)
   LINEAR   linear_fit_host_v1, linear_predict_host_v1,       linear_fit_device_v1, linear_predict_device_v1,
            ridge_fit_host_v1, x_linear_tsqr_host_v1          ridge_fit_device_v1, x_linear_tsqr_device_v1
-           (both kinds get both solver slots; each kind reads only its own; no fifth, the R^2 metrics entry:
-           SCORE refuses in the member's words "needs the metrics entry"; a caller predicts and scores)
+           (both kinds get both solver slots; each kind reads only its own); fifth: the x_metrics R^2 program
+           (score; metrics_program_host_v1 / metrics_program_device_v1, lane M-NB)
   FOREST   rf_host_forest_entry_native                       rf_gpu_forest_entry_native
            (ensemble/mojolearn_rf_host_run.mojo)             (ensemble/mojolearn_rf_gpu_run.mojo)
            under the word entry_ref_word(mode, vendor, XF_OP_COUNT) that core/forest_calls.mojo `xf_ref` builds
@@ -40,7 +40,9 @@ families' entries the same way and answers with the same `MemberPlan`; `member_r
 
   core/member_route_rows_fam2a.mojo   Logistic, XLinear, Sgd, Cd, LinearSvm
   core/member_route_rows_fam2b.mojo   KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp
-  core/member_route_rows_fam2c.mojo   Tree, ExtraTrees, Gbdt (CPU column only: its GBDT GPU guard), Dart, IsolationForest
+  core/member_route_rows_fam2c.mojo   Tree, ExtraTrees, Dart, IsolationForest
+  core/member_route_rows_p3gbdt.mojo  Gbdt (pass 3, lane M-GBDT: both columns; HostGBDT kind on the CPU column only)
+  core/member_route_rows_split.mojo   Split (pass 3, lane N-SPLIT)
   core/member_route_rows_fam2d.mojo   Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral
   core/member_route_rows_fam2e.mojo   Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne
   core/member_route_rows_fam2f.mojo   Prep, Select
@@ -71,13 +73,13 @@ from core.member_abi import MemberPlan, MemberRef
 from core.device_work_lock import device_work_at
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_COUNT,
-    MEMBER_FAMILY_GBDT, member_family_name,
+    member_family_name,
 )
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal, member_route_column_name,
 )
-from core.member_route_rows import scaler_route_row, kmeans_route_row, forest_route_row, member_route_row_device
+from core.member_route_rows import scaler_route_row, kmeans_route_row, member_route_row_device
 from core.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
 # StandardScaler / MinMaxScaler
 from core.scaler_member import scaler_member_v2
@@ -108,10 +110,14 @@ from ensemble.forest_member import forest_member_v2
 from ensemble.mojolearn_rf_host_run import rf_host_forest_entry_native
 from ensemble.mojolearn_rf_gpu_run import rf_gpu_forest_entry_native
 from core.forest_fit_request import XF_OP_COUNT
+# LinearRegression / Ridge score (fifth: the x_metrics R^2 program, lane M-NB SHARED NEED 2)
+from x_metrics.descriptor_schema import MP_OPERATION_COUNT
+from x_metrics.descriptor_host import metrics_program_host_v1
+from x_metrics.descriptor_device import metrics_program_device_v1
 # The pass 2 families (module note)
 from core.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
-from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route, fam2c_route_refusal
+from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
 from core.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
@@ -125,12 +131,22 @@ from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 # entry and is refused by the member in its words
 from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
 # ---- the wave-1 member lanes' rows files (W1 / W2 add one import and their dispatch lines per
-#      core/member_route_rows_<lane>.mojo; no wave-1 member lane has landed in this branch yet)
+#      core/member_route_rows_<lane>.mojo; wired by W1C-CAPI, 2026-12-06)
+# lane M-GBDT: Gbdt (16) on both columns (moved out of fam2c with the GBDT GPU guard)
+from core.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
+# lane N-SPLIT: the splitters (57)
+from core.member_route_rows_split import split_route_serves, split_route, split_route_refusal
+# lane M-TREES: the Forest row's x_trees glue (`third`: apply, staged_predict, predict_with_leaves)
+from core.member_route_rows_fam2c import forest_auxiliary_route
+from xtrees.glue_runs import x_trees_glue_v1
+from xtrees.glue_abi import XT_OP_COUNT
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).
-#: Gbdt (16) is routed on the CPU column only (core/member_route_rows_fam2c.mojo THE GBDT GPU GUARD).
-comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39)"
+#: Gbdt (16) is routed on both columns (core/member_route_rows_p3gbdt.mojo, lane M-GBDT; HostGBDT on the CPU only).
+#: The literal spells P3GBDT_ROUTE_FAMILIES ("Gbdt (16)") and SPLIT_ROUTE_FAMILIES ("Split (57)") out, as the
+#: generator reads this one line.
+comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57)"
 
 #: `member_route`'s kind when none is named (refused for a kind-dependent family) and when the question names no
 #: estimator (the route check, the family's union capabilities: the kind rule is skipped). The words of
@@ -168,9 +184,9 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
     refusal = member_route_mode_refusal(mode)
     if refusal.byte_length() > 0:
         return refusal^
+    if p3gbdt_route_serves(family):
+        return p3gbdt_route_refusal(family, kind, device, mode, vendor)  # the kind rule (HostGBDT on a GPU column)
     if not member_route_serves(family):
-        if family == MEMBER_FAMILY_GBDT:
-            return fam2c_route_refusal(family, device, mode, vendor)  # the GBDT GPU guard's own words
         return ("NotImplementedError: mojolearn core: the " + member_family_name(family) + " member family ("
             + String(family) + ") has no route in this library (" + member_route_column_name() + "); routed: "
             + MEMBER_ROUTE_FAMILIES)
@@ -180,6 +196,8 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return fam2e_route_refusal(family, _fam2e_kind(kind), device, mode, vendor)  # the kind rule
     if meta_route_serves(family):
         return meta_route_refusal(family, device, mode, vendor)
+    if split_route_serves(family):
+        return split_route_refusal(family, device, mode, vendor)
     return String("")
 
 
@@ -188,7 +206,8 @@ def member_route_serves(family: Int) -> Bool:
     the META family's)."""
     return (_own_serves(family) or fam2a_route_serves(family) or fam2b_route_serves(family)
             or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
-            or fam2f_route_serves(family) or fam2g_route_serves(family) or meta_route_serves(family))
+            or fam2f_route_serves(family) or fam2g_route_serves(family) or meta_route_serves(family)
+            or p3gbdt_route_serves(family) or split_route_serves(family))
 
 
 def member_route_new_kind(family: Int, params: Int, count: Int) -> Int:
@@ -242,6 +261,8 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
 
 def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
     """`member_route` before the device-work address: the family's route row."""
+    if p3gbdt_route_serves(family):
+        return p3gbdt_route(family, kind, device, mode, vendor)  # sets plan.kind itself
     if fam2a_route_serves(family):
         return _with_kind(fam2a_route(family, device, mode, vendor), kind)
     if fam2b_route_serves(family):
@@ -258,6 +279,8 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(fam2g_route(family, device, mode, vendor), kind)
     if meta_route_serves(family):
         return _with_kind(meta_route(family, device, mode, vendor), kind)
+    if split_route_serves(family):
+        return _with_kind(split_route(family, device, mode, vendor), kind)
     return _with_kind(_own_route(family, device, mode, vendor), kind)
 
 
@@ -291,8 +314,15 @@ def _own_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
             linear_route_slots(route, m, v, linear_fit_host_v1, linear_predict_host_v1, m, v)
             linear_route_weighted_slot(route, ridge_fit_host_v1, m, v)
             linear_route_tsqr_slot(route, x_linear_tsqr_host_v1, m, v)
+            # LinearRegression / Ridge score: the x_metrics R^2 program (lane M-NB SHARED NEED 2; the Python door's
+            # bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`)
+            route.fifth = EntryRef(metrics_program_host_v1, entry_ref_word(m, v, MP_OPERATION_COUNT))
+            route.has_fifth = True
         else:
-            route = forest_route_row(m, v, EntryRef(rf_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
+            # `third` the x_trees glue: RandomForest's apply / staged_predict / predict_with_leaves (lane M-TREES)
+            route = forest_auxiliary_route(m, v,
+                EntryRef(rf_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
+                EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)))
     else:
         if family == MEMBER_FAMILY_SCALER:
             route = scaler_route_row(m, v,
@@ -308,8 +338,13 @@ def _own_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
             linear_route_slots(route, m, v, linear_fit_device_v1, linear_predict_device_v1, m, v)
             linear_route_weighted_slot(route, ridge_fit_device_v1, m, v)
             linear_route_tsqr_slot(route, x_linear_tsqr_device_v1, m, v)
+            # score: the x_metrics R^2 program of this column (lane M-NB SHARED NEED 2)
+            route.fifth = EntryRef(metrics_program_device_v1, entry_ref_word(m, v, MP_OPERATION_COUNT))
+            route.has_fifth = True
         else:
-            route = forest_route_row(m, v, EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
+            route = forest_auxiliary_route(m, v,
+                EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
+                EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)))
     if family == MEMBER_FAMILY_SCALER:
         plan.member = MemberRef(EntryRef(scaler_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_KMEANS:

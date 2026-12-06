@@ -98,6 +98,7 @@ from core.neighbors_member import neighbors_member_v2
 from core.neighbors_entry_table import NB_OPERATION_COUNT
 from neighbors.ops_entry_host import neighbors_ops_host_v1
 from neighbors.ops_entry_device import neighbors_ops_device_v1
+from core.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
 # XNeighbors (12): the host and the device files each define `xn_native_v1`
 from core.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,
@@ -286,6 +287,7 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     comptime v = MEMBER_ROUTE_VENDOR
     if family == MEMBER_FAMILY_NEIGHBORS:
         route.entry = EntryRef(neighbors_ops_host_v1, entry_ref_word(m, v, NB_OPERATION_COUNT))
+        p3nbr_host_slots(route, kind)  # lane M-NBR: the radius sort and the ANN kinds' slots
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(xn_native_host_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
         if kind == XNEIGHBORS_KIND_KERNEL_PCA:
@@ -365,6 +367,7 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     comptime v = MEMBER_ROUTE_VENDOR
     if family == MEMBER_FAMILY_NEIGHBORS:
         route.entry = EntryRef(neighbors_ops_device_v1, entry_ref_word(m, v, NB_OPERATION_COUNT))
+        p3nbr_device_slots(route, kind)  # lane M-NBR
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
         if kind == XNEIGHBORS_KIND_KERNEL_PCA:

@@ -19,10 +19,8 @@
  *   IsolationForest(n_estimators=10, random_state=0)       contamination='bogus' (isolation_forest.json)
  *   DARTRegressor(n_estimators=5, min_child_samples=2)     learning_rate=0.0 at construction
  *   DARTClassifier(n_estimators=5, min_child_samples=2)    drop_seed=-1 at construction
- *   GradientBoosting, GradientBoostingClassifier, GradientBoostingRegressor, OrderedRMSE,
- *   ExperimentalTwoLevelFeatureFreq: c_pending (the GBDT validator pass): refused by name in their schema words.
- * Also: the five families route on this library's column (mojolearn_member_route_check) and serve exactly its device;
- * on a GPU column Gbdt is refused and serves none (core/member_route_rows_fam2c.mojo, THE GBDT GPU GUARD).
+ *   (the GBDT estimators: served since lane M-GBDT, capi/tests/smoke_p3gbdt.h)
+ * Also: the four families route on this library's column (mojolearn_member_route_check) and serve exactly its device.
  * Classifiers are fitted on numeric labels {0.0, 1.0} (float64, MOJOLEARN_CLASSES_LABELS: the core encodes them), so
  * predict writes labels and score takes labels, as core_admit_case does for the RandomForest. Every float output is
  * asked as float64 (the core casts the member's float32 once), every label output as float64.
@@ -179,19 +177,11 @@ static void fam2c_same(const char *est, const char *a, const char *b) {
 }
 
 static void fam2c_routes(void) {
-    /* Gbdt routes on the CPU column only: a GPU library leaves it out until the GBDT validator pass (THE GBDT GPU
-       GUARD, core/member_route_rows_fam2c.mojo) and serves it on no device */
-    const int64_t families[5] = {MOJOLEARN_FAMILY_TREE, MOJOLEARN_FAMILY_EXTRA_TREES, MOJOLEARN_FAMILY_DART,
-                                 MOJOLEARN_FAMILY_ISOLATION_FOREST, MOJOLEARN_FAMILY_GBDT};
-    int routed = fam2c_column_device == MOJOLEARN_DEVICE_CPU ? 5 : 4;
-    if (routed == 4) {
-        int64_t devices = -1, modes = -1;
-        REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_GBDT, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT),
-                "Gbdt on a GPU column");
-        OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_GBDT, 0, NULL, &devices, &modes));
-        CHECK(devices == 0 && modes == 0, "Gbdt on a GPU column serves devices %lld modes %lld", (long long)devices,
-              (long long)modes);
-    }
+    /* the four tree families of these rows, on either column (Gbdt moved to core/member_route_rows_p3gbdt.mojo with lane
+       M-GBDT: routed on both columns, its cases in smoke_p3gbdt.h) */
+    const int64_t families[4] = {MOJOLEARN_FAMILY_TREE, MOJOLEARN_FAMILY_EXTRA_TREES, MOJOLEARN_FAMILY_DART,
+                                 MOJOLEARN_FAMILY_ISOLATION_FOREST};
+    int routed = 4;
     for (int f = 0; f < routed; f++) {
         OK(mojolearn_member_route_check(families[f], MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
         OK(mojolearn_member_route_check(families[f], fam2c_column_device, fam2c_column_mode));
@@ -410,30 +400,8 @@ static void fam2c_dart_cases(void) {
     }
 }
 
-/* the GBDT estimators wait for the GBDT validator pass (core/schema/gbdt.json c_pending): refused by name first */
-static void fam2c_gbdt_pending(void) {
-    int64_t family = -1, state = 0;
-    REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_GRADIENTBOOSTING, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
-                                          &state), "GradientBoosting()");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, "
-                "parameter aliases and packer gbdt_config_words are the GBDT validator pass's)");
-    REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER, 0, NULL, NULL, NULL, NULL, NULL, NULL,
-                                          &family, &state), "GradientBoostingClassifier()");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator "
-                "gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)");
-    REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR, 0, NULL, NULL, NULL, NULL, NULL, NULL,
-                                          &family, &state), "GradientBoostingRegressor()");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator "
-                "gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)");
-    REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_ORDEREDRMSE, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
-                                          &state), "OrderedRMSE()");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words "
-                "and the fit's required row permutation are the GBDT validator pass's)");
-    REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ, 0, NULL, NULL, NULL, NULL, NULL,
-                                          NULL, &family, &state), "ExperimentalTwoLevelFeatureFreq()");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its "
-                "validator and packer gbdt_config_words are the GBDT validator pass's)");
-}
+/* (the GBDT estimators are served since lane M-GBDT, on both columns: capi/tests/smoke_p3gbdt.h, part p3gbdt; the
+   pending cases of this file went with the GBDT GPU guard, audit-p3-m-gbdt S-D) */
 
 static void smoke_fam2c(void) {
     int64_t vendor = -1;
@@ -443,5 +411,4 @@ static void smoke_fam2c(void) {
     fam2c_extra_trees_cases();
     fam2c_iforest_case();
     fam2c_dart_cases();
-    fam2c_gbdt_pending();
 }

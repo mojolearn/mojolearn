@@ -3,7 +3,25 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 9
+comptime CAPI_ABI_VERSION = 10
+#: 10 (2026-12-06, lane W1C-CAPI, ONE bump for the wave-1 wiring of pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 9.8):
+#:   new entries mojolearn_core_version, mojolearn_member_training_digest (lane M-DIGEST), mojolearn_member_used (lane
+#:   F9), mojolearn_model_save / _load / _format (lane S1 as revised by its audit: the sizing call keeps the bytes on the
+#:   state, the copy call takes them), mojolearn_estimator_clone, mojolearn_estimator_attribute_shape (an attribute
+#:   shaped by a setting; attribute_info answers rank -2 for it), mojolearn_estimator_result (a handle-valued attribute
+#:   as a RESULT of state handles), mojolearn_estimator_get_param_items (the elements of a list / array / dict value);
+#:   value kinds MOJOLEARN_VALUE_INTEGERS 11 (exact int64 arrays) and _TEXTS 12 (a list of texts); the sizing flag
+#:   MOJOLEARN_SIZE_FIT_OUTPUT (a fit output asked of a fitted state is sized from the settings and the new input); the
+#:   sparse descriptor `mojolearn_sparse` with MOJOLEARN_LAYOUT_SPARSE 1024, MOJOLEARN_SPARSE_*, MOJOLEARN_INPUT_SPARSE
+#:   4096; amended meanings: set_params on a FITTED state (the fit carried over where the member takes it),
+#:   call_named FIT of a RESULT fit method, a TEXT y for TRANSFORM (label transformers, splitters), a TEXT RESULT field;
+#:   the THREADS paragraph's ONE PROCESS-WIDE LOCK for kinds without MOJOLEARN_GIL_FREE (was one lock per family).
+#: The C words of ABI 10 the core has no constant for: the two wire value kinds (decoded here into the core's NUMBERS /
+#: ARRAY with exact int64 elements, and TEXT with its items: the core never stores them as a kind) and the sizing flag
+#: (bit 48 of mojolearn_member_outputs' flags, above the step field of bits 16-47).
+comptime CAPI_VALUE_INTEGERS = 11
+comptime CAPI_VALUE_TEXTS = 12
+comptime CAPI_SIZE_FIT_OUTPUT = 281474976710656
 #: 9 (2026-12-06, lane P3-W1, ONE bump for pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6, 3.3, 4.2, 9 and
 #:   docs/plans/C_LIBRARY_NN_SURFACE.md 6.2): value kinds MOJOLEARN_VALUE_ESTIMATOR 8 (a state handle in integers[i]),
 #:   _ESTIMATOR_LIST 9 (n handles in handles[i], names joined by "\x1f" in texts[i]), _TENSORS 10 (the neural
