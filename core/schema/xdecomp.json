@@ -94,9 +94,9 @@
          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
          "stage": "fit_xy", "value": "int|str|None", "doc": "Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`)."},
         {"name": "init", "type": "enum", "default": null, "pack": {"word": 2},
-         "spellings": {"random": 0, "nndsvd": 1, "nndsvda": 2, "nndsvdar": 3},
+         "spellings": {"random": 0, "nndsvd": 1, "nndsvda": 2, "nndsvdar": 3, "custom": 4},
          "falsy_as": "default",
-         "c_refused": {"custom": "NotImplementedError: mojolearn core C API: init='custom' (W and H given to fit) is not supported yet"},
+         "note": "lane P3-M-XDEC: 'custom' is code 4 (x_decomp/nmf_owner.mojo NMF_INIT_GIVEN): W and H are the fit's keywords (the fit / fit_transform params below), read by the member from the fit's option words (core/xdecomp_member.mojo `_nmf_custom`); was c_refused.",
          "enum_text": "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)",
          "kind_texts": ["init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "", ""],
          "stage": "fit_xy", "value": "str|None", "doc": "Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'."},
@@ -135,8 +135,26 @@
          "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
+         "note": "lane P3-M-XDEC: W and H (init='custom') as Python's fit(X, y=None, **params) takes them; W is listed first so its header (words 3 .. 5) and values (from word 6) are packed before H's (header words 0 .. 2, values after W's): core/xdecomp_member.mojo `_nmf_custom` reads that layout",
+         "params": [
+           {"name": "W", "type": "array", "default": null, "pack": {"matrix_words": 3},
+            "kind_texts": ["TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}"],
+            "stage": "fit_xy", "value": "array|None", "doc": "Starting W, of shape (n_samples, n_components); read with init='custom' only."},
+           {"name": "H", "type": "array", "default": null, "pack": {"matrix_words": 0},
+            "kind_texts": ["TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}"],
+            "stage": "fit_xy", "value": "array|None", "doc": "Starting H, of shape (n_components, n_features); read with init='custom' only."}
+         ]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
+         "note": "lane P3-M-XDEC: W and H as fit's (Python's fit_transform(X, y=None, W=None, H=None)), the same layout",
+         "params": [
+           {"name": "W", "type": "array", "default": null, "pack": {"matrix_words": 3},
+            "kind_texts": ["TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}"],
+            "stage": "fit_xy", "value": "array|None", "doc": "Starting W, of shape (n_samples, n_components); read with init='custom' only."},
+           {"name": "H", "type": "array", "default": null, "pack": {"matrix_words": 0},
+            "kind_texts": ["TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}", "", "TypeError: {estimator}: H takes an array or None, not {type}"],
+            "stage": "fit_xy", "value": "array|None", "doc": "Starting H, of shape (n_components, n_features); read with init='custom' only."}
+         ]},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
       ],

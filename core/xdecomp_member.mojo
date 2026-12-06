@@ -142,7 +142,9 @@ MEMBER_OP_NEW parameters, NMF (12):
       (NMF_INIT_GIVEN, wave 4c: the fit reads W in `call.y`, n x n_components,
       and H in `call.weights`, n_components x features, host float32, as the
       public door admitted them; n_components is H's rows; a pipeline's
-      admission still refuses 'custom')
+      admission still refuses 'custom'); with MEMBER_FIT_OPTIONS (the C
+      library's and the Mojo API's fit keywords W and H, lane P3-M-XDEC) the
+      two come from the fit's option words instead (`_nmf_custom`)
   [3] solver: 0 'cd', 1 'mu'     [4] beta: 2 frobenius, 1 kullback-leibler, 0 itakura-saito
   [5] max_iter   [6] tol   [7] alpha_W   [8] alpha_H (alpha_W for 'same')
   [9] l1_ratio   [10] shuffle 0 / 1   [11] seed: random_state & 0xFFFFFFFF, 0 for None
@@ -255,7 +257,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
-from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE
+from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
@@ -1117,6 +1119,34 @@ def _nmf_args(words: _F64P, rows: Int, features: Int, update_h: Bool) -> NmfArgs
         regs.l2w, regs.l2h, words[10] != 0.0, Int(words[11]))
 
 
+#: NMF fit keywords (lane P3-M-XDEC): the option-word layout core/schema/xdecomp.json gives the fit / fit_transform
+#: params W (matrix_words 3: [3] given, [4] rows, [5] cols) and H (matrix_words 0: [0] given, [1] rows, [2] cols),
+#: packed in that order, so W's float32 values (two per word) start at word 6 and H's right after W's.
+comptime _NMF_OPTION_H = 0
+comptime _NMF_OPTION_W = 3
+comptime _NMF_OPTION_HEAD = 6
+
+
+def _nmf_custom(call: _Call, estimator: String, mut w: MemberMatrix, mut h: MemberMatrix) raises:
+    """init='custom' on the C path: W and H from the fit's option words (`call.params`, MEMBER_FIT_OPTIONS), as views
+    of their packed float32 values (no copy: the words are 8-byte aligned and outlive the fit call). Python's door
+    admits both (`nmf_public_fit_transform`: `decomp_admit(W)`, `decomp_admit(H)`), so a missing one is refused."""
+    var count = call[].param_count
+    var o = _F64P(unsafe_from_address=call[].params)
+    if count < _NMF_OPTION_HEAD or o[_NMF_OPTION_W] == 0.0 or o[_NMF_OPTION_H] == 0.0:
+        raise Error("ValueError: " + estimator + ": init='custom' takes W and H at fit (both arrays: fit(X, W=W, H=H))")
+    var w_rows = Int(o[_NMF_OPTION_W + 1])
+    var w_cols = Int(o[_NMF_OPTION_W + 2])
+    var h_rows = Int(o[_NMF_OPTION_H + 1])
+    var h_cols = Int(o[_NMF_OPTION_H + 2])
+    var w_at = _NMF_OPTION_HEAD
+    var h_at = w_at + member_words_f32_slots(w_rows * w_cols)
+    if h_at + member_words_f32_slots(h_rows * h_cols) > count:
+        raise Error("member ABI: an NMF fit's option words hold W and H after their six header words")
+    w = MemberMatrix(call[].params + 8 * w_at, w_rows, w_cols)
+    h = MemberMatrix(call[].params + 8 * h_at, h_rows, h_cols)
+
+
 def _fit_nmf(slot: _Slot, call: _Call) raises:
     """THE RESIDENT ROUTE wrapper (lane vdf-scope-neural4): `_fit_nmf_rows` over the call's rows (`_rows`)."""
     var estimator = _name(slot)
@@ -1148,12 +1178,23 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     var w_given = -1
     var h_given = -1
     if given:
-        _dense(call[].y, "W", estimator)
-        _dense(call[].weights, "H", estimator)
+        var w_view = call[].y
+        var h_view = call[].weights
+        if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+            # THE FIT KEYWORDS W AND H (lane P3-M-XDEC; C_LIBRARY_PASS3_SPEC.md 2.4: the C library and the Mojo API,
+            # `fit(X, W=..., H=...)`): the schema packs each as matrix_words into this fit's option words
+            # (core/schema/xdecomp.json NMF fit / fit_transform params), read in place as float32 (`_nmf_custom`)
+            _nmf_custom(call, estimator, w_view, h_view)
+        elif not w_view.given() or not h_view.given():
+            # a C fit with init='custom' given no keywords at all (the Python door always lends both)
+            raise Error("ValueError: " + estimator + ": init='custom' takes W and H at fit (both arrays: fit(X, W=W, "
+                + "H=H))")
+        _dense(w_view, "W", estimator)
+        _dense(h_view, "H", estimator)
         # RUN: the door's custom shape check; n_components is H's rows
-        nc = nmf_check_custom(n, d, call[].y.rows, call[].y.cols, call[].weights.rows, call[].weights.cols)
-        w_given = call[].y.data
-        h_given = call[].weights.data
+        nc = nmf_check_custom(n, d, w_view.rows, w_view.cols, h_view.rows, h_view.cols)
+        w_given = w_view.data
+        h_given = h_view.data
     else:
         var nc_auto = slot[].words[1] < 0.0
         nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
@@ -4076,6 +4117,10 @@ def _outputs(call: _Call) raises:
         if kind == XDECOMP_KIND_ICA:
             call[].out_cols = _ica_width(words[1], words[2], call[].x.cols)
             return
+        if kind == XDECOMP_KIND_NMF and words[2] == Float64(NMF_INIT_GIVEN):
+            # init='custom' (lane P3-M-XDEC): the width is H's rows, a fit keyword; n_components is not read
+            raise Error("NotFittedError: an NMF member with init='custom' knows its output width (the rows of H) "
+                        + "at its fit")
         if words[1] >= 0.0:
             call[].out_cols = Int(words[1])
             return
@@ -4123,6 +4168,10 @@ def _outputs(call: _Call) raises:
     if asked == MEMBER_OP_TRANSFORM and slot[].kind() == XDECOMP_KIND_ICA:
         call[].out_cols = _ica_width(slot[].words[1], slot[].words[2], call[].x.cols)
         return
+    if asked == MEMBER_OP_TRANSFORM and slot[].kind() == XDECOMP_KIND_NMF and slot[].words[2] == Float64(NMF_INIT_GIVEN):
+        # init='custom' (lane P3-M-XDEC): H's rows, known at the fit (n_components is not read)
+        raise Error("NotFittedError: this NMF member with init='custom' knows its output width (the rows of H) at its "
+                    + "fit")
     if asked == MEMBER_OP_TRANSFORM and slot[].words[1] >= 0.0:
         call[].out_cols = Int(slot[].words[1])
         return
