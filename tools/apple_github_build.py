@@ -32,7 +32,8 @@ WHAT RUNS WHERE (.github/workflows/apple-release-build.yml, workflow_dispatch on
   group   (macOS, one job per merged file, all at once: the account's macOS concurrency, 5 on the free plan, is the
           only bound) bindings/macos/build_release_wheel.sh itself with MOJOLEARN_RELEASE_MACOS_GROUPS="<dir>:<stem>"
           and the release build's cache route (MOJOLEARN_BINCACHE_DIR), so the group's environment, key and bytes
-          are the full build's; MOJOLEARN_COMPILE_JOBS = the runner's cores. Before it compiles, the group's key
+          are the full build's; MOJOLEARN_COMPILE_JOBS = 1 (one compiler thread per unit, 2026-12-06; it was the
+          runner's cores). Before it compiles, the group's key
           (tools/bincache.py explain with the build's own environment, bincache.macos_merged_group) is looked up in
           R2 (partition PARTITION) and a verified archive is placed instead. A GPU file whose bytes hold no Metal
           kernels (bindings/macos/check_gpu_embedded.py: a hosted runner once emitted none, TestPyPI 0.1.0a2) fails
@@ -224,11 +225,14 @@ def cmd_job_map(a):
 # ---------------------------------------------------------------- one merged file (on a runner)
 def build_env(cache, modes, repo):
     """The environment of the macOS release build on a runner: the release build's own variables
-    (bincache.MACOS_RELEASE_COMPILE_ENV) with every core as compiler workers (a hosted runner is the job's whole
-    allocation; keyed, so these archives never mix with the laptop's one-worker ones)."""
+    (bincache.MACOS_RELEASE_COMPILE_ENV) with ONE compiler thread (AGENTS.md "Compiles", Andrew 2026-12-06: a build
+    at more threads came out with wrong constants; MOJOLEARN_COMPILE_JOBS overrides). Until then every core of the
+    runner (keyed apart from the laptop's one-thread archives); now the runner's archives and the laptop's share keys.
+    One merged file per job, so one unit at a time here; the files run side by side as separate jobs."""
     import bincache
     env = dict(os.environ, **bincache.MACOS_RELEASE_COMPILE_ENV)
-    env.update(MOJOLEARN_BINCACHE_DIR=str(cache), MOJOLEARN_COMPILE_JOBS=str(cores()), MOJOLEARN_BUILD_JOBS="1",
+    env.update(MOJOLEARN_BINCACHE_DIR=str(cache), MOJOLEARN_COMPILE_JOBS=os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1",
+               MOJOLEARN_BUILD_JOBS="1",
                MOJOLEARN_RELEASE_MODES=" ".join(modes), MOJOLEARN_MERGED_BINDINGS="1",
                # what build_release_wheel.sh exports before its build loop, so `explain` keys a group as the loop does
                MOJOLEARN_REUSE_PLAN="", MOJOLEARN_REUSE_DIR="", MOJOLEARN_MERGED_KEY=merged_key(repo))

@@ -51,6 +51,10 @@ class Accelerator(unittest.TestCase):
         self.assertEqual(env["MOJOLEARN_APPLE_ACCELERATOR"],
                          bincache.MACOS_RELEASE_COMPILE_ENV["MOJOLEARN_APPLE_ACCELERATOR"])
         self.assertEqual(env["MOJOLEARN_APPLE_ACCELERATOR"], "metal:1")
+        # one compiler thread per unit (Andrew 2026-12-06), the laptop's value: the runner's archives share its keys
+        if not os.environ.get("MOJOLEARN_COMPILE_JOBS"):
+            self.assertEqual(env["MOJOLEARN_COMPILE_JOBS"], "1")
+            self.assertEqual(env["MOJOLEARN_COMPILE_JOBS"], bincache.MACOS_RELEASE_COMPILE_ENV["MOJOLEARN_COMPILE_JOBS"])
         _kind, _out, gpu = bincache.macos_merged_group(env, "identical", "_mojolearn_native")
         self.assertEqual(gpu["MOJOLEARN_APPLE_ACCELERATOR"], "metal:1")
         _kind, _out, host = bincache.macos_merged_group(env, "host", "_mojolearn_native_host")
