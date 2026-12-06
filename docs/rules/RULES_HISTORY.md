@@ -1291,3 +1291,10 @@ old section, verbatim:
   Their counts never proved a Python-free operation. Complete the typed Mojo boundary migration and retain
   actual runtime correctness checks.
 
+## 2026-12-06 (Andrew): "We are alpha" replaced by "We are beta"
+
+Andrew, 2026-12-06: "YES CHANGE AGENTS.MD. We have a lot of enterprise grade checks. change to we are beta ... lets say
+beta." Part 7's sentence changed; the publish and URL sentences after it are unchanged. The wording before:
+
+- We are alpha: no enterprise-grade checks. The docs, mojolearn.org and the measurements are generated from the
+  latest origin/main by one publish command, run only when Andrew says so. Old URLs may break; no redirects.
