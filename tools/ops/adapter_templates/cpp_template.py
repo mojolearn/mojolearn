@@ -1618,9 +1618,17 @@ def column_case(entry, key):
 #: a function case's array dtype -> (C++ element type, the MOJOLEARN_DTYPE_* word), as gen_function_schema.py's
 #: CASE_C_TYPES
 FUNCTION_ARRAY_TYPES = {"F32": ("float", "MOJOLEARN_DTYPE_F32"), "F64": ("double", "MOJOLEARN_DTYPE_F64"),
-                        "I32": ("std::int32_t", "MOJOLEARN_DTYPE_I32"), "I64": ("std::int64_t", "MOJOLEARN_DTYPE_I64")}
-#: a function case value's kind (gen_function_schema.py CASE_KINDS)
-FUNCTION_VALUE_KINDS = {"int", "float", "bool", "str", "None", "numbers"}
+                        "I32": ("std::int32_t", "MOJOLEARN_DTYPE_I32"), "I64": ("std::int64_t", "MOJOLEARN_DTYPE_I64"),
+                        # lane AUDIT-W2-GEN (THE ONE dtype table): the byte / unsigned codes as their C++ types; a
+                        # complex array's data is its (re, im) parts (float / double), viewed as std::complex by the
+                        # runner; TEXT its values' UTF-8 bytes, each NUL-ended (gen_function_schema.py CASE_C_TYPES)
+                        "U8": ("std::uint8_t", "MOJOLEARN_DTYPE_U8"), "U32": ("std::uint32_t", "MOJOLEARN_DTYPE_U32"),
+                        "I8": ("std::int8_t", "MOJOLEARN_DTYPE_I8"), "C64": ("float", "MOJOLEARN_DTYPE_C64"),
+                        "C128": ("double", "MOJOLEARN_DTYPE_C128"), "TEXT": ("unsigned char", "MOJOLEARN_DTYPE_TEXT")}
+#: a case dtype name as its MOJOLEARN_DTYPE_* word (an expectation's "dtype"; BF16 included: it is only compared)
+CASE_DTYPE_WORDS = dict({k: v[1] for k, v in FUNCTION_ARRAY_TYPES.items()}, BF16="MOJOLEARN_DTYPE_BF16")
+#: a function case value's kind (gen_function_schema.py CASE_KINDS; lane AUDIT-W2-GEN: texts 12, integers 11)
+FUNCTION_VALUE_KINDS = {"int", "float", "bool", "str", "None", "numbers", "texts", "integers"}
 
 
 def number_literal(x, ctype, what):
@@ -1637,6 +1645,12 @@ def number_literal(x, ctype, what):
         raise Refused("cpp_template: %s holds %r, not a number" % (what, x))
     if ctype == "std::int64_t":
         return cint(x)
+    small = {"std::uint8_t": (0, 2 ** 8), "std::int8_t": (-(2 ** 7), 2 ** 7), "std::uint32_t": (0, 2 ** 32)}
+    if ctype in small:
+        v = int(x)
+        if v != x or not small[ctype][0] <= v < small[ctype][1]:
+            raise Refused("cpp_template: %s holds %r, outside %s" % (what, x, ctype))
+        return "%s(%d)" % (ctype, v)
     if ctype == "std::int32_t":
         v = int(x)
         if v < -(2 ** 31) or v >= 2 ** 31:
@@ -1653,6 +1667,18 @@ def function_value_expr(v, what):
     kind = v.get("kind")
     if kind not in FUNCTION_VALUE_KINDS:
         raise Refused("cpp_template: %s has kind %r, which the C++ replay does not know" % (what, kind))
+    if kind == "texts":
+        # MOJOLEARN_VALUE_TEXTS (audit-p3-f4 S-SIG-CASE): Value::texts packs them once
+        items = v.get("texts")
+        if not isinstance(items, list) or not all(isinstance(s, str) for s in items):
+            raise Refused("cpp_template: %s: a texts value gives its texts" % what)
+        return "mojolearn::Value::texts({%s})" % ", ".join("std::string(%s)" % cstr(s) for s in items)
+    if kind == "integers":
+        # MOJOLEARN_VALUE_INTEGERS (audit-p3-f6b SN-INTS): every bit of each int64
+        items = v.get("integers")
+        if not isinstance(items, list) or not all(is_int(x) for x in items):
+            raise Refused("cpp_template: %s: an integers value gives its integers" % what)
+        return "mojolearn::Value::integers({%s})" % ", ".join("std::int64_t(%s)" % cint(x) for x in items)
     # lane FIX-TEMPLATES: each kind's own field read AS that kind (offer.py `stated_value`); one that does not read
     # as its kind raises Refused (the case is LEFT)
     field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}.get(kind)
@@ -1717,35 +1743,45 @@ def function_conformance_lines(function_conformance, manifest, left_functions=()
                 arrays = []
                 for k, a in enumerate(c.get("arrays", [])):
                     if a.get("dtype") not in FUNCTION_ARRAY_TYPES:
-                        raise Refused("cpp_template: %s array %s has dtype %r (the C++ runner's FunctionArray takes "
-                                      "F32 / F64 / I32 / I64)" % (what, a.get("key"), a.get("dtype")))
-                    if isinstance(a.get("shape"), list) and len(a["shape"]) > 2:
-                        # W2-GEN T-CR: cpp/tests/conformance.cpp's FunctionArray is rows x cols (not a file of this
-                        # sub-lane): a case of a rank above 2 is LEFT
-                        raise Refused("cpp_template: %s array %s has rank %d (the C++ runner's FunctionArray is rows "
-                                      "x cols)" % (what, a.get("key"), len(a["shape"])))
+                        # BF16: C++17 has no bfloat16 element type (mojolearn::Input passes none): the case is LEFT
+                        raise Refused("cpp_template: %s array %s has dtype %r, which no C++ element type holds"
+                                      % (what, a.get("key"), a.get("dtype")))
                     ctype, word = FUNCTION_ARRAY_TYPES[a["dtype"]]
                     data = "nullptr"
-                    if a.get("data"):
+                    if a.get("data") and a["dtype"] == "TEXT":
+                        # the values' UTF-8 bytes, each NUL-ended, back to back (rows values, cols bytes)
+                        data = "function_%d_%d_a%d" % (i, j, k)
+                        raw = b"".join(s.encode("utf-8") + b"\0" for s in a["data"])
+                        mine.append("inline constexpr unsigned char %s[] = {%s};" % (data, ", ".join(
+                            str(b) for b in bytearray(raw))))
+                    elif a.get("data"):
                         data = "function_%d_%d_a%d" % (i, j, k)
                         mine.append("inline constexpr %s %s[] = {%s};" % (ctype, data, ", ".join(
                             number_literal(x, ctype, "%s array %s" % (what, a["key"])) for x in a["data"])))
-                    arrays.append("FunctionArray{%s, %s, %s, %s, %s}" % (cstr(a["key"]), word, cint(a["rows"]),
-                                                                        cint(a.get("cols", 0)), data))
+                    # lane AUDIT-W2-GEN: the case's "shape" (rank 0 .. 8, audit-p3-f6b SN-CASE-RANK); {} = rows x cols
+                    shape = a.get("shape") if isinstance(a.get("shape"), list) else []
+                    arrays.append("FunctionArray{%s, %s, %s, %s, %s, {%s}}" % (
+                        cstr(a["key"]), word, cint(a["rows"]), cint(a.get("cols", 0)), data,
+                        ", ".join("std::int64_t(%s)" % cint(e) for e in shape)))
                 expects = []
                 for k, x in enumerate(c.get("expect", [])):
-                    if x.get("text") is not None or x.get("dtype") or (isinstance(x.get("shape"), list)
-                                                                       and len(x["shape"]) > 2):
-                        raise Refused("cpp_template: %s expects %s as text, a dtype or a rank above 2, which the C++ "
-                                      "runner's FunctionExpect (numbers) does not carry" % (what, x.get("name")))
+                    # lane AUDIT-W2-GEN: a TEXT field's exact text (up to its first NUL), the field's dtype and shape
+                    # are carried and checked (THE ONE LIST row 5, audit-p3-f4 S-SIG-CASE, audit-p3-f5 S7)
+                    if x.get("dtype") and x["dtype"] not in CASE_DTYPE_WORDS:
+                        raise Refused("cpp_template: %s expects %s of dtype %r" % (what, x.get("name"), x["dtype"]))
                     data = "nullptr"
                     if x.get("values"):
                         data = "function_%d_%d_e%d" % (i, j, k)
                         mine.append("inline constexpr double %s[] = {%s};" % (data, ", ".join(
                             number_literal(v, "double", "%s expect %s" % (what, x["name"])) for v in x["values"])))
-                    expects.append("FunctionExpect{%s, %s, %d, %s}" % (
+                    shape = x.get("shape") if isinstance(x.get("shape"), list) else None
+                    expects.append("FunctionExpect{%s, %s, %d, %s, %s, %s, %s, {%s}}" % (
                         cstr(x["name"]), data, len(x.get("values") or []),
-                        number_literal(x.get("tolerance", 0.0), "double", "%s tolerance" % what)))
+                        number_literal(x.get("tolerance", 0.0), "double", "%s tolerance" % what),
+                        cstr(x["text"]) if isinstance(x.get("text"), str) else "nullptr",
+                        CASE_DTYPE_WORDS[x["dtype"]] if x.get("dtype") else "-1",
+                        "true" if shape is not None else "false",
+                        ", ".join("std::int64_t(%s)" % cint(e) for e in (shape or []))))
             except (Refused, ValueError, TypeError, KeyError) as why:
                 rows.append("    // LEFT: %s: case %d (%s): %s" % (path, j, comment(c.get("source") or ""),
                                                                    comment(why)))
@@ -1771,12 +1807,16 @@ def function_conformance_lines(function_conformance, manifest, left_functions=()
                         "true" if entry.get("twice", True) else "false", required,
                         ",\n                                 ".join(cases)))
     out = ["", "// ---- the function cases (capi/tests/function_conformance.json, inline) ----", "",
-           "/// One array of a function case: its key, MOJOLEARN_DTYPE_* word, rows, columns (0: a vector) and elements.",
+           "/// One array of a function case: its key, MOJOLEARN_DTYPE_* word, rows, columns (0: a vector), elements (a",
+           "/// complex array's (re, im) parts; a TEXT array's NUL-ended values) and its extents (empty: rows x cols).",
            "struct FunctionArray {", "    const char *key;", "    std::int64_t dtype;", "    std::int64_t rows;",
-           "    std::int64_t cols;", "    const void *data;", "};", "",
-           "/// An expected output by name: its values and tolerance (0: the same bits).",
+           "    std::int64_t cols;", "    const void *data;", "    std::vector<std::int64_t> shape;", "};", "",
+           "/// An expected output by name: its values (a complex field's (re, im) parts) and tolerance (0: the same bits);",
+           "/// a TEXT field's exact text (compared up to its first NUL), the field's dtype (-1: not checked) and its",
+           "/// extents (when has_shape).",
            "struct FunctionExpect {", "    const char *name;", "    const double *values;", "    std::int64_t count;",
-           "    double tolerance;", "};", "",
+           "    double tolerance;", "    const char *text;", "    std::int64_t dtype;", "    bool has_shape;",
+           "    std::vector<std::int64_t> shape;", "};", "",
            "struct FunctionCase {", "    const char *source;", "    mojolearn::Keywords values;",
            "    std::vector<FunctionArray> arrays;", "    std::vector<FunctionExpect> expect;",
            "    const char *refusal;  // the exact refusal text; nullptr: the call succeeds", "};", "",
@@ -1795,7 +1835,7 @@ def function_conformance_lines(function_conformance, manifest, left_functions=()
 
 
 def case_line(name, c, fixture_index, construct, refusal, fit_y, methods, pending_methods, attrs, pending_attrs,
-              fit_form, fit):
+              fit_form, fit, fit_keywords=()):
     """One conformance Case row (W2-GEN T-CR: a raise here skips the case with its reason, in the caller)."""
     return (
         "    out.push_back(Case{%s, &fixtures[%d], mojolearn::Keywords{%s},\n"
@@ -1803,7 +1843,8 @@ def case_line(name, c, fixture_index, construct, refusal, fit_y, methods, pendin
         "                       %s, %s, %s, %s, %s,\n"
         "                       %s, %s,\n"
         "                       %s, %s, %s,\n"
-        "                       %s, %s, %s, %s, %s});" % (
+        "                       %s, %s, %s, %s, %s,\n"
+        "                       mojolearn::Keywords{%s}});" % (
             cstr(name), fixture_index[c.get("fixture", "shared")], ", ".join(construct), refusal,
             cstr(str(c.get("unknown_keyword", ""))), "true" if c.get("labels") else "false",
             cint(c.get("targets", 0)),
@@ -1814,7 +1855,8 @@ def case_line(name, c, fixture_index, construct, refusal, fit_y, methods, pendin
             "true" if c.get("mode") else "false", column_case(c.get("mode"), "on_fast"), fit_form,
             "true" if c.get("gpu_only") else "false",
             # a fit of X of rank 3 (a recurrent net): the fixture's rows x cols as n x cols x 1, as capi_smoke.c
-            "true" if len(shape_dims((input_of(fit, "X") or {}).get("shape"))) == 3 else "false"))
+            "true" if len(shape_dims((input_of(fit, "X") or {}).get("shape"))) == 3 else "false",
+            ", ".join(fit_keywords)))
 
 
 def conformance_hpp(conformance, manifest, function_conformance=None, left_classes=(), left_functions=()):
@@ -1936,15 +1978,24 @@ def conformance_hpp(conformance, manifest, function_conformance=None, left_class
             skipped.append((name, "LEFT: conformance fit_form %s has no replay in cpp/tests/conformance.cpp"
                             % form_word))
             continue
-        if c.get("fit_keywords") or c.get("before_fit"):
-            # passed on EVERY fit of the case / a keyword-free partial fit first: the runner has no field for them, and
-            # a replay without them would fit another model than the case states
-            skipped.append((name, "LEFT: its %s, which cpp/tests/conformance.cpp does not replay" % " and ".join(
-                k for k in ("fit_keywords", "before_fit") if c.get(k))))
+        if c.get("before_fit"):
+            # an X-less PARTIAL_FIT before the fit: no C++ form passes it (mojolearn_member_call_named refuses
+            # PARTIAL_FIT and the generic Estimator has no X-less partial fit), and a replay without it would fit
+            # another model than the case states
+            skipped.append((name, "LEFT: its before_fit (an X-less partial fit first), which the C++ Estimator cannot "
+                            "call"))
             continue
         try:
+            # lane AUDIT-W2-GEN: the case's fit_keywords, passed on EVERY fit of the case (capi_smoke.c's FK values)
+            fit_keywords = []
+            for item in c.get("fit_keywords", []):
+                if item["kind"] not in CONSTRUCT_KINDS:
+                    raise Refused("cpp_template: conformance %s fit keyword %s has kind %r" % (
+                        name, item["param"], item["kind"]))
+                fit_keywords.append("{%s, %s}" % (cstr(item["param"]), value_expr(
+                    item["kind"], item.get("value"), item.get("cols"), "%s fit keyword %s" % (name, item["param"]))))
             case_row = case_line(name, c, fixture_index, construct, refusal, fit_y, methods, pending_methods, attrs,
-                                 pending_attrs, fit_form, fit)
+                                 pending_attrs, fit_form, fit, fit_keywords)
         except (Refused, KeyError, TypeError, ValueError) as why:
             skipped.append((name, "LEFT: the C++ case form: %s" % comment(why)))
             continue
@@ -1964,7 +2015,9 @@ def conformance_hpp(conformance, manifest, function_conformance=None, left_class
             "    ColumnCase device_on_cpu;", "    ColumnCase device_on_gpu;", "    bool has_mode;",
             "    ColumnCase mode_on_fast;", "    FitForm fit_form;",
             "    bool gpu_only;  // its fit is refused on a CPU library (needs a GPU)",
-            "    bool x3;        // its fit takes X of rank 3: the fixture as n x cols x 1", "};", "",
+            "    bool x3;        // its fit takes X of rank 3: the fixture as n x cols x 1",
+            "    mojolearn::Keywords fit_keywords;  // passed on every fit of the case (the JSON's \"fit_keywords\")",
+            "};", "",
             "inline std::vector<Case> cases() {", "    std::vector<Case> out;",
             "    out.reserve(%d);" % sum(1 for x in cases if not x.lstrip().startswith("//"))]
     out += cases

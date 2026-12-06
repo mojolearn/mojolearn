@@ -19,6 +19,7 @@
 // shard, as many shards as the host has cores (cpp/CMakeLists.txt MOJOLEARN_CPP_TEST_SHARDS). Processes, not threads:
 // the C library lets a family without MOJOLEARN_GIL_FREE run one operation at a time per process.
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -65,7 +66,10 @@ const std::vector<float> &ones_of(const Case &c) {
 /// core encodes them: the same classes, in the same order), a regressor's y the fixture's targets, else no y. The fit's
 /// form (lane A3-CPP, the case's fit_form): y only (no X: a label transformer's labels; a forecaster's series, one row
 /// of targets as capi_smoke.c passes it), or the label counts of a column of ones.
-void fit_case(Estimator &m, const Case &c, const Keywords &keywords = Keywords()) {
+void fit_case(Estimator &m, const Case &c, const Keywords &extra = Keywords()) {
+    // the case's fit_keywords on EVERY fit (capi_smoke.c's FK values; lane AUDIT-W2-GEN), then the call's own
+    Keywords keywords = c.fit_keywords;
+    for (const auto &item : extra.items()) keywords.set(item.first, item.second);
     Input X = case_x(c);
     if (c.x3) {
         // X of rank 3 (n x t x f): the fixture's rows x cols as n x cols x 1 (MOJOLEARN_X_STEPS(cols), as capi_smoke.c)
@@ -188,7 +192,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                 std::vector<double> labels;
                 for (std::int64_t i = 0; i < c.fixture->n_codes; ++i) labels.push_back(10.0 * c.fixture->y_codes[i]);
                 Estimator m(est, c.construct);
-                m.fit(X, labels);
+                m.fit(X, labels, Input(), c.fit_keywords);
                 const mojolearn::Matrix<double> classes = m.attribute<double>("classes_");
                 CHECK(classes.size() == 2 && classes[0] == 0.0 && classes[1] == 10.0);
                 const mojolearn::Matrix<double> p = m.call<double>("predict", X);
@@ -223,7 +227,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                 }
                 const mojolearn::TextLabels packed(labels);
                 Estimator m(est, c.construct);
-                m.fit(X, packed);
+                m.fit(X, packed, Input(), c.fit_keywords);
                 CHECK(m.classes_text() == (std::vector<std::string>{"Alpha", "beta"}));
                 const std::vector<std::string> p = m.call_text("predict", X);
                 CHECK(static_cast<std::int64_t>(p.size()) == c.fixture->rows);
@@ -262,7 +266,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                     Y[static_cast<std::size_t>(2 * i + 1)] = 2.0 * c.fixture->y[i];
                 }
                 Estimator m(est, c.construct);
-                m.fit(X, Input(Y.data(), n, 2));
+                m.fit(X, Input(Y.data(), n, 2), Input(), c.fit_keywords);
                 const bool predicts = mojolearn_estimator_method(c.estimator, "predict", 0, nullptr, 0, nullptr, nullptr,
                                                                  nullptr, nullptr, nullptr, nullptr, nullptr,
                                                                  nullptr) == 0;
@@ -353,9 +357,12 @@ void one_case(const Case &c, const mojolearn::Column &col) {
 
 // ---- the function cases ----
 
+/// A case array as the call takes it: its extents when the case gives a "shape" (rank 0 .. 8), else rows x cols (a
+/// vector when cols is 0). The case's own pointer: nothing copied.
 template <class T>
 Input case_array(const T *data, const conformance::FunctionArray &a) {
-    if (a.cols > 0) return Input(data, a.rows, a.cols);
+    if (!a.shape.empty()) return Input::shaped(data, a.shape);
+    if (a.cols > 0) return Input(data, {a.rows, a.cols});
     return Input(data, {a.rows});
 }
 
@@ -367,12 +374,31 @@ Input function_input(const conformance::FunctionArray &a) {
         return case_array(static_cast<const double *>(a.data), a);
     case MOJOLEARN_DTYPE_I32:
         return case_array(static_cast<const std::int32_t *>(a.data), a);
+    case MOJOLEARN_DTYPE_U8:
+        return case_array(static_cast<const std::uint8_t *>(a.data), a);
+    case MOJOLEARN_DTYPE_U32:
+        return case_array(static_cast<const std::uint32_t *>(a.data), a);
+    case MOJOLEARN_DTYPE_I8:
+        return case_array(static_cast<const std::int8_t *>(a.data), a);
+    case MOJOLEARN_DTYPE_C64:  // (re, im) float parts: std::complex<float>'s layout
+        return case_array(static_cast<const std::complex<float> *>(a.data), a);
+    case MOJOLEARN_DTYPE_C128:
+        return case_array(static_cast<const std::complex<double> *>(a.data), a);
+    case MOJOLEARN_DTYPE_TEXT:  // rows NUL-ended values, viewed
+        return Input::texts(static_cast<const char *>(a.data), a.rows);
     default:
         return case_array(static_cast<const std::int64_t *>(a.data), a);
     }
 }
 
-/// Element k of an output array, as a double (its own dtype read as stored).
+/// The number of doubles an output compares as: a complex field's (re, im) parts (capi/tests/function_smoke.c reads
+/// it into a float64 dst as 2 x count parts), else its elements.
+std::int64_t parts_of(const mojolearn::AnyArray &a) {
+    const bool complex = a.dtype() == MOJOLEARN_DTYPE_C64 || a.dtype() == MOJOLEARN_DTYPE_C128;
+    return complex ? 2 * a.size() : a.size();
+}
+
+/// Element (or complex part) k of an output array, as a double (its own dtype read as stored).
 double element(const mojolearn::AnyArray &a, std::int64_t k) {
     switch (a.dtype()) {
     case MOJOLEARN_DTYPE_F32:
@@ -383,6 +409,20 @@ double element(const mojolearn::AnyArray &a, std::int64_t k) {
         return static_cast<double>(a.data<std::int32_t>()[k]);
     case MOJOLEARN_DTYPE_I64:
         return static_cast<double>(a.data<std::int64_t>()[k]);
+    case MOJOLEARN_DTYPE_U8:
+        return static_cast<double>(a.data<std::uint8_t>()[k]);
+    case MOJOLEARN_DTYPE_U32:
+        return static_cast<double>(a.data<std::uint32_t>()[k]);
+    case MOJOLEARN_DTYPE_I8:
+        return static_cast<double>(a.data<std::int8_t>()[k]);
+    case MOJOLEARN_DTYPE_C64: {
+        const std::complex<float> z = a.data<std::complex<float>>()[k / 2];
+        return static_cast<double>(k % 2 == 0 ? z.real() : z.imag());
+    }
+    case MOJOLEARN_DTYPE_C128: {
+        const std::complex<double> z = a.data<std::complex<double>>()[k / 2];
+        return k % 2 == 0 ? z.real() : z.imag();
+    }
     default:
         return std::numeric_limits<double>::quiet_NaN();
     }
@@ -403,16 +443,44 @@ void expect_output(const mojolearn::Outputs &out, const conformance::FunctionExp
         check::fail(__LINE__, what + ": output " + x.name + " is absent");
         return;
     }
+    // lane AUDIT-W2-GEN (ABI 11): the field's dtype, a TEXT field's exact text (up to its first NUL: its first value,
+    // as capi/tests/function_smoke.c compares it) and the field's extents, when the case states them
+    if (x.dtype >= 0 && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
+        // a present array output with no array of its own is a TEXT field (its values in texts)
+        const std::int64_t got = e.array.dtype() < 0 ? MOJOLEARN_DTYPE_TEXT : e.array.dtype();
+        if (got != x.dtype) {
+            check::fail(__LINE__, what + ": output " + x.name + " has dtype " + std::to_string(got) + ", the case " +
+                                      std::to_string(x.dtype));
+            return;
+        }
+    }
+    if (x.text != nullptr) {
+        const std::string got = e.texts.empty() ? std::string() : e.texts[0];
+        if (got == x.text) {
+            check::pass();
+        } else {
+            check::fail(__LINE__, what + ": output " + x.name + " is the text <" + got + ">, the case <" + x.text + ">");
+        }
+        if (x.count == 0) return;
+    }
+    if (x.has_shape && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
+        bool same = e.array.rank() == static_cast<std::int64_t>(x.shape.size());
+        for (std::size_t a = 0; same && a < x.shape.size(); ++a) same = e.array.extent(a) == x.shape[a];
+        if (!same) {
+            check::fail(__LINE__, what + ": output " + x.name + " has another shape than the case's");
+            return;
+        }
+    }
     if (e.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) {
         CHECK(x.count == 1 && matches(x.values[0], e.number, x.tolerance, false));
         return;
     }
-    if (e.array.size() != x.count) {
-        check::fail(__LINE__, what + ": output " + x.name + " holds " + std::to_string(e.array.size()) + " values, the case " +
-                                  std::to_string(x.count));
+    if (parts_of(e.array) != x.count) {
+        check::fail(__LINE__, what + ": output " + x.name + " holds " + std::to_string(parts_of(e.array)) +
+                                  " values, the case " + std::to_string(x.count));
         return;
     }
-    const bool f32 = e.array.dtype() == MOJOLEARN_DTYPE_F32;
+    const bool f32 = e.array.dtype() == MOJOLEARN_DTYPE_F32 || e.array.dtype() == MOJOLEARN_DTYPE_C64;
     bool same = true;
     for (std::int64_t k = 0; k < x.count; ++k) same = same && matches(x.values[k], element(e.array, k), x.tolerance, f32);
     if (same) {
@@ -432,6 +500,7 @@ bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
             if (std::memcmp(&x.number, &y.number, sizeof x.number) != 0) return false;
             continue;
         }
+        if (x.texts != y.texts) return false;  // a TEXT field (ABI 11)
         if (x.array.dtype() != y.array.dtype() || x.array.bytes() != y.array.bytes()) return false;
         if (x.array.bytes() > 0 &&
             std::memcmp(x.array.raw(), y.array.raw(), static_cast<std::size_t>(x.array.bytes())) != 0) {

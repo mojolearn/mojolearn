@@ -792,6 +792,43 @@ public:
                                                       " elements has no data");
     }
 
+    /// The same, with the extents given at run time (a shape read from data: rank 0 .. MOJOLEARN_FUNCTION_RANK_MAX).
+    template <class T, detail::if_array_element<T> = 0>
+    static Input shaped(const T *data, const std::vector<std::int64_t> &shape) {
+        if (shape.size() > static_cast<std::size_t>(MOJOLEARN_FUNCTION_RANK_MAX)) {
+            throw Error("ValueError: mojolearn: an array has at most " + std::to_string(MOJOLEARN_FUNCTION_RANK_MAX) +
+                        " axes, not " + std::to_string(shape.size()));
+        }
+        Input in;
+        in.data_ = data;
+        in.dtype_ = detail::array_dtype<T>();
+        in.rank_ = static_cast<std::int64_t>(shape.size());
+        std::int64_t count = 1;
+        for (std::size_t k = 0; k < shape.size(); ++k) {
+            count = detail::checked_count(count, shape[k]);
+            in.shape_[k] = shape[k];
+        }
+        if (count > 0 && data == nullptr) {
+            throw Error("ValueError: mojolearn: an array of " + std::to_string(count) + " elements has no data");
+        }
+        return in;
+    }
+
+    /// A TEXT array of a function (ABI 11: labels or names), VIEWED: `count` NUL-ended UTF-8 values back to back in
+    /// `packed` (the caller's buffer outlives the call; TextLabels packs one), rank 1 [count]. Nothing is checked or
+    /// copied here: the core finds the values by their NULs.
+    static Input texts(const char *packed, std::int64_t count) {
+        if (count < 0 || (count > 0 && packed == nullptr)) {
+            throw Error("ValueError: mojolearn: a text array of " + std::to_string(count) + " values has no data");
+        }
+        Input in;
+        in.data_ = packed;
+        in.dtype_ = MOJOLEARN_DTYPE_TEXT;
+        in.rank_ = 1;
+        in.shape_[0] = count;
+        return in;
+    }
+
     template <class T>
     Input(MatrixView<T> v) noexcept
         : data_(v.data()), dtype_(detail::dtype_word<T>()), rank_(2), layout_(v.layout()) {
