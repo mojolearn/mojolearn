@@ -31,7 +31,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_OP_IMPORT,
-    MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MEMBER_IMPORT_DONE,
 )
 from core.member_host_surface import member_host_defaults, member_host_shape
 from core.member_host_door import member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named
@@ -44,9 +44,7 @@ from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy,
 )
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, schema_estimator, schema_estimator_name
-from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_LAYOUT_COLUMN_MAJOR
-from core.admitted_input import admitted_cast_f32
-from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
+from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.capi_error import capi_error_set, capi_error_get
 
 
@@ -77,45 +75,6 @@ def _view(data: Int, rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
     if data == 0 or rows <= 0:
         return MemberMatrix()
     return MemberMatrix(data, rows, cols, dtype)
-
-
-def _cast_view(data: Int, rows: Int, cols: Int, dtype_word: Int, ints: Bool, mut held: List[Float32]) raises -> MemberMatrix:
-    """A caller's matrix as the members take it (dense row-major float32). A float32 row-major matrix is viewed as
-    it is (no copy, as before). A float64 matrix (and, with `ints`, an int32 / int64 one), or a column-major one
-    (`dtype_word | CAPI_LAYOUT_COLUMN_MAJOR`), is cast ONCE into `held` by the core's admission cast
-    (core/admitted_input.mojo `admitted_cast_f32`: the Python door's classical float32 words and its float64
-    overflow refusal, row tasks across the host's cores), so no adapter copies it (R, Julia: column-major
-    doubles). Without `ints` an int32 view is kept as it is (a classifier's class codes). Once per public call.
-    The caller names `held` again after the member call (it is read through the view)."""
-    var dtype = dtype_word & (CAPI_LAYOUT_COLUMN_MAJOR - 1)
-    var column_major = (dtype_word & CAPI_LAYOUT_COLUMN_MAJOR) != 0
-    if data == 0 or rows <= 0:
-        return MemberMatrix()
-    if dtype == MEMBER_F32 and not column_major:
-        return MemberMatrix(data, rows, cols, MEMBER_F32)
-    var item = 0
-    var kind = CAST_KIND_FLOAT
-    if dtype == MEMBER_F32:
-        item = 4
-    elif dtype == MEMBER_F64:
-        item = 8
-    elif ints and dtype == MEMBER_I32:
-        item = 4
-        kind = CAST_KIND_SIGNED
-    elif ints and dtype == MEMBER_I64:
-        item = 8
-        kind = CAST_KIND_SIGNED
-    elif not column_major or cols == 1:
-        return MemberMatrix(data, rows, cols, dtype)  # passed through: the member takes it or refuses it in its words
-    else:
-        raise Error("ValueError: mojolearn core C API: a column-major matrix of dtype " + String(dtype)
-            + " is not cast by the library (float32, float64, int32 and int64 are)")
-    held = List[Float32](length=rows * cols, fill=0.0)
-    var s0 = item if column_major else cols * item
-    var s1 = rows * item if column_major else item
-    _ = admitted_cast_f32(data, s0, s1, rows, cols, item, kind,
-                          MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr())))
-    return MemberMatrix(Int(held.unsafe_ptr()), rows, cols, MEMBER_F32)
 
 
 def _bad_matrix(name: String, data: Int, rows: Int, cols: Int) -> String:
@@ -222,10 +181,10 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
     try:
         var plan = _plan(family, DEVICE_CPU)
         var call = MemberCall(plan.route, state)
-        var x_held = List[Float32]()
-        var y_held = List[Float32]()
-        call.x = _cast_view(x, rows, cols, x_dtype, True, x_held)
-        call.y = _cast_view(y, y_rows, y_cols, y_dtype, False, y_held)
+        # x / y as the caller gave them (a dtype word may carry MOJOLEARN_LAYOUT_COLUMN_MAJOR): the core's door
+        # casts a float64 / integer / column-major one once, where the Python door admits X (`member_host_cast`)
+        call.x = _view(x, rows, cols, x_dtype)
+        call.y = _view(y, y_rows, y_cols, y_dtype)
         call.weights = _view(weights, weights_len, 1, MEMBER_F32)
         call.classes = classes
         call.flags = flags
@@ -241,8 +200,6 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
             member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values)
         else:
             member_host_fit(plan, call)
-        _ = len(x_held)  # the cast X and y are read through the views: keep them alive past the fit
-        _ = len(y_held)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -272,15 +229,11 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
     try:
         var plan = _plan(family, DEVICE_CPU)
         var call = MemberCall(plan.route, state)
-        var x_held = List[Float32]()
-        var y_held = List[Float32]()
-        call.x = _cast_view(x, rows, cols, x_dtype, True, x_held)
-        call.y = _cast_view(y, y_rows, y_cols, y_dtype, False, y_held)
+        call.x = _view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
+        call.y = _view(y, y_rows, y_cols, y_dtype)
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = flags
         member_host_apply(plan, op, call)
-        _ = len(x_held)  # read through the views: keep them alive past the call
-        _ = len(y_held)
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
         return CAPI_OK

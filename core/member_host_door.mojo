@@ -20,6 +20,13 @@ each:
                                            `schema_words_staged`), the host route of the device the values name, NEW
   member_host_fit_named(plan, call, index, keys, values)
                                            `member_host_fit` of such a state with its fit-stage checks
+  member_host_cast(view, ints, held)       THE INPUT CAST (lane AUDIT-GEN, moved here from the C root's
+                                           `_cast_view`): a float64 / int32 / int64 X, or one whose dtype word
+                                           carries MEMBER_LAYOUT_COLUMN_MAJOR (R, Julia, Fortran order), becomes
+                                           dense row-major float32 ONCE, by the Python door's cast
+                                           (core/admitted_input.mojo `admitted_cast_f32`, row tasks over the host's
+                                           cores); fit and apply run it at the point the Python door admits X (after
+                                           the FIT stage of a named state), so a refusal keeps Python's order
 
 `plan` is the route core/member_route_resolve.mojo `member_route_host` resolved; `call` the caller's
 `MemberCall` with its views filled (`call.state` the member's state). A refusal raises the member's or the
@@ -31,7 +38,10 @@ Serial by nature: one member operation per call; the member's RUN and the admiss
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
+from core.admitted_input import admitted_cast_f32
+from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_host_surface import member_host_admit, member_host_admit_weights, member_host_estimator
 from core.member_schema import schema_check_on, schema_words_staged
 from core.member_schema_types import (
@@ -40,6 +50,11 @@ from core.member_schema_types import (
 from core.member_schema_table import schema_estimator
 from core.member_route_resolve import member_route_host
 from checks.numerics import GLOBAL_NUMERIC_MODE
+
+
+#: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
+#: tools/ops/check_capi_header.py): element (i, j) at i + j * rows. `member_host_cast` takes it off.
+comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
 
 
 struct MemberNamed(Movable):
@@ -58,8 +73,59 @@ def member_host_mask(plan: MemberPlan, state: Int) raises -> Int:
     return member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
 
 
+def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) raises -> MemberMatrix:
+    """A caller's view as the members take it (dense row-major float32). A float32 row-major view (and a
+    column-major one of one row or one column: the same layout) is returned as it is: no copy, as before. A float64
+    view (and, with `ints`, an int32 / int64 one), or a column-major one, is cast ONCE into `held` (sized here,
+    uninitialised: the cast writes every element, so no second pass) by `admitted_cast_f32` (the Python door's
+    classical float32 words and its float64 overflow refusal; row tasks across the host's cores). Without `ints`
+    an int32 view is kept as it is (a classifier's class codes). A view of another dtype passes through for the
+    member to take or refuse in its own words; a column-major one of several columns is refused here. The caller
+    names `held` again after the member call that reads the returned view. Once per public call."""
+    var dtype = view.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    var column_major = (view.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and view.rows > 1 and view.cols > 1
+    var item = 0
+    var kind = CAST_KIND_FLOAT
+    if dtype == MEMBER_F32:
+        item = 4
+    elif dtype == MEMBER_F64:
+        item = 8
+    elif ints and dtype == MEMBER_I32:
+        item = 4
+        kind = CAST_KIND_SIGNED
+    elif ints and dtype == MEMBER_I64:
+        item = 8
+        kind = CAST_KIND_SIGNED
+    var same = view  # every other field (stride, offset, home, steps) kept
+    if item == 0:
+        if column_major:
+            raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
+                + " is not cast by the core (float32, float64, int32 and int64 are)")
+        same.dtype = dtype  # passed through: the member takes it or refuses it in its own words
+        return same
+    if (dtype == MEMBER_F32 and not column_major) or not view.given() or view.cols <= 0:
+        # read as it is (no copy), or nothing to read: a view not given, or of no columns, whose refusal is the
+        # admission's in the float32 words the Python door's cast would give it
+        same.dtype = MEMBER_F32
+        return same
+    var rows = view.rows
+    var cols = view.cols
+    held = List[Float32](unsafe_uninit_length=rows * cols)
+    var first = view.data + view.offset * view.stride * item
+    var s0 = item if column_major else view.stride * item
+    var s1 = rows * item if column_major else item
+    _ = admitted_cast_f32(first, s0, s1, rows, cols, item, kind,
+                          MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr())))
+    return MemberMatrix(Int(held.unsafe_ptr()), rows, cols, MEMBER_F32)
+
+
 def member_host_fit(plan: MemberPlan, mut call: MemberCall) raises:
-    """Admit, FIT, then make the fitted state own what it would otherwise read from the caller's arrays."""
+    """Cast (`member_host_cast`), admit, FIT, then make the fitted state own what it would otherwise read from the
+    caller's arrays."""
+    var x_held = List[Float32]()
+    var y_held = List[Float32]()
+    call.x = member_host_cast(call.x, True, x_held)
+    call.y = member_host_cast(call.y, False, y_held)
     var mask = member_host_mask(plan, call.state)
     member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, call.weights, call.classes,
                       member_host_estimator(plan.family, mask))
@@ -68,14 +134,22 @@ def member_host_fit(plan: MemberPlan, mut call: MemberCall) raises:
         var held = MemberCall(plan.route, call.state)
         held.flags = MEMBER_EXPORT_OWN
         _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
+    _ = len(x_held)  # the cast X and y are read through call's views: keep them alive past the FIT and the own
+    _ = len(y_held)
 
 
 def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) raises:
-    """Admit `operation`'s x (and y), then run it."""
+    """Cast (`member_host_cast`), admit `operation`'s x (and y), then run it."""
+    var x_held = List[Float32]()
+    var y_held = List[Float32]()
+    call.x = member_host_cast(call.x, True, x_held)
+    call.y = member_host_cast(call.y, False, y_held)
     var mask = member_host_mask(plan, call.state)
     member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0,
                       member_host_estimator(plan.family, mask))
     _ = member_call(plan.member, operation, call)
+    _ = len(x_held)  # read through call's views: keep them alive past the operation
+    _ = len(y_held)
 
 
 def member_host_fit_named(plan: MemberPlan, mut call: MemberCall, index: Int, keys: List[String],
@@ -86,6 +160,12 @@ def member_host_fit_named(plan: MemberPlan, mut call: MemberCall, index: Int, ke
     built once for the fit; nothing here runs on a predict."""
     var e = schema_estimator(index)
     schema_check_on(e, keys, values, SCHEMA_STAGE_FIT, True)
+    # X is cast where the Python door admits it: after the FIT stage (a bad fit-stage value is refused before an
+    # overflowing float64 X, as in Python)
+    var x_held = List[Float32]()
+    var y_held = List[Float32]()
+    call.x = member_host_cast(call.x, True, x_held)
+    call.y = member_host_cast(call.y, False, y_held)
     var mask = member_host_mask(plan, call.state)
     member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes,
                       member_host_estimator(plan.family, mask))
@@ -97,6 +177,8 @@ def member_host_fit_named(plan: MemberPlan, mut call: MemberCall, index: Int, ke
         var held = MemberCall(plan.route, call.state)
         held.flags = MEMBER_EXPORT_OWN
         _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
+    _ = len(x_held)  # the cast X and y are read through call's views: keep them alive past the FIT and the own
+    _ = len(y_held)
 
 
 def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
