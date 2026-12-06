@@ -112,7 +112,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
 from neighbors.neighbors_kde_run import kde_query_finite_status
 from core.member_families import MEMBER_FAMILY_DENSITY
@@ -948,6 +948,11 @@ def _density_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 1
         call[].classes = 0
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == KDE_SAMPLE:
+            # KernelDensity.sample's sizing (lane GENFIX3; core/member_host_door.mojo `member_host_call_result`):
+            # 1 x 1, so the call itself refuses in the class's words (KDE_SAMPLE_TEXT) before it writes anything
+            call[].dst.rows = 1
+            return 0
         # The kind: the state's, else NEW word 0. DBSCAN predict: int32
         # labels; KernelDensity score_samples: float32 log densities.
         var which = -1
