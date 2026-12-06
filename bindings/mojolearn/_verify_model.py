@@ -115,19 +115,21 @@ def _graph_words(model, expect):
     from ._verify_api_neural import SEQUENTIAL_GRAPH_LAYERS
     if not any(layer[0] in SEQUENTIAL_GRAPH_LAYERS for layer in model.layers):  # glue: the model's layer names
         return None
-    nodes = int(model._sample_shape[0])
-    return {"kind": _GRAPH_RING, "nodes": nodes, "edges": 2 * nodes}
+    # the edge count is the native ring's (`_ring_graph` fills it in): 2N, or N for one or two nodes
+    return {"kind": _GRAPH_RING, "nodes": int(model._sample_shape[0]), "edges": None}
 
 
 def _ring_graph(b, words):
-    """The probe's ring graph as the edge index (2, edges) int32: Mojo writes it (verify_ring_graph)."""
+    """The probe's ring graph as the edge index (2, edges) int32: Mojo writes it (verify_ring_graph) and says how
+    many edges it has (at most 2 * nodes); an expected report's edge count must agree. Fills ``words["edges"]``."""
     np = _np()
-    edges = int(words["edges"])
-    g = np.empty((2, edges), dtype=np.int32)
-    made = int(b.verify_ring_graph(g.ctypes.data, int(words["nodes"])))  # verification: probe graph made before the run
-    if made != edges:
-        raise ValueError(f"the probe ring over {words['nodes']} nodes has {made} edges; the report says {edges}")
-    return g
+    nodes = int(words["nodes"])
+    flat = np.empty(4 * max(nodes, 1), dtype=np.int32)  # room for (2, 2 * nodes)
+    made = int(b.verify_ring_graph(flat.ctypes.data, nodes))  # verification: probe graph made before the run
+    if words["edges"] is not None and made != int(words["edges"]):
+        raise ValueError(f"the probe ring over {nodes} nodes has {made} edges; the report says {words['edges']}")
+    words["edges"] = made
+    return np.ascontiguousarray(flat[:2 * made].reshape(2, made))
 
 
 def _install(numeric_mode):

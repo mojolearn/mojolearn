@@ -229,9 +229,31 @@ def test_probe_ring_graph_words():
     g = np.empty((2, 10), dtype=np.int32)
     assert _b().verify_ring_graph(g.ctypes.data, 5) == 10
     assert g.tolist() == [[0, 1, 2, 3, 4, 1, 2, 3, 4, 0], [1, 2, 3, 4, 0, 0, 1, 2, 3, 4]]
-    one = np.empty((2, 2), dtype=np.int32)
-    assert _b().verify_ring_graph(one.ctypes.data, 1) == 2
-    assert one.tolist() == [[0, 0], [0, 0]]
+    # the small rings, each directed edge once (audit-decisions): one node, its self-loop; two nodes, 0 - 1 both ways
+    one = np.empty((2, 1), dtype=np.int32)
+    assert _b().verify_ring_graph(one.ctypes.data, 1) == 1
+    assert one.tolist() == [[0], [0]]
+    two = np.empty((2, 2), dtype=np.int32)
+    assert _b().verify_ring_graph(two.ctypes.data, 2) == 2
+    assert two.tolist() == [[0, 1], [1, 0]]
+
+
+@pytest.mark.parametrize("nodes,edges", [(1, 1), (2, 2), (3, 6)])
+def test_small_graph_model_saves_and_replays(nodes, edges, tmp_path, capsys):
+    # The probe ring of a one- or two-node sample (no doubled edge) is recorded and replayed with no user input.
+    S = ml.Sequential
+    m = S(input_shape=(nodes, 3), numeric_mode="identical").gcn_conv(4).flatten().linear(1)
+    m.compile(optimizer="sgd", lr=0.125)
+    x = ((np.arange(nodes * 3, dtype=np.float32) % 5) - 2).reshape(1, nodes, 3) / 8
+    ring = [[k for k in range(nodes)], [(k + 1) % nodes for k in range(nodes)]]
+    m.fit(x, np.array([0.25], np.float32), epochs=1, batch_size=1, shuffle=False, seed=7,
+          graph=np.array(ring, np.int64))
+    ck = tmp_path / "small.ckpt"
+    m.save_checkpoint(ck)
+    rep = _read(_verify_model.sidecar_path(ck))
+    assert rep["graph"] == {"kind": "ring", "nodes": nodes, "edges": edges}
+    assert cli(["verify-model", str(ck)]) == 0
+    capsys.readouterr()
 
 
 @pytest.mark.parametrize("method", ["gcn_conv", "sage_conv", "gat_conv", "gin_conv"])
