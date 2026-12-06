@@ -83,10 +83,17 @@ conformance cases are Rust data.
   `numeric_mode_used()`, `vendor_used()`; a fit output (`fit_transform`) is sized from its own X
   (`MOJOLEARN_SIZE_FIT_OUTPUT`). Methods whose outputs are a RESULT (a splitter's `split`, data-sized outputs, the
   names of `get_feature_names_out`) give `Outputs` by field name; a method without X is called with x NULL;
-  `__len__` / `__iter__` / `__getitem__` are `len` (with `is_empty`) / `items` / `get`. An attribute whose rank a
+  `__len__` / `__iter__` / `__getitem__` are `len` (with `is_empty`) / `items` / `get` (no `Index` impl: `Index`
+  lends a reference into the value and cannot fail, and each item is the core's answer to a call; no `IntoIterator`:
+  the core answers every item in one RESULT call that can refuse, so `items()` returns it whole). An attribute whose rank a
   setting decides is an `NdArray` of the state's shape; a handle-valued attribute gives owned `Estimator`s. Values gain
   `Value::Integers` / `Value::Texts`; `get_param` answers a value's elements. `SparseMatrix` (CSR / CSC / COO over the
   caller's slices, the header's `mojolearn_sparse` descriptor) passes where X goes; `View::sequences` is X of rank 3.
+- Two ways to keep a fitted model, one per case (the header decides): `save()` is the core's model file and the form
+  to use wherever the class has a model format (one format for every language; Python reads it); `save_state()` is the
+  header's block recipe (export / import / labels restore) for a class the core has no model format for yet, and its
+  `to_bytes` form is this crate's only. The block form goes when the core serves a model format for every class (or
+  the manifest names each class's format, so one `save` can choose).
 
 ## What a publication to crates.io would need (nothing is published)
 

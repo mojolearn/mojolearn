@@ -3502,6 +3502,13 @@ impl Estimator {
     /// bytes of a fit on text labels: a fitted classifier keeps its classes beside its blocks, header
     /// mojolearn_member_labels_restore). [`Estimator::restore_state`] makes a fitted estimator from it again;
     /// [`SavedState::to_bytes`] writes it for another process. Refused for an unfitted state, in the member's words.
+    ///
+    /// Which form to use: [`Estimator::save`] (the core's MODEL FILE, one format for every language, read by the
+    /// Python package too) wherever the estimator's class has a model format; this BLOCK form is the header's
+    /// SAVE / RESTORE recipe (mojolearn_member_export / _import / _labels_restore) for a class that has none (the core
+    /// serves model formats for a subset of the classes: naive Bayes, the MLPs, the discriminants and others have
+    /// none yet), and its bytes are this crate's only (Python does not read them). Both stay until the core gives every
+    /// class a model format (or the manifest says per class which has one, so one `save` can choose): audit-a3-rust.
     pub fn save_state(&self) -> Result<SavedState> {
         if !self.params_known {
             return Err(Error::adapter(
