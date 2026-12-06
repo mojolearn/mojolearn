@@ -79,6 +79,7 @@ OP_PARTIAL_FIT = 11
 SIZE_FIT_OUTPUT = 281474976710656
 BLOCK_BY_INDEX = 1
 IMPORT_DONE = 2
+CAN_EXPORT = 1024
 CAN_NOTICES = 134217728
 GIL_FREE = 268435456
 OUTPUT_KIND_SCALAR = 0
@@ -1838,8 +1839,13 @@ class _Estimator:
         return (_restore, (type(self), params, saved))
 
     def _save(self):
-        """Every fitted block of the state (mojolearn_member_export by index) and the labels the core keeps."""
+        """Every fitted block of the state (mojolearn_member_export by index) and the labels the core keeps; for a kind
+        without MOJOLEARN_CAN_EXPORT (no blocks to export), its model file (mojolearn_model_save), which the core
+        refuses in words for a format it does not serve."""
         d = self.__dict__
+        if not d["_mask"] & CAN_EXPORT:
+            return {"abi": _K.ABI_VERSION, "schema_hash": _K.SCHEMA_HASH, "model_file": self.save_bytes(),
+                    "y_matrix": d["_y_matrix"]}
         blocks = []
         classes = c_int64(0)
         with d["_lock"]:
@@ -1893,6 +1899,27 @@ class _Estimator:
                              "and schema %d: fit it again" % (self._NAME, saved["abi"], saved["schema_hash"],
                                                               _K.ABI_VERSION, _K.SCHEMA_HASH))
         d = self.__dict__
+        if "model_file" in saved:
+            # the model file of a kind without exported blocks: a loaded state replaces the one made from the
+            # parameters (freed), as load_bytes makes it
+            data = saved["model_file"]
+            family, state = c_int64(-1), c_int64(0)
+            src = ctypes.create_string_buffer(data, max(len(data), 1))
+            with _PROCESS_LOCK:
+                rc = _model_load(ctypes.addressof(src) if len(data) else None, len(data),
+                                 _device_word(d.get("device")), byref(family), byref(state))
+            if rc:
+                _raise("model_load", rc)
+            old = d["_finalizer"]
+            try:
+                self._adopt(family.value, state.value, fitted=True)
+            except BaseException:
+                _release_adopted(self, family.value, state.value)
+                raise
+            old()
+            d["_y_matrix"] = saved["y_matrix"]
+            self._restore_labels()
+            return self
         with d["_lock"]:
             h = self._live()
             last = len(saved["blocks"]) - 1
