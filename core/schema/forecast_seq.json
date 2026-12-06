@@ -1,0 +1,215 @@
+{
+  "family": "FORECAST_SEQ",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_x_sequence_theta.py AutoTheta.__init__ (season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None), inherited by Theta / OptimizedTheta / DynamicTheta / DynamicOptimizedTheta (their model is fixed: bindings/mojolearn/_x_sequence_theta.py:431); bindings/mojolearn/_x_sequence_ets.py ETS.__init__ (season_length=1, model='AAN', damped=True, alpha=None, beta=None, phi=None, gamma=None, numeric_mode=None, device=None) and DampedETS.__init__ (season_length=1, error='A', alpha=None, beta=None, phi=None, numeric_mode=None, device=None); bindings/forecast_initialize_pyapi_pack.mojo:21 `forecast_initialize` (CONSTRUCTION: device, every setting a native scalar (`_scalar`), theta: decomposition_type, model, int(season_length); ETS: the model letters, damped, int(season_length), the seasonal rules); bindings/xseq_forecast_native_door.mojo:175 `theta_member_words` and :474 `ets_member_words` (read at the first PREDICT: the fixed settings' float(), the model code, the decomposition, season_length); sequence/forecast_seq_member.mojo:295-315 (the ETS fit checks) and :659 `_new` (the member's own ranges)",
+  "estimators": [
+    {
+      "name": "AutoTheta",
+      "kind": 0,
+      "role": "regressor",
+      "forecaster": true,
+      "python": "bindings/mojolearn/_x_sequence_theta.py",
+      "doc": "Automatic theta model selection.",
+      "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 0.0, "2": -1.0},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "decomposition_type", "type": "enum", "default": "multiplicative", "pack": {"word": 3}, "spellings": {"multiplicative": 0, "additive": 1}, "enum_text": "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "kind_texts": ["ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Seasonal decomposition used when the series tests as seasonal."},
+        {"name": "model", "type": "enum", "default": null, "pack": {"word": 2}, "spellings": {"STM": 0, "OTM": 1, "DSTM": 2, "DOTM": 3}, "enum_text": "ValueError: model must be STM, OTM, DSTM, DOTM or None", "kind_texts": ["ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str|None", "doc": "The theta model to fit."},
+        {"name": "season_length", "type": "number", "truncate": true, "default": 1, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "min": {"value": 1.0, "inclusive": true, "text": "member ABI: a theta member's season, model, decomposition or mask word is out of range"}, "range_stage": "predict", "stage": "construct", "value": "int", "doc": "Number of observations per season."},
+        {"name": "initial_smoothed", "type": "number", "default": null, "none": 0.0, "pack": {"word": 5}, "mask_bit": {"word": 4, "bit": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the initial smoothed level; None estimates it."},
+        {"name": "alpha", "type": "number", "default": null, "none": 0.0, "pack": {"word": 6}, "mask_bit": {"word": 4, "bit": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the smoothing parameter; None estimates it."},
+        {"name": "theta", "type": "number", "default": null, "none": 0.0, "pack": {"word": 7}, "mask_bit": {"word": 4, "bit": 4}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the theta coefficient; None estimates it."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "numeric_mode must be fast, identical or None", "stage": "predict", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["h:int"], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
+        {"name": "model_", "block": "FAMILY+1", "column": 4, "names": {"0": "STM", "1": "OTM", "2": "DSTM", "3": "DOTM"}, "shape": "[s]", "dtype": "str", "doc": "The theta model used for each series."}
+      ]
+    },
+    {
+      "name": "Theta",
+      "inherits_init": "AutoTheta",
+      "kind": 0,
+      "role": "regressor",
+      "forecaster": true,
+      "python": "bindings/mojolearn/_x_sequence_theta.py",
+      "doc": "The standard theta model (STM).",
+      "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 0.0, "2": 0.0},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "decomposition_type", "type": "enum", "default": "multiplicative", "pack": {"word": 3}, "spellings": {"multiplicative": 0, "additive": 1}, "enum_text": "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "kind_texts": ["ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Seasonal decomposition used when the series tests as seasonal."},
+        {"name": "model", "type": "enum", "default": null, "spellings": {"STM": 0, "OTM": 1, "DSTM": 2, "DOTM": 3}, "enum_text": "ValueError: model must be STM, OTM, DSTM, DOTM or None", "kind_texts": ["ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str|None", "doc": "Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta."},
+        {"name": "season_length", "type": "number", "truncate": true, "default": 1, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "min": {"value": 1.0, "inclusive": true, "text": "member ABI: a theta member's season, model, decomposition or mask word is out of range"}, "range_stage": "predict", "stage": "construct", "value": "int", "doc": "Number of observations per season."},
+        {"name": "initial_smoothed", "type": "number", "default": null, "none": 0.0, "pack": {"word": 5}, "mask_bit": {"word": 4, "bit": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the initial smoothed level; None estimates it."},
+        {"name": "alpha", "type": "number", "default": null, "none": 0.0, "pack": {"word": 6}, "mask_bit": {"word": 4, "bit": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the smoothing parameter; None estimates it."},
+        {"name": "theta", "type": "number", "default": null, "none": 0.0, "pack": {"word": 7}, "mask_bit": {"word": 4, "bit": 4}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the theta coefficient; None estimates it."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "numeric_mode must be fast, identical or None", "stage": "predict", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["h:int"], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
+        {"name": "model_", "block": "FAMILY+1", "column": 4, "names": {"0": "STM", "1": "OTM", "2": "DSTM", "3": "DOTM"}, "shape": "[s]", "dtype": "str", "doc": "The theta model used for each series."}
+      ]
+    },
+    {
+      "name": "OptimizedTheta",
+      "inherits_init": "AutoTheta",
+      "kind": 0,
+      "role": "regressor",
+      "forecaster": true,
+      "python": "bindings/mojolearn/_x_sequence_theta.py",
+      "doc": "The optimized theta model (OTM).",
+      "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 0.0, "2": 1.0},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "decomposition_type", "type": "enum", "default": "multiplicative", "pack": {"word": 3}, "spellings": {"multiplicative": 0, "additive": 1}, "enum_text": "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "kind_texts": ["ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Seasonal decomposition used when the series tests as seasonal."},
+        {"name": "model", "type": "enum", "default": null, "spellings": {"STM": 0, "OTM": 1, "DSTM": 2, "DOTM": 3}, "enum_text": "ValueError: model must be STM, OTM, DSTM, DOTM or None", "kind_texts": ["ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str|None", "doc": "Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta."},
+        {"name": "season_length", "type": "number", "truncate": true, "default": 1, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "min": {"value": 1.0, "inclusive": true, "text": "member ABI: a theta member's season, model, decomposition or mask word is out of range"}, "range_stage": "predict", "stage": "construct", "value": "int", "doc": "Number of observations per season."},
+        {"name": "initial_smoothed", "type": "number", "default": null, "none": 0.0, "pack": {"word": 5}, "mask_bit": {"word": 4, "bit": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the initial smoothed level; None estimates it."},
+        {"name": "alpha", "type": "number", "default": null, "none": 0.0, "pack": {"word": 6}, "mask_bit": {"word": 4, "bit": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the smoothing parameter; None estimates it."},
+        {"name": "theta", "type": "number", "default": null, "none": 0.0, "pack": {"word": 7}, "mask_bit": {"word": 4, "bit": 4}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the theta coefficient; None estimates it."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "numeric_mode must be fast, identical or None", "stage": "predict", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["h:int"], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
+        {"name": "model_", "block": "FAMILY+1", "column": 4, "names": {"0": "STM", "1": "OTM", "2": "DSTM", "3": "DOTM"}, "shape": "[s]", "dtype": "str", "doc": "The theta model used for each series."}
+      ]
+    },
+    {
+      "name": "DynamicTheta",
+      "inherits_init": "AutoTheta",
+      "kind": 0,
+      "role": "regressor",
+      "forecaster": true,
+      "python": "bindings/mojolearn/_x_sequence_theta.py",
+      "doc": "The dynamic standard theta model (DSTM).",
+      "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 0.0, "2": 2.0},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "decomposition_type", "type": "enum", "default": "multiplicative", "pack": {"word": 3}, "spellings": {"multiplicative": 0, "additive": 1}, "enum_text": "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "kind_texts": ["ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Seasonal decomposition used when the series tests as seasonal."},
+        {"name": "model", "type": "enum", "default": null, "spellings": {"STM": 0, "OTM": 1, "DSTM": 2, "DOTM": 3}, "enum_text": "ValueError: model must be STM, OTM, DSTM, DOTM or None", "kind_texts": ["ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str|None", "doc": "Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta."},
+        {"name": "season_length", "type": "number", "truncate": true, "default": 1, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "min": {"value": 1.0, "inclusive": true, "text": "member ABI: a theta member's season, model, decomposition or mask word is out of range"}, "range_stage": "predict", "stage": "construct", "value": "int", "doc": "Number of observations per season."},
+        {"name": "initial_smoothed", "type": "number", "default": null, "none": 0.0, "pack": {"word": 5}, "mask_bit": {"word": 4, "bit": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the initial smoothed level; None estimates it."},
+        {"name": "alpha", "type": "number", "default": null, "none": 0.0, "pack": {"word": 6}, "mask_bit": {"word": 4, "bit": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the smoothing parameter; None estimates it."},
+        {"name": "theta", "type": "number", "default": null, "none": 0.0, "pack": {"word": 7}, "mask_bit": {"word": 4, "bit": 4}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the theta coefficient; None estimates it."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "numeric_mode must be fast, identical or None", "stage": "predict", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["h:int"], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
+        {"name": "model_", "block": "FAMILY+1", "column": 4, "names": {"0": "STM", "1": "OTM", "2": "DSTM", "3": "DOTM"}, "shape": "[s]", "dtype": "str", "doc": "The theta model used for each series."}
+      ]
+    },
+    {
+      "name": "DynamicOptimizedTheta",
+      "inherits_init": "AutoTheta",
+      "kind": 0,
+      "role": "regressor",
+      "forecaster": true,
+      "python": "bindings/mojolearn/_x_sequence_theta.py",
+      "doc": "The dynamic optimized theta model (DOTM).",
+      "signature": ["season_length", "decomposition_type", "model", "initial_smoothed", "alpha", "theta", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 0.0, "2": 3.0},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "decomposition_type", "type": "enum", "default": "multiplicative", "pack": {"word": 3}, "spellings": {"multiplicative": 0, "additive": 1}, "enum_text": "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "kind_texts": ["ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "", "ValueError: decomposition_type must be 'multiplicative' or 'additive'", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Seasonal decomposition used when the series tests as seasonal."},
+        {"name": "model", "type": "enum", "default": null, "spellings": {"STM": 0, "OTM": 1, "DSTM": 2, "DOTM": 3}, "enum_text": "ValueError: model must be STM, OTM, DSTM, DOTM or None", "kind_texts": ["ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "ValueError: model must be STM, OTM, DSTM, DOTM or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str|None", "doc": "Ignored: this class always uses its own theta model; the argument is accepted for signature compatibility with AutoTheta."},
+        {"name": "season_length", "type": "number", "truncate": true, "default": 1, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "min": {"value": 1.0, "inclusive": true, "text": "member ABI: a theta member's season, model, decomposition or mask word is out of range"}, "range_stage": "predict", "stage": "construct", "value": "int", "doc": "Number of observations per season."},
+        {"name": "initial_smoothed", "type": "number", "default": null, "none": 0.0, "pack": {"word": 5}, "mask_bit": {"word": 4, "bit": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the initial smoothed level; None estimates it."},
+        {"name": "alpha", "type": "number", "default": null, "none": 0.0, "pack": {"word": 6}, "mask_bit": {"word": 4, "bit": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the smoothing parameter; None estimates it."},
+        {"name": "theta", "type": "number", "default": null, "none": 0.0, "pack": {"word": 7}, "mask_bit": {"word": 4, "bit": 4}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fixes the theta coefficient; None estimates it."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "numeric_mode must be fast, identical or None", "stage": "predict", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["h:int"], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,8]", "dtype": "F32", "doc": "Per-series fit summary; column 4 is the index of the chosen model in (\"STM\", \"OTM\", \"DSTM\", \"DOTM\")."},
+        {"name": "model_", "block": "FAMILY+1", "column": 4, "names": {"0": "STM", "1": "OTM", "2": "DSTM", "3": "DOTM"}, "shape": "[s]", "dtype": "str", "doc": "The theta model used for each series."}
+      ]
+    },
+    {
+      "name": "ETS",
+      "kind": 1,
+      "role": "regressor",
+      "forecaster": true,
+      "python": "bindings/mojolearn/_x_sequence_ets.py",
+      "doc": "Exponential smoothing (ETS) with a fixed model.",
+      "signature": ["season_length", "model", "damped", "alpha", "beta", "phi", "gamma", "numeric_mode", "device"],
+      "words": 14,
+      "fixed": {"0": 1.0},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "model", "type": "ets_spec", "default": "AAN", "rule": "ets_spec_check", "rule_params": ["damped", "season_length"], "rule_reads_str": true, "pack": {"letters": 2}, "kind_texts": ["", "", "", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Three letters: error (``A``/``M``), trend (``N``/``A``) and season (``N``/``A``/``M``)."},
+        {"name": "damped", "type": "truthy", "default": true, "pack": {"word": 5}, "kind_texts": ["", "", "", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "bool", "doc": "Damp the trend. Requires a trend (``model[1] == \"A\"``)."},
+        {"name": "season_length", "type": "number", "truncate": true, "default": 1, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "min": {"value": 1.0, "inclusive": true, "text": "member ABI: an ETS member's season, letter, damped or mask word is out of range"}, "range_stage": "predict", "stage": "construct", "value": "int", "doc": "Number of observations per season; must be greater than 1 for a seasonal model and at most 58."},
+        {"name": "alpha", "type": "number", "default": null, "none": 0.0, "pack": {"word": 7}, "mask_bit": {"word": 6, "bit": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fix the level smoothing parameter; None estimates it."},
+        {"name": "beta", "type": "number", "default": null, "none": 0.0, "pack": {"word": 8}, "mask_bit": {"word": 6, "bit": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fix the trend smoothing parameter; None estimates it."},
+        {"name": "phi", "type": "number", "default": null, "none": 0.0, "pack": {"word": 9}, "mask_bit": {"word": 6, "bit": 4}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fix the damping parameter; None estimates it."},
+        {"name": "gamma", "type": "number", "default": null, "none": 0.0, "pack": {"word": 10}, "mask_bit": {"word": 6, "bit": 8}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fix the seasonal smoothing parameter; None estimates it."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "numeric_mode must be fast, identical or None", "stage": "predict", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["h:int"], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,10]", "dtype": "F32", "doc": "Per-series fit summary."},
+        {"name": "seasonal_states_", "block": "FAMILY+2", "shape": "[s,m]", "dtype": "F32", "doc": "Final seasonal states, for seasonal models only."}
+      ]
+    },
+    {
+      "name": "DampedETS",
+      "kind": 1,
+      "role": "regressor",
+      "forecaster": true,
+      "python": "bindings/mojolearn/_x_sequence_ets.py",
+      "doc": "Holt's damped additive trend model, ETS(A,Ad,N).",
+      "signature": ["season_length", "error", "alpha", "beta", "phi", "numeric_mode", "device"],
+      "words": 14,
+      "fixed": {"0": 1.0, "3": 1.0, "4": 0.0, "5": 1.0},
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "error", "type": "ets_spec", "default": "A", "spec_suffix": "AN", "spec_damped": true, "rule": "ets_spec_check", "rule_params": ["season_length"], "pack": {"letters": 2}, "kind_texts": ["TypeError: DampedETS error requires a native string", "TypeError: DampedETS error requires a native string", "TypeError: DampedETS error requires a native string", "", "TypeError: DampedETS error requires a native string", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Additive or multiplicative errors."},
+        {"name": "season_length", "type": "number", "truncate": true, "default": 1, "pack": {"word": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "min": {"value": 1.0, "inclusive": true, "text": "member ABI: an ETS member's season, letter, damped or mask word is out of range"}, "range_stage": "predict", "stage": "construct", "value": "int", "doc": "Number of observations per season (no season is fitted)."},
+        {"name": "alpha", "type": "number", "default": null, "none": 0.0, "pack": {"word": 7}, "mask_bit": {"word": 6, "bit": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fix the level smoothing parameter; None estimates it."},
+        {"name": "beta", "type": "number", "default": null, "none": 0.0, "pack": {"word": 8}, "mask_bit": {"word": 6, "bit": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fix the trend smoothing parameter; None estimates it."},
+        {"name": "phi", "type": "number", "default": null, "none": 0.0, "pack": {"word": 9}, "mask_bit": {"word": 6, "bit": 4}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "predict", "value": "float|None", "doc": "Fix the damping parameter; None estimates it."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "numeric_mode must be fast, identical or None", "stage": "predict", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["h:int"], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "info_", "block": "FAMILY+1", "shape": "[s,10]", "dtype": "F32", "doc": "Per-series fit summary."}
+      ]
+    }
+  ],
+  "stages": "construct (bindings/forecast_initialize_pyapi_pack.mojo:47-70): device; every setting a native scalar (the tuple kind's text, `_scalar`, raised for any setting before the value checks: a double fault with a tuple and a bad decomposition_type reports the tuple in Python, the decomposition here); decomposition_type; model (validated for the fixed-model classes too, then replaced by their own: FINDING, the docs call it ignored); int(season_length). predict (the first PREDICT: bindings/xseq_forecast_native_door.mojo:175 `theta_member_words`, the member NEW): float() of initial_smoothed / alpha / theta, the route's numeric_mode, season_length >= 1 (the member NEW's own words, sequence/forecast_seq_member.mojo:668). ETS / DampedETS: construct: device, the scalars, the model letters with damped and season_length (core rule sequence/forecast_seq_admit.mojo `ets_spec_check`, the door's order and words); predict: float() of alpha / beta / phi / gamma and the numeric_mode; the fit (the member's own: length, positivity, tiny data, parameter count) is FIT."
+}

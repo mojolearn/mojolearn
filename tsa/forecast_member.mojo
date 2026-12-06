@@ -93,6 +93,7 @@ from core.arima_run import (
 )
 from arima.tsa_arima_run import _penalties
 from arima.tsa_arima_resident_run import arima_resident_words
+from tsa.forecast_admit import forecast_admit_series
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -365,6 +366,7 @@ def _fit_major(slot: _SlotP, call: _CallP) raises:
     _dense(call[].y, MEMBER_F32, "the series y (series x observations)")
     var batch = call[].y.rows
     var n_obs = call[].y.cols
+    forecast_admit_series(batch, n_obs)  # the door's words (lane fam1-g); the Python door checked first
     var n_exog = 0
     if call[].x.rows > 0:
         _dense(call[].x, MEMBER_F32, "the regressors x ((series * observations) x n_exog)")
@@ -425,6 +427,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _dense(call[].y, MEMBER_F32, "the series y (observations x series)")
     var n_obs = call[].y.rows
     var batch = call[].y.cols
+    forecast_admit_series(batch, n_obs)  # the door's words (lane fam1-g): the C / meta form had no empty check
     var n_exog = 0
     if call[].x.rows > 0:
         _dense(call[].x, MEMBER_F32, "the regressors x (observations x n_exog)")

@@ -150,6 +150,7 @@ from autograd.batch_source import SOURCE_PART_WORDS, RNN_STREAM_MONITOR_WORDS, R
 from sequence.fit_loop_words import fit_loop_words
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from sequence.lr_table import LrSpec
+from sequence.sequence_admit import sequence_admit_x, sequence_admit_target
 from training.optimizer_schedule_plan import optimizer_schedule_evaluation
 
 comptime _CHUNK = 256
@@ -325,8 +326,8 @@ def _whole(call: _CallP, estimator: String) raises:
 def _sequences(view: MemberMatrix, estimator: String) raises -> Int:
     """X as (rows, T, F): returns T."""
     _dense(view, MEMBER_F32, "X", estimator)
-    if view.steps < 1 or view.cols % view.steps != 0:
-        raise Error("X must be 3-D: (n_samples, n_timesteps, n_features)")
+    # the door's words (lane fam1-g; was the same sentence without "ValueError: "): every fit and predict form
+    sequence_admit_x(view.cols, view.steps)
     return view.steps
 
 
@@ -356,8 +357,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var n = seq_rows_count(call)
     var d = call[].x.cols // steps_t
     xseq_run_rnn_dims_check(n, steps_t)
-    if call[].y.rows != call[].x.rows:
-        raise Error("ValueError: X and y have different numbers of rows")
+    # THE DOOR'S ADMISSION IN CORE (lane fam1-g): y against X's sequences in the public door's words (was "X and y
+    # have different numbers of rows"); the same comparison of the whole views.
+    sequence_admit_target(slot[].classifier, call[].x.rows, call[].y.rows)
     # THE RESIDENT ROUTE (core/seq_member_rows.mojo): X in the scope's store
     # and the fold taken on the device (or gathered on the host); the fold's
     # targets taken in host row tasks.

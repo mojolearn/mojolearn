@@ -141,6 +141,7 @@ from sequence.xseq_neural_run import (
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -407,8 +408,10 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = seq_rows_count(call)
     var d = call[].x.cols
-    if call[].y.rows != call[].x.rows:
-        raise Error("ValueError: X and y have different numbers of rows")
+    # THE DOOR'S ADMISSION IN CORE (lane fam1-g): the public door's shape sentence
+    # (bindings/member_mlp_boundary_door.mojo:639-640), so a C / R / Mojo caller gets the door's words; the
+    # Python door checks first (same text). Was "X and y have different numbers of rows" (rows only).
+    mlp_admit_fit(call[].x.rows, d, call[].y.rows, call[].y.cols)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var o: Int
     var n_out: Int
@@ -419,8 +422,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if call[].y.cols != 1:
             raise Error("NotImplementedError: multilabel targets are not implemented")
         var k = call[].classes
-        if k < 2:
-            raise Error("MLPClassifier needs at least two classes")
+        mlp_admit_classes(k)  # the door's words (lane fam1-g; was the same sentence without "ValueError: ")
         if k == 2:
             o = 1
             n_out = 1
