@@ -74,7 +74,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.function_call import (
     FunctionPlan, FunctionLayout, FunctionRoute, FunctionView, function_plan_make, function_call_body,
     function_admit_keys, function_bind_dims, function_dims_from_params, function_output_active,
-    function_output_shape, FUNCTION_OUTPUT_DATA,
+    function_output_extent, FUNCTION_OUTPUT_DATA, FUNCTION_SIZE_WORDS,
 )
 # THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5)
 from core.function_schema_table import (
@@ -291,9 +291,11 @@ def function_run(id: Int, keys: List[String], values: List[SchemaValue], array_k
 
 def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                    arrays: List[FunctionView]) raises -> List[Int]:
-    """Each VISIBLE output's (rows, cols, dtype), three words an output, in `mojolearn_function_output`'s order, for
-    these named values and arrays (cols 0: a vector; a scalar 1, 0; a data-sized output rows -1: known after the
-    call, read from the RESULT; an output that does NOT EXIST for these values, `when_slot`, answers 0, 0, -1).
+    """Each VISIBLE output's size, FUNCTION_SIZE_WORDS words an output in `mojolearn_function_output`'s order, for
+    these named values and arrays (lane RECONCILE, ABI 9's ranks: was rows, cols, dtype): its RANK (0 a scalar, 1 a
+    vector, 2 a matrix, up to FUNCTION_RANK_MAX), its DTYPE, then FUNCTION_RANK_MAX extents (the first `rank` used,
+    the rest 0); a data-sized output's first extent is -1 (known after the call, read from the RESULT); an output
+    that does NOT EXIST for these values (`when_slot`) answers rank 0, dtype -1.
     The values decide an output's presence and a param-given symbol (audit P3-F0-AUDIT: r2_score with
     multioutput='raw_values' answers d values, fft's n sets its length; the lane's form took only the arrays, so
     such sizes could not be answered). Keys are refused in the call's words (`function_admit_keys`); arrays whose
@@ -307,16 +309,18 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
     if len(packed.words) == 0:
         packed.words.append(0.0)
     function_dims_from_params(plan[], dims, packed.words)
-    var sizes = List[Int](capacity=3 * len(plan[].visible))
+    var sizes = List[Int](length=FUNCTION_SIZE_WORDS * len(plan[].visible), fill=0)
     for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
         var i = plan[].visible[k]
+        var at = FUNCTION_SIZE_WORDS * k
         if not function_output_active(plan[], i, packed.words):
-            sizes.append(0)
-            sizes.append(0)
-            sizes.append(-1)
+            sizes[at + 1] = -1
             continue
-        var shape = function_output_shape(plan[], i, dims)
-        sizes.append(-1 if lay.outputs[i].kind == FUNCTION_OUTPUT_DATA else shape[0])
-        sizes.append(shape[1])
-        sizes.append(lay.outputs[i].dtype)
+        ref o = lay.outputs[i]
+        sizes[at] = o.rank
+        sizes[at + 1] = o.dtype
+        for axis in range(o.rank):  # small-loop(the output's axes: at most FUNCTION_RANK_MAX)
+            sizes[at + 2 + axis] = function_output_extent(plan[], i, dims, axis)
+        if o.kind == FUNCTION_OUTPUT_DATA and o.rank > 0:
+            sizes[at + 2] = -1
     return sizes^

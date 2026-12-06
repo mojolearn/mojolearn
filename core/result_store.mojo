@@ -27,7 +27,8 @@ valid until that handle is freed.
 
 SHAPES (the function surface's rule, capi SHARED NEEDS in the lane's RESULT): `rows` x `cols` elements, row-major;
 `cols` 0 is a vector of `rows` elements (rank 1); a scalar is rank 0 (`rows` 1, `cols` 0). The element count is
-rows * max(cols, 1).
+rows * max(cols, 1). A field of rank 3 .. 8 (ABI 9's ranks, lane RECONCILE) is its row-major flat view (rows the
+first extent, cols the product of the others) with every extent in `ResultArray.shape`.
 
 THE STORE: one process-wide named slot (`MojolearnFunctionResultsV1`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move, found through `addresses` (sized once at creation, never grown), so a reader takes no lock;
@@ -72,13 +73,15 @@ struct ResultArray(Copyable, Movable):
     """One field of a result: its name (the Python field / return name), dtype (MEMBER_*), rank (0 scalar, 1
     vector, 2 matrix), `rows` x `cols` (`cols` 0: a vector; module note) and its bytes, row-major. `data` may hold
     more bytes than rows * max(cols, 1) elements (a data-sized output allocated at its bound): only that prefix is
-    the field."""
+    the field. ABI 9 RANKS (lane RECONCILE): a field of rank 3 .. 8 keeps every extent in `shape` (rows = shape[0],
+    cols = the product of the others: its row-major flat view); `shape` is empty for rank 0-2 (no allocation)."""
     var name: String
     var dtype: Int
     var rank: Int
     var rows: Int
     var cols: Int
     var data: List[UInt8]
+    var shape: List[Int]
 
     def __init__(out self, var name: String, dtype: Int, rank: Int, rows: Int, cols: Int, var data: List[UInt8]):
         self.name = name^
@@ -87,10 +90,19 @@ struct ResultArray(Copyable, Movable):
         self.rows = rows
         self.cols = cols
         self.data = data^
+        self.shape = List[Int]()
 
     def count(self) -> Int:
         """The field's element count."""
         return self.rows * (self.cols if self.cols > 0 else 1)
+
+    def extent(self, axis: Int) -> Int:
+        """Extent `axis` (0 .. rank - 1): rows / cols for rank 0-2 (a scalar: 1), `shape[axis]` above."""
+        if self.rank > 2:
+            return self.shape[axis]
+        if self.rank == 0:
+            return 1
+        return self.rows if axis == 0 else self.cols
 
 
 struct FunctionResult(Movable):
@@ -252,6 +264,10 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
     form one conversion pass over row tasks)."""
     var wanted = field.dtype if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
     var column_major = dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_COLUMN_MAJOR) != 0 and field.rows > 1 and field.cols > 1
+    if column_major and field.rank > 2:
+        # lane RECONCILE (ABI 9 ranks): a field of rank above 2 is read row-major (C order) only
+        raise Error("TypeError: mojolearn core C API: result field '" + field.name + "' has rank " + String(field.rank)
+            + "; it is read row-major")
     var item = result_item_bytes(wanted)
     if item == 0:
         raise Error("TypeError: mojolearn core: a result field is read as float32, float64, int32 or int64, not dtype "
