@@ -45,7 +45,7 @@ def _trees_routed(model: PythonObject, route: Int, leaf: Int, name: String, args
             # wave 4g / 4h: a HostGBDT's predicts run the Gbdt member and a HostForest's the Forest member
             # (bindings/member_gbdt_host_public_door.mojo sends them on, after the door's admission
             # `host_tree_prepare`); the door compared the same names after its admission.
-            return host_gbdt_public_operation(model, name, args, py_item(context, nk[].k_host_tree_context), context)
+            return host_gbdt_public_operation(model, name, args, py_item(context, nk[].k_host_tree_context))
         return host_tree_operation(model, name, args, py_item(context, nk[].k_host_tree_context))
     raise Error("TypeError: native operation code is not a tree operation")
 

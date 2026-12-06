@@ -275,7 +275,7 @@ def _register_tree_twins():
     # `_connect_forest_twin_layout`; the same steps in the same order).
     import sys
     from types import BuiltinFunctionType
-    from . import _gbdt_host, _native_host_archive_bridge
+    from . import _gbdt_host, _native_host_archive_bridge, _native_trees_bridge
     from ._native_family_layouts import connect as connect_family_layouts
     from ._native_host_archive_predict import X, call
     module, error = None, ""
@@ -298,7 +298,11 @@ def _register_tree_twins():
                     host_archive_forest_has_groves=isinstance(getattr(module, "forest_host_groves_prepare", None), BuiltinFunctionType),
                     host_archive_gbdt_estimators=dict(_gbdt_host.GBDT_ESTIMATORS),
                     host_archive_gbdt_classification_losses=tuple(_gbdt_host._CLASSIFICATION_LOSSES),
-                    host_archive_gbdt_proba_losses=tuple(_gbdt_host._PROBA_LOSSES))
+                    host_archive_gbdt_proba_losses=tuple(_gbdt_host._PROBA_LOSSES),
+                    # The tree family's connection context: the saved models' predicts admit the
+                    # Forest / Gbdt member through it, once per hold miss
+                    # (bindings/member_forest_host_public_door.mojo `host_tree_trees_context`).
+                    host_tree_trees_context=_native_trees_bridge.connect()[1])
     _native_host_archive_bridge.register_forest(_ARCHIVE_CONTEXT["host_archive_context"],
                                                 _archive_registry._ARCHIVE_COPIES, _archive_registry._TREE_COPIES,
                                                 metadata)

@@ -41,13 +41,31 @@ from core.member_abi import (
 )
 
 
-def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, context: PythonObject,
+def host_tree_trees_context(host: PythonObject) raises -> PythonObject:
+    """The tree family's connection context (bindings/mojolearn/_native_trees_bridge.py `connect`), which the host
+    tree context `host` holds under `host_tree_trees_context` (entered once at the forest host module's import,
+    bindings/mojolearn/_forest_host.py `_register_tree_twins`). The member admissions of a saved model
+    (`forest_member_host_admit`, the Gbdt `_host_admit`) read the tree table set and its CPU run context
+    (`trees_cpu_context`) from it, as they do for a host member of a meta-estimator. Read once per hold miss,
+    never per predict.
+    TFIX2-TREES (2026-12-05): waves 4g / 4h (be8ca8909c, 732b058efa) passed the classical saved-model context
+    here; it carries no `trees_cpu_bindings` and no tree CPU loader, so every HostForest / HostGBDT predict on
+    a GPU installation refused "device='cpu' is not connected in this installation"."""
+    var trees = py_get(host, PythonObject("host_tree_trees_context"))
+    if trees is None:
+        raise Error("ImportError: device='cpu' is not connected in this installation")
+    return trees
+
+
+def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject,
     keys: List[Int], var words: List[Float64], family: PythonObject, engine: PythonObject,
     is_classifier: PythonObject, n_classes: PythonObject) raises -> MemberHeldView:
     """The held predict-only state of `model`, or one imported once from its fields and kept (module note)."""
     var held = member_held_object_view(model, host, host, keys, words)
     if held.published:
         return held^
+    # The tree connection context, on a miss only (`host_tree_trees_context`).
+    var context = host_tree_trees_context(host)
     # The door's stored-array checks (type, dtype, rank, order), before the import reads them.
     var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
     var arrays = Python.list()
@@ -78,10 +96,10 @@ def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, 
 
 
 def host_forest_public_operation(model: PythonObject, fields: PythonObject, operation: String, args: PythonObject,
-    host: PythonObject, context: PythonObject) raises -> PythonObject:
+    host: PythonObject) raises -> PythonObject:
     """`host_tree_predict` / `host_tree_proba` / `host_tree_vote` of a HostForest whose `fields` the caller
-    admitted (`host_tree_prepare`, `host_tree_fields`); `host` the host tree context, `context` the connection
-    context."""
+    admitted (`host_tree_prepare`, `host_tree_fields`); `host` the host tree context (the tree connection
+    context is read from it on a hold miss, `host_tree_trees_context`)."""
     var nk = host_tree_archive_keys()
     var probability = operation == "host_tree_proba"
     var is_classifier = py_item(fields, nk[].k_is_classifier)
@@ -113,7 +131,7 @@ def host_forest_public_operation(model: PythonObject, fields: PythonObject, oper
     member_held_key(keys, n_classes, 0)
     var words: List[Float64] = [Float64(Int(py=py_item(fields, nk[].k__n_trees))), Float64(features),
         Float64(outputs)]
-    var held = _forest_hold(model, fields, host, context, keys, words^, family, engine, is_classifier, n_classes)
+    var held = _forest_hold(model, fields, host, keys, words^, family, engine, is_classifier, n_classes)
     var vote = host_archive_typed(Python.tuple(rows, outputs), "<f4", py_item(host, nk[].k_output_context))
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(x)), rows, features, MEMBER_F32)
