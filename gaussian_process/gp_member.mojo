@@ -756,7 +756,11 @@ def _fold_query(call: _Call) -> Bool:
 
 def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
+        # predict / predict(return_std=True) / score: the public method's words (audit-p3-m-gp, the sibling of the
+        # family queries' fix: the C path reaches this member without the door's `_gpr_predict_result` check,
+        # bindings/gpr_member_public_door.mojo:787, which every door caller passes first)
+        raise Error(String(_GPR_PUBLIC) + ": call fit() first (the unfitted-prior arm of sklearn's predict is not "
+                    + "implemented)")
     var route = call[].route
     var caps = route.flags
     var resident = (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
@@ -954,24 +958,20 @@ def _lml_call(slot: _Slot, call: _Call) raises:
     the call's RESULT blocks _B_LML_CALL / _B_GRAD_CALL. theta None: eval_gradient truthy is refused, a failed fit
     (info_ != 0) is refused, else the fitted value (log_marginal_likelihood_value_, the same word). theta given:
     eval_gradient must be one of True / False (Python's `in (True, False)`: 0, 1, 0.0, 1.0 too), then `_lml_at`;
-    the gradient is kept only when eval_gradient is true. A C call given no keyword carries no option words: the
-    keywords' defaults (theta None, eval_gradient False). clone_kernel is read by no one (kernel_ is never
+    the gradient is kept only when eval_gradient is true. The keywords' DEFAULTS (theta None, eval_gradient False)
+    have ONE source, the schema (gp.json): the host packs them for a C call given no keyword (audit-p3-m-gp SHARED
+    NEED S1), so a call without option words is refused here. clone_kernel is read by no one (kernel_ is never
     modified)."""
-    var eval_value = 0.0
-    var eval_given = False
-    var theta_given = False
-    var count = 0
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _LML_WORDS or not call[].params:
+        raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
+                    + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
     var words = _F64P(unsafe_from_address=call[].params)
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
-        if call[].param_count < _LML_WORDS or not call[].params:
-            raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
-                        + " option words, then theta")
-        eval_value = words[0]
-        eval_given = words[1] != 0.0
-        theta_given = words[2] != 0.0
-        count = Int(words[3])
-        if theta_given and (count < 0 or call[].param_count < _LML_WORDS + count):
-            raise Error("member ABI: a Gp log_marginal_likelihood call's theta words do not match its count")
+    var eval_value = words[0]
+    var eval_given = words[1] != 0.0
+    var theta_given = words[2] != 0.0
+    var count = Int(words[3])
+    if theta_given and (count < 0 or call[].param_count < _LML_WORDS + count):
+        raise Error("member ABI: a Gp log_marginal_likelihood call's theta words do not match its count")
     slot[].call_lml = List[Float64](length=1, fill=0.0)
     slot[].call_grad = List[Float64]()
     if not theta_given:
@@ -1057,9 +1057,10 @@ def _family_query(slot: _Slot, call: _Call) raises:
     # Two forms of the same request (one body below). THE DOOR'S: n in `call.classes`, the seed's two 32-bit halves
     # in `y` (a host int64 1 x 2 view). THE C PATH'S (lane M-GP; core/member_host_door.mojo `member_host_call`): the
     # method's keywords as its option words (gp.json sample_y: word 0 n_samples, words 1-2 random_state split in two
-    # 32-bit halves, SPLIT32), with MEMBER_FIT_OPTIONS; a C call given no keyword carries no option words and no y:
-    # the keywords' defaults, n_samples=1 and random_state=0 (gp.json sample_y, as Python's signature,
-    # bindings/mojolearn/_gp_impl.py sample_y)
+    # 32-bit halves, SPLIT32), with MEMBER_FIT_OPTIONS. The keywords' DEFAULTS have ONE source, the schema (gp.json
+    # sample_y: n_samples=1, random_state=0, Python's signature): the host packs them for a C call given no keyword
+    # (audit-p3-m-gp SHARED NEED S1, core/member_host_door.mojo `member_host_call`); a call carrying neither form is
+    # refused here, never answered with defaults stated a second time
     var n = call[].classes
     var seed_low = 0
     var seed_high = 0
@@ -1078,7 +1079,8 @@ def _family_query(slot: _Slot, call: _Call) raises:
         seed_low = Int(seed[0])
         seed_high = Int(seed[1])
     else:
-        n = 1
+        raise Error("member ABI: a Gp sample_y call carries its keywords' option words (MEMBER_FIT_OPTIONS: n_samples, "
+                    + "seed low, seed high; the schema packs their defaults) or the door's seed words in y")
     # Never a zero-length destination: n_samples < 1 still addresses one real word, so the provider refuses it in
     # its own words (gaussian_process/checks/sample_y.mojo `gp_sample_y_validate`), as the door's 1-word buffer does
     # (a C caller then has no output to give)
@@ -1419,7 +1421,9 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     classes): `_gpc_predict_all` through the one-vs-rest entry, else
     `_gpc_latent` per fit and `_gpc_ovr_combine` past two classes."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+        # predict / predict_proba / score: the public method's words (audit-p3-m-gp; the door's `_gpc_fitted`,
+        # bindings/gpc_member_public_door.mojo:444-447, checked by every door caller first)
+        raise Error(String(_GPC_PUBLIC) + ": call fit() or load() first")
     var route = call[].route
     var caps = route.flags
     # A DeviceRows fold (`_fold_query`): the one-vs-rest entry gathers and
