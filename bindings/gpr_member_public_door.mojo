@@ -64,18 +64,19 @@ from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.py_attr import py_attr
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_item, py_setitem
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_word
 from core.gp_native_api import GP_CAP_RESIDENT
 from core.gp_native_storage import GPFreeParameters
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free, member_resolve_family,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD,
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD, MEMBER_OP_CAPABILITIES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_NO_RESIDENT,
 )
 from core.member_abi import MEMBER_REFS_LENT
-from core.member_families import MEMBER_FAMILY_GP
+from core.member_families import MEMBER_FAMILY_GP, MEMBER_OPERATION_COUNT
 from core.member_notices import member_notices_take
+from gaussian_process.gp_member import gp_member_v2
 from bindings.device_route_boundary_door import DeviceRouteOwner
 
 comptime _GPR = "mojolearn GaussianProcessRegressor"
@@ -186,6 +187,24 @@ def gp_member_route_of(ext: PythonObject, pins: PythonObject) raises -> DeviceRo
     _ = py_call(pins.append, ext)
     _ = py_call(pins.append, connection.image)
     return route
+
+
+def gp_member_own(route: DeviceRoute) raises -> MemberRef:
+    """The GP member entry of `route`: this door's own compiled `gp_member_v2`, with the capability mask its probe
+    answers for `route` (the probe `member_resolve_family` made), once per plan.
+
+    AUDIT-PYE (2026-12-05), the shape of 295f692cac (GaussianMixture): the process table's GP member for (mode,
+    vendor 0) is published only by the fitting host image `_mojolearn_gp_host`; the inference image
+    `_mojolearn_gp_infer_host` (mojolearn.host_model's binding for a saved GaussianProcessRegressor or Classifier)
+    publishes none, and a second CPU publisher would abort the process (27e59a3845). So a saved GP queried with only
+    the inference image loaded found no member and every query refused. The member is image-agnostic: its work goes
+    through `route.entry` (the binding's own GP entry, `gp_member_route_of`) and its states, arena stores and scope
+    records live in the process-wide named slots (`MojolearnGpMemberStoreV2`, core/arena_cache_run.mojo's
+    `MojolearnArena*V1`), which every compiled copy shares and whose layout word stops a mixed build."""
+    var member = MemberRef(EntryRef(gp_member_v2, entry_ref_word(route.mode, route.vendor, MEMBER_OPERATION_COUNT)), 0)
+    var probe = MemberCall(route)
+    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
+    return member
 
 
 def gpr_member_route(model: PythonObject, binding: PythonObject, normalize: Bool, context: PythonObject,
@@ -357,7 +376,7 @@ def _gpr_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
         plan.family = MEMBER_FAMILY_GP
         plan.kind = 0
         plan.route = gpr_member_route(model, binding, normalize, context, words, pins)
-        plan.member = member_resolve_family(MEMBER_FAMILY_GP, plan.route)
+        plan.member = gp_member_own(plan.route)
         route_pins = pins
     plan.params = words^
     return plan^

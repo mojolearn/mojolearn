@@ -65,7 +65,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_field
 from core.device_route import DeviceRoute
 from core.gp_native_api import GP_CAP_OVR, GP_CAP_RESIDENT
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_NO_RESIDENT,
@@ -73,7 +73,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_GP
 from core.native_label_codes import NativeLabelCodes
 from bindings.gpr_member_public_door import (
-    gp_member_route_of, gp_query_freeze, _field_address, gp_kernel_key, gp_hold_key_keep, gp_lendable,
+    gp_member_own, gp_member_route_of, gp_query_freeze, _field_address, gp_kernel_key, gp_hold_key_keep, gp_lendable,
     gp_prior_readonly,
 )
 from core.member_abi import MEMBER_REFS_LENT
@@ -281,7 +281,7 @@ def _gpc_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
         plan.family = MEMBER_FAMILY_GP
         plan.kind = 1
         plan.route = gpc_member_route(model, binding, context, pins)
-        plan.member = member_resolve_family(MEMBER_FAMILY_GP, plan.route)
+        plan.member = gp_member_own(plan.route)  # the door's own member entry (AUDIT-PYE: gpr door)
         route_pins = pins
     plan.params = words^
     return plan^

@@ -31,11 +31,11 @@ from bindings.classical_arrays_door import classical_address
 from bindings.py_balanced import py_call
 from bindings.member_held_view_door import member_route_plan, member_route_keep
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import MemberPlan, member_resolve_family
-from core.member_families import MEMBER_FAMILY_HDBSCAN
+from core.member_abi import MemberPlan, MemberRef, MemberCall, member_call, MEMBER_OP_CAPABILITIES
+from core.member_families import MEMBER_FAMILY_HDBSCAN, MEMBER_OPERATION_COUNT
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU, device_vendor_code
 from core.entry_table import EntryRef, entry_ref_word
-from hdbscan.hdbscan_member import HDBSCAN_MEMBER_KIND, HDB_ROUTE_HOST
+from hdbscan.hdbscan_member import HDBSCAN_MEMBER_KIND, HDB_ROUTE_HOST, hdbscan_member_v2
 
 
 @fieldwise_init
@@ -226,7 +226,18 @@ def hdbscan_member_plan(model: PythonObject, binding: PythonObject, context: Pyt
         route.mode = mode
         route.vendor = vendor
         plan.route = route^
-        plan.member = member_resolve_family(MEMBER_FAMILY_HDBSCAN, plan.route)
+        # The member entry is this door's own compiled `hdbscan_member_v2`, not the process table's (AUDIT-PYE,
+        # 2026-12-05; the shape of 295f692cac for GaussianMixture). The table for (mode, vendor 0) is published only
+        # by the fitting host image `_mojolearn_hdbscan_host`; the inference image `_mojolearn_hdbscan_infer_host`
+        # (mojolearn.host_model's binding for a saved HDBSCAN) publishes none, and a second CPU publisher aborts the
+        # process (27e59a3845), so a saved model queried with only that image loaded found no member. The member is
+        # image-agnostic: its work goes through `route.entry` (set below to this call's provider) and its states
+        # live in the process-wide named store `MojolearnHdbscanMemberStoreV3`, shared by every compiled copy and
+        # checked by its layout word. The capability probe is the one `member_resolve_family` made, once per record.
+        plan.member = MemberRef(EntryRef(hdbscan_member_v2,
+            entry_ref_word(plan.route.mode, plan.route.vendor, MEMBER_OPERATION_COUNT)), 0)
+        var probe = MemberCall(plan.route)
+        plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
         member_route_keep(model, binding, context, binding, plan)
     _ = held^
     plan.route.entry = EntryRef(entry, entry_ref_word(plan.route.mode, plan.route.vendor, count))
