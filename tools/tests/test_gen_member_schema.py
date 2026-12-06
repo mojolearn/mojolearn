@@ -1484,6 +1484,175 @@ def test_w1_manifest_protocol_and_version():
     assert gen.manifest_estimators([])["inputs"]["sparse"] == 4096
 
 
+# ---- W2-GEN (the second wiring pass: the second batch's estimator grammar, wiring-contracts.md "## W2-GEN" B)
+
+
+def test_w2_param_keys():
+    # audit-p3-n-geo S-A also_stage, audit-p3-n-mixbayes R2-A cols_word, audit-p3-n-prophet X3 datetime_word,
+    # audit-p3-n-rand R2-5 scalar_as_list "int", decision (m) positions
+    e = est([param("psill", stage="unfitted_call"), param("model", also_stage="unfitted_call")])
+    assert problems(e) == []
+    assert "p1.also_stage = SCHEMA_STAGE_UNFITTED_CALL" in emitted(e, 1)
+    assert "p0.stage = SCHEMA_STAGE_UNFITTED_CALL" in emitted(e, 0)
+    lst = param("groups", type="number_list", value="list|None", default=None, pack={"count_tail": 2}, cols_word=3,
+                datetime_word=4)
+    e = est([lst])
+    assert problems(e) == []
+    text = emitted(e)
+    assert "p0.cols_word = 3" in text and "p0.datetime_word = 4" in text
+    for p, want in ((param(cols_word=3), "cols_word goes with a count_tail"),
+                    (param(datetime_word=1), "datetime_word goes with a number_list"),
+                    (param(also_stage="fit"), "also_stage 'fit' is another stage"),
+                    (param(positions="yes"), "positions takes true"),
+                    (param(scalar_as_list="str"), "scalar_as_list is all / float / int")):
+        assert any(want in x for x in problems(est([p]))), (want, problems(est([p])))
+    assert "p0.scalar_as_list = 3" in emitted(est([param(scalar_as_list="int")]))
+    assert gen.STAGE_CODES["unfitted_call"] == 6 and gen.core_words()["SCHEMA_STAGE_UNFITTED_CALL"] == 6
+    assert gen.core_words()["SCHEMA_ATTR_NONE"] == 22 and gen.core_words()["SCHEMA_SIZE_SQUARE"] == 2
+
+
+def test_w2_method_keyword_hooks_and_texts():
+    # audit-p3-n-rand R2-4: a hook on a method keyword; audit-p3-n-mixbayes R2-B: a hook with roles is a reading;
+    # audit-p3-n-seqss SN3 {method}; audit-p3-n-sigspec G1 pen
+    e = est([param()], role="regressor")
+    hooked = param("random_state", type="hook", value="int|None", default=None, hook="core/x.mojo h",
+                   pack={"option": 0})
+    m = {"name": "rvs", "op": "PREDICT", "query": 1, "inputs": [], "output": "F32[n,d]", "params": [hooked]}
+    assert not any("hook" in x and "constructor" in x for x in method_problems(e, m))
+    roled = param("family", type="hook", value="str|estimator", default="gaussian", hook="core/x.mojo h",
+                  roles=["spec"])
+    assert gen.manifest_reading(roled) == {"reading": "hook", "roles": ["spec"]}
+    assert gen.manifest_reading(param("h", type="hook", hook="core/x.mojo h")) == {}
+    assert "method" in gen.EVERY_TEXT and "pen" in gen.TEXT_READ_DOOR_PARAMS
+
+
+def test_w2_attributes():
+    # N-1 none, SN-TEXT text_block, X5 list cycle, SN-STATE state_family, R2-G dtype_from_block, SN6 compose
+    none = {"name": "theta_", "none": True, "shape": "scalar", "dtype": "F64", "doc": "None."}
+    assert gen.attribute_words(none, ABI)[:5] == (22, 0, 0, 0, 1)
+    text = {"name": "label_", "block": "FAMILY+8", "text_block": True, "shape": "scalar", "dtype": "text", "doc": "L."}
+    assert gen.attribute_words(text, ABI)[:5] == (0, 108, 0, 0, 5)
+    cycle = {"name": "seasonalities", "block": "FAMILY", "shape": "[k]", "dtype": "F64", "doc": "S.",
+             "list": {"count_at": 1, "dtypes": ["text", "F64"], "cycle": True}}
+    extra = gen.attribute_words(cycle, ABI)[5]
+    assert extra["list_dtypes"] == [5, 1] and extra["list_cycle"] is True
+    state = {"name": "fitters_", "state": True, "block": "FAMILY+40", "list": {"count_at": 2, "step": 19},
+             "state_family": "SURVIVAL", "state_fitted": 18, "shape": "[m]", "dtype": "I64", "doc": "F."}
+    words = gen.attribute_words(state, ABI)
+    assert words[0] == 21 and words[5]["state_family"] == "SURVIVAL" and words[5]["state_fitted"] == 18
+    groups = {"name": "groups_", "block": "FAMILY+2", "dtype_from_block": True, "shape": "[g]", "dtype": "F64",
+              "doc": "G."}
+    e = full_est([param("tol"), param("n_iter")], attributes=[none, text, cycle, state, groups, {
+        "name": "monitor_", "c_pending": "NotImplementedError: read monitor_history_", "shape": "scalar", "dtype": "F64",
+        "doc": "M.", "compose": {"class": "ConvergenceMonitor", "fields": {"history": "theta_"},
+                                 "params": {"tol": "tol"}}}])
+    e.pop("_attributes")
+    del gen._PROBLEMS[:]
+    for a in e["attributes"]:
+        gen.check_attribute(e, a, "T")
+    assert gen._PROBLEMS == [], gen._PROBLEMS
+    e["_attributes"] = [gen.attribute_words(a, ABI) for a in e["attributes"]]
+    lines = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
+    for want in ("var a0 = SchemaAttribute(\"theta_\", 22, 0, 0, 0, 1)", "a2.list_cycle = True",
+                 "a3.state_family = 44", "a3.state_fitted = 18", "a4.dtype_from_block = True"):
+        assert want in lines, want
+    bad = dict(state, state_family="NOPE")
+    del gen._PROBLEMS[:]
+    gen.check_attribute(e, bad, "T")
+    assert any("MEMBER_FAMILY_NOPE" in x for x in gen._PROBLEMS)
+    entry = gen.manifest_estimators([e])["estimators"][0]
+    names = {a["name"]: a for a in entry["attributes"]}
+    assert names["theta_"]["none"] is True and names["groups_"]["dtype_from_block"] is True
+    assert names["monitor_"]["compose"]["class"] == "ConvergenceMonitor"
+    assert entry["model_file"] in (True, False) and isinstance(entry["modules"], list)
+
+
+def test_w2_methods_ranks_sizes_and_names():
+    # geo S-B / mixbayes R2-I (out_ranks -2), new-finance 2 (size_square), mixbayes R2-F / R2-J, STL's result object
+    e = est([param()], role="regressor", attributes=[{"name": "seasonal", "block": "FAMILY", "shape": "[n]",
+                                                     "dtype": "F64", "doc": "S."}])
+    conf = {"name": "summary", "op": "PREDICT", "query": 4, "inputs": [], "params": [param("alpha", pack={"option": 0})],
+            "outputs": [{"name": "mean", "kind": "data", "dtype": "F64", "shape": "member", "block": "FAMILY"},
+                        {"name": "sd", "kind": "data", "dtype": "F64", "rank": "call", "block": "FAMILY+1",
+                         "positions": True}],
+            "python_name": "summary_", "python_positional": ["alpha"], "nested_result": "__"}
+    assert method_problems(e, conf) == []
+    assert [w[2] for w in gen.output_words(conf, ABI)] == [-2, -2]
+    entry = gen.manifest_method(conf)
+    assert entry["python_name"] == "summary_" and entry["positional"][-1] == "alpha"
+    assert entry["params"][0]["keyword_only"] is False and entry["outputs"][1] == dict(
+        entry["outputs"][1], rank="call", positions=True)
+    fit = {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
+           "result_object": {"class": "DecomposeResult", "attributes": ["seasonal"]}}
+    assert gen.manifest_method(fit)["result_object"]["attributes"] == ["seasonal"]
+    assert any("result_object is" in x for x in method_problems(e, dict(fit, result_object={"class": "D",
+                                                                                           "attributes": ["x"]})))
+    prec = {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F64[d,d]",
+            "size_square": True}
+    assert gen.query_size_rule(e, prec) == (gen.SIZE_SQUARE, -1)
+    leaves = {"name": "apply", "op": "PREDICT", "query": 76, "inputs": ["X:F32[n,d]"], "output": "I32[n,t]",
+              "positions": True}
+    assert method_problems(e, leaves) == [] and gen.manifest_method(leaves)["output"]["positions"] is True
+    assert any("positions takes true" in x for x in method_problems(e, dict(leaves, output="F32[n,t]")))
+    # audit-p3-n-autoarima B (ii): a method with a tail counts its union forms' words
+    search = {"name": "search", "op": "PARTIAL_FIT", "inputs": [], "output": "self", "params": [
+        param("d", type="union", value="int|None", default=None, forms=[{"accept": "int", "words": {"24": "value"}}]),
+        param("p", type="number_list", value="list", default=None, pack={"count_tail": 0})]}
+    assert gen.method_options(search) == 25
+
+
+def test_w2_inputs_and_c64():
+    # prophet X4 "X:given", sigspec G2 "X:C64" and a C64 output (THE ONE dtype table code 11)
+    m = {"name": "fit", "op": "FIT", "inputs": ["X:given[n,d]", "y:F32[n]"], "output": "self"}
+    mask = gen.method_words(m, ABI)[2]
+    assert mask & gen.INPUT_BITS["X"] and not mask & gen.INPUT_BITS["no_x"]
+    assert gen.manifest_input("X:given[n,d]")["dtype"] == "given" and gen.manifest_input("X:C64[n,c]")["dtype"] == "C64"
+    with pytest.raises(gen.SchemaError):
+        gen.method_words({"name": "fit", "op": "FIT", "inputs": ["y:given[n]"], "output": "self"}, ABI)
+    sht = {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "C64[n,c]"}
+    assert gen.method_words(sht, ABI)[4] == 11 and gen.dtype_code(ABI, "F32") == 0
+
+
+def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
+    archive = tmp_path / "archive_member_entry.mojo"
+    archive.write_text('def _save_members(plan, record, state) raises -> List[Int]:\n'
+                       '    var name = record.name.copy()\n'
+                       '    if name == "KMeans":\n'
+                       '        return archive_save_kmeans(plan, record, state)\n'
+                       '    if name == "LinearRegression" or name == "Ridge":\n'
+                       '        return archive_save_linear(plan, record, state)\n'
+                       '    if name == "GaussianProcessRegressor":\n'
+                       '        raise Error(archive_pending(String("mojolearn-gp-1")))\n'
+                       '\n\ndef _load_of(members, tag, saved) raises -> Int:\n'
+                       '    if tag == "mojolearn-kmeans-1":\n'
+                       '        if saved != "KMeans":\n'
+                       '            raise _not_held(saved, tag)\n'
+                       '    if tag == "mojolearn-linear-2" or tag == "mojolearn-linear-1":\n'
+                       '        if saved != "LinearRegression" and saved != "Ridge":\n'
+                       '            raise _not_held(saved, tag)\n')
+    monkeypatch.setattr(gen, "ARCHIVE_ENTRY", archive)
+    formats = gen.model_formats()
+    assert formats["KMeans"] == (True, "mojolearn-kmeans-1") and formats["Ridge"] == (True, "mojolearn-linear-2")
+    assert "GaussianProcessRegressor" not in formats
+    # audit-new-finance SN1 / new-biomed SN1: a core-first estimator's signature is not read
+    assert gen.signature_problems([est([param()], python=""), est([param()], python="mojolearn.CoxTime")]) == []
+
+
+def test_w2_offer_call_forms():
+    rows = manifest_method("predict", ["X:F32[n,d]"])
+    assert offer.call_form(rows) == "rows"
+    assert offer.call_form(dict(rows, op="NAMES")) == "names"
+    assert offer.call_form(manifest_method("sample", [])) == "result"
+    assert offer.call_form(dict(rows, outputs=[{"name": "d", "kind": "array"}, {"name": "i", "kind": "array"}])) == \
+        "result"
+    fit = manifest_method("fit", ["y:F32[n]"])
+    fit["output"] = {"form": "self", "dtype": None, "shape": None, "role": "values"}
+    assert offer.call_form(fit) == "self" and offer.method_reason(fit) is None
+    assert offer.public_name({"name": "fit", "python_name": "run"}) == "run"
+    assert offer.positional_keywords({"python_positional": ["rng_key"]}) == ["rng_key"]
+    assert offer.stated_value("texts", ["a"]) == (["a"], None) and offer.stated_value("integers", [3]) == ([3], None)
+
+
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
 
 def test_repository_schema_loads():
