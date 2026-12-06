@@ -45,14 +45,19 @@ C_PENDING (refused in words at construction, never silently different; in Python
 door, "the caller takes its own path", which C does not have: spec 3.2 item 4):
   * a base whose kind-exact capabilities do not answer what the kind needs of it, or whose class type is not the
     META's (a regressor tree under BaggingClassifier): `meta_nested_serves` False (`_admit_nested` False);
-  * a DecisionTree* with splitter='random' (Python fits its inner one-tree ExtraTrees forest, `forest_dt_random_inner`;
-    the C tree member grows splitter='best' trees and its schema refuses 'random', core/schema/tree.json c_refused);
+  * a DecisionTree* with splitter='random' (Python admits its inner one-tree ExtraTrees forest as the base,
+    `forest_dt_random_inner`, META_ADA_DT_RANDOM 1; Bagging keeps its door). Lane M-TREES makes such a tree by name
+    with the inner forest's ET-layout words on the Tree route's second entry; serving it here is owed one check that
+    its AdaBoost rounds give the Python admission's bits (then META_ADA_DT_RANDOM 1 and this refusal goes);
   * a BaggingRegressor whose base has a deviance criterion (poisson, gamma, inverse_gaussian): the per-member route
     admits no target check (`forest_member_admit_common` without caller rows answers False);
   * a class_weight DICT on the base: its K weights are read over the fit's labels, which a construction does not
     have; the words carry K = -1 and the member's FIT refuses in its own words (core/ensemble_member.mojo
     `_tree_class_rows`: "a member whose tree has a class_weight dict is fitted only by a caller that hands over its
-    labels"), as a Python admission without labels does (`_tree_cw_words`).
+    labels"), as a Python admission without labels does (`_tree_cw_words`); the tree's own reader refuses a dict
+    on the C path first (lane M-TREES, core/schema/tree.json), at the META's fit (the nested fit-stage checks).
+A class_weight='balanced' base IS served: the tree's fit option word 1 (lane M-TREES) is the one option word these
+kinds take over (`_SERVED_FIT_WORDS`), as the class-weight tail the member applies as caller rows.
 
 Cost (AGENTS.md "Care"): everything here runs once per META construction: a handful of value reads and compares, one
 clone per nested estimator (core/meta_admit.mojo), for a default or batched plan one schema pack and one route
@@ -111,6 +116,12 @@ comptime _SEED_WORDS = (
 comptime _LOSS_WORDS = "loss must be one of ('linear', 'square', 'exponential'), got "
 #: the C library's own words for a base the C path does not serve (C27: a C-only refusal, at construction)
 comptime _UNSERVED = "NotImplementedError: mojolearn core C API: "
+#: The base's fit option words these kinds serve themselves (core/meta_admit.mojo `meta_nested_of_handle`'s
+#: `served_fit_words`, lane p3-e1b SHARED NEED 1): word 1, a tree's, forest's or extra-trees' class_weight
+#: (core/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT, lane M-TREES: core/schema/tree.json "pack": {"fit_option": 1}),
+#: which Bagging and AdaBoost turn into their class-weight tail and hand the member as caller rows
+#: (core/ensemble_member.mojo `_tree_class_rows`), as the Python admission does (`caller_rows=True`).
+comptime _SERVED_FIT_WORDS = 1 << 1
 
 
 # ---------------------------------------------------------------- Python's readings of one value, typed
@@ -337,7 +348,7 @@ def _clone_base(given: SchemaValue, default_name: String, default_depth: Int, mu
     its schema (`default_depth` > 0: its max_depth). A value of another kind adds nothing (the settings checks then
     refuse it in `meta_require_tree`'s words)."""
     if given.kind == SCHEMA_VALUE_ESTIMATOR:
-        nested.append(meta_nested_of_handle(Int(given.integer)))
+        nested.append(meta_nested_of_handle(Int(given.integer), _SERVED_FIT_WORDS))
     elif _is_none(given):
         var keys = List[String]()
         var values = List[SchemaValue]()
