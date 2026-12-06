@@ -76,6 +76,40 @@ def csd_cell(y: FP, lam: FP, epochs: Int, c: Int, kk: Int, nf: Int, fo: Int, i: 
 
 
 @always_inline
+def csd_cell_adaptive(y: FP, dk: FP, epochs: Int, c: Int, kk: Int, nf: Int, fo: Int, i: Int, j: Int, scale: Float32
+                      ) -> Tuple[Float32, Float32]:
+    """S_ij at kept frequency fo with the adaptive weights (MNE `_csd_multitaper(adaptive=True)` through
+    `_csd_from_mt`: each epoch's 2 sum_k w_ik w_jk X_ik conj(X_jk) / (sqrt(sum_k w_ik^2) sqrt(sum_k w_jk^2)), the
+    epochs summed, times `scale` = 1 / (sfreq E)); w the runner's d_k at ((s kk + k) nf + fo) for signal s = e c +
+    channel. Epochs then tapers ascending (audit-new-csp)."""
+    var re = Float32(0)
+    var im = Float32(0)
+    for e in range(epochs):  # the epochs, ascending
+        var sr = Float32(0)
+        var si = Float32(0)
+        var wi2 = Float32(0)
+        var wj2 = Float32(0)
+        for k in range(kk):  # the tapers, ascending
+            var a = 2 * (((e * c + i) * kk + k) * nf + fo)
+            var b = 2 * (((e * c + j) * kk + k) * nf + fo)
+            var wi = dk.unsafe_load(((e * c + i) * kk + k) * nf + fo)
+            var wj = dk.unsafe_load(((e * c + j) * kk + k) * nf + fo)
+            var ar = y.unsafe_load(a)
+            var ai = y.unsafe_load(a + 1)
+            var br = y.unsafe_load(b)
+            var bi = y.unsafe_load(b + 1)
+            var ww = mul(wi, wj)
+            sr = add(sr, mul(ww, add(mul(ar, br), mul(ai, bi))))
+            si = add(si, mul(ww, sub(mul(ai, br), mul(ar, bi))))
+            wi2 = add(wi2, mul(wi, wi))
+            wj2 = add(wj2, mul(wj, wj))
+        var g = div(Float32(2), mul(sqrtf(wi2), sqrtf(wj2)))
+        re = add(re, mul(sr, g))
+        im = add(im, mul(si, g))
+    return (mul(re, scale), mul(im, scale))
+
+
+@always_inline
 def coherence_cell(csd: FP, c: Int, fo: Int, i: Int, j: Int) -> Float32:
     """|S_ij| / sqrt(S_ii S_jj) at frequency fo (csd: [f, c, c, 2]; the diagonal is real)."""
     var at = 2 * ((fo * c + i) * c + j)
@@ -225,7 +259,7 @@ def tfr_wavelet_length(sfreq: Float64, freq: Float64, n_cycles: Float64) -> Int:
 
 
 def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], time_bandwidth: Float64,
-                 zero_mean: Bool, n_times: Int) raises -> TfrWavelets:
+                 zero_mean: Bool, n_times: Int, use_fft: Bool) raises -> TfrWavelets:
     """MNE `_make_dpss` (module note) in its order and words: the refusals, then every (taper, frequency) wavelet.
     Serial by nature: a plan of M F small designs, once per call, no data word."""
     for i in range(len(freqs)):  # small-loop(the frequencies)
@@ -242,6 +276,7 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
     w.offset = List[Float32](length=n_taps * nf, fill=Float32(0))
     w.length = List[Float32](length=nf, fill=Float32(0))
     var half_nbw = time_bandwidth / 2.0
+    var short = -1
     for f in range(nf):  # small-loop(the frequencies): one design each
         var nc = n_cycles[f] if len(n_cycles) > 1 else n_cycles[0]
         var length = tfr_wavelet_length(sfreq, freqs[f], nc)
@@ -265,8 +300,11 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
                     best = k
             kept.append(best)
         if len(kept) < n_taps:
-            raise Error("IndexError: index " + String(len(kept)) + " is out of bounds for axis 0 with size "
-                        + String(len(kept)))
+            # MNE's loops are taper-major: the first failure is at taper m = the smallest kept count over the
+            # frequencies, at the first frequency keeping that few (raised after this loop; no wavelet is built)
+            if short < 0 or len(kept) < short:
+                short = len(kept)
+            continue
         var t_win = dw(nc / freqs[f])
         var step = dw(1.0 / sfreq)
         var two_f = dw(2.0 * freqs[f])
@@ -298,7 +336,16 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
             for k in range(length):  # the taps, narrowed once
                 w.words.append(sf64_to_f32(ddiv(re[k], scale)))
                 w.words.append(sf64_to_f32(ddiv(im[k], scale)))
-    if w.longest > n_times:
+    if short >= 0:
+        raise Error("IndexError: index " + String(short) + " is out of bounds for axis 0 with size " + String(short))
+    # MNE `_compute_tfr`: the FIRST frequency's wavelet against the signal (its words); then `_get_nfft`: any longer
+    # wavelet is only a UserWarning with use_fft (the FFT convolution's 'same' centre of the full convolution, which
+    # `tfr_conv` computes for any length), a refusal without it. AUDIT FIX (audit-new-csp): refused every long
+    # wavelet in `_get_nfft`'s use_fft=False words, so MNE's default use_fft=True calls it accepts were refused.
+    if nf > 0 and Int(w.length[0]) > n_times:
+        raise Error("ValueError: At least one of the wavelets is longer than the signal. Use a longer signal or "
+                    + "shorter wavelets.")
+    if w.longest > n_times and not use_fft:
         raise Error("ValueError: At least one of the wavelets (" + String(w.longest) + ") is longer than the signal ("
                     + String(n_times) + "). Consider using a longer signal or shorter wavelets.")
     return w^

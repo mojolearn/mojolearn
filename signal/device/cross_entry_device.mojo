@@ -6,10 +6,10 @@ the request of signal/cross_entry.mojo, decoded there; the tapered spectra and t
 signal/host/cross_entry_host.mojo, runs the same units); the covariances from signal/device/csp_device.mojo. On the
 signal family's process context, under the call's device-work lock (taken once per call by core/function_call.mojo).
 
-WHAT CROSSES THE BUS: `mt_run_device` hands its results to host words (its contract), so the tapered spectra come
-down once and go up once for the CSD / jackknife units (a transfer, no host arithmetic; a device-resident spectra
-stage of the multitaper runner removes it: RESULT SHARED NEEDS 3); the TFR's wavelets (designed from the parameters
-only, signal/mt_cross.mojo `tfr_wavelets`) go up once; each result comes down once. No state of its own."""
+WHAT CROSSES THE BUS: the multitaper runner keeps its spectra (and the PSD, the adaptive weights) on the device
+(`mt_run_device_kept`, audit-new-csp: the lane's form brought them down and up again); the TFR's wavelets (designed
+from the parameters only, signal/mt_cross.mojo `tfr_wavelets`) go up once; each result comes down once. No state of
+its own."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.native_descriptor_abi import NativeDescriptorError
@@ -22,15 +22,15 @@ from x_prep.common import FP
 from mcrisk.copula import t_ppf
 from statespace.arith import s_atan2
 from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX
-from signal.device.mt_device import mt_run_device
+from signal.device.mt_device import mt_run_device_kept
 from signal.mt_cross import (
-    csd_cell, coherence_cell, tfr_conv, tfr_power_cell, tfr_avg_cell, jackknife_cell, jackknife_ci, tfr_wavelets,
+    csd_cell, csd_cell_adaptive, coherence_cell, tfr_conv, tfr_power_cell, tfr_avg_cell, jackknife_cell, jackknife_ci, tfr_wavelets,
     TFR_COMPLEX, TFR_PHASE, TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_AVG_POWER_ITC,
 )
 from signal.cross_entry import (
     CrossWords, CrossCall, cross_layout_check, cross_csd_decode, cross_tfr_decode, cross_jackknife_decode,
     cross_covariances_decode, cross_window, cross_mt_request, cross_lambdas, cross_finish, tfr_times_out,
-    tfr_result_words, CROSS_OP_CSD, CROSS_OP_COHERENCE, CROSS_OP_TFR, CROSS_OP_JACKKNIFE,
+    tfr_time_index, tfr_result_words, tfr_result_elements, cross_size, CROSS_SIZE_OP, CROSS_OP_CSD, CROSS_OP_COHERENCE, CROSS_OP_TFR, CROSS_OP_JACKKNIFE,
 )
 from signal.device.csp_device import csp_covariances_device
 
@@ -63,6 +63,19 @@ def csd_kernel(y: FP, lam: FP, dst: FP, cells: Int32, epochs: Int32, ch: Int32, 
         dst[2 * w + 1] = z[1]
 
 
+def csd_adaptive_kernel(y: FP, dk: FP, dst: FP, cells: Int32, epochs: Int32, ch: Int32, kk: Int32, nf: Int32,
+                        scale: Float32):
+    var w = _tid()
+    if w < Int(cells):
+        var c = Int(ch)
+        var fo = w // (c * c)
+        var ij = w - fo * c * c
+        var i = ij // c
+        var z = csd_cell_adaptive(y, dk, Int(epochs), c, Int(kk), Int(nf), fo, i, ij - i * c, scale)
+        dst[2 * w] = z[0]
+        dst[2 * w + 1] = z[1]
+
+
 def split_kernel(pairs: FP, re: FP, im: FP, cells: Int32):
     var w = _tid()
     if w < Int(cells):
@@ -88,7 +101,8 @@ def tfr_power_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: I
         var s = w // per
         var ft = w - s * per
         var fo = ft // Int(tout)
-        dst[w] = tfr_power_cell(x, s, Int(t), wv, wo, wl, Int(nf), Int(tapers), fo, (ft - fo * Int(tout)) * Int(decim))
+        dst[w] = tfr_power_cell(x, s, Int(t), wv, wo, wl, Int(nf), Int(tapers), fo,
+                                tfr_time_index(ft - fo * Int(tout), Int(t), Int(decim)))
 
 
 def tfr_avg_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: Int32, t: Int32, tout: Int32,
@@ -100,7 +114,7 @@ def tfr_avg_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: Int
         var ft = w - cc * per
         var fo = ft // Int(tout)
         var z = tfr_avg_cell(x, cc, Int(ch), Int(epochs), Int(t), wv, wo, wl, Int(nf), Int(tapers), fo,
-                             (ft - fo * Int(tout)) * Int(decim), Int(output))
+                             tfr_time_index(ft - fo * Int(tout), Int(t), Int(decim)), Int(output))
         if Int(output) == TFR_AVG_POWER:
             dst[w] = z[0]
         elif Int(output) == TFR_ITC:
@@ -120,7 +134,8 @@ def tfr_cplx_kernel(x: FP, dst: FP, wv: FP, wo: FP, wl: FP, cells: Int32, nf: In
         var m = mft // (Int(nf) * Int(tout))
         var ft = mft - m * Int(nf) * Int(tout)
         var fo = ft // Int(tout)
-        var z = tfr_conv(x, s, Int(t), wv, Int(wo[m * Int(nf) + fo]), Int(wl[fo]), (ft - fo * Int(tout)) * Int(decim))
+        var z = tfr_conv(x, s, Int(t), wv, Int(wo[m * Int(nf) + fo]), Int(wl[fo]),
+                         tfr_time_index(ft - fo * Int(tout), Int(t), Int(decim)))
         if Int(output) == TFR_COMPLEX:
             dst[2 * w] = z[0]
             dst[2 * w + 1] = z[1]
@@ -157,22 +172,31 @@ def cross_csd_device(ctx: DeviceContext, c: CrossCall, result: Int) raises:
     var signals = c.epochs * c.channels
     var kmax = c.plan.kmax
     var nf = c.plan.nf
-    var spec = List[Float32](length=max(2 * signals * kmax * nf, 1), fill=Float32(0))
     var rt = List[Float64](length=max(kmax, 1), fill=0.0)
-    var r = cross_mt_request(c, x, signals, MT_OUTPUT_COMPLEX, False, Int(spec.unsafe_ptr()), Int(rt.unsafe_ptr()))
-    mt_run_device(ctx, r)
+    # the spectra (and the adaptive weights) stay on the device (AUDIT FIX, audit-new-csp: they came down and went up)
+    var r = cross_mt_request(c, x, signals, MT_OUTPUT_COMPLEX, False, 0, Int(rt.unsafe_ptr()))
+    if c.adaptive:
+        r.dk = 1  # a marker: the weights are kept on the device (never read as an address)
+    var kept = List[DeviceBuffer[DType.float32]]()
+    mt_run_device_kept(ctx, r, True, kept)
     var kk = r.kk
+    var adaptive = r.adaptive and len(kept) > 1
     var lam = List[Float32]()
     var total = cross_lambdas(rt, kk, lam)
     var scale = Float32(2.0 / (total * c.sfreq * Float64(c.epochs)))
+    var ascale = Float32(1.0 / (c.sfreq * Float64(c.epochs)))
     var ch = c.channels
     var cells = nf * ch * ch
-    var dy = _up(ctx, spec)
     var dl = _up(ctx, lam)
     var dcsd = ctx.enqueue_create_buffer[DType.float32](max(2 * cells, 1))
-    ctx.enqueue_function[csd_kernel](dy.unsafe_ptr(), dl.unsafe_ptr(), dcsd.unsafe_ptr(), Int32(cells),
-                                     Int32(c.epochs), Int32(ch), Int32(kk), Int32(nf), scale, grid_dim=_grid(cells),
-                                     block_dim=_TPB)
+    if adaptive:
+        ctx.enqueue_function[csd_adaptive_kernel](kept[0].unsafe_ptr(), kept[1].unsafe_ptr(), dcsd.unsafe_ptr(),
+                                                  Int32(cells), Int32(c.epochs), Int32(ch), Int32(kk), Int32(nf),
+                                                  ascale, grid_dim=_grid(cells), block_dim=_TPB)
+    else:
+        ctx.enqueue_function[csd_kernel](kept[0].unsafe_ptr(), dl.unsafe_ptr(), dcsd.unsafe_ptr(), Int32(cells),
+                                         Int32(c.epochs), Int32(ch), Int32(kk), Int32(nf), scale,
+                                         grid_dim=_grid(cells), block_dim=_TPB)
     if c.op == CROSS_OP_CSD:
         # the interleaved pairs split into the caller's real and imaginary words (one launch, one download each)
         var dre = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
@@ -190,21 +214,21 @@ def cross_csd_device(ctx: DeviceContext, c: CrossCall, result: Int) raises:
         _down(ctx, dcoh, cells, c.out)
         _ = dcoh^
     cross_finish(c, kk, r.warn, result)
-    _ = dy^
+    _ = kept^
     _ = dl^
     _ = dcsd^
     _ = len(held)
-    _ = len(spec)
     _ = len(rt)
     _ = len(lam)
 
 
 def cross_tfr_device(ctx: DeviceContext, c: CrossCall) raises:
-    var wv = tfr_wavelets(c.sfreq, c.freqs, c.n_cycles, c.time_bandwidth, c.zero_mean, c.n_times)
+    var wv = tfr_wavelets(c.sfreq, c.freqs, c.n_cycles, c.time_bandwidth, c.zero_mean, c.n_times, c.use_fft)
     var words = tfr_result_words(c, wv.tapers)
-    if c.capacity < words:
-        raise Error("RuntimeError: signal cross entry: the result needs " + String(words) + " words, the buffer holds "
-                    + String(c.capacity))
+    var elements = tfr_result_elements(c, wv.tapers)
+    if c.capacity < elements:
+        raise Error("RuntimeError: signal cross entry: the result needs " + String(elements) + " elements, the buffer "
+                    + "holds " + String(c.capacity))
     var nf = len(c.freqs)
     var t = c.n_times
     var tout = tfr_times_out(t, c.decim)
@@ -247,39 +271,38 @@ def cross_jackknife_device(ctx: DeviceContext, c: CrossCall, result: Int) raises
     var kmax = c.plan.kmax
     var nf = c.plan.nf
     var rt = List[Float64](length=max(kmax, 1), fill=0.0)
-    var rp = cross_mt_request(c, c.x, signals, MT_OUTPUT_POWER, c.full, c.out, Int(rt.unsafe_ptr()))
-    mt_run_device(ctx, rp)
+    # ONE run, the spectra and the PSD kept on the device (AUDIT FIX, audit-new-csp: two runs, the spectra and the
+    # PSD down and up again)
+    var rp = cross_mt_request(c, c.x, signals, MT_OUTPUT_COMPLEX, False, 0, Int(rt.unsafe_ptr()))
+    rp.psd = 1  # a marker: the PSD is kept on the device (never read as an address)
+    rp.sfreq_div = Float32(c.sfreq) if c.full else Float32(0)
+    var kept = List[DeviceBuffer[DType.float32]]()
+    mt_run_device_kept(ctx, rp, True, kept)
     var kk = rp.kk
     if kk < 2:
         raise Error("ValueError: multitaper_jackknife: the jackknife needs at least two tapers, got " + String(kk)
                     + " (raise bandwidth or set low_bias=False)")
-    var spec = List[Float32](length=max(2 * signals * kmax * nf, 1), fill=Float32(0))
-    var rc = cross_mt_request(c, c.x, signals, MT_OUTPUT_COMPLEX, False, Int(spec.unsafe_ptr()), Int(rt.unsafe_ptr()))
-    mt_run_device(ctx, rc)
     var lam = List[Float32]()
     _ = cross_lambdas(rt, kk, lam)
     var q = t_ppf(Float32(1.0 - c.alpha / 2.0), Float32(kk - 1))
     var cells = signals * nf
-    var dy = _up(ctx, spec)
     var dl = _up(ctx, lam)
-    var dpsd = transfer_upload_ptr[DType.float32](ctx, f32_ptr(c.out), cells, cells)
     var djv = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
     var dlo = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
     var dhi = ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
-    ctx.enqueue_function[jackknife_kernel](dy.unsafe_ptr(), dl.unsafe_ptr(), dpsd.unsafe_ptr(), djv.unsafe_ptr(),
-                                           dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int32(cells), Int32(kk), Int32(nf), q,
-                                           grid_dim=_grid(cells), block_dim=_TPB)
+    ctx.enqueue_function[jackknife_kernel](kept[0].unsafe_ptr(), dl.unsafe_ptr(), kept[1].unsafe_ptr(),
+                                           djv.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int32(cells),
+                                           Int32(kk), Int32(nf), q, grid_dim=_grid(cells), block_dim=_TPB)
+    _down(ctx, kept[1], cells, c.out)
     _down(ctx, djv, cells, c.out2)
     _down(ctx, dlo, cells, c.out3)
     _down(ctx, dhi, cells, c.out4)
     cross_finish(c, kk, rp.warn, result)
-    _ = dy^
+    _ = kept^
     _ = dl^
-    _ = dpsd^
     _ = djv^
     _ = dlo^
     _ = dhi^
-    _ = len(spec)
     _ = len(rt)
     _ = len(lam)
 
@@ -287,6 +310,10 @@ def cross_jackknife_device(ctx: DeviceContext, c: CrossCall, result: Int) raises
 def signal_cross_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
+        if operation >= CROSS_SIZE_OP:
+            # the size call reads words only: no context, no device work
+            cross_size(operation - CROSS_SIZE_OP, aa, na, pp, np, ff, nf)
+            return 0
         cross_layout_check(operation, aa, na, pp, np, ff, nf, result)
         var w = CrossWords(aa, pp, ff)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0

@@ -15,13 +15,13 @@ from statespace.arith import s_atan2
 from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX
 from signal.host.mt_host import mt_run_host
 from signal.mt_cross import (
-    csd_cell, coherence_cell, tfr_conv, tfr_power_cell, tfr_avg_cell, jackknife_cell, jackknife_ci, tfr_wavelets,
+    csd_cell, csd_cell_adaptive, coherence_cell, tfr_conv, tfr_power_cell, tfr_avg_cell, jackknife_cell, jackknife_ci, tfr_wavelets,
     TfrWavelets, TFR_COMPLEX, TFR_PHASE, TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_AVG_POWER_ITC,
 )
 from signal.cross_entry import (
     CrossWords, CrossCall, cross_layout_check, cross_csd_decode, cross_tfr_decode, cross_jackknife_decode,
-    cross_covariances_decode, cross_window, cross_mt_request, cross_lambdas, cross_finish, tfr_times_out,
-    tfr_result_words, CROSS_OP_CSD, CROSS_OP_COHERENCE, CROSS_OP_TFR, CROSS_OP_JACKKNIFE, CROSS_OP_COVARIANCES,
+    cross_covariances_decode, cross_window, cross_mt_request, cross_lambdas, cross_finish, tfr_times_out, tfr_time_index,
+    tfr_result_words, tfr_result_elements, cross_size, CROSS_SIZE_OP, CROSS_OP_CSD, CROSS_OP_COHERENCE, CROSS_OP_TFR, CROSS_OP_JACKKNIFE, CROSS_OP_COVARIANCES,
 )
 from signal.host.csp_host import csp_covariances_host
 
@@ -48,12 +48,19 @@ def cross_csd_host(c: CrossCall, result: Int) raises:
     var nf = c.plan.nf
     var spec = List[Float32](length=max(2 * signals * kmax * nf, 1), fill=Float32(0))
     var rt = List[Float64](length=max(kmax, 1), fill=0.0)
+    var dkw = List[Float32](length=max(signals * kmax * nf, 1) if c.adaptive else 1, fill=Float32(0))
     var r = cross_mt_request(c, x, signals, MT_OUTPUT_COMPLEX, False, Int(spec.unsafe_ptr()), Int(rt.unsafe_ptr()))
+    if c.adaptive:
+        r.dk = Int(dkw.unsafe_ptr())
     mt_run_host(r)
     var kk = r.kk
+    # the runner keeps adaptive only with 3 tapers or more (MNE's rule, with its warning bit)
+    var adaptive = r.adaptive
     var lam = List[Float32]()
     var total = cross_lambdas(rt, kk, lam)
     var scale = Float32(2.0 / (total * c.sfreq * Float64(c.epochs)))
+    var ascale = Float32(1.0 / (c.sfreq * Float64(c.epochs)))
+    var dp = _fp(dkw)
     var ch = c.channels
     var cells = nf * ch * ch
     # the CSD straight into the caller's real and imaginary words; the coherence reads it (interleaved) from a
@@ -66,13 +73,14 @@ def cross_csd_host(c: CrossCall, result: Int) raises:
     var im_p = FP(unsafe_from_address=c.out_im) if into_caller else _fp(csd)
     var epochs = c.epochs
 
-    def csd_task(q: Int) {imm yp, imm lp, imm re_p, imm im_p, imm into_caller, imm epochs, imm ch, imm kk, imm nf,
-                          imm scale, imm cells}:
+    def csd_task(q: Int) {imm yp, imm lp, imm dp, imm re_p, imm im_p, imm into_caller, imm epochs, imm ch, imm kk,
+                          imm nf, imm scale, imm ascale, imm adaptive, imm cells}:
         for w in range(q * CROSS_HOST_CHUNK, min((q + 1) * CROSS_HOST_CHUNK, cells)):  # the task's (f, i, j)
             var fo = w // (ch * ch)
             var ij = w - fo * ch * ch
             var i = ij // ch
-            var z = csd_cell(yp, lp, epochs, ch, kk, nf, fo, i, ij - i * ch, scale)
+            var z = (csd_cell_adaptive(yp, dp, epochs, ch, kk, nf, fo, i, ij - i * ch, ascale) if adaptive
+                     else csd_cell(yp, lp, epochs, ch, kk, nf, fo, i, ij - i * ch, scale))
             if into_caller:
                 re_p[w] = z[0]
                 im_p[w] = z[1]
@@ -99,15 +107,16 @@ def cross_csd_host(c: CrossCall, result: Int) raises:
     _ = len(rt)
     _ = len(lam)
     _ = len(csd)
+    _ = len(dkw)
 
 
 def cross_tfr_host(c: CrossCall) raises:
     """tfr_array_multitaper (signal/mt_cross.mojo module note): one unit per output word."""
-    var wv = tfr_wavelets(c.sfreq, c.freqs, c.n_cycles, c.time_bandwidth, c.zero_mean, c.n_times)
-    var words = tfr_result_words(c, wv.tapers)
-    if c.capacity < words:
-        raise Error("RuntimeError: signal cross entry: the result needs " + String(words) + " words, the buffer holds "
-                    + String(c.capacity))
+    var wv = tfr_wavelets(c.sfreq, c.freqs, c.n_cycles, c.time_bandwidth, c.zero_mean, c.n_times, c.use_fft)
+    var elements = tfr_result_elements(c, wv.tapers)
+    if c.capacity < elements:
+        raise Error("RuntimeError: signal cross entry: the result needs " + String(elements) + " elements, the buffer "
+                    + "holds " + String(c.capacity))
     var x = FP(unsafe_from_address=c.x)
     var dst = FP(unsafe_from_address=c.out)
     var wp = _fp(wv.words)
@@ -130,7 +139,7 @@ def cross_tfr_host(c: CrossCall) raises:
                 var s = w // (nf * tout)
                 var ft = w - s * nf * tout
                 var fo = ft // tout
-                dst[w] = tfr_power_cell(x, s, t, wp, op, lp, nf, tapers, fo, (ft - fo * tout) * decim)
+                dst[w] = tfr_power_cell(x, s, t, wp, op, lp, nf, tapers, fo, tfr_time_index(ft - fo * tout, t, decim))
 
         host_parallelize(power_task, _tasks(cells))
     elif output == TFR_AVG_POWER or output == TFR_ITC or output == TFR_AVG_POWER_ITC:
@@ -142,8 +151,8 @@ def cross_tfr_host(c: CrossCall) raises:
                 var cc = w // (nf * tout)
                 var ft = w - cc * nf * tout
                 var fo = ft // tout
-                var z = tfr_avg_cell(x, cc, ch, epochs, t, wp, op, lp, nf, tapers, fo, (ft - fo * tout) * decim,
-                                     output)
+                var z = tfr_avg_cell(x, cc, ch, epochs, t, wp, op, lp, nf, tapers, fo,
+                                     tfr_time_index(ft - fo * tout, t, decim), output)
                 if output == TFR_AVG_POWER:
                     dst[w] = z[0]
                 elif output == TFR_ITC:
@@ -154,8 +163,8 @@ def cross_tfr_host(c: CrossCall) raises:
 
         host_parallelize(avg_task, _tasks(cells))
     else:
-        # 'complex' / 'phase': per (signal, taper, f, t') (the entry's operation is complete; the C row is
-        # c_pending on the taper axis: RESULT SHARED NEEDS 2)
+        # 'complex' (complex64: (re, im) pairs) / 'phase': per (epoch, channel, taper, f, t'), MNE's (n_epochs,
+        # n_chans, n_tapers, n_freqs, n_times) (served through C with the taper axis a DIM of the size call)
         var cells = epochs * ch * tapers * nf * tout
 
         def cplx_task(q: Int) {imm x, imm dst, imm wp, imm op, imm lp, imm nf, imm t, imm tout, imm decim,
@@ -167,7 +176,7 @@ def cross_tfr_host(c: CrossCall) raises:
                 var m = mft // (nf * tout)
                 var ft = mft - m * nf * tout
                 var fo = ft // tout
-                var z = tfr_conv(x, s, t, wp, Int(op[m * nf + fo]), Int(lp[fo]), (ft - fo * tout) * decim)
+                var z = tfr_conv(x, s, t, wp, Int(op[m * nf + fo]), Int(lp[fo]), tfr_time_index(ft - fo * tout, t, decim))
                 if output == TFR_COMPLEX:
                     dst[2 * w] = z[0]
                     dst[2 * w + 1] = z[1]
@@ -187,15 +196,17 @@ def cross_jackknife_host(c: CrossCall, result: Int) raises:
     var kmax = c.plan.kmax
     var nf = c.plan.nf
     var rt = List[Float64](length=max(kmax, 1), fill=0.0)
-    var rp = cross_mt_request(c, c.x, signals, MT_OUTPUT_POWER, c.full, c.out, Int(rt.unsafe_ptr()))
+    # ONE run (AUDIT FIX, audit-new-csp: two runs tapered and transformed every signal twice): the tapered spectra
+    # ('length' scaling) and, from the same spectra, the PSD in the call's normalization into the caller's words
+    var spec = List[Float32](length=max(2 * signals * kmax * nf, 1), fill=Float32(0))
+    var rp = cross_mt_request(c, c.x, signals, MT_OUTPUT_COMPLEX, False, Int(spec.unsafe_ptr()), Int(rt.unsafe_ptr()))
+    rp.psd = c.out
+    rp.sfreq_div = Float32(c.sfreq) if c.full else Float32(0)
     mt_run_host(rp)
     var kk = rp.kk
     if kk < 2:
         raise Error("ValueError: multitaper_jackknife: the jackknife needs at least two tapers, got " + String(kk)
                     + " (raise bandwidth or set low_bias=False)")
-    var spec = List[Float32](length=max(2 * signals * kmax * nf, 1), fill=Float32(0))
-    var rc = cross_mt_request(c, c.x, signals, MT_OUTPUT_COMPLEX, False, Int(spec.unsafe_ptr()), Int(rt.unsafe_ptr()))
-    mt_run_host(rc)
     var lam = List[Float32]()
     _ = cross_lambdas(rt, kk, lam)
     var q = t_ppf(Float32(1.0 - c.alpha / 2.0), Float32(kk - 1))
@@ -225,6 +236,9 @@ def cross_jackknife_host(c: CrossCall, result: Int) raises:
 def signal_cross_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
+        if operation >= CROSS_SIZE_OP:
+            cross_size(operation - CROSS_SIZE_OP, aa, na, pp, np, ff, nf)
+            return 0
         cross_layout_check(operation, aa, na, pp, np, ff, nf, result)
         var w = CrossWords(aa, pp, ff)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0

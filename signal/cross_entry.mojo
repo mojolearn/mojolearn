@@ -38,6 +38,7 @@ from signal.host.mt_host import MtRequest
 from signal.spectral_admit import mt_admit
 from signal.mt_cross import TFR_COMPLEX, TFR_PHASE, TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_AVG_POWER_ITC, TFR_OUTPUTS
 from signal.csp import COVS_ESTIMATORS
+from core.member_schema_text import schema_float_fixed
 
 comptime SIGNAL_CROSS_ABI = "mojolearn.signal.cross.v1"
 comptime CROSS_OP_CSD = 0
@@ -46,7 +47,13 @@ comptime CROSS_OP_TFR = 2
 comptime CROSS_OP_JACKKNIFE = 3
 comptime CROSS_OP_COVARIANCES = 4
 comptime SIGNAL_CROSS_OPERATION_COUNT = 5
-comptime SIGNAL_CROSS_ADDRESSES = 7
+#: a7 is the size call's dims (audit-new-csp: SN-SIZE of audit-p3-f6b)
+comptime SIGNAL_CROSS_ADDRESSES = 8
+#: THE SIZE CALL (audit-p3-f6b SN-SIZE, core/function_call.mojo FUNCTION_SIZE_OPERATION = 1 << 24): operation +
+#: CROSS_SIZE_OP asks the entry for the dims only it decides, before any buffer exists; ints and floats only, no
+#: element read, no address but a7 (the dims as Int64 words in the json's "dims" order, -1 where unbound)
+comptime CROSS_SIZE_OP = 16777216
+comptime CROSS_SIZES_ADDRESS = 7
 comptime SIGNAL_CROSS_INTS = 12
 comptime SIGNAL_CROSS_FLOATS = 7
 
@@ -78,21 +85,34 @@ def cross_layout_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         raise Error("RuntimeError: unknown signal cross operation " + String(operation))
 
 
+def cross_size(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
+    """The size call (module note): multitaper_jackknife's f (dims s, t, f: the kept frequencies, mt_plan's mask,
+    no taper designed); tfr_array_multitaper's m (floor(time_bandwidth - 1) tapers) and u (ceil(n_times / |decim|)
+    times; dims e, c, t, f, m, u). The refusals the run would raise on these words are raised here first, in its
+    words. Once per call; a handful of word reads."""
+    if na != SIGNAL_CROSS_ADDRESSES or np != SIGNAL_CROSS_INTS or nf != SIGNAL_CROSS_FLOATS or not aa or not pp or not ff:
+        raise Error("RuntimeError: signal cross entry: the size call's layout differs")
+    var w = CrossWords(aa, pp, ff)
+    var dims = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[CROSS_SIZES_ADDRESS])
+    if operation == CROSS_OP_JACKKNIFE:
+        mt_admit(w.q[0], w.q[1], w.f[0], 1)
+        var plan = mt_plan(w.q[1], w.f[0], w.f[3] > 0.0, w.f[3], w.f[1], w.f[2])
+        dims[2] = Int64(plan.nf)
+    elif operation == CROSS_OP_TFR:
+        if w.f[1] < 2.0:
+            raise Error("ValueError: time_bandwidth should be >= 2.0 for good tapers")
+        if w.q[7] == 0:
+            raise Error("ValueError: slice step cannot be zero")
+        dims[4] = Int64(Int(w.f[1] - 1.0))
+        dims[5] = Int64(tfr_times_out(w.q[2], w.q[7]))
+    else:
+        raise Error("RuntimeError: signal cross entry: operation " + String(operation) + " has no size call")
+
+
 def _need(capacity: Int, words: Int, what: String) raises:
     if capacity < words:
         raise Error("RuntimeError: signal cross entry: " + what + " needs " + String(words) + " words, the buffer "
                     + "holds " + String(capacity))
-
-
-def _round_half_even(v: Float64) -> Int:
-    """Python's round() of a float to an int (ties to even)."""
-    var lo = Int(v) if v >= 0.0 or Float64(Int(v)) == v else Int(v) - 1
-    var frac = v - Float64(lo)
-    if frac > 0.5:
-        return lo + 1
-    if frac < 0.5:
-        return lo
-    return lo if lo % 2 == 0 else lo + 1
 
 
 struct CrossCall(Movable):
@@ -118,6 +138,7 @@ struct CrossCall(Movable):
     var n_cycles: List[Float64]
     var time_bandwidth: Float64
     var zero_mean: Bool
+    var use_fft: Bool
     var decim: Int
     var output: Int
     var full: Bool
@@ -126,8 +147,13 @@ struct CrossCall(Movable):
     var capacity: Int
     #: the record's full time count (the window's stride)
     var record_times: Int
+    #: csd_array_multitaper's adaptive weights and their iteration cap
+    var adaptive: Bool
+    var max_iter: Int
 
     def __init__(out self):
+        self.adaptive = False
+        self.max_iter = 250
         self.op = 0
         self.x = 0
         self.epochs = 0
@@ -149,6 +175,7 @@ struct CrossCall(Movable):
         self.n_cycles = List[Float64]()
         self.time_bandwidth = 4.0
         self.zero_mean = True
+        self.use_fft = True
         self.decim = 1
         self.output = TFR_POWER
         self.full = False
@@ -158,25 +185,36 @@ struct CrossCall(Movable):
 
 
 def _time_window(n_times: Int, sfreq: Float64, t0: Float64, has_tmin: Bool, tmin_in: Float64, has_tmax: Bool,
-                 tmax_in: Float64) raises -> Tuple[Int, Int]:
-    """MNE `_time_mask(times, tmin, tmax, sfreq)` over times = t0 + arange(n) / sfreq: the first kept sample and the
-    count (a contiguous run)."""
+                 tmax_in: Float64, fmin: Float64, fmax: Float64) raises -> Tuple[Int, Int]:
+    """MNE `_prepare_csd_array` (its refusals, in its order) and csd_array_multitaper's window: times =
+    np.arange(n_times) * tstep + t0 (tstep = 1 / sfreq), tstart = searchsorted(times, tmin - 1e-10), tstop =
+    searchsorted(times, tmax + 1e-10): the first kept sample and the count. AUDIT FIX (audit-new-csp): was mne's
+    `_time_mask` (rounded to the sample grid, a different rule and refusal) and missed `_prepare_csd_array`'s four
+    refusals."""
+    var tstep = 1.0 / sfreq
+    var last = Float64(n_times - 1) * tstep + t0
+    var tmax = tmax_in if has_tmax else last
     var tmin = tmin_in if has_tmin else t0
-    var tmax = tmax_in if has_tmax else t0 + Float64(n_times - 1) / sfreq
-    var lo = Float64(_round_half_even(tmin * sfreq)) / sfreq - 0.5 / sfreq
-    var hi = Float64(_round_half_even(tmax * sfreq)) / sfreq + 0.5 / sfreq
-    var first = -1
-    var count = 0
-    for i in range(n_times):  # small-loop(the time grid, once per call: a mask of the structure, no data)
-        var ti = t0 + Float64(i) / sfreq
-        if ti >= lo and ti <= hi:
-            if first < 0:
-                first = i
-            count += 1
-    if count == 0:
-        raise Error("ValueError: No samples remain when using tmin=" + String(tmin) + " and tmax=" + String(tmax)
-                    + " (original time bounds are [" + String(t0) + ", " + String(t0 + Float64(n_times - 1) / sfreq)
-                    + "])")
+    if tmax <= tmin:
+        raise Error("ValueError: tmax must be larger than tmin")
+    if tmin < t0 - tstep:
+        raise Error("ValueError: tmin should be larger than the smallest data time point")
+    if tmax > last + tstep:
+        raise Error("ValueError: tmax should be smaller than the largest data time point")
+    if fmax <= fmin:
+        raise Error("ValueError: fmax must be larger than fmin")
+    var first = 0
+    var stop = 0
+    for i in range(n_times):  # small-loop(the time grid, once per call: the window of the structure, no data)
+        var ti = Float64(i) * tstep + t0
+        if ti < tmin - 1e-10:
+            first = i + 1
+        if ti < tmax + 1e-10:
+            stop = i + 1
+    var count = stop - first
+    if count < 1:
+        raise Error("ValueError: csd_array_multitaper: no time sample lies between tmin=" + String(tmin) + " and tmax="
+                    + String(tmax))
     return (first, count)
 
 
@@ -193,24 +231,29 @@ def cross_csd_decode(operation: Int, w: CrossWords) raises -> CrossCall:
     var n_all = w.q[2]
     c.sfreq = w.f[0]
     mt_admit(c.epochs * c.channels, n_all, c.sfreq, w.q[8])
-    if w.q[4] != 0:
-        raise Error("NotImplementedError: csd_array_multitaper: adaptive=True is not served yet: the adaptive weights "
-                    + "of every (epoch, channel) signal need the multitaper runner's spectra stage "
-                    + "(signal/host/mt_host.mojo), which psd_array_multitaper does not hand out; use adaptive=False")
+    # adaptive=True (AUDIT, audit-new-csp: was refused for want of the runners' spectra stage, now there): MNE
+    # `_csd_multitaper` weighs each (epoch, channel) signal's tapers by its own adaptive d_k (the runner's dk)
+    c.adaptive = w.q[4] != 0
+    c.max_iter = w.q[8]
     # tmin / tmax None are the schema's sentinels -1e308 / 1e308 (a float word cannot say None)
-    var window = _time_window(n_all, c.sfreq, w.f[4], w.f[5] > -1.0e307, w.f[5], w.f[6] < 1.0e307, w.f[6])
+    var window = _time_window(n_all, c.sfreq, w.f[4], w.f[5] > -1.0e307, w.f[5], w.f[6] < 1.0e307, w.f[6], w.f[1],
+                              w.f[2])
     c.record_times = n_all
     c.first = window[0]
     c.n_times = window[1]
-    if w.q[5] >= 0 and w.q[5] != c.n_times:
-        raise Error("NotImplementedError: csd_array_multitaper: n_fft=" + String(w.q[5]) + " (a zero-padded "
-                    + "transform) is not served yet; leave n_fft=None (the window's " + String(c.n_times)
-                    + " samples)")
+    # n_fft (AUDIT, audit-new-csp: was refused unless equal to the window): None is the window's length; numpy's
+    # rfft(x, n) crops or zero-pads, and refuses n < 1 in its own words
+    var n_fft = c.n_times if w.q[5] == -1 else w.q[5]
+    if n_fft < 1:
+        raise Error("ValueError: Invalid number of FFT data points (" + String(n_fft) + ") specified.")
     var fmin = w.f[1]
     if not (fmin > 0.0):
         fmin = 5e-324  # the smallest positive double: f > 0 and f >= fmin
     # bandwidth None is the schema's -1.0 (MNE refuses a bandwidth that is not positive through mt_plan's words)
-    c.plan = mt_plan(c.n_times, c.sfreq, w.f[3] > 0.0, w.f[3], fmin, w.f[2])
+    c.plan = mt_plan(c.n_times, c.sfreq, w.f[3] > 0.0, w.f[3], fmin, w.f[2], n_fft)
+    if c.plan.nf == 0:
+        raise Error("ValueError: No discrete fourier transform results within the given frequency window. Please "
+                    + "widen either the frequency window or the time window")
     c.low_bias = w.q[3] != 0
     c.out = w.a[1]
     c.out_im = w.a[4] if operation == CROSS_OP_CSD else 0
@@ -272,26 +315,47 @@ def cross_tfr_decode(w: CrossWords) raises -> CrossCall:
     for i in range(w.q[4]):  # small-loop(the cycle counts, once per call)
         c.n_cycles.append(ncp[i])
     c.zero_mean = w.q[5] != 0
+    c.use_fft = w.q[6] != 0
+    # MNE `_check_tfr_param`: n_cycles one number or one per frequency (its words; `_make_dpss` repeats the test
+    # later with other words that this one makes unreachable)
+    if len(c.n_cycles) != 1 and len(c.n_cycles) != nf:
+        raise Error("ValueError: n_cycles must be a float or an array of length " + String(nf) + " frequencies, got "
+                    + String(len(c.n_cycles)) + " cycles instead.")
+    # decim: MNE's `_ensure_slice(decim)` = slice(None, None, decim): every decim-th time from the first, or (a
+    # negative step) from the last backwards; numpy refuses a zero step (AUDIT, audit-new-csp: decim > 1 was refused
+    # for want of sizing; its time count is known from the arguments, a DIM of the size call)
     c.decim = w.q[7]
-    if c.decim < 1:
-        raise Error("ValueError: decim must be an int >= 1 or a slice, got " + String(c.decim))
+    if c.decim == 0:
+        raise Error("ValueError: slice step cannot be zero")
     c.output = w.q[8]
     if c.output < 0 or c.output >= TFR_OUTPUTS:
         raise Error("RuntimeError: tfr_array_multitaper: unknown output code " + String(c.output))
-    if w.q[10] != 0 and c.output != TFR_COMPLEX and c.output != TFR_PHASE:
-        raise Error("ValueError: return_weights=True is only valid for output='complex' or 'phase'")
-    if w.q[10] != 0:
-        raise Error("NotImplementedError: tfr_array_multitaper: return_weights=True is not served yet (the weights "
-                    + "come with output='complex' / 'phase', whose taper axis the C function layout cannot size)")
     c.time_bandwidth = w.f[1]
+    # MNE `_compute_tfr`: the Nyquist test after the parameters' (its words, one decimal as Python's :0.1f)
+    var top = 0.0
+    for i in range(nf):  # small-loop(the frequencies, once per call)
+        if c.freqs[i] > top:
+            top = c.freqs[i]
+    for i in range(nf):  # small-loop(the frequencies, once per call)
+        if c.freqs[i] > c.sfreq / 2.0:
+            raise Error("ValueError: Cannot compute freq above Nyquist freq of the data ("
+                        + schema_float_fixed(c.sfreq / 2.0, 1) + " Hz), got " + schema_float_fixed(top, 1) + " Hz")
     c.out = w.a[3]
     c.capacity = w.q[9]
     return c^
 
 
 def tfr_times_out(n_times: Int, decim: Int) -> Int:
-    """len(range(0, n_times, decim))."""
-    return (n_times + decim - 1) // decim
+    """len(range(n_times)[::decim]) for a nonzero step: ceil(n_times / |decim|)."""
+    var step = decim if decim > 0 else -decim
+    return (n_times + step - 1) // step
+
+
+@always_inline
+def tfr_time_index(to: Int, n_times: Int, decim: Int) -> Int:
+    """The input time of output time `to` under slice(None, None, decim): to decim from the first sample, or
+    n_times - 1 + to decim (decim < 0) from the last."""
+    return to * decim if decim > 0 else n_times - 1 + to * decim
 
 
 def tfr_result_words(c: CrossCall, tapers: Int) -> Int:
@@ -306,6 +370,15 @@ def tfr_result_words(c: CrossCall, tapers: Int) -> Int:
     if c.output == TFR_COMPLEX:
         return 2 * c.epochs * c.channels * tapers * nf * tout
     return c.epochs * c.channels * tapers * nf * tout
+
+
+def tfr_result_elements(c: CrossCall, tapers: Int) -> Int:
+    """The result's ELEMENTS (a complex64 element is one (re, im) pair: the capacity word counts elements, as
+    core/function_call.mojo sizes every dtype)."""
+    var words = tfr_result_words(c, tapers)
+    if c.output == TFR_COMPLEX or c.output == TFR_AVG_POWER_ITC:
+        return words // 2
+    return words
 
 
 def cross_jackknife_decode(w: CrossWords) raises -> CrossCall:
@@ -372,7 +445,9 @@ def cross_mt_request(c: CrossCall, x: Int, signals: Int, output: Int, full: Bool
     r.kmax = c.plan.kmax
     r.low_bias = c.low_bias
     r.remove_dc = True
-    r.adaptive = False
+    r.adaptive = c.adaptive
+    r.max_iter = c.max_iter
+    r.nfft = c.plan.nfft
     r.output = output
     r.sfreq_div = Float32(c.sfreq) if full else Float32(0)
     r.f_lo = c.plan.f_lo

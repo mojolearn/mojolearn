@@ -1,7 +1,7 @@
 {
   "module": "signal",
   "source": "lane new-csp (2026-12-06): mne.time_frequency.csd_array_multitaper and tfr_array_multitaper (MNE 1.8 signatures and refusal texts), mne-connectivity's multitaper 'coh' (the coherence of that CSD), nitime.utils.jackknifed_sdf_variance (with Thomson's t interval), pyriemann.utils.covariance.covariances; entry signal/cross_entry.mojo (request layout in its module note)",
-  "note": "X is epochs x channels x times (rank 3), float32 like the rest of the signal family; frequencies and times are float64. The CSD and the coherence put the frequency axis FIRST ([f, c, c], MNE's CrossSpectralDensity.get_data(frequency) per frequency), which the function layout sizes after the call; the CSD comes back as its real and imaginary parts. multitaper_jackknife returns (signals, frequencies) arrays whose second axis is known only after the call: c_pending until the layout gains a data-sized axis past the first (~/mojolearn-evidence/briefs-20261206/new-csp-RESULT.md SHARED NEEDS 2); its entry operation 3 is complete. Placeholders: tmin / tmax None pack the sentinels -1e308 / 1e308, bandwidth None packs -1.0.",
+  "note": "X is epochs x channels x times (rank 3), float32 like the rest of the signal family; frequencies and times are float64. The CSD and the coherence put the frequency axis FIRST ([f, c, c], MNE's CrossSpectralDensity.get_data(frequency) per frequency), which the function layout sizes after the call; the CSD comes back as its real and imaginary parts. multitaper_jackknife's frequency axis and tfr_array_multitaper's taper and time axes are dims the entry decides in the SIZE CALL (audit-p3-f6b SN-SIZE: \"sizes\" {\"address\": 7}; signal/cross_entry.mojo `cross_size`), known from the arguments before the call (audit-new-csp; they were c_pending / refused). complex results are complex64 (MOJOLEARN_DTYPE_C64, audit-p3-f3b SN4). Placeholders: tmin / tmax None pack the sentinels -1e308 / 1e308, bandwidth None packs -1.0.",
   "functions": [
     {
       "name": "csd_array_multitaper",
@@ -13,7 +13,7 @@
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 0,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 7, "ints": 12, "floats": 7},
+                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
       "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}, "f": null},
       "arrays": [
         {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
@@ -44,13 +44,13 @@
          "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|None", "doc": "MNE's channel names of the returned object; only None through C."},
         {"name": "n_fft", "type": "number", "truncate": true, "default": null, "none": -1, "pack": {"int": 5}, "integral_only": true,
          "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", ""],
-         "stage": "construct", "value": "int|None", "doc": "The FFT length; None (or the window's sample count) is served."},
+         "stage": "construct", "value": "int|None", "doc": "The FFT length (the tapered window cropped or zero-padded to it; the frequencies are rfftfreq(n_fft)); None: the window's sample count."},
         {"name": "bandwidth", "type": "number", "default": null, "none": -1.0, "pack": {"float": 3},
          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: csd_array_multitaper: bandwidth must be positive or None, got {repr}"},
          "kind_texts": ["", "", "", "TypeError: csd_array_multitaper: bandwidth must be a real number or None, got {repr}", ""],
          "stage": "construct", "value": "float|None", "doc": "The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4)."},
         {"name": "adaptive", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool", "doc": "Thomson's adaptive weights: not served yet (refused in words); False uses the fixed weights."},
+         "stage": "construct", "value": "bool", "doc": "Weigh each signal's tapers by Thomson's adaptive weights (at least 3 tapers; fewer keep the fixed weights with MNE's warning)."},
         {"name": "low_bias", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Keep only the tapers with a concentration ratio above 0.9."},
         {"name": "projs", "type": "ignored", "default": null,
@@ -73,7 +73,7 @@
          "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies of the CSD."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"},
-        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The warning bits (1: low_bias kept no taper above 0.9, the most concentrated was used)."}
+        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits (signal/spectral_entry.mojo SPECTRAL_WARNING_TEXTS): 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9 (the most concentrated was used), 4 the adaptive weights did not converge."}
       ],
       "fixed": [{"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}],
       "conformance": {"refusal": {"param": "bandwidth", "kind": "float", "value": -2.0, "text": "ValueError: csd_array_multitaper: bandwidth must be positive or None, got -2.0"}}
@@ -88,7 +88,7 @@
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 1,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 7, "ints": 12, "floats": 7},
+                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
       "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}, "f": null},
       "arrays": [
         {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
@@ -128,22 +128,23 @@
          "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"},
-        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The warning bits (1: low_bias kept no taper above 0.9)."}
+        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits (signal/spectral_entry.mojo SPECTRAL_WARNING_TEXTS): 2 low_bias kept no taper above 0.9."}
       ],
       "fixed": [{"int": 4, "value": 0}, {"int": 5, "value": -1}, {"int": 8, "value": 250}, {"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}]
     },
     {
       "name": "tfr_array_multitaper",
       "python": "signal.tfr_array_multitaper",
-      "doc": "The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs. Through C, output 'power' gives (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) give (channels, frequencies, times). Mojolearn convolves directly on every column, so use_fft changes nothing but rounding. Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').",
-      "signature": ["data", "sfreq", "freqs", "n_cycles", "zero_mean", "time_bandwidth", "use_fft", "decim", "output", "n_jobs", "*", "return_weights", "verbose"],
+      "doc": "The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').",
+      "signature": ["data", "sfreq", "freqs", "n_cycles", "zero_mean", "time_bandwidth", "use_fft", "decim", "output", "n_jobs", "*", "verbose"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 2,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 7, "ints": 12, "floats": 7},
-      "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}, "f": {"int": 3}},
+                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
+      "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}, "f": {"int": 3}, "m": null, "u": null},
+      "sizes": {"address": 7},
       "aux_counts": [{"address": 2, "count": {"int": 4}}],
       "arrays": [
         {"name": "data", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
@@ -169,32 +170,32 @@
         {"name": "use_fft", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "MNE's choice of FFT or direct convolution; Mojolearn convolves directly on every column (the same values to rounding)."},
         {"name": "decim", "type": "number", "truncate": true, "default": 1, "pack": {"int": 7}, "integral_only": true,
-         "min": {"value": 1, "inclusive": true, "text": "ValueError: decim must be an int >= 1 or a slice, got {repr}"},
-         "max": {"value": 1, "inclusive": true, "text": "NotImplementedError: mojolearn core C API: tfr_array_multitaper with decim > 1 returns ceil(n_times / decim) time points, which the C function layout cannot size yet; pass decim=1 and keep every decim-th time of the result"},
-         "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "NotImplementedError: mojolearn core C API: decim as a slice is not served; pass an int", ""],
-         "stage": "construct", "value": "int", "doc": "Keep every decim-th time point (1 through C)."},
+         "kind_texts": ["", "ValueError: decim must be an integer or a slice, got <class 'float'> instead.", "", "ValueError: decim must be an integer or a slice, got <class 'str'> instead.", "ValueError: decim must be an integer or a slice, got <class 'NoneType'> instead."],
+         "stage": "construct", "value": "int", "doc": "Keep every decim-th time point (MNE's slice(None, None, decim): a negative decim walks back from the last sample; 0 is refused)."},
         {"name": "output", "type": "enum", "default": "complex", "pack": {"int": 8},
-         "spellings": {"power": 2, "avg_power": 3, "itc": 4},
-         "refused": {"complex": "NotImplementedError: mojolearn core C API: tfr_array_multitaper output='complex' has a taper axis whose length (floor(time_bandwidth - 1), less any taper low_bias drops) the C function layout cannot size yet; pass output='power', 'avg_power' or 'itc'",
-                     "phase": "NotImplementedError: mojolearn core C API: tfr_array_multitaper output='phase' has a taper axis the C function layout cannot size yet; pass output='power', 'avg_power' or 'itc'",
-                     "avg_power_itc": "NotImplementedError: mojolearn core C API: tfr_array_multitaper output='avg_power_itc' is a complex array (power + 1j * itc); pass output='avg_power' and output='itc'"},
+         "spellings": {"complex": 0, "phase": 1, "power": 2, "avg_power": 3, "itc": 4, "avg_power_itc": 5},
          "enum_text": "ValueError: Invalid value for the 'output' parameter. Allowed values are 'complex', 'power', 'phase', 'avg_power_itc', 'avg_power', and 'itc', but got {repr} instead.",
          "kind_texts": ["ValueError: Invalid value for the 'output' parameter. Allowed values are 'complex', 'power', 'phase', 'avg_power_itc', 'avg_power', and 'itc', but got {repr} instead.", "ValueError: Invalid value for the 'output' parameter. Allowed values are 'complex', 'power', 'phase', 'avg_power_itc', 'avg_power', and 'itc', but got {repr} instead.", "ValueError: Invalid value for the 'output' parameter. Allowed values are 'complex', 'power', 'phase', 'avg_power_itc', 'avg_power', and 'itc', but got {repr} instead.", "", "ValueError: Invalid value for the 'output' parameter. Allowed values are 'complex', 'power', 'phase', 'avg_power_itc', 'avg_power', and 'itc', but got None instead."],
-         "stage": "construct", "value": "str", "doc": "'power', 'avg_power' or 'itc' through C (MNE's default 'complex', 'phase' and 'avg_power_itc' are refused in words)."},
+         "stage": "construct", "value": "str", "doc": "'complex' (MNE's default), 'phase', 'power', 'avg_power', 'itc' or 'avg_power_itc'."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "int|None", "doc": "Accepted for MNE compatibility; the work always runs across every core (or on the device)."},
-        {"name": "return_weights", "type": "truthy", "default": false, "pack": {"int": 10}, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool", "doc": "MNE returns the taper weights with output 'complex' / 'phase' (refused in words through C)."},
         {"name": "verbose", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool|int|str|None", "doc": "Accepted for MNE compatibility; nothing is logged."}
       ],
+      "fixed": [{"int": 10, "value": 0}, {"int": 11, "value": 0}],
       "outputs": [
-        {"name": "power", "kind": "array", "dtype": "F32", "shape": "[e,c,f,t]", "pack": {"address": 3}, "capacity": {"int": 9},
+        {"name": "complex", "kind": "array", "dtype": "C64", "shape": "[e,c,m,f,u]", "pack": {"address": 3}, "capacity": {"int": 9},
+         "when": {"int": 8, "equals": 0}, "doc": "output='complex': the complex64 coefficients, (epochs, channels, tapers, frequencies, times)."},
+        {"name": "phase", "kind": "array", "dtype": "F32", "shape": "[e,c,m,f,u]", "pack": {"address": 3}, "capacity": {"int": 9},
+         "when": {"int": 8, "equals": 1}, "doc": "output='phase': the coefficients' angles in radians, (epochs, channels, tapers, frequencies, times)."},
+        {"name": "power", "kind": "array", "dtype": "F32", "shape": "[e,c,f,u]", "pack": {"address": 3}, "capacity": {"int": 9},
          "when": {"int": 8, "equals": 2}, "doc": "output='power': (epochs, channels, frequencies, times)."},
-        {"name": "avg_power", "kind": "array", "dtype": "F32", "shape": "[c,f,t]", "pack": {"address": 3}, "capacity": {"int": 9},
+        {"name": "avg_power", "kind": "array", "dtype": "F32", "shape": "[c,f,u]", "pack": {"address": 3}, "capacity": {"int": 9},
          "when": {"int": 8, "equals": 3}, "doc": "output='avg_power': the power averaged over the epochs, (channels, frequencies, times)."},
-        {"name": "itc", "kind": "array", "dtype": "F32", "shape": "[c,f,t]", "pack": {"address": 3}, "capacity": {"int": 9},
-         "when": {"int": 8, "equals": 4}, "doc": "output='itc': the inter-trial coherence, (channels, frequencies, times)."}
+        {"name": "itc", "kind": "array", "dtype": "F32", "shape": "[c,f,u]", "pack": {"address": 3}, "capacity": {"int": 9},
+         "when": {"int": 8, "equals": 4}, "doc": "output='itc': the inter-trial coherence, (channels, frequencies, times)."},
+        {"name": "avg_power_itc", "kind": "array", "dtype": "C64", "shape": "[c,f,u]", "pack": {"address": 3}, "capacity": {"int": 9},
+         "when": {"int": 8, "equals": 5}, "doc": "output='avg_power_itc': complex64 avg_power + 1j * itc, (channels, frequencies, times)."}
       ],
       "conformance": {"refusal": {"param": "time_bandwidth", "kind": "float", "value": 1.5, "text": "ValueError: time_bandwidth should be >= 2.0 for good tapers"}}
     },
@@ -205,12 +206,12 @@
       "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "low_bias", "normalization", "alpha"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
-      "c_pending": "NotImplementedError: mojolearn core C API: multitaper_jackknife returns arrays whose frequency axis (the second) is known only after the call, and the function layout sizes data-dependent outputs along their first axis only; the entry operation 3 of mojolearn.signal.cross.v1 is complete and the C path serves it when the layout gains a data-sized axis past the first",
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 3,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 7, "ints": 12, "floats": 7},
-      "dims": {"s": {"int": 0}, "t": {"int": 1}},
+                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
+      "dims": {"s": {"int": 0}, "t": {"int": 1}, "f": null},
+      "sizes": {"address": 7},
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The signals, one per row."}
@@ -242,11 +243,20 @@
          "stage": "construct", "value": "float", "doc": "One minus the confidence level of the interval."}
       ],
       "outputs": [
-        {"name": "freqs", "kind": "data", "dtype": "F64", "shape": "[f]", "pack": {"address": 5}, "capacity": {"int": 6},
-         "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies."},
+        {"name": "psd", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 1}, "capacity": {"int": 5},
+         "doc": "psd_array_multitaper's estimate, (signals, frequencies)."},
+        {"name": "variance", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 2},
+         "doc": "The jackknife variance of log PSD."},
+        {"name": "lower", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 3},
+         "doc": "The lower bound of the 1 - alpha interval."},
+        {"name": "upper", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 4},
+         "doc": "The upper bound of the 1 - alpha interval."},
+        {"name": "freqs", "kind": "array", "dtype": "F64", "shape": "[f]", "pack": {"address": 5}, "capacity": {"int": 6},
+         "doc": "The frequencies."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"}
-      ]
+      ],
+      "fixed": [{"int": 4, "value": 0}, {"int": 7, "value": 0}, {"int": 8, "value": 0}, {"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}]
     },
     {
       "name": "covariances",
@@ -258,7 +268,7 @@
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 4,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 7, "ints": 12, "floats": 7},
+                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
       "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}},
       "arrays": [
         {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
