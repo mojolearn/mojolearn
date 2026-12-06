@@ -859,6 +859,11 @@ NOT this pass: gp_kernel, split_constraints, index_list, numbers_any (4.2).
   words is nonzero; two members may share a name only when each has a "when" (alternatives).
 - A guard: `{"block": B, "at": i | "dim": ..., "equals": v, "text": "AttributeError: ..."}`: the digest is refused
   with `text` unless that element / dimension equals v (a fitted form the members do not describe).
+- `"refuse_text": [param, ...]` (lane AUDIT-STATE): the digest is refused when one of these params was given as TEXT
+  (Python's save schema reads the field with int(), which refuses a str, and digest_ then hashes the public fitted
+  attributes instead: KMeans random_state='5'). Table: SchemaEstimator.digest_refuse_text (param indexes).
+- Every refusal text (`refused`, a guard's `text`) starts `AttributeError: <Est> has no digest_ through the C library
+  yet: ` (lane AUDIT-STATE: the generator checks it; capi/tests/capi_smoke.c reads those words).
 - Table: core/member_schema_types.mojo SchemaDigestMember / SchemaDigestItem / SchemaDigestGuard,
   SchemaEstimator.digest (IN NAME ORDER; the generator sorts, stable for alternatives), .digest_guards,
   .digest_refused; the SCHEMA_DIGEST_* words (`core_words_agree` checks them). Conformance: a case's `"digest"` is

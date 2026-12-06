@@ -207,7 +207,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
 # spec C45 (lane CAPI-STATE): an estimator's "digest" (core/member_schema_types.mojo SCHEMA_DIGEST_*; built by
 # core/member_digest.mojo). "members": Python's digest_ members, each one source; "guards": conditions of the whole
 # digest; "refused": the words of an estimator with no members (its owed work)
-DIGEST_KEYS = {"members", "guards", "refused", "note"}
+# "refuse_text" (lane AUDIT-STATE): the params whose value given as TEXT makes Python's save-schema digest fall back
+# to the public fitted attributes (its `int` step refuses a str field: KMeans random_state='5', which the fit reads
+# with int()); the C digest is then refused, never another digest
+DIGEST_KEYS = {"members", "guards", "refused", "refuse_text", "note"}
 DIGEST_MEMBER_KEYS = {"name", "text", "text_of", "param", "codes", "attribute", "block", "dtype", "form", "pack",
                       "items", "classes", "when", "note"}
 DIGEST_ITEM_KEYS = {"word", "word_bits", "word_f32", "block", "at", "dim", "shape", "const", "note"}
@@ -1686,9 +1689,13 @@ def check_digest(e, d, where):
     if "refused" in d:
         if not isinstance(d["refused"], str) or not d["refused"].startswith(head):
             problem(w, "refused starts with %r, as every C digest refusal" % head)
-        if "guards" in d:
-            problem(w, "a refused digest has no guards")
+        if "guards" in d or "refuse_text" in d:
+            problem(w, "a refused digest has no guards and no refuse_text")
         return
+    names_of_params = [p.get("name") for p in e.get("params", [])]
+    refuse_text = d.get("refuse_text", [])
+    if not isinstance(refuse_text, list) or not all(n in names_of_params for n in refuse_text):
+        problem(w, "refuse_text lists parameters of %s" % e.get("name"))
     names = []
     conditional = []
     for k, m in enumerate(d["members"] if isinstance(d["members"], list) else []):
@@ -1734,7 +1741,9 @@ def digest_words(e, abi):
                       for (s, b, i, c) in m["items"]]
     guards = [(_block_number(g["block"], abi), g.get("at", 0), DIGEST_DIMS[g["dim"]] if "dim" in g else -1,
                number_of(g["equals"]), g["text"]) for g in d.get("guards", [])]
-    return {"members": members, "guards": guards, "refused": d.get("refused")}
+    names = [p["name"] for p in e["params"]]
+    refuse_text = [names.index(n) for n in d.get("refuse_text", [])]
+    return {"members": members, "guards": guards, "refused": d.get("refused"), "refuse_text": refuse_text}
 
 
 def digest_lines(e, texts):
@@ -1773,6 +1782,8 @@ def digest_lines(e, texts):
         body.append("    e.digest_guards.append(SchemaDigestGuard(%d, %d, %d, %s, %s))" % (
             block, at, dim, mojo_float(equals),
             texts.add("SCHEMA_TEXT_%s_DIGEST_GUARD_%d" % (c_name(e["name"]), k), text)))
+    for index in words.get("refuse_text", []):
+        body.append("    e.digest_refuse_text.append(%d)" % index)  # lane AUDIT-STATE
     if words["refused"]:
         body.append("    e.digest_refused = %s" % texts.add("SCHEMA_TEXT_%s_DIGEST_REFUSED" % c_name(e["name"]),
                                                             words["refused"]))

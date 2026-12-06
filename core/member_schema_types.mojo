@@ -887,6 +887,9 @@ struct SchemaEstimator(Movable):
     var digest: List[SchemaDigestMember]
     var digest_guards: List[SchemaDigestGuard]
     var digest_refused: String
+    # lane AUDIT-STATE: the params (indexes of `params`) whose value given as text makes Python's digest_ hash the
+    # public fitted attributes (its save schema's int() refuses a str field): the C digest is then refused
+    var digest_refuse_text: List[Int]
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -928,3 +931,4 @@ struct SchemaEstimator(Movable):
         self.digest = List[SchemaDigestMember]()
         self.digest_guards = List[SchemaDigestGuard]()
         self.digest_refused = String("")
+        self.digest_refuse_text = List[Int]()

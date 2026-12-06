@@ -750,6 +750,10 @@ DIGEST_RULE_ZERO = [
     ("pack items", {"members": [{"name": "a", "pack": "I64", "items": []}]}, "nonempty \"items\""),
     ("item word range", {"members": [{"name": "a", "pack": "I64", "items": [{"word": 99}]}]}, "is a NEW word"),
     ("twice without when", {"members": [{"name": "a", "text": "x"}, {"name": "a", "text": "y"}]}, "appear twice"),
+    ("refuse_text names params", {"members": [{"name": "a", "text": "x"}], "refuse_text": ["nope"]},
+     "refuse_text lists parameters"),
+    ("refused takes no refuse_text", {"refused": DIGEST_HEAD + "owed", "refuse_text": ["solver"]},
+     "no refuse_text"),
     ("guard words", {"members": [{"name": "a", "text": "x"}],
                      "guards": [{"block": "COEF", "dim": "rows", "equals": 1, "text": "AttributeError: other"}]},
      "a guard is"),
@@ -779,8 +783,10 @@ def test_digest_words_name_order_and_alternatives():
     e["digest"] = {"members": [{"name": "w", "block": "COEF", "dtype": "F32", "form": "vector"},
                                {"name": "g", "text": "a", "when": {"words": [1]}},
                                {"name": "c", "pack": "F64", "items": [{"block": "SCALARS", "at": 0}]},
-                               {"name": "g", "text": "b", "when": {"words": [1], "nonzero": False}}]}
+                               {"name": "g", "text": "b", "when": {"words": [1], "nonzero": False}}],
+                   "refuse_text": ["solver"]}
     words = gen.digest_words(e, DIGEST_ABI)
+    assert words["refuse_text"] == [0]
     assert [m["name"] for m in words["members"]] == ["c", "g", "g", "w"]
     assert [m["text"] for m in words["members"][1:3]] == ["a", "b"]
     assert words["members"][0]["items"] == [(gen.DIGEST_ITEMS["at"], 70, 0, 0.0)]
@@ -793,9 +799,10 @@ def test_digest_lines_emit_members_guards_and_refusal():
     e["_digest"] = {"members": [{"name": "format", "source": 0, "text": "f-1", "param": -1, "codes": [],
                                  "attribute": -1, "block": None, "dtype": None, "form": 0, "items": [],
                                  "when_words": [], "when_nonzero": True}],
-                    "guards": [(60, 0, 0, 1.0, DIGEST_HEAD + "multi")], "refused": None}
+                    "guards": [(60, 0, 0, 1.0, DIGEST_HEAD + "multi")], "refused": None, "refuse_text": [0]}
     text = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
     assert 'var d0 = SchemaDigestMember("format", 0)' in text and "e.digest.append(d0^)" in text
+    assert "e.digest_refuse_text.append(0)" in text
     assert "e.digest_guards.append(SchemaDigestGuard(60, 0, 0, " in text
     e["_digest"] = {"members": [], "guards": [], "refused": DIGEST_HEAD + "owed"}
     assert "e.digest_refused = " in "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))

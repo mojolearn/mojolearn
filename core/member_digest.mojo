@@ -314,6 +314,14 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             raise Error(e.digest_refused)
         raise _refused(e.name, "the core schema does not describe the fields its digest_ hashes (core/schema "
             + "\"digest\", spec C45), so the C library gives no digest rather than another one")
+    # lane AUDIT-STATE: a param whose text value makes Python's digest_ fall back to the public fitted attributes
+    # (its save schema's int() refuses a str field: KMeans random_state='5', which the fit reads with int())
+    for r in range(len(e.digest_refuse_text)):  # small-loop(the estimator's refuse_text params, once per digest)
+        ref p = e.params[e.digest_refuse_text[r]]
+        for k in range(len(record.keys)):  # small-loop(the named values of one state)
+            if record.keys[k] == p.name and record.values[k].kind == SCHEMA_VALUE_TEXT:
+                raise _refused(e.name, "its " + p.name + " was given as text, which digest_'s saved-model fields "
+                    + "do not read (Python's digest_ then hashes the public fitted attributes, not described here)")
     # an unfitted state: refused by its export, in the member's words (as before)
     var probe = MemberCall(plan.route, state)
     probe.block = 0
