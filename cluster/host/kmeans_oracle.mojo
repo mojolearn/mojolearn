@@ -175,7 +175,7 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32
 from cluster.host.host_cells import ftz_v, host_cells, mul_add_v
 from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
-from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN
+from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN, kmeans_validate_params
 from cluster.impl.sum_scale_plan import (
     SUM_SCALE_CHUNK,
     SUM_SCALE_TPB,
@@ -1129,25 +1129,10 @@ def host_init_scalable(
 def host_validate_params(
     metric: Int, n_clusters: Int, tol: Float64, oversampling_factor: Float64
 ) raises:
-    """`KMeansParams.validate`, `kmeans_params.mojo`, in its words.
-
-    The sentence must stay byte-equal to the device's
-    (`python/mojolearn/tests/test_cpu_training_misc.py` reads both files and
-    compares), so that a CPU-only install refuses in the same words a GPU
-    install does.
-    """
-    if metric != METRIC_L2_EXPANDED and metric != METRIC_L2_SQRT_EXPANDED:
-        raise Error(
-            "kmeans supports only the L2Expanded (0) and L2SqrtExpanded"
-            " (1) distance metrics; got metric="
-            + String(metric)
-        )
-    if n_clusters <= 0:
-        raise Error("invalid parameter (n_clusters<=0)")
-    if tol < 0.0:
-        raise Error("invalid parameter (tol<0)")
-    if oversampling_factor < 0.0:
-        raise Error("invalid parameter (oversampling_factor<0)")
+    """`KMeansParams.validate`: the one check, `kmeans_validate_params`
+    (cluster/impl/kmeans_params.mojo; audit-o1, 2026-12-05: this was a second
+    copy of its words)."""
+    kmeans_validate_params(metric, n_clusters, tol, oversampling_factor)
 
 
 def host_accumulate(
