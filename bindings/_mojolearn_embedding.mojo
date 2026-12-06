@@ -32,6 +32,8 @@ from std.os import abort
 from core.hostptr import f32_ptr, i32_ptr
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
@@ -124,7 +126,7 @@ def embedding_forward_words(a: List[Int], p: List[Int]) raises -> Int:
     # the W scan runs on the device copy unless there is nothing to gather
     # (then nothing is uploaded)
     var no_run = n_positions * width <= 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         embedding_forward_released(wp, idsp, n_positions, cfg, y_addr, no_run, token, w_addr)
     return n_positions * width
 
@@ -196,7 +198,7 @@ def embedding_backward_words(a: List[Int], p: List[Int]) raises -> Int:
     var idsp = i32_ptr(a[1])
     var dw_addr = a[2]
     var no_run = vocab * width <= 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         embedding_backward_released(dyp, idsp, n_positions, cfg, dw_addr, no_run, plan)
     return vocab * width
 
@@ -249,7 +251,7 @@ def embedding_forward_dev_words(a: List[Int], h: List[Int], p: List[Int]) raises
     var idsp = i32_ptr(a[1])
     var y_h = h[0]
     var no_run = n_positions * width <= 0
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         embedding_forward_dev_released(wp, idsp, n_positions, cfg, y_h, no_run, token, w_addr)
     return n_positions * width
 
@@ -286,7 +288,7 @@ def embedding_backward_dev_words(a: List[Int], h: List[Int], p: List[Int]) raise
     var idsp = i32_ptr(a[0])
     var dy_h = h[0]
     var dw_h = h[1]
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         embedding_backward_dev_released(idsp, n_positions, cfg, dy_h, dw_h, plan)
     return vocab * width
 
