@@ -160,7 +160,9 @@ def schema_attribute_read(plan: MemberPlan, state: Int, e: SchemaEstimator, whic
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var view = call.dst
     var converted = a.as_dtype != -1 or a.negate or a.source == SCHEMA_ATTR_CODES_AS_LABELS
-    if view.dtype != a.dtype and not converted:
+    # a block_dim attribute is the block's row or column count (below), whatever the block's dtype: its schema
+    # dtype is the count's (lane cfix-d SHARED FIX 2: LocalOutlierFactor.n_neighbors_, the cols of a float32 block)
+    if view.dtype != a.dtype and not converted and a.source != SCHEMA_ATTR_BLOCK_DIM:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is stored with dtype "
             + String(view.dtype) + ", the schema says " + String(a.dtype))
     var element = view.element_bytes()

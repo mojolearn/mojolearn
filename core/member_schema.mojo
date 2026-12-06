@@ -1042,6 +1042,12 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     if n == 0 and p.empty_text.byte_length() > 0:
         return _refuse(validate, schema_format_at(p.empty_text, value, e, finals, at))
     var numbers = value.numbers.copy()
+    # the element range's refusal text (C34): with its repr for a tuple / list, without it (`text_no_repr`) for a
+    # value Python does not show by repr: a str read as its characters (C3 `_sequence` gives it the str's quoted
+    # display) or an array (an ndarray), as bindings/robust_native_unpack.mojo `robust_range_refuse` (lane cfix-f
+    # SHARED FIX 1; it took text_no_repr for every value)
+    var no_repr = p.elem_text_no_repr.byte_length() > 0 and (value.kind == SCHEMA_VALUE_ARRAY
+                                                             or value.text.startswith("'"))
     for k in range(n):  # small-loop(the elements of one list value)
         var v = numbers[k]
         if p.reads == SCHEMA_INT_LIST and _finite(v) and Float64(Int(v)) != v:
@@ -1059,16 +1065,17 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         if p.finite32_text.byte_length() > 0 and (not _finite(v) or v > _F32_MAX or v < -_F32_MAX):
             return _refuse(validate, schema_format_at(p.finite32_text, value, e, finals, at))
         if p.has_elem_range and (v != v or v < p.elem_low or v > p.elem_high):
+            if no_repr:
+                return _refuse(validate, schema_format_at(p.elem_text_no_repr, value, e, finals, at))
             return _refuse(validate, schema_format_at(p.elem_text, value, e, finals, at))
         if p.nonnegative_text.byte_length() > 0 and v < 0.0:
             return _refuse(validate, schema_format_at(p.nonnegative_text, value, e, finals, at))
     if p.elem_nondecreasing:
         for k in range(1, n):  # small-loop(the elements of one list value)
             if numbers[k] < numbers[k - 1]:
-                var text = p.elem_text.copy()
-                if p.elem_text_no_repr.byte_length() > 0:
-                    text = p.elem_text_no_repr.copy()
-                return _refuse(validate, schema_format_at(text, value, e, finals, at))
+                if no_repr:
+                    return _refuse(validate, schema_format_at(p.elem_text_no_repr, value, e, finals, at))
+                return _refuse(validate, schema_format_at(p.elem_text, value, e, finals, at))
     if p.sum_one_text.byte_length() > 0:
         var total = 0.0
         for k in range(n):  # small-loop(the elements of one list value, Python's left-to-right sum)
@@ -1239,6 +1246,12 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
         return True
     if validate and _requires_range(e, p, value, finals, at, validate):
         return True
+    # the pack modifiers (none_flag_word, fresh_word) BEFORE the conditional words: a when gate or a pack_also entry
+    # that writes the same word decides it while its cond holds (lane cfix-shared, cfix-d's finding: written after
+    # them, the None flag's 0 overwrote a gate's 1, so xneighbors.json sample_interval had to avoid the modifier).
+    # The one parameter with a modifier and a conditional word on the same word is that sample_interval (word 3),
+    # rewritten for this order with the same packed words; no other estimator's packed words change.
+    _put_modifiers(p, sink, value)
     # the "when" gates (C10): checks, a refusal, extra words, each only while its cond holds
     if _gates(e, p, value, finals, at, sink, validate):
         return True
@@ -1247,7 +1260,6 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
     # the C path's refusal of a value its member cannot run yet (C27): after the param's own checks
     if c_path and validate and p.c_refuse_default_text.byte_length() > 0 and _differs(value, p.default_value):
         return _refuse(validate, schema_format_at(p.c_refuse_default_text, value, e, finals, at))
-    _put_modifiers(p, sink, value)
     return False
 
 
