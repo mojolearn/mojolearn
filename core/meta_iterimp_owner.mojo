@@ -37,17 +37,19 @@ estimator's STEP STATES (owned: freed at the next fit and at FREE; the Python do
 estimator in imputation_sequence_), and the steps' fit notices (MEMBER_BLOCK_NOTICES).
 
 C_PENDING (refused in words, never silently different; core/schema/ensemble_select.json): imputation_sequence_ and
-initial_imputer_ (fitted estimators as attributes: an ESTIMATOR attribute of ABI 9, W1 / W2); a supplied estimator
-that is itself a meta-estimator (core/meta_admit_select.mojo: its plan store clone has no owner here); a
-LabelPropagation / LabelSpreading step's unlabeled marker (their C construction is c_pending, core/schema/
-xneighbors.json, so no such handle exists: `marker_word` stays -1); a classifier step's class_weight dict (the KEYED
-tail the door reads, `member_cw_fill_keyed`: the C words of a nested classifier carry the schema's class_weight
-packing; RESULT p3-e1d DOUBTS).
+initial_imputer_ (fitted estimators as attributes: no ABI 9 value form hands out a state handle as an attribute,
+audit-p3-e1d SHARED NEED 8); a supplied estimator that is itself a meta-estimator (core/meta_admit_select.mojo: its
+plan store clone has no owner here); a LabelPropagation / LabelSpreading step's unlabeled marker (their C
+construction is c_pending, core/schema/xneighbors.json, so no such handle exists: `marker_word` stays -1); a
+classifier made with a class_weight dict and a DecisionTree* with splitter='random' (refused at construction,
+core/meta_admit_select.mojo `_iterimp_pending`, audit-p3-e1d).
 
 Cost (AGENTS.md "Care"): per construction one route read, one capability call and one NEW of the inner state; per
-fit the door's UNPACK words (a handful of lists over the columns) and the kind's RUN; per transform the door's
-UNPACK (one IterImpStep or IterImpHeldStep per fitted step, as the door read them per call) and the kind's RUN; the
-result copied once into the caller's dst (the door's `_take2` copied it once into an Array). Nothing per row here.
+fit the door's UNPACK words (a handful of lists over the columns), the kind's RUN, and ONCE the transform steps (the
+ridge's IterImpStep list; a supplied estimator's IterImpHeldStep list lent to the kind's state, its classifier code
+type asked once: audit-p3-e1d, they were rebuilt and re-adopted per transform); per transform one copy of the ridge's
+step list (the request owns it), the initial imputer's request and the kind's RUN; the result copied once into the
+caller's dst (the door's `_take2` copied it once into an Array). Nothing per row here.
 Serial by nature: the programs and the steps are Gauss-Seidel sweeps (x_prep/iterimp_run.mojo module note); each
 stage runs across the cores or the device inside the RUN.
 """
@@ -175,6 +177,9 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     var post_al: List[Int]
     var post_means: List[Int]
     var post_side: List[Int]
+    # the ridge's transform steps, built ONCE per fit over the kept rounds words (audit-p3-e1d: were rebuilt per
+    # transform; a copy per transform is the request's own list)
+    var ridge_steps: List[IterImpStep]
     # a supplied estimator: the step states this state OWNS, their features, neighbours and classes (`_member_pack`)
     var step_states: List[Int]
     var step_j: List[Int]
@@ -221,6 +226,7 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
         self.post_al = List[Int]()
         self.post_means = List[Int]()
         self.post_side = List[Int]()
+        self.ridge_steps = List[IterImpStep]()
         self.step_states = List[Int]()
         self.step_j = List[Int]()
         self.step_nbl = List[List[Int]]()
@@ -417,6 +423,7 @@ def _drop_fit(slot: _SlotPtr):
         except:
             pass  # member_call_of builds words only
     slot[].step_states = List[Int]()
+    slot[].ridge_steps = List[IterImpStep]()  # views of the rounds words freed below
     slot[].rounds.free()
     slot[].fitted = False
 
@@ -570,6 +577,15 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].rounds = box.rounds.copy()
                 box.rounds = MetaIterImpOut()
             kept_rounds = True
+            # the transform steps over the kept rounds words, once per fit (audit-p3-e1d: the door read its arrays
+            # per call because they were Python attributes; here they cannot change until the next fit)
+            slot[].ridge_steps = _ridge_steps(slot, posterior)
+        else:
+            # the supplied estimator's held steps, read ONCE per fit and lent to this state's META_ITERIMP state
+            # until the next fit (audit-p3-e1d: were read and adopted per transform, one plan copy per step per
+            # call, which the door had removed, lane SHR-B; and the classifier code type asked per transform).
+            # The kind's state BORROWS them (`meta_iterimp_adopt`: never freed there); this state owns the states.
+            meta_iterimp_adopt(slot[].inner, _held_steps(slot), MEMBER_GIL_DOOR)
         slot[].scalar_words = [Float64(d), Float64(slot[].n_iter), Float64(slot[].n_missing), Float64(slot[].out_cols)]
         slot[].fitted = True
     finally:
@@ -662,15 +678,13 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     var init = ImputerApply(n, d, 0, mark, missing, 1, fill_words, slot[].keep.copy(), List[Int]())
     var steps = List[IterImpStep]()
     if not slot[].has_member:
-        steps = _ridge_steps(slot, posterior)
+        steps = slot[].ridge_steps.copy()  # built once per fit (`_fit`); the request owns its list
     var request = IterImpApply(init^, fill_address, n, d, mark, missing, w[II_OWNER_WORK] != 0.0,
                                w[II_OWNER_REGION] != 0.0, slot[].keep.copy(), slot[].bounds.copy(),
                                slot[].indicator.copy(), posterior, Int(slot[].rng & 0x7FFFFFFF), slot[].post_step,
                                steps^)
     request.empty = slot[].empty.copy()
-    if slot[].has_member:
-        # the steps BORROWED by the kind's state for this call (`meta_iterimp_adopt`, the door's per-call state)
-        meta_iterimp_adopt(slot[].inner, _held_steps(slot), MEMBER_GIL_DOOR)
+    # a supplied estimator's steps: lent to the kind's state once per fit (`_fit`, `meta_iterimp_adopt`)
     var box = MetaIterImpApplyBox(request^, slot[].rng)
     var run = MemberCall(slot[].inner_plan.route, slot[].inner)
     run.x = call[].x
