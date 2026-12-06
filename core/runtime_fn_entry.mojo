@@ -98,7 +98,8 @@ def runtime_gpu_arch() -> String:
         var text = String(arch)
         var colon = text.find(":")
         if colon >= 0:
-            text = String(text[byte=colon + 1:])
+            var tail = String(text[byte=colon + 1:])  # a slice is copied to a temporary before it replaces its source (AGENTS.md part 6)
+            text = tail^
         if MEMBER_ROUTE_VENDOR == VENDOR_CUDA and not text.startswith("sm_"):
             text = "sm_" + text
         return text^
