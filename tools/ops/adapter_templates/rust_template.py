@@ -74,14 +74,17 @@ KEYWORDS = {"as", "break", "const", "continue", "crate", "else", "enum", "extern
 RUNTIME_NAMES = {"ArrayData", "ArrayRef", "Attribute", "Column", "ConstValue", "Device", "Dict", "Element", "Error",
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
-                 "PackedText", "ParamValue", "Params", "Result", "SavedState", "StateRef", "Target", "TextLabels",
-                 "Value", "Vendor", "View", "Warning", "WarningCategory"}
+                 "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
+                 "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory"}
 #: the methods every generated estimator struct has (a manifest method or attribute may not take one)
 STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimator_mut", "into_estimator", "close",
                    "devices", "modes", "save_state", "restore_state",
-                   # pass 3 wave 1 (W1C-GEN): the methods the new C entries give (reserved before the runtime adds them)
-                   "training_digest", "numeric_mode_used", "vendor_used", "save", "load", "clone", "attribute_shape",
-                   "result"}
+                   # pass 3 wave 1 (W1C-GEN reserved them; lane A3-RUST gives them): the ABI 10 entries' methods
+                   "training_digest", "numeric_mode_used", "vendor_used", "save", "save_to", "load", "load_from",
+                   "clone", "clone_unfitted", "attribute_shape", "result"}
+#: Python's protocol methods (the manifest's "protocol") in Rust's idiom: __len__ -> len (and is_empty, which clippy
+#: asks beside a len), __iter__ -> items, __getitem__ -> get
+PROTOCOL = {"len": "len", "iter": "items", "getitem": "get"}
 #: the methods every builder has
 BUILDER_RESERVED = {"set", "build"}
 #: the methods every function call builder has
@@ -100,7 +103,13 @@ RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mo
                  "mojolearn_estimator_get_param", "mojolearn_estimator_grid", "mojolearn_estimator_folds",
                  "mojolearn_estimator_notice", "mojolearn_function_find", "mojolearn_function_describe",
                  "mojolearn_function_output", "mojolearn_function_outputs", "mojolearn_function_call",
-                 "mojolearn_result_get", "mojolearn_result_shape", "mojolearn_result_free"]
+                 "mojolearn_result_get", "mojolearn_result_shape", "mojolearn_result_free",
+                 # ABI 10 (lane A3-RUST)
+                 "mojolearn_core_version", "mojolearn_member_training_digest", "mojolearn_member_used",
+                 "mojolearn_model_save", "mojolearn_model_load", "mojolearn_model_format", "mojolearn_estimator_clone",
+                 "mojolearn_estimator_attribute_shape", "mojolearn_estimator_result",
+                 "mojolearn_estimator_get_param_items", "mojolearn_estimator_describe", "mojolearn_result_count",
+                 "mojolearn_result_name"]
 
 
 def rust_ident(name, where):
@@ -576,34 +585,63 @@ def output_type(m):
     return ELEMENTS.get(m["output"]["dtype"])
 
 
+#: the inputs a Rust method passes: X (a matrix, a sparse descriptor or a rank-3 batch), y, sample weights, and
+#: partial_fit's `classes` (ABI 10: "its `classes` (labels) travels as the partial_fit keyword `classes`", through
+#: `Options::keyword`)
+RUST_INPUTS = {"X", "y", "sample_weight", "classes"}
+
+
+def x_input(m):
+    return next((i for i in m["inputs"] if i["name"] == "X"), None)
+
+
 def method_kind(m):
-    """(kind, detail, None) for an offered method, or (None, None, reason). kind: fit, partial, fit_rows, rows,
-    scalar."""
+    """(kind, detail, None) for a method the Rust adapter offers, or (None, None, reason) (lane A3-RUST: every form the
+    header serves; what it leaves out names the header's missing word). kind: fit, partial, fit_rows, fit_result, rows,
+    rows_y, scalar, result; detail: the rows' element type or "labels"."""
+    if m.get("c_pending"):
+        return None, None, "C path: %s" % m["c_pending"]
     form = m["output"]["form"]
     names = [i["name"] for i in m["inputs"]]
+    other = [n for n in names if n not in RUST_INPUTS and not any(i["name"] == n and i.get("scalar")
+                                                                  for i in m["inputs"])]
+    if other:
+        return None, None, ("takes %s: a keyword array the core's host door does not lend yet (audit-p3-m-mlpseq 3, 4; "
+                            "header MOJOLEARN_INPUT_EXOG / _LENGTHS)" % ", ".join(other))
+    x = x_input(m)
+    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
+        return None, None, "takes X of shape %s: the header passes a matrix or a rank-3 batch" % x["shape"]
+    outputs = m.get("outputs", [])
+    if form == "result":
+        return ("fit_result" if m["op"] == "FIT" else "result"), None, None
+    if len(outputs) > 1:
+        return None, None, ("gives %s: mojolearn_member_outputs sizes one output; the header answers no extents for a "
+                            "second dst of mojolearn_member_call_named (SHARED NEED)" % ", ".join(
+                                o["name"] for o in outputs))
     if m["op"] == "PARTIAL_FIT":
         return "partial", None, None
     if form == "self":
         if m["op"] == "FIT" and m["fit_output"] is None:
             return "fit", None, None
-        return None, None, "returns the estimator from operation %s: no Rust form in this pass" % m["op"]
-    if m["op"] == "FIT":
-        # sized by the core before the fit (mojolearn_member_outputs asked of the state with op = fit_output; a member
-        # that cannot answer refuses in its words): no width is decided here
-        out = output_type(m)
-        if out is None:
-            return None, None, "an output of dtype %s has no Rust form here" % m["output"]["dtype"]
-        return "fit_rows", out, None
+        return None, None, "returns the estimator from operation %s: the header has no such call" % m["op"]
     if form == "rows":
-        if "y" in names:
-            return None, None, "takes y for an output of rows: mojolearn_member_call reads y for SCORE only"
         out = output_type(m)
         if out is None:
             return None, None, "an output of dtype %s has no Rust form here" % m["output"]["dtype"]
+        if x is None:
+            return None, None, ("gives rows without X: mojolearn_member_outputs refuses to size a method without X "
+                                "(SHARED NEED)")
+        if m["op"] == "FIT":
+            # sized before the fit (mojolearn_member_outputs with MOJOLEARN_SIZE_FIT_OUTPUT): no width decided here
+            return "fit_rows", out, None
+        if "y" in names:
+            if m["op"] != "TRANSFORM" or out == "labels":
+                return None, None, "takes y for an output of rows: the header takes y for SCORE and TRANSFORM only"
+            return "rows_y", out, None
         return "rows", out, None
     if form == "scalar":
         return "scalar", None, None
-    return None, None, "an output of form %s has no Rust form in this pass" % form
+    return None, None, "an output of form %s has no form in the header" % form
 
 
 def attribute_type(a):
@@ -611,15 +649,17 @@ def attribute_type(a):
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
     if a.get("state"):
-        # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a "state" attribute is a handle read through
-        # mojolearn_estimator_result, which the Rust runtime does not offer yet
-        return None, "Rust: a state attribute (a handle the caller frees, mojolearn_estimator_result): no Rust form yet"
+        # ABI 10 (decision (d)): a handle-valued attribute, each state a new estimator this caller owns (lane A3-RUST)
+        return ("Vec<Estimator>", "attr_estimators"), None
     if a.get("list"):
         return ("Vec<Matrix<f64>>", "attribute_list"), None
     if a["dtype"] == "text":
         return ("Vec<String>", "attribute_text"), None
     if a["dtype"] == "labels":
         return ("Labels", "attribute_labels"), None
+    if a.get("shape_by_state") or a["rank"] == -2 or a["rank"] >= 3:
+        # ABI 10 (decision (f)): the state's own rank and extents (mojolearn_estimator_attribute_shape), stored dtype
+        return ("NdArray", "attr_array"), None
     served = a.get("as") or a["dtype"]
     if a["rank"] == 0:
         if served == "BOOL":
@@ -637,12 +677,31 @@ def attribute_type(a):
     return ("Matrix<i64>", "attribute_matrix"), None
 
 
+def rust_estimator_reason(e):
+    """offer.estimator_reason with the Rust fit forms (lane A3-RUST): a fit without X (a forecaster's fit(y), a label
+    transformer's) and a fit of a rank-3 X are offered; the shared rules otherwise."""
+    if e.get("c_pending") or e.get("alias_of") or not e.get("routed", True):
+        return offer.estimator_reason(e)
+    if e.get("role") in ("spec", "splitter"):
+        return None
+    fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
+    if fit is None:
+        return "no fit method"
+    kind, _, reason = method_kind(fit)
+    if kind is None:
+        return "fit %s" % reason
+    return None
+
+
 def rust_offered(manifest):
-    """offer.offered, with each estimator's (method, kind, detail) and (attribute, type) Rust offers: (estimators,
-    left)."""
-    estimators, left = offer.offered(manifest)
-    out = []
-    for e in estimators:
+    """Each offered estimator with its Rust (method, kind, detail) and (attribute, type) offers: (estimators, left).
+    The shared estimator rules of offer.py, the method forms of this template (method_kind)."""
+    out, left = [], []
+    for e in manifest["estimators"]:
+        reason = rust_estimator_reason(e)
+        if reason:
+            left.append((e["name"], None, reason))
+            continue
         # lane FIX-TEMPLATES: an estimator the naming rule cannot name is LEFT with its reason, never a raise
         try:
             type_ident(e["name"], "estimator %s" % e["name"])
@@ -653,7 +712,7 @@ def rust_offered(manifest):
             left.append((e["name"], None, "Rust: it takes a name the runtime exports at the crate root"))
             continue
         methods = []
-        for m in e["offered_methods"]:
+        for m in e["methods"]:
             kind, detail, reason = method_kind(m)
             if kind is None:
                 left.append((e["name"], m["name"], "Rust: " + reason))
@@ -706,6 +765,9 @@ def output_doc(m):
         return "the estimator, fitted in place"
     if o["form"] == "scalar":
         return "one number"
+    if o["form"] == "result":
+        return "its named outputs ([`Outputs`]: %s)" % (", ".join(
+            "`%s`" % x["name"] for x in m.get("outputs", [])) or "the fields the core keeps")
     if o["role"] == "class_codes" or o["dtype"] == "labels":
         return "the class labels, in the form the fit took them ([`Labels`])"
     text = "`%s%s`" % (o["dtype"], o["shape"] or "")
@@ -715,7 +777,8 @@ def output_doc(m):
 
 
 def inputs_doc(m):
-    return ", ".join("`%s`%s" % (i["name"], " (optional)" if i.get("optional") else "") for i in m["inputs"])
+    return ", ".join("`%s`%s" % (i["name"], " (optional)" if i.get("optional") else "")
+                     for i in m["inputs"]) or "no input"
 
 
 def keywords_doc(m, indent):
@@ -752,68 +815,123 @@ class Names:
 
 def method_rs(e, m, kind, detail, cell, names):
     ins = {i["name"]: i for i in m["inputs"]}
+    has_x = "X" in ins
+    x_opt = has_x and ins["X"].get("optional")
     has_y = "y" in ins
     y_opt = has_y and ins["y"].get("optional")
     takes_w = "sample_weight" in ins
-    keywords = bool(m.get("params"))
-    name = names.take(rust_ident(m["name"], "%s.%s" % (e["name"], m["name"])), "method %s" % m["name"], m["name"])
-    # the arguments in the manifest's `positional` order (Python's: X, y, then classes and the rest). Rust takes X and
-    # y as arguments; a y the schema does not list is Python's ignored y=None (nothing to pass, no argument); every
-    # other input (sample_weight, ...) travels by name in `Options`, partial_fit's classes as Target::codes' count
+    # partial_fit's `classes` and a scalar argument travel as keywords by name (header ABI 10: "its `classes` (labels)
+    # travels as the partial_fit keyword `classes`"; "scalars travel as keywords, never as a fake X")
+    by_name = [n for n in ins if n == "classes" or ins[n].get("scalar")]
+    keywords = bool(m.get("params")) or bool(by_name)
     where = "%s.%s" % (e["name"], m["name"])
+    protocol = m.get("protocol")
+    if protocol in PROTOCOL:
+        name = names.take(PROTOCOL[protocol], "method %s (protocol %s)" % (m["name"], protocol))
+    else:
+        name = names.take(rust_ident(m["name"], where), "method %s" % m["name"], m["name"])
+    # the arguments in the manifest's `positional` order (Python's: X, y, then the rest). Rust takes X and y as
+    # arguments; a y the schema does not list is Python's ignored y=None (nothing to pass, no argument); every other
+    # input (sample_weight, classes, a scalar) travels by name in `Options`
     positional = m.get("positional")
     if positional is None:
         raise TemplateError("%s: the manifest method has no `positional` order (rerun python3 "
                             "tools/ops/gen_member_schema.py)" % where)
-    if "X" not in positional or (has_y and "y" not in positional):
-        raise TemplateError("%s: positional %r does not name every argument the Rust method takes (X%s)"
-                            % (where, positional, ", y" if has_y else ""))
+    if (has_x and "X" not in positional) or (has_y and "y" not in positional):
+        raise TemplateError("%s: positional %r does not name every argument the Rust method takes (%s)"
+                            % (where, positional, ", ".join(n for n in ("X", "y") if n in ins)))
     args = []
+    x_expr = "View::none()"  # a method without X: x NULL (header "A method without X ... takes x NULL")
     y_expr = "None"
     for arg in positional:
-        if arg == "X":
-            args.append("x: impl Into<View<'a>>")
+        if arg == "X" and has_x:
+            if x_opt:
+                args.append("x: Option<View<'a>>")
+                x_expr = "x.unwrap_or_else(View::none)"
+            else:
+                args.append("x: impl Into<View<'a>>")
+                x_expr = "x.into()"
         elif arg == "y" and has_y:
             args.append("y: Option<Target<'a>>" if y_opt else "y: impl Into<Target<'a>>")
             y_expr = "y" if y_opt else "Some(y.into())"
-    head = "    /// `%s` of the Python class: %s -> %s." % (m["name"], inputs_doc(m), output_doc(m))
+    x_doc = ""
+    if has_x and ins["X"]["shape"] and ins["X"]["shape"].count(",") == 2:
+        x_doc = " X of rank 3 is a [`View::sequences`] (rows x steps x features)."
+    head = "    /// `%s` of the Python class: %s -> %s.%s" % (m["name"], inputs_doc(m), output_doc(m), x_doc)
     out = []
+    if protocol == "len":
+        # __len__: one number, the Python int (exact: a count the core answers as a float64 word)
+        is_empty = names.take("is_empty", "method %s (protocol len)" % m["name"])
+        return [head,
+                "    pub fn %s(&self) -> Result<usize> {" % name,
+                "        let n = self.inner.call_scalar(%s.get()?, View::none(), None, None)?;" % cell,
+                "        if n >= 0.0 && n.fract() == 0.0 && n <= usize::MAX as f64 {",
+                "            Ok(n as usize)",
+                "        } else {",
+                "            Err(Error::adapter(\"RuntimeError\", format!(\"mojolearn core answered a length of {n}\")))",
+                "        }",
+                "    }",
+                "",
+                "    /// True when [`Self::%s`] is 0." % name,
+                "    pub fn %s(&self) -> Result<bool> {" % is_empty,
+                "        Ok(self.%s()? == 0)" % name,
+                "    }",
+                ""]
+    if protocol == "getitem":
+        # __getitem__(ind): its one required keyword as the argument
+        return [head,
+                "    pub fn %s(&self, ind: i64) -> Result<Outputs> {" % name,
+                "        let options = Options::new().keyword(\"ind\", ind);",
+                "        self.inner.call_result(%s.get()?, View::none(), None, Some(&options))" % cell,
+                "    }",
+                ""]
     variants = [(name, None)]
     if takes_w or keywords:
         variants.append((names.take(name + "_with", "method %s" % m["name"]), "options"))
     for ident, opts in variants:
         sig = list(args) + (["options: &Options<'a>"] if opts else [])
         opt_expr = "Some(options)" if opts else "None"
+        life = "<'a>" if any("'a" in s for s in sig) else ""
         lines = [head]
         if opts:
             lines.append("    ///")
             lines.append("    /// With [`Options`]: %s." % ", ".join(
-                (["the sample weights"] if takes_w else []) + (["the method's keywords"] if keywords else [])))
+                (["the sample weights"] if takes_w else []) + (["the method's keywords"] if m.get("params") else [])
+                + ["`%s` by name" % n for n in by_name]))
             lines += keywords_doc(m, "    ")
+        recv, call_args = "&self", "%s.get()?, %s, %s, %s" % (cell, x_expr, y_expr, opt_expr)
         if kind in ("fit", "partial"):
-            lines.append("    pub fn %s<'a>(&mut self, %s) -> Result<()> {" % (ident, ", ".join(sig)))
-            lines.append("        self.inner.fit_spec(%s.get()?, x.into(), %s, %s)" % (cell, y_expr, opt_expr))
+            lines.append("    pub fn %s%s(&mut self, %s) -> Result<()> {" % (ident, life, ", ".join(sig)))
+            lines.append("        self.inner.fit_spec(%s)" % call_args)
+        elif kind == "fit_result":
+            lines.append("    pub fn %s%s(&mut self, %s) -> Result<Outputs> {" % (ident, life, ", ".join(sig)))
+            lines.append("        self.inner.fit_result(%s)" % call_args)
         elif kind == "fit_rows":
-            out_t = detail
-            if out_t == "labels":
-                lines.append("    pub fn %s<'a>(&mut self, %s) -> Result<Labels> {" % (ident, ", ".join(sig)))
-                lines.append("        self.inner.fit_labels(%s.get()?, x.into(), %s, %s)" % (cell, y_expr, opt_expr))
-            else:
-                lines.append("    pub fn %s<'a>(&mut self, %s) -> Result<Matrix<%s>> {" % (ident, ", ".join(sig), out_t))
-                lines.append("        self.inner.fit_rows(%s.get()?, x.into(), %s, %s)" % (cell, y_expr, opt_expr))
-        elif kind == "rows":
             if detail == "labels":
-                lines.append("    pub fn %s<'a>(&self, %s) -> Result<Labels> {" % (ident, ", ".join(sig)))
-                lines.append("        self.inner.call_labels(%s.get()?, x.into(), %s)" % (cell, opt_expr))
+                lines.append("    pub fn %s%s(&mut self, %s) -> Result<Labels> {" % (ident, life, ", ".join(sig)))
+                lines.append("        self.inner.fit_labels(%s)" % call_args)
             else:
-                lines.append("    pub fn %s<'a>(&self, %s) -> Result<Matrix<%s>> {" % (ident, ", ".join(sig), detail))
-                lines.append("        self.inner.call_rows(%s.get()?, x.into(), %s)" % (cell, opt_expr))
+                lines.append("    pub fn %s%s(&mut self, %s) -> Result<Matrix<%s>> {" % (ident, life, ", ".join(sig),
+                                                                                       detail))
+                lines.append("        self.inner.fit_rows(%s)" % call_args)
+        elif kind == "rows":
+            ret = "Labels" if detail == "labels" else "Matrix<%s>" % detail
+            fn = "call_labels" if detail == "labels" else "call_rows"
+            lines.append("    pub fn %s%s(%s, %s) -> Result<%s> {" % (ident, life, recv, ", ".join(sig), ret))
+            lines.append("        self.inner.%s(%s.get()?, %s, %s)" % (fn, cell, x_expr, opt_expr))
+        elif kind == "rows_y":
+            lines.append("    pub fn %s%s(%s, %s) -> Result<Matrix<%s>> {" % (ident, life, recv, ", ".join(sig), detail))
+            lines.append("        self.inner.call_rows_y(%s)" % call_args)
+        elif kind == "result":
+            lines.append("    pub fn %s%s(%s, %s) -> Result<Outputs> {" % (ident, life, recv, ", ".join(sig)))
+            lines.append("        self.inner.call_result(%s)" % call_args)
         else:  # scalar
-            lines.append("    pub fn %s<'a>(&self, %s) -> Result<f64> {" % (ident, ", ".join(sig)))
-            lines.append("        self.inner.call_scalar(%s.get()?, x.into(), %s, %s)" % (cell, y_expr, opt_expr))
+            lines.append("    pub fn %s%s(%s, %s) -> Result<f64> {" % (ident, life, recv, ", ".join(sig)))
+            lines.append("        self.inner.call_scalar(%s)" % call_args)
+        lines[-2] = lines[-2].replace("(&self, ) ", "(&self) ").replace("(&mut self, ) ", "(&mut self) ")
         lines.append("    }")
         out += lines + [""]
-    if kind == "rows" and detail != "labels":
+    if kind == "rows" and detail != "labels" and not x_opt:
         into = names.take(name + "_into", "method %s" % m["name"])
         out += [head,
                 "    ///",
@@ -824,6 +942,8 @@ def method_rs(e, m, kind, detail, cell, names):
                 "        self.inner.call_into(%s.get()?, x.into(), dst, None)" % cell,
                 "    }", ""]
     return out
+
+
 
 
 def attribute_rs(e, a, typed, names):
@@ -924,10 +1044,51 @@ def estimator_rs(e):
             out += attribute_rs(e, a, typed, names)
         except (TemplateError, KeyError) as why:
             out += ["    // LEFT: %s.%s: %s" % (name, a["name"], " ".join(str(why).split())), ""]
-    out += ["    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit",
-            "    /// (refused in words in `fast` mode and before a fit).",
+    out += ["    /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before",
+            "    /// a fit).",
             "    pub fn digest(&self) -> Result<String> {",
             "        self.inner.digest()",
+            "    }",
+            "",
+            "    /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).",
+            "    pub fn training_digest(&self) -> Result<String> {",
+            "        self.inner.training_digest()",
+            "    }",
+            "",
+            "    /// Python's `numeric_mode_used()`: the numeric mode this model runs in.",
+            "    pub fn numeric_mode_used(&self) -> Result<Mode> {",
+            "        self.inner.numeric_mode_used()",
+            "    }",
+            "",
+            "    /// Python's `vendor_used()`: the vendor of the column this model runs on.",
+            "    pub fn vendor_used(&self) -> Result<Vendor> {",
+            "        self.inner.vendor_used()",
+            "    }",
+            "",
+            "    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).",
+            "    pub fn save(&self) -> Result<Vec<u8>> {",
+            "        self.inner.save()",
+            "    }",
+            "",
+            "    /// The model file written to `path` ([`Estimator::save_to`]).",
+            "    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {",
+            "        self.inner.save_to(path)",
+            "    }",
+            "",
+            "    /// A fitted `%s` from a model file's bytes (a file Python saved included), on `device` (None: the" % name,
+            "    /// library's column) ([`Estimator::load`]).",
+            "    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {",
+            "        Ok(%s { inner: Estimator::load_static(%s, bytes, device)? })" % (name, c_lit(name)),
+            "    }",
+            "",
+            "    /// [`Self::load`] from a file.",
+            "    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {",
+            "        Ok(%s { inner: Estimator::load_from_static(%s, path.as_ref(), device)? })" % (name, c_lit(name)),
+            "    }",
+            "",
+            "    /// scikit-learn's `clone`: a new unfitted `%s` with these parameters ([`Estimator::clone_unfitted`])." % name,
+            "    pub fn clone_unfitted(&self) -> Result<Self> {",
+            "        Ok(%s { inner: self.inner.clone_unfitted()? })" % name,
             "    }",
             "",
             "    /// The warnings the last fit left, in Python's words.",
@@ -1008,8 +1169,8 @@ def estimators_text(manifest):
             "",
             "#[allow(unused_imports)]",
             "use crate::runtime::{",
-            "    Element, Error, Estimator, Labels, Matrix, MatrixViewMut, MethodCell, Options, Params, Result, SavedState,",
-            "    Target, Value, View, Warning,",
+            "    Device, Element, Error, Estimator, Labels, Matrix, MatrixViewMut, MethodCell, Mode, NdArray, Options,",
+            "    Outputs, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
             "};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
@@ -1321,10 +1482,11 @@ def case_rs(c):
         rust_str(md["param"]), rust_str(md["stage"]), rust_str(md["on_fast"]["text"]))
     return ("    Case {\n        estimator: %s,\n        fixture: %s,\n        construct: %s,\n        refusal: %s,\n"
             "        unknown_keyword: %s,\n        labels: %s,\n        targets: %d,\n        digest: %s,\n"
-            "        device: %s,\n        mode: %s,\n    }" % (
+            "        device: %s,\n        mode: %s,\n        fit_form: %s,\n        gpu_only: %s,\n    }" % (
                 rust_str(c["name"]), rust_str(c.get("fixture", "shared")), construct, refusal,
                 rust_str(c["unknown_keyword"]), "true" if c.get("labels") else "false", int(c.get("targets", 0)),
-                "true" if c.get("digest") else "false", device, mode))
+                "true" if c.get("digest") else "false", device, mode, rust_str(c.get("fit_form", "xy")),
+                "true" if c.get("gpu_only") else "false"))
 
 
 def number_word(v, where):
@@ -1492,6 +1654,11 @@ pub struct Case {
     pub digest: bool,
     pub device: Option<DeviceCase>,
     pub mode: Option<ModeCase>,
+    /// How the case's fit is given its data (conformance.json "fit_form"): "xy" (X, and y where fit takes it),
+    /// "y_only" (no X: a label transformer's fit(y)), "label_counts" (X a column of ones beside y).
+    pub fit_form: &'static str,
+    /// True when the fit needs a GPU kernel (IVFIndex): on a CPU library the fit is refused in words.
+    pub gpu_only: bool,
 }
 
 /// An array of a function case: its key, dtype word (F32 / F64 / I32 / I64), rows, cols (0: a vector) and elements.
@@ -1543,13 +1710,17 @@ def cases_text(conformance, manifest, function_conformance):
     fits = {e["name"] for e in estimators if any(k == "fit" for _, k, _ in e["rust_methods"])}
     reasons = {e["name"]: offer.estimator_reason(e) for e in manifest["estimators"]}
     fixtures = conformance.get("fixtures", {"shared": conformance["fixture"]})
-    skipped, refused, cases = [], [], []
+    skipped, refused, cases, construct_only = [], [], [], []
     for c in conformance["estimators"]:
         skip = c.get("skip")
         if skip in WHOLE_SKIPS:
             skipped.append((c["name"], skip))
             if skip in REFUSED_BY_NAME:
                 refused.append(c["name"])
+            if skip == "spec":
+                # a specification (a GP kernel, a scorer): no fit; what the runner can replay is its construction
+                # with the defaults (lane A3-RUST)
+                construct_only.append(c["name"])
         elif c["name"] not in fits:
             skipped.append((c["name"], reasons.get(c["name"]) or "its fit is not offered by the Rust adapter"))
         else:
@@ -1580,6 +1751,9 @@ def cases_text(conformance, manifest, function_conformance):
            "];",
            "",
            "pub static REFUSED_BY_NAME: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in refused),
+           "",
+           "/// The specifications (skip \"spec\": no fit): each constructs with its defaults.",
+           "pub static CONSTRUCT_ONLY: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in construct_only),
            ""]
     fcases, fleft = function_cases(manifest, function_conformance)
     out += ["pub static FUNCTION_CASES: &[FunctionCase] = &[",

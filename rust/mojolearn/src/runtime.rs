@@ -2288,7 +2288,19 @@ impl Estimator {
         Estimator::load(name, &bytes, device)
     }
 
-    pub(crate) fn load_named(name: Key, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
+    /// A generated struct's typed load: its own class name.
+    pub(crate) fn load_static(name: &'static CStr, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
+        Estimator::load_named(Cow::Borrowed(name), bytes, device)
+    }
+
+    /// A generated struct's typed load from a file.
+    pub(crate) fn load_from_static(name: &'static CStr, path: &std::path::Path, device: Option<Device>) -> Result<Estimator> {
+        let bytes = std::fs::read(path)
+            .map_err(|e| Error::adapter("OSError", format!("cannot read the model file {}: {e}", path.display())))?;
+        Estimator::load_named(Cow::Borrowed(name), &bytes, device)
+    }
+
+    fn load_named(name: Key, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
         ensure_loaded()?;
         let mut expected = 0i64;
         // SAFETY: a NUL-terminated name; three live out-pointers (NULL RULES: "name, family, kind, n_params may NOT be
@@ -2876,6 +2888,13 @@ impl Estimator {
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
         let info = self.method_info("fit")?;
         self.fit_spec(info, x.into(), y, Some(options))
+    }
+
+    /// Fits by the method `fit` WITHOUT X (MOJOLEARN_INPUT_NO_X: a forecaster's fit(y), a label transformer's): x
+    /// NULL, rows 0 (the header's NULL RULES: an array is NULL exactly when its count is 0).
+    pub fn fit_without_x<'a>(&mut self, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        let info = self.method_info("fit")?;
+        self.fit_spec(info, View::none(), y, Some(options))
     }
 
     /// Calls method `method` by name: rows (by the core's output dtype and role), class labels, one number (a score,
