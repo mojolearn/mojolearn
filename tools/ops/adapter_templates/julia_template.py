@@ -269,7 +269,8 @@ def julia_offered(manifest):
             keep.append(m)
             if m["name"] == "fit":
                 fit = m
-        if fit is None:
+        if fit is None and e.get("role") not in ("spec", "splitter"):
+            # (a SPEC / splitter value has no fit: its constructor is offered, to be passed to another estimator)
             left.append((e["name"], None, "Julia: its fit method is not offered"))
             continue
         attrs = []
