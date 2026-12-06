@@ -215,6 +215,7 @@ from std.math import isnan
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.native_unit_os_threads_run import native_unit_cores
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.ensemble_meta_run import meta_f64_zero
@@ -306,7 +307,8 @@ from core.meta_iterimp_run import (
 from x_prep.iterimp_run import IterImpHeldStep
 from x_prep.iterimp_native_runner import iterimp_words_free
 from xtrees.trees_meta_vote_run import (
-    VoteMember, VoteRows, vote_codes_run, vote_soft_run, vote_regress_run, stack_place_run, member_f32_block,
+    VoteMember, VoteRows, vote_codes_run, vote_soft_run, vote_regress_run, vote_transform_run, stack_place_run,
+    member_f32_block,
     ovr_assemble_run, bag_predict_run, bag_oob_run, bag_oob_classifier_finish, bag_oob_r2_run,
     calibrated_proba_run, CalPair, CalFit, ada_classifier_run, ada_regressor_run, ADA_DECISION, ADA_PROBA, ADA_CODES,
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
@@ -407,6 +409,35 @@ comptime META_BLOCK_BATCHED = MEMBER_BLOCK_FAMILY + 5
 #: AdaBoost (lane mf-ada4): float64 [weights count, estimator_weights_..., errors count,
 #: estimator_errors_...], the kept rounds' words in round order.
 comptime META_BLOCK_ADA = MEMBER_BLOCK_FAMILY + 6
+#: Export-only VIEWS for the C attributes (lane p3-e1b SHARED NEED 2, applied by lane p3-e0b;
+#: core/schema/ensemble_boost.json): a Bagging's out-of-bag outputs without the score word (n x classes, a
+#: regressor's n x 1) and the score alone (1 x 1); an AdaBoost's estimator_weights_ and estimator_errors_ without
+#: META_BLOCK_ADA's counts. No storage: views of `oob_words` / `ada_words`, read after a fit or an import.
+comptime META_BLOCK_OOB_OUT = MEMBER_BLOCK_FAMILY + 10
+comptime META_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 11
+comptime META_BLOCK_ADA_WEIGHTS = MEMBER_BLOCK_FAMILY + 12
+comptime META_BLOCK_ADA_ERRORS = MEMBER_BLOCK_FAMILY + 13
+#: Export only (lane p3-e0b, the number audit-p3-e1a reserved): a Stacking's `stack_method_`, int64 1 x stacked
+#: members, each member's stack method code (xtrees/trees_meta_vote_run.mojo STACK_PREDICT 0 / STACK_PROBA 1 /
+#: STACK_DECISION 2; core/schema/ensemble_vote.json turns the codes into the method names).
+comptime META_BLOCK_STACK_METHODS = MEMBER_BLOCK_FAMILY + 14
+#: FAMILY + 15 stays reserved (audit-p3-e1a: calibrated_classifiers_' pairs; served as handles, not as a block).
+#: THE RFE KIND's fitted support and ranking words alone (lane p3-e1d SHARED NEED 1, applied by lane p3-e0b:
+#: support_ / ranking_ of the C path), float32 1 x d views of `rfe_support` / `rfe_ranking`.
+comptime META_BLOCK_RFE_SUPPORT = MEMBER_BLOCK_FAMILY + 17
+comptime META_BLOCK_RFE_RANKING = MEMBER_BLOCK_FAMILY + 18
+#: `fit_loop_` of a Bagging or AdaBoost state (lane p3-e0b; the Python doors' tuple, bindings/forest_fit_loop_pack.mojo
+#: `forest_fit_loop_store`): float64 1 x 2 [iterations, milliseconds], kept in the state by its fit
+#: (`loop_words`); a state whose fit recorded no loop (an import) answers Python's AttributeError.
+comptime META_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 19
+#: A Bagging's `estimators_features_` (lane p3-e0b; the Python PACK's list, bindings/member_ensemble_boundary_door
+#: .mojo:2389-2444): item u is block META_BLOCK_BAG_FEATURES + u, int32 1 x its features: the unit's drawn columns,
+#: or every column 0 .. d-1 (a unit over every feature, every tree of THE BATCHED ROUTE). The item count is the
+#: SCALARS word META_SCALAR_BAG_UNITS. The next free META block after these is FAMILY + 20.
+comptime META_BLOCK_BAG_FEATURES = MEMBER_BLOCK_FAMILY + 4096
+#: MEMBER_BLOCK_SCALARS of a Bagging state: [features, classes, batched, max_samples, bins, units] (word 5 added by
+#: lane p3-e0b: the `estimators_features_` item count; the Python PACK reads words 0-4 only).
+comptime META_SCALAR_BAG_UNITS = 5
 #: AdaBoost's settings words (THE ADABOOST KIND in the module note), read by the boundary's UNPACK as the
 #: door's `ada_fit` reads them.
 comptime META_ADA_COUNT = 0             # n_estimators
@@ -615,6 +646,14 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # Lane mf-del5b: THE FORWARDED EXPORT's hops of a dotted importance_getter (empty: none), copied into
     # every state NEW makes from it (`_fit_rfe` hands them to the rounds' plan).
     var rfe_hops: List[Float64]
+    # Lane audit-p3-e1d, THE RFE DOOR'S WORDS (`meta_plan_rfe_door`, the C admission core/meta_admit_select.mojo;
+    # applied by lane p3-e0b): the Python RFE fit's words for a value the C construction took, raised by FIT where
+    # the door raises them (`rfe_door_at`: META_RFE_DOOR_COUNTS after X before n_features_to_select,
+    # META_RFE_DOOR_STEP after step's check; 0 none), and its words for sample weights the estimator does not read
+    # (empty: the generic text).
+    var rfe_door: String
+    var rfe_door_at: Int
+    var rfe_weights: String
     # Lane p3-e0 (THE OWNED CLONES): the handles of the plan entries this entry OWNS and releases with itself
     # (`meta_plan_release`): the nested META plans a C admission cloned for it (core/meta_admit.mojo
     # `meta_nested_of_state`), so the caller may free its nested handle at once. Empty for every entry the Python
@@ -642,6 +681,9 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.refusal = String("")
         self.refusal_late = False
         self.rfe_hops = List[Float64]()
+        self.rfe_door = String("")
+        self.rfe_door_at = 0
+        self.rfe_weights = String("")
 
 
 struct MetaPlanStore(Defaultable, Movable):
@@ -660,7 +702,8 @@ struct MetaPlanStore(Defaultable, Movable):
 # V2 (lane p3-e0): MetaPlanSlot gained `owned`; a new name, so no binary built with the V1 slot layout (a Python
 # image and the C library share the store by name in one process) ever shares this store (THE RULE,
 # core/shared_slot.mojo).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV2", 2]
+# V3 (lane p3-e0b, audit-p3-e1d SHARED NEED 7): MetaPlanSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights`.
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV3", 3]
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -938,6 +981,30 @@ def meta_plan_rfe(handle: Int, run: ClsRunPlan, var refusal: String, var hops: L
         shared_slot_unlock(lock)
 
 
+#: `rfe_door_at` (audit-p3-e1d): where the RFE kind's FIT raises the admission's kept words.
+comptime META_RFE_DOOR_COUNTS = 1   # after X, before n_features_to_select is resolved (int()'s words)
+comptime META_RFE_DOOR_STEP = 2     # after step's check (the estimator's admission words)
+
+
+def meta_plan_rfe_door(handle: Int, var door: String, at: Int, var weights: String) raises:
+    """UNPACK (audit-p3-e1d SHARED NEED 7, applied by lane p3-e0b; the C admission core/meta_admit_select.mojo): the
+    Python RFE fit's words for a value the C construction took (`door`, raised at `at`; 0: none) and for sample
+    weights its estimator does not read (`weights`; empty: none), copied into every state NEW makes from the entry
+    (`_rfe_check` raises them). A plan the Python admission mints carries none (its door raised them). Once per
+    construction."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=address)
+        entry[].rfe_door = door^
+        entry[].rfe_door_at = at
+        entry[].rfe_weights = weights^
+    finally:
+        shared_slot_unlock(lock)
+
+
 #: The tree / forest member's importance word (core/forest_member_run.mojo FM_WORD_IMPORTANCES): set, its FIT
 #: computes the feature importances its EXPORT MEMBER_BLOCK_FEATURE_IMPORTANCES hands out.
 comptime META_LEAF_IMPORTANCE_WORD = 10
@@ -1027,7 +1094,10 @@ def meta_plan_refuse(handle: Int, var words: String, late: Bool) raises:
 def _refused_first(slot: _SlotPtr) -> Bool:
     """THE DOOR'S REFUSAL raised before anything (lane mf-refuse5): a non-RFE state whose entry
     carries the door's words with `late` False."""
-    return slot[].refusal.byte_length() != 0 and not slot[].refusal_late and not _rfe_kind(slot[].kind)
+    # an RFE kind's `refusal` is its first-round words, except in a plan with no member (audit-p3-e1d SHARED NEED 7g:
+    # the C admission's placeholder for a value that is not an estimator, whose fit stage refuses it first)
+    return slot[].refusal.byte_length() != 0 and not slot[].refusal_late and (
+        not _rfe_kind(slot[].kind) or len(slot[].plans) == 0)
 
 
 def _refused_mask(kind: Int) -> Int:
@@ -1141,19 +1211,19 @@ def meta_plan_release(handle: Int):
             pass
 
 
-def _plan_refused_first(handle: Int) raises -> Bool:
+def _plan_refused_first(handle: Int, rfe: Bool) raises -> Bool:
     """THE DOOR'S REFUSAL raised before anything (lane mf-refuse5) on a plan
     entry (`_refused_first` on a state): the door's words with `late` False,
-    not the RFE kind's. Read under the store's lock. A plan entry carries
-    no kind: the caller tests the member's kind word (`_outputs`: never an
-    RFE kind here)."""
+    not the RFE kind's (`rfe`: the member's kind word is an RFE kind; its
+    `refusal` is the door's only in a plan with no member, audit-p3-e1d
+    SHARED NEED 7g). Read under the store's lock."""
     var store = _PLANS.get_or_create_ptr()
     var address = _plan_lookup(handle)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
         var slot = _PlanSlotPtr(unsafe_from_address=address)
-        return slot[].refusal.byte_length() != 0 and not slot[].refusal_late
+        return slot[].refusal.byte_length() != 0 and not slot[].refusal_late and (not rfe or len(slot[].plans) == 0)
     finally:
         shared_slot_unlock(lock)
 
@@ -1329,6 +1399,17 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var rfe_words: List[Float64]
     # Lane mf-del5b: the plan entry's dotted-getter hops (`meta_plan_rfe`; empty: a leaf base).
     var rfe_hops: List[Float64]
+    # audit-p3-e1d: the plan entry's RFE door words, copied by NEW (`meta_plan_rfe_door`, raised by `_rfe_check`)
+    var rfe_door: String
+    var rfe_door_at: Int
+    var rfe_weights: String
+    # Lane p3-e0b, the C attributes' views (export only, rebuilt by every fit or import): `fit_loop_`
+    # (META_BLOCK_FIT_LOOP, [iterations, ms]; empty: no loop recorded), a Bagging's every-column feature list
+    # 0 .. d-1 (META_BLOCK_BAG_FEATURES of a unit over every feature), a stack's stack method codes
+    # (META_BLOCK_STACK_METHODS).
+    var loop_words: List[Float64]
+    var feature_iota: List[Int32]
+    var stack_words: List[Int64]
     # THE GATHERED ROWS (lane vdf-meta2, `_fit`): a kind that hands no row index on (`_indexed_kind`) fitted
     # on a caller's row index fits on these gathered X / y / weights / given-y words (8-byte storage), owned
     # by the slot because its nested states may borrow them (THE LIFETIME RULE) until the next fit or FREE.
@@ -1445,6 +1526,12 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.rows_given = List[Int64]()
         self.rfe_words = List[Float64]()
         self.rfe_hops = List[Float64]()
+        self.rfe_door = String("")
+        self.rfe_door_at = 0
+        self.rfe_weights = String("")
+        self.loop_words = List[Float64]()
+        self.feature_iota = List[Int32]()
+        self.stack_words = List[Int64]()
         self.ii_steps = List[IterImpHeldStep]()
         self.ii_member = False
         self.ii_gil = 0
@@ -1470,7 +1557,9 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # 03f5cd3028 / 8f450eb77f), merged after the V2 bump; the name and the version move together.
 # V4 (pass 3 merge, 2026-12-06): the layout check saw the slot's layout change again with the device-lock and W1b
 # merges (W1b: MemberLabels gained `text`); the name and the version move together.
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV4", 4]
+# V5 (lane p3-e0b): EnsembleMemberSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights` (audit-p3-e1d SHARED NEED 7)
+# and `loop_words`, `feature_iota`, `stack_words` (the C attributes' views).
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV5", 5]
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -1626,6 +1715,10 @@ def _drop_states(slot: _SlotPtr):
     slot[].rfe_ranking = List[Float32]()
     slot[].rfe_columns = List[Int32]()
     slot[].rfe_words = List[Float64]()
+    # lane p3-e0b: the C attributes' views (a fit that records no loop leaves `fit_loop_` absent, as the doors do)
+    slot[].loop_words = List[Float64]()
+    slot[].feature_iota = List[Int32]()
+    slot[].stack_words = List[Int64]()
     # Lane ENS2, THE ITERATIVEIMPUTER KIND: its borrowed step states (forgotten, never freed here: audit lane
     # AIMP) and its kept run words (freed).
     slot[].ii_steps = List[IterImpHeldStep]()
@@ -1797,6 +1890,10 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             predicts = _all(masks, MEMBER_CAN_PREDICT)
         if not predicts:
             mask &= ~MEMBER_CAN_PREDICT
+        # TRANSFORM (audit-p3-e1a SHARED NEED 3c, applied by lane p3-e0b): what the vote's predict reads (a soft
+        # vote the probabilities, else the predictions); a stack's bases' stack methods are asked at every admission
+        if _stack_kind_code(kind) or predicts:
+            mask |= MEMBER_CAN_TRANSFORM
         if kind == META_STACK_CLASSIFIER:
             if (final & MEMBER_CAN_PREDICT_PROBA) != 0:
                 mask |= MEMBER_CAN_PREDICT_PROBA
@@ -1898,6 +1995,9 @@ def _new(call: _CallPtr) raises:
         slot[].refusal = entry[].refusal.copy()
         slot[].refusal_late = entry[].refusal_late
         slot[].rfe_hops = entry[].rfe_hops.copy()
+        slot[].rfe_door = entry[].rfe_door.copy()
+        slot[].rfe_door_at = entry[].rfe_door_at
+        slot[].rfe_weights = entry[].rfe_weights.copy()
     finally:
         shared_slot_unlock(lock)
     try:
@@ -2039,6 +2139,21 @@ def _nested_outputs(slot: _SlotPtr) raises:
         slot[].scalar_words.append(1.0 if slot[].batched else 0.0)
         slot[].scalar_words.append(slot[].batch_fraction)
         slot[].scalar_words.append(Float64(slot[].batch_bins))
+        # META_SCALAR_BAG_UNITS (lane p3-e0b): `estimators_features_`' item count, the Python PACK's list length
+        # (THE BATCHED ROUTE: one all-columns item per tree, n_estimators; else one per unit)
+        var units = len(slot[].states)
+        if slot[].batched and len(slot[].words) > META_BAG_COUNT:
+            units = Int(slot[].words[META_BAG_COUNT])
+        slot[].scalar_words.append(Float64(units))
+        # the every-column list 0 .. d-1 the items of units over every feature view (once per fit or import)
+        slot[].feature_iota = List[Int32](length=max(slot[].features, 1), fill=Int32(0))
+        for j in range(slot[].features):  # small-loop(the column numbers 0 .. d-1, once per fit)
+            slot[].feature_iota[j] = Int32(j)
+    if _stack_kind_code(slot[].kind):
+        # META_BLOCK_STACK_METHODS (lane p3-e0b): `stack_method_`'s codes, one per stacked member
+        slot[].stack_words = List[Int64](length=len(slot[].stack_kinds), fill=Int64(0))
+        for j in range(len(slot[].stack_kinds)):  # small-loop(the stacked members)
+            slot[].stack_words[j] = Int64(slot[].stack_kinds[j])
     slot[].width_words = List[Int64](length=len(slot[].widths), fill=Int64(0))
     for j in range(len(slot[].widths)):  # driver-loop: over the stacked members (the export view)
         slot[].width_words[j] = Int64(slot[].widths[j])
@@ -3709,7 +3824,12 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
         _add_drawn(slot, run, u, k if classifier else 0, y, unit_w_at[u], 0 if by_weight else draw_at[u],
                    0 if by_weight else draw_n[u], 0 if all_cols else Int(slot[].unit_cols[u].unsafe_ptr()),
                    0 if all_cols else n_feat)
+    # `fit_loop_` (lane p3-e0b; the public door's bag loop record, bindings/trees_public_boost_door.mojo:729-858):
+    # two host clock reads around the members' one set fit, the iterations the members it fitted. Measurement only
+    var loop_start = fit_loop_start()
     member_set_fit(run)
+    var loop = fit_loop_stop(loop_start, count)
+    slot[].loop_words = [Float64(loop.iterations), loop.milliseconds()]
     slot[].states = List[Int](length=count, fill=0)
     _keep_states(slot, run, 0)
     var drawn = List[Bool](length=count, fill=not ((all_rows or by_weight) and all_cols))
@@ -3786,7 +3906,13 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
         cw = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, cw_rows)
     var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
     _add(slot, run, 0, k, call[].y.data, cw, 0, 0)
+    # `fit_loop_` (lane p3-e0b): THE BATCHED ROUTE's one forest fit, its trees the iterations (the Python door
+    # copies the forest's own record, whose region starts after binning: this one brackets the whole forest fit;
+    # RESULT p3-e0b doubt)
+    var loop_start = fit_loop_start()
     member_set_fit(run)
+    var loop = fit_loop_stop(loop_start, Int(slot[].words[META_BAG_COUNT]))
+    slot[].loop_words = [Float64(loop.iterations), loop.milliseconds()]
     slot[].states = List[Int](length=1, fill=0)
     _keep_states(slot, run, 0)
     member_set_run_release(run)
@@ -4100,6 +4226,17 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         plan.member_route = True
         plan.member_plan = base.copy()
+        # THE ROUNDS' COLUMN-MAJOR X, ONCE PER FIT (lane p3-e1b SHARED NEED 5, applied by lane p3-e0b): every
+        # classifier round fits this X weighted, and an RF-layout member (params[1] 0: Tree, Forest) copies a weighted
+        # X column-major on EVERY fit (core/forest_member_run.mojo `_fit`, `_column_major`). Made once here and handed
+        # with MEMBER_X_F_ORDER, which takes the same column-major entry on the same bytes (`xt_transpose_f32` writes
+        # what `_column_major` writes): no value change. A thin X needs no copy on either path; the ET layout (an
+        # extra-trees base, a random-splitter tree: params[1] != 0) reads rows. Dropped with the session's source by
+        # `_ada_close_session` (below on every path, FREE, the next fit).
+        if classifier and base.params[1] == 0.0 and n > 1 and d > 1:
+            slot[].ada_xcm = List[Float32](length=n * d, fill=0.0)
+            _ = xt_transpose_f32(glue, x, Int(slot[].ada_xcm.unsafe_ptr()), n, d)
+            plan.xcm = Int(slot[].ada_xcm.unsafe_ptr())
         # A random-splitter tree's rounds fit its inner extra-trees forest and
         # step as the tree they are (the door's `kind.startswith("dt_")`).
         plan.tree_base = 1 if base.family == MEMBER_FAMILY_TREE or words[META_ADA_DT_RANDOM] != 0.0 else 0
@@ -4131,9 +4268,19 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     var result = AdaFitResult()
     try:
         result = ada_fit_run(plan)
-    finally:
+    except error:
         if staged:
             xf_unstage_input(entry_ref_gil_free(base.route.entry))
+        # a refused or failed run drops the session and the column-major X too (audit p3-e1b 5', applied by lane
+        # p3-e0b: they stayed held until the next fit or FREE)
+        _ada_close_session(slot)
+        raise error^
+    if staged:
+        xf_unstage_input(entry_ref_gil_free(base.route.entry))
+    # `fit_loop_` (lane p3-e0b): the rounds' loop record `ada_fit_run` measured (the public door's `_ada_loop_store`,
+    # bindings/trees_public_boost_door.mojo:1446-1450); none recorded leaves the attribute absent
+    if result.loop.recorded:
+        slot[].loop_words = [Float64(result.loop.iterations), result.loop.milliseconds()]
     _ = len(weights)  # RUN rescaled the weights in place through their address
     _ = len(cw_rows)  # RUN read the class rows through `plan.class_rows`
     var states = List[Int]()
@@ -5786,7 +5933,26 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].weights.given() and (slot[].kind == META_OVR or slot[].kind == META_CALIBRATED
                                    or _search_kind(slot[].kind)):
         raise Error("TypeError: a " + name + " member's fit takes no sample weights")
-    if call[].weights.given() and _rfe_kind(slot[].kind) and (_rfe_mask(slot) & MEMBER_CAN_SAMPLE_WEIGHT) == 0:
+    if _rfe_kind(slot[].kind):
+        _rfe_check(slot, call)
+
+
+def _rfe_check(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE RFE KIND's fit refusals in the Python door's order (bindings/prep_select_native_door.mojo
+    `_rfe_rounds` :651-656, `_rfe_member` :240-300; audit-p3-e1d SHARED NEED 7f, applied by lane p3-e0b): int() of
+    n_features_to_select / step (the C admission's kept words), step's count over X's columns, the estimator's
+    admission (kept words), then sample weights the estimator does not read. CHECK FIRST: nothing released or
+    written. Once per fit. A plan the Python admission mints keeps no door words: only step's check moved here from
+    `_fit_rfe` (same words, raised before `_drop_states` instead of after it)."""
+    if slot[].rfe_door_at == META_RFE_DOOR_COUNTS:
+        raise Error(slot[].rfe_door.copy())
+    _ = rfe_step_count(call[].x.cols, slot[].words[META_RFE_STEP_FRACTION] != 0.0,
+                       slot[].words[META_RFE_STEP_VALUE], Int(slot[].words[META_RFE_STEP_COUNT]))
+    if slot[].rfe_door_at == META_RFE_DOOR_STEP:
+        raise Error(slot[].rfe_door.copy())
+    if call[].weights.given() and (_rfe_mask(slot) & MEMBER_CAN_SAMPLE_WEIGHT) == 0:
+        if slot[].rfe_weights.byte_length() > 0:
+            raise Error(slot[].rfe_weights.copy())
         raise Error("TypeError: an RFE member's estimator fits no sample weights")
 
 
@@ -5966,36 +6132,105 @@ def _predict_stack(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var n = rows.n
     var d = rows.d
     var bases = len(slot[].stack_kinds)
-    var k = slot[].classes
     var width = slot[].total + (d if slot[].flag else 0)
-    var every = List[Int32]()
-    var counts = _stack_counts(slot, k, every)
-    var keep = List[List[Float32]]()
-    var members = _stack_members(slot, slot[].states, 0, rows, every, keep)
     var meta = List[Float64](length=max(n * width, 1), fill=0.0)
-    var order = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
-        order[i] = Int32(i)
-    var got = List[Int]()
-    var refused = stack_place_run(slot[].glue, rows, members, slot[].stack_kinds, counts, k, k == 2,
-                                  Int(meta.unsafe_ptr()), n, width, Int(order.unsafe_ptr()), 0, got, 0)
-    _ = len(keep)  # the label blocks are read through the RUN above
-    if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
-    if slot[].flag:
-        _ = xt_scatter(slot[].glue, Int(meta.unsafe_ptr()), rows.x, Int(order.unsafe_ptr()), n, width, n, d,
-                       slot[].total)
+    _stack_meta(slot, rows, Int(meta.unsafe_ptr()), width)
     var meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
     for i in range(n * width):  # small-loop(one rounding pass of the meta features, as the door's float32 admission)
         meta32[i] = meta[i].cast[DType.float32]()
     _ = len(meta)
-    _ = len(order)
     var plan = slot[].plans[bases].copy()
     var final = member_call_of(plan, slot[].states[bases])
     final.x = MemberMatrix(Int(meta32.unsafe_ptr()), n, width)
     final.dst = call[].dst
     _ = member_call(plan.member, operation, final)
     _ = len(meta32)  # read through the final member's call above
+
+
+def _stack_meta(slot: _SlotPtr, rows: VoteRows, meta: Int, width: Int) raises:
+    """The stack's meta features over `rows` into `meta` (float64 rows.n x width, zero): each base's stacked output
+    (`stack_place_run`), then passthrough's X from column `total`. ONE BODY of predict and transform (audit-p3-e1a
+    SHARED NEED 3a, applied by lane p3-e0b: these steps stood inline in `_predict_stack`, unchanged)."""
+    var n = rows.n
+    var d = rows.d
+    var k = slot[].classes
+    var every = List[Int32]()
+    var counts = _stack_counts(slot, k, every)
+    var keep = List[List[Float32]]()
+    var members = _stack_members(slot, slot[].states, 0, rows, every, keep)
+    var order = List[Int32](length=max(n, 1), fill=Int32(0))
+    for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
+        order[i] = Int32(i)
+    var got = List[Int]()
+    var refused = stack_place_run(slot[].glue, rows, members, slot[].stack_kinds, counts, k, k == 2, meta, n,
+                                  width, Int(order.unsafe_ptr()), 0, got, 0)
+    _ = len(keep)  # the label blocks are read through the RUN above
+    _ = len(every)
+    if refused != VOTE_ALL_ANSWERED:
+        _raise_member(members[refused], rows)
+    if slot[].flag:
+        _ = xt_scatter(slot[].glue, meta, rows.x, Int(order.unsafe_ptr()), n, width, n, d, slot[].total)
+    _ = len(order)
+
+
+def _transforms(kind: Int) -> Bool:
+    """The kinds whose TRANSFORM is the META's own (`Voting*.transform`, `Stacking*.transform`)."""
+    return _stack_kind_code(kind) or kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR
+
+
+def _transform_width(slot: _SlotPtr, d: Int) -> Int:
+    """transform's columns: a stack's meta features (+ X's d with passthrough); a soft vote m * classes; a hard
+    vote and a regressor vote m."""
+    if _stack_kind_code(slot[].kind):
+        return slot[].total + (d if slot[].flag else 0)
+    if slot[].kind == META_VOTE_CLASSIFIER and slot[].flag:
+        return len(slot[].plans) * slot[].classes
+    return len(slot[].plans)
+
+
+def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
+    """`Voting*.transform` / `Stacking*.transform` (bindings/trees_public_meta_door.mojo `_voting_transform`,
+    `_stacking_transform`; audit-p3-e1a SHARED NEED 3, applied by lane p3-e0b): float64 rows into the caller's dense
+    host dst. A stack: its meta features (`_stack_meta`, before the float32 rounding its final estimator reads). A
+    soft vote: each member's probabilities at its class columns (`vote_transform_run`); a regressor vote: each
+    member's prediction as float32 (`vote_transform_run`); a hard vote: each member's class codes as float32 (the
+    door's block of its predict labels, fitted on codes). The same RUNs as predict: no new math."""
+    _fitted(slot)
+    var name = _name(slot[].kind)
+    var rows = _rows(slot, call, name)
+    var n = rows.n
+    var width = _transform_width(slot, rows.d)
+    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
+        raise Error("TypeError: a " + name + " member writes transform as dense host float64 rows of "
+                    + String(width) + " columns")
+    _zero_dst(call, n * width)
+    if _stack_kind_code(slot[].kind):
+        _stack_meta(slot, rows, call[].dst.data, width)
+    elif slot[].kind == META_VOTE_CLASSIFIER and not slot[].flag:
+        var codes = List[Int32](length=max(n, 1), fill=Int32(0))
+        var block = List[Float32](length=max(n, 1), fill=0.0)
+        var order = List[Int32](length=max(n, 1), fill=Int32(0))
+        for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
+            order[i] = Int32(i)
+        for u in range(len(slot[].plans)):  # driver-loop: over the voting members
+            _codes_into(slot, u, slot[].states[u], rows, Int(codes.unsafe_ptr()))
+            for i in range(n):  # small-loop(one member's codes as float32, the door's block of its labels)
+                block[i] = Float32(codes[i])
+            _ = xt_scatter(slot[].glue, call[].dst.data, Int(block.unsafe_ptr()), Int(order.unsafe_ptr()), n,
+                           width, n, 1, u)
+        _ = len(codes)
+        _ = len(block)
+        _ = len(order)
+    else:
+        var soft = slot[].kind == META_VOTE_CLASSIFIER and slot[].flag
+        var op = MEMBER_OP_PREDICT_PROBA if soft else MEMBER_OP_PREDICT
+        var members = List[VoteMember](capacity=len(slot[].plans))
+        for u in range(len(slot[].plans)):  # driver-loop: over the voting members
+            members.append(_member_of(slot, u, slot[].states[u], op, slot[].weights[u]))
+        var refused = vote_transform_run(slot[].glue, rows, members, slot[].classes, soft, width, call[].dst.data)
+        if refused != VOTE_ALL_ANSWERED:
+            _raise_member(members[refused], rows)
+    call[].out_cols = width
 
 
 def _codes_dst(call: _CallPtr, n: Int, name: String) raises:
@@ -6322,6 +6557,42 @@ def _outputs_refused(call: _CallPtr, kind: Int):
         call[].classes = 0
 
 
+def _outputs_transform(call: _CallPtr, slot: _SlotPtr) raises:
+    """OUTPUTS of TRANSFORM of a vote or a stack (float64): a fitted state's `_transform_width` over the asked X's
+    columns; an UNFITTED state (the C fit_transform's sizing, asked before its fit: capi/mojolearn_core.h
+    mojolearn_member_outputs "A FIT OUTPUT") from its NEW words and the caller's class count, as the fit will make
+    it: a hard or regressor vote m, a soft vote m * classes, a stack each stacked member's columns of its stack
+    method (scikit-learn's `_concatenate_predictions`: predict 1; predict_proba the classes, one for two classes; a
+    decision_function one for two classes, else the classes; a regressor's predict 1) plus X's columns with
+    passthrough. A classifier asked without its class count refuses in words. Once per sizing (lane p3-e0b)."""
+    call[].out_dtype = MEMBER_F64
+    var d = max(call[].x.cols, 0)
+    if slot[].fitted:
+        call[].out_cols = _transform_width(slot, d)
+        call[].classes = slot[].classes if _classifier_kind(slot[].kind) else 0
+        return
+    var k = call[].classes
+    var classifier = _classifier_kind(slot[].kind)
+    var needs_k = (slot[].kind == META_VOTE_CLASSIFIER and slot[].flag) or slot[].kind == META_STACK_CLASSIFIER
+    if needs_k and k < 1:
+        raise Error("NotFittedError: this " + _name(slot[].kind) + " member's transform columns follow its classes: "
+                    + "give the fit's class count, or fit it first")
+    if _stack_kind_code(slot[].kind):
+        var width = d if slot[].flag else 0
+        for j in range(len(slot[].stack_kinds)):  # small-loop(the stacked members' stack methods)
+            var method = slot[].stack_kinds[j]
+            if not classifier or method == STACK_PREDICT:
+                width += 1
+            else:
+                width += 1 if k == 2 else k
+        call[].out_cols = width
+    elif slot[].kind == META_VOTE_CLASSIFIER and slot[].flag:
+        call[].out_cols = len(slot[].plans) * k
+    else:
+        call[].out_cols = len(slot[].plans)
+    call[].classes = k if classifier else 0
+
+
 def _outputs(call: _CallPtr) raises:
     if call[].state == 0:
         if call[].param_count != META_PARAM_COUNT or not call[].params:
@@ -6336,7 +6607,7 @@ def _outputs(call: _CallPtr) raises:
         if _ada_kind(kind):
             _outputs_ada(call, kind, call[].classes)
             return
-        if not _rfe_kind(kind) and _plan_refused_first(Int(words[1])):
+        if _plan_refused_first(Int(words[1]), _rfe_kind(kind)):
             # LANE w3-fix-6: THE DOOR'S REFUSAL first (a nested Stacking whose
             # cv is a user's splitter, in a search's candidates): the entry may
             # hold no members, so `_plan_final` / `_plan_first` below raised
@@ -6439,6 +6710,9 @@ def _outputs(call: _CallPtr) raises:
         return
     if _unit_kind(slot[].kind):
         _outputs_unit(call, slot[].kind, slot[].classes if slot[].fitted else call[].classes)
+        return
+    if call[].flags == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
+        _outputs_transform(call, slot)  # audit-p3-e1a SHARED NEED 3d, with the unfitted sizing (lane p3-e0b)
         return
     if not _stack_kind_code(slot[].kind):
         _outputs_vote(call, slot[].kind, slot[].flag, slot[].classes if slot[].fitted else call[].classes)
@@ -6566,6 +6840,46 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                                   len(slot[].oob_words), MEMBER_F64)
     elif block == META_BLOCK_ADA and _ada_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].ada_words.unsafe_ptr()), 1, len(slot[].ada_words), MEMBER_F64)
+    elif (block == META_BLOCK_OOB_OUT or block == META_BLOCK_OOB_SCORE) and _bag_kind(slot[].kind):
+        # lane p3-e1b SHARED NEED 2 (applied by lane p3-e0b): views of `oob_words` ([n * width outputs, score])
+        var width = slot[].classes if slot[].kind == META_BAG_CLASSIFIER else 1
+        if len(slot[].oob_words) < 1 or width < 1:
+            var attribute = String("oob_score_")
+            if block == META_BLOCK_OOB_OUT:
+                attribute = String("oob_decision_function_") if slot[].kind == META_BAG_CLASSIFIER else String(
+                    "oob_prediction_")
+            raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute '" + attribute + "'")
+        var outputs = len(slot[].oob_words) - 1
+        if block == META_BLOCK_OOB_OUT:
+            call[].dst = MemberMatrix(Int(slot[].oob_words.unsafe_ptr()), outputs // width, width, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].oob_words.unsafe_ptr()) + outputs * size_of[Float64](), 1, 1,
+                                      MEMBER_F64)
+    elif (block == META_BLOCK_ADA_WEIGHTS or block == META_BLOCK_ADA_ERRORS) and _ada_kind(slot[].kind):
+        # lane p3-e1b SHARED NEED 2 (applied by lane p3-e0b): `_ada_view`'s [na, w.., ne, e..] without its counts
+        var na = len(slot[].ada_alphas)
+        if block == META_BLOCK_ADA_WEIGHTS:
+            call[].dst = MemberMatrix(Int(slot[].ada_words.unsafe_ptr()) + size_of[Float64](), 1, na, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].ada_words.unsafe_ptr()) + (2 + na) * size_of[Float64](), 1,
+                                      len(slot[].ada_errors), MEMBER_F64)
+    elif block == META_BLOCK_STACK_METHODS and _stack_kind_code(slot[].kind):
+        call[].dst = MemberMatrix(Int(slot[].stack_words.unsafe_ptr()), 1, len(slot[].stack_words), MEMBER_I64)
+    elif block == META_BLOCK_FIT_LOOP and (_bag_kind(slot[].kind) or _ada_kind(slot[].kind)):
+        if len(slot[].loop_words) < 2:
+            # the Python doors remove `fit_loop_` when the fit recorded no loop (an imported state has none)
+            raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'fit_loop_'")
+        call[].dst = MemberMatrix(Int(slot[].loop_words.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block >= META_BLOCK_BAG_FEATURES and _bag_kind(slot[].kind):
+        # `estimators_features_` item u (lane p3-e0b): the unit's drawn columns, or every column
+        var u = block - META_BLOCK_BAG_FEATURES
+        var units = Int(slot[].scalar_words[META_SCALAR_BAG_UNITS]) if len(slot[].scalar_words) > META_SCALAR_BAG_UNITS else 0
+        if u >= units:
+            raise Error("IndexError: list index out of range (estimators_features_ has " + String(units) + " items)")
+        if not slot[].batched and u < len(slot[].unit_cols) and len(slot[].unit_cols[u]) > 0:
+            call[].dst = MemberMatrix(Int(slot[].unit_cols[u].unsafe_ptr()), 1, len(slot[].unit_cols[u]), MEMBER_I32)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].feature_iota.unsafe_ptr()), 1, slot[].features, MEMBER_I32)
     elif block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].search_words.unsafe_ptr()), 1, len(slot[].search_words), MEMBER_F64)
     elif block == META_BLOCK_FOLDS and _search_kind(slot[].kind):
@@ -6573,6 +6887,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                                   len(slot[].fold_words), MEMBER_I64)
     elif block == META_BLOCK_RFE and _rfe_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].rfe_words.unsafe_ptr()), 1, len(slot[].rfe_words), MEMBER_F64)
+    elif block == META_BLOCK_RFE_SUPPORT and _rfe_kind(slot[].kind):
+        # lane p3-e1d SHARED NEED 1 (applied by lane p3-e0b)
+        call[].dst = MemberMatrix(Int(slot[].rfe_support.unsafe_ptr()), 1, len(slot[].rfe_support), MEMBER_F32)
+    elif block == META_BLOCK_RFE_RANKING and _rfe_kind(slot[].kind):
+        call[].dst = MemberMatrix(Int(slot[].rfe_ranking.unsafe_ptr()), 1, len(slot[].rfe_ranking), MEMBER_F32)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, len(slot[].scalar_words), MEMBER_F64)
     else:
@@ -6827,6 +7146,22 @@ def meta_state_search_failures(state: Int, mut fit_failed: List[String], mut sco
     slot[].search_score_failed = List[String]()
 
 
+def meta_state_notices_read(state: Int, mut owners: List[Int], mut words: List[List[Float64]]) raises:
+    """`meta_state_notices` COPIED, not handed over (audit p3-e1c SHARED NEED A1, applied by lane p3-e0b): the C
+    library renders a state's warnings at every mojolearn_estimator_notice call (the count, then each index), as
+    `member_notices_take` reads every other state's. Once per notice read."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    owners = slot[].notice_owner.copy()
+    words = slot[].notice_words.copy()
+
+
+def meta_state_search_failures_read(state: Int, mut fit_failed: List[String], mut score_failed: List[String]) raises:
+    """`meta_state_search_failures` COPIED, not handed over (as `meta_state_notices_read`)."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    fit_failed = slot[].search_fit_failed.copy()
+    score_failed = slot[].search_score_failed.copy()
+
+
 def meta_state_search_targets(state: Int, mut fits: List[Int], mut fit_failed: List[List[String]],
                               mut score_failed: List[List[String]], mut notices: List[List[List[Float64]]],
                               mut failure: String) raises:
@@ -6955,6 +7290,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
+        if call[].fit_output == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
+            # TransformerMixin.fit_transform: fit, then transform(X) (audit-p3-e1a SHARED NEED 3e, applied by lane
+            # p3-e0b); one compare more for every other FIT
+            _transform_meta(slot, call)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
@@ -7007,11 +7346,15 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _predict(slot, call, operation)
     elif operation == MEMBER_OP_SCORE and _multi_kind(slot[].kind):
         _score_multi(slot, call)
-    elif operation == MEMBER_OP_SCORE and _search_kind(slot[].kind):
+    elif (operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM) and _search_kind(slot[].kind):
+        # TRANSFORM too (lane p3-e1c SHARED NEED 2, applied by lane p3-e0b): `family_msel_delegate("transform")`,
+        # the refitted best's own transform (`_forward_best` forwards any operation)
         _fitted(slot)
         _forward_best(slot, call, operation)
     elif (operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM) and _rfe_kind(slot[].kind):
         _call_rfe(slot, call, operation)
+    elif operation == MEMBER_OP_TRANSFORM and _transforms(slot[].kind):
+        _transform_meta(slot, call)  # audit-p3-e1a SHARED NEED 3b (applied by lane p3-e0b)
     else:
         member_unsupported(_name(slot[].kind), operation)
 
