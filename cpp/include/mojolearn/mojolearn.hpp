@@ -2537,7 +2537,7 @@ protected:
         double value = std::numeric_limits<double>::quiet_NaN();
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(
-                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(), y.cols(),
+                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(), y.cols(),
                           y.dtype(), nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
                           kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
                           nullptr, 2, dsts, ranks, shapes, dtypes, detail::query_flags(m) | x_steps(X), &value,
@@ -2618,6 +2618,14 @@ private:
     /// and (ABI 10, lanes M-NB / M-MLPSEQ) a partial fit, which codes y against its first call's classes.
     static std::int64_t labels_word(const detail::Method &m, const Input &y) noexcept {
         return y.present() && (m.inputs & MOJOLEARN_INPUT_Y_CODES) != 0 ? MOJOLEARN_CLASSES_LABELS : 0;
+    }
+
+    /// y's pointer as the C call takes it: a GIVEN y of no rows (Python's y=[]: an empty std::vector, whose data() may
+    /// be NULL) passes a non-NULL pointer with y_rows 0 (capi/mojolearn_core.h ABI 11 decision (o)), so the core refuses
+    /// it as an empty y in Python's words, never as a missing one. An absent y (Input()) stays NULL.
+    static const void *y_given(const Input &y) noexcept {
+        static const double empty = 0.0;
+        return y.present() && y.data() == nullptr ? static_cast<const void *>(&empty) : y.data();
     }
 
     /// The flags' step field of X: MOJOLEARN_X_STEPS(t) for X of rank 3 (n x t x f, passed as n rows of t * f columns:
@@ -2739,7 +2747,7 @@ private:
         double value = std::numeric_limits<double>::quiet_NaN();
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(
-                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(), y.cols(),
+                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(), y.cols(),
                           y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
                           kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
                           nullptr, 0, nullptr, nullptr, nullptr, nullptr, flags, &value, &kept.handle),
@@ -2800,7 +2808,7 @@ private:
                  std::initializer_list<detail::Named> extra = {}) {
         const detail::Pack kw = detail::pack(keywords, extra);
         const bool out = dst != nullptr;
-        detail::check(mojolearn_member_fit(family_, state_, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(),
+        detail::check(mojolearn_member_fit(family_, state_, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(),
                                            y.cols(), y.dtype(), w.data(), w.size(), w.dtype(), classes,
                                            flags | x_steps(X), out ? m.fit_output : 0, out ? dst->data() : nullptr,
                                            out ? dst->rows() : 0, out ? dst->cols() : 0, out ? dst->dtype() : 0,
@@ -2844,7 +2852,7 @@ private:
         const std::int64_t flags = detail::query_flags(m) | x_steps(X);
         if (keywords.empty() && detail::none_given(extra) && X.present()) {
             detail::check(mojolearn_member_call(family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(),
-                                                y.data(), y.rows(), y.cols(), y.dtype(), w.data(), w.size(), w.dtype(),
+                                                y_given(y), y.rows(), y.cols(), y.dtype(), w.data(), w.size(), w.dtype(),
                                                 dst, rows, cols, dst_dtype, flags, value),
                           "call");
             return;
@@ -2861,7 +2869,7 @@ private:
         // read (detail::check builds the Error before the guard's destructor makes another C call on this thread).
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(
-                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(), y.cols(),
+                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(), y.cols(),
                           y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
                           kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
                           nullptr, n_dst, n_dst ? dsts : nullptr, n_dst ? ranks : nullptr, n_dst ? shapes : nullptr,
