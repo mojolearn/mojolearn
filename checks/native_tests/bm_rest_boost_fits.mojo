@@ -35,7 +35,7 @@ from xtrees.glue_calls import xt_ref
 from xtrees.dart_calls import xd_ref
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, _dart_thr
-from core.trees_dart_rounds_run import DartWords, DartMemberShape, dart_member_config
+from core.trees_dart_rounds_run import DartWords, DartMemberShape, dart_member_config, DART_M_WORDS, DART_M_OFF_START
 from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.device_route import DeviceRoute, DEVICE_CPU
@@ -43,7 +43,7 @@ from core.member_families import MEMBER_FAMILY_DART
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_new, member_free, MEMBER_OP_CAPABILITIES,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_EXPORT,
-    MEMBER_BLOCK_FAMILY, MEMBER_F64, MEMBER_I32,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I32,
 )
 from gbdt.dart_member import dart_member_v2
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config, ET_MSE
@@ -318,6 +318,100 @@ def _block_extent(plan: MemberPlan, state: Int, block: Int, rows: Bool) raises -
     call.block = block
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     return call.dst.rows if rows else call.dst.cols
+
+
+struct DartTrees(Movable):
+    """The fitted DART members as the member EXPORTS them (gbdt/dart_member.mojo "Fitted-state blocks"): the
+    members' arenas (offsets, colid, quesval, left_child, leaf values), each member's 11 words (DART_M_*), the tree
+    coefficients and the class starts (`init_score_`, the scalars block from word 4). Copied out of the state, so
+    they outlive its next fit or free. What a check that reads the trees themselves (the TreeExplainer staging of
+    xtrees_shap_additive.mojo) reads, in place of the round loop's `DartRounds` the old hand fit returned."""
+    var members: List[Int]
+    var offsets: List[Int32]
+    var colid: List[Int32]
+    var quesval: List[Float32]
+    var left: List[Int32]
+    var values: List[Float32]
+    var coefs: List[Float64]
+    var starts: List[Float64]
+
+    def __init__(out self, var members: List[Int], var offsets: List[Int32], var colid: List[Int32],
+                 var quesval: List[Float32], var left: List[Int32], var values: List[Float32],
+                 var coefs: List[Float64], var starts: List[Float64]):
+        self.members = members^
+        self.offsets = offsets^
+        self.colid = colid^
+        self.quesval = quesval^
+        self.left = left^
+        self.values = values^
+        self.coefs = coefs^
+        self.starts = starts^
+
+    def word(self, member: Int, field: Int) -> Int:
+        """Member `member`'s word `field` (DART_M_*)."""
+        return self.members[member * DART_M_WORDS + field]
+
+    def size(self, t: Int) -> Int:
+        """Tree t's node count (its one-tree offsets [0, size])."""
+        var off = self.word(t, DART_M_OFF_START)
+        return Int(self.offsets[off + 1]) - Int(self.offsets[off])
+
+
+def _export_view(m: DartModel, block: Int) raises -> MemberMatrix:
+    """A view of one fitted block of `m`'s state (valid until the state's next fit, import or free)."""
+    var call = MemberCall(m.plan.route, m.state)
+    call.block = block
+    _ = member_call(m.plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
+
+
+def _export_i32(m: DartModel, block: Int) raises -> List[Int32]:
+    var view = _export_view(m, block)
+    var count = view.rows * view.cols
+    var words = List[Int32](length=count, fill=Int32(0))
+    var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=view.data)
+    for i in range(count):  # small-loop(oracle staging: one exported block, copied once)
+        words[i] = src[i]
+    return words^
+
+
+def _export_f32(m: DartModel, block: Int) raises -> List[Float32]:
+    var view = _export_view(m, block)
+    var count = view.rows * view.cols
+    var words = List[Float32](length=count, fill=Float32(0))
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data)
+    for i in range(count):  # small-loop(oracle staging: one exported block, copied once)
+        words[i] = src[i]
+    return words^
+
+
+def _export_f64(m: DartModel, block: Int) raises -> List[Float64]:
+    var view = _export_view(m, block)
+    var count = view.rows * view.cols
+    var words = List[Float64](length=count, fill=0.0)
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data)
+    for i in range(count):  # small-loop(oracle staging: one exported block, copied once)
+        words[i] = src[i]
+    return words^
+
+
+def dart_trees(m: DartModel) raises -> DartTrees:
+    """`m`'s members through MEMBER_OP_EXPORT (blocks 0..3, 5, 6, 7 and the scalars): what the public
+    TreeExplainer reads of a DART model. The member words are exported as float64 (`_prepare`) and read back as
+    Int; the scalars are [features, K, kind, classes, starts (K)]."""
+    var words = _export_f64(m, MEMBER_BLOCK_FAMILY + 6)
+    var members = List[Int](length=len(words), fill=0)
+    for i in range(len(words)):  # small-loop(oracle staging: members x 11 words)
+        members[i] = Int(words[i])
+    var scalars = _export_f64(m, MEMBER_BLOCK_SCALARS)
+    if len(scalars) < 4 + m.k:
+        raise Error("DART scalars block: " + String(len(scalars)) + " words, expected " + String(4 + m.k))
+    var starts = List[Float64](length=m.k, fill=0.0)
+    for c in range(m.k):  # small-loop(K): the class starts
+        starts[c] = scalars[4 + c]
+    return DartTrees(members^, _export_i32(m, MEMBER_BLOCK_FAMILY), _export_i32(m, MEMBER_BLOCK_FAMILY + 1),
+                     _export_f32(m, MEMBER_BLOCK_FAMILY + 2), _export_i32(m, MEMBER_BLOCK_FAMILY + 3),
+                     _export_f32(m, MEMBER_BLOCK_FAMILY + 5), _export_f64(m, MEMBER_BLOCK_FAMILY + 7), starts^)
 
 
 def dart_fit(s: DartSpec, x: List[Float32], n: Int, d: Int, y: List[Float32], k: Int, kind: Int) raises -> DartModel:
