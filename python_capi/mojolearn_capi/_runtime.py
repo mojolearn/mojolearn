@@ -416,8 +416,10 @@ def _lock_for(family, mask):
 # array, a mojolearn_capi.Array, any array library that publishes it) or the buffer protocol, with a dtype the core
 # reads (float32, float64, int32, int64, native byte order) and dense memory: C order as it is, Fortran order with
 # MOJOLEARN_LAYOUT_COLUMN_MAJOR (the core casts both once into the float32 rows its members read: capi/mojolearn_core.h
-# "FLOAT64, INTEGER AND COLUMN-MAJOR X"). ANY OTHER X is copied ONCE, by numpy, when numpy is importable: a list, a
-# DataFrame, another dtype (bool, float16, uint8, ...: into float64), a strided view with gaps (into C order). Without
+# "FLOAT64, INTEGER AND COLUMN-MAJOR X"). ANY OTHER X goes through numpy.asarray when numpy is importable: by pointer
+# when that is already dense in such a dtype and layout (a DataFrame of one float dtype is a Fortran-order view of its
+# block), else copied ONCE: a list, another dtype (bool, float16, uint8, ...: into float64), a strided view with gaps
+# or negative strides (into C order). Without
 # numpy such an X is refused in words. A vector (y, weights, numeric labels) follows the same rule.
 
 
@@ -553,6 +555,13 @@ def _to_numpy(obj, accept, ndims, arg, integer_to):
     arr = _np.asarray(obj)
     if arr.ndim not in ndims:
         _shape_refusal(arg, arr.ndim, ndims)
+    if arr is not obj:
+        # np.asarray of an object without __array_interface__ (a pandas DataFrame of one float dtype is a Fortran-order
+        # VIEW of its block) may already be dense in an accepted dtype and layout: by pointer then, no copy
+        found = _interface_in(arr, arr.__array_interface__, accept, ndims, arg)
+        if found is not None:
+            found.copied = arr.base is None  # an array asarray made (from a list) owns its data: that was the copy
+            return found
     kind = arr.dtype.kind
     if kind not in "biuf":
         raise TypeError("%s holds %s values: the core takes real numbers" % (arg, arr.dtype))
@@ -645,6 +654,8 @@ def _text_buffer(values, arg="y"):
     if not isinstance(values, (list, tuple)):
         values = values.tolist()
     n = len(values)
+    if n == 0:
+        return b"", 0  # no labels: the core refuses the empty y in its words (not a NUL refusal here)
     joined = "\0".join(values)  # TypeError in Python's words when a value is not a str
     if joined.count("\0") != n - 1:
         raise ValueError("%s holds a label with a NUL character, which the core's text labels cannot carry" % arg)
@@ -884,6 +895,8 @@ def _pack(named, key, x, vtype):
         found = _estimator_list(x)
         if found is not None:
             items, names = found
+            if names is not None:
+                _check_joined(key, [e[0] for e in x], "the name")
             words = _K.LIST_WORDS
             handles = (c_int64 * len(items))(*[e._live() if isinstance(e, _Estimator) else words[e] for e in items])
             named.keep.append(handles)
@@ -934,6 +947,7 @@ def _pack_dict(named, key, x):
     if not all(_is_real(v) or _is_int(v) for v in vals):
         raise TypeError("%s: a dict parameter maps keys to numbers" % key.decode())
     if all(isinstance(k, str) for k in ks):
+        _check_joined(key, ks, "a key of the dict")
         named.push(key, _VALUE["dict"], integer=len(ks), text="\x1f".join(ks).encode("utf-8"),
                    tuple_addr=_doubles(named, [float(v) for v in vals]))
     elif all(_is_real(k) or _is_int(k) for k in ks):
@@ -941,6 +955,17 @@ def _pack_dict(named, key, x):
                    tuple_addr=_doubles(named, [float(k) for k in ks] + [float(v) for v in vals]))
     else:
         raise TypeError("%s: a dict parameter's keys are all str or all numbers" % key.decode())
+
+
+def _check_joined(key, names, what):
+    """The names the core takes joined by the unit separator in one NUL-ended text (a DICT's text keys, an
+    ESTIMATOR_LIST's names): a name holding a NUL (the core would stop there) or a unit separator (it would split
+    there) cannot be carried, refused here in words, the one check the core cannot make (capi/mojolearn_core.h
+    MOJOLEARN_VALUE_DICT / _ESTIMATOR_LIST)."""
+    for n in names:
+        if "\0" in n or "\x1f" in n:
+            raise ValueError("%s: %s %r holds a NUL or unit-separator character, which the core's named values cannot "
+                             "carry" % (key.decode(), what, n))
 
 
 def _keywords(given):
@@ -1219,8 +1244,9 @@ class _Estimator:
             elif key in self._PARAM_SET:
                 plain[key] = value
             else:
-                # not a parameter: the core refuses it as scikit-learn does, in its words
-                named = _pack(_Named(), key.encode("utf-8"), value, "")
+                # not a parameter: the core refuses it as scikit-learn does, in its words (the key is what is
+                # refused; its value is sent as None so that a value the runtime cannot pack does not raise first)
+                named = _pack(_Named(), key.encode("utf-8"), None, "")
                 n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
                 with d["_lock"]:
                     rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
@@ -1264,10 +1290,12 @@ class _Estimator:
         d = self.__dict__
         old = d["_finalizer"]
         values = tuple(d[p] for p in self._PARAMS)
+        # the new state is made FIRST: a value the core refuses raises its words and leaves the estimator as it was
+        # (its old state and the pending names kept, so the next fit refuses again, as scikit-learn's does), never
+        # a freed handle that later calls would call "closed"
         with d["_lock"]:
-            d["_handle"] = _FREED
+            self._make(values)
             old()
-        self._make(values)
 
     def _core_param(self, key):
         """get_params()[key] as the core keeps it (mojolearn_estimator_get_param): an int, float, bool, str or None;
@@ -1580,10 +1608,13 @@ class _Estimator:
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, 0, None, None, None, None, None, n_dst, dsts, ranks, shapes, dtypes,
                                 slot.flags, value, byref(result))
+        # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
+        # mojolearn_core_last_error ... before that thread's next call that may refuse")
+        text = _text_of_error("call_named", rc) if rc else None
         if result.value:
             _result_free(result.value)  # an offered method writes its one output into dst; a RESULT kept is freed
-        if rc:
-            _raise("call_named", rc)
+        if text is not None:
+            raise _exception(text)
 
     # ---- attributes by name
 
@@ -1622,6 +1653,8 @@ class _Estimator:
                 flat = _np.frombuffer(data, dtype=_np.uint8).astype(bool)
                 return flat.reshape(r, c) if (rank == 2 or (rank < 0 and r > 1)) else (
                     bool(flat[0]) if rank == 0 and n == 1 else flat)
+            if rank == 0 and n == 1:
+                return data[0] != 0  # a bool scalar, as with numpy
             return [b != 0 for b in data]
         if want >= 0:
             code = want
@@ -1866,9 +1899,10 @@ def _function_call(f, arrays, values):
                             ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes, values_out, no,
                             byref(result))
         if rc:
+            text = _text_of_error("function_call", rc)  # read before any other call on this thread
             if result.value:
                 _result_free(result.value)
-            _raise("function_call", rc)
+            raise _exception(text)
         try:
             scalar = 0
             for k in range(no):
