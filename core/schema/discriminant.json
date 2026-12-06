@@ -397,6 +397,7 @@
     },
     {
       "name": "QuadraticDiscriminantAnalysis",
+      "fixture": "counts",
       "kind": 1,
       "role": "classifier",
       "python": "bindings/mojolearn/_prep_classify.py",

@@ -69,6 +69,7 @@
     },
     {
       "name": "MultinomialNB",
+      "fixture": "counts",
       "kind": 1,
       "role": "classifier",
       "python": "bindings/mojolearn/_prep_classify.py",
@@ -209,6 +210,7 @@
     },
     {
       "name": "ComplementNB",
+      "fixture": "counts",
       "kind": 3,
       "role": "classifier",
       "python": "bindings/mojolearn/_prep_classify.py",
@@ -282,6 +284,7 @@
     },
     {
       "name": "CategoricalNB",
+      "fixture": "counts",
       "kind": 4,
       "role": "classifier",
       "python": "bindings/mojolearn/_prep_classify.py",
