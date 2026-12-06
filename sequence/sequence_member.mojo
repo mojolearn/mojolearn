@@ -105,7 +105,9 @@ THE C FORM (lane fam2-g, spec C21; the C library and the Mojo API through
 core/member_host_door.mojo): FIT / PARTIAL_FIT with twenty-three words are
 the constructor's raw settings as core/schema/sequence.json packs them
 (`fit_option`): [0] bidirectional (0 / 1); [1] output="sequence" (the C
-path refuses it before a fit); [2] bias (1 / 0); [13] dropout; [14]
+path refuses it before a fit); [2] bias (1 / 0); [4] class_weight (1:
+'balanced', computed here over the training codes as the door's
+`_rnn_class_weights`; lane P3 M-MLPSEQ); [13] dropout; [14]
 clip_grad_norm (0: None); [15] tol; [18] warm_start (0 / 1); [20]
 early_stopping (0 / 1); [21] validation_fraction; [22] n_iter_no_change;
 the others 0. `sequence_c_fit_words` derives the twenty words above from
@@ -164,7 +166,9 @@ from sequence.xseq_neural_run import (
     xseq_run_rnn_fit, xseq_run_rnn_layout, xseq_run_rnn_predict,
     XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options, xseq_run_rnn_predict_options,
     xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_rnn_fit_stream,
+    xseq_run_balanced_class_weights,
 )
+from core.class_weight_plan import class_weight_plan
 from autograd.batch_source import SOURCE_PART_WORDS, RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS
 from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
@@ -595,22 +599,24 @@ def sequence_c_holdout(early: Bool, fraction: Float64, n_all: Int, partial: Bool
 
 
 def sequence_c_fit_words(raw: _F64P, held: Int, x_val: Int, y_val: Int, warm: Bool, resume: Bool,
-                         partial: Bool) -> List[Float64]:
+                         partial: Bool, class_weights: Int) -> List[Float64]:
     """The twenty option words of the public fit (module note, THE C FORM) from the schema's raw words `raw`, as
     the public door builds them (bindings/member_rnn_boundary_door.mojo `_rnn_public_fit` over
-    bindings/xseq_neural_native_door.mojo `rnn_field_options` and `RnnFieldOptions.plain`): no lengths, class
-    weights, h_0 / c_0 or per-step weights (the C fit takes none); `held` validation sequences at `x_val` /
-    `y_val`, restored to the best epoch (the door's default `restore_best`); `warm` / `resume` decided by the
-    caller against the state's own blocks."""
+    bindings/xseq_neural_native_door.mojo `rnn_field_options` and `RnnFieldOptions.plain`): no lengths, h_0 / c_0
+    or per-step weights (the C fit takes none); `class_weights` the address of the k float32 class weights (0: none;
+    the door's `plain` is False with them); `held` validation sequences at `x_val` / `y_val`, restored to the best
+    epoch (the door's default `restore_best`); `warm` / `resume` decided by the caller against the state's own
+    blocks."""
     var dirs = 2 if raw[0] != 0.0 else 1
     var seq_out = raw[1] != 0.0
     var no_bias = raw[2] == 0.0
     var early = raw[20] != 0.0
     var plain = (not seq_out and dirs == 1 and raw[13] == 0.0 and not no_bias and raw[14] == 0.0 and not early
-                 and raw[18] == 0.0 and held == 0 and not partial)
+                 and raw[18] == 0.0 and held == 0 and not partial and class_weights == 0)
     var patience = Float64(Int(raw[22])) if (early and held > 0) else 0.0
     var words: List[Float64] = [
-        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, 0.0, 0.0, 0.0, 0.0, Float64(held),
+        Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, 0.0, Float64(class_weights), 0.0, 0.0,
+        Float64(held),
         patience, 1.0 if held > 0 else 0.0, Float64(x_val), Float64(y_val), 0.0, raw[13], raw[14], raw[15],
         1.0 if plain else 0.0, 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
     ]
@@ -668,7 +674,21 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if hold.held > 0:
         x_val = call[].x.data + 4 * hold.cut * call[].x.cols
         y_val = target + 4 * hold.cut * ycols
-    var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial)
+    # class_weight='balanced' (raw word 4, core/schema/sequence.json; lane P3 M-MLPSEQ): the door's
+    # `_rnn_class_weights` over the training sequences' codes (after the hold-out cut), scikit-learn's
+    # n / (k count_c), narrowed by core/class_weight_plan.mojo `class_weight_plan` as the door narrows it. A dict is
+    # refused by the schema on the C path (its labels' match is the reader's, pass 2). Once per fit: the class counts
+    # (split over the host's workers by xseq_run_class_counts) and k words.
+    var cw_words = List[Float32]()
+    if raw[4] == 1.0:
+        if not slot[].classifier:
+            raise Error("ValueError: class_weight is for classifiers")
+        var ratios = xseq_run_balanced_class_weights(target, hold.cut, 1, 0, outputs)
+        var plan = class_weight_plan(ratios, False)
+        if not plan.all_one:
+            swap(cw_words, plan.words)  # taken whole, the plan left destructible (AGENTS.md part 6)
+    var cw_at = Int(cw_words.unsafe_ptr()) if len(cw_words) > 0 else 0
+    var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at)
     var whole_x = call[].x
     var whole_y = call[].y
     var whole_params = call[].params
@@ -688,6 +708,7 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         call[].param_count = whole_count
     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
     _ = len(words)
+    _ = len(cw_words)  # the class weights are read through option word 4 above
 
 
 def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
