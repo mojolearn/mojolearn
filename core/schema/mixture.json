@@ -1,0 +1,225 @@
+{
+  "family": "MIXTURE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/mixture.py GaussianMixture.__init__ (n_components=1, covariance_type='full', tol=1e-3, reg_covar=1e-6, max_iter=100, init_params='kmeans', random_state=0, n_init=1, warm_start=False, means_init=None, weights_init=None, precisions_init=None, *, numeric_mode=None, device=None); the constructor stores (bindings/mixture_public_native_pack.mojo:215 `_gmm_public_initialize`, device checked there); fit: bindings/mixture_public_native_pack.mojo:134 `_gmm_fit` chooses by bindings/mixture_public_native_unpack.mojo:340 `_gmm_needs_ext` (covariance_type != 'full', init_params in ('k-means++', 'random_from_data'), int(n_init) != 1, warm_start truthy, any *_init not None): THE DEFAULT ROUTE (this family's member, mixture/mixture_member.mojo; bindings/member_xcluster_public_door.mojo:1824 `gmm_default_public_fit`: X admitted, :383 `gmm_fit_settings` n_components exact int, covariance_type / init_params str, n_components >= 1 (mixture/mixture_door_run.mojo:35), tol and reg_covar real (:334 `_real`), max_iter int(), then random_state int(); the names decoded by mixture/estimator.mojo:189 `covariance_type_from_name` / :237 `init_params_from_name`) or THE OPTION ROUTE (the x_cluster member's kind 5 in plain mode: :450 `gmm_ext_fit_stage`: covariance_type, init_params (sorted-list texts), X finite, n_components against the rows, warm state, weights_init, means_init, precisions_init, reg_covar, tol, max_iter, n_init, random_state by `_seed`). NEW words of the default route: mixture/mixture_member.mojo (6: n_components, max_iter, tol, reg_covar, random_state bits, init_params code; a name other than kmeans / random as bytes from word 7).",
+  "estimators": [
+    {
+      "name": "GaussianMixture",
+      "kind": 0,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/mixture.py",
+      "doc": "Gaussian mixture model fitted by expectation-maximization.",
+      "signature": ["n_components", "covariance_type", "tol", "reg_covar", "max_iter", "init_params", "random_state", "n_init", "warm_start", "means_init", "weights_init", "precisions_init", "*", "numeric_mode", "device"],
+      "words": 6,
+      "fixed": {},
+      "route_rule": {"rule": "gmm_needs_ext", "other": {"family": "XCLUSTER", "kind": 5, "plain": true}},
+      "params": [
+        {
+          "name": "n_init",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {"route_word": 11},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "n_init and max_iter must be >= 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Number of initializations; the best one is kept."
+        },
+        {
+          "name": "warm_start",
+          "type": "truthy",
+          "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Start from the previous fit's solution when the shape and covariance type match."
+        },
+        {
+          "name": "covariance_type",
+          "type": "enum",
+          "default": "full",
+          "pack": {"route_word": 2},
+          "spellings": {"full": 0, "tied": 1, "diag": 2, "spherical": 3},
+          "enum_text": "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
+          "kind_texts": [
+            "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
+            "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
+            "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
+            "",
+            "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Form of each component's covariance."
+        },
+        {
+          "name": "init_params",
+          "type": "enum",
+          "default": "kmeans",
+          "pack": {"word": 5},
+          "spellings": {"kmeans": 0, "random": 1, "k-means++": 2, "random_from_data": 3},
+          "enum_text": "GaussianMixture: init_params='{str}' is not one of scikit-learn's four ('kmeans', 'k-means++', 'random', 'random_from_data'). 'kmeans' and 'random' are implemented here",
+          "route_enum_text": "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
+          "kind_texts": [
+            "TypeError: mojolearn GaussianMixture: covariance_type and init_params are scikit-learn's strings; they are decoded, and refused, by name on the Mojo host",
+            "TypeError: mojolearn GaussianMixture: covariance_type and init_params are scikit-learn's strings; they are decoded, and refused, by name on the Mojo host",
+            "TypeError: mojolearn GaussianMixture: covariance_type and init_params are scikit-learn's strings; they are decoded, and refused, by name on the Mojo host",
+            "",
+            "TypeError: mojolearn GaussianMixture: covariance_type and init_params are scikit-learn's strings; they are decoded, and refused, by name on the Mojo host"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "How the responsibilities are initialized."
+        },
+        {
+          "name": "n_components",
+          "type": "number",
+          "default": 1,
+          "pack": {"word": 0},
+          "kind_texts": [
+            "",
+            "TypeError: mojolearn GaussianMixture: n_components must be an int",
+            "",
+            "TypeError: mojolearn GaussianMixture: n_components must be an int",
+            "TypeError: mojolearn GaussianMixture: n_components must be an int"
+          ],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn GaussianMixture: n_components must be positive, got {str}"},
+          "max_rows_text": "Expected n_samples >= n_components but got n_components = {str}, n_samples = {n_samples}",
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Number of mixture components."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.001,
+          "pack": {"word": 2},
+          "kind_texts": [
+            "",
+            "",
+            "TypeError: mojolearn GaussianMixture: tol must be a real number, got bool",
+            "TypeError: mojolearn GaussianMixture: tol must be a real number, got str",
+            "TypeError: mojolearn GaussianMixture: tol must be a real number, got NoneType"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Convergence threshold on the change in the lower bound."
+        },
+        {
+          "name": "reg_covar",
+          "type": "number",
+          "default": 1e-06,
+          "pack": {"word": 3},
+          "kind_texts": [
+            "",
+            "",
+            "TypeError: mojolearn GaussianMixture: reg_covar must be a real number, got bool",
+            "TypeError: mojolearn GaussianMixture: reg_covar must be a real number, got str",
+            "TypeError: mojolearn GaussianMixture: reg_covar must be a real number, got NoneType"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Added to the diagonal of each covariance."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 100,
+          "pack": {"word": 1},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Maximum number of EM iterations."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": 0,
+          "pack": {"word_bits": 4},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Seed for initialization and for `sample`."
+        },
+        {
+          "name": "weights_init",
+          "type": "array",
+          "default": null,
+          "pack": {"route_aux": "weights_init"},
+          "size_text": "The parameter 'weights' should have the shape of ({str_k},)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "array|None",
+          "doc": "Initial weights."
+        },
+        {
+          "name": "means_init",
+          "type": "array",
+          "default": null,
+          "pack": {"route_aux": "means_init"},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "array|None",
+          "doc": "Initial means."
+        },
+        {
+          "name": "precisions_init",
+          "type": "array",
+          "default": null,
+          "pack": {"route_aux": "precisions_init"},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "array|None",
+          "doc": "Initial precisions, shaped by `covariance_type`."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "bic", "op": "SCORE", "score_word": 1, "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "aic", "op": "SCORE", "score_word": 2, "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "sample", "op": "SAMPLE", "inputs": [], "output": "F32[s,d]", "second_output": "I32[s]"}
+      ],
+      "attributes": [
+        {"name": "weights_", "block": "FAMILY", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
+        {"name": "means_", "block": "FAMILY", "offset": 1, "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
+        {"name": "covariances_", "block": "FAMILY", "offset": 2, "shape": "[k,d,d]", "dtype": "F32", "doc": "Covariance of each component, shaped by `covariance_type`."},
+        {"name": "precisions_cholesky_", "block": "FAMILY", "offset": 3, "shape": "[k,d,d]", "dtype": "F32", "doc": "Cholesky factors of the precision matrices."},
+        {"name": "log_det_chol_", "block": "FAMILY", "offset": 4, "shape": "[k]", "dtype": "F32", "doc": "Log-determinant of each precision Cholesky factor."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of EM iterations run."},
+        {"name": "converged_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "boolean": true, "doc": "False when the fit stopped at `max_iter` before reaching `tol`."},
+        {"name": "lower_bound_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lower bound on the log likelihood at the end of the fit."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    }
+  ],
+  "stages": "The route decision reads int(n_init) and bool(warm_start) first (fit, before X). Default route: X admitted, n_components (exact int), covariance_type and init_params (str), n_components >= 1, tol, reg_covar (real), max_iter, [the mode], random_state (fit_xy); the names are decoded at NEW by the member's entry (mixture/estimator.mojo texts). Option route: covariance_type, init_params (fit), X finite, n_components against the rows, the warm state and the three *_init arrays against k and d, reg_covar, tol, max_iter, n_init >= 1, random_state (`_seed`: None is 0) (fit_xy).."
+}
