@@ -42,7 +42,7 @@ from bindings.py_balanced import py_setattr
 from bindings.trees_public_forest_door import (
     forest_kind, forest_refresh, forest_capture_mode, forest_config, forest_prediction_engine,
     forest_effective_mode, forest_dt_random_inner, forest_dt_random_adopt, _target_check, _report_engine, _engine,
-    _is_bool, _truthy, _widen, forest_key,
+    _is_bool, _truthy, _widen, forest_key, forest_has_constructor_parameters,
 )
 from bindings.trees_public_score_door import trees_shape_of, _score_codes, _score_values
 from core.forest_config_run import FOREST_FEATURES_REFUSED, _bootstrap_rows
@@ -63,7 +63,7 @@ from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_X_F_ORDER,
 )
-from bindings.forest_member_common_boundary_door import forest_member_route, forest_member_words
+from bindings.forest_member_common_boundary_door import forest_member_route, forest_member_words, forest_member_saved_words
 
 from bindings.member_owner_unpack import MemberOwner
 from core.member_abi import MemberPlan
@@ -580,10 +580,18 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
         for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
             if py_type(py_item(fields, names[i])) is not array_class:
                 raise Error("forest model arrays must have their original flat dtypes")
-    var owner = MemberOwner()
-    if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner, caller_rows=True):
-        raise Error("RuntimeError: mojolearn: this forest has no member configuration")
-    plan.params = owner.plan.params.copy()
+    if forest_has_constructor_parameters(fields, py_type(model)):
+        var owner = MemberOwner()
+        if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner, caller_rows=True):
+            raise Error("RuntimeError: mojolearn: this forest has no member configuration")
+        plan.params = owner.plan.params.copy()
+    else:
+        # An inference-only archive (a loaded model: no constructor parameters) predicts on an IMPORTED state,
+        # which reads only the head words (kind, layout, tier, engine), as the old door's predict read only the
+        # fitted fields (7b019d6288^ trees_public_forest_door.mojo `_stage`). Its admission asked for the
+        # constructor parameters and refused every predict of a loaded forest (wave 4d, 7b019d6288; lane
+        # TFIX2-TREES). Fit, get_params and cloning still refuse it in their own words.
+        plan.params = forest_member_saved_words(0.0 if classifier else 1.0, et, groves)
     plan.params[8] = 1.0 if mode == "fast" else 0.0
     plan.params[9] = 1.0 if groves else 0.0
     # THE BORROWED BLOCKS (wave 7b TREE-D D4; core/forest_member_run.mojo FM_FLAG_BORROW): a model that holds no
