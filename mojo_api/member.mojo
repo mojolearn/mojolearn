@@ -16,7 +16,7 @@ admission, refusal texts and fixes every other adapter gets:
               `digest_` of the same fit, lane CAPI-STATE)
   admission   core/member_host_door.mojo `member_host_fit` / `member_host_apply` (the Python doors' words,
               core/member_host_surface.mojo `member_host_admit`), and THE LIFETIME RULE after a fit
-  by name     core/member_host_door.mojo `member_host_new_named` / `member_host_fit_named`: a state of a schema
+  by name     core/member_host_door.mojo `member_host_new_named` / `member_host_fit` (its record named): a state of a schema
               estimator from NAMED values (the core's defaults, checks, refusal texts and stages, as the C path);
               the typed wrappers are GENERATED from capi/mojolearn_api.json into mojo_api/estimators_generated.mojo
               (python3 tools/ops/gen_adapters.py --lang mojo, lane ADAPTER-GEN)
@@ -48,7 +48,7 @@ from core.member_host_door import (
     member_host_record,
 )
 from core.member_digest import member_digest_hex
-from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_shape
 from core.member_schema import schema_find
@@ -315,7 +315,13 @@ struct Member(Movable):
         fit changed (its labels, fitted shape, call-stage refusal) is kept in this value's record."""
         if not self.record.named() and len(fit_keys) > 0:
             raise mojo_api_error("fit keywords need a state made by name")
-        var kept = member_host_fit(self.plan, self.record, call, fit_keys, fit_values)
+        # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
+        var kept = MemberFitKept()
+        try:
+            member_host_fit(self.plan, self.record, call, fit_keys, fit_values, kept)
+        except error:
+            self.record.keep_fit(kept)
+            raise error^
         self.record.keep_fit(kept)
 
     def fit_output(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
@@ -362,8 +368,12 @@ struct Member(Movable):
         call.weights = weights
         call.classes = classes
         if operation == MEMBER_OP_PARTIAL_FIT:
-            var kept = member_host_partial_fit(self.plan, self.record, call, List[String](),
-                                               List[SchemaValue]())
+            var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
+            try:
+                member_host_partial_fit(self.plan, self.record, call, List[String](), List[SchemaValue](), kept)
+            except error:
+                self.record.keep_fit(kept)
+                raise error^
             self.record.keep_fit(kept)
         else:
             member_host_apply(self.plan, self.record, operation, call)

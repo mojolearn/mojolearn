@@ -325,12 +325,19 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # a copy of its values per fit) says whether it was made by name and holds the named values.
         if not entry[].record.named() and n_keywords > 0:
             return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
+        # what the fit changed (its labels, fitted shape and call refusal) goes into the entry on BOTH paths: a fit
+        # that raises after the member's own FIT has refitted the member, and the record must say so (lane
+        # AUDIT-STATE); a refusal before it leaves `kept` empty and the record as it was
         var kept = MemberFitKept()
-        if operation == MEMBER_OP_PARTIAL_FIT:
-            kept = member_host_partial_fit(plan, entry[].record, call, fit.keys, fit.values)
-        else:
-            kept = member_host_fit(plan, entry[].record, call, fit.keys, fit.values)
-        entry[].record.keep_fit(kept)  # the fit's labels, fitted shape and call-stage refusal, into the entry
+        try:
+            if operation == MEMBER_OP_PARTIAL_FIT:
+                member_host_partial_fit(plan, entry[].record, call, fit.keys, fit.values, kept)
+            else:
+                member_host_fit(plan, entry[].record, call, fit.keys, fit.values, kept)
+        except error:
+            entry[].record.keep_fit(kept)
+            raise error^
+        entry[].record.keep_fit(kept)
         return CAPI_OK
     except error:
         return _refused(String(error))

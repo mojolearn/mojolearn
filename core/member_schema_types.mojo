@@ -679,7 +679,7 @@ struct SchemaMethod(Copyable, Movable):
     (MEMBER_F32 ... ; -1 for SCHEMA_OUTPUT_SELF) and role (SCHEMA_ROLE_*). `params`: its KEYWORD parameters
     (RandomForest's `fit(..., feature_importances=False)`; lane CORE-ADMIT), read and checked as a constructor's
     (stage, kind texts, reading) and packed into `options` option words (SCHEMA_PACK_WORD into them), which a fit
-    hands the member with MEMBER_FIT_OPTIONS (core/member_host_door.mojo `member_host_fit_named`)."""
+    hands the member with MEMBER_FIT_OPTIONS (core/member_host_door.mojo `member_host_fit` of a state made by name)."""
     var name: String
     var op: Int
     var fit_output: Int

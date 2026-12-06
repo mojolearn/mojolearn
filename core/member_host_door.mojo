@@ -15,8 +15,10 @@ THE STATE'S RECORD (lane CAPI-STATE, 2026-12-06): every function below that serv
 (core/member_schema_state.mojo `MemberSchemaRecord`), which the state's OWNER holds (the C library's state-table
 entry, the Mojo API's `Member`) and passes by reference: its mask, class name, schema estimator, named values, call
 words, call refusal, pending methods, fitted shape and fit labels are read through it, with no lock, no scan and no
-copy (they were three process-wide stores every call locked and scanned). A fit RETURNS what it changed
-(`MemberFitKept`), which the owner keeps (`MemberSchemaRecord.keep_fit`); an import is the owner's `forget_fit`.
+copy (they were three process-wide stores every call locked and scanned). A fit FILLS what it changed
+(`MemberFitKept`, an out-argument filled the moment the member's FIT returns, so a later step that raises still
+reports the fit the member holds: lane AUDIT-STATE), which the owner keeps (`MemberSchemaRecord.keep_fit`) whether
+the fit call returned or raised; an import is the owner's `forget_fit`.
 
   member_host_fit(plan, record, call, fit_keys, fit_values)
                                            the input casts, admission (core/member_host_surface.mojo
@@ -385,13 +387,18 @@ def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValu
 
 
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
-               fit_values: List[SchemaValue], operation: Int) raises -> MemberFitKept:
+               fit_values: List[SchemaValue], operation: Int, mut kept: MemberFitKept) raises:
     """The one FIT of the door (`member_host_fit`, `member_host_partial_fit`): for a state made by name (`record`'s
     schema index), the named stages where the Python surface raises them (FIT before any data, FIT_XY after X and
     y, FIT_DATA after the weights); the casts, the admission, the labels, the fit keywords, FIT, its output, the
     lifetime rule. `operation` MEMBER_OP_FIT, or MEMBER_OP_PARTIAL_FIT (lane PASS2-WIRE: one more batch over the
-    state, after the same casts, admission and weights; its keywords are the partial_fit method's). Returns what the
-    fit changed in the record, for its owner to keep (lane CAPI-STATE: was three locked store writes)."""
+    state, after the same casts, admission and weights; its keywords are the partial_fit method's). `kept` receives
+    what the fit changed in the record, for its owner to keep (lane CAPI-STATE: was three locked store writes) EVEN
+    WHEN THIS RAISES (lane AUDIT-STATE): it is filled the moment the member's own FIT returns, so a step after it
+    that fails (the fit output's write, the lifetime rule) leaves a record that describes the fit the member really
+    holds (its labels, its fitted shape), never the previous fit's; a failed lifetime rule (the state may still read
+    the caller's arrays) becomes the state's call refusal until it is fitted again. A refusal BEFORE the member's FIT
+    leaves `kept` empty: the member was not refitted, the record keeps what it had."""
     var partial = operation == MEMBER_OP_PARTIAL_FIT
     var keywords = len(fit_keys) > 0
     var named = record.index
@@ -414,7 +421,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     for k in range(len(record.pending_ops)):  # small-loop(the pending methods of one estimator)
         if record.pending_ops[k] == operation and (partial or record.pending_queries[k] == call.fit_output):
             raise Error(record.pending_texts[k])
-    var kept = MemberFitKept()
     var fit_e = SchemaEstimator(String(""), plan.family, 0, 0)
     if keywords:
         # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
@@ -536,7 +542,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
-    _out_close(sink, classes)
+    # The member holds THIS fit from here on (lane AUDIT-STATE): what the record keeps of it is put into `kept` now,
+    # before any step below can raise, so the owner's record never describes the previous fit of a refitted member.
     if labels:
         kept.labels_set = True
         swap(kept.labels, classes)  # the one encoded class list, for the record (no copy)
@@ -552,60 +559,69 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var fitted: List[Int] = [features, outputs, call.classes if call.classes > 0 else 0]
         kept.shape_set = True
         swap(kept.shape, fitted)
+    # THE CALL STAGE (spec C11): checked ONCE after the member's fit, against the fitted rows (a check of the named
+    # values alone: no member call); its refusal is kept and raised by the state's next non-fit call (one compare on
+    # that call's path), as Python refuses at the first predict / transform / kneighbors. Every fit that reached the
+    # member sets the refusal ("" none), so a refusal an earlier fit left (below) goes with the next fit.
+    var refusal = String("")
+    if named >= 0 and _has_stage(e, SCHEMA_STAGE_CALL):
+        var fitted_at = at.copy()
+        fitted_at.n_samples_fit = at.n_samples
+        try:
+            schema_check_at(e, keys, values, SCHEMA_STAGE_CALL, True, fitted_at)
+        except error:
+            refusal = String(error)
+    kept.refusal_set = True
+    swap(kept.refusal, refusal)
+    # the fit output into the caller's dst (its sink never decodes labels: opened with labels False)
+    _out_close(sink, kept.labels)
     # THE LIFETIME RULE. The forecast members answer MEMBER_BORROWS_FIT state-exactly (only while a series-major fit
     # borrows: lane PASS2-WIRE, afam2-g W5, so a meta path that never borrows holds no gathered block), so they are
     # asked again AFTER the fit (one metadata call per fit of those two families); every other family's mask is
     # kind-exact and the one read before the fit answers (two compares, no call)
-    var borrows = (mask & MEMBER_BORROWS_FIT) != 0
-    if plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ:
-        borrows = (member_host_mask(plan, call.state) & MEMBER_BORROWS_FIT) != 0
-    if borrows:
-        var held = MemberCall(plan.route, call.state)
-        held.flags = MEMBER_EXPORT_OWN
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
-    if named >= 0 and _has_stage(e, SCHEMA_STAGE_CALL):
-        # THE CALL STAGE (spec C11): checked ONCE after a successful fit, against the fitted rows; its refusal is
-        # kept and raised by the state's next non-fit call (one compare on that call's path), as Python refuses at
-        # the first predict / transform / kneighbors
-        var fitted = at.copy()
-        fitted.n_samples_fit = at.n_samples
-        var refusal = String("")
-        try:
-            schema_check_at(e, keys, values, SCHEMA_STAGE_CALL, True, fitted)
-        except error:
-            refusal = String(error)
-        kept.refusal_set = True
-        swap(kept.refusal, refusal)
+    try:
+        var borrows = (mask & MEMBER_BORROWS_FIT) != 0
+        if plan.family == MEMBER_FAMILY_FORECAST or plan.family == MEMBER_FAMILY_FORECAST_SEQ:
+            borrows = (member_host_mask(plan, call.state) & MEMBER_BORROWS_FIT) != 0
+        if borrows:
+            var held = MemberCall(plan.route, call.state)
+            held.flags = MEMBER_EXPORT_OWN
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
+    except error:
+        # the fitted state may still read the caller's arrays, which go when this call returns: every later non-fit
+        # call of the state is refused (the kept call refusal) until a fit succeeds (lane AUDIT-STATE)
+        kept.refusal = ("RuntimeError: mojolearn core: " + est + " was fitted but could not take its own copy of the "
+            + "training arrays (" + String(error) + "): fit it again before using it")
+        raise error^
     _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
     _ = len(w_held)
     _ = len(codes)
     _ = len(options)
-    return kept^
 
 
 def member_host_fit(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
-                    fit_values: List[SchemaValue]) raises -> MemberFitKept:
+                    fit_values: List[SchemaValue], mut kept: MemberFitKept) raises:
     """Cast (`member_host_cast`), admit, encode numeric labels (`call.classes` MEMBER_CLASSES_LABELS), FIT (its
     output in the caller's dtype and layout), then make the fitted state own what it would otherwise read from the
     caller's arrays. A state made BY NAME (lane CAPI, the staged schema; `record.index` >= 0) runs its named
     parameters' fit stages where the Python surface raises them (core/member_schema_types.mojo SCHEMA_STAGE_*): FIT
     before any data, FIT_XY after X and y, FIT_DATA after the weights; `fit_keys` / `fit_values`: the fit method's
     keywords (lane CORE-ADMIT; none: nothing is added), checked at their stages after the constructor's and handed
-    to the member as its option words (MEMBER_FIT_OPTIONS); a state not made by name takes no keywords. Returns what
-    the fit changed in `record`: the owner keeps it (`MemberSchemaRecord.keep_fit`). Nothing here runs on a
-    predict."""
-    return _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT)
+    to the member as its option words (MEMBER_FIT_OPTIONS); a state not made by name takes no keywords. `kept`
+    receives what the fit changed in `record`, also when this raises after the member's own FIT (`_fit_steps`): the
+    owner keeps it (`MemberSchemaRecord.keep_fit`) on BOTH paths. Nothing here runs on a predict."""
+    _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept)
 
 
 def member_host_partial_fit(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,
-                            fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MemberFitKept:
+                            fit_keys: List[String], fit_values: List[SchemaValue], mut kept: MemberFitKept) raises:
     """PARTIAL_FIT of a state (lane PASS2-WIRE: the C library's mojolearn_member_fit with MOJOLEARN_OP_PARTIAL_FIT,
     the Mojo API's `Member.update`): one more batch over the state, after the same casts, admission, weights and
     (a state made by name) fit stages as `member_host_fit`, with the partial_fit method's keywords; a partial_fit
     the C path does not serve yet (its c_pending) is refused first. y is a classifier's class codes (numeric labels
-    are refused: the classes of every batch). Returns what it changed, as `member_host_fit`."""
-    return _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_PARTIAL_FIT)
+    are refused: the classes of every batch). `kept` receives what it changed, as `member_host_fit`'s does."""
+    _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_PARTIAL_FIT, kept)
 
 
 # ---- one operation over a fitted state
