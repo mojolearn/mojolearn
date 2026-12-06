@@ -2881,14 +2881,15 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         # Copied into the slot's Z below (never borrowed: the lending lives for the call). The door's admission of an
         # empty array (bindings/xneighbors_public_door.mojo `_svgp_public_fit`: `admit_family`, its words
         # bindings/admitted_family_door.mojo `admit_family_refuse_empty`) before the width check, as the door orders them.
-        _dense(call[].eval_x, MEMBER_F32, "inducing_points", estimator)
-        given = call[].eval_x.data
         given_rows = call[].eval_x.rows
         given_cols = call[].eval_x.cols
         if given_rows <= 0:
+            # (an empty array has no words, so its view may have no address: refused before the view's check)
             var shown = String("(0, ") + String(given_cols) + ")"
             raise Error("mojolearn: inducing_points is empty, shape " + shown + ": Found array with 0 sample(s) "
                 + "(shape=" + shown + ") while a minimum of 1 is required.")
+        _dense(call[].eval_x, MEMBER_F32, "inducing_points", estimator)
+        given = call[].eval_x.data
     var pick_rows = given == 0
     var m = min(slot[].sv_inducing, rows)
     if not pick_rows:
