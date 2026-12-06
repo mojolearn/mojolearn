@@ -320,30 +320,79 @@ def split_header(text, where):
     return "".join(code).split("\n"), docs
 
 
+#: `typedef struct NAME {` opening a struct of the header (ABI 10: mojolearn_sparse, the sparse descriptor)
+STRUCT_OPEN = re.compile(r"^typedef\s+struct\s+(mojolearn_[a-z0-9_]+)\s*\{$")
+
+
+def struct_fields(text, where):
+    """The fields [(Rust name, Rust type)] of one field declaration of a struct (`int64_t rows, cols;`,
+    `const void *data;`): the first declarator carries the type, each later one (after a comma) takes the same base
+    type with its own stars. Mapped as c_param maps a parameter (int64_t / double values, pointers as declared)."""
+    text = text.strip()
+    if not text.endswith(";") or text.count(";") != 1:
+        raise TemplateError("%s: a struct field the Rust template does not map: %s" % (where, text))
+    parts = [p.strip() for p in text[:-1].split(",")]
+    first = c_param(parts[0], where)
+    tokens = C_TOKEN.findall(parts[0])
+    base = " ".join(t for t in tokens[:-1] if t != "*")  # `const void`, `int64_t`: the type without its stars
+    out = [first]
+    for p in parts[1:]:
+        out.append(c_param("%s %s" % (base, p), where))
+    return out
+
+
 def parse_header(path):
-    """(functions [(name, [(param, type)], doc lines)], defines [(form, name, value, doc lines)]) of one header, in
-    order. A comment ending on the line before a prototype or a #define is its doc; a prototype right after another
-    shares its doc (mojolearn_function_count / _name). A prototype may span lines and carry comments between its
-    arguments. Every line that is not a #define, a prototype or the header's structure (STRUCTURE) is refused in
-    words: the template never emits a declaration it did not read, and never skips one it does not know."""
+    """(functions [(name, [(param, type)], doc lines)], defines [(form, name, value, doc lines)], structs [(name,
+    [(field, type, doc lines)], doc lines)]) of one header, in order. A comment ending on the line before a
+    prototype, a #define or a struct is its doc; a prototype right after another shares its doc
+    (mojolearn_function_count / _name). A prototype may span lines and carry comments between its arguments. A
+    struct's field takes the comments that end on its lines up to the next field (`int64_t nnz; /* ... */`). Every
+    line that is not a #define, a prototype, a struct or the header's structure (STRUCTURE) is refused in words: the
+    template never emits a declaration it did not read, and never skips one it does not know."""
     where = path.name
     lines, docs = split_header(path.read_text(), where)
-    functions, defines = [], []
+    functions, defines, structs = [], [], []
     proto, proto_start, proto_doc = None, -1, None
     last_doc, last_end = None, -2
-    in_struct = False
+    struct = None  # (name, [(line, field declaration)], doc lines, first line) while inside a struct
     for n, line in enumerate(lines):
         s = line.strip()
-        if in_struct:
-            # ABI 10: the header's ONE struct, `typedef struct mojolearn_sparse { ... } mojolearn_sparse;` (the sparse
-            # descriptor; every field is 8 bytes, so Rust passes it as MOJOLEARN_SPARSE_WORDS int64 words, the form
-            # the header names for a language whose FFI prefers words). Its lines are read past, not mapped
-            # (orchestrator, wave-1 wiring; the adapter audit lane adds a #[repr(C)] struct if it wants the fields).
-            if s.startswith("}") and s.endswith(";"):
-                in_struct = False
+        if struct is not None:
+            # ABI 10: the header's struct (`typedef struct mojolearn_sparse { ... } mojolearn_sparse;`, the sparse
+            # descriptor), mapped field by field into a #[repr(C)] struct of the -sys crate (lane A3-RUST)
+            name, decls, sdoc, start = struct
+            if not s:
+                continue
+            m = re.fullmatch(r"\}\s*([a-z0-9_]+)\s*;", s)
+            if m:
+                if m.group(1) != name:
+                    raise TemplateError("%s:%d: struct %s is typedef'd as %s; the Rust template maps a struct named "
+                                        "as its typedef only" % (where, n + 1, name, m.group(1)))
+                fields = []
+                for i, (fline, decl) in enumerate(decls):
+                    nxt = decls[i + 1][0] if i + 1 < len(decls) else n
+                    fdoc = []
+                    for k in range(fline, nxt):
+                        fdoc += docs.get(k, [])
+                    for fname, ftype in struct_fields(decl, "%s:%d" % (where, fline + 1)):
+                        fields.append((fname, ftype, fdoc))
+                taken = [f[0] for f in fields]
+                if not fields or len(set(taken)) != len(taken):
+                    raise TemplateError("%s:%d: struct %s has no fields or two of one name" % (where, start + 1, name))
+                structs.append((name, fields, sdoc))
+                struct = None
+                continue
+            if decls and not decls[-1][1].endswith(";"):
+                decls[-1] = (decls[-1][0], decls[-1][1] + " " + s)
+            else:
+                decls.append((n, s))
             continue
-        if proto is None and s.startswith("typedef struct mojolearn_sparse"):
-            in_struct = True
+        if proto is None and s.startswith("typedef"):
+            m = STRUCT_OPEN.match(s)
+            if not m:
+                raise TemplateError("%s:%d: a typedef the Rust template does not map (only `typedef struct "
+                                    "mojolearn_x {` ... `} mojolearn_x;`): %s" % (where, n + 1, s))
+            struct = (m.group(1), [], docs.get(n - 1) or [], n)
             continue
         if proto is not None:
             proto.append(s)
@@ -375,7 +424,9 @@ def parse_header(path):
             last_doc, last_end, proto = proto_doc, n, None
     if proto is not None:
         raise TemplateError("%s:%d: the header ends inside a declaration" % (where, proto_start + 1))
-    return functions, defines
+    if struct is not None:
+        raise TemplateError("%s:%d: the header ends inside struct %s" % (where, struct[3] + 1, struct[0]))
+    return functions, defines, structs
 
 
 def finish_prototype(text, doc_lines, where):
@@ -418,12 +469,13 @@ def parse_define(s, doc_lines, where):
 
 
 def sys_text(manifest):
-    functions, defines = [], []
+    functions, defines, structs = [], [], []
     for path in (CORE_H, ESTIMATORS_H):
-        f, d = parse_header(path)
+        f, d, s = parse_header(path)
         functions += f
         defines += d
-    names = [d[1] for d in defines] + [f[0] for f in functions]
+        structs += s
+    names = [d[1] for d in defines] + [f[0] for f in functions] + [s[0] for s in structs]
     seen = set()
     for n in names:
         if n in seen:
@@ -454,7 +506,8 @@ def sys_text(manifest):
     if missing:
         raise TemplateError("rust/mojolearn/src/runtime.rs calls %s, which capi/mojolearn_core.h does not declare"
                             % ", ".join(missing))
-    uses = sorted({t for _, params, _ in functions for _, ty in params for t in ("c_char", "c_void") if t in ty}
+    typed = [ty for _, params, _ in functions for _, ty in params] + [f[1] for s in structs for f in s[1]]
+    uses = sorted({t for ty in typed for t in ("c_char", "c_void") if t in ty}
                   | ({"CStr"} if any(d[0] == "str" for d in defines) else set()))
     out = ["// SPDX-License-Identifier: Apache-2.0",
            "//! " + GENERATED,
@@ -489,6 +542,20 @@ def sys_text(manifest):
             out.append("pub const fn %s(%s: i64) -> i64 {" % (name, arg))
             out.append("    %s << %s" % (arg, shift))
             out.append("}")
+    for name, fields, doc_lines in structs:
+        # a struct of the header as Rust lays it out: #[repr(C)], every field of its C type in the header's order
+        # (lane A3-RUST); a `<NAME>_WORDS` #define of the header (MOJOLEARN_SPARSE_WORDS) is checked against its size
+        # when the crate compiles
+        out += [""] + (doc("\n".join(doc_lines)) if doc_lines else ["/// `struct %s` of the header." % name])
+        out += ["#[repr(C)]", "#[derive(Clone, Copy, Debug)]", "#[allow(non_camel_case_types)]",
+                "pub struct %s {" % name]
+        for fname, ftype, fdoc in fields:
+            out += doc("\n".join(fdoc), "    ") if fdoc else ["    /// `%s` of the header." % fname]
+            out.append("    pub %s: %s," % (fname, ftype))
+        out.append("}")
+        words = name.upper() + "_WORDS"
+        if words in ints:
+            out += ["const _: () = assert!(core::mem::size_of::<%s>() == %s as usize * 8);" % (name, words)]
     out += ["", 'extern "C" {']
     for name, params, doc_lines in functions:
         out += doc("\n".join(doc_lines), "    ") if doc_lines else ["    /// `%s` of the header." % name]

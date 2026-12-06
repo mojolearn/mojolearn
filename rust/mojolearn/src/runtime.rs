@@ -29,14 +29,14 @@
 //! - threads, exactly as capi/mojolearn_core.h "THREADS" states them: the info calls, every schema read and every
 //!   function-description read, construction, free and the RESULT reads take no lock here (the core's own tables
 //!   lock what they must); "ONE STATE IS USED FROM ONE THREAD AT A TIME", so an [`Estimator`] is `Send` and never
-//!   `Sync`; "a kind without MOJOLEARN_GIL_FREE is called one operation at a time per process (one adapter lock per
-//!   family, held for each call that names such a state)": one lock per family, resolved once at construction and
-//!   none for a `GIL_FREE` kind; "FUNCTIONS: one call at a time per process unless mojolearn_function_describe answers
-//!   MOJOLEARN_GIL_FREE in *flags": one functions lock, resolved once per function. The core's per-device lock
-//!   (core/device_work_lock.mojo) guards the device only and does not replace the family lock (the header says so).
+//!   `Sync`; "A kind WITHOUT [MOJOLEARN_GIL_FREE] is called under ONE PROCESS-WIDE ADAPTER LOCK ... for every call
+//!   that names such a state, whatever its family, and for every function call that does not answer
+//!   MOJOLEARN_GIL_FREE" (ABI 10): one process lock, resolved once at construction (none for a `GIL_FREE` kind) and
+//!   once per function; a model load (the kind is not known before it) takes it. The core's per-device lock
+//!   (core/device_work_lock.mojo) guards the device only and does not replace the process lock (the header says so).
 //!   "A nested handle given to a construction is read ... during the call: do not free or fit that nested state on
 //!   another thread during it": a state handed out as a [`StateRef`] gets a use lock, held by its own calls and free and
-//!   by every call that passes the [`StateRef`] (all such locks in one order, before the family lock).
+//!   by every call that passes the [`StateRef`] (all such locks in one order, before the process lock).
 //!
 //! Every `unsafe` block of the crate is in this file, each with the header's invariant it relies on.
 
@@ -240,19 +240,12 @@ fn product(rows: usize, cols: usize) -> Result<usize> {
 /// A lock that guards no Rust data: only the order of C calls (the header's THREADS rule).
 type Lock = Mutex<()>;
 
-// one lock per member family (`MOJOLEARN_FAMILY_*` 0 .. MOJOLEARN_FAMILY_COUNT-1): the header's "one adapter lock per
-// family" for a kind without MOJOLEARN_GIL_FREE. A const item is how a static array of locks is written before inline
-// `const { }` blocks (the crate's rust-version); each element is a separate Mutex.
-#[allow(clippy::declare_interior_mutable_const)] // the const is only the array's element initializer, never shared
-const UNLOCKED: Lock = Mutex::new(());
-const FAMILIES: usize = sys::MOJOLEARN_FAMILY_COUNT as usize;
-static FAMILY_LOCKS: [Lock; FAMILIES] = [UNLOCKED; FAMILIES];
-/// The family lock of a family number the header does not list (never seen: the core answers families in range);
-/// shared, so a call is still serialized rather than left unlocked.
-static OTHER_FAMILY_LOCK: Lock = Mutex::new(());
-/// "FUNCTIONS (mojolearn_function_call / _outputs): one call at a time per process unless mojolearn_function_describe
-/// answers MOJOLEARN_GIL_FREE in *flags".
-static FUNCTIONS_LOCK: Lock = Mutex::new(());
+/// THE ONE PROCESS-WIDE ADAPTER LOCK (capi/mojolearn_core.h "THREADS", ABI 10, decision (b)): "A kind WITHOUT
+/// [MOJOLEARN_GIL_FREE] is called under ONE PROCESS-WIDE ADAPTER LOCK ... the adapter holds that one lock for every call
+/// that names such a state, whatever its family, and for every function call that does not answer MOJOLEARN_GIL_FREE";
+/// mojolearn_model_load and mojolearn_estimator_clone of such a kind take it too. (ABI 9 had one lock per family and a
+/// separate functions lock: both replaced by this one, lane A3-RUST.)
+static PROCESS_LOCK: Lock = Mutex::new(());
 
 /// The USE LOCK of one state that has been handed out as a nested value ([`StateRef`]). capi/mojolearn_core.h "THREADS":
 /// "A nested handle given to a construction is read (its settings cloned) during the call: do not free or fit that
@@ -266,7 +259,7 @@ type StateLock = Arc<Mutex<()>>;
 
 /// The held use locks of one C call (see [`StateLock`]): the named state's own, or, when the call also passes nested
 /// states, every one of them, taken in ONE ORDER (by address, each once) so two calls that pass each other's states
-/// cannot deadlock. State locks are always taken before the family or functions lock and never while one is held.
+/// cannot deadlock. State locks are always taken before the process lock and never while it is held.
 struct StateGuards<'l> {
     _one: Option<MutexGuard<'l, ()>>,
     _many: Vec<MutexGuard<'l, ()>>,
@@ -284,13 +277,14 @@ fn lock_states<'l>(own: Option<&'l StateLock>, nested: &[&'l StateLock]) -> Stat
     StateGuards { _one: None, _many: locks.into_iter().map(take).collect() }
 }
 
-/// The lock a kind of `family` takes for each call that names one of its states: none for a `GIL_FREE` kind. Resolved
-/// once per construction (the lookup is an index; nothing is resolved per call).
-fn family_lock(family: i64, gil_free: bool) -> Option<&'static Lock> {
+/// The lock a kind takes for each call that names one of its states: none for a `GIL_FREE` kind, else the one
+/// process-wide lock (whatever its family). Resolved once per construction (one bit test; nothing per call).
+fn kind_lock(gil_free: bool) -> Option<&'static Lock> {
     if gil_free {
-        return None;
+        None
+    } else {
+        Some(&PROCESS_LOCK)
     }
-    Some(usize::try_from(family).ok().and_then(|f| FAMILY_LOCKS.get(f)).unwrap_or(&OTHER_FAMILY_LOCK))
 }
 
 /// Runs one C call holding `lock` (none: no lock). Never nested: every closure passed here is one C call and nothing
@@ -589,29 +583,62 @@ impl<'a, T: Element> MatrixViewMut<'a, T> {
 }
 
 /// The input form every method takes: a matrix or a vector of any [`Element`], borrowed (made from a
-/// [`MatrixView`], a slice, a `&Vec` or a `&Matrix`).
+/// [`MatrixView`], a slice, a `&Vec` or a `&Matrix`), a sparse matrix ([`SparseMatrix`], by its descriptor), or a
+/// rank-3 sequence batch ([`View::sequences`]).
 #[derive(Clone, Copy, Debug)]
 pub struct View<'a> {
     data: *const c_void,
     rows: i64,
     cols: i64,
     dtype: i64,
+    /// 0 for a matrix; t for X of rank 3 (n x t x f passed as n rows of t * f columns, MOJOLEARN_X_STEPS(t))
+    steps: i64,
     _borrow: PhantomData<&'a [u8]>,
 }
 
-impl View<'_> {
+impl<'a> View<'a> {
     /// Its rows.
     pub fn rows(&self) -> usize {
         self.rows as usize
     }
 
-    /// Its columns.
+    /// Its columns (for a sequence batch: steps x features).
     pub fn cols(&self) -> usize {
         self.cols as usize
     }
 
+    /// X of rank 3 (a recurrent model's batch: `rows` sequences x `steps` steps x `features` features), row-major,
+    /// borrowed: the header's form, rows x (steps * features) with MOJOLEARN_X_STEPS(steps) in the call's flags. No
+    /// copy.
+    pub fn sequences<T: Element>(data: &'a [T], rows: usize, steps: usize, features: usize) -> Result<View<'a>> {
+        let cols = product(steps, features)?;
+        shape_check(data.len(), rows, cols, "View::sequences")?;
+        let t = word(steps, "the steps of a sequence batch")?;
+        if t <= 0 || t >= (1i64 << 32) {
+            // the step field is bits 16-47 of the flags word (header "the caller's FIELDS of `flags`")
+            return Err(Error::adapter("ValueError", format!("View::sequences: {steps} steps do not fit the step field")));
+        }
+        let mut v: View<'a> = MatrixView::new(data, rows, cols)?.into();
+        v.steps = t;
+        Ok(v)
+    }
+
     fn element(&self) -> i64 {
         self.dtype & !sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR
+    }
+
+    /// The step field of a call's flags (0 for a matrix).
+    fn steps_flag(&self) -> i64 {
+        if self.steps > 0 {
+            sys::MOJOLEARN_X_STEPS(self.steps)
+        } else {
+            0
+        }
+    }
+
+    /// No X (a method without X, MOJOLEARN_INPUT_NO_X: "takes x NULL").
+    fn none() -> View<'static> {
+        View { data: ptr::null(), rows: 0, cols: 0, dtype: 0, steps: 0, _borrow: PhantomData }
     }
 }
 
@@ -624,6 +651,155 @@ impl<'a, T: Element> From<MatrixView<'a, T>> for View<'a> {
             rows: m.rows as i64,
             cols: m.cols as i64,
             dtype: T::DTYPE | layout_bit(m.layout),
+            steps: 0,
+            _borrow: PhantomData,
+        }
+    }
+}
+
+// ---- sparse input (ABI 10, decision (g)) ----------------------------------------------------------------------------
+
+/// An index type of a sparse matrix's indices and pointers: `i32` or `i64` (header: MOJOLEARN_DTYPE_I32 / _I64;
+/// unsigned 64-bit indices are passed as i64).
+pub trait SparseIndex: Element {}
+impl SparseIndex for i32 {}
+impl SparseIndex for i64 {}
+
+/// A borrowed SPARSE matrix (capi/mojolearn_core.h `mojolearn_sparse`, ABI 10): the caller's index, pointer and value
+/// slices handed to the core by one descriptor, passed where X goes (`View::from(&sparse)`, x_dtype
+/// MOJOLEARN_LAYOUT_SPARSE) or as a function's array (`ArrayRef::from(&sparse)`). Nothing is copied. The logical matrix
+/// is rows x cols (samples x features). Which methods take it is the core's (the manifest's MOJOLEARN_INPUT_SPARSE;
+/// UMAP's fit with metric='precomputed' today); any other refuses in its words. The lengths are checked here (the
+/// core reads `nnz` values and `rows + 1` / `cols + 1` / `nnz` pointer words through the descriptor, so a shorter
+/// slice would be read past: the one check only the adapter can make); every index's bounds and order are the core's.
+/// Rust's ecosystem has no sparse type in std; `sprs` is not integrated (no build here to check its API against).
+#[derive(Clone, Copy, Debug)]
+pub struct SparseMatrix<'a> {
+    desc: sys::mojolearn_sparse,
+    _borrow: PhantomData<&'a [u8]>,
+}
+
+impl<'a> SparseMatrix<'a> {
+    #[allow(clippy::too_many_arguments)] // the descriptor's fields, each checked once
+    fn make<I: SparseIndex, P: SparseIndex, D: Element>(
+        layout: i64,
+        rows: usize,
+        cols: usize,
+        pointers: &'a [P],
+        pointers_len: usize,
+        indices: &'a [I],
+        data: Option<&'a [D]>,
+        what: &str,
+    ) -> Result<Self> {
+        let nnz = indices.len();
+        if pointers.len() != pointers_len {
+            return Err(Error::adapter(
+                "ValueError",
+                format!("{what}: {} pointer words given, {pointers_len} needed", pointers.len()),
+            ));
+        }
+        if let Some(d) = data {
+            if d.len() != nnz {
+                return Err(Error::adapter("ValueError", format!("{what}: {} values for {nnz} stored entries", d.len())));
+            }
+        }
+        Ok(SparseMatrix {
+            desc: sys::mojolearn_sparse {
+                layout,
+                rows: word(rows, "a sparse matrix's rows")?,
+                cols: word(cols, "a sparse matrix's columns")?,
+                nnz: word(nnz, "a sparse matrix's stored entries")?,
+                data: data.map_or(ptr::null(), |d| d.as_ptr().cast::<c_void>()),
+                data_dtype: if data.is_some() { D::DTYPE } else { sys::MOJOLEARN_DTYPE_F64 },
+                indices: indices.as_ptr().cast::<c_void>(),
+                index_dtype: I::DTYPE,
+                pointers: pointers.as_ptr().cast::<c_void>(),
+                pointer_dtype: P::DTYPE,
+                flags: 0,
+                reserved: 0,
+            },
+            _borrow: PhantomData,
+        })
+    }
+
+    /// CSR: `indptr` rows + 1 offsets, `indices` the column of each stored entry, `data` its value (None: every stored
+    /// value is 1, a pattern matrix).
+    pub fn csr<I: SparseIndex, P: SparseIndex, D: Element>(
+        rows: usize,
+        cols: usize,
+        indptr: &'a [P],
+        indices: &'a [I],
+        data: Option<&'a [D]>,
+    ) -> Result<Self> {
+        let n = rows.checked_add(1).ok_or_else(|| Error::adapter("ValueError", "SparseMatrix::csr: rows overflow"))?;
+        Self::make(sys::MOJOLEARN_SPARSE_CSR, rows, cols, indptr, n, indices, data, "SparseMatrix::csr")
+    }
+
+    /// CSC: `indptr` cols + 1 offsets, `indices` the row of each stored entry, `data` its value (None: all 1).
+    pub fn csc<I: SparseIndex, P: SparseIndex, D: Element>(
+        rows: usize,
+        cols: usize,
+        indptr: &'a [P],
+        indices: &'a [I],
+        data: Option<&'a [D]>,
+    ) -> Result<Self> {
+        let n = cols.checked_add(1).ok_or_else(|| Error::adapter("ValueError", "SparseMatrix::csc: cols overflow"))?;
+        Self::make(sys::MOJOLEARN_SPARSE_CSC, rows, cols, indptr, n, indices, data, "SparseMatrix::csc")
+    }
+
+    /// COO: the row and the column of each stored entry, `data` its value (None: all 1).
+    pub fn coo<I: SparseIndex, D: Element>(
+        rows: usize,
+        cols: usize,
+        row: &'a [I],
+        col: &'a [I],
+        data: Option<&'a [D]>,
+    ) -> Result<Self> {
+        Self::make(sys::MOJOLEARN_SPARSE_COO, rows, cols, row, col.len(), col, data, "SparseMatrix::coo")
+    }
+
+    /// Indices and pointers count from 1 (MOJOLEARN_SPARSE_ONE_BASED: Julia's, Fortran's).
+    pub fn one_based(mut self) -> Self {
+        self.desc.flags |= sys::MOJOLEARN_SPARSE_ONE_BASED;
+        self
+    }
+
+    /// The caller promises strictly ascending minor indices within each major line and no duplicates
+    /// (MOJOLEARN_SPARSE_CANONICAL): the core skips its ascending scan, never its bounds check.
+    pub fn canonical(mut self) -> Self {
+        self.desc.flags |= sys::MOJOLEARN_SPARSE_CANONICAL;
+        self
+    }
+
+    /// Its rows.
+    pub fn rows(&self) -> usize {
+        self.desc.rows as usize
+    }
+
+    /// Its columns.
+    pub fn cols(&self) -> usize {
+        self.desc.cols as usize
+    }
+
+    /// Its stored entries.
+    pub fn nnz(&self) -> usize {
+        self.desc.nnz as usize
+    }
+
+    fn descriptor(&self) -> *const c_void {
+        ptr::addr_of!(self.desc).cast::<c_void>()
+    }
+}
+
+impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for View<'b> {
+    /// The descriptor where X goes: x_dtype MOJOLEARN_LAYOUT_SPARSE, rows / cols the descriptor's (header, ABI 10).
+    fn from(s: &'b SparseMatrix<'a>) -> View<'b> {
+        View {
+            data: s.descriptor(),
+            rows: s.desc.rows,
+            cols: s.desc.cols,
+            dtype: sys::MOJOLEARN_LAYOUT_SPARSE,
+            steps: 0,
             _borrow: PhantomData,
         }
     }
@@ -1668,7 +1844,7 @@ pub struct Estimator {
     mask: i64,
     /// The named values it was made with (and set_params' since): what [`Estimator::save_state`] keeps to make it again.
     params: Params,
-    /// The family lock its calls take (None: a `GIL_FREE` kind), resolved once at construction.
+    /// The lock its calls take (the process lock; None for a `GIL_FREE` kind), resolved once at construction.
     lock: Option<&'static Lock>,
     /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
     shared: OnceLock<StateLock>,
@@ -1806,7 +1982,7 @@ impl Estimator {
             state,
             mask: 0,
             params,
-            lock: family_lock(family, false),
+            lock: kind_lock(false),
             shared: OnceLock::new(),
             labels: LabelState::Unset,
             warnings: Vec::new(),
@@ -1821,7 +1997,7 @@ impl Estimator {
         });
         check("member_capabilities", rc)?; // on a refusal `est` is dropped here and its state freed
         est.mask = mask;
-        est.lock = family_lock(family, mask & sys::MOJOLEARN_GIL_FREE != 0);
+        est.lock = kind_lock(mask & sys::MOJOLEARN_GIL_FREE != 0);
         Ok(est)
     }
 
@@ -1846,7 +2022,7 @@ impl Estimator {
     }
 
     /// Runs one C call that names this state: its use lock if it was ever handed out, and the use locks of the nested
-    /// states `nested` the call passes (one order), then its family lock (none for a `GIL_FREE` kind).
+    /// states `nested` the call passes (one order), then the process lock (none for a `GIL_FREE` kind).
     #[inline]
     fn locked<R>(&self, nested: &[&StateLock], call: impl FnOnce() -> R) -> R {
         let _states = lock_states(self.shared.get(), nested);
@@ -1866,7 +2042,7 @@ impl Estimator {
             return Ok(());
         }
         // SAFETY: a live handle of `family` owned by this value alone; it is cleared above, so Drop frees nothing. No
-        // family lock: "CONSTRUCTION and FREE (... mojolearn_member_free) may run on any thread at once"; its use lock,
+        // process lock: "CONSTRUCTION and FREE (... mojolearn_member_free) may run on any thread at once"; its use lock,
         // so a call passing a StateRef of it ("do not free ... that nested state on another thread during it") ends
         // first (a later one is refused by the state table's generation check, in words).
         let rc = {
@@ -1944,7 +2120,7 @@ impl Estimator {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
-        let flags = if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 };
+        let flags = (if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 }) | x.steps_flag();
         let fit_output = if out.data.is_null() { 0 } else { info.fit_output };
         let (family, state) = (self.family, self.state);
         // a fit keyword may pass a nested estimator: its use lock is held with this state's
@@ -2011,11 +2187,13 @@ impl Estimator {
         self.fit_raw(info, x, y, options, OutBuf::none())
     }
 
-    /// The size of a fit's output, asked of the state BEFORE the fit (header, mojolearn_member_outputs: "A FIT OUTPUT
-    /// ... is asked of the UNFITTED state with op = the fit's fit_output"); a member that cannot answer before its
-    /// fit refuses in its words.
+    /// The size of a fit's output, asked BEFORE the fit (header, mojolearn_member_outputs, ABI 10: "A FIT OUTPUT ...
+    /// is asked with op = the fit's fit_output and MOJOLEARN_SIZE_FIT_OUTPUT or-ed into flags: the core answers from
+    /// the constructor settings and THIS input's rows / features, whether the state is fitted or not"): a refit on
+    /// wider X is sized from the new X, never by the last fit; a member that cannot answer refuses in its words.
     fn fit_output_size(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>) -> Result<(usize, usize)> {
-        let (rows, cols, _) = self.output_size(info.fit_output, 0, x, y.map_or(0, Target::targets))?;
+        let flags = sys::MOJOLEARN_SIZE_FIT_OUTPUT | x.steps_flag();
+        let (rows, cols, _) = self.output_size(info.fit_output, flags, x, y.map_or(0, Target::targets))?;
         Ok((rows, cols))
     }
 
@@ -2139,7 +2317,7 @@ impl Estimator {
     /// One call: member_call, or member_call_named when the options carry keywords.
     fn call_raw(&self, info: &MethodInfo, x: &View<'_>, y: &YArg, out: &OutBuf, options: Option<&Options<'_>>, value: *mut f64) -> Result<()> {
         let (w, w_len, w_dtype) = weights_of(options);
-        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags() | x.steps_flag());
         let keywords = options.is_some_and(|o| !o.keywords.is_empty());
         if !keywords {
             let rc = self.locked(&[], || {
@@ -2221,7 +2399,7 @@ impl Estimator {
 
     /// The call's output size: the two-call protocol's ask with the call's own flags (its query + 1).
     fn call_size(&self, info: &MethodInfo, x: &View<'_>) -> Result<(usize, usize, i64)> {
-        self.output_size(info.op, info.flags(), x, 0)
+        self.output_size(info.op, info.flags() | x.steps_flag(), x, 0)
     }
 
     pub(crate) fn call_rows<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Matrix<T>> {
@@ -2328,7 +2506,7 @@ impl Estimator {
         let info = self.method_info(method)?;
         let dtype = T::DTYPE | layout_bit(x.layout);
         let out = OutBuf::of(x.data, x.rows, x.cols, dtype);
-        let view = View { data: out.data.cast_const(), rows: out.rows, cols: out.cols, dtype, _borrow: PhantomData };
+        let view = View { data: out.data.cast_const(), rows: out.rows, cols: out.cols, dtype, steps: 0, _borrow: PhantomData };
         self.call_raw(&info, &view, &YArg::none(), &out, Some(options), ptr::null_mut())
     }
 
@@ -3200,7 +3378,7 @@ impl Drop for Estimator {
             let (family, state) = (self.family, self.state);
             self.state = 0;
             // SAFETY: a live handle of `family` owned by this value alone, freed exactly once (cleared above). The
-            // status is not reported from a destructor: close() reports it. No family lock ("CONSTRUCTION and FREE ...
+            // status is not reported from a destructor: close() reports it. No process lock ("CONSTRUCTION and FREE ...
             // may run on any thread at once"); its use lock, as close() takes it.
             let _states = lock_states(self.shared.get(), &[]);
             let _ = ffi(None, || unsafe { sys::mojolearn_member_free(family, state) });
@@ -3266,6 +3444,16 @@ impl<'a, T: Element> From<MatrixView<'a, T>> for ArrayRef<'a> {
 impl<'a, T: Element> From<&'a Matrix<T>> for ArrayRef<'a> {
     fn from(m: &'a Matrix<T>) -> ArrayRef<'a> {
         m.view().into()
+    }
+}
+
+impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for ArrayRef<'b> {
+    /// A sparse array of a function (header, ABI 10: "array_dtypes[i] MOJOLEARN_LAYOUT_SPARSE, ranks[i] 2").
+    fn from(s: &'b SparseMatrix<'a>) -> ArrayRef<'b> {
+        let mut shape = [0i64; 8];
+        shape[0] = s.desc.rows;
+        shape[1] = s.desc.cols;
+        ArrayRef { data: s.descriptor(), rank: 2, shape, dtype: sys::MOJOLEARN_LAYOUT_SPARSE, _borrow: PhantomData }
     }
 }
 
@@ -3358,8 +3546,8 @@ impl Outputs {
 struct FunctionMeta {
     id: i64,
     outputs: Vec<(CString, i64)>,
-    /// The lock its calls take: the functions lock, or none when mojolearn_function_describe answers
-    /// MOJOLEARN_GIL_FREE in *flags (header "THREADS": "FUNCTIONS ... one call at a time per process unless ...").
+    /// The lock its calls take: the process lock, or none when mojolearn_function_describe answers MOJOLEARN_GIL_FREE
+    /// in *flags (header "THREADS": "FUNCTIONS ... one call at a time per process (the same process-wide lock)").
     lock: Option<&'static Lock>,
 }
 
@@ -3380,7 +3568,7 @@ fn find_function(path: &CStr) -> Result<FunctionMeta> {
         }
     });
     check("function_describe", rc)?;
-    let lock = if flags & sys::MOJOLEARN_GIL_FREE != 0 { None } else { Some(&FUNCTIONS_LOCK) };
+    let lock = kind_lock(flags & sys::MOJOLEARN_GIL_FREE != 0);
     let mut outputs = Vec::new();
     for k in 0..n_outputs {
         let (mut length, mut kind, mut dtype, mut rank) = (0i64, 0i64, 0i64, 0i64);
@@ -3513,7 +3701,7 @@ impl<'a> FunctionCall<'a> {
         let meta = cell.get()?;
         let packed = Packed::params(&self.params)?;
         // a value may pass a nested estimator (a function of a model): its use lock is held for the call, before the
-        // functions lock (header "THREADS": a nested state is read during the call)
+        // process lock (header "THREADS": a nested state is read during the call)
         let _states = lock_states(None, &packed.nested);
         let keys: Vec<*const c_char> = self.arrays.iter().map(|(k, _)| k.as_ptr()).collect();
         let datas: Vec<*const c_void> = self.arrays.iter().map(|(_, a)| a.data).collect();
