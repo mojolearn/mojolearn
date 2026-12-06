@@ -17,11 +17,16 @@ devices ["gpu"] refuse the CPU column before any row. A GPU build without the Ap
                                                Python's `out`)
 
 THE REQUEST: core/function_call.mojo's descriptor words in gemm/linalg_fn_entry.mojo's layout (the same slots:
-inputs at addresses 3 .., their N9 shape blocks at 15 .., outputs at 9 .., the RESULT list at 13; ints 8 .. the
-inputs' dtypes). The door packs a C-contiguous host copy of each operand; the generic call hands the caller's row-major
-buffer (or its one cast) directly, so this entry reads the caller's words where the door read its copy: the same
-words, the same kernels (bits unchanged).
-Care: once per call; the device work is the door's RUN (one context, a wait). State: none.
+inputs at addresses 3 .., outputs at 9 ..; ints 8 .. 13 the inputs' dtypes, ints 16 + 9 j .. 24 + 9 j input j's
+rank and extents (its rank_pack / extents_pack); addresses 13 and 15 .. 20 reserved). Lane GENFIX (the ONE spelling,
+W2-GEN's conversion of linalg_fast.json: ints 71, "entry_result": true): this entry builds its OWN copy of the address
+words with gemm/linalg_fn_entry.mojo `linalg_fn_own_words` (slot 13 its own RESULT field list, slots 15 + j the
+address of input j's shape words) and mints its RESULT (`linalg_fn_mint`): to_bf16 / from_bf16 answer the handle
+in the result word, matmul_bf16 0 (its product is the caller's dst at address 9). The door packs a C-contiguous host
+copy of each operand; the generic call hands the caller's row-major buffer (or its one cast) directly, so this entry
+reads the caller's words where the door read its copy: the same words, the same kernels.
+Care: once per call (24 address words copied, six rank compares, one mint when a field was made); the device work is
+the door's RUN (one context, a wait). State: none.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -30,14 +35,15 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.apple_fast_bf16_public_run import _require_candidate, afn_to_bf16_run, afn_from_bf16_run, afn_matmul_bf16_run
 from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_INTS, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_OUT0, LINALG_FN_DTYPE0,
-    LINALG_FN_DT_BF16, linalg_fn_shape, linalg_fn_field,
+    LINALG_FN_DT_BF16, linalg_fn_shape, linalg_fn_field, linalg_fn_own_words, linalg_fn_mint,
 )
+from core.result_store import ResultArray
 
 comptime LINALG_FAST_FN_ABI = "mojolearn.linalg_fast.functions.v1"
 comptime LINALG_FAST_FN_OPERATION_COUNT = 3
 #: gemm/linalg_fn_entry.mojo's request (the same slots; written as numbers for the generator's entry check)
 comptime LINALG_FAST_FN_ADDRESSES = 24
-comptime LINALG_FAST_FN_INTS = 16
+comptime LINALG_FAST_FN_INTS = 71
 comptime LINALG_FAST_FN_FLOATS = 8
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime LINALG_FAST_FN_OPERATIONS = "0 to_bf16 -;1 from_bf16 -;2 matmul_bf16 -"
@@ -119,17 +125,24 @@ def linalg_fast_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if (na != LINALG_FAST_FN_ADDRESSES or np != LINALG_FAST_FN_INTS or nf != LINALG_FAST_FN_FLOATS
                 or not aa or not pp or not result):
             raise Error("RuntimeError: linalg function entry: the request layout differs")
-        var a = _IntP(unsafe_from_address=aa)
+        if operation < 0 or operation >= LINALG_FAST_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown linalg_fast function " + String(operation))
+        # the entry's own address words (slot 13 its RESULT fields, 15 + j input j's shape words), as the linalg entry
+        var own = List[Int](length=LINALG_FAST_FN_ADDRESSES, fill=0)
+        var fields = List[ResultArray]()
+        linalg_fn_own_words(aa, pp, own, fields)
+        var a = _IntP(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = _IntP(unsafe_from_address=pp)
         if operation == LINALG_FAST_FN_TO_BF16:
             _convert(a, q, True)
         elif operation == LINALG_FAST_FN_FROM_BF16:
             _convert(a, q, False)
-        elif operation == LINALG_FAST_FN_MATMUL_BF16:
-            _matmul_bf16(a, q)
         else:
-            raise Error("RuntimeError: unknown linalg_fast function " + String(operation))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            _matmul_bf16(a, q)
+        var handle = linalg_fn_mint(fields)
+        _ = len(fields)  # appended through `own[13]` by the ops above
+        _ = len(own)  # read through `a` by every op above
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

@@ -1833,6 +1833,34 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
 # ---- the entry
 
 
+def linalg_fn_own_words(aa: Int, pp: Int, mut own: List[Int], mut fields: List[ResultArray]):
+    """The entry's OWN copy of the request's address words (lane W2-CORE; lane GENFIX moved it here so the fast BF16
+    entry, gemm/linalg_fast_fn_entry.mojo, reads the same request): `own` (LINALG_FN_ADDRESSES words, filled by the
+    caller) gets the request's words, slot 13 the address of the caller's `fields` (the RESULT fields the ops
+    append), slots 15 + j the address of input j's [rank, extents] words inside the request's ints (16 + 9 j: its
+    rank_pack / extents_pack, N9's block form), 0 for an input not given. The caller keeps `own` and `fields` alive
+    past its last op (names them after it). Once per call: 24 words and six rank compares."""
+    var src = _IntP(unsafe_from_address=aa)
+    for k in range(LINALG_FN_ADDRESSES):  # small-loop(the request's address words, once per call)
+        own[k] = src[k]
+    own[LINALG_FN_RESULTS] = Int(MutPointer(to=fields))
+    var words = _IntP(unsafe_from_address=pp)
+    for j in range(6):  # small-loop(the six input slots)
+        var block = LINALG_FN_SHAPE_INT0 + 9 * j
+        var rank = words[block]
+        var given = rank > 0 or (rank == 0 and src[LINALG_FN_IN0 + j] != 0)
+        own[LINALG_FN_SHAPE0 + j] = pp + 8 * block if given else 0
+
+
+def linalg_fn_mint(mut fields: List[ResultArray]) raises -> Int:
+    """The RESULT word of a call: the handle of the fields its ops appended (moved, never copied), 0 when none."""
+    if len(fields) == 0:
+        return 0
+    var minted = List[ResultArray]()
+    swap(minted, fields)
+    return result_mint(-1, minted^)
+
+
 def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -1846,19 +1874,10 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # core/graph_fn_entry.mojo, core/fn_entry_kit.mojo `fn_own_addresses`) with slot 13 = its own field list and
         # slots 15 + j = the address of input j's [rank, extents] words inside the request's ints (16 + 9 j: its
         # rank_pack / extents_pack, N9's block form), 0 for an input not given; every op below reads them as before.
-        # Once per call: 24 words copied
-        var src = _IntP(unsafe_from_address=aa)
+        # Once per call: 24 words copied (linalg_fn_own_words, shared with gemm/linalg_fast_fn_entry.mojo)
         var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
-        for k in range(LINALG_FN_ADDRESSES):  # small-loop(the request's address words, once per call)
-            own[k] = src[k]
         var fields = List[ResultArray]()
-        own[LINALG_FN_RESULTS] = Int(MutPointer(to=fields))
-        var words = _IntP(unsafe_from_address=pp)
-        for j in range(6):  # small-loop(the six input slots)
-            var block = LINALG_FN_SHAPE_INT0 + 9 * j
-            var rank = words[block]
-            var given = rank > 0 or (rank == 0 and src[LINALG_FN_IN0 + j] != 0)
-            own[LINALG_FN_SHAPE0 + j] = pp + 8 * block if given else 0
+        linalg_fn_own_words(aa, pp, own, fields)
         var a = _IntP(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
@@ -1925,11 +1944,7 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         else:
             _low_weight(a, q, _FMT_INT8)
         # the RESULT word: the handle of the fields this call appended (moved, never copied), 0 when none
-        var handle = 0
-        if len(fields) > 0:
-            var minted = List[ResultArray]()
-            swap(minted, fields)
-            handle = result_mint(-1, minted^)
+        var handle = linalg_fn_mint(fields)
         _ = len(fields)  # appended through `own[13]` by the ops above
         _ = len(own)  # read through `a` by every op above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle

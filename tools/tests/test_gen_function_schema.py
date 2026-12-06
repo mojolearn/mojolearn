@@ -549,6 +549,23 @@ WIDE_RULE_ZERO = [
 ]
 
 
+def test_genfix_texts_list_and_part_of_a_param(repo):
+    # lane GENFIX (pharmacometrics.simulate): a lent TEXTS value ("count") may be a list param's (a list of str);
+    # without "count" a list param still lends no text
+    listed = wide(texts=[{"param": "weights", "address": 2, "length": {"int": 4}, "count": {"int": 4}}])
+    assert not any("takes no str" in x for x in checked(listed)[1])
+    plain = wide(texts=[{"param": "weights", "address": 2, "length": {"int": 4}}])
+    assert any("param 'weights' takes no str" in x for x in checked(plain)[1])
+    # an optional array may be a C-only part of a PARAM's value (simulate's term arrays of `terms`), not in signature
+    part = {"name": "weight_parts", "role": "data", "dtypes": ["F64"], "shape": "[h]", "pack": {"address": 7},
+            "optional": True, "part_of": "weights"}
+    f = wide(arrays=wide()["arrays"] + [part])
+    found = checked(f)[1]
+    assert not any("part_of names" in x for x in found) and not any("names other values" in x for x in found), found
+    bad = wide(arrays=wide()["arrays"] + [dict(part, part_of="nothing")])
+    assert any("part_of names another array or a param" in x for x in checked(bad)[1])
+
+
 @pytest.mark.parametrize("what,change,want", WIDE_RULE_ZERO, ids=[c[0] for c in WIDE_RULE_ZERO])
 def test_f0_audit_keys_rule_zero(repo, what, change, want):
     f = wide()
@@ -665,6 +682,38 @@ def test_w2_entry_result_and_any_rank(repo):
     assert any("both go to int word 0" in x for x in checked(plain)[1])
     lone = entry_fn(dims={"n": None}, arrays=[dict(entry_fn()["arrays"][0], shape="[n,n]", any_rank=True)])
     assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
+
+
+def test_genfix_entry_decided_dtype(repo):
+    # lane GENFIX (audit-p3-f1b, wiring-contracts NEEDED #1): an entry output whose dtype the entry decides per call
+    # (metrics' int64 count or float score) is dtype "entry", code -1; refused on any output that is not an entry one
+    f = entry_fn(outputs=[{"name": "score", "kind": "data", "entry": True, "dtype": "entry", "shape": "[...]"}])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    assert fn.output_code(gen, ABI, "entry") == -1
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert '    var o0 = FunctionOutputSpec(String("score"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
+    plain = good()
+    plain["outputs"] = [dict(plain["outputs"][0], dtype="entry")]
+    assert any("dtype 'entry'" in x for x in checked(plain)[1])
+
+
+def test_genfix_fixed_length_array_output(repo):
+    # lane GENFIX (pharmacometrics.npde's npde_tests "[11]"): an array output of a fixed length: rank 1, no symbol,
+    # its rows the count (bound_add; dim0 stays -1)
+    f = good()
+    f["outputs"][2] = dict(f["outputs"][2], shape="[11]")
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, gen.Texts())
+    assert "    o2.bound_add = 11" in layout and not any(x.startswith("    o2.dim0") for x in layout)
+    assert fn.output_rank(f["outputs"][2]) == 1 and fn.manifest_output(f, f["outputs"][2])["rank"] == 1
+    bounded = good()
+    bounded["outputs"][2] = dict(bounded["outputs"][2], shape="[11]", bound="n")
+    assert any("a count shape" in x for x in checked(bounded)[1])
+    zero = good()
+    zero["outputs"][2] = dict(zero["outputs"][2], shape="[0]")
+    assert any("an array output's shape is" in x for x in checked(zero)[1])
 
 
 def test_w2_shapes_ranks_and_dtypes(repo):
