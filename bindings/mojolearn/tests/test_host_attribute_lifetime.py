@@ -179,7 +179,8 @@ def test_public_fit_save_host_load_and_prediction_roundtrip(tmp_path):
     import mojolearn as ml
     values = np.array([[0, 0], [0, 1], [1, 0], [1, 1],
                        [8, 8], [8, 9], [9, 8], [9, 9]], dtype=np.float32)
-    original = ml.AgglomerativeClustering(n_clusters=2, prediction_data=True)
+    # linkage='single': only it predicts and saves (the default is 'ward' since 2026-12-06)
+    original = ml.AgglomerativeClustering(n_clusters=2, linkage='single', prediction_data=True)
     original.fit(values)
     expected = np.asarray(original.predict(values))
     path = tmp_path / 'public-agglomerative.npz'
