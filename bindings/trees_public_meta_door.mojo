@@ -22,6 +22,7 @@
 # native entry, the same calibrators). IDENTICAL never took it; the x_prep
 # kernels stay in place for the prep family.
 from std.python import Python, PythonObject
+from std.memory import unsafe_memcpy
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr, py_fields
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.py_attr import py_attr
@@ -290,15 +291,22 @@ def _owner(model: PythonObject) raises -> String:
 
 
 def _copy_block(array: PythonObject, start: Int, stop: Int, typestr: String, context: PythonObject) raises -> PythonObject:
-    """`array[start:stop]` of a flat Array as a new Array: a block copy in C."""
-    var b = trees_builtins()
+    """`array[start:stop]` of a flat Array as a new Array: one block copy in C from the source's address.
+    TFIX2-TREES (2026-12-05): it read `memoryview(array._store)`, and a read-only view of a member state's block
+    has no `_store` (a forest's five model arrays since wave 4d, 7b019d6288: a Bagging-as-one-forest's
+    `estimators_` refused "memoryview: a bytes-like object is required, not 'NoneType'"). The address reads a
+    stored Array and a view alike; the copy is one memcpy into an unfilled Array (it was a memoryview slice, a
+    `tobytes` copy and a `frombytes` copy)."""
     var item = trees_itemsize(typestr)
-    var view = py_call(b.memoryview, array._store)
-    var raw = py_call(py_attr(py_call(view.cast, "B"), "__getitem__"), py_call(b.slice, PythonObject(start * item), PythonObject(stop * item)))
-    var nk = trees_keys()
-    var store = py_call(py_item(context, nk[].k_array_type), PythonObject(_store_code(typestr)))
-    _ = py_call(store.frombytes, py_call(raw.tobytes))
-    return classical_wrap_array(store, Python.tuple(stop - start), typestr, "C", context)
+    var count = stop - start
+    var shape = List[Int](length=1, fill=count)
+    var block = admitted_unfilled(shape, typestr, context)
+    if count > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=block.addr),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=trees_address(array) + start * item),
+                      count=count * item)
+    _ = array  # the source words stay alive through the copy above
+    return block.keep
 
 
 def _f64_word(array: PythonObject, index: Int) raises -> Float64:
