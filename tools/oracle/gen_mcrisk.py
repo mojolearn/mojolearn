@@ -38,6 +38,7 @@ import numpy as np
 import scipy
 import scipy.optimize as so
 import scipy.special as sp
+from scipy import stats as scipy_stats
 import statsmodels
 from statsmodels.distributions.copula.api import (
     ClaytonCopula, FrankCopula, GaussianCopula, GumbelCopula, StudentTCopula,
@@ -440,6 +441,18 @@ def fit_one(fix, family, cls, name, x, is_ell):
             rtol, atol, why = 1e-5, 1e-6, ("tau-b exact; theta the pinned bisection (200 steps) of tau(theta) with"
                                            " Debye D1 by Simpson's rule on 2000 intervals (error ~1e-13) against"
                                            " statsmodels' root of its quadrature: rtol 1e-5")
+            tau = scipy_stats.kendalltau(x[:, 0], x[:, 1])[0]
+            if tau < 0:
+                # DELIBERATE DIFFERENCE (lane oracle-3, 2026-12-05): statsmodels' tau_frank answers its Taylor
+                # expansion (x / 9 - x^3 / 900 + ... - 691 x^11 / 4249941696000) for every theta <= 1, so for a
+                # negative theta the expansion stands in far outside its range: it never reaches tau = -0.577
+                # (its extreme is about -0.49 near -6) and least_squares stops at theta = -6.0016, whose true tau
+                # is -0.514. Frank's tau is odd in theta (tau(-theta) = -tau(theta)), so the reference is
+                # -theta_from_tau(-tau): statsmodels' own root on its Debye branch (theta > 1) for |tau|.
+                want = np.array([-cop.theta_from_tau(-tau)])
+                why = why + ("; DELIBERATE DIFFERENCE for tau < 0: -theta_from_tau(-tau) (Frank's tau is odd),"
+                             " because statsmodels' fit uses its theta <= 1 Taylor expansion for every negative"
+                             " theta and answers -6.0016 (true tau -0.514) for tau -0.577")
         else:
             rtol, atol, why = 1e-12, 1e-15, "tau-b exact; the closed form of tau in float64: rtol 1e-12"
     c = fix.case(name).op("MC_COPULA").word("FAMILY", COP[family]).word("TASK", TASK["fit"])
