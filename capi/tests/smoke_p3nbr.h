@@ -475,14 +475,20 @@ static void nbr_index_case(void) {
               "filter refusal words: %s", last_error());
     }
     OK(mojolearn_member_free(family, state));
-    const char *pq[4] = {"n_lists", "n_probes", "n_neighbors", "pq_dim"};
-    int64_t pint[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double pvals[4] = {1.0, 1.0, 2.0, 1.0};
-    nbr_new(MOJOLEARN_EST_IVFPQINDEX, 4, pq, pint, pvals, NULL, &family, &state);
+    /* pq_bits 2: 2**pq_bits codebook entries need at least that many rows (x_ann/ivf_pq_core.mojo `pq_validate`, the
+     * Python class's rule); the default 8 (256 entries) refuses these 6 rows, which is right, so the case gives 2.
+     * Four codes over six points quantize 0 / 1 and 7 / 8 together (code distances may tie): the two nearest are
+     * checked as SETS, {0, 1} for the query 1.0 and {3, 4} for 7.25 */
+    const char *pq[5] = {"n_lists", "n_probes", "n_neighbors", "pq_dim", "pq_bits"};
+    int64_t pint[5] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT,
+                       MOJOLEARN_VALUE_INT};
+    double pvals[5] = {1.0, 1.0, 2.0, 1.0, 2.0};
+    nbr_new(MOJOLEARN_EST_IVFPQINDEX, 5, pq, pint, pvals, NULL, &family, &state);
     OK(nbr_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0));
     OK(nbr_search(family, state, 2, dist, ids));
-    CHECK(ids[0] == 1 && ids[1] == 0 && ids[2] == 3 && ids[3] == 4, "IVFPQIndex search ids %d %d / %d %d", ids[0],
-          ids[1], ids[2], ids[3]);
+    CHECK(((ids[0] == 0 && ids[1] == 1) || (ids[0] == 1 && ids[1] == 0))
+              && ((ids[2] == 3 && ids[3] == 4) || (ids[2] == 4 && ids[3] == 3)),
+          "IVFPQIndex search ids %d %d / %d %d (want {0, 1} / {3, 4})", ids[0], ids[1], ids[2], ids[3]);
     int32_t codes[NBR_N];
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_IVFPQINDEX, state, "codes_", codes, (int64_t)sizeof codes, -1, &r,
                                      &c, &t));
@@ -490,7 +496,7 @@ static void nbr_index_case(void) {
     /* pq_dim 2 of one feature: pq_fit_plan's refusal (x_ann/neighbors_ann_run.mojo:101-102) */
     OK(mojolearn_member_free(family, state));
     pvals[3] = 2.0;
-    nbr_new(MOJOLEARN_EST_IVFPQINDEX, 4, pq, pint, pvals, NULL, &family, &state);
+    nbr_new(MOJOLEARN_EST_IVFPQINDEX, 5, pq, pint, pvals, NULL, &family, &state);
     REFUSED(nbr_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0), "pq_dim 2 of 1 feature");
     EXPECT_TEXT("mojolearn IVFPQIndex: pq_dim must be in [1, 1], got 2");
     OK(mojolearn_member_free(family, state));
