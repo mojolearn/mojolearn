@@ -31,16 +31,22 @@ THE NAME RULE (one rule, collisions refused in words):
   - a parameter keeps its Python name as a keyword (a Julia reserved word is written var"name");
   - a function keeps its Python name inside the submodule of its Python module ("models.config" -> `models_config`;
     the top-level module "": the package itself); a constant likewise;
-  - a name defined in the package itself (a method generic, an estimator, a module, a top-level function or constant)
-    that Julia's Base exports (JULIA_BASE_NAMES, a fixed list documented below) is REFUSED by the generator: not
-    offered, listed with its reason, so `using Mojolearn` never shadows Base and the package never fails to load on
-    a name its runtime already took from Base. A function or constant inside a public module's submodule shadows
-    nothing outside it and keeps its name;
+  - a name defined in the package itself (an estimator, a module, a top-level function or constant) that Julia's Base
+    exports (JULIA_BASE_NAMES, a fixed list documented below) is REFUSED by the generator: not offered, listed with
+    its reason, so `using Mojolearn` never shadows Base and the package never fails to load on a name its runtime
+    already took from Base. A METHOD of such a name (a splitter's `split`) extends Base's function for the estimator's
+    type instead (`Base.split(model::KFold, X)`: shadows nothing). A function or constant inside a public module's
+    submodule shadows nothing outside it and keeps its name;
   - a name that collides with another generated or runtime name is refused the same way (rule zero: listed in the
     generated file's header with its reason, never silently dropped or renamed).
 
-What is offered: tools/ops/adapter_templates/offer.py (shared by every language), less what the Julia runtime has no
-form for (`julia_offered`, each listed with its reason).
+What is offered (lane A3-JULIA, ABI 10): every estimator and method of the manifest the Julia runtime has a form for
+(`julia_offered`: offer.py's estimator rules, then this runtime's method rules `julia_method_reason`, read from the
+manifest; each method or estimator left out is listed with its reason). The runtime serves methods without X, a y for
+TRANSFORM (a label transformer's, a splitter's), outputs kept in a RESULT (read by name: get_feature_names_out's names,
+a splitter's folds), X of rank 3, a sparse X (SparseArrays, optional), partial_fit's `classes`, handle-valued attributes
+(a model you own) and attributes shaped by a setting; a method marked "protocol" (Python's __len__ / __iter__ /
+__getitem__) extends Base.length / Base.iterate / Base.getindex for the estimator's type.
 """
 import json
 
@@ -115,13 +121,28 @@ RUNTIME_NAMES = {
     "Mojolearn", "Estimator", "AbstractEstimator", "MojolearnError", "attribute",
     "fitted_digest", "mojolearn_column", "set_params!", "get_params", "save_state", "restore_state", "SavedState",
     "SCHEMA_HASH", "Libdl",
-    # pass 3 wave 1 (W1C-GEN): the functions the new C entries give (reserved before the runtime adds them)
+    # pass 3 wave 1 (W1C-GEN reserved them; lane A3-JULIA's runtime defines them, src/runtime.jl): the functions the
+    # ABI 10 entries give. attribute_shape and result stay reserved: attribute(model, name) serves both forms
     "training_digest", "numeric_mode_used", "vendor_used", "save_model", "load_model", "clone_model",
-    "attribute_shape", "result"}
+    "attribute_shape", "result", "model_format", "mojolearn_version"}
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
 MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", "y_matrix", "fitted", "text_classes",
-                "state_lock")
+                "state_lock", "grid")
+#: the Julia protocol of a method the manifest marks "protocol" (Python's __len__ / __iter__ / __getitem__): Base's
+#: function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime body
+PROTOCOLS = {"len": ("Base.length", "_protocol_length"), "iter": ("Base.iterate", "_protocol_iterate"),
+             "getitem": ("Base.getindex", "_protocol_getindex")}
+#: the inputs the Julia runtime passes: X (a matrix, a rank-3 array, a sparse matrix where the method takes one, or none
+#: where it is optional), y, sample_weight, and partial_fit's `classes` (the header's partial_fit keyword `classes`)
+JULIA_INPUTS = {"X", "y", "sample_weight", "classes"}
+#: the operations a call passes a y to (capi/mojolearn_core.h: SCORE's y; ABI 10 TRANSFORM's y, a label transformer's or a
+#: splitter's)
+Y_CALL_OPS = ("SCORE", "TRANSFORM")
+#: the generated rank of a handle-valued attribute (src/runtime.jl _ATTR_STATE) and of one whose rank a setting decides
+#: (_ATTR_SHAPE_BY_STATE, the core's attribute_info answer)
+RANK_STATE = -3
+RANK_BY_STATE = -2
 # a method generic's documentation by its Python name (any other: GENERIC_DOC)
 METHOD_DOCS = {
     "fit": ("model, X[, y]; sample_weight = nothing, kwargs...",
@@ -253,24 +274,44 @@ def output_shape(shape):
 
 
 def positional_args(m):
-    """The method's positional arguments after the model by the manifest's `positional` order (the name rule): "X",
-    then "y" when Python's method has one; the rest of the order are keywords. Refused (rule zero) when the manifest
-    gives no order or an order this rule cannot express."""
+    """The method's positional arguments after the model by the manifest's `positional` order (the name rule): its
+    leading "X" and "y" in Python's order ("X", "X" then "y", "y" alone for a label transformer's or a forecaster's
+    method without X, none for a method of keywords only); the rest of the order (sample_weight, partial_fit's classes)
+    are keywords. Refused (rule zero) when the manifest gives no order or an order this rule cannot express."""
     order = m.get("positional")
     if order is None:
         raise Refused("the manifest gives no positional order (regenerate it: tools/ops/gen_member_schema.py)")
-    if not order or order[0] != "X":
-        raise Refused("its positional order %s does not start with X" % order)
-    head = ["X"] + (["y"] if len(order) > 1 and order[1] == "y" else [])
+    head = []
+    for name in order:
+        if name in ("X", "y") and name not in head and (name == "y" or not head):
+            head.append(name)
+        else:
+            break
     names = {i["name"] for i in m["inputs"]}
     for name in order[len(head):]:
-        if name == "y" or name not in names:
+        if name in ("X", "y") or name not in names:
             raise Refused("its positional order %s puts %s where the Julia rule has a keyword" % (order, name))
     return head
 
 
 def julia_method_reason(m):
-    """Why the Julia runtime has no form for an offered method, or None."""
+    """Why the Julia runtime has no form for a method of the manifest, or None (offered). Read from the manifest alone
+    (offer.py's shared rules less what this runtime now serves: methods without X, several outputs read from a RESULT,
+    a y for TRANSFORM, partial_fit's classes, X of rank 3)."""
+    if m.get("c_pending"):
+        return "C path: %s" % m["c_pending"]
+    form = m["output"]["form"]
+    outputs = m.get("outputs", [])
+    if form != "result" and len(outputs) > 1:
+        # a RESULT method's outputs are read by name, however many; two outputs written into the caller's buffers need
+        # both sized, and mojolearn_member_outputs answers the method's first output only
+        return ("gives %s into the caller's buffers: the C library sizes a method's first output only "
+                "(mojolearn_member_outputs; no entry answers a second output's extents)" % ", ".join(
+                    o["name"] for o in outputs))
+    other = [i["name"] for i in m["inputs"] if i["name"] not in JULIA_INPUTS]
+    if other:
+        return ("takes %s: no argument of the C library carries it (the header names its input bit, no entry takes "
+                "the array)" % ", ".join(other))
     try:
         positional_args(m)
     except Refused as why:
@@ -280,12 +321,8 @@ def julia_method_reason(m):
         # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS); class codes would
         # be the adapter's encoding (a sort of the distinct labels: computation), which no adapter does
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    if m["op"] == "PARTIAL_FIT" and y is not None and y.get("class_codes"):
-        return ("partial_fit of a classifier: the C path takes class codes only (numeric labels refused) and the "
-                "runtime has no class list fixed before the first batch")
-    if m["op"] not in ("FIT", "PARTIAL_FIT", "SCORE") and y is not None and not y.get("optional"):
-        return "takes y outside fit and score: mojolearn_member_call reads y for SCORE only"
-    form = m["output"]["form"]
+    if (m["op"] not in ("FIT", "PARTIAL_FIT") + Y_CALL_OPS and y is not None and not y.get("optional")):
+        return "takes y outside fit, score and transform: the C library reads a call's y for SCORE and TRANSFORM only"
     if form == "self" and m["op"] not in ("FIT", "PARTIAL_FIT"):
         return "returns the model from an operation that is not a fit: the runtime has no such call"
     if form == "scalar" and m["op"] != "SCORE":
@@ -295,15 +332,40 @@ def julia_method_reason(m):
             return "an output of shape %s: the runtime writes a vector or a matrix" % m["output"]["shape"]
         if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "labels", None):
             return "an output of dtype %s has no Julia array form here" % m["output"]["dtype"]
+    if form not in ("self", "rows", "scalar", "result"):
+        return "an output of form %s has no Julia form" % form
     # a training output (fit_transform, fit_predict) of any width is offered: the core sizes it before the fit (the
-    # two-call protocol asks the unfitted state) or refuses in its words; the template guesses no width
+    # two-call protocol with MOJOLEARN_SIZE_FIT_OUTPUT) or refuses in its words; the template guesses no width
     return None
 
 
+def julia_estimator_reason(e):
+    """Why the estimator is not offered in Julia, or None: offer.py's estimator rules (c_pending, an alias, no route),
+    a specification / splitter offered without a fit, any other estimator only with a fit Julia offers."""
+    if e.get("c_pending"):
+        return "C path: %s" % e["c_pending"]
+    if e.get("alias_of") or not e.get("routed", True):
+        return offer.estimator_reason(e)
+    if e.get("role") in ("spec", "splitter"):
+        return None
+    fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
+    if fit is None:
+        return "no fit method"
+    why = julia_method_reason(fit)
+    return "fit %s" % why if why else None
+
+
 def julia_offered(manifest):
-    """offer.offered less what the Julia runtime has no form for, the name rule applied: (estimators, left). Each
-    offered estimator carries `offered_methods` and `offered_attributes`."""
-    estimators, left = offer.offered(manifest)
+    """The estimators Julia offers (julia_estimator_reason, julia_method_reason: this runtime's forms, read from the
+    manifest), the name rule applied: (estimators, left). Each offered estimator carries `offered_methods` and
+    `offered_attributes`."""
+    estimators, left = [], []
+    for e in manifest["estimators"]:
+        reason = julia_estimator_reason(e)
+        if reason:
+            left.append((e["name"], None, reason))
+            continue
+        estimators.append(dict(e, offered_methods=list(e["methods"])))
     out = []
     seen = {}
     for e in estimators:
@@ -326,16 +388,27 @@ def julia_offered(manifest):
         for m in e["offered_methods"]:
             why = julia_method_reason(m)
             if why:
-                left.append((e["name"], m["name"], "Julia: %s" % why))
+                left.append((e["name"], m["name"], why if why.startswith("C path") else "Julia: %s" % why))
+                continue
+            if m.get("protocol"):
+                # Python's __len__ / __iter__ / __getitem__: Base's protocol of the estimator's type (PROTOCOLS)
+                if m["protocol"] not in PROTOCOLS:
+                    left.append((e["name"], m["name"], "Julia: protocol %s has no Julia form" % m["protocol"]))
+                else:
+                    keep.append(m)
                 continue
             name = method_name(m)
             if name.rstrip("!") in RUNTIME_NAMES or name in RUNTIME_NAMES:
                 left.append((e["name"], m["name"], "Julia: the name %s is the runtime's" % name))
                 continue
-            if name in JULIA_BASE_NAMES or name in JULIA_KEYWORDS:
-                left.append((e["name"], m["name"], "Julia: the method %s is a name Julia's Base exports or a "
-                                                   "reserved word: defined in the package it would shadow Base" % name))
+            if name in JULIA_KEYWORDS:
+                left.append((e["name"], m["name"], "Julia: the method %s is a reserved word" % name))
                 continue
+            if name in JULIA_BASE_NAMES:
+                # a method named as a Base function (a splitter's `split`) EXTENDS Base's function for the estimator's
+                # type (`Base.split(model::KFold, X)`): a method of our own type shadows nothing, and `split(model, X)`
+                # reads as Julia's own
+                m = dict(m, julia_base=True)
             keep.append(m)
             if m["name"] == "fit":
                 fit = m
@@ -347,10 +420,6 @@ def julia_offered(manifest):
         for a in e["attributes"]:
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
-            elif a.get("state"):
-                # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a handle the caller frees (mojolearn_estimator_result)
-                left.append((e["name"], a["name"], "Julia: a state attribute (a handle, mojolearn_estimator_result) "
-                                                   "has no accessor yet"))
             elif a["name"] in MODEL_FIELDS:
                 left.append((e["name"], a["name"], "Julia: a field of the model struct has this name; read it with "
                                                    "attribute(model, :%s)" % a["name"]))
@@ -511,7 +580,9 @@ def estimator_doc(e):
                                                    column_doc(e, p)))
         lines.append("")
     lines.append("# Methods")
-    lines.append(", ".join("`%s`" % method_name(m) for m in e["offered_methods"]))
+    lines.append(", ".join("`%s`" % (PROTOCOLS[m["protocol"]][0] if m.get("protocol") else
+                                     ("Base." if m.get("julia_base") else "") + method_name(m))
+                           for m in e["offered_methods"]))
     if e["offered_attributes"]:
         lines += ["", "# Fitted attributes (`model.name`, or `attribute(model, :name)`)"]
         for a in e["offered_attributes"]:
@@ -523,9 +594,16 @@ ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 
 
 def attribute_entry(a):
-    """(rank, dtype code wanted or -1): rank -1 for a list attribute; the dtype the attribute is presented in (its
-    "as", e.g. an iteration count stored as float64 and read as an Int64), else -1 (as stored)."""
-    rank = -1 if a.get("list") else int(a.get("rank", 2))
+    """(rank, dtype code wanted or -1): rank -1 for a list attribute, RANK_STATE for a handle-valued one (a fitted
+    model: mojolearn_estimator_result), RANK_BY_STATE for one whose rank a setting decides (asked of the state:
+    mojolearn_estimator_attribute_shape), else its rank (3: read through the state's shape too); the dtype the attribute
+    is presented in (its "as", e.g. an iteration count stored as float64 and read as an Int64), else -1 (as stored)."""
+    if a.get("state"):
+        rank = RANK_STATE
+    elif a.get("shape_by_state"):
+        rank = RANK_BY_STATE
+    else:
+        rank = -1 if a.get("list") else int(a.get("rank", 2))
     want = ATTR_DTYPES.get(a.get("as", ""), -1)
     return rank, want
 
@@ -567,43 +645,72 @@ def constructor(e):
     return out
 
 
+def method_types(m):
+    """The value forms of a method's keywords (src/runtime.jl `_pack!`): its params' special forms, and partial_fit's
+    `classes` (an input the header passes as the keyword `classes`: whole numbers exact as INTEGERS, other numbers an
+    ARRAY, texts a TEXTS list)."""
+    types = special_types(m.get("params", []))
+    if any(i["name"] == "classes" for i in m["inputs"]):
+        types.append(("classes", "integers|array"))
+    return types
+
+
 def method_def(e, m):
-    """The slot (the method's core words, read once when the package loads) and the method itself."""
+    """The slot (the method's core words, read once when the package loads) and the method itself: a generic method,
+    or, for a method the manifest marks "protocol", Base's protocol function of the estimator's type."""
     slot = slot_name(e, m)
     shape = output_shape(m["output"]["shape"]) if m["output"]["form"] == "rows" else ":none"
-    types = special_types(m.get("params", []))
     lines = ['const %s = _Method(%s, %s, %s, %s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
-                                                    types_literal(types))]
+                                                    types_literal(method_types(m)))]
+    model = "model::%s" % e["julia_name"]
+    if m.get("protocol"):
+        base, body = PROTOCOLS[m["protocol"]]
+        if m["protocol"] == "len":
+            lines.append("%s(%s) = %s(model, %s)" % (base, model, body, slot))
+        elif m["protocol"] == "getitem":
+            lines.append("%s(%s, i::Integer) = %s(model, %s, i)" % (base, model, body, slot))
+            lines.append("Base.firstindex(%s) = 1" % model)
+            if any(o.get("protocol") == "len" for o in e["offered_methods"]):
+                lines.append("Base.lastindex(%s) = length(model)" % model)
+        else:
+            lines.append("%s(%s, st = nothing) = %s(model, %s, st)" % (base, model, body, slot))
+        return lines
     names = {i["name"]: i for i in m["inputs"]}
     # the positional order (the name rule; julia_method_reason refused any order positional_args cannot express)
     head = positional_args(m)
+    has_x = "X" in head
     has_y = "y" in head
     weighted = "sample_weight" in names
-    model = "model::%s" % e["julia_name"]
-    # y defaults to `nothing` (not sent): the core refuses a missing required y in Python's words, and a y Python's
-    # method ignores (KMeans.fit(X, y=None)) is taken here and not sent (the runtime sends y only where the C method
-    # reads one)
-    args = [model, "X"] + (["y = nothing"] if has_y else [])
+    # X: required, or `nothing` where Python's X is optional (a splitter's split); y defaults to `nothing` (not sent): the
+    # core refuses a missing required y in Python's words, and a y Python's method ignores (KMeans.fit(X, y=None)) is
+    # taken here and not sent (the runtime sends y only where the C method reads one)
+    x_optional = has_x and names["X"].get("optional")
+    args = [model] + (["X = nothing" if x_optional else "X"] if has_x else []) + (["y = nothing"] if has_y else [])
+    x = "X" if has_x else "nothing"
     if m["op"] in ("FIT", "PARTIAL_FIT"):
         kws = (["sample_weight = nothing"] if weighted else []) + ["kwargs..."]
-        call = "_fit!(model, %s, X, %s, %s, kwargs)" % (slot, "y" if has_y else "nothing",
-                                                        "sample_weight" if weighted else "nothing")
+        call = "_fit!(model, %s, %s, %s, %s, kwargs)" % (slot, x, "y" if has_y else "nothing",
+                                                         "sample_weight" if weighted else "nothing")
     else:
         weighted = weighted and m["op"] == "SCORE"
         kws = (["sample_weight = nothing"] if weighted else []) + ["kwargs..."]
-        # mojolearn_member_call reads y for SCORE only; another method's optional y (Python's y=None) is not sent
-        call = "_apply(model, %s, X, %s, %s, kwargs)" % (slot, "y" if has_y and m["op"] == "SCORE" else "nothing",
-                                                         "sample_weight" if weighted else "nothing")
-    lines.append("%s(%s; %s) = %s" % (method_name(m), ", ".join(args), ", ".join(kws), call))
+        # the C library reads a call's y for SCORE and TRANSFORM (Y_CALL_OPS); another method's optional y (Python's
+        # y=None) is not sent
+        call = "_apply(model, %s, %s, %s, %s, kwargs)" % (slot, x, "y" if has_y and m["op"] in Y_CALL_OPS else "nothing",
+                                                          "sample_weight" if weighted else "nothing")
+    lines.append("%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
+                                         ", ".join(kws), call))
     return lines
 
 
 def generic_names(estimators):
-    """The offered method generics in first-seen order: {julia name: python name}."""
+    """The offered method generics in first-seen order: {julia name: python name} (a protocol method extends Base's
+    function instead)."""
     found = {}
     for e in estimators:
         for m in e["offered_methods"]:
-            found.setdefault(method_name(m), m["name"])
+            if not m.get("protocol") and not m.get("julia_base"):
+                found.setdefault(method_name(m), m["name"])
     return found
 
 
@@ -637,6 +744,8 @@ def estimators_jl(manifest):
         slots += [slot_name(e, m) for m in e["offered_methods"]]
     out.append("# every slot, read once by __init__ (src/Mojolearn.jl)")
     out.append("const _METHODS = _Method[%s]" % ", ".join(slots))
+    out.append("# the offered estimators' names (src/runtime.jl `_family_names`: the class of a model the core hands back)")
+    out.append("const _ESTIMATOR_NAMES = String[%s]" % ", ".join(jl_string(e["name"]) for e in estimators))
     out.append("# the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with")
     out.append("# the runtime's struct when the package is compiled, so an attribute never hides behind a new field")
     out.append("const _GENERATED_MODEL_FIELDS = (%s,)" % ", ".join(":%s" % f for f in MODEL_FIELDS))
@@ -932,6 +1041,7 @@ def conformance_jl(conformance, manifest, function_conformance=None):
         cases.append(
             "  (estimator = %s, fixture = %s, param = %s, value = %s, stage = %s,\n   text = %s,\n"
             "   construct = %s,\n   unknown_keyword = %s, labels = %s, targets = %d, digest = %s,\n"
+            "   fit_form = %s, gpu_only = %s,\n"
             "   device = %s,\n   mode = %s)" % (
                 jl_string(e["name"]), jl_string(e.get("fixture", "shared")),
                 jl_string(r["param"]) if r else "nothing",
@@ -939,6 +1049,9 @@ def conformance_jl(conformance, manifest, function_conformance=None):
                 jl_string(r["stage"]) if r else "nothing", jl_string(r["text"]) if r else "nothing",
                 construct_jl(e.get("construct", [])), jl_string(e["unknown_keyword"]),
                 "true" if e["labels"] else "false", e["targets"], "true" if e.get("digest") else "false",
+                # lane W1C-GEN's fit form ("xy", "y_only", "label_counts") and column rule (gpu_only: the fit is
+                # refused on a CPU library), gen_member_schema.py `fit_cases`
+                jl_string(e.get("fit_form", "xy")), "true" if e.get("gpu_only") else "false",
                 device, mode))
     out[cases_at:cases_at] = cases_left
     out.append(",\n".join(cases))
