@@ -479,7 +479,8 @@ func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 		a = NewMatrix[BFloat16](r, c)
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
-			"mojolearn: an output of dtype %d (text) has no Go matrix type in this runtime", int64(dt)))
+			"mojolearn: an output of dtype %d has no Go matrix type in this runtime (a text is read as Labels; a "+
+				"state handle, MOJOLEARN_DTYPE_ESTIMATOR, is not served as a function output yet)", int64(dt)))
 	}
 	v, err := a.view()
 	return a, v, err
@@ -515,7 +516,8 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 		a = &Tensor[BFloat16]{Extents: extents, Data: make([]BFloat16, count)}
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
-			"mojolearn: an output of dtype %d (text) has no Go tensor type in this runtime", int64(dt)))
+			"mojolearn: an output of dtype %d has no Go tensor type in this runtime (a text is read as Labels; a "+
+				"state handle is not served as a function output yet)", int64(dt)))
 	}
 	v, err := a.view()
 	return a, v, err
@@ -3464,8 +3466,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			out[k].Absent = true
 			continue
 		}
-		// a data-sized output, and a TEXT one (no Go matrix of it), are kept in the RESULT and read from it
-		if f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || (sranks[k] > 0 && s[0] < 0) || sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT {
+		// a data-sized output, an ENTRY-MADE one (ABI 11: rank -1, its rank and extents only the RESULT knows; a dst
+		// allocated for it would be a 1 x 1 buffer handed over with rank -1), and a TEXT one (no Go matrix of it), are
+		// kept in the RESULT and read from it
+		if f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || sranks[k] < 0 || dataSized(s, sranks[k]) ||
+			sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT {
 			if _, ok := given[f.names[k]]; ok {
 				return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s's output %s is sized by its data: it "+
 					"takes no out= array", f.path, f.names[k]))
@@ -3562,6 +3567,17 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		out = append(out, more...)
 	}
 	return out, nil
+}
+
+// dataSized: an output whose extent on some axis is known only after the call (-1; ABI 11 "THE SIZING CALL": the
+// counted axis may be past the first), read from the RESULT.
+func dataSized(extents []C.int64_t, rank C.int64_t) bool {
+	for i := C.int64_t(0); i < rank && int(i) < len(extents); i++ {
+		if extents[i] < 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // resultField copies field `name` of a RESULT once into a Go array of its dtype (a RESULT read takes no lock).
