@@ -1,16 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE LIBRARY ROOT OF THE CORE'S C API (lane CAPI, 2026-12-05): the `@export ... abi("C")` functions of
 capi/mojolearn_core.h. No Python import, no module of bindings/ (tools/ops/check_python_only_in_adapter.py
---adapter-imports); built as a shared library by tools/ops/capi_build.sh:
+--adapter-imports); built as a shared library by tools/ops/capi_build.sh, ONE LIBRARY PER COLUMN AND MODE (lane
+CAPI-DEVICES, ABI 7; core/member_route_rule.mojo):
 
-    pixi run mojo build --emit shared-lib -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
-        -o build/capi/libmojolearn_core.dylib capi/mojolearn_core_capi.mojo
+    tools/ops/capi_build.sh                               build/capi/libmojolearn_core.{dylib,so}  (CPU, identical)
+    tools/ops/capi_build.sh --target sm_89 --mode fast    build/capi/libmojolearn_core_sm_89_fast.so
+    (targets host, metal, sm_80, sm_89, gfx942; modes identical, fast; the host column is identical only)
 
 Each function takes plain words (pointers arrive as Int addresses, as `mojolearn_resolve<binding>` takes
 its words, core/native_resolve.mojo), builds the member's `MemberCall` INSIDE Mojo on its own frame from
-them (core/member_abi.mojo), resolves the family's host route in core (core/member_route_resolve.mojo
-`member_route_host`: the compiled-in kernel tables, no publication, no image) and calls the family's member
-entry, exactly as core/tests/core_member_smoke.mojo does. A refusal (the member's raised words, or this
+them (core/member_abi.mojo), resolves the family's route on this library's column in core
+(core/member_route_resolve.mojo `member_route`: the compiled-in kernel tables of the host or of one GPU vendor, no
+publication, no image) and calls the family's member entry, exactly as core/tests/core_member_smoke.mojo does. On a
+GPU column the member's device kernels upload the caller's host buffers once per call, on the library's
+process-lifetime device context, as under the Python door. A refusal (the member's raised words, or this
 file's own argument check) is kept as the calling thread's last error (capi/capi_error.mojo) and returns
 nonzero; nothing raises across the C boundary.
 
@@ -19,12 +23,11 @@ a kind with MEMBER_BORROWS_FIT (its state would read the fit buffers later) is s
 so it copies them and the caller may free its arrays at once (core/member_abi.mojo THE LIFETIME RULE,
 `member_own`). The state handle is the family store's own (generation-checked) word.
 
-The route is re-derived per call from the family (compile-time entry names; KMeans asks its host entry one
-metadata word): one public call, one resolution, no loop. Serial by nature: each export is one member
-operation; the member's own RUN is parallel inside as the family is.
+The route is re-derived per call from the family (compile-time entry names of the library's own column; KMeans asks
+its entry one metadata word): one public call, one resolution, no loop, nothing looked up per handle. Serial by
+nature: each export is one member operation; the member's own RUN is parallel inside as the family is.
 """
 from std.memory import unsafe_memcpy
-from core.device_route import DEVICE_CPU
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -37,11 +40,14 @@ from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
 from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named, member_host_outputs,
-    member_host_release, member_host_labels_restore,
+    member_host_release, member_host_labels_restore, member_host_digest,
 )
 from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
-from core.member_route_resolve import member_route_host, member_route_refusal
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.member_route_resolve import member_route, member_route_refusal, member_route_serves
+from core.member_route_rule import (
+    MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE_DEFAULT,
+    MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
+)
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS
 from core.member_schema_run import (
@@ -55,9 +61,12 @@ from capi.capi_error import capi_error_set, capi_error_get
 # ---- helpers (not exported)
 
 
-def _plan(family: Int, device: Int) raises -> MemberPlan:
-    """The family's host plan (core/member_route_resolve.mojo), this binary's mode, vendor 0."""
-    return member_route_host(family, device, Int(GLOBAL_NUMERIC_MODE), 0)
+def _plan(family: Int) raises -> MemberPlan:
+    """The family's plan on THIS library's column and mode (core/member_route_resolve.mojo `member_route`: the
+    compiled-in tables of the host or of one GPU vendor). A state is used with the library that made it, so every
+    call after NEW runs on the library's own device: the same compile-time names and compares as before ABI 7, no
+    per-handle table, no lookup."""
+    return member_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
 
 
 def _refused(var text: String) -> Int:
@@ -109,8 +118,21 @@ def mojolearn_core_last_error(buf: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def mojolearn_member_route_check(family: Int, device: Int) abi("C") -> Int:
-    var refusal = member_route_refusal(family, device, Int(GLOBAL_NUMERIC_MODE), 0)
+def mojolearn_core_column(device: Int, vendor: Int, mode: Int) abi("C") -> Int:
+    """This library's column (ABI 7): its device, vendor word and numeric mode (each pointer may be NULL)."""
+    if device != 0:
+        _put(device, MEMBER_ROUTE_DEVICE)
+    if vendor != 0:
+        _put(vendor, MEMBER_ROUTE_VENDOR)
+    if mode != 0:
+        _put(mode, MEMBER_ROUTE_MODE)
+    return CAPI_OK
+
+
+@export
+def mojolearn_member_route_check(family: Int, device: Int, mode: Int) abi("C") -> Int:
+    # ABI 7: the numeric mode too (-1: the library's own), by the library's rule (core/member_route_rule.mojo)
+    var refusal = member_route_refusal(family, device, mode, -1)
     if refusal.byte_length() > 0:
         return _refused(refusal^)
     return CAPI_OK
@@ -126,7 +148,9 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
     if n_params < 0 or (n_params > 0 and params == 0):
         return _arguments("mojolearn_member_new: params is NULL with " + String(n_params) + " words")
     try:
-        var plan = _plan(family, device)
+        # the device the caller names (or MOJOLEARN_DEVICE_DEFAULT, the library's) is admitted against this library's
+        # column once, here; every later call of the state runs on that column (ABI 7)
+        var plan = member_route(family, device, MEMBER_ROUTE_MODE_DEFAULT, -1)
         var call = MemberCall(plan.route)
         call.params = params
         call.param_count = n_params
@@ -142,7 +166,7 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
     if state == 0:
         return CAPI_OK
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         var call = MemberCall(plan.route, state)
         _ = member_call(plan.member, MEMBER_OP_FREE, call)
         capi_named_drop(family, state)
@@ -153,13 +177,41 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
 
 
 @export
-def mojolearn_member_capabilities(family: Int, state: Int, mask: Int) abi("C") -> Int:
+def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: Int, modes: Int) abi("C") -> Int:
+    # ABI 7: also the devices (1 << MOJOLEARN_DEVICE_*) and numeric modes (1 << MOJOLEARN_MODE_*) this library serves
+    # the family on (each pointer may be NULL); a family it does not route answers 0 for both, then is refused for
+    # the mask in words
+    if mask == 0 and devices == 0 and modes == 0:
+        return _arguments("mojolearn_member_capabilities: mask, devices and modes are all NULL")
+    var served = member_route_serves(family)
+    if devices != 0:
+        _put(devices, member_route_devices_mask() if served else 0)
+    if modes != 0:
+        _put(modes, member_route_modes_mask() if served else 0)
     if mask == 0:
-        return _arguments("mojolearn_member_capabilities: mask is NULL")
+        return CAPI_OK
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         var call = MemberCall(plan.route, state)
         _put(mask, member_call(plan.member, MEMBER_OP_CAPABILITIES, call))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_digest(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    """THE FITTED DIGEST (ABI 7): 64 lowercase hex digits of core/fitted_digest.mojo `fitted_digest_hex` over the
+    state's fitted blocks (core/member_host_door.mojo `member_host_digest`), into buf (NUL-terminated; cap >= 65),
+    *length 64. buf NULL: the length alone. A buffer too short is refused, nothing written."""
+    if state == 0:
+        return _arguments("mojolearn_member_digest: state is 0 (a fitted state)")
+    try:
+        var plan = _plan(family)
+        var digest = member_host_digest(plan, state)
+        _copy_name(digest, buf, cap, "the digest")  # a short buffer: refused, nothing written
+        if length != 0:
+            _put(length, digest.byte_length())
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -190,7 +242,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
     if fit_output != 0 and dst == 0:
         return _arguments("mojolearn_member_fit: fit_output " + String(fit_output) + " needs dst")
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         var call = MemberCall(plan.route, state)
         # x / y as the caller gave them (a dtype word may carry MOJOLEARN_LAYOUT_COLUMN_MAJOR): the core's door
         # casts a float64 / integer / column-major one once, where the Python door admits X (`member_host_cast`)
@@ -245,7 +297,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call: " + bad)
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         var call = MemberCall(plan.route, state)
         call.x = _view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
         call.y = _view(y, y_rows, y_cols, y_dtype)
@@ -267,7 +319,7 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, features: Int, ta
     if state == 0:
         return _arguments("mojolearn_member_outputs: state is 0 (ask a state made by mojolearn_member_new)")
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         # the member's answer; a classifier fitted on numeric labels answers PREDICT in the labels' dtype (ABI 6)
         var answer = member_host_outputs(plan, state, op, features, targets)
         _put(out_cols, answer[0])
@@ -288,7 +340,7 @@ def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst
     if state == 0:
         return _arguments("mojolearn_member_export: state is 0 (make one with mojolearn_member_new)")
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         var call = MemberCall(plan.route, state)
         call.block = block
         call.flags = flags
@@ -329,7 +381,7 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_import: " + bad)
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         var call = MemberCall(plan.route, state)
         call.block = block
         call.flags = flags
@@ -353,7 +405,7 @@ def mojolearn_member_labels_restore(family: Int, state: Int, labels: Int, count:
         return _arguments("mojolearn_member_labels_restore: labels must be a non-NULL array of count >= 1 values, "
             + "got count " + String(count))
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         # the classes_ a save read (float64 or int64 words), given back to the imported classifier (lane AUDIT-ADMIT)
         member_host_labels_restore(plan, state, dtype, labels, count)
         return CAPI_OK
@@ -387,7 +439,7 @@ def mojolearn_member_shape(family: Int, state: Int, features: Int, outputs: Int,
     if state == 0:
         return _arguments("mojolearn_member_shape: state is 0 (make one with mojolearn_member_new)")
     try:
-        var plan = _plan(family, DEVICE_CPU)
+        var plan = _plan(family)
         var probe = MemberCall(plan.route, state)
         var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
         var shape = member_host_shape(plan, state, mask)
@@ -677,7 +729,7 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         var which = schema_attribute_find(e, wanted)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
-        var plan = _plan(e.family, DEVICE_CPU)
+        var plan = _plan(e.family)
         var read = schema_attribute_read(plan, state, e, which)
         _put(rows, read.rows)
         _put(cols, read.cols)

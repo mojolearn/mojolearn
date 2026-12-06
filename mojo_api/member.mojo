@@ -7,8 +7,11 @@ never capi/ (the C adapter) and never Python (tools/ops/check_python_only_in_ada
 is the same path the C API takes, with the same functions, so a Mojo or MAX user gets exactly the behaviour,
 admission, refusal texts and fixes every other adapter gets:
 
-  route       core/member_route_resolve.mojo `member_route_host` (the compiled-in host kernel tables; the CPU
-              column; the families it routes: Scaler, KMeans, Linear, Forest; any other refused in words)
+  route       core/member_route_resolve.mojo `member_route` (the compiled-in kernel tables of the binary's column: the
+              CPU with -D MOJOLEARN_COLUMN_CPU, else the GPU of its accelerator target, in the binary's numeric mode;
+              device= / numeric_mode= of a state made by name follow core/member_route_rule.mojo; the families it
+              routes: Scaler, KMeans, Linear, Forest; any other refused in words)
+  digest      core/member_host_door.mojo `member_host_digest` (`Member.digest`: the fitted digest, ABI 7)
   admission   core/member_host_door.mojo `member_host_fit` / `member_host_apply` (the Python doors' words,
               core/member_host_surface.mojo `member_host_admit`), and THE LIFETIME RULE after a fit
   by name     core/member_host_door.mojo `member_host_new_named` / `member_host_fit_named`: a state of a schema
@@ -30,16 +33,16 @@ argument error of this file starts "ValueError: mojolearn Mojo API: ".
 One member operation per call (serial by nature); the member's RUN is parallel inside as its family is.
 """
 from std.memory import unsafe_memcpy
-from core.device_route import DEVICE_CPU
+from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32,
 )
 from std.collections import Optional
-from core.member_route_resolve import member_route_host
+from core.member_route_resolve import member_route
 from core.member_host_door import (
     member_host_mask, member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named,
-    member_host_outputs, member_host_release,
+    member_host_outputs, member_host_release, member_host_digest,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_shape, member_host_estimator
@@ -49,7 +52,6 @@ from core.member_schema_run import schema_attribute_find, schema_attribute_read,
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
 
@@ -239,7 +241,7 @@ struct Member(Movable):
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on the host column with the NEW words `params` (the family's documented
         order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
-        var plan = member_route_host(family, DEVICE_CPU, Int(GLOBAL_NUMERIC_MODE), 0)
+        var plan = member_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
         var new = MemberCall(plan.route)
         new.params = Int(params.unsafe_ptr()) if len(params) > 0 else 0
         new.param_count = len(params)
@@ -440,6 +442,11 @@ struct Member(Movable):
     def shape(self) raises -> List[Int]:
         """[features, outputs, classes] of the fitted state."""
         return member_host_shape(self.plan, self.state, self.mask)
+
+    def digest(self) raises -> String:
+        """The fitted digest: 64 lowercase hex digits over the fitted blocks (core/fitted_digest.mojo, the identity
+        digest; the C API's mojolearn_member_digest). The same fit gives the same digest on every column."""
+        return member_host_digest(self.plan, self.state)
 
 
 def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
