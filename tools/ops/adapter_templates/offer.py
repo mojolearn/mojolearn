@@ -83,6 +83,97 @@ def offered(manifest):
     return out, left
 
 
+#: the words a stated value of kind bool may be given as (a schema's conformance refusal states its value as text)
+_TRUE_WORDS = {"true", "1", "yes"}
+_FALSE_WORDS = {"false", "0", "no"}
+_NUMBER_WORDS = {"inf": float("inf"), "+inf": float("inf"), "-inf": float("-inf"), "nan": float("nan")}
+
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def stated_value(kind, value):
+    """A conformance value as the Python value of its KIND: (value, None), or (None, reason) when the value cannot be
+    read as that kind (the template then leaves that one case out with a `LEFT: ...: <reason>` line).
+
+    THE CAUSE (lane FIX-TEMPLATES, 2026-12-06): a function schema states its conformance refusal's value as TEXT and
+    its kind as the Python type the refused call passes (core/schema/functions/runtime.json set_numeric_profile:
+    kind "int", value "3": the call passes the int 3 where a profile name is read, and the core refuses the int; tsa
+    select_d: kind "None", value ""). gen_member_schema.py `refusal_case` states the value natively (7, 0.5, True,
+    "bogus", None). Every template reads both through this one rule, so a text "3" of kind int is the int 3 in every
+    language (never the text "3", which the core would read as a profile name and refuse with another text)."""
+    if kind in ("None", "none"):
+        return None, None
+    if kind == "int":
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value, None
+        if isinstance(value, float) and value == value and value not in (float("inf"), float("-inf")) \
+                and value == int(value):
+            return int(value), None
+        if isinstance(value, str):
+            try:
+                return int(value.strip(), 10), None
+            except ValueError:
+                pass
+        return None, "the stated value %r is no int" % (value,)
+    if kind == "float":
+        if _is_number(value):
+            return float(value), None
+        if isinstance(value, str):
+            word = value.strip().lower()
+            if word in _NUMBER_WORDS:
+                return _NUMBER_WORDS[word], None
+            try:
+                return float(word), None
+            except ValueError:
+                pass
+        return None, "the stated value %r is no float" % (value,)
+    if kind == "bool":
+        if isinstance(value, bool):
+            return value, None
+        if _is_number(value) and value in (0, 1):
+            return bool(value), None
+        if isinstance(value, str) and value.strip().lower() in _TRUE_WORDS | _FALSE_WORDS:
+            return value.strip().lower() in _TRUE_WORDS, None
+        return None, "the stated value %r is no bool" % (value,)
+    if kind == "str":
+        if isinstance(value, str):
+            return value, None
+        return None, "the stated value %r of kind str is no text" % (value,)
+    if kind == "numbers":
+        if isinstance(value, list) and all(_is_number(x) for x in value):
+            return list(value), None
+        return None, "the stated value %r is no tuple of numbers" % (value,)
+    if kind == "array":
+        if isinstance(value, list):
+            return value, None
+        return None, "the stated value %r is no array" % (value,)
+    return None, "a value of kind %r, which this adapter's case form does not have" % (kind,)
+
+
+def stated_case_value(key, kind, value):
+    """A stated value as a function case value {key, kind, integer | number | text | tuple} (the form of
+    capi/tests/function_conformance.json `cases[].values`), or (None, reason) as `stated_value`."""
+    v, why = stated_value(kind, value)
+    if why:
+        return None, why
+    out = {"key": key, "kind": kind if kind != "none" else "None"}
+    if kind == "int":
+        out["integer"] = v
+    elif kind == "float":
+        out["number"] = v
+    elif kind == "bool":
+        out["integer"] = 1 if v else 0
+    elif kind == "str":
+        out["text"] = v
+    elif kind == "numbers":
+        out["tuple"] = v
+    elif kind == "array":
+        return None, "an array value, which a function case passes as an array, not as a named value"
+    return out, None
+
+
 def header_lines(left, prefix):
     """The generated file's header list of what is not offered, one line each, behind `prefix` (the comment mark)."""
     if not left:
