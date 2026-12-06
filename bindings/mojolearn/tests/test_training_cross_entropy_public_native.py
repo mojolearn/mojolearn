@@ -210,7 +210,15 @@ def test_public_cross_entropy_refuses_replaced_native_entries(monkeypatch, entry
     if entry == 'ce_loss': monkeypatch.setitem(T._OPT_CONTEXT['bindings']['identical'], entry, hook)
     else: monkeypatch.setitem(T._OPT_CONTEXT, entry, hook)
     x, y, options = prepared('target:i8')
-    assert_refusal(audit_native_call(T.cross_entropy, x, y, **options), TypeError)
+    if entry == 'ce_loss':
+        # The by-name ce_loss cell is no longer connected: cross_entropy runs PRIM_CE_LOSS / OPT_NATIVE_CE_LOSS_DEV of
+        # the typed tables (e3e2b97f13, which removed the bridge's ce_loss cells), so a cell added under that name
+        # is never read, never called, and the call returns the kernel's result (TESTS_TO_UPDATE row 7's decision for
+        # a context cell nothing reads; this case expected the old by-name admission's TypeError).
+        expected = reference(x, y, options)
+        compare_output(audit_native_call(T.cross_entropy, x, y, **options).assert_native(), expected)
+    else:
+        assert_refusal(audit_native_call(T.cross_entropy, x, y, **options), TypeError)
     assert not calls
 
 

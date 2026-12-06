@@ -194,14 +194,19 @@ def test_public_linear_uses_no_python_preparation_or_binding_helpers(monkeypatch
 
 @pytest.mark.parametrize("operation", ["linear_forward", "linear_backward"])
 def test_public_linear_refuses_replaced_native_entry(monkeypatch, operation):
+    # The by-name linear entry cells are no longer connected: the host route runs the image's typed primitive
+    # table (3e6aa28ebc, lane typed-core-L8 wave 4e, which removed the cells from the bridge), so a cell added under
+    # that name is never read, never called, and the call returns the kernel's result (TESTS_TO_UPDATE row 7's
+    # decision for a context cell nothing reads; this test expected the old by-name admission's TypeError).
     a, weight, gradient = inputs("matrix")
+    expected = kernel_oracle(operation, a, weight, gradient, "identical")
     calls = []
     def callback(*args):
         calls.append("entry")
     entries = T._OPT_CONTEXT["bindings"]["identical"]
     monkeypatch.setitem(entries, operation, callback)
     args = (a, weight) if operation == "linear_forward" else (gradient, a, weight)
-    assert_refused(audit_native_call(getattr(T, operation), *args, numeric_mode="identical"), TypeError)
+    assert_outputs(audit_native_call(getattr(T, operation), *args, numeric_mode="identical").assert_native(), expected)
     assert not calls
 
 
