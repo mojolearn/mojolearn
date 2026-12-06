@@ -7,6 +7,8 @@
 #define MOJOLEARN_ESTIMATORS_H
 
 #define MOJOLEARN_ESTIMATOR_COUNT 6
+/* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
+#define MOJOLEARN_SCHEMA_HASH 60962137960816825LL
 
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER "RandomForestClassifier"
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_FAMILY MOJOLEARN_FAMILY_FOREST

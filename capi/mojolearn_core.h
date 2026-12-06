@@ -80,7 +80,13 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 4
+#define MOJOLEARN_CORE_ABI_VERSION 5
+/* 5 (2026-12-05, ONE BUMP TO STOP THE CHURN): methods and attributes BY NAME (mojolearn_estimator_method,
+ * _attribute_info, _attribute: no adapter knows where an attribute is stored), EXACT INTEGERS
+ * (mojolearn_estimator_new_named takes `integers`), mojolearn_core_schema_hash (an adapter generated from other
+ * schema data refuses at load). An adapter generated from capi/mojolearn_api.json calls only the generic
+ * functions (new_named, member_fit, member_call, member_outputs, estimator_attribute, export / import, free), so
+ * adding an estimator changes no signature. */
 /* 4 (2026-12-05, ONE TIMING FOR EVERY ADAPTER): mojolearn_estimator_new_named refuses only what the Python
  * constructor refuses (an unknown or repeated name, the construct-stage checks); every other invalid value is
  * refused by mojolearn_member_fit at the point the Python fit raises it, with the same text. No signature
@@ -246,6 +252,12 @@ extern "C" {
 
 /* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. */
 int64_t mojolearn_core_abi_version(void);
+
+/* The hash of the estimator schema the library was built from (tools/ops/gen_member_schema.py writes it from the
+ * canonical JSON of core/schema/*.json; MOJOLEARN_SCHEMA_HASH in mojolearn_estimators.h and "schema_hash" in
+ * capi/mojolearn_api.json carry the same number). An adapter generated from other schema data compares it at
+ * load and refuses with a clear text. */
+int64_t mojolearn_core_schema_hash(void);
 
 /* The calling thread's last refusal text (UTF-8). Returns its full length in bytes (no terminator),
  * 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when

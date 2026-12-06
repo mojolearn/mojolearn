@@ -17,6 +17,7 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo
     MOJOLEARN_INPUT_<N> / _OUTPUT_<N> / _ROLE_<N> == SCHEMA_INPUT_<N> / ... core/member_schema_types.mojo
     MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
+    MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == SCHEMA_HASH core/member_schema_table.mojo
 
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
 capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
@@ -115,6 +116,19 @@ def main():
         elif values[key][name] != value:
             problems.append("%s: %s = %d but %s %s = %d" % (HEADER, define, value, SOURCES[key], name,
                                                             values[key][name]))
+    # the schema hash: the generated header and the generated table carry the same number
+    try:
+        with open(os.path.join(root, "capi/mojolearn_estimators.h"), encoding="utf-8") as f:
+            est_header = f.read()
+        with open(os.path.join(root, "core/member_schema_table.mojo"), encoding="utf-8") as f:
+            table = f.read()
+        h = re.search(r"^#define MOJOLEARN_SCHEMA_HASH (\d+)LL$", est_header, re.M)
+        t = re.search(r"^comptime SCHEMA_HASH = (\d+)$", table, re.M)
+        if not h or not t or h.group(1) != t.group(1):
+            problems.append("capi/mojolearn_estimators.h MOJOLEARN_SCHEMA_HASH and core/member_schema_table.mojo "
+                            "SCHEMA_HASH differ or are missing: run python3 tools/ops/gen_member_schema.py")
+    except OSError as e:
+        problems.append("cannot read a generated schema file: %s" % e)
     # completeness: every family and every operation of the core has its define
     for key, prefix, mirror in (("families", "MEMBER_FAMILY_", "MOJOLEARN_FAMILY_"),
                                 ("abi", "MEMBER_OP_", "MOJOLEARN_OP_")):

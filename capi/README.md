@@ -101,6 +101,17 @@ char text[1024]; mojolearn_core_last_error(text, sizeof text);
   Ridge. The stages are in `capi/mojolearn_estimators.h` and `core/schema/*.json`. Infinity in a StandardScaler X is
   refused at fit (the scaler core's own test, core/scaler_fit_impl.mojo, the same on every path).
 
+- **5** (lane ADAPTER-GEN: ONE bump for methods / attributes by name and exact integers, built to stop the churn):
+  `mojolearn_estimator_method(estimator, method, index, ...)` and `mojolearn_estimator_attribute_info(...)` enumerate
+  or name a method (its operation, fit output, inputs mask MOJOLEARN_INPUT_*, output form MOJOLEARN_OUTPUT_*, dtype,
+  role MOJOLEARN_ROLE_*) or a fitted attribute (rank, dtype); `mojolearn_estimator_attribute(estimator, state, name,
+  dst, dst_bytes, &rows, &cols, &dtype)` reads one (size, then copy): no adapter knows where an attribute is stored
+  (core/member_schema_run.mojo). `mojolearn_estimator_new_named` takes `const int64_t *integers` after `numbers`:
+  an INT value travels as an exact int64 (a seed above 2**53 keeps its bits); a whole number a member reads as a
+  float64 word is refused beyond 2**53 at its stage, never rounded. `mojolearn_core_schema_hash()` ==
+  MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == "schema_hash" of capi/mojolearn_api.json: an adapter
+  generated from other data refuses at load. R glue: rewritten generic (r/mojolearn/src/mojolearn_glue.c).
+
 ## Admission: the Python doors' input checks on the C path
 
 `core/member_host_surface.mojo` `member_host_admit`, called before every fit and data call, with the doors'

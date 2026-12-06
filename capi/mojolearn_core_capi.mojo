@@ -43,7 +43,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALU
 from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy,
 )
-from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name
+from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, schema_estimator, schema_estimator_name
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.capi_error import capi_error_set, capi_error_get
 
@@ -92,6 +92,11 @@ def _bad_matrix(name: String, data: Int, rows: Int, cols: Int) -> String:
 @export
 def mojolearn_core_abi_version() abi("C") -> Int:
     return CAPI_ABI_VERSION
+
+
+@export
+def mojolearn_core_schema_hash() abi("C") -> Int:
+    return SCHEMA_HASH
 
 
 @export
