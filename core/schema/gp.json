@@ -105,7 +105,9 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "predict_std", "op": "PREDICT_STD", "note": "python_form: predict(X, return_std=True)[1]", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "predict_cov", "op": "PREDICT", "query": 1, "note": "python_form: predict(X, return_cov=True)[1]; MEMBER_FAMILY_QUERY 1 COVARIANCE (gaussian_process/gp_member.mojo:781-783) also writes the mean into y: a second output", "inputs": ["X:F32[n,d]"], "output": "F32[n,n]", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessRegressor.predict_cov is not served yet (the covariance query also writes the mean: a second output)"},
+        {"name": "predict_cov", "op": "PREDICT", "query": 1, "note": "python_form: predict(X, return_cov=True) is (mean, cov); here cov is output 0 (the call's dst) and the mean output 1 (the second dst, optional: the member writes its own scratch when it is not given), as MEMBER_FAMILY_QUERY 1 COVARIANCE writes them (gaussian_process/gp_member.mojo `_family_query`; lane M-GP)", "inputs": ["X:F32[n,d]"],
+         "outputs": [{"name": "cov", "dtype": "F32", "shape": "[n,n]", "doc": "The posterior covariance k(X, X) - V^T V, exactly symmetric and not clamped."},
+                     {"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The predictive mean, from the same query."}]},
         {"name": "sample_y", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,s]", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessRegressor.sample_y is not served yet (its n_samples and random_state keywords: a GP query keyword method)"},
         {"name": "log_marginal_likelihood", "op": "PREDICT", "query": 3, "inputs": [], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessRegressor.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)"},
         {"name": "score", "op": "SCORE", "score": "r2", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
@@ -226,7 +228,9 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
-        {"name": "latent_mean_and_variance", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"], "output": "F64[n,d]", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessClassifier.latent_mean_and_variance is not served yet (the query writes the mean into dst and the variance into y: a tuple, gaussian_process/gp_member.mojo:1327-1331)"},
+        {"name": "latent_mean_and_variance", "op": "PREDICT", "query": 4, "note": "lane M-GP: Python returns the tuple (mean, var), both float32 (bindings/mojolearn/_gpc_impl.py latent_mean_and_variance; the schema said F64[n,d], which was neither); the query writes the mean into dst and the variance into y (gaussian_process/gp_member.mojo `_gpc_latent_query`), the variance optional on the C path", "inputs": ["X:F32[n,d]"],
+         "outputs": [{"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The latent function's mean at X."},
+                     {"name": "var", "dtype": "F32", "shape": "[n]", "doc": "The latent function's variance at X."}]},
         {"name": "log_marginal_likelihood", "op": "PREDICT", "query": 3, "note": "query 3 is GP_QUERY_LML (gaussian_process/gp_member.mojo:807), the regressor's code for the same method; it tells this pending method apart from predict: a pending method is refused by its (op, query) (core/member_host_door.mojo:554-557), and without a query it took predict's (PREDICT, -1), refusing every GaussianProcessClassifier.predict on the C path (lane cfix-b)", "inputs": [], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
