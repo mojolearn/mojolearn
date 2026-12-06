@@ -11,14 +11,16 @@
       "python": "bindings/mojolearn/neighbors.py",
       "doc": "Exact k-nearest-neighbor search.",
       "signature": ["n_neighbors", "query_tile", "*", "radius", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
-      "words": 6,
+      "words": 8,
       "fixed": {"0": 2.0},
+      "note": "lane M-NBR: THE MEMBER FORM's eight NEW words (core/neighbors_member.mojo): [6] the algorithm, negative (-1 brute, -2 the random ball cover; the member tells its form from the door's name words by the sign), [7] the default radius of radius_neighbors.",
       "params": [
         {
           "name": "algorithm",
           "type": "enum",
           "default": "brute",
-          "spellings": {"brute": 0, "auto": 0, "rbc": 1},
+          "pack": {"word": 6},
+          "spellings": {"brute": -1, "auto": -1, "rbc": -2},
           "enum_text": "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
           "kind_texts": [
             "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
@@ -39,6 +41,7 @@
           "pack": {"word": 2},
           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
           "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
+          "c_refused": {"tanimoto": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet", "jaccard": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet", "minmax": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads its rows through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet"},
           "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
           "note": "algorithm_table {param algorithm, code 1, table rbc}: with algorithm='rbc' the metric is looked up in the ball cover's table (the enum's spellings are the brute table's).",
           "kind_texts": [
@@ -111,10 +114,13 @@
         },
         {
           "name": "radius",
-          "type": "ignored",
+          "type": "number",
           "default": 1.0,
-          "kind_texts": ["", "", "", "", ""],
-          "stage": "fit",
+          "pack": {"word": 7},
+          "text_read": "float",
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "note": "lane M-NBR: read by radius_neighbors / radius_neighbors_graph when their radius is None (bindings/radius_estimators_door.mojo `_csr`, `float()` at the query); its range is the query's check (core/parallel_neighbor_worker_run.mojo `neighbor_radius_admit`, made by the member at the query, as Python makes it), never a fit refusal.",
+          "stage": "call",
           "value": "float",
           "doc": "Default radius of `radius_neighbors` and `radius_neighbors_graph`."
         },
@@ -155,11 +161,46 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"}
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+         "note": "lane M-NBR: the member form's kneighbors (core/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "doc": "Row indices of the neighbors into the fitted data, nearest first."}
+         ],
+         "params": [
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
+         ]},
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Row indices into the fitted data, row after row."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`. Must be positive and finite."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
+         ]},
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
+           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Store each row's entries by increasing distance."}
+         ]}
       ],
       "attributes": [
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of fitted samples."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of fitted samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last query since the fit (core/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query, and in words where Python's value is None (after an algorithm='rbc' search)", "doc": "Query batch size the last `kneighbors` call ran with."},
+        {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last algorithm='rbc' kneighbors (NEIGHBORS_BLOCK_REPORT_CANDIDATES)", "doc": "Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed."}
       ]
     },
     {
@@ -169,8 +210,9 @@
       "python": "bindings/mojolearn/neighbors.py",
       "doc": "Classifier that votes among the k nearest training points.",
       "signature": ["n_neighbors", "query_tile", "*", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
-      "words": 6,
-      "fixed": {"0": 0.0},
+      "words": 8,
+      "fixed": {"0": 0.0, "6": -1.0, "7": 1.0},
+      "note": "lane M-NBR: THE MEMBER FORM's eight NEW words (core/neighbors_member.mojo): [6] -1 (brute force: 'rbc' is refused here), [7] the radius of radius_neighbors when its radius is None (the class attribute radius = 1.0 the Python class inherits; it is not a constructor parameter of this class).",
       "params": [
         {
           "name": "algorithm",
@@ -199,6 +241,7 @@
           "pack": {"word": 2},
           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
           "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
+          "c_refused": {"tanimoto": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet", "jaccard": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet", "minmax": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads its rows through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet"},
           "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
           "kind_texts": [
             "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
@@ -311,12 +354,48 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes accuracy over its predict (bindings/mojolearn/neighbors.py:722, scikit-learn's ClassifierMixin.score) before the C path serves it"},
-        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"}
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+         "note": "lane M-NBR: the member form's kneighbors (core/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "doc": "Row indices of the neighbors into the fitted data, nearest first."}
+         ],
+         "params": [
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
+         ]},
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Row indices into the fitted data, row after row."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`. Must be positive and finite."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
+         ]},
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
+           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Store each row's entries by increasing distance."}
+         ]}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (one list per output for a 2-D `y`)."},
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last predict / predict_proba / kneighbors since the fit (core/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query", "doc": "Query batch size the last query ran with."},
+        {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: set only by an algorithm='rbc' search, which this class refuses: always Python's AttributeError", "doc": "Set only by an ``algorithm='rbc'`` search (NearestNeighbors)."},
+        {"name": "outputs_2d_", "c_pending": "AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed", "shape": "scalar", "dtype": "U8", "doc": "Whether `y` was 2-D at `fit`."}
       ]
     },
     {
@@ -326,8 +405,9 @@
       "python": "bindings/mojolearn/neighbors.py",
       "doc": "Regressor that averages the targets of the k nearest training points.",
       "signature": ["n_neighbors", "query_tile", "*", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device"],
-      "words": 6,
-      "fixed": {"0": 1.0},
+      "words": 8,
+      "fixed": {"0": 1.0, "6": -1.0, "7": 1.0},
+      "note": "lane M-NBR: THE MEMBER FORM's eight NEW words (core/neighbors_member.mojo): [6] -1 (brute force: 'rbc' is refused here), [7] the radius of radius_neighbors when its radius is None (the class attribute radius = 1.0 the Python class inherits; it is not a constructor parameter of this class).",
       "params": [
         {
           "name": "algorithm",
@@ -356,6 +436,7 @@
           "pack": {"word": 2},
           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
           "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
+          "c_refused": {"tanimoto": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet", "jaccard": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet", "minmax": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint route reads its rows through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission (bindings/neighbors_fp_knn_door.mojo `knn_fp_fit`) is not in core yet"},
           "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
           "kind_texts": [
             "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
@@ -467,23 +548,59 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "member_op_owed: core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes R^2 over its predict (bindings/mojolearn/neighbors.py:924, scikit-learn's RegressorMixin.score) before the C path serves it"},
-        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)"}
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"],
+         "note": "lane M-NBR: the member form's kneighbors (core/neighbors_member.mojo `_member_kneighbors`, one search body with the door's: `_kneighbors_run`); k is the keyword's or the constructor's, so the output is sized by the caller (no size_as: [n,k] is n_neighbors wide)",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distance to each neighbor, nearest first, in the chosen metric (may be omitted when return_distance is False)."},
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "doc": "Row indices of the neighbors into the fitted data, nearest first."}
+         ],
+         "params": [
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "note": "bindings/parallel_neighbor_worker_door.mojo:182-188 (an int or a bool; None: the constructor's), :208 `neighbor_k_admit` (the upper bound, n_samples_fit_, is the member's check at the query)", "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`. Must be between 1 and `n_samples_fit_`."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
+         ]},
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR: row i's neighbors are entries indptr[i] .. indptr[i+1]); X None (not given) queries the fitted rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Row indices into the fitted data, row after row."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`. Must be positive and finite."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
+         ]},
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
+           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Store each row's entries by increasing distance."}
+         ]}
       ],
       "attributes": [
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "used_query_tile_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's report of the last predict / kneighbors since the fit (core/neighbors_member.mojo NEIGHBORS_BLOCK_REPORT_TILE); refused in Python's words before any query", "doc": "Query batch size the last query ran with."},
+        {"name": "n_candidate_distances_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: set only by an algorithm='rbc' search, which this class refuses: always Python's AttributeError", "doc": "Set only by an ``algorithm='rbc'`` search (NearestNeighbors)."},
+        {"name": "outputs_2d_", "c_pending": "AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed", "shape": "scalar", "dtype": "U8", "doc": "Whether `y` was 2-D at `fit`."}
       ]
     },
     {
       "name": "RadiusNeighbors",
-      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)",
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/neighbors.py",
       "doc": "Find every fitted point within a radius of each query.",
       "signature": ["radius", "*", "metric", "algorithm", "p", "device"],
-      "words": 6,
-      "fixed": {"0": 3.0},
+      "words": 8,
+      "fixed": {"0": 3.0, "6": -1.0},
+      "note": "lane M-NBR: served (was c_pending). THE MEMBER FORM's eight NEW words (core/neighbors_member.mojo): [2] the ball cover's own metric code (this schema's spellings; the member's fit runs no metric input check for it), [3] p, [6] -1, [7] the radius.",
       "params": [
         {
           "name": "metric",
@@ -502,6 +619,7 @@
             "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
             "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
           },
+          "c_refused": {"tanimoto": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet", "jaccard": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet", "minmax": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads its rows through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet"},
           "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
           "kind_texts": [
             "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
@@ -557,6 +675,7 @@
           "name": "radius",
           "type": "number",
           "default": 1.0,
+          "pack": {"word": 7},
           "text_read": "float",
           "kind_texts": [
             "",
@@ -590,23 +709,35 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"}
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`, Python's `radius_query_csr` order: the radius, then sort_results against return_distance); a RESULT (CSR); X None (not given) queries the fitted rows and KEEPS each row's own entry (this class's DEVIATION 2375, bindings/mojolearn/neighbors.py:1151)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Row indices into the fitted data, row after row."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius for this call; None uses the constructor's `radius`. Must be positive and finite."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance."}
+         ]}
       ],
       "attributes": [
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of fitted samples."},
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of fitted samples."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
     {
       "name": "RadiusNeighborsClassifier",
-      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)",
       "kind": 4,
       "role": "classifier",
       "python": "bindings/mojolearn/neighbors.py",
       "doc": "Classifier that votes among the training points within a radius.",
       "signature": ["radius", "*", "weights", "algorithm", "leaf_size", "p", "metric", "outlier_label", "metric_params", "n_jobs", "device"],
-      "words": 6,
-      "fixed": {"0": 4.0},
+      "words": 8,
+      "fixed": {"0": 4.0, "6": -1.0},
+      "note": "lane M-NBR: served (was c_pending). THE MEMBER FORM's eight NEW words (core/neighbors_member.mojo): [2] the ball cover's own metric code, [3] p, [4] weights, [5] the outlier rule (0 none, 1 'most_frequent'), [6] -1, [7] the radius; the member's own fit (the k-NN kinds' supervised body) and its radius vote (`_member_radius_vote`).",
       "params": [
         {
           "name": "algorithm",
@@ -667,7 +798,8 @@
           "fold": "lower",
           "default": "minkowski",
           "pack": {"word": 2},
-          "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "spellings": {"euclidean": 5, "l2": 21, "cityblock": 3, "l1": 19, "manhattan": 35, "taxicab": 51, "chebyshev": 7, "linf": 23, "minkowski": 9, "lp": 25, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "note": "lane AUDIT-P3-M-NBR: each spelling its own code, the ball cover's code (5 L2, 3 L1, 7 Linf, 9 Lp) in the low four bits plus 16 x the spelling's variant, so the member keeps the caller's name for effective_metric_ (core/neighbors_member.mojo THE RADIUS ESTIMATORS' METRIC SPELLINGS); p's read_when names both Lp codes (9 minkowski, 25 lp).",
           "refused": {
             "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 565), and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
             "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
@@ -678,6 +810,7 @@
             "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
             "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
           },
+          "c_refused": {"tanimoto": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet", "jaccard": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet", "minmax": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads its rows through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet"},
           "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
           "kind_texts": [
             "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
@@ -695,7 +828,7 @@
           "type": "number",
           "default": 2,
           "pack": {"word": 3},
-          "read_when": {"param": "metric", "codes": [9]},
+          "read_when": {"param": "metric", "codes": [9, 25]},
           "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
@@ -716,6 +849,7 @@
           "name": "radius",
           "type": "number",
           "default": 1.0,
+          "pack": {"word": 7},
           "text_read": "float",
           "kind_texts": [
             "",
@@ -735,8 +869,9 @@
           "name": "outlier_label",
           "type": "union",
           "default": null,
-          "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"most_frequent": 0}}, {"accept": "number"}, {"accept": "text"}, {"accept": "array"}],
-          "note": "FILE FIX outlier_label (C15): None, 'most_frequent', a label (a number or a str), or one label per output; packed by pass 2's radius member (the estimator is c_pending).",
+          "pack": {"word": 5},
+          "forms": [{"accept": "none", "words": {"5": 0}}, {"accept": "spelling", "spellings": {"most_frequent": 1}, "words": {"5": "code"}}, {"accept": "number", "text": "NotImplementedError: mojolearn core C API: outlier_label={repr} is not served yet: a label given as the outlier is matched against the fit's classes (bindings/radius_estimators_door.mojo `_outlier_tables`), which the member does not see (the core encoded y into class indices); use None or 'most_frequent' on the C path"}, {"accept": "text", "text": "NotImplementedError: mojolearn core C API: outlier_label={repr} is not served yet: a label given as the outlier is matched against the fit's classes (bindings/radius_estimators_door.mojo `_outlier_tables`), which the member does not see (the core encoded y into class indices); use None or 'most_frequent' on the C path"}, {"accept": "array", "text": "NotImplementedError: mojolearn core C API: outlier_label={repr} is not served yet: one label per output is matched against each output's classes (bindings/radius_estimators_door.mojo `_outlier_tables`), which the member does not see; use None or 'most_frequent' on the C path"}],
+          "note": "FILE FIX outlier_label (C15): None, 'most_frequent', a label (a number or a str), or one label per output. Lane M-NBR: None and 'most_frequent' pack NEW word [5] (0 / 1) for the member's vote (core/neighbors_member.mojo `_radius_tables`); a label refused in words on the C path (owed: the label's class index, read by the core from the fit's classes at fit_data, as class_weight's dict_keys 'labels' read them).",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_data",
           "value": "int|str|array|None",
@@ -765,25 +900,53 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: kinds 4 / 5 fit and vote on the door route only (core/neighbors_member.mojo:885, :1441) and publish no MEMBER_OP_SCORE: accuracy over the radius vote (bindings/mojolearn/neighbors.py:1458)"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "lane M-NBR: composed by the core over the member form's radius vote (core/neighbors_member.mojo `_member_radius_vote`; the member publishes no MEMBER_OP_SCORE): accuracy, bindings/mojolearn/neighbors.py:1458"},
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR); X None (not given) queries the training rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Training row indices, row after row."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
+         ]},
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (training row) indices of the stored entries."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
+           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Store each row's entries by increasing distance."}
+         ]}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (a list of lists for a 2-D `y`)."},
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "text_codes": ["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski"], "note": "lane AUDIT-P3-M-NBR: the member's text code (core/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC, `_effective_metric_code`): the metric's spelling, or 'manhattan' / 'euclidean' for minkowski / lp at p = 1 / 2, else 'minkowski' (bindings/radius_estimators_door.mojo `_effective_metric`). The spelling is shown in lower case (the schema folds the metric's case: 'L2' reads 'l2', where Python keeps 'L2').", "doc": "The metric the search uses."},
+        {"name": "effective_metric_params_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry", "shape": "scalar", "dtype": "text", "doc": "The metric's extra parameters."},
+        {"name": "outputs_2d_", "c_pending": "AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed", "shape": "scalar", "dtype": "U8", "doc": "Whether `y` was 2-D at `fit`."},
+        {"name": "outlier_label_", "c_pending": "AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)", "shape": "[o]", "dtype": "labels", "doc": "The label given to a query with no neighbor, per output (None when no outlier rule is set)."}
       ]
     },
     {
       "name": "RadiusNeighborsRegressor",
-      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)",
       "kind": 5,
       "role": "regressor",
       "python": "bindings/mojolearn/neighbors.py",
       "doc": "Regressor that averages the targets of the training points within a radius.",
       "signature": ["radius", "*", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "device"],
       "init_from": "_RadiusEstimatorBase",
-      "words": 6,
-      "fixed": {"0": 5.0},
+      "words": 8,
+      "fixed": {"0": 5.0, "6": -1.0},
+      "note": "lane M-NBR: served (was c_pending). THE MEMBER FORM's eight NEW words (core/neighbors_member.mojo): [2] the ball cover's own metric code, [3] p, [4] weights, [6] -1, [7] the radius; the member's own fit and its radius average (`_member_radius_vote`; a row with no neighbour is NaN, scikit-learn's UserWarning owed to the C notice channel).",
       "params": [
         {
           "name": "algorithm",
@@ -844,7 +1007,8 @@
           "fold": "lower",
           "default": "minkowski",
           "pack": {"word": 2},
-          "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "spellings": {"euclidean": 5, "l2": 21, "cityblock": 3, "l1": 19, "manhattan": 35, "taxicab": 51, "chebyshev": 7, "linf": 23, "minkowski": 9, "lp": 25, "tanimoto": 200, "jaccard": 200, "minmax": 201},
+          "note": "lane AUDIT-P3-M-NBR: each spelling its own code, the ball cover's code (5 L2, 3 L1, 7 Linf, 9 Lp) in the low four bits plus 16 x the spelling's variant, so the member keeps the caller's name for effective_metric_ (core/neighbors_member.mojo THE RADIUS ESTIMATORS' METRIC SPELLINGS); p's read_when names both Lp codes (9 minkowski, 25 lp).",
           "refused": {
             "sqeuclidean": "mojolearn RadiusNeighbors: metric='sqeuclidean' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii (neighbors/impl/ball_cover/common.mojo, DEVIATION 565), and SQUARED Euclidean distance does not satisfy it even though Euclidean distance does: on three collinear points at unit spacing it gives 4 against 1 + 1. A cover built on it would prune away true neighbours silently. Ask for metric='euclidean' and square the returned distances, which is the same answer and is exact.",
             "cosine": "mojolearn RadiusNeighbors: metric='cosine' is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and `1 - cos` does not satisfy it: three unit vectors at 0, 60 and 120 degrees give 1.5 against 0.5 + 0.5. It also fails identity of indiscernibles, d(x, 2x) = 0, so a landmark radius stops bounding its ball. A cover built on it would prune away true neighbours silently rather than return them slowly. Use NearestNeighbors with algorithm='brute', which needs no inequality and honors every implemented metric.",
@@ -855,6 +1019,7 @@
             "jensenshannon": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}",
             "inner_product": "mojolearn RadiusNeighbors: metric={repr} is computed by brute force only (NearestNeighbors(algorithm='brute')). The random ball cover's pruning is the triangle inequality on its landmark radii and its kernels carry the Minkowski family; cuML's own VALID_METRICS['rbc'] is {euclidean, haversine, l2}"
           },
+          "c_refused": {"tanimoto": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet", "jaccard": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads packed fingerprint bytes through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet", "minmax": "NotImplementedError: mojolearn core C API: metric={repr} (fingerprint rows) is not served yet: the fingerprint radius route reads its rows through the x_neighbors entry (core/neighbors_member.mojo NB_ROUTE_FP), whose fit admission is not in core yet"},
           "enum_text": "mojolearn RadiusNeighbors: unknown metric {repr}. The random ball cover admits: chebyshev, cityblock, euclidean, l1, l2, linf, lp, manhattan, minkowski, taxicab",
           "kind_texts": [
             "mojolearn RadiusNeighbors: metric must be a name, got {repr}",
@@ -872,7 +1037,7 @@
           "type": "number",
           "default": 2,
           "pack": {"word": 3},
-          "read_when": {"param": "metric", "codes": [9]},
+          "read_when": {"param": "metric", "codes": [9, 25]},
           "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
@@ -893,6 +1058,7 @@
           "name": "radius",
           "type": "number",
           "default": 1.0,
+          "pack": {"word": 7},
           "text_read": "float",
           "kind_texts": [
             "",
@@ -930,24 +1096,52 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "member_op_owed: kinds 4 / 5 fit and vote on the door route only (core/neighbors_member.mojo:885, :1441) and publish no MEMBER_OP_SCORE: R^2 over the radius vote (bindings/mojolearn/neighbors.py:1585)"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane M-NBR: composed by the core over the member form's radius average (core/neighbors_member.mojo `_member_radius_vote`; the member publishes no MEMBER_OP_SCORE): R^2, bindings/mojolearn/neighbors.py:1585"},
+        {"name": "radius_neighbors", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius query (core/neighbors_member.mojo `_member_radius`): a RESULT (CSR); X None (not given) queries the training rows, each row left out of its own neighbors (bindings/radius_estimators_door.mojo `_rn_neighbors`)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "doc": "Training row indices, row after row."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "The distances, aligned with indices."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether the distances are wanted; the result holds them either way. `sort_results=True` requires it."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
+         ]},
+        {"name": "radius_neighbors_graph", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"],
+         "note": "lane M-NBR: the member form's radius graph (core/neighbors_member.mojo `_member_radius`): a RESULT, the CSR arrays of Python's graph record (bindings/radius_estimators_door.mojo `_rn_graph`), shape (n_queries, n_samples_fit_)",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (training row) indices of the stored entries."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
+           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Store each row's entries by increasing distance."}
+         ]}
       ],
       "attributes": [
-        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+        {"name": "n_samples_fit_", "block": "FAMILY+9", "shape": "scalar", "dtype": "I64", "note": "lane M-NBR: the member's fitted rows (core/neighbors_member.mojo NEIGHBORS_BLOCK_ROWS); the family's shape reading has no rows entry, so the shape_query form was refused", "doc": "Number of training samples."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "effective_metric_", "block": "FAMILY+10", "shape": "scalar", "dtype": "text", "text_codes": ["euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski"], "note": "lane AUDIT-P3-M-NBR: the member's text code (core/neighbors_member.mojo NEIGHBORS_BLOCK_EFFECTIVE_METRIC, `_effective_metric_code`): the metric's spelling, or 'manhattan' / 'euclidean' for minkowski / lp at p = 1 / 2, else 'minkowski' (bindings/radius_estimators_door.mojo `_effective_metric`). The spelling is shown in lower case (the schema folds the metric's case: 'L2' reads 'l2', where Python keeps 'L2').", "doc": "The metric the search uses."},
+        {"name": "effective_metric_params_", "c_pending": "AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry", "shape": "scalar", "dtype": "text", "doc": "The metric's extra parameters."},
+        {"name": "outputs_2d_", "c_pending": "AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed", "shape": "scalar", "dtype": "U8", "doc": "Whether `y` was 2-D at `fit`."}
       ]
     },
     {
       "name": "IVFIndex",
-      "c_pending": "NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)",
       "kind": 6,
       "role": "transformer",
       "python": "bindings/mojolearn/_ivf_impl.py",
       "doc": "Approximate nearest-neighbor index with inverted lists (IVF-Flat).",
       "signature": ["n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "metric", "random_state", "*", "device"],
       "devices": ["gpu"],
-      "words": 1,
-      "fixed": {"0": 6.0},
+      "words": 8,
+      "fixed": {"0": 6.0, "6": -1.0},
+      "conformance_construct": {"n_lists": 2, "n_probes": 1},
+      "note": "lane M-NBR: served (was c_pending). THE INDEX KINDS' MEMBER FORM (core/neighbors_member.mojo `_index_member`, x_ann/ann_member_form.mojo): NEW word [6] -1 marks the member form; the fit reads its fit option words (n_lists, metric, kmeans_n_iters, random_state), the search its call option words (n_neighbors, n_probes); the state owns the fitted arrays and its resident index (the route's IVF table, core/member_route_rows_p3nbr.mojo). The fit builds on a GPU only (Python's fit refuses a CPU-only install): devices ['gpu'].",
       "params": [
         {
           "name": "n_lists",
@@ -1073,12 +1267,31 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "search", "op": "PREDICT", "query": 5, "note": "NB_QUERY_IVF_SEARCH (core/neighbors_ivf_words.mojo:28), query option words [n_neighbors, n_probes]; the member's IVF search entry is pass 2's (4.1)", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: IVFIndex.search is not served yet (its second output, the neighbor indices I32[n,k], and the member's IVF search entry)"}
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+         "note": "lane M-NBR: NB_QUERY_IVF_SEARCH (core/neighbors_ivf_words.mojo), the member form's search (x_ann/ann_member_form.mojo `ivf_member_search`); call option words [n_neighbors, n_probes]; Python names X `queries`",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Distances under `metric`, ascending; a query whose probed lists hold fewer than n_neighbors rows is padded with inf."},
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Original row ids of the neighbors (-1 in a padded slot)."}
+         ],
+         "params": [
+           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet (the member's search takes it as its row_index view, core/neighbors_member.mojo NB_QUERY_IVF_SEARCH)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never scored."}
+         ]},
+        {"name": "extend", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "lane M-NBR: the member form's extend (x_ann/ann_member_form.mojo `ivf_member_extend`), the C library's partial fit of the index: each new row joins its nearest list, the centres do not move"}
       ],
       "attributes": [
-        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
+        {"name": "center_norms_", "block": "FAMILY+8", "shape": "[l]", "dtype": "F32", "doc": "Squared norm of each center."},
+        {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `list_data_` (n_lists + 1 values)."},
+        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "doc": "Original row ids, grouped by list and ascending within each list."},
+        {"name": "list_data_", "block": "FAMILY+13", "shape": "[n,d]", "dtype": "F32", "doc": "The indexed rows, in the order of `list_indices_` (copied from the device at the first read)."},
+        {"name": "n_rows_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of indexed rows, including rows added by `extend`."},
+        {"name": "n_lists_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The fitted value of `n_lists`."},
+        {"name": "metric_code_", "block": "SCALARS", "at": 7, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'."},
+        {"name": "n_candidates_", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "doc": "Set by `search`: how many indexed rows each query scanned."},
+        {"name": "extend_labels_", "block": "FAMILY+14", "shape": "[n]", "dtype": "I32", "doc": "Set by `extend`: the list each new row joined."}
       ]
     }
   ],
-  "stages": "NearestNeighbors / KNeighbors*: every refusal at fit before X (`_check_refusals`, bindings/neighbors_knn_native_door.mojo:889, called first by `_nn_fit` :1011): the k-NN classes' algorithm='rbc' vote refusal first, then weights='distance' with metric 'inner_product' (case-folded), then the algorithm (an invalid one is refused before any metric read), the metric (non-str: the name text; lower-cased; the brute table, then the fingerprint names, then haversine's NOT IMPLEMENTED, else unknown), p (read only under minkowski / lp: float(p), finite and > 0, not float32-subnormal; under any other metric a p whose float() is not 2.0, or a bool, is refused as inert), the weights (None = uniform; callable refused by the door: a live object). n_neighbors and query_tile are read with Python int() at every QUERY (kneighbors / predict), never at fit; the query refuses n_neighbors outside [1, n_samples_fit_] (bindings/neighbors_knn_native_door.mojo:1362 `_query_checks`). The metric's input rule (jensenshannon needs X >= 0, neighbors/neighbors_knn_run.mojo:287) runs at fit after X (fit_data). RadiusNeighbors: X is admitted (shape, dtype) first, then metric, p, algorithm, radius (fit_xy), then X's finite test (fit_data). RadiusNeighborsClassifier / Regressor: algorithm (scikit-learn's names), metric_params, weights at fit before X; then RadiusNeighbors' fit (metric, p, radius at fit_xy, in RadiusNeighbors' words: the class name in those texts is 'RadiusNeighbors'); the classifier's outlier_label after the labels (fit_data). IVFIndex: X admitted, then n_lists, kmeans_n_iters, random_state (exact int), metric, then n_lists >= 1 (fit_xy); n_probes and n_neighbors at search."
+  "stages": "NearestNeighbors / KNeighbors*: every refusal at fit before X (`_check_refusals`, bindings/neighbors_knn_native_door.mojo:889, called first by `_nn_fit` :1011): the k-NN classes' algorithm='rbc' vote refusal first, then weights='distance' with metric 'inner_product' (case-folded), then the algorithm (an invalid one is refused before any metric read), the metric (non-str: the name text; lower-cased; the brute table, then the fingerprint names, then haversine's NOT IMPLEMENTED, else unknown), p (read only under minkowski / lp: float(p), finite and > 0, not float32-subnormal; under any other metric a p whose float() is not 2.0, or a bool, is refused as inert), the weights (None = uniform; callable refused by the door: a live object). n_neighbors and query_tile are read with Python int() at every QUERY (kneighbors / predict), never at fit; the query refuses n_neighbors outside [1, n_samples_fit_] (bindings/neighbors_knn_native_door.mojo:1362 `_query_checks`). The metric's input rule (jensenshannon needs X >= 0, neighbors/neighbors_knn_run.mojo:287) runs at fit after X (fit_data). RadiusNeighbors: X is admitted (shape, dtype) first, then metric, p, algorithm, radius (fit_xy), then X's finite test (fit_data). RadiusNeighborsClassifier / Regressor: algorithm (scikit-learn's names), metric_params, weights at fit before X; then RadiusNeighbors' fit (metric, p, radius at fit_xy, in RadiusNeighbors' words: the class name in those texts is 'RadiusNeighbors'); the classifier's outlier_label after the labels (fit_data). IVFIndex: X admitted, then n_lists, kmeans_n_iters, random_state (exact int), metric, then n_lists >= 1 (fit_xy); n_probes and n_neighbors at search. Lane M-NBR (THE MEMBER FORM, core/neighbors_member.mojo): the queries' own checks run in the member at the query, in Python's order: kneighbors (the keyword's int kind at the call; then X's width, k in [1, n_samples_fit_], then under algorithm='rbc' the ball cover's metric refusals and p >= 1), radius_neighbors / radius_neighbors_graph (return_distance against sort_results, the ball cover's metric (NearestNeighbors and the k-NN classes: Python resolves it at every radius query), the radius, X's width; RadiusNeighbors: the radius, then sort_results against return_distance in its own words), the radius estimators' predict (the radius, X's width, then a row with no neighbour and no outlier rule)."
 }

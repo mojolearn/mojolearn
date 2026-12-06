@@ -1,0 +1,185 @@
+{
+  "family": "NEIGHBORS",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane M-NBR (pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 'NEIGHBORS (11) new kinds'): the four ANN indexes as kinds 7 to 10 of the neighbors member, the member form only (core/neighbors_member.mojo `_index_member`, x_ann/ann_member_form.mojo). bindings/mojolearn/_ann_ivf_pq.py IVFPQIndex.__init__ (n_lists, n_probes, pq_dim=4, pq_bits=8, n_neighbors=8, kmeans_n_iters=20, pq_kmeans_n_iters=20, random_state=0, *, device=None); bindings/mojolearn/_ann_ivf_sq.py IVFSQIndex.__init__ (n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, max_train_points_per_cluster=None, *, device=None); bindings/mojolearn/_ann_ivf_rabitq.py IVFRaBitQIndex.__init__ (n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, *, device=None); bindings/mojolearn/_ann_cagra.py CagraIndex.__init__ (graph_degree=32, intermediate_graph_degree=64, n_neighbors=8, itopk_size=64, search_width=1, max_iterations=0, n_seeds=0, random_state=None, *, device=None). The fit checks: bindings/neighbors_ann_native_door.mojo `_pq_fit` :556, `_sq_fit` :678, `_rabitq_fit` :746, `_cagra_fit` :811 (`_ann_param`: an int that is not a bool, :176; the ranges x_ann/neighbors_ann_run.mojo `pq_fit_plan`, `ann_check_n_lists`, `sq_check_train_per_list`, made by the member after X); the search checks bindings/neighbors_ann_query_native_door.mojo `neighbors_ann_search` :404 (`_int`: an exact int, :75; the ranges x_ann/neighbors_ann_query_run.mojo, made by the member). NEW words (ten): [0] the kind, [1] n_lists (CagraIndex: graph_degree), [2] n_probes (CagraIndex: intermediate_graph_degree), [3] n_neighbors, then per class as each estimator's params pack them.",
+  "estimators": [
+    {
+      "name": "IVFPQIndex",
+      "kind": 7,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_ann_ivf_pq.py",
+      "doc": "Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).",
+      "signature": ["n_lists", "n_probes", "pq_dim", "pq_bits", "n_neighbors", "kmeans_n_iters", "pq_kmeans_n_iters", "random_state", "*", "device"],
+      "words": 10,
+      "fixed": {"0": 7.0},
+      "conformance_construct": {"n_lists": 2, "n_probes": 1, "pq_dim": 3},
+      "params": [
+        {"name": "n_lists", "type": "number", "required": true, "default": null, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Number of inverted lists (k-means clusters); in [1, n_samples], checked at `fit`."},
+        {"name": "pq_dim", "type": "number", "default": 4, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: pq_dim must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_dim must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_dim must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_dim must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Number of sub-vectors a row is split into; in [1, n_features]."},
+        {"name": "pq_bits", "type": "number", "default": 8, "pack": {"word": 5}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: pq_bits must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_bits must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_bits must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_bits must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Bits per sub-vector code; in [1, 8]."},
+        {"name": "kmeans_n_iters", "type": "number", "default": 20, "pack": {"word": 6}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: kmeans_n_iters must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "k-means iterations of the coarse quantizer."},
+        {"name": "random_state", "type": "number", "default": 0, "pack": {"word": 8}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: random_state must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Seed of the k-means initializations."},
+        {"name": "pq_kmeans_n_iters", "type": "number", "default": 20, "pack": {"word": 7}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: pq_kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFPQIndex: pq_kmeans_n_iters must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "k-means iterations of each sub-vector codebook."},
+        {"name": "n_probes", "type": "number", "required": true, "default": null, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFPQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFPQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFPQIndex: n_probes must be an exact native int"], "stage": "call", "value": "int", "doc": "Number of lists scanned per query; in [1, n_lists]."},
+        {"name": "n_neighbors", "type": "number", "default": 8, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn IVFPQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFPQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFPQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFPQIndex: n_neighbors must be an exact native int"], "stage": "call", "value": "int", "doc": "Neighbors `search` returns per query."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the index is built and searched: None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+         "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Row ids of the neighbors (-1 in a padded slot)."}
+         ],
+         "params": [
+           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFPQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
+         ]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
+        {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `codes_` (n_lists + 1 values)."},
+        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "doc": "Original row ids, grouped by list."},
+        {"name": "codebooks_", "block": "FAMILY+3", "shape": "[p,c]", "dtype": "F32", "doc": "The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len)."},
+        {"name": "codes_", "block": "FAMILY+4", "shape": "[n,p]", "dtype": "I32", "doc": "Each row's sub-vector codes (copied from the device at the first read after a GPU fit)."},
+        {"name": "n_candidates_", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "doc": "Set by `search`: how many indexed rows each query scanned."},
+        {"name": "n_rows_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of indexed rows."},
+        {"name": "n_lists_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The fitted value of `n_lists`."},
+        {"name": "pq_dim_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The fitted value of `pq_dim`."},
+        {"name": "pq_bits_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The fitted value of `pq_bits`."},
+        {"name": "pq_len_", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Length of each sub-vector (the ceiling of n_features / pq_dim)."}
+      ]
+    },
+    {
+      "name": "IVFSQIndex",
+      "kind": 8,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_ann_ivf_sq.py",
+      "doc": "Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ).",
+      "signature": ["n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "random_state", "max_train_points_per_cluster", "*", "device"],
+      "words": 10,
+      "fixed": {"0": 8.0},
+      "conformance_construct": {"n_lists": 2, "n_probes": 1},
+      "params": [
+        {"name": "n_lists", "type": "number", "required": true, "default": null, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn IVFSQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: n_lists must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Number of inverted lists; in [1, n_samples], checked at `fit`."},
+        {"name": "max_train_points_per_cluster", "type": "number", "default": null, "none": -1, "pack": {"word": 6}, "kind_texts": ["", "TypeError: mojolearn IVFSQIndex: max_train_points_per_cluster must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: max_train_points_per_cluster must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: max_train_points_per_cluster must be an int, got {type}", ""], "stage": "fit_xy", "value": "int|None", "doc": "Training rows per list for the quantizer; None uses the library's default. Must be positive."},
+        {"name": "kmeans_n_iters", "type": "number", "default": 20, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn IVFSQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: kmeans_n_iters must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "k-means iterations of the coarse quantizer."},
+        {"name": "random_state", "type": "number", "default": 0, "pack": {"word": 5}, "kind_texts": ["", "TypeError: mojolearn IVFSQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFSQIndex: random_state must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Seed of the k-means initialization."},
+        {"name": "n_probes", "type": "number", "required": true, "default": null, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn IVFSQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFSQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFSQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFSQIndex: n_probes must be an exact native int"], "stage": "call", "value": "int", "doc": "Number of lists scanned per query; in [1, n_lists]."},
+        {"name": "n_neighbors", "type": "number", "default": 8, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn IVFSQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFSQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFSQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFSQIndex: n_neighbors must be an exact native int"], "stage": "call", "value": "int", "doc": "Neighbors `search` returns per query."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the index is built and searched: None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+         "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Row ids of the neighbors (-1 in a padded slot)."}
+         ],
+         "params": [
+           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFSQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
+         ]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
+        {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `codes_` (n_lists + 1 values)."},
+        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "doc": "Original row ids, grouped by list."},
+        {"name": "codes_", "block": "FAMILY+4", "shape": "[n,d]", "dtype": "I32", "doc": "Each row's quantized features."},
+        {"name": "sq_vmin_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "doc": "Per-feature minimum of the quantizer."},
+        {"name": "sq_delta_", "block": "FAMILY+7", "shape": "[d]", "dtype": "F32", "doc": "Per-feature step of the quantizer."},
+        {"name": "n_candidates_", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "doc": "Set by `search`: how many indexed rows each query scanned."},
+        {"name": "n_rows_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of indexed rows."},
+        {"name": "n_lists_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The fitted value of `n_lists`."}
+      ]
+    },
+    {
+      "name": "IVFRaBitQIndex",
+      "kind": 9,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_ann_ivf_rabitq.py",
+      "doc": "Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ).",
+      "signature": ["n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "random_state", "*", "device"],
+      "words": 10,
+      "fixed": {"0": 9.0},
+      "conformance_construct": {"n_lists": 2, "n_probes": 1},
+      "params": [
+        {"name": "n_lists", "type": "number", "required": true, "default": null, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn IVFRaBitQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: n_lists must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: n_lists must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Number of inverted lists; in [1, n_samples], checked at `fit`."},
+        {"name": "kmeans_n_iters", "type": "number", "default": 20, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn IVFRaBitQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: kmeans_n_iters must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: kmeans_n_iters must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "k-means iterations of the coarse quantizer."},
+        {"name": "random_state", "type": "number", "default": 0, "pack": {"word": 5}, "kind_texts": ["", "TypeError: mojolearn IVFRaBitQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: random_state must be an int, got {type}", "TypeError: mojolearn IVFRaBitQIndex: random_state must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Seed of the k-means initialization and the random rotation."},
+        {"name": "n_probes", "type": "number", "required": true, "default": null, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn IVFRaBitQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFRaBitQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFRaBitQIndex: n_probes must be an exact native int", "TypeError: mojolearn IVFRaBitQIndex: n_probes must be an exact native int"], "stage": "call", "value": "int", "doc": "Number of lists scanned per query; in [1, n_lists]."},
+        {"name": "n_neighbors", "type": "number", "default": 8, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn IVFRaBitQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFRaBitQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFRaBitQIndex: n_neighbors must be an exact native int", "TypeError: mojolearn IVFRaBitQIndex: n_neighbors must be an exact native int"], "stage": "call", "value": "int", "doc": "Neighbors `search` returns per query."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the index is built and searched: None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+         "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Row ids of the neighbors (-1 in a padded slot)."}
+         ],
+         "params": [
+           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFRaBitQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
+         ]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
+        {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `codes_` (n_lists + 1 values)."},
+        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "doc": "Original row ids, grouped by list."},
+        {"name": "codes_", "block": "FAMILY+4", "shape": "[n,w]", "dtype": "I32", "doc": "Each row's one-bit codes, packed 32 to a word."},
+        {"name": "norms_", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "Each row's residual norm."},
+        {"name": "ip_factors_", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Each row's inner-product correction factor."},
+        {"name": "n_candidates_", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "doc": "Set by `search`: how many indexed rows each query scanned."},
+        {"name": "n_rows_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of indexed rows."},
+        {"name": "n_lists_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The fitted value of `n_lists`."},
+        {"name": "seed_", "block": "SCALARS", "at": 5, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The seed of the fit's random rotation."}
+      ]
+    },
+    {
+      "name": "CagraIndex",
+      "kind": 10,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_ann_cagra.py",
+      "doc": "Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA).",
+      "signature": ["graph_degree", "intermediate_graph_degree", "n_neighbors", "itopk_size", "search_width", "max_iterations", "n_seeds", "random_state", "*", "device"],
+      "words": 10,
+      "fixed": {"0": 10.0},
+      "params": [
+        {"name": "intermediate_graph_degree", "type": "number", "default": 64, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn CagraIndex: intermediate_graph_degree must be an int, got {type}", "TypeError: mojolearn CagraIndex: intermediate_graph_degree must be an int, got {type}", "TypeError: mojolearn CagraIndex: intermediate_graph_degree must be an int, got {type}", "TypeError: mojolearn CagraIndex: intermediate_graph_degree must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Degree of the k-nearest-neighbor graph before pruning (at most n_samples - 1)."},
+        {"name": "graph_degree", "type": "number", "default": 32, "pack": {"word": 1}, "kind_texts": ["", "TypeError: mojolearn CagraIndex: graph_degree must be an int, got {type}", "TypeError: mojolearn CagraIndex: graph_degree must be an int, got {type}", "TypeError: mojolearn CagraIndex: graph_degree must be an int, got {type}", "TypeError: mojolearn CagraIndex: graph_degree must be an int, got {type}"], "stage": "fit_xy", "value": "int", "doc": "Degree of the pruned search graph (at most the intermediate degree)."},
+        {"name": "n_neighbors", "type": "number", "default": 8, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn CagraIndex: n_neighbors must be an exact native int", "TypeError: mojolearn CagraIndex: n_neighbors must be an exact native int", "TypeError: mojolearn CagraIndex: n_neighbors must be an exact native int", "TypeError: mojolearn CagraIndex: n_neighbors must be an exact native int"], "stage": "call", "value": "int", "doc": "Neighbors `search` returns per query."},
+        {"name": "itopk_size", "type": "number", "default": 64, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn CagraIndex: itopk_size must be an exact native int", "TypeError: mojolearn CagraIndex: itopk_size must be an exact native int", "TypeError: mojolearn CagraIndex: itopk_size must be an exact native int", "TypeError: mojolearn CagraIndex: itopk_size must be an exact native int"], "stage": "call", "value": "int", "doc": "Length of the search's internal candidate list."},
+        {"name": "search_width", "type": "number", "default": 1, "pack": {"word": 5}, "kind_texts": ["", "TypeError: mojolearn CagraIndex: search_width must be an exact native int", "TypeError: mojolearn CagraIndex: search_width must be an exact native int", "TypeError: mojolearn CagraIndex: search_width must be an exact native int", "TypeError: mojolearn CagraIndex: search_width must be an exact native int"], "stage": "call", "value": "int", "doc": "Graph nodes expanded per iteration."},
+        {"name": "max_iterations", "type": "number", "default": 0, "pack": {"word": 6}, "kind_texts": ["", "TypeError: mojolearn CagraIndex: max_iterations must be an exact native int", "TypeError: mojolearn CagraIndex: max_iterations must be an exact native int", "TypeError: mojolearn CagraIndex: max_iterations must be an exact native int", "TypeError: mojolearn CagraIndex: max_iterations must be an exact native int"], "stage": "call", "value": "int", "doc": "Search iterations; 0 uses itopk_size."},
+        {"name": "n_seeds", "type": "number", "default": 0, "pack": {"word": 7}, "kind_texts": ["", "TypeError: mojolearn CagraIndex: n_seeds must be an exact native int", "TypeError: mojolearn CagraIndex: n_seeds must be an exact native int", "TypeError: mojolearn CagraIndex: n_seeds must be an exact native int", "TypeError: mojolearn CagraIndex: n_seeds must be an exact native int"], "stage": "call", "value": "int", "doc": "Random entry points per query; 0 uses itopk_size + search_width * graph_degree."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 9, "pack": {"word": 8}, "kind_texts": ["", "TypeError: mojolearn CagraIndex: random_state must be an exact native int", "TypeError: mojolearn CagraIndex: random_state must be an exact native int", "TypeError: mojolearn CagraIndex: random_state must be an exact native int", ""], "note": "lane M-NBR: the search's seed word (x_ann/ann_member_form.mojo `ann_cagra_seed`): None 0 (none_flag_word 9 is 0), r >= 0 gives r mod (2^31 - 2) + 1, a negative r is refused at the search in Python's words", "stage": "call", "value": "int|None", "doc": "Seed of the search's random entry points; None uses a fixed seed."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the index is built and searched: None uses this installation's device."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "search", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+         "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Row ids of the neighbors."}
+         ],
+         "params": [
+           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: CagraIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
+         ]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
+        {"name": "dataset_", "block": "FAMILY+10", "shape": "[n,d]", "dtype": "F32", "doc": "The indexed rows (the index's own copy)."},
+        {"name": "graph_", "block": "FAMILY+11", "shape": "[n,g]", "dtype": "I32", "doc": "The search graph: each row's graph_degree_ neighbor ids."},
+        {"name": "n_rows_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of indexed rows."},
+        {"name": "graph_degree_", "block": "SCALARS", "at": 6, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The fitted graph degree (graph_degree capped by the intermediate degree)."}
+      ]
+    }
+  ],
+  "stages": "The build parameters at fit after X (fit_xy: Python reads them after admitting X, bindings/neighbors_ann_native_door.mojo), each an int that is not a bool, in the order the door reads them; their ranges (IVFPQIndex pq_dim, pq_bits, n_lists; the IVF kinds' n_lists in [1, n_samples]; IVFSQIndex's max_train_points_per_cluster) are the member's at fit (x_ann/ann_member_form.mojo `ann_member_fit`, the door's typed checks). The search parameters at the call stage (Python reads them at each search: an exact int), their ranges the member's at the search (`ann_member_search`). A search filter is refused in words on the C path."
+}
