@@ -7,7 +7,12 @@ the door's words and order, so a C / R / Mojo caller is refused the same way (AG
   pls_host_admit(operation, x, y, est)              PLSRegression / PLSCanonical / CCA
   decomposition_host_admit(kind, operation, x, whiten, est)
                                                     PCA / TruncatedSVD
-  (the other families' functions follow below, one per family)
+  xdecomp_host_admit(kind, operation, x, est)       the XDecomp kinds (core/schema/xdecomp.json)
+  tsne_host_admit(operation, x)                     TSNE (the 2-sample minimum)
+  cholesky_host_admit(operation, x, fitted_n)       Cholesky (square A; B's rows and columns)
+  (UMAP, family 33, needs none: its member tests X and y itself, MEMBER_CAN_TEST_ROWS)
+  decomp_families_host_shape(plan, state, kind)     [features, outputs, classes] of a fitted state of the six
+                                                    families (the host door's `member_host_shape` reading)
 
 WHO CALLS THEM: the language-neutral host door's admission (core/member_host_surface.mojo `member_host_admit`, a
 shared file this lane does not edit) gets one branch per family that calls the function here; the Python doors
@@ -19,7 +24,7 @@ a member's shape and count refusals): each function's docstring names what it le
 
 Cost (AGENTS.md "Care"): each scan is one pass over the caller's host words split over the host's cores
 (core/host_finite_scan.mojo `host_all_finite_f32`), once per public call, where the Python door makes the same pass;
-nothing here runs inside a member's loop and nothing allocates. A view of a dtype or home the member does not take is
+nothing here runs inside a member's loop; a refusal builds its text on the refusal path only. A view of a dtype or home the member does not take is
 left to the member's own refusal (`dense_host` is False: no scan).
 """
 from core.admitted_refusals import admitted_finite_wording
