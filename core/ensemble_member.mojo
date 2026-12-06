@@ -4267,6 +4267,10 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
             weights[i] = normalized[i + 1]
     var forest = entry_ref_unresolved()
     var caps = 0
+    # the base's forest configuration BEFORE anything is held (audit-p3-e0b: it raised after the column-major X and
+    # the session below were made, which then stayed held until the next fit or FREE); it raises only on malformed
+    # plan words, so no refusal order a caller sees moves
+    var config = _ada_config(base, words)
     _ada_close_session(slot)
     if native:
         forest = entry_ref_gil_free(base.route.entry)
@@ -4282,11 +4286,12 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
             try:
                 slot[].ada_session = xf_session_open(forest, source, n, d, not classifier, share)
             except error:
+                _ada_close_session(slot)  # the column-major X made above (audit-p3-e0b: freed on every path)
                 if TREES_NONFINITE in String(error):
                     raise Error(TREES_NONFINITE)
                 raise error^
     var plan = AdaFitPlan(classifier, n, d, k, Int(words[META_ADA_COUNT]), words[META_ADA_RATE],
-                          Int(words[META_ADA_SEED]), _ada_config(base, words), glue, forest, caps, slot[].ada_session)
+                          Int(words[META_ADA_SEED]), config^, glue, forest, caps, slot[].ada_session)
     plan.x = x
     plan.weights = Int(weights.unsafe_ptr())
     if classifier:
@@ -4323,7 +4328,11 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
         # Every round's member predicts the same training X: staged once in
         # the members' image (the door's `trees_stage_native`, m > 1).
         if plan.rounds > 1:
-            staged = _stage_whole(base, x, n, d)
+            try:
+                staged = _stage_whole(base, x, n, d)
+            except error:
+                _ada_close_session(slot)  # the rounds' column-major X made above (audit-p3-e0b: every path)
+                raise error^
     # The base's class_weight (lane mf-split4): its row weights over the
     # codes, as the door's `trees_class_rows_only` (0: every weight 1, no
     # rows), multiplied into each host round's weights by the x_trees
