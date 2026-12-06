@@ -369,12 +369,23 @@ def inputs_mask(m):
 
 
 def output_rank(m):
+    """The rank of the method's first output AS THE CORE ANSWERS IT (capi/mojolearn_core_capi.mojo
+    mojolearn_estimator_method_output): a method with named `outputs` gives its first output's rank
+    (tools/ops/gen_member_schema.py output_words: 0 scalar, else its shape's extents, 1 without a shape); a method of
+    one output gives -1 for self, 0 for a scalar and 2 for rows (a rows x width matrix, a vector being width 1), never
+    the Python shape's rank. cpp/tests/conformance.cpp compares the two."""
+    outputs = m.get("outputs") or []
+    if outputs:
+        first = outputs[0]
+        if first.get("kind", "array") == "scalar":
+            return 0
+        return len(shape_dims(first.get("shape"))) or 1
     form = m["output"]["form"]
     if form == "self":
         return -1
     if form == "scalar":
         return 0
-    return len(shape_dims(m["output"].get("shape"))) or 1
+    return 2
 
 
 def method_literal(m, form):

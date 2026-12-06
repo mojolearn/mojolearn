@@ -101,16 +101,16 @@ public:
     /// predict(X): I32 [n] rows, role cluster_labels; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = std::int32_t>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 1, detail::width_none}, X, keywords);
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2, detail::width_none}, X, keywords);
     }
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 1, detail::width_none}, X, out, keywords);
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2, detail::width_none}, X, out, keywords);
     }
 
     /// fit_predict(X, sample_weight): fits the model in place and returns the training rows' predict (I32 [n]; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 1, detail::width_one}, X, Input(), sample_weight, keywords);
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2, detail::width_one}, X, Input(), sample_weight, keywords);
     }
 
     /// transform(X): F32 [n,k] rows, role values; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -216,10 +216,10 @@ public:
     /// predict(X): I64 [n] rows, role class_codes; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 1, detail::width_none}, X, keywords);
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2, detail::width_none}, X, keywords);
     }
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 1, detail::width_none}, X, out, keywords);
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2, detail::width_none}, X, out, keywords);
     }
 
     /// predict_proba(X): F64 [n,c] rows, role values; T: the element type wanted (the core converts once), or write into your own Output view.

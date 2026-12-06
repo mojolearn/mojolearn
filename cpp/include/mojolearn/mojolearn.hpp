@@ -282,7 +282,9 @@ inline void check_library() {
 /// A method's words (the manifest's, generated: capi/mojolearn_core.h mojolearn_estimator_method answers the same;
 /// cpp/tests/conformance.cpp checks every one): the operation, the operation a fit also writes for the training rows,
 /// the MOJOLEARN_INPUT_* mask, the MOJOLEARN_OUTPUT_* form, the query word (-1 none), the MOJOLEARN_ROLE_*, the output's
-/// rank (-1 the estimator itself, 0 a number, 1 a vector, 2 a matrix) and, for a fit output, its width rule.
+/// rank as mojolearn_estimator_method_output answers it (-1 the estimator itself, 0 a number, 2 a rows x width matrix
+/// for a method of one rows output, a vector being width 1; a named output's own rank) and, for a fit output, its width
+/// rule.
 struct Method {
     std::int64_t op;
     std::int64_t fit_output;
