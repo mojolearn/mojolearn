@@ -19,7 +19,7 @@
 #
 # Cost: every public call is one or two core calls (an output's size, then the call) and the allocation of its
 # Julia result; the one conversion of each array is the core's (split over the host's cores); nothing here loops
-# over the data except the decoding of labels the runtime itself encoded (a Julia value the core cannot see).
+# over the data (labels are numbers the core encodes and decodes: `_labels_arg`).
 
 using Libdl
 
@@ -270,8 +270,6 @@ mutable struct Estimator{N} <: AbstractEstimator
     mask::Int64                                 # MOJOLEARN_CAN_* of the state's kind, read once at construction
     session::UInt64
     params::Vector{Pair{Symbol,Any}}            # the values given at construction (and set_params!)
-    levels::Union{Nothing,Vector}               # the classes of a fit on labels this runtime encoded
-    level_index::Union{Nothing,Dict}
     label_dtype::Int64                          # MOJOLEARN_DTYPE_* of numeric labels the core encoded, else -1
     y_matrix::Bool                              # the fit's y was a matrix (one column per target)
     fitted::Bool
@@ -557,7 +555,7 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra) where {N}
             _check("estimator_new", rc)
         end
     end
-    m = Estimator{N}(state[], family[], Int64(0), _SESSION[], params, nothing, nothing, Int64(-1), false, false)
+    m = Estimator{N}(state[], family[], Int64(0), _SESSION[], params, Int64(-1), false, false)
     finalizer(_finalize, m)                 # from here the state is freed once, whatever follows
     _read_mask!(m)
     isempty(grids) || _grids!(m, grids)
@@ -712,35 +710,21 @@ function _target_arg(y)
     return _vector_arg(y, "y", (Float32, Float64), Float64), false
 end
 
-# ---- labels: a classifier's y. Float32 / Float64 / Int32 / Int64 labels go to the core, which encodes them, keeps
-# classes_ and predicts labels back (MOJOLEARN_CLASSES_LABELS); labels of any other eltype (strings, symbols, Bool,
-# a categorical value, Int8, ...) are a Julia value the core cannot see: encoded here, once per fit, as scikit-learn's
-# classes_ (the sorted distinct labels), their codes 0 .. k-1 passed with the class count, decoded here after predict.
+# ---- labels: a classifier's y. NUMERIC labels only, handed to the core as they are (MOJOLEARN_CLASSES_LABELS): the
+# core encodes them (its sorted classes are classes_), predicts labels back and takes score's y as labels
+# (capi/mojolearn_core.h "WHAT THE CORE CONVERTS"). A Float32 / Float64 / Int32 / Int64 vector is passed by pointer;
+# any other numeric eltype (Int8, UInt16, Bool, Float16, ...) is copied once into Int64 (integers) or Float64. Text,
+# Symbol or categorical labels are refused: encoding them (the sorted distinct labels, scikit-learn's np.unique) is
+# computation, which is the core's; the C library takes numeric labels only today (core/member_labels.mojo), so text
+# labels wait for the core to take them through C, for every language at once.
 
-function _encode_labels(y)
+function _labels_arg(y)
     y isa AbstractVector || throw(ArgumentError("y must be a vector of labels, one per row"))
-    Missing <: eltype(y) && any(ismissing, y) && throw(ArgumentError("y has missing labels: a label must be a class"))
-    levels = try
-        sort!(unique(y))
-    catch err
-        throw(ArgumentError("y's labels cannot be sorted: $(sprint(showerror, err))"))
-    end
-    index = Dict(l => Int32(i - 1) for (i, l) in enumerate(levels))
-    codes = Int32[index[l] for l in y]
-    return levels, index, codes
-end
-
-function _codes_of(m::Estimator, y)
-    y isa AbstractVector || throw(ArgumentError("y must be a vector of labels, one per row"))
-    index = m.level_index
-    return Int32[haskey(index, l) ? index[l] : throw(ArgumentError("y holds a label the fit did not see: $(repr(l))"))
-                 for l in y]
-end
-
-function _decode(m::Estimator, s, out)
-    (s.role == _ROLE.class_codes && m.levels !== nothing) || return out
-    levels = m.levels
-    return map(c -> levels[c + 1], out)
+    T = eltype(y)
+    T <: Real || throw(ArgumentError("y holds labels of eltype $T: the Mojolearn core takes numeric class labels " *
+                                     "(Float32, Float64, Int32, Int64, or any other real eltype, copied once); text " *
+                                     "labels are not taken through its C library yet"))
+    return _vector_arg(y, "y", (Float32, Float64, Int32, Int64), T <: Integer ? Int64 : Float64)
 end
 
 # ---- the method slots (generated, one per offered method; their words read once when the package loads)
@@ -808,21 +792,18 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     xa = _matrix_arg(X, "X")
     ya = _NO_ARR
     classes = Int64(0)
-    levels = nothing
-    level_index = nothing
     label_dtype = Int64(-1)
     y_matrix = false
     if y !== nothing && _has(s.inputs, _INPUT.y)
         if _has(s.inputs, _INPUT.y_codes)
-            if _has(s.inputs, _INPUT.y_labels) && y isa AbstractVector && eltype(y) <: _CoreReal
-                ya = _vector_arg(y, "y", (Float32, Float64, Int32, Int64), Float64)
-                classes = _CLASSES_LABELS
-                label_dtype = _code(eltype(y))
-            else
-                levels, level_index, codes = _encode_labels(y)
-                ya = _Arr(codes, length(codes), 1, _DTYPE_I32, true)
-                classes = Int64(length(levels))
-            end
+            # the generator offers no method whose class codes the core does not take as labels (julia_template.py
+            # julia_method_reason); a state restored from another schema could still answer one
+            _has(s.inputs, _INPUT.y_labels) ||
+                throw(MojolearnError(:NotImplementedError, "NotImplementedError: $(s.estimator).$(s.name) takes class " *
+                                                           "codes, not labels, through the C library"))
+            ya = _labels_arg(y)
+            classes = _CLASSES_LABELS
+            label_dtype = ya.dtype
         else
             ya, y_matrix = _target_arg(y)
         end
@@ -858,11 +839,11 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
         end
     end
     if s.op != _OP_PARTIAL_FIT || ya.data !== nothing
-        m.levels, m.level_index, m.label_dtype, m.y_matrix = levels, level_index, label_dtype, y_matrix
+        m.label_dtype, m.y_matrix = label_dtype, y_matrix
     end
     m.fitted = true
     _has(m.mask, _CAN_NOTICES) && _warn_notices(m)
-    return out === nothing ? m : _decode(m, s, out)
+    return out === nothing ? m : out
 end
 
 # ABI 9: the warnings a fit left (mojolearn_estimator_notice), raised as Julia warnings with the Python warning's
@@ -899,15 +880,10 @@ end
 
 # ---- calls (predict, transform, predict_proba, score, ...)
 
-# SCORE's y: the labels as the fit took them (codes of the labels this runtime encoded; numeric labels to the core),
-# or a regressor's targets.
+# SCORE's y: a classifier's labels, numeric, to the core (a label the fit did not see is a miss, the core's rule), or a
+# regressor's targets.
 function _score_y(m::Estimator, s::_Method, y)
-    if _has(s.inputs, _INPUT.y_codes) && m.levels !== nothing
-        codes = _codes_of(m, y)
-        return _Arr(codes, length(codes), 1, _DTYPE_I32, true)
-    elseif _has(s.inputs, _INPUT.y_codes) && m.label_dtype >= 0
-        return _vector_arg(y, "y", (Float32, Float64, Int32, Int64), Float64)
-    end
+    _has(s.inputs, _INPUT.y_codes) && return _labels_arg(y)
     return first(_target_arg(y))
 end
 
@@ -935,7 +911,7 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     oc = said_cols[]
     out = _out_array(T, _out_vector(m, s, oc), xa.rows, oc)
     _call!(m, h, s, xa, _NO_ARR, _NO_ARR, kw, out, oc, _code(T) | _LAYOUT_COLUMN_MAJOR, flags, nothing)
-    return _decode(m, s, out)
+    return out
 end
 
 # One member call: mojolearn_member_call, or mojolearn_member_call_named when keywords are given (the core checks
@@ -998,7 +974,6 @@ same. The core refuses an unknown name in Python's words.
 attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
 
 function attribute(m::Estimator{N}, name::AbstractString) where {N}
-    name == "classes_" && m.levels !== nothing && return copy(m.levels)   # labels this runtime encoded
     h = _live(m)
     est = String(N)
     entry = get(_attributes(Estimator{N}), name, nothing)
@@ -1192,7 +1167,6 @@ struct SavedState
     schema_hash::Int64
     classes::Int64
     blocks::Vector{Tuple{Int64,Int64,Int64,Int64,Vector{UInt8}}}   # (name, rows, cols, dtype, bytes)
-    levels::Union{Nothing,Vector}
     labels::Union{Nothing,Vector}
     label_dtype::Int64
     y_matrix::Bool
@@ -1233,8 +1207,8 @@ function save_state(m::Estimator{N}) where {N}
         end
     end
     labels = m.label_dtype >= 0 ? attribute(m, "classes_") : nothing
-    return SavedState(String(N), copy(m.params), _ABI_VERSION, SCHEMA_HASH, classes[], blocks,
-                      m.levels === nothing ? nothing : copy(m.levels), labels, m.label_dtype, m.y_matrix)
+    return SavedState(String(N), copy(m.params), _ABI_VERSION, SCHEMA_HASH, classes[], blocks, labels, m.label_dtype,
+                      m.y_matrix)
 end
 
 """
@@ -1265,8 +1239,6 @@ function restore_state(saved::SavedState)
             _check("labels_restore", rc)
         end
     end
-    m.levels = saved.levels === nothing ? nothing : copy(saved.levels)
-    m.level_index = m.levels === nothing ? nothing : Dict(l => Int32(i - 1) for (i, l) in enumerate(m.levels))
     m.label_dtype = saved.label_dtype
     m.y_matrix = saved.y_matrix
     m.fitted = true

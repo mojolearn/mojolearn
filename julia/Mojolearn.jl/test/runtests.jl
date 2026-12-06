@@ -37,9 +37,10 @@ function params_of(case, extra::Pair{Symbol}...)
 end
 model_of(est, params) = Estimator{Symbol(est)}(; params...)
 
-# the y of a case's fit: labels the runtime encodes for a classifier, the fixture's targets for a regressor
+# the y of a case's fit: the fixture's class numbers as numeric labels (the core encodes them) for a classifier, the
+# fixture's targets for a regressor
 function case_y(est, fx)
-    has_input(est, Mojolearn._INPUT.y_codes) && return ["c$c" for c in fx.y_codes]
+    has_input(est, Mojolearn._INPUT.y_codes) && return Int64.(fx.y_codes)
     has_input(est, Mojolearn._INPUT.y) && return fx.y
     return nothing
 end
@@ -125,10 +126,11 @@ end
                     @test score(fitted, X, labels) ≈ count(p .== labels) / length(labels)
                 end
             end
-            # labels the runtime encodes (strings): predicted back as strings
-            fitted = fit!(model_of(est, params_of(case)), X, y)
-            @test fitted.classes_ == ["c0", "c1"]
-            @test all(in(("c0", "c1")), predict(fitted, X))
+            # another numeric eltype is copied once into Int64 and encoded by the core; text labels are refused in
+            # words before any core call (the core takes numeric labels through C)
+            fitted = fit!(model_of(est, params_of(case)), X, Int8.(fx.y_codes))
+            @test fitted.classes_ == Int64[0, 1]
+            @test_throws ArgumentError fit!(model_of(est, params_of(case)), X, ["c$c" for c in fx.y_codes])
         end
         if case.targets > 0
             Y = hcat(fx.y, 2 .* fx.y)

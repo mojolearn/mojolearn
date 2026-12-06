@@ -76,8 +76,7 @@ RUNTIME_NAMES = {
     "SCHEMA_HASH", "Libdl"}
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
-MODEL_FIELDS = {"handle", "family", "mask", "session", "params", "levels", "level_index", "label_dtype", "y_matrix",
-                "fitted"}
+MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "label_dtype", "y_matrix", "fitted")
 # a method generic's documentation by its Python name (any other: GENERIC_DOC)
 METHOD_DOCS = {
     "fit": ("model, X[, y]; sample_weight = nothing, kwargs...",
@@ -214,6 +213,10 @@ def output_shape(shape):
 def julia_method_reason(m):
     """Why the Julia runtime has no form for an offered method, or None."""
     y = next((i for i in m["inputs"] if i["name"] == "y"), None)
+    if y is not None and y.get("class_codes") and not y.get("labels"):
+        # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS); class codes would
+        # be the adapter's encoding (a sort of the distinct labels: computation), which no adapter does
+        return "its y is class codes the core does not take as labels here: encoding labels is the core's"
     if m["op"] == "PARTIAL_FIT" and y is not None and y.get("class_codes"):
         return ("partial_fit of a classifier: the C path takes class codes only (numeric labels refused) and the "
                 "runtime has no class list fixed before the first batch")

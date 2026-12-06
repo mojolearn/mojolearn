@@ -33,9 +33,10 @@ of `score` where the estimator takes weights). Further keywords of `fit!` are th
 
 ## Labels
 
-A classifier takes the labels as you have them. Numbers (`Float32`, `Float64`, `Int32`, `Int64`) come back from
-`predict` in the same type; any other labels (strings, symbols, `Bool`, categorical values) come back as the same
-values. `model.classes_` lists the classes in sorted order.
+A classifier takes numeric class labels. `Float32`, `Float64`, `Int32` and `Int64` labels are read where they are and
+come back from `predict` in the same type; labels of another numeric type are read as `Int64` (integers, `Bool`) or
+`Float64`. `model.classes_` lists the classes in sorted order. Text labels are not taken yet: give each class a
+number.
 
 ## Data in and out
 
