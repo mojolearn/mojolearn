@@ -18,7 +18,8 @@ reference batch's column is all ones), the batch code of each row and the rows g
   mod_if = sum_{k >= b} D_ik B_kf                             (`modmean_body`)
   S_if = ((Y_if - grand_f) - mod_if) / sqrt(var_f)            (`standardize_body`)
   gamma_hat = (Db'Db)^-1 Db'S  (Db the batch columns)         (gram / cross / solve over the first b columns)
-  delta_hat_jf = the variance (ddof 1) of S_if over batch j   (`delta_body`; 1 with mean_only)
+  delta_hat_jf = the variance (ddof 1) of S_if over batch j   (`delta_body`; 1 with mean_only; an exact 0 becomes 1,
+                                                                 neuroCombat's `convert_zeroes`)
   gamma_bar_j, t2_j = the mean and variance (ddof 1) of gamma_hat_j over the features; a_j, b_j the inverse-gamma
   prior of delta_hat_j: m, s2 its mean and variance, a = (2 s2 + m^2) / s2, b = (m s2 + m^3) / s2   (`prior_body`)
   PARAMETRIC (`eb_step_body`, `eb_change_body`): from g = gamma_hat, d = delta_hat, until the batch's change
@@ -140,7 +141,9 @@ def standardize_body(cell: Int, y: DP, grand: DP, mod_in: DP, var_in: DP, d: Int
 
 @always_inline
 def delta_body(cell: Int, s: DP, order: IP, bounds: IP, d: Int, delta: DP):
-    """The variance (ddof 1) of feature f over batch j's rows (cell = j d + f): the mean, then the squares."""
+    """The variance (ddof 1) of feature f over batch j's rows (cell = j d + f): the mean, then the squares. A variance
+    of exactly 0 (the feature constant within the batch) becomes 1: neuroCombat's `convert_zeroes` on delta_hat,
+    applied before the priors (`fit_LS_model_and_find_priors`), so the adjustment never divides by sqrt(0)."""
     var j = cell // d
     var f = cell - j * d
     var lo = Int(bounds[j])
@@ -154,7 +157,8 @@ def delta_body(cell: Int, s: DP, order: IP, bounds: IP, d: Int, delta: DP):
     for t in range(lo, hi):  # the batch's rows, ascending
         var e = dsub(s[Int(order[t]) * d + f], m)
         ss = dadd(ss, dmul(e, e))
-    delta[cell] = ddiv(ss, dfrom_int(count - 1))
+    var v = ddiv(ss, dfrom_int(count - 1))
+    delta[cell] = D64_ONE if deq(v, D64_ZERO) else v
 
 
 @always_inline
