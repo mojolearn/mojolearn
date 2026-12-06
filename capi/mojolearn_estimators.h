@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 160
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 544336964914827586LL
+#define MOJOLEARN_SCHEMA_HASH 85711352911108453LL
 
 #define MOJOLEARN_EST_ELASTICNET "ElasticNet"
 #define MOJOLEARN_EST_ELASTICNET_FAMILY MOJOLEARN_FAMILY_CD
@@ -19,7 +19,6 @@
 #define MOJOLEARN_EST_ELASTICNET_DEVICES 3
 #define MOJOLEARN_EST_ELASTICNET_MODES 3
 /* ElasticNet parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
@@ -51,7 +50,6 @@
 #define MOJOLEARN_EST_LASSO_DEVICES 3
 #define MOJOLEARN_EST_LASSO_MODES 3
 /* Lasso parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
@@ -82,7 +80,6 @@
 #define MOJOLEARN_EST_CHOLESKY_DEVICES 3
 #define MOJOLEARN_EST_CHOLESKY_MODES 3
 /* Cholesky parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   jitter                     number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
@@ -105,7 +102,6 @@
 #define MOJOLEARN_EST_CNNCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_CNNCLASSIFIER_MODES 3
 /* CNNClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   input_shape                numbers                construct default null
  *   conv_channels              int_list               construct default [8]
@@ -143,7 +139,6 @@
 #define MOJOLEARN_EST_DARTREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_DARTREGRESSOR_MODES 3
 /* DARTRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   n_estimators               number                 construct default 100
  *   learning_rate              number                 construct default 0.1
  *   drop_rate                  number                 construct default 0.1
@@ -183,7 +178,6 @@
 #define MOJOLEARN_EST_DARTCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_DARTCLASSIFIER_MODES 3
 /* DARTClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   n_estimators               number                 construct default 100
  *   learning_rate              number                 construct default 0.1
  *   drop_rate                  number                 construct default 0.1
@@ -227,7 +221,6 @@
 #define MOJOLEARN_EST_PCA_DEVICES 3
 #define MOJOLEARN_EST_PCA_MODES 3
 /* PCA parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   svd_solver                 enum                   fit       default "auto"
  *   tol                        number                 fit       default 0.0
@@ -263,7 +256,6 @@
 #define MOJOLEARN_EST_TRUNCATEDSVD_DEVICES 3
 #define MOJOLEARN_EST_TRUNCATEDSVD_MODES 3
 /* TruncatedSVD parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   tol                        number                 fit       default 0.0
  *   algorithm                  enum                   fit       default "covariance_eigh"
  *   numeric_mode               mode                   fit       default null
@@ -294,7 +286,6 @@
 #define MOJOLEARN_EST_KERNELDENSITY_DEVICES 3
 #define MOJOLEARN_EST_KERNELDENSITY_MODES 3
 /* KernelDensity parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   bandwidth                  number                 fit       default 1.0
  *   algorithm                  enum                   fit       default "auto"
  *   atol                       refuse_unless_default  fit       default 0
@@ -323,7 +314,6 @@
 #define MOJOLEARN_EST_DBSCAN_DEVICES 3
 #define MOJOLEARN_EST_DBSCAN_MODES 3
 /* DBSCAN parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   prediction_data            truthy                 fit       default false
  *   metric                     enum                   fit       default "euclidean"
  *   algorithm                  enum                   fit       default "rbc"
@@ -351,7 +341,6 @@
 #define MOJOLEARN_EST_LINEARDISCRIMINANTANALYSIS_DEVICES 3
 #define MOJOLEARN_EST_LINEARDISCRIMINANTANALYSIS_MODES 3
 /* LinearDiscriminantAnalysis parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   solver                     enum                   fit       default "svd"
  *   shrinkage                  union                  fit       default null
@@ -390,7 +379,6 @@
 #define MOJOLEARN_EST_QUADRATICDISCRIMINANTANALYSIS_DEVICES 3
 #define MOJOLEARN_EST_QUADRATICDISCRIMINANTANALYSIS_MODES 3
 /* QuadraticDiscriminantAnalysis parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   covariance_estimator       refuse_unless_default  fit       default null
  *   solver                     enum                   fit       default "svd"
@@ -424,7 +412,6 @@
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER_MODES 3
 /* ExtraTreesClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
@@ -465,7 +452,6 @@
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR_MODES 3
 /* ExtraTreesRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
@@ -501,7 +487,6 @@
 #define MOJOLEARN_EST_ARIMA_DEVICES 3
 #define MOJOLEARN_EST_ARIMA_MODES 3
 /* ARIMA parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   order                      int_list               construct default [1, 0, 0]
  *   seasonal_order             int_list               construct default [0, 0, 0, 0]
@@ -537,7 +522,6 @@
 #define MOJOLEARN_EST_AUTOTHETA_DEVICES 3
 #define MOJOLEARN_EST_AUTOTHETA_MODES 3
 /* AutoTheta parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
  *   model                      enum                   construct default null
@@ -561,7 +545,6 @@
 #define MOJOLEARN_EST_THETA_DEVICES 3
 #define MOJOLEARN_EST_THETA_MODES 3
 /* Theta parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
  *   model                      enum                   construct default null
@@ -585,7 +568,6 @@
 #define MOJOLEARN_EST_OPTIMIZEDTHETA_DEVICES 3
 #define MOJOLEARN_EST_OPTIMIZEDTHETA_MODES 3
 /* OptimizedTheta parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
  *   model                      enum                   construct default null
@@ -609,7 +591,6 @@
 #define MOJOLEARN_EST_DYNAMICTHETA_DEVICES 3
 #define MOJOLEARN_EST_DYNAMICTHETA_MODES 3
 /* DynamicTheta parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
  *   model                      enum                   construct default null
@@ -633,7 +614,6 @@
 #define MOJOLEARN_EST_DYNAMICOPTIMIZEDTHETA_DEVICES 3
 #define MOJOLEARN_EST_DYNAMICOPTIMIZEDTHETA_MODES 3
 /* DynamicOptimizedTheta parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   decomposition_type         enum                   construct default "multiplicative"
  *   model                      enum                   construct default null
@@ -657,7 +637,6 @@
 #define MOJOLEARN_EST_ETS_DEVICES 3
 #define MOJOLEARN_EST_ETS_MODES 3
 /* ETS parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   model                      hook                   construct default "AAN"
  *   damped                     truthy                 construct default true
@@ -682,7 +661,6 @@
 #define MOJOLEARN_EST_DAMPEDETS_DEVICES 3
 #define MOJOLEARN_EST_DAMPEDETS_MODES 3
 /* DampedETS parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   error                      hook                   construct default "A"
  *   season_length              number                 construct default 1
@@ -791,7 +769,6 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTING_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTING_MODES 3
 /* GradientBoosting parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's))
  *   device                     device                 construct default null
  *   loss                       enum                   construct default "RMSE"
@@ -868,7 +845,6 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_MODES 3
 /* GradientBoostingClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's))
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
@@ -937,7 +913,6 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_MODES 3
 /* GradientBoostingRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's))
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
@@ -1001,7 +976,6 @@
 #define MOJOLEARN_EST_ORDEREDRMSE_DEVICES 3
 #define MOJOLEARN_EST_ORDEREDRMSE_MODES 3
 /* OrderedRMSE parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words and the fit's required row permutation are the GBDT validator pass's))
  *   n_estimators               number                 construct default 100
  *   max_depth                  number                 construct default 6
@@ -1024,7 +998,6 @@
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_DEVICES 3
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_MODES 3
 /* ExperimentalTwoLevelFeatureFreq parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its validator and packer gbdt_config_words are the GBDT validator pass's))
  *   device                     device                 construct default null
  *   learning_rate              number                 construct default 0.03
@@ -1046,7 +1019,6 @@
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_MODES 3
 /* GaussianProcessRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     ignored                fit       default null
@@ -1084,7 +1056,6 @@
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_MODES 3
 /* GaussianProcessClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     ignored                fit       default null
@@ -1119,7 +1090,6 @@
 #define MOJOLEARN_EST_HDBSCAN_DEVICES 3
 #define MOJOLEARN_EST_HDBSCAN_MODES 3
 /* HDBSCAN parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work))
  *   min_cluster_size           number                 fit_xy    default 5
  *   max_cluster_size           number                 fit_xy    default 0
@@ -1150,7 +1120,6 @@
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_DEVICES 3
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_MODES 3
 /* AgglomerativeClustering parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   linkage                    enum                   fit_xy    default "single"
  *   connectivity               union                  fit_xy    default null
  *   metric                     enum                   fit_xy    default "euclidean"
@@ -1182,7 +1151,6 @@
 #define MOJOLEARN_EST_ISOLATIONFOREST_DEVICES 3
 #define MOJOLEARN_EST_ISOLATIONFOREST_MODES 3
 /* IsolationForest parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   n_estimators               number                 fit       default 100
  *   max_samples                union                  fit       default "auto"
@@ -1215,7 +1183,6 @@
 #define MOJOLEARN_EST_NYSTROEM_DEVICES 3
 #define MOJOLEARN_EST_NYSTROEM_MODES 3
 /* Nystroem parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   kernel                     enum                   fit       default "rbf"
  *   degree                     number                 fit       default 3
  *   n_components               number                 fit       default 100
@@ -1245,7 +1212,6 @@
 #define MOJOLEARN_EST_RBFSAMPLER_DEVICES 3
 #define MOJOLEARN_EST_RBFSAMPLER_MODES 3
 /* RBFSampler parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   gamma                      union                  fit       default 1.0
  *   n_components               number                 fit       default 100
  *   random_state               number                 fit       default 0
@@ -1269,7 +1235,6 @@
 #define MOJOLEARN_EST_KERNELRIDGE_DEVICES 3
 #define MOJOLEARN_EST_KERNELRIDGE_MODES 3
 /* KernelRidge parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   kernel                     enum                   fit_xy    default "linear"
  *   degree                     number                 fit_xy    default 3
@@ -1295,7 +1260,6 @@
 #define MOJOLEARN_EST_SVC_DEVICES 3
 #define MOJOLEARN_EST_SVC_MODES 3
 /* SVC parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   kernel                     enum                   fit       default "rbf"
  *   gamma                      union                  fit       default "auto"
@@ -1341,7 +1305,6 @@
 #define MOJOLEARN_EST_SVR_DEVICES 3
 #define MOJOLEARN_EST_SVR_MODES 3
 /* SVR parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   kernel                     enum                   fit       default "rbf"
  *   gamma                      union                  fit       default "auto"
@@ -1453,7 +1416,6 @@
 #define MOJOLEARN_EST_LINEARSVC_DEVICES 3
 #define MOJOLEARN_EST_LINEARSVC_MODES 3
 /* LinearSVC parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   multi_class                enum                   fit       default "ovr"
  *   penalty                    enum                   fit       default "l2"
  *   loss                       enum                   fit       default "squared_hinge"
@@ -1489,7 +1451,6 @@
 #define MOJOLEARN_EST_LINEARSVR_DEVICES 3
 #define MOJOLEARN_EST_LINEARSVR_MODES 3
 /* LinearSVR parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   epsilon                    number                 fit       default 0.0
  *   penalty                    enum                   fit       default "l1"
  *   loss                       enum                   fit       default "epsilon_insensitive"
@@ -1522,7 +1483,6 @@
 #define MOJOLEARN_EST_LOGISTICREGRESSION_DEVICES 3
 #define MOJOLEARN_EST_LOGISTICREGRESSION_MODES 3
 /* LogisticRegression parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   penalty                    enum                   fit       default "l2"
  *   solver                     enum                   fit       default "qn"
@@ -1557,7 +1517,6 @@
 #define MOJOLEARN_EST_QNREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_QNREGRESSOR_MODES 3
 /* QNRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   loss                       enum                   construct default "squared_error"
  *   warm_start                 refuse_unless_default  construct default false
  *   l1_strength                number                 construct default 0.0
@@ -1591,7 +1550,6 @@
 #define MOJOLEARN_EST_UMAP_DEVICES 3
 #define MOJOLEARN_EST_UMAP_MODES 3
 /* UMAP parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   n_neighbors                number                 construct default 15
  *   n_components               number                 construct default 2
@@ -1636,7 +1594,6 @@
 #define MOJOLEARN_EST_GAUSSIANMIXTURE_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANMIXTURE_MODES 3
 /* GaussianMixture parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   n_init                     number                 fit       default 1
  *   warm_start                 truthy                 fit       default false
  *   covariance_type            enum                   fit       default "full"
@@ -1680,7 +1637,6 @@
 #define MOJOLEARN_EST_MLPREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_MLPREGRESSOR_MODES 3
 /* MLPRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   solver                     enum                   fit       default "adam"
  *   activation                 enum                   fit       default "relu"
@@ -1708,7 +1664,7 @@
  *   max_fun                    ignored                fit       default 15000
  * MLPRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:F32[n,t]) -> self (not served yet)
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:F32[n,t]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  * MLPRegressor attributes:
@@ -1733,7 +1689,6 @@
 #define MOJOLEARN_EST_MLPCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_MLPCLASSIFIER_MODES 3
 /* MLPClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   solver                     enum                   fit       default "adam"
@@ -1788,14 +1743,13 @@
 #define MOJOLEARN_EST_GAUSSIANNB_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANNB_MODES 3
 /* GaussianNB parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   var_smoothing              number                 fit       default 1e-09
  *   numeric_mode               mode                   fit_xy    default null
  *   priors                     number_list            fit_data  default null
  * GaussianNB methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
@@ -1818,7 +1772,6 @@
 #define MOJOLEARN_EST_MULTINOMIALNB_DEVICES 3
 #define MOJOLEARN_EST_MULTINOMIALNB_MODES 3
 /* MultinomialNB parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   alpha                      number                 fit       default 1.0
  *   force_alpha                truthy                 fit       default true
@@ -1826,7 +1779,7 @@
  *   fit_prior                  truthy                 fit_data  default true
  * MultinomialNB methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
@@ -1848,7 +1801,6 @@
 #define MOJOLEARN_EST_BERNOULLINB_DEVICES 3
 #define MOJOLEARN_EST_BERNOULLINB_MODES 3
 /* BernoulliNB parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   alpha                      number                 fit       default 1.0
  *   force_alpha                truthy                 fit       default true
@@ -1857,7 +1809,7 @@
  *   fit_prior                  truthy                 fit_data  default true
  * BernoulliNB methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
@@ -1879,7 +1831,6 @@
 #define MOJOLEARN_EST_COMPLEMENTNB_DEVICES 3
 #define MOJOLEARN_EST_COMPLEMENTNB_MODES 3
 /* ComplementNB parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   alpha                      number                 fit       default 1.0
  *   force_alpha                truthy                 fit       default true
@@ -1888,7 +1839,7 @@
  *   norm                       truthy                 fit_data  default false
  * ComplementNB methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
@@ -1910,7 +1861,6 @@
 #define MOJOLEARN_EST_CATEGORICALNB_DEVICES 3
 #define MOJOLEARN_EST_CATEGORICALNB_MODES 3
 /* CategoricalNB parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   alpha                      number                 fit       default 1.0
  *   force_alpha                truthy                 fit       default true
@@ -1919,7 +1869,7 @@
  *   fit_prior                  truthy                 fit_data  default true
  * CategoricalNB methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], y:labels[n], classes:labels[k]?, sample_weight:F32[n]?) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,k]
  *   predict_log_proba  MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]) -> F32[n,k]
@@ -1942,7 +1892,6 @@
 #define MOJOLEARN_EST_NEARESTNEIGHBORS_DEVICES 3
 #define MOJOLEARN_EST_NEARESTNEIGHBORS_MODES 3
 /* NearestNeighbors parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   algorithm                  enum                   fit       default "brute"
  *   metric                     enum                   fit       default "euclidean"
  *   p                          number                 fit       default 2
@@ -1967,7 +1916,6 @@
 #define MOJOLEARN_EST_KNEIGHBORSCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_KNEIGHBORSCLASSIFIER_MODES 3
 /* KNeighborsClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   algorithm                  enum                   fit       default "brute"
  *   metric                     enum                   fit       default "euclidean"
  *   p                          number                 fit       default 2
@@ -1996,7 +1944,6 @@
 #define MOJOLEARN_EST_KNEIGHBORSREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_KNEIGHBORSREGRESSOR_MODES 3
 /* KNeighborsRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   algorithm                  enum                   fit       default "brute"
  *   metric                     enum                   fit       default "euclidean"
  *   p                          number                 fit       default 2
@@ -2023,7 +1970,6 @@
 #define MOJOLEARN_EST_RADIUSNEIGHBORS_DEVICES 3
 #define MOJOLEARN_EST_RADIUSNEIGHBORS_MODES 3
 /* RadiusNeighbors parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work))
  *   metric                     enum                   fit_xy    default "euclidean"
  *   p                          number                 fit_xy    default 2
@@ -2044,7 +1990,6 @@
 #define MOJOLEARN_EST_RADIUSNEIGHBORSCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_RADIUSNEIGHBORSCLASSIFIER_MODES 3
 /* RadiusNeighborsClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work))
  *   algorithm                  enum                   fit       default "auto"
  *   metric_params              refuse_unless_default  fit       default null
@@ -2074,7 +2019,6 @@
 #define MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_RADIUSNEIGHBORSREGRESSOR_MODES 3
 /* RadiusNeighborsRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work))
  *   algorithm                  enum                   fit       default "auto"
  *   metric_params              refuse_unless_default  fit       default null
@@ -2101,7 +2045,6 @@
 #define MOJOLEARN_EST_IVFINDEX_DEVICES 1
 #define MOJOLEARN_EST_IVFINDEX_MODES 3
 /* IVFIndex parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work))
  *   n_lists                    number                 fit_xy    default null
  *   kmeans_n_iters             number                 fit_xy    default 20
@@ -2124,7 +2067,6 @@
 #define MOJOLEARN_EST_PLSREGRESSION_DEVICES 3
 #define MOJOLEARN_EST_PLSREGRESSION_MODES 3
 /* PLSRegression parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_xy    default 2
  *   max_iter                   number                 fit_xy    default 500
@@ -2159,7 +2101,6 @@
 #define MOJOLEARN_EST_PLSCANONICAL_DEVICES 3
 #define MOJOLEARN_EST_PLSCANONICAL_MODES 3
 /* PLSCanonical parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   algorithm                  enum                   fit       default "nipals"
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_xy    default 2
@@ -2193,7 +2134,6 @@
 #define MOJOLEARN_EST_CCA_DEVICES 3
 #define MOJOLEARN_EST_CCA_MODES 3
 /* CCA parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_xy    default 2
  *   max_iter                   number                 fit_xy    default 500
@@ -2226,7 +2166,6 @@
 #define MOJOLEARN_EST_ROBUSTSCALER_DEVICES 3
 #define MOJOLEARN_EST_ROBUSTSCALER_MODES 3
 /* RobustScaler parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   quantile_range             numbers                fit_xy    default [25.0, 75.0]
@@ -2251,7 +2190,6 @@
 #define MOJOLEARN_EST_MAXABSSCALER_DEVICES 3
 #define MOJOLEARN_EST_MAXABSSCALER_MODES 3
 /* MaxAbsScaler parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   copy                       ignored                fit       default true
@@ -2273,7 +2211,6 @@
 #define MOJOLEARN_EST_BINARIZER_DEVICES 3
 #define MOJOLEARN_EST_BINARIZER_MODES 3
 /* Binarizer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   threshold                  number                 call      default 0.0
  *   copy                       ignored                fit       default true
@@ -2292,7 +2229,6 @@
 #define MOJOLEARN_EST_NORMALIZER_DEVICES 3
 #define MOJOLEARN_EST_NORMALIZER_MODES 3
 /* Normalizer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   norm                       enum                   fit_xy    default "l2"
  *   copy                       ignored                fit       default true
@@ -2311,7 +2247,6 @@
 #define MOJOLEARN_EST_POLYNOMIALFEATURES_DEVICES 3
 #define MOJOLEARN_EST_POLYNOMIALFEATURES_MODES 3
 /* PolynomialFeatures parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   order                      enum                   fit_xy    default "C"
  *   degree                     union                  fit_xy    default 2
@@ -2333,7 +2268,6 @@
 #define MOJOLEARN_EST_QUANTILETRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_QUANTILETRANSFORMER_MODES 3
 /* QuantileTransformer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   output_distribution        enum                   fit_xy    default "uniform"
  *   subsample                  number                 fit_xy    default 10000
@@ -2360,7 +2294,6 @@
 #define MOJOLEARN_EST_POWERTRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_POWERTRANSFORMER_MODES 3
 /* PowerTransformer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   method                     enum                   fit_xy    default "yeo-johnson"
  *   standardize                truthy                 fit_xy    default true
@@ -2382,7 +2315,6 @@
 #define MOJOLEARN_EST_SIMPLEIMPUTER_DEVICES 3
 #define MOJOLEARN_EST_SIMPLEIMPUTER_MODES 3
 /* SimpleImputer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   strategy                   enum                   fit       default "mean"
  *   fill_value                 number                 fit       default null
@@ -2406,7 +2338,6 @@
 #define MOJOLEARN_EST_KBINSDISCRETIZER_DEVICES 3
 #define MOJOLEARN_EST_KBINSDISCRETIZER_MODES 3
 /* KBinsDiscretizer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   encode                     enum                   fit       default "onehot"
  *   quantile_method            enum                   fit       default "averaged_inverted_cdf"
@@ -2431,7 +2362,6 @@
 #define MOJOLEARN_EST_SPLINETRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_SPLINETRANSFORMER_MODES 3
 /* SplineTransformer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   extrapolation              union                  fit       default "constant"
  *   handle_missing             enum                   fit       default "error"
@@ -2457,7 +2387,6 @@
 #define MOJOLEARN_EST_ORDINALENCODER_DEVICES 3
 #define MOJOLEARN_EST_ORDINALENCODER_MODES 3
 /* OrdinalEncoder parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   min_frequency              union                  fit       default null
  *   max_categories             number                 fit       default null
@@ -2482,7 +2411,6 @@
 #define MOJOLEARN_EST_ONEHOTENCODER_DEVICES 3
 #define MOJOLEARN_EST_ONEHOTENCODER_MODES 3
 /* OneHotEncoder parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   min_frequency              union                  fit       default null
  *   max_categories             number                 fit       default null
@@ -2508,7 +2436,6 @@
 #define MOJOLEARN_EST_TARGETENCODER_DEVICES 3
 #define MOJOLEARN_EST_TARGETENCODER_MODES 3
 /* TargetEncoder parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet))
  *   device                     device                 fit       default null
  *   categories                 enum                   fit       default "auto"
@@ -2532,7 +2459,6 @@
 #define MOJOLEARN_EST_LOG1PTRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_LOG1PTRANSFORMER_MODES 3
 /* Log1pTransformer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   base                       number                 fit       default null
  * Log1pTransformer methods:
@@ -2550,7 +2476,6 @@
 #define MOJOLEARN_EST_ARCSINHTRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_ARCSINHTRANSFORMER_MODES 3
 /* ArcsinhTransformer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   cofactor                   number                 fit       default 5.0
  * ArcsinhTransformer methods:
@@ -2569,7 +2494,6 @@
 #define MOJOLEARN_EST_TOTALCOUNTNORMALIZER_DEVICES 3
 #define MOJOLEARN_EST_TOTALCOUNTNORMALIZER_MODES 3
 /* TotalCountNormalizer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   target_sum                 number                 fit       default null
  *   exclude_highly_expressed   truthy                 fit       default false
@@ -2592,7 +2516,6 @@
 #define MOJOLEARN_EST_CLIPPEDSTANDARDSCALER_DEVICES 3
 #define MOJOLEARN_EST_CLIPPEDSTANDARDSCALER_MODES 3
 /* ClippedStandardScaler parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   zero_center                truthy                 fit       default true
  *   max_value                  number                 fit       default null
@@ -2616,7 +2539,6 @@
 #define MOJOLEARN_EST_REGRESSOUT_DEVICES 3
 #define MOJOLEARN_EST_REGRESSOUT_MODES 3
 /* RegressOut parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  * RegressOut methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,c]) -> self
@@ -2638,7 +2560,6 @@
 #define MOJOLEARN_EST_HIGHLYVARIABLEGENES_DEVICES 3
 #define MOJOLEARN_EST_HIGHLYVARIABLEGENES_MODES 3
 /* HighlyVariableGenes parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   flavor                     enum                   fit       default "seurat"
  *   n_top_genes                number                 fit       default null
@@ -2670,7 +2591,6 @@
 #define MOJOLEARN_EST_LABELENCODER_DEVICES 3
 #define MOJOLEARN_EST_LABELENCODER_MODES 3
 /* LabelEncoder parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word))
  *   device                     device                 fit       default null
  * LabelEncoder methods:
@@ -2689,7 +2609,6 @@
 #define MOJOLEARN_EST_LABELBINARIZER_DEVICES 3
 #define MOJOLEARN_EST_LABELBINARIZER_MODES 3
 /* LabelBinarizer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label]))
  *   device                     device                 fit       default null
  *   sparse_output              refuse_unless_default  fit       default false
@@ -2721,7 +2640,7 @@
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d], *, copy=null) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], sample_weight:F32[n]?) -> F32[n,d]
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d], *, copy=null) -> F32[n,d]
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self (not served yet)
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  * StandardScaler attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   mean_                  MOJOLEARN_BLOCK_FAMILY [d] F32
@@ -2746,7 +2665,7 @@
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,d]
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]) -> self (not served yet)
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]) -> self
  * MinMaxScaler attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_samples_seen_        MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -2774,7 +2693,7 @@
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d], *, copy=null) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], sample_weight:F32[n]?) -> F32[n,d]
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d], *, copy=null) -> F32[n,d]
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self (not served yet)
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  * HostStandardScaler attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   mean_                  MOJOLEARN_BLOCK_FAMILY [d] F32
@@ -2799,7 +2718,7 @@
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,d]
  *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,d]) -> F32[n,d]
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]) -> self (not served yet)
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]) -> self
  * HostMinMaxScaler attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   n_samples_seen_        MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -2817,7 +2736,6 @@
 #define MOJOLEARN_EST_VARIANCETHRESHOLD_DEVICES 3
 #define MOJOLEARN_EST_VARIANCETHRESHOLD_MODES 3
 /* VarianceThreshold parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   threshold                  number                 fit_xy    default 0.0
  * VarianceThreshold methods:
@@ -2836,7 +2754,6 @@
 #define MOJOLEARN_EST_SELECTKBEST_DEVICES 3
 #define MOJOLEARN_EST_SELECTKBEST_MODES 3
 /* SelectKBest parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 fit       default null
  *   score_func                 enum                   fit_xy    default "f_classif"
  *   k                          union                  fit_xy    default 10
@@ -2857,8 +2774,6 @@
 #define MOJOLEARN_EST_LSTMREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_LSTMREGRESSOR_MODES 3
 /* LSTMRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
- *   (not served by the C path yet: NotImplementedError: mojolearn core C API: LSTMRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps))
  *   device                     device                 construct default null
  *   output                     enum                   fit       default "final"
  *   bidirectional              truthy                 fit       default false
@@ -2907,8 +2822,6 @@
 #define MOJOLEARN_EST_LSTMCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_LSTMCLASSIFIER_MODES 3
 /* LSTMClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
- *   (not served by the C path yet: NotImplementedError: mojolearn core C API: LSTMClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps))
  *   device                     device                 construct default null
  *   output                     enum                   fit       default "final"
  *   bidirectional              truthy                 fit       default false
@@ -2936,7 +2849,7 @@
  *   predict_chunk              number                 call      default 4096
  * LSTMClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,t,f]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:labels[n], sample_weight:F32[n]?) -> F64
@@ -2959,8 +2872,6 @@
 #define MOJOLEARN_EST_GRUREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_GRUREGRESSOR_MODES 3
 /* GRURegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
- *   (not served by the C path yet: NotImplementedError: mojolearn core C API: GRURegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps))
  *   device                     device                 construct default null
  *   output                     enum                   fit       default "final"
  *   bidirectional              truthy                 fit       default false
@@ -3009,8 +2920,6 @@
 #define MOJOLEARN_EST_GRUCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_GRUCLASSIFIER_MODES 3
 /* GRUClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
- *   (not served by the C path yet: NotImplementedError: mojolearn core C API: GRUClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps))
  *   device                     device                 construct default null
  *   output                     enum                   fit       default "final"
  *   bidirectional              truthy                 fit       default false
@@ -3038,7 +2947,7 @@
  *   predict_chunk              number                 call      default 4096
  * GRUClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,t,f]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:labels[n], sample_weight:F32[n]?) -> F64
@@ -3061,8 +2970,6 @@
 #define MOJOLEARN_EST_RNNREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_RNNREGRESSOR_MODES 3
 /* RNNRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
- *   (not served by the C path yet: NotImplementedError: mojolearn core C API: RNNRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps))
  *   device                     device                 construct default null
  *   output                     enum                   fit       default "final"
  *   bidirectional              truthy                 fit       default false
@@ -3111,8 +3018,6 @@
 #define MOJOLEARN_EST_RNNCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_RNNCLASSIFIER_MODES 3
 /* RNNClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
- *   (not served by the C path yet: NotImplementedError: mojolearn core C API: RNNClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps))
  *   device                     device                 construct default null
  *   output                     enum                   fit       default "final"
  *   bidirectional              truthy                 fit       default false
@@ -3140,7 +3045,7 @@
  *   predict_chunk              number                 call      default 4096
  * RNNClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,t,f], y:labels[n]) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,t,f], y:labels[n]) -> self (not served yet)
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,t,f]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,t,f]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,t,f], y:labels[n], sample_weight:F32[n]?) -> F64
@@ -3163,7 +3068,6 @@
 #define MOJOLEARN_EST_SGDCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_SGDCLASSIFIER_MODES 3
 /* SGDClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   early_stopping             refuse_unless_default  fit       default false
  *   average                    refuse_unless_default  fit       default false
@@ -3210,7 +3114,6 @@
 #define MOJOLEARN_EST_SGDREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_SGDREGRESSOR_MODES 3
 /* SGDRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   early_stopping             refuse_unless_default  fit       default false
  *   average                    refuse_unless_default  fit       default false
@@ -3252,7 +3155,6 @@
 #define MOJOLEARN_EST_PERCEPTRON_DEVICES 3
 #define MOJOLEARN_EST_PERCEPTRON_MODES 3
 /* Perceptron parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   early_stopping             refuse_unless_default  fit       default false
  *   warm_start                 refuse_unless_default  fit       default false
@@ -3294,7 +3196,6 @@
 #define MOJOLEARN_EST_PASSIVEAGGRESSIVECLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_PASSIVEAGGRESSIVECLASSIFIER_MODES 3
 /* PassiveAggressiveClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   early_stopping             refuse_unless_default  fit       default false
  *   average                    refuse_unless_default  fit       default false
@@ -3335,7 +3236,6 @@
 #define MOJOLEARN_EST_PASSIVEAGGRESSIVEREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_PASSIVEAGGRESSIVEREGRESSOR_MODES 3
 /* PassiveAggressiveRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   early_stopping             refuse_unless_default  fit       default false
  *   average                    refuse_unless_default  fit       default false
@@ -3373,7 +3273,6 @@
 #define MOJOLEARN_EST_SGDONECLASSSVM_DEVICES 3
 #define MOJOLEARN_EST_SGDONECLASSSVM_MODES 3
 /* SGDOneClassSVM parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   average                    refuse_unless_default  fit       default false
  *   warm_start                 refuse_unless_default  fit       default false
@@ -3409,7 +3308,6 @@
 #define MOJOLEARN_EST_SPECTRALCLUSTERING_DEVICES 3
 #define MOJOLEARN_EST_SPECTRALCLUSTERING_MODES 3
 /* SpectralClustering parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   affinity                   enum                   fit       default "nearest_neighbors"
  *   assign_labels              enum                   fit       default "kmeans"
  *   prediction_data            truthy                 fit       default false
@@ -3443,7 +3341,6 @@
 #define MOJOLEARN_EST_SPECTRALEMBEDDING_DEVICES 3
 #define MOJOLEARN_EST_SPECTRALEMBEDDING_MODES 3
 /* SpectralEmbedding parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   affinity                   enum                   fit       default "nearest_neighbors"
  *   gamma                      number                 fit       default null
  *   eigen_solver               refuse_unless_default  fit       default null
@@ -3468,7 +3365,6 @@
 #define MOJOLEARN_EST_DECISIONTREECLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_DECISIONTREECLASSIFIER_MODES 3
 /* DecisionTreeClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
@@ -3504,7 +3400,6 @@
 #define MOJOLEARN_EST_DECISIONTREEREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_DECISIONTREEREGRESSOR_MODES 3
 /* DecisionTreeRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
@@ -3535,7 +3430,6 @@
 #define MOJOLEARN_EST_TSNE_DEVICES 3
 #define MOJOLEARN_EST_TSNE_MODES 3
 /* TSNE parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit_xy    default null
  *   n_components               number                 fit_data  default 2
  *   max_iter                   number                 fit_data  default 1000
@@ -3566,7 +3460,6 @@
 #define MOJOLEARN_EST_MINIBATCHKMEANS_DEVICES 3
 #define MOJOLEARN_EST_MINIBATCHKMEANS_MODES 3
 /* MiniBatchKMeans parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   n_clusters                 number                 fit_xy    default 8
  *   init                       union                  fit_data  default "k-means++"
  *   n_init                     union                  fit_data  default "auto"
@@ -3583,7 +3476,7 @@
  *   device                     device                 construct default null
  * MiniBatchKMeans methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
- *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self (not served yet)
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], sample_weight:F32[n]?) -> I32[n]
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], sample_weight:F32[n]?) -> F32[n,k]
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -3606,7 +3499,6 @@
 #define MOJOLEARN_EST_BISECTINGKMEANS_DEVICES 3
 #define MOJOLEARN_EST_BISECTINGKMEANS_MODES 3
 /* BisectingKMeans parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   init                       enum                   fit       default "random"
  *   bisecting_strategy         enum                   fit       default "biggest_inertia"
  *   algorithm                  enum                   fit       default "lloyd"
@@ -3640,7 +3532,6 @@
 #define MOJOLEARN_EST_MEANSHIFT_DEVICES 3
 #define MOJOLEARN_EST_MEANSHIFT_MODES 3
 /* MeanShift parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   seeds                      array                  fit_xy    default null
  *   bandwidth                  number                 fit_xy    default null
  *   cluster_all                truthy                 fit_xy    default true
@@ -3668,7 +3559,6 @@
 #define MOJOLEARN_EST_OPTICS_DEVICES 3
 #define MOJOLEARN_EST_OPTICS_MODES 3
 /* OPTICS parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   p                          number                 fit       default 2
  *   metric                     hook                   fit       default "minkowski"
  *   metric_params              ignored                fit       default null
@@ -3705,7 +3595,6 @@
 #define MOJOLEARN_EST_AFFINITYPROPAGATION_DEVICES 3
 #define MOJOLEARN_EST_AFFINITYPROPAGATION_MODES 3
 /* AffinityPropagation parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   affinity                   enum                   fit       default "euclidean"
  *   damping                    number                 fit       default 0.5
  *   max_iter                   number                 fit       default 200
@@ -3736,7 +3625,6 @@
 #define MOJOLEARN_EST_BAYESIANGAUSSIANMIXTURE_DEVICES 3
 #define MOJOLEARN_EST_BAYESIANGAUSSIANMIXTURE_MODES 3
 /* BayesianGaussianMixture parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   covariance_type            enum                   fit       default "full"
  *   init_params                enum                   fit       default "kmeans"
  *   weight_concentration_prior_type enum                   fit       default "dirichlet_process"
@@ -3780,7 +3668,6 @@
 #define MOJOLEARN_EST_INCREMENTALPCA_DEVICES 3
 #define MOJOLEARN_EST_INCREMENTALPCA_MODES 3
 /* IncrementalPCA parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   batch_size                 number                 fit_xy    default null
  *   n_components               number                 fit_xy    default null
  *   numeric_mode               mode                   fit_xy    default null
@@ -3814,7 +3701,6 @@
 #define MOJOLEARN_EST_NMF_DEVICES 3
 #define MOJOLEARN_EST_NMF_MODES 3
 /* NMF parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   beta_loss                  union                  fit_xy    default "frobenius"
  *   solver                     enum                   fit_xy    default "cd"
  *   n_components               union                  fit_xy    default "auto"
@@ -3850,7 +3736,6 @@
 #define MOJOLEARN_EST_GAUSSIANRANDOMPROJECTION_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANRANDOMPROJECTION_MODES 3
 /* GaussianRandomProjection parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   n_components               union                  fit_xy    default "auto"
  *   eps                        number                 fit_xy    default 0.1
@@ -3876,7 +3761,6 @@
 #define MOJOLEARN_EST_SPARSERANDOMPROJECTION_DEVICES 3
 #define MOJOLEARN_EST_SPARSERANDOMPROJECTION_MODES 3
 /* SparseRandomProjection parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   n_components               union                  fit_xy    default "auto"
  *   eps                        number                 fit_xy    default 0.1
@@ -3905,7 +3789,6 @@
 #define MOJOLEARN_EST_FASTICA_DEVICES 3
 #define MOJOLEARN_EST_FASTICA_MODES 3
 /* FastICA parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   algorithm                  enum                   fit_data  default "parallel"
  *   whiten                     union                  fit_data  default "unit-variance"
@@ -3940,7 +3823,6 @@
 #define MOJOLEARN_EST_FACTORANALYSIS_DEVICES 3
 #define MOJOLEARN_EST_FACTORANALYSIS_MODES 3
 /* FactorAnalysis parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   svd_method                 enum                   fit       default "randomized"
  *   rotation                   enum                   fit       default null
  *   numeric_mode               mode                   fit       default null
@@ -3974,7 +3856,6 @@
 #define MOJOLEARN_EST_DICTIONARYLEARNING_DEVICES 3
 #define MOJOLEARN_EST_DICTIONARYLEARNING_MODES 3
 /* DictionaryLearning parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   fit_algorithm              enum                   fit       default "lars"
  *   transform_algorithm        enum                   fit       default "omp"
  *   callback                   refuse_unless_default  fit       default null
@@ -4014,7 +3895,6 @@
 #define MOJOLEARN_EST_MINIBATCHDICTIONARYLEARNING_DEVICES 3
 #define MOJOLEARN_EST_MINIBATCHDICTIONARYLEARNING_MODES 3
 /* MiniBatchDictionaryLearning parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   fit_algorithm              enum                   fit       default "lars"
  *   transform_algorithm        enum                   fit       default "omp"
  *   callback                   refuse_unless_default  fit       default null
@@ -4056,7 +3936,6 @@
 #define MOJOLEARN_EST_SPARSECODER_DEVICES 3
 #define MOJOLEARN_EST_SPARSECODER_MODES 3
 /* SparseCoder parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   transform_algorithm        enum                   fit_xy    default "omp"
  *   dictionary                 array                  fit_xy    default null
  *   numeric_mode               mode                   fit_data  default null
@@ -4085,7 +3964,6 @@
 #define MOJOLEARN_EST_SPARSEPCA_DEVICES 3
 #define MOJOLEARN_EST_SPARSEPCA_MODES 3
 /* SparsePCA parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   method                     enum                   fit       default "lars"
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_xy    default null
@@ -4120,7 +3998,6 @@
 #define MOJOLEARN_EST_MINIBATCHSPARSEPCA_DEVICES 3
 #define MOJOLEARN_EST_MINIBATCHSPARSEPCA_MODES 3
 /* MiniBatchSparsePCA parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_xy    default null
  *   method                     enum                   fit_xy    default "lars"
@@ -4156,7 +4033,6 @@
 #define MOJOLEARN_EST_MINCOVDET_DEVICES 3
 #define MOJOLEARN_EST_MINCOVDET_MODES 3
 /* MinCovDet parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   random_state               number                 fit_data  default null
  *   support_fraction           number                 fit_data  default null
@@ -4185,7 +4061,6 @@
 #define MOJOLEARN_EST_ELLIPTICENVELOPE_DEVICES 3
 #define MOJOLEARN_EST_ELLIPTICENVELOPE_MODES 3
 /* EllipticEnvelope parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   contamination              number                 fit       default 0.1
  *   numeric_mode               mode                   fit       default null
  *   random_state               number                 fit_data  default null
@@ -4220,7 +4095,6 @@
 #define MOJOLEARN_EST_LATENTDIRICHLETALLOCATION_DEVICES 3
 #define MOJOLEARN_EST_LATENTDIRICHLETALLOCATION_MODES 3
 /* LatentDirichletAllocation parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   learning_method            enum                   fit       default "batch"
  *   n_components               number                 fit_xy    default 10
  *   random_state               number                 fit_xy    default null
@@ -4263,7 +4137,6 @@
 #define MOJOLEARN_EST_ISOMAP_DEVICES 3
 #define MOJOLEARN_EST_ISOMAP_MODES 3
 /* Isomap parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit_xy    default null
  *   device                     device                 fit_xy    default null
  *   n_neighbors                number                 fit_xy    default 5
@@ -4296,7 +4169,6 @@
 #define MOJOLEARN_EST_LOCALLYLINEAREMBEDDING_DEVICES 3
 #define MOJOLEARN_EST_LOCALLYLINEAREMBEDDING_MODES 3
 /* LocallyLinearEmbedding parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit_xy    default null
  *   device                     device                 fit_xy    default null
  *   method                     enum                   fit_xy    default "standard"
@@ -4328,7 +4200,6 @@
 #define MOJOLEARN_EST_MDS_DEVICES 3
 #define MOJOLEARN_EST_MDS_MODES 3
 /* MDS parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit_xy    default null
  *   device                     device                 fit_xy    default null
  *   metric                     hook                   fit_xy    default "euclidean"
@@ -4360,7 +4231,6 @@
 #define MOJOLEARN_EST_CLASSICALMDS_DEVICES 3
 #define MOJOLEARN_EST_CLASSICALMDS_MODES 3
 /* ClassicalMDS parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit_xy    default null
  *   device                     device                 fit_xy    default null
  *   metric                     hook                   fit_xy    default "euclidean"
@@ -4383,7 +4253,6 @@
 #define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES_DEVICES 3
 #define MOJOLEARN_EST_ALTERNATINGLEASTSQUARES_MODES 3
 /* AlternatingLeastSquares parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit_xy    default 1.0
  *   random_state               number                 fit_xy    default null
@@ -4411,7 +4280,6 @@
 #define MOJOLEARN_EST_POISSONREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_POISSONREGRESSOR_MODES 3
 /* PoissonRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   solver                     enum                   fit       default "lbfgs"
  *   warm_start                 refuse_unless_default  fit       default false
@@ -4439,7 +4307,6 @@
 #define MOJOLEARN_EST_GAMMAREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_GAMMAREGRESSOR_MODES 3
 /* GammaRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   solver                     enum                   fit       default "lbfgs"
  *   warm_start                 refuse_unless_default  fit       default false
@@ -4467,7 +4334,6 @@
 #define MOJOLEARN_EST_TWEEDIEREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_TWEEDIEREGRESSOR_MODES 3
 /* TweedieRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   solver                     enum                   fit       default "lbfgs"
  *   warm_start                 refuse_unless_default  fit       default false
@@ -4497,7 +4363,6 @@
 #define MOJOLEARN_EST_HUBERREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_HUBERREGRESSOR_MODES 3
 /* HuberRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   epsilon                    number                 fit       default 1.35
  *   warm_start                 refuse_unless_default  fit       default false
@@ -4526,7 +4391,6 @@
 #define MOJOLEARN_EST_BAYESIANRIDGE_DEVICES 3
 #define MOJOLEARN_EST_BAYESIANRIDGE_MODES 3
 /* BayesianRidge parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   compute_score              refuse_unless_default  fit       default false
  *   fit_intercept              truthy                 fit_data  default true
@@ -4562,7 +4426,6 @@
 #define MOJOLEARN_EST_ARDREGRESSION_DEVICES 3
 #define MOJOLEARN_EST_ARDREGRESSION_MODES 3
 /* ARDRegression parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   compute_score              refuse_unless_default  fit       default false
  *   fit_intercept              truthy                 fit_data  default true
@@ -4598,7 +4461,6 @@
 #define MOJOLEARN_EST_LARS_DEVICES 3
 #define MOJOLEARN_EST_LARS_MODES 3
 /* Lars parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   jitter                     refuse_unless_default  fit       default null
  *   fit_intercept              truthy                 fit_data  default true
@@ -4630,7 +4492,6 @@
 #define MOJOLEARN_EST_LASSOLARS_DEVICES 3
 #define MOJOLEARN_EST_LASSOLARS_MODES 3
 /* LassoLars parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
  *   jitter                     refuse_unless_default  fit       default null
@@ -4664,7 +4525,6 @@
 #define MOJOLEARN_EST_QUANTILEREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_QUANTILEREGRESSOR_MODES 3
 /* QuantileRegressor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   quantile                   number                 fit       default 0.5
  *   alpha                      number                 fit       default 1.0
@@ -4692,7 +4552,6 @@
 #define MOJOLEARN_EST_RIDGECLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_RIDGECLASSIFIER_MODES 3
 /* RidgeClassifier parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   positive                   refuse_unless_default  fit       default false
  *   solver                     enum                   fit       default "auto"
@@ -4723,7 +4582,6 @@
 #define MOJOLEARN_EST_RIDGECV_DEVICES 3
 #define MOJOLEARN_EST_RIDGECV_MODES 3
 /* RidgeCV parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   scoring                    refuse_unless_default  fit       default null
  *   alpha_per_target           refuse_unless_default  fit       default false
@@ -4753,7 +4611,6 @@
 #define MOJOLEARN_EST_LASSOCV_DEVICES 3
 #define MOJOLEARN_EST_LASSOCV_MODES 3
 /* LassoCV parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   cv                         number                 fit_xy    default null
@@ -4791,7 +4648,6 @@
 #define MOJOLEARN_EST_ELASTICNETCV_DEVICES 3
 #define MOJOLEARN_EST_ELASTICNETCV_MODES 3
 /* ElasticNetCV parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   l1_ratio                   number                 fit       default 0.5
@@ -4831,7 +4687,6 @@
 #define MOJOLEARN_EST_LOGISTICREGRESSIONCV_DEVICES 3
 #define MOJOLEARN_EST_LOGISTICREGRESSIONCV_MODES 3
 /* LogisticRegressionCV parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   penalty                    enum                   fit       default "l2"
  *   dual                       refuse_unless_default  fit       default false
@@ -4874,7 +4729,6 @@
 #define MOJOLEARN_EST_ISOTONICREGRESSION_DEVICES 3
 #define MOJOLEARN_EST_ISOTONICREGRESSION_MODES 3
 /* IsotonicRegression parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   numeric_mode               mode                   fit       default null
  *   out_of_bounds              enum                   fit       default "nan"
  *   increasing                 enum                   fit_data  default true
@@ -4901,7 +4755,6 @@
 #define MOJOLEARN_EST_NEARESTCENTROID_DEVICES 3
 #define MOJOLEARN_EST_NEARESTCENTROID_MODES 3
 /* NearestCentroid parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   metric                     enum                   fit       default "euclidean"
  *   priors                     enum                   fit_data  default "uniform"
  *   shrink_threshold           number                 fit_data  default null
@@ -4928,7 +4781,6 @@
 #define MOJOLEARN_EST_LOCALOUTLIERFACTOR_DEVICES 3
 #define MOJOLEARN_EST_LOCALOUTLIERFACTOR_MODES 3
 /* LocalOutlierFactor parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   metric                     enum                   fit       default "minkowski"
  *   p                          ignored                fit       default 2
  *   metric_params              refuse_unless_default  fit       default null
@@ -4960,7 +4812,6 @@
 #define MOJOLEARN_EST_ONECLASSSVM_DEVICES 3
 #define MOJOLEARN_EST_ONECLASSSVM_MODES 3
 /* OneClassSVM parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   kernel                     union                  fit       default "rbf"
  *   nu                         number                 fit       default 0.5
  *   degree                     number                 fit_data  default 3
@@ -4996,7 +4847,6 @@
 #define MOJOLEARN_EST_KERNELPCA_DEVICES 3
 #define MOJOLEARN_EST_KERNELPCA_MODES 3
 /* KernelPCA parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   kernel                     enum                   fit       default "linear"
  *   fit_inverse_transform      refuse_unless_default  fit       default false
  *   kernel_params              refuse_unless_default  fit       default null
@@ -5031,7 +4881,6 @@
 #define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_DEVICES 3
 #define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_MODES 3
 /* PolynomialCountSketch parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   gamma                      number                 fit_xy    default 1.0
  *   degree                     number                 fit_xy    default 2
  *   coef0                      number                 fit_xy    default 0
@@ -5054,7 +4903,6 @@
 #define MOJOLEARN_EST_ADDITIVECHI2SAMPLER_DEVICES 3
 #define MOJOLEARN_EST_ADDITIVECHI2SAMPLER_MODES 3
 /* AdditiveChi2Sampler parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   sample_interval            number                 fit_xy    default null
  *   sample_steps               number                 fit_xy    default 2
  *   numeric_mode               mode                   fit       default null
@@ -5074,7 +4922,6 @@
 #define MOJOLEARN_EST_SKEWEDCHI2SAMPLER_DEVICES 3
 #define MOJOLEARN_EST_SKEWEDCHI2SAMPLER_MODES 3
 /* SkewedChi2Sampler parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   n_components               number                 fit_xy    default 100
  *   random_state               number                 fit_xy    default null
  *   skewedness                 number                 fit_xy    default 1.0
@@ -5097,7 +4944,6 @@
 #define MOJOLEARN_EST_LABELPROPAGATION_DEVICES 3
 #define MOJOLEARN_EST_LABELPROPAGATION_MODES 3
 /* LabelPropagation parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8))
  *   kernel                     enum                   fit_data  default "rbf"
  *   n_neighbors                number                 fit_data  default 7
@@ -5128,7 +4974,6 @@
 #define MOJOLEARN_EST_LABELSPREADING_DEVICES 3
 #define MOJOLEARN_EST_LABELSPREADING_MODES 3
 /* LabelSpreading parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   (not served by the C path yet: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8))
  *   alpha                      number                 fit       default 0.2
  *   kernel                     enum                   fit_data  default "rbf"
@@ -5160,7 +5005,6 @@
 #define MOJOLEARN_EST_KNNIMPUTER_DEVICES 3
 #define MOJOLEARN_EST_KNNIMPUTER_MODES 3
 /* KNNImputer parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   missing_values             number                 fit       default "nan"
  *   metric                     enum                   fit       default "nan_euclidean"
  *   weights                    enum                   fit       default "uniform"
@@ -5184,7 +5028,6 @@
 #define MOJOLEARN_EST_SVGP_DEVICES 3
 #define MOJOLEARN_EST_SVGP_MODES 3
 /* SVGP parameters:
- *   (not served by the C path yet: its member family has no route row)
  *   inducing_points            array                  fit_xy    default null
  *   n_inducing                 number                 fit_xy    default 32
  *   lengthscale                number                 fit_xy    default 1.0

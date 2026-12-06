@@ -293,11 +293,11 @@ struct RandomForestClassifier(Movable):
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
-        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"))
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
     def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
-        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"))
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -517,7 +517,7 @@ struct KMeans(Movable):
 
     def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
         """`score`: X -> F64."""
-        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix())
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
 
     def cluster_centers_(self) raises -> List[Float32]:
         """The fitted centers (shape [k,d], F32)."""

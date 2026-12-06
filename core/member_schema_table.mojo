@@ -49,7 +49,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 160
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 544336964914827586
+comptime SCHEMA_HASH = 85711352911108453
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE = 4503599627370496
@@ -4378,7 +4378,6 @@ comptime SCHEMA_TEXT_MLPREGRESSOR_VALIDATION_FRACTION_KIND7: StaticString = "Typ
 comptime SCHEMA_TEXT_MLPREGRESSOR_MAX_FUN_KIND5: StaticString = "TypeError: {estimator}: max_fun takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_MLPREGRESSOR_MAX_FUN_KIND6: StaticString = "TypeError: {estimator}: max_fun takes int, not an array"
 comptime SCHEMA_TEXT_MLPREGRESSOR_MAX_FUN_KIND7: StaticString = "TypeError: {estimator}: max_fun takes int, not a dict"
-comptime SCHEMA_TEXT_MLPREGRESSOR_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: MLPRegressor.partial_fit is not served yet (mojolearn_member_fit runs the member's FIT only and mojolearn_member_call refuses PARTIAL_FIT: no C entry sends MEMBER_OP_PARTIAL_FIT)"
 comptime SCHEMA_TEXT_MLPREGRESSOR_ATTR_COEFS__PENDING: StaticString = "AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)"
 comptime SCHEMA_TEXT_MLPREGRESSOR_ATTR_INTERCEPTS__PENDING: StaticString = "AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)"
 comptime SCHEMA_TEXT_MLPREGRESSOR_ATTR_N_LAYERS__PENDING: StaticString = "AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)"
@@ -4515,7 +4514,7 @@ comptime SCHEMA_TEXT_MLPCLASSIFIER_VALIDATION_FRACTION_KIND7: StaticString = "Ty
 comptime SCHEMA_TEXT_MLPCLASSIFIER_MAX_FUN_KIND5: StaticString = "TypeError: {estimator}: max_fun takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_MLPCLASSIFIER_MAX_FUN_KIND6: StaticString = "TypeError: {estimator}: max_fun takes int, not an array"
 comptime SCHEMA_TEXT_MLPCLASSIFIER_MAX_FUN_KIND7: StaticString = "TypeError: {estimator}: max_fun takes int, not a dict"
-comptime SCHEMA_TEXT_MLPCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (mojolearn_member_fit runs the member's FIT only and mojolearn_member_call refuses PARTIAL_FIT: no C entry sends MEMBER_OP_PARTIAL_FIT)"
+comptime SCHEMA_TEXT_MLPCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_MLPCLASSIFIER_ATTR_COEFS__PENDING: StaticString = "AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)"
 comptime SCHEMA_TEXT_MLPCLASSIFIER_ATTR_INTERCEPTS__PENDING: StaticString = "AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)"
 comptime SCHEMA_TEXT_MLPCLASSIFIER_ATTR_N_LAYERS__PENDING: StaticString = "AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)"
@@ -4547,6 +4546,7 @@ comptime SCHEMA_TEXT_GAUSSIANNB_PRIORS_KIND7: StaticString = "TypeError: {estima
 comptime SCHEMA_TEXT_GAUSSIANNB_PRIORS_LENGTH: StaticString = "mojolearn: GaussianNB: number of priors must match number of classes"
 comptime SCHEMA_TEXT_GAUSSIANNB_PRIORS_NONNEG: StaticString = "mojolearn: GaussianNB: priors must be non-negative"
 comptime SCHEMA_TEXT_GAUSSIANNB_PRIORS_SUMONE: StaticString = "mojolearn: GaussianNB: the sum of the priors should be 1"
+comptime SCHEMA_TEXT_GAUSSIANNB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_MULTINOMIALNB_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_MULTINOMIALNB_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_MULTINOMIALNB_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -4571,6 +4571,7 @@ comptime SCHEMA_TEXT_MULTINOMIALNB_CLASS_PRIOR_NONNEG: StaticString = "mojolearn
 comptime SCHEMA_TEXT_MULTINOMIALNB_FIT_PRIOR_KIND5: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_MULTINOMIALNB_FIT_PRIOR_KIND6: StaticString = "TypeError: {estimator}: fit_prior takes bool, not an array"
 comptime SCHEMA_TEXT_MULTINOMIALNB_FIT_PRIOR_KIND7: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a dict"
+comptime SCHEMA_TEXT_MULTINOMIALNB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_BERNOULLINB_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BERNOULLINB_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BERNOULLINB_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -4599,6 +4600,7 @@ comptime SCHEMA_TEXT_BERNOULLINB_CLASS_PRIOR_NONNEG: StaticString = "mojolearn: 
 comptime SCHEMA_TEXT_BERNOULLINB_FIT_PRIOR_KIND5: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_BERNOULLINB_FIT_PRIOR_KIND6: StaticString = "TypeError: {estimator}: fit_prior takes bool, not an array"
 comptime SCHEMA_TEXT_BERNOULLINB_FIT_PRIOR_KIND7: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a dict"
+comptime SCHEMA_TEXT_BERNOULLINB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_COMPLEMENTNB_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_COMPLEMENTNB_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_COMPLEMENTNB_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -4626,6 +4628,7 @@ comptime SCHEMA_TEXT_COMPLEMENTNB_FIT_PRIOR_KIND7: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_COMPLEMENTNB_NORM_KIND5: StaticString = "TypeError: {estimator}: norm takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_COMPLEMENTNB_NORM_KIND6: StaticString = "TypeError: {estimator}: norm takes bool, not an array"
 comptime SCHEMA_TEXT_COMPLEMENTNB_NORM_KIND7: StaticString = "TypeError: {estimator}: norm takes bool, not a dict"
+comptime SCHEMA_TEXT_COMPLEMENTNB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_CATEGORICALNB_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_CATEGORICALNB_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_CATEGORICALNB_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -4652,6 +4655,7 @@ comptime SCHEMA_TEXT_CATEGORICALNB_MIN_CATEGORIES_KIND7: StaticString = "TypeErr
 comptime SCHEMA_TEXT_CATEGORICALNB_FIT_PRIOR_KIND5: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_CATEGORICALNB_FIT_PRIOR_KIND6: StaticString = "TypeError: {estimator}: fit_prior takes bool, not an array"
 comptime SCHEMA_TEXT_CATEGORICALNB_FIT_PRIOR_KIND7: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a dict"
+comptime SCHEMA_TEXT_CATEGORICALNB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_CATEGORICALNB_ATTR_CATEGORY_COUNT__PENDING: StaticString = "AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)"
 comptime SCHEMA_TEXT_CATEGORICALNB_ATTR_FEATURE_LOG_PROB__PENDING: StaticString = "AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)"
 comptime SCHEMA_TEXT_NEARESTNEIGHBORS_ALGORITHM_KIND0: StaticString = "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
@@ -5887,7 +5891,6 @@ comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND3: StaticString =
 comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND5: StaticString = "copy, with_mean and with_std must be bools"
 comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND6: StaticString = "TypeError: {estimator}: copy takes bool or None, not an array"
 comptime SCHEMA_TEXT_STANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool or None, not a dict"
-comptime SCHEMA_TEXT_STANDARDSCALER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: StandardScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it and takes no sample weights, mojolearn_member_fit runs FIT only; the member serves it)"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND0: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND1: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_MINMAXSCALER_COPY_KIND3: StaticString = "copy must be a bool"
@@ -5926,7 +5929,6 @@ comptime SCHEMA_TEXT_MINMAXSCALER_DEVICE_KIND5: StaticString = "TypeError: {esti
 comptime SCHEMA_TEXT_MINMAXSCALER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_MINMAXSCALER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_MINMAXSCALER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_MINMAXSCALER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: MinMaxScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it, mojolearn_member_fit runs FIT only; the member serves it)"
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_COPY_KIND0: StaticString = "copy, with_mean and with_std must be bools"
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_COPY_KIND1: StaticString = "copy, with_mean and with_std must be bools"
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_COPY_KIND3: StaticString = "copy, with_mean and with_std must be bools"
@@ -5974,7 +5976,6 @@ comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND3: StaticStri
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND5: StaticString = "copy, with_mean and with_std must be bools"
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND6: StaticString = "TypeError: {estimator}: copy takes bool or None, not an array"
 comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_INVERSE_TRANSFORM_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool or None, not a dict"
-comptime SCHEMA_TEXT_HOSTSTANDARDSCALER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: StandardScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it and takes no sample weights, mojolearn_member_fit runs FIT only; the member serves it)"
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_COPY_KIND0: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_COPY_KIND1: StaticString = "copy must be a bool"
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_COPY_KIND3: StaticString = "copy must be a bool"
@@ -6013,7 +6014,6 @@ comptime SCHEMA_TEXT_HOSTMINMAXSCALER_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_HOSTMINMAXSCALER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_HOSTMINMAXSCALER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: MinMaxScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it, mojolearn_member_fit runs FIT only; the member serves it)"
 comptime SCHEMA_TEXT_VARIANCETHRESHOLD_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_VARIANCETHRESHOLD_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_VARIANCETHRESHOLD_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -6046,7 +6046,6 @@ comptime SCHEMA_TEXT_SELECTKBEST_K_KIND4: StaticString = "TypeError: int() argum
 comptime SCHEMA_TEXT_SELECTKBEST_K_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_SELECTKBEST_K_KIND6: StaticString = "TypeError: {estimator}: k takes int or str, not an array"
 comptime SCHEMA_TEXT_SELECTKBEST_K_KIND7: StaticString = "TypeError: {estimator}: k takes int or str, not a dict"
-comptime SCHEMA_TEXT_LSTMREGRESSOR_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: LSTMRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)"
 comptime SCHEMA_TEXT_LSTMREGRESSOR_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_LSTMREGRESSOR_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_LSTMREGRESSOR_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -6176,7 +6175,6 @@ comptime SCHEMA_TEXT_LSTMREGRESSOR_PREDICT_CHUNK_KIND5: StaticString = "ValueErr
 comptime SCHEMA_TEXT_LSTMREGRESSOR_PREDICT_CHUNK_KIND6: StaticString = "TypeError: {estimator}: predict_chunk takes int, not an array"
 comptime SCHEMA_TEXT_LSTMREGRESSOR_PREDICT_CHUNK_KIND7: StaticString = "TypeError: {estimator}: predict_chunk takes int, not a dict"
 comptime SCHEMA_TEXT_LSTMREGRESSOR_PREDICT_CHUNK_LOW: StaticString = "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"
-comptime SCHEMA_TEXT_LSTMCLASSIFIER_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: LSTMClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)"
 comptime SCHEMA_TEXT_LSTMCLASSIFIER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_LSTMCLASSIFIER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_LSTMCLASSIFIER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -6306,7 +6304,7 @@ comptime SCHEMA_TEXT_LSTMCLASSIFIER_PREDICT_CHUNK_KIND5: StaticString = "ValueEr
 comptime SCHEMA_TEXT_LSTMCLASSIFIER_PREDICT_CHUNK_KIND6: StaticString = "TypeError: {estimator}: predict_chunk takes int, not an array"
 comptime SCHEMA_TEXT_LSTMCLASSIFIER_PREDICT_CHUNK_KIND7: StaticString = "TypeError: {estimator}: predict_chunk takes int, not a dict"
 comptime SCHEMA_TEXT_LSTMCLASSIFIER_PREDICT_CHUNK_LOW: StaticString = "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"
-comptime SCHEMA_TEXT_GRUREGRESSOR_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: GRURegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)"
+comptime SCHEMA_TEXT_LSTMCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_GRUREGRESSOR_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_GRUREGRESSOR_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_GRUREGRESSOR_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -6436,7 +6434,6 @@ comptime SCHEMA_TEXT_GRUREGRESSOR_PREDICT_CHUNK_KIND5: StaticString = "ValueErro
 comptime SCHEMA_TEXT_GRUREGRESSOR_PREDICT_CHUNK_KIND6: StaticString = "TypeError: {estimator}: predict_chunk takes int, not an array"
 comptime SCHEMA_TEXT_GRUREGRESSOR_PREDICT_CHUNK_KIND7: StaticString = "TypeError: {estimator}: predict_chunk takes int, not a dict"
 comptime SCHEMA_TEXT_GRUREGRESSOR_PREDICT_CHUNK_LOW: StaticString = "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"
-comptime SCHEMA_TEXT_GRUCLASSIFIER_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: GRUClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)"
 comptime SCHEMA_TEXT_GRUCLASSIFIER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_GRUCLASSIFIER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_GRUCLASSIFIER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -6566,7 +6563,7 @@ comptime SCHEMA_TEXT_GRUCLASSIFIER_PREDICT_CHUNK_KIND5: StaticString = "ValueErr
 comptime SCHEMA_TEXT_GRUCLASSIFIER_PREDICT_CHUNK_KIND6: StaticString = "TypeError: {estimator}: predict_chunk takes int, not an array"
 comptime SCHEMA_TEXT_GRUCLASSIFIER_PREDICT_CHUNK_KIND7: StaticString = "TypeError: {estimator}: predict_chunk takes int, not a dict"
 comptime SCHEMA_TEXT_GRUCLASSIFIER_PREDICT_CHUNK_LOW: StaticString = "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"
-comptime SCHEMA_TEXT_RNNREGRESSOR_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: RNNRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)"
+comptime SCHEMA_TEXT_GRUCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_RNNREGRESSOR_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_RNNREGRESSOR_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_RNNREGRESSOR_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -6701,7 +6698,6 @@ comptime SCHEMA_TEXT_RNNREGRESSOR_PREDICT_CHUNK_KIND5: StaticString = "ValueErro
 comptime SCHEMA_TEXT_RNNREGRESSOR_PREDICT_CHUNK_KIND6: StaticString = "TypeError: {estimator}: predict_chunk takes int, not an array"
 comptime SCHEMA_TEXT_RNNREGRESSOR_PREDICT_CHUNK_KIND7: StaticString = "TypeError: {estimator}: predict_chunk takes int, not a dict"
 comptime SCHEMA_TEXT_RNNREGRESSOR_PREDICT_CHUNK_LOW: StaticString = "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"
-comptime SCHEMA_TEXT_RNNCLASSIFIER_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: RNNClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)"
 comptime SCHEMA_TEXT_RNNCLASSIFIER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_RNNCLASSIFIER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_RNNCLASSIFIER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -6836,6 +6832,7 @@ comptime SCHEMA_TEXT_RNNCLASSIFIER_PREDICT_CHUNK_KIND5: StaticString = "ValueErr
 comptime SCHEMA_TEXT_RNNCLASSIFIER_PREDICT_CHUNK_KIND6: StaticString = "TypeError: {estimator}: predict_chunk takes int, not an array"
 comptime SCHEMA_TEXT_RNNCLASSIFIER_PREDICT_CHUNK_KIND7: StaticString = "TypeError: {estimator}: predict_chunk takes int, not a dict"
 comptime SCHEMA_TEXT_RNNCLASSIFIER_PREDICT_CHUNK_LOW: StaticString = "rnn_predict: N, T and chunk must be >= 1 and N < 2^24"
+comptime SCHEMA_TEXT_RNNCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_SGDCLASSIFIER_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_SGDCLASSIFIER_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_SGDCLASSIFIER_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -7899,6 +7896,7 @@ comptime SCHEMA_TEXT_MINIBATCHKMEANS_DEVICE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_MINIBATCHKMEANS_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_MINIBATCHKMEANS_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_MINIBATCHKMEANS_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_MINIBATCHKMEANS_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: MiniBatchKMeans.partial_fit is not served yet (the member's step takes the stream state its public door keeps on the model, nine step words and the lent previous centres, counts and weights: x_cluster/xcluster_member.mojo MEMBER_OP_PARTIAL_FIT of kind 0; that state is not kept by the core)"
 comptime SCHEMA_TEXT_BISECTINGKMEANS_INIT_KIND0: StaticString = "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'"
 comptime SCHEMA_TEXT_BISECTINGKMEANS_INIT_KIND1: StaticString = "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'"
 comptime SCHEMA_TEXT_BISECTINGKMEANS_INIT_KIND2: StaticString = "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'"
@@ -11450,7 +11448,6 @@ def _estimator_0() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     # numeric_mode
@@ -11669,7 +11666,6 @@ def _estimator_1() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(4)
@@ -11869,7 +11865,6 @@ def _estimator_2() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.route_words.append(1)
@@ -11943,7 +11938,6 @@ def _estimator_3() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_FIT_CHECKPOINT
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -12280,7 +12274,6 @@ def _estimator_4() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 5
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -12716,7 +12709,6 @@ def _estimator_5() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -13160,7 +13152,6 @@ def _estimator_6() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
@@ -13392,7 +13383,6 @@ def _estimator_7() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(2)
@@ -13611,7 +13601,6 @@ def _estimator_8() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     # bandwidth
@@ -13812,7 +13801,6 @@ def _estimator_9() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 2)
@@ -14034,7 +14022,6 @@ def _estimator_10() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(10)
@@ -14303,7 +14290,6 @@ def _estimator_11() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -14523,7 +14509,6 @@ def _estimator_12() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.mode_word = 8
     e.mode_identical = 0.0
     e.mode_fast = 1.0
@@ -14923,7 +14908,6 @@ def _estimator_13() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.mode_word = 8
     e.mode_identical = 0.0
     e.mode_fast = 1.0
@@ -15301,7 +15285,6 @@ def _estimator_14() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_FORECASTER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -15510,7 +15493,6 @@ def _estimator_15() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_FORECASTER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -15672,7 +15654,6 @@ def _estimator_16() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_FORECASTER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -15832,7 +15813,6 @@ def _estimator_17() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_FORECASTER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -15992,7 +15972,6 @@ def _estimator_18() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_FORECASTER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -16152,7 +16131,6 @@ def _estimator_19() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_FORECASTER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -16312,7 +16290,6 @@ def _estimator_20() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_FORECASTER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -16467,7 +16444,6 @@ def _estimator_21() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_FORECASTER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_SERIES_MAJOR
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -17507,7 +17483,6 @@ def _estimator_24() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_GRADIENTBOOSTING_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -18391,7 +18366,6 @@ def _estimator_25() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -19104,7 +19078,6 @@ def _estimator_26() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
@@ -19804,7 +19777,6 @@ def _estimator_27() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_ORDEREDRMSE_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
@@ -19955,7 +19927,6 @@ def _estimator_28() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
@@ -20053,7 +20024,6 @@ def _estimator_29() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -20320,7 +20290,6 @@ def _estimator_30() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -20557,7 +20526,6 @@ def _estimator_31() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_HDBSCAN_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -20757,7 +20725,6 @@ def _estimator_32() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
@@ -21041,7 +21008,6 @@ def _estimator_33() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     # device
@@ -21374,7 +21340,6 @@ def _estimator_34() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     # kernel
@@ -21553,7 +21518,6 @@ def _estimator_35() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(1)
@@ -21658,7 +21622,6 @@ def _estimator_36() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -21803,7 +21766,6 @@ def _estimator_37() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
@@ -22246,7 +22208,6 @@ def _estimator_38() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
@@ -22979,7 +22940,6 @@ def _estimator_42() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -23244,7 +23204,6 @@ def _estimator_43() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -23482,7 +23441,6 @@ def _estimator_44() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -23715,7 +23673,6 @@ def _estimator_45() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -23955,7 +23912,6 @@ def _estimator_46() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE
     e.mode_word = 19
     e.mode_identical = 1.0
@@ -24565,7 +24521,6 @@ def _estimator_47() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.route_words.append(2)
     e.route_words.append(11)
     # n_init
@@ -24836,7 +24791,6 @@ def _estimator_48() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_FIT_CHECKPOINT
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -25231,7 +25185,6 @@ def _estimator_48() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 3, 0, -1, 0)
-    m1.c_pending = String(SCHEMA_TEXT_MLPREGRESSOR_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m2^)
@@ -25274,7 +25227,6 @@ def _estimator_49() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_FIT_CHECKPOINT
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -25717,7 +25669,6 @@ def _estimator_50() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
@@ -25790,6 +25741,7 @@ def _estimator_50() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 63, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_GAUSSIANNB_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
     e.methods.append(m2^)
@@ -25827,7 +25779,6 @@ def _estimator_51() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -25910,6 +25861,7 @@ def _estimator_51() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 63, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_MULTINOMIALNB_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
     e.methods.append(m2^)
@@ -25945,7 +25897,6 @@ def _estimator_52() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.fixed_index.append(2)
@@ -26059,6 +26010,7 @@ def _estimator_52() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 63, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_BERNOULLINB_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
     e.methods.append(m2^)
@@ -26094,7 +26046,6 @@ def _estimator_53() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
@@ -26188,6 +26139,7 @@ def _estimator_53() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 63, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_COMPLEMENTNB_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
     e.methods.append(m2^)
@@ -26223,7 +26175,6 @@ def _estimator_54() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
@@ -26343,6 +26294,7 @@ def _estimator_54() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 63, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_CATEGORICALNB_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
     e.methods.append(m2^)
@@ -26383,7 +26335,6 @@ def _estimator_55() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     var c0 = SchemaCond(SCHEMA_COND_CODES, 1)
@@ -26586,7 +26537,6 @@ def _estimator_56() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
@@ -26826,7 +26776,6 @@ def _estimator_57() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
@@ -27062,7 +27011,6 @@ def _estimator_58() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_RADIUSNEIGHBORS_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
@@ -27220,7 +27168,6 @@ def _estimator_59() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_RADIUSNEIGHBORSCLASSIFIER_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
@@ -27464,7 +27411,6 @@ def _estimator_60() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_RADIUSNEIGHBORSREGRESSOR_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
@@ -27685,7 +27631,6 @@ def _estimator_61() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 1
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_IVFINDEX_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
@@ -27838,7 +27783,6 @@ def _estimator_62() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(3)
@@ -27976,7 +27920,6 @@ def _estimator_63() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
@@ -28128,7 +28071,6 @@ def _estimator_64() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.fixed_index.append(3)
@@ -28262,7 +28204,6 @@ def _estimator_65() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(6)
@@ -28397,7 +28338,6 @@ def _estimator_66() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(1)
@@ -28464,7 +28404,6 @@ def _estimator_67() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     # device
@@ -28530,7 +28469,6 @@ def _estimator_68() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     # device
@@ -28604,7 +28542,6 @@ def _estimator_69() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     # device
@@ -28723,7 +28660,6 @@ def _estimator_70() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     e.fixed_index.append(6)
@@ -28862,7 +28798,6 @@ def _estimator_71() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.mode_word = 6
     e.mode_identical = 1.0
     e.mode_fast = 0.0
@@ -28954,7 +28889,6 @@ def _estimator_72() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
     e.fixed_index.append(4)
@@ -29094,7 +29028,6 @@ def _estimator_73() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
     e.fixed_index.append(6)
@@ -29289,7 +29222,6 @@ def _estimator_74() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
     e.fixed_index.append(8)
@@ -29502,7 +29434,6 @@ def _estimator_75() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
     e.fixed_index.append(1)
@@ -29767,7 +29698,6 @@ def _estimator_76() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
     e.fixed_index.append(1)
@@ -29984,7 +29914,6 @@ def _estimator_77() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_TARGETENCODER_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(12.0)
@@ -30157,7 +30086,6 @@ def _estimator_78() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
     e.fixed_index.append(1)
@@ -30216,7 +30144,6 @@ def _estimator_79() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
     e.fixed_index.append(1)
@@ -30281,7 +30208,6 @@ def _estimator_80() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
     e.fixed_index.append(5)
@@ -30391,7 +30317,6 @@ def _estimator_81() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(15.0)
     e.fixed_index.append(4)
@@ -30467,7 +30392,6 @@ def _estimator_82() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(16.0)
     e.fixed_index.append(1)
@@ -30513,7 +30437,6 @@ def _estimator_83() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(17.0)
     e.fixed_index.append(9)
@@ -30720,7 +30643,6 @@ def _estimator_84() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_LABELENCODER_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(18.0)
@@ -30765,7 +30687,6 @@ def _estimator_85() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_LABELBINARIZER_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(18.0)
@@ -30981,7 +30902,6 @@ def _estimator_86() -> SchemaEstimator:
     m3.params.append(m3_p0^)
     e.methods.append(m3^)
     var m4 = SchemaMethod("partial_fit", 11, 0, 9, 0, -1, 0)
-    m4.c_pending = String(SCHEMA_TEXT_STANDARDSCALER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m4^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
@@ -31094,7 +31014,6 @@ def _estimator_87() -> SchemaEstimator:
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
     e.methods.append(m3^)
     var m4 = SchemaMethod("partial_fit", 11, 0, 1, 0, -1, 0)
-    m4.c_pending = String(SCHEMA_TEXT_MINMAXSCALER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m4^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
@@ -31237,7 +31156,6 @@ def _estimator_88() -> SchemaEstimator:
     m3.params.append(m3_p0^)
     e.methods.append(m3^)
     var m4 = SchemaMethod("partial_fit", 11, 0, 9, 0, -1, 0)
-    m4.c_pending = String(SCHEMA_TEXT_HOSTSTANDARDSCALER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m4^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
@@ -31352,7 +31270,6 @@ def _estimator_89() -> SchemaEstimator:
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
     e.methods.append(m3^)
     var m4 = SchemaMethod("partial_fit", 11, 0, 1, 0, -1, 0)
-    m4.c_pending = String(SCHEMA_TEXT_HOSTMINMAXSCALER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m4^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
@@ -31377,7 +31294,6 @@ def _estimator_90() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
@@ -31432,7 +31348,6 @@ def _estimator_91() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
@@ -31537,8 +31452,6 @@ def _estimator_92() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
-    e.c_pending = String(SCHEMA_TEXT_LSTMREGRESSOR_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(1)
@@ -32194,8 +32107,6 @@ def _estimator_93() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
-    e.c_pending = String(SCHEMA_TEXT_LSTMCLASSIFIER_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(1)
@@ -32821,6 +32732,7 @@ def _estimator_93() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 535, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 535, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_LSTMCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 2, 1)
     e.methods.append(m2^)
@@ -32856,8 +32768,6 @@ def _estimator_94() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
-    e.c_pending = String(SCHEMA_TEXT_GRUREGRESSOR_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(1)
@@ -33513,8 +33423,6 @@ def _estimator_95() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
-    e.c_pending = String(SCHEMA_TEXT_GRUCLASSIFIER_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(1)
@@ -34140,6 +34048,7 @@ def _estimator_95() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 535, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 535, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_GRUCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 2, 1)
     e.methods.append(m2^)
@@ -34175,8 +34084,6 @@ def _estimator_96() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
-    e.c_pending = String(SCHEMA_TEXT_RNNREGRESSOR_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(8)
@@ -34841,8 +34748,6 @@ def _estimator_97() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
-    e.c_pending = String(SCHEMA_TEXT_RNNCLASSIFIER_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(8)
@@ -35477,6 +35382,7 @@ def _estimator_97() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 535, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 535, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_RNNCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 2, 1)
     e.methods.append(m2^)
@@ -35512,7 +35418,6 @@ def _estimator_98() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
@@ -35931,7 +35836,6 @@ def _estimator_99() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -36305,7 +36209,6 @@ def _estimator_100() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
@@ -36626,7 +36529,6 @@ def _estimator_101() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
@@ -36933,7 +36835,6 @@ def _estimator_102() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
@@ -37211,7 +37112,6 @@ def _estimator_103() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
@@ -37491,7 +37391,6 @@ def _estimator_104() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 2)
@@ -37793,7 +37692,6 @@ def _estimator_105() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     var c0 = SchemaCond(SCHEMA_COND_CODES, 0)
@@ -37985,7 +37883,6 @@ def _estimator_106() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.mode_word = 8
     e.mode_identical = 0.0
     e.mode_fast = 1.0
@@ -38332,7 +38229,6 @@ def _estimator_107() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.mode_word = 8
     e.mode_identical = 0.0
     e.mode_fast = 1.0
@@ -38665,7 +38561,6 @@ def _estimator_108() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fit_flags = SCHEMA_FIT_FLAG_TSNE_FIT_RESOLVE
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
@@ -38895,7 +38790,6 @@ def _estimator_109() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 2)
@@ -39146,6 +39040,7 @@ def _estimator_109() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 9, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 9, 0, -1, 0)
+    m1.c_pending = String(SCHEMA_TEXT_MINIBATCHKMEANS_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_predict", 3, 4, 9, 1, 2, 2)
     e.methods.append(m2^)
@@ -39182,7 +39077,6 @@ def _estimator_110() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     # init
@@ -39405,7 +39299,6 @@ def _estimator_111() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     # seeds
@@ -39551,7 +39444,6 @@ def _estimator_112() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
@@ -39917,7 +39809,6 @@ def _estimator_113() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     # affinity
@@ -40132,7 +40023,6 @@ def _estimator_114() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     # covariance_type
@@ -40467,7 +40357,6 @@ def _estimator_115() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     # batch_size
@@ -40588,7 +40477,6 @@ def _estimator_116() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
@@ -40911,7 +40799,6 @@ def _estimator_117() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     e.fixed_index.append(3)
@@ -41049,7 +40936,6 @@ def _estimator_118() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
@@ -41218,7 +41104,6 @@ def _estimator_119() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
     var c0 = SchemaCond(SCHEMA_COND_NOT_CODES, 2)
@@ -41455,7 +41340,6 @@ def _estimator_120() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
     e.fixed_index.append(5)
@@ -41640,7 +41524,6 @@ def _estimator_121() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
@@ -41970,7 +41853,6 @@ def _estimator_122() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
@@ -42330,7 +42212,6 @@ def _estimator_123() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
@@ -42522,7 +42403,6 @@ def _estimator_124() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(12.0)
     # method
@@ -42726,7 +42606,6 @@ def _estimator_125() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
     # numeric_mode
@@ -42958,7 +42837,6 @@ def _estimator_126() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
     e.fixed_index.append(4)
@@ -43072,7 +42950,6 @@ def _estimator_127() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
     # contamination
@@ -43217,7 +43094,6 @@ def _estimator_128() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(15.0)
@@ -43519,7 +43395,6 @@ def _estimator_129() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(16.0)
     e.route_words.append(1)
@@ -43788,7 +43663,6 @@ def _estimator_130() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(17.0)
     e.fixed_index.append(12)
@@ -44057,7 +43931,6 @@ def _estimator_131() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(18.0)
     e.route_words.append(1)
@@ -44317,7 +44190,6 @@ def _estimator_132() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(19.0)
     e.route_words.append(1)
@@ -44431,7 +44303,6 @@ def _estimator_133() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(20.0)
@@ -44611,7 +44482,6 @@ def _estimator_134() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.fixed_index.append(3)
@@ -44764,7 +44634,6 @@ def _estimator_135() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
@@ -44917,7 +44786,6 @@ def _estimator_136() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
@@ -45133,7 +45001,6 @@ def _estimator_137() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     # numeric_mode
@@ -45273,7 +45140,6 @@ def _estimator_138() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     # numeric_mode
@@ -45485,7 +45351,6 @@ def _estimator_139() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     # numeric_mode
@@ -45685,7 +45550,6 @@ def _estimator_140() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     e.fixed_index.append(3)
@@ -45834,7 +45698,6 @@ def _estimator_141() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
     # numeric_mode
@@ -46010,7 +45873,6 @@ def _estimator_142() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
     # numeric_mode
@@ -46160,7 +46022,6 @@ def _estimator_143() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
@@ -46338,7 +46199,6 @@ def _estimator_144() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 5)
@@ -46501,7 +46361,6 @@ def _estimator_145() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
@@ -46787,7 +46646,6 @@ def _estimator_146() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(12.0)
@@ -47096,7 +46954,6 @@ def _estimator_147() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
@@ -47382,7 +47239,6 @@ def _estimator_148() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.finish = 6
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
@@ -47493,7 +47349,6 @@ def _estimator_149() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     # metric
@@ -47591,7 +47446,6 @@ def _estimator_150() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
@@ -47783,7 +47637,6 @@ def _estimator_151() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     var c0 = SchemaCond(SCHEMA_COND_EQUALS, 5)
@@ -48032,7 +47885,6 @@ def _estimator_152() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     # kernel
@@ -48280,7 +48132,6 @@ def _estimator_153() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     # gamma
@@ -48377,7 +48228,6 @@ def _estimator_154() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     var c0 = SchemaCond(SCHEMA_COND_NONE, 0)
@@ -48468,7 +48318,6 @@ def _estimator_155() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     # n_components
@@ -48564,7 +48413,6 @@ def _estimator_156() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_LABELPROPAGATION_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
@@ -48722,7 +48570,6 @@ def _estimator_157() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.c_pending = String(SCHEMA_TEXT_LABELSPREADING_CPENDING)
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
@@ -48903,7 +48750,6 @@ def _estimator_158() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
     # missing_values
@@ -49034,7 +48880,6 @@ def _estimator_159() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
-    e.routed = False
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
     var c0 = SchemaCond(SCHEMA_COND_NONE, 0)

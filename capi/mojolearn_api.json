@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 8,
-  "schema_hash": 544336964914827586,
+  "schema_hash": 85711352911108453,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -76,7 +76,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -329,7 +329,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -574,7 +574,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -713,7 +713,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -1007,7 +1007,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -1293,7 +1293,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -1657,7 +1657,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -1939,7 +1939,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -2182,7 +2182,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -2402,7 +2402,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -2625,7 +2625,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -3010,7 +3010,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -3324,7 +3324,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -3673,7 +3673,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -3948,7 +3948,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -4251,7 +4251,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -4416,7 +4416,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -4581,7 +4581,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -4746,7 +4746,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -4911,7 +4911,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -5076,7 +5076,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -5238,7 +5238,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -6112,7 +6112,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)",
       "params": [
         {
@@ -6774,7 +6774,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)",
       "params": [
         {
@@ -7382,7 +7382,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)",
       "params": [
         {
@@ -7905,7 +7905,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words and the fit's required row permutation are the GBDT validator pass's)",
       "params": [
         {
@@ -8057,7 +8057,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its validator and packer gbdt_config_words are the GBDT validator pass's)",
       "params": [
         {
@@ -8202,7 +8202,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -8558,7 +8558,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -8879,7 +8879,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)",
       "params": [
         {
@@ -9087,7 +9087,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -9327,7 +9327,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -9594,7 +9594,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -9809,7 +9809,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -9969,7 +9969,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -10188,7 +10188,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -10599,7 +10599,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -11514,7 +11514,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -11816,7 +11816,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -12076,7 +12076,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -12384,7 +12384,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -12652,7 +12652,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -13042,7 +13042,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -13445,7 +13445,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -13735,8 +13735,7 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          },
-          "c_pending": "NotImplementedError: mojolearn core C API: MLPRegressor.partial_fit is not served yet (mojolearn_member_fit runs the member's FIT only and mojolearn_member_call refuses PARTIAL_FIT: no C entry sends MEMBER_OP_PARTIAL_FIT)"
+          }
         },
         {
           "name": "predict",
@@ -13902,7 +13901,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -14193,7 +14192,7 @@
             "shape": null,
             "role": "values"
           },
-          "c_pending": "NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (mojolearn_member_fit runs the member's FIT only and mojolearn_member_call refuses PARTIAL_FIT: no C entry sends MEMBER_OP_PARTIAL_FIT)"
+          "c_pending": "NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -14388,7 +14387,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -14513,7 +14512,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -14698,7 +14698,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -14827,7 +14827,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -15006,7 +15007,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -15143,7 +15144,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -15321,7 +15323,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -15458,7 +15460,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -15637,7 +15640,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -15774,7 +15777,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -15963,7 +15967,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -16147,7 +16151,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -16429,7 +16433,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -16683,7 +16687,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)",
       "params": [
         {
@@ -16804,7 +16808,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)",
       "params": [
         {
@@ -17070,7 +17074,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)",
       "params": [
         {
@@ -17296,7 +17300,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)",
       "params": [
         {
@@ -17439,7 +17443,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -17702,7 +17706,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -17963,7 +17967,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -18212,7 +18216,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -18387,7 +18391,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -18533,7 +18537,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -18664,7 +18668,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -18800,7 +18804,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -18948,7 +18952,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -19147,7 +19151,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -19308,7 +19312,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -19474,7 +19478,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -19693,7 +19697,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -19904,7 +19908,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -20093,7 +20097,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -20296,7 +20300,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)",
       "params": [
         {
@@ -20484,7 +20488,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -20597,7 +20601,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -20731,7 +20735,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -20882,7 +20886,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -21038,7 +21042,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -21202,7 +21206,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -21441,7 +21445,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)",
       "params": [
         {
@@ -21567,7 +21571,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])",
       "params": [
         {
@@ -21927,8 +21931,7 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          },
-          "c_pending": "NotImplementedError: mojolearn core C API: StandardScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it and takes no sample weights, mojolearn_member_fit runs FIT only; the member serves it)"
+          }
         }
       ],
       "attributes": [
@@ -22136,8 +22139,7 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          },
-          "c_pending": "NotImplementedError: mojolearn core C API: MinMaxScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it, mojolearn_member_fit runs FIT only; the member serves it)"
+          }
         }
       ],
       "attributes": [
@@ -22382,8 +22384,7 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          },
-          "c_pending": "NotImplementedError: mojolearn core C API: StandardScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it and takes no sample weights, mojolearn_member_fit runs FIT only; the member serves it)"
+          }
         }
       ],
       "attributes": [
@@ -22568,8 +22569,7 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          },
-          "c_pending": "NotImplementedError: mojolearn core C API: MinMaxScaler.partial_fit is not served yet (no C call runs MOJOLEARN_OP_PARTIAL_FIT: mojolearn_member_call refuses it, mojolearn_member_fit runs FIT only; the member serves it)"
+          }
         }
       ],
       "attributes": [
@@ -22639,7 +22639,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -22759,7 +22759,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -22931,8 +22931,8 @@
         "identical",
         "fast"
       ],
-      "routed": false,
-      "c_pending": "NotImplementedError: mojolearn core C API: LSTMRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
+      "routed": true,
+      "c_pending": null,
       "params": [
         {
           "name": "hidden_size",
@@ -23349,8 +23349,8 @@
         "identical",
         "fast"
       ],
-      "routed": false,
-      "c_pending": "NotImplementedError: mojolearn core C API: LSTMClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
+      "routed": true,
+      "c_pending": null,
       "params": [
         {
           "name": "hidden_size",
@@ -23633,7 +23633,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -23796,8 +23797,8 @@
         "identical",
         "fast"
       ],
-      "routed": false,
-      "c_pending": "NotImplementedError: mojolearn core C API: GRURegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
+      "routed": true,
+      "c_pending": null,
       "params": [
         {
           "name": "hidden_size",
@@ -24214,8 +24215,8 @@
         "identical",
         "fast"
       ],
-      "routed": false,
-      "c_pending": "NotImplementedError: mojolearn core C API: GRUClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
+      "routed": true,
+      "c_pending": null,
       "params": [
         {
           "name": "hidden_size",
@@ -24498,7 +24499,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -24661,8 +24663,8 @@
         "identical",
         "fast"
       ],
-      "routed": false,
-      "c_pending": "NotImplementedError: mojolearn core C API: RNNRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
+      "routed": true,
+      "c_pending": null,
       "params": [
         {
           "name": "hidden_size",
@@ -25083,8 +25085,8 @@
         "identical",
         "fast"
       ],
-      "routed": false,
-      "c_pending": "NotImplementedError: mojolearn core C API: RNNClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
+      "routed": true,
+      "c_pending": null,
       "params": [
         {
           "name": "hidden_size",
@@ -25371,7 +25373,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"
         },
         {
           "name": "predict",
@@ -25534,7 +25537,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -25953,7 +25956,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -26303,7 +26306,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -26654,7 +26657,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -26988,7 +26991,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -27283,7 +27286,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -27565,7 +27568,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -27811,7 +27814,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -27971,7 +27974,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -28288,7 +28291,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -28532,7 +28535,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -28743,7 +28746,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -28931,7 +28934,8 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "c_pending": "NotImplementedError: mojolearn core C API: MiniBatchKMeans.partial_fit is not served yet (the member's step takes the stream state its public door keeps on the model, nine step words and the lent previous centres, counts and weights: x_cluster/xcluster_member.mojo MEMBER_OP_PARTIAL_FIT of kind 0; that state is not kept by the core)"
         },
         {
           "name": "fit_predict",
@@ -29131,7 +29135,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -29456,7 +29460,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -29651,7 +29655,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -29906,7 +29910,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -30127,7 +30131,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -30503,7 +30507,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -30764,7 +30768,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -31056,7 +31060,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -31250,7 +31254,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -31470,7 +31474,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -31744,7 +31748,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -32019,7 +32023,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -32333,7 +32337,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -32663,7 +32667,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -32887,7 +32891,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -33152,7 +33156,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -33426,7 +33430,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -33612,7 +33616,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -33906,7 +33910,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -34248,7 +34252,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -34491,7 +34495,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -34728,7 +34732,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -34948,7 +34952,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -35089,7 +35093,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -35258,7 +35262,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -35480,7 +35484,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -35702,7 +35706,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -35945,7 +35949,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -36169,7 +36173,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -36448,7 +36452,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -36718,7 +36722,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -36958,7 +36962,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -37214,7 +37218,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -37432,7 +37436,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -37694,7 +37698,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -37930,7 +37934,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -38232,7 +38236,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -38549,7 +38553,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -38921,7 +38925,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -39154,7 +39158,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -39393,7 +39397,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -39649,7 +39653,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -39953,7 +39957,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -40215,7 +40219,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -40362,7 +40366,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -40495,7 +40499,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -40650,7 +40654,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
       "params": [
         {
@@ -40901,7 +40905,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": "NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
       "params": [
         {
@@ -41160,7 +41164,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {
@@ -41329,7 +41333,7 @@
         "identical",
         "fast"
       ],
-      "routed": false,
+      "routed": true,
       "c_pending": null,
       "params": [
         {

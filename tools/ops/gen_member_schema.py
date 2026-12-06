@@ -2391,7 +2391,15 @@ def conformance_entry(e):
     if skip:
         entry["skip"] = skip
         return entry
-    entry.update({"construct_defaults": True, "refusal": refusal_case(e)})
+    try:
+        refusal = refusal_case(e)
+    except SchemaError:
+        # No parameter of the estimator refuses a kind the generic case can state (every parameter takes every
+        # kind, or reads under a condition): the generic conformance replay has nothing to assert, so the entry is
+        # skipped WITH ITS REASON; the family's own C smoke case (capi/tests/smoke_fam2*.h) covers the estimator.
+        entry["skip"] = "no parameter refusal the generic conformance case can state; see the family's own smoke case"
+        return entry
+    entry.update({"construct_defaults": True, "refusal": refusal})
     entry.update(admit_cases(e))
     entry.update(column_cases(e))
     return entry
