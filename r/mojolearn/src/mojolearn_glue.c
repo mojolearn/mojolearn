@@ -565,6 +565,16 @@ SEXP ml_restore(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     return ptr;
 }
 
+/* The numeric labels a saved classifier was fitted on (its classes_, read by R/model.R mojolearn_save_state), given
+ * back to the restored state (mojolearn_member_labels_restore): R's doubles as they are, no copy. */
+SEXP ml_labels_restore(SEXP state, SEXP labels) {
+    ml_handle *h = ml_live(state);
+    if (TYPEOF(labels) != REALSXP || XLENGTH(labels) < 1) Rf_error("mojolearn: the saved labels are a double vector");
+    ML_CHECK("labels_restore", mojolearn_member_labels_restore(h->family, h->state, (const void *)REAL(labels),
+                                                               (int64_t)XLENGTH(labels), MOJOLEARN_DTYPE_F64));
+    return R_NilValue;
+}
+
 /* ---- lifetime ------------------------------------------------------------------------------------ */
 
 SEXP ml_is_live(SEXP state) {

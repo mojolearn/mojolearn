@@ -16,6 +16,7 @@ SEXP ml_attribute(SEXP, SEXP);
 SEXP ml_shape(SEXP);
 SEXP ml_save(SEXP);
 SEXP ml_restore(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_labels_restore(SEXP, SEXP);
 SEXP ml_is_live(SEXP);
 SEXP ml_free(SEXP);
 
@@ -29,6 +30,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_shape", (DL_FUNC)&ml_shape, 1},
     {"ml_save", (DL_FUNC)&ml_save, 1},
     {"ml_restore", (DL_FUNC)&ml_restore, 10},
+    {"ml_labels_restore", (DL_FUNC)&ml_labels_restore, 2},
     {"ml_is_live", (DL_FUNC)&ml_is_live, 1},
     {"ml_free", (DL_FUNC)&ml_free, 1},
     {NULL, NULL, 0}};

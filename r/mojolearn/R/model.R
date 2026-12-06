@@ -471,8 +471,10 @@ print.mojolearn_model <- function(x, ...) {
 mojolearn_save_state <- function(model) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
   native <- .Call(C_ml_save, .state(model))
+  # a fit on numeric labels keeps its classes in the core, not in the exported blocks: save them beside the blocks
+  labels <- if (isTRUE(model$core_labels)) as.double(attribute(model, "classes_")) else NULL
   model$state <- NULL
-  structure(list(model = model, native = native), class = "mojolearn_saved_state")
+  structure(list(model = model, native = native, labels = labels), class = "mojolearn_saved_state")
 }
 
 #' Bring back a model saved by mojolearn_save_state()
@@ -493,6 +495,8 @@ mojolearn_restore_state <- function(saved) {
   v <- .ml_values(model$estimator, model$params)
   model$state <- .Call(C_ml_restore, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
                        v$tuples, n$classes, n$blocks)
+  # the numeric labels the saved fit took, given back to the core (else the restored model would predict codes)
+  if (!is.null(saved$labels)) .Call(C_ml_labels_restore, model$state, saved$labels)
   model
 }
 
