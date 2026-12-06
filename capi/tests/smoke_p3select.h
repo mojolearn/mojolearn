@@ -1,0 +1,343 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * smoke_p3select.h: RFE AND ITERATIVEIMPUTER FROM PLAIN C (lane p3-e1d META-SELECT, 2026-12-06;
+ * docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row E1d). Included by capi_smoke.c (part `p3select`, wired by W1); uses its
+ * CHECK / OK / REFUSED / last_error. Each nested estimator is made by name and its handle FREED BEFORE the fit (the
+ * meta-estimator holds a clone: spec 3.3). Expectations come from the Python behaviour's source (file:line beside
+ * each) or from a property of the fixture, never from this library's output:
+ *
+ *   rfe_regressor   RFE(LinearRegression(), n_features_to_select=2) on y = 3 x0 - 2 x1 + 1 EXACTLY (the 12 x 4 fixture
+ *                   below, a full-rank design): the least-squares coefficients of x2 and x3 are 0, those of x0 and x1
+ *                   3 and -2, so the squared-coefficient importances (bindings/mojolearn/_prep_encode.py:1677 RFE
+ *                   docstring) eliminate x2 and x3 first: support_ [1, 1, 0, 0], ranking_ 1 for the kept columns and
+ *                   {2, 3} for the others (scikit-learn's ranking: the last removed ranks 2), n_features_ 2,
+ *                   n_features_in_ 4; transform is the kept columns bit for bit (`_SelectorMixin.transform`: a
+ *                   gather); predict reproduces y (the final LinearRegression fits it exactly; float32 tolerance) and
+ *                   score is R^2 1 (float32 tolerance); a second fit of the same values gives the same bits
+ *   rfe_classifier  RFE(LogisticRegression(), n_features_to_select=2) over the two well-separated groups of 8 rows x 3
+ *                   (every column separates them): predict returns the classes (a classifier on separable groups)
+ *   rfe_refusals    estimator=None at construction: "TypeError: mojolearn: RFE requires a mojolearn estimator; got
+ *                   NoneType" (bindings/prep_native_estimator_door.mojo:83); step=0: the fit refuses "mojolearn: step
+ *                   must be > 0" (core/prep_select_run.mojo:346, before any round: bindings/prep_select_native_door.mojo
+ *                   :653); GaussianNB (no coef_, no feature_importances_) with a round to run: the first round refuses
+ *                   "mojolearn: RFE needs an estimator with coef_ or feature_importances_" (core/prep_select_run.mojo
+ *                   :455) and with n_features_to_select = n_features (no round) the fit runs (scikit-learn reads no
+ *                   importance then: bindings/member_rfe_boundary_door.mojo:139-140)
+ *   iterimp         IterativeImputer() (the built-in Bayesian ridge) on 10 x 3 with NaN in columns 0 and 2: the output
+ *                   holds no NaN, every observed entry is the input's word (an imputer writes missing entries only:
+ *                   bindings/mojolearn/_prep_encode.py:1039-1043), n_features_in_ 3, n_features_with_missing_ 2,
+ *                   1 <= n_iter_ <= max_iter (10); with add_indicator=True the output gains one column per feature
+ *                   with a missing value in fit (0 then 2), 1.0 exactly where that feature is missing
+ *                   (`MissingIndicator`, _prep_encode.py:1090-1091); transform of a 2-column X is refused "mojolearn:
+ *                   X has 2 features, IterativeImputer was fitted with 3" (bindings/prep_encode_cats_unpack.mojo:73)
+ *   iterimp_member  IterativeImputer(estimator=BayesianRidge()) (a supplied member, its handle freed first): no NaN, the
+ *                   observed words kept; sample_posterior=True over LinearRegression (no return_std) is refused at
+ *                   the fit with "mojolearn: If 'sample_posterior' is True, the estimator must support 'return_std' in
+ *                   its 'predict' method." (bindings/prep_iterimp_native_door.mojo:169, :211-215);
+ *                   imputation_order='bogus' is refused "mojolearn: invalid imputation_order 'bogus'" (:204-207)
+ *
+ * One small part, serial by nature (its cases share one library load).
+ */
+#ifndef MOJOLEARN_SMOKE_P3SELECT_H
+#define MOJOLEARN_SMOKE_P3SELECT_H
+
+#include <math.h>
+
+enum { SELN = 12, SELD = 4, SELCN = 8, SELCD = 3, IIN = 10, IID = 3 };
+
+/* y = 3 x0 - 2 x1 + 1 exactly; x2, x3 are not in y (a full-rank design with the intercept) */
+static const float SEL_X[SELN * SELD] = {
+    1, 3, 2, 6,   2, 1, 7, 2,   3, 4, 1, 8,   4, 1, 8, 3,   5, 5, 2, 1,   6, 9, 8, 8,
+    7, 2, 1, 5,   8, 6, 8, 3,   9, 5, 2, 0,   10, 3, 8, 7,  11, 5, 4, 1,  12, 8, 5, 7,
+};
+
+static void sel_target(float *y) {
+    for (int i = 0; i < SELN; i++)
+        y[i] = 3.0f * SEL_X[i * SELD] - 2.0f * SEL_X[i * SELD + 1] + 1.0f;
+}
+
+/* two groups of 4 rows, every column separating them */
+static const float SELC_X[SELCN * SELCD] = {
+    0.0f, 1.0f, 2.0f,   0.5f, 1.5f, 2.5f,   1.0f, 0.0f, 1.0f,   0.25f, 2.0f, 0.5f,
+    10.0f, 11.0f, 12.0f, 10.5f, 11.5f, 12.5f, 11.0f, 10.0f, 11.0f, 10.25f, 12.0f, 10.5f,
+};
+static const int32_t SELC_Y[SELCN] = {0, 0, 0, 0, 1, 1, 1, 1};
+
+static int64_t sel_make(const char *name, int64_t *family) {
+    int64_t state = 0;
+    OK(mojolearn_estimator_new_named(name, 0, NULL, NULL, NULL, NULL, NULL, NULL, family, &state));
+    return state;
+}
+
+#ifdef MOJOLEARN_EST_RFE
+/* RFE(<estimator handle>, n_features_to_select=nsel, step=step) */
+static int64_t sel_rfe(int64_t nested, double nsel, double step, int64_t *family) {
+    const char *k[3] = {"estimator", "n_features_to_select", "step"};
+    int64_t kk[3] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double nn[3] = {0.0, nsel, step};
+    int64_t ii[3] = {nested, (int64_t)nsel, (int64_t)step};
+    int64_t state = 0;
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_RFE, 3, k, kk, nn, ii, NULL, NULL, NULL, family, &state));
+    return state;
+}
+
+static void sel_rfe_regressor_fit(float *kept, int64_t *ranking) {
+    int64_t lf = -1, family = -1;
+    int64_t lr = sel_make(MOJOLEARN_EST_LINEARREGRESSION, &lf);
+    int64_t state = sel_rfe(lr, 2, 1, &family);
+    CHECK(family == MOJOLEARN_FAMILY_ENSEMBLE, "RFE family %lld", (long long)family);
+    OK(mojolearn_member_free(lf, lr)); /* the RFE holds a clone */
+    float y[SELN];
+    sel_target(y);
+    OK(mojolearn_member_fit(family, state, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, y, SELN, 1, MOJOLEARN_DTYPE_F32,
+                            NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
+                            NULL));
+    int64_t rows = -1, cols = -1, dtype = -1;
+    int64_t count = -1;
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RFE, state, "n_features_", &count, (int64_t)sizeof count, -1,
+                                     &rows, &cols, &dtype));
+    CHECK(count == 2, "RFE n_features_ %lld, expected 2", (long long)count);
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RFE, state, "n_features_in_", &count, (int64_t)sizeof count, -1,
+                                     &rows, &cols, &dtype));
+    CHECK(count == SELD, "RFE n_features_in_ %lld, expected %d", (long long)count, SELD);
+    unsigned char support[SELD];
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RFE, state, "support_", support, (int64_t)sizeof support, -1, &rows,
+                                     &cols, &dtype));
+    CHECK(support[0] && support[1] && !support[2] && !support[3], "RFE support_ %d %d %d %d, expected 1 1 0 0",
+          support[0], support[1], support[2], support[3]);
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RFE, state, "ranking_", ranking, (int64_t)(SELD * sizeof *ranking),
+                                     -1, &rows, &cols, &dtype));
+    CHECK(ranking[0] == 1 && ranking[1] == 1 && ranking[2] + ranking[3] == 5 && ranking[2] != ranking[3],
+          "RFE ranking_ %lld %lld %lld %lld, expected 1 1 and {2, 3}", (long long)ranking[0], (long long)ranking[1],
+          (long long)ranking[2], (long long)ranking[3]);
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                             0, NULL, 0, MOJOLEARN_DTYPE_F32, kept, SELN, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
+    for (int i = 0; i < SELN; i++)
+        CHECK(kept[2 * i] == SEL_X[i * SELD] && kept[2 * i + 1] == SEL_X[i * SELD + 1],
+              "RFE transform row %d is not the kept columns", i);
+    float pred[SELN];
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                             0, NULL, 0, MOJOLEARN_DTYPE_F32, pred, SELN, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    for (int i = 0; i < SELN; i++)
+        CHECK(fabsf(pred[i] - y[i]) <= 1e-3f * (1.0f + fabsf(y[i])), "RFE predict row %d: %g, expected %g", i,
+              (double)pred[i], (double)y[i]);
+    double r2 = -1.0;
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, y, SELN, 1,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F64, 0,
+                             &r2));
+    CHECK(r2 > 0.9999, "RFE score (R^2 of an exact fit) %g", r2);
+    REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_RFE, state, "estimator_", NULL, 0, -1, &rows, &cols, &dtype),
+            "RFE.estimator_ (c_pending)");
+    OK(mojolearn_member_free(family, state));
+}
+
+static void sel_rfe_regressor_case(void) {
+    float first[SELN * 2], second[SELN * 2];
+    int64_t rank1[SELD], rank2[SELD];
+    sel_rfe_regressor_fit(first, rank1);
+    sel_rfe_regressor_fit(second, rank2);
+    CHECK(memcmp(first, second, sizeof first) == 0 && memcmp(rank1, rank2, sizeof rank1) == 0,
+          "two RFE fits of the same values differ");
+}
+
+static void sel_rfe_classifier_case(void) {
+    int64_t lf = -1, family = -1;
+    int64_t lr = sel_make(MOJOLEARN_EST_LOGISTICREGRESSION, &lf);
+    int64_t state = sel_rfe(lr, 2, 1, &family);
+    OK(mojolearn_member_free(lf, lr));
+    OK(mojolearn_member_fit(family, state, SELC_X, SELCN, SELCD, MOJOLEARN_DTYPE_F32, SELC_Y, SELCN, 1,
+                            MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
+                            NULL, NULL, NULL, NULL));
+    int32_t pred[SELCN];
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, SELC_X, SELCN, SELCD, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                             0, NULL, 0, MOJOLEARN_DTYPE_F32, pred, SELCN, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+    for (int i = 0; i < SELCN; i++)
+        CHECK(pred[i] == SELC_Y[i], "RFE(LogisticRegression) predict row %d: %d, expected %d", i, pred[i], SELC_Y[i]);
+    OK(mojolearn_member_free(family, state));
+}
+
+static void sel_rfe_refusals_case(void) {
+    int64_t family = -1, state = 0;
+    const char *k[1] = {"estimator"};
+    int64_t none[1] = {MOJOLEARN_VALUE_NONE};
+    double nn[1] = {0.0};
+    int64_t ii[1] = {0};
+    REFUSED(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_RFE, 1, k, none, nn, ii, NULL, NULL, NULL, &family,
+                                                 &state), "RFE(estimator=None)");
+    CHECK(strstr(last_error(), "TypeError: mojolearn: RFE requires a mojolearn estimator; got NoneType") != NULL,
+          "RFE(None) words: %s", last_error());
+    float y[SELN];
+    sel_target(y);
+    int64_t lf = -1;
+    int64_t lr = sel_make(MOJOLEARN_EST_LINEARREGRESSION, &lf);
+    state = sel_rfe(lr, 2, 0, &family);
+    REFUSED(mojolearn_member_fit(family, state, SEL_X, SELN, SELD, MOJOLEARN_DTYPE_F32, y, SELN, 1,
+                                 MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL,
+                                 NULL, NULL, NULL, NULL, NULL), "RFE(step=0).fit");
+    CHECK(strstr(last_error(), "mojolearn: step must be > 0") != NULL, "RFE step=0 words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    OK(mojolearn_member_free(lf, lr));
+    int64_t gf = -1;
+    int64_t nb = sel_make(MOJOLEARN_EST_GAUSSIANNB, &gf);
+    state = sel_rfe(nb, 1, 1, &family);
+    REFUSED(mojolearn_member_fit(family, state, SELC_X, SELCN, SELCD, MOJOLEARN_DTYPE_F32, SELC_Y, SELCN, 1,
+                                 MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0, 0, NULL, 0, 0, 0, 0, NULL,
+                                 NULL, NULL, NULL, NULL, NULL), "RFE(GaussianNB) with an elimination round");
+    CHECK(strstr(last_error(), "mojolearn: RFE needs an estimator with coef_ or feature_importances_") != NULL,
+          "RFE(GaussianNB) words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    state = sel_rfe(nb, SELCD, 1, &family); /* n_features_to_select = n_features: no round, the final fit runs */
+    OK(mojolearn_member_fit(family, state, SELC_X, SELCN, SELCD, MOJOLEARN_DTYPE_F32, SELC_Y, SELCN, 1,
+                            MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
+                            NULL, NULL, NULL, NULL));
+    OK(mojolearn_member_free(family, state));
+    OK(mojolearn_member_free(gf, nb));
+}
+#endif
+
+#ifdef MOJOLEARN_EST_ITERATIVEIMPUTER
+/* 10 x 3: x2 = x0 + x1, NaN at (1, 0), (4, 2), (7, 2) */
+static void ii_fixture(float *x) {
+    for (int i = 0; i < IIN; i++) {
+        x[i * IID] = (float)(i + 1);
+        x[i * IID + 1] = (float)((i * 7) % 5);
+        x[i * IID + 2] = x[i * IID] + x[i * IID + 1];
+    }
+    x[1 * IID] = NAN;
+    x[4 * IID + 2] = NAN;
+    x[7 * IID + 2] = NAN;
+}
+
+/* the output's first IID columns: no NaN, every observed entry the input's word */
+static void ii_check(const float *x, const float *xt, int64_t width, const char *what) {
+    for (int i = 0; i < IIN; i++)
+        for (int j = 0; j < IID; j++) {
+            float v = xt[i * width + j];
+            CHECK(!isnan(v), "%s: row %d column %d is still NaN", what, i, j);
+            if (!isnan(x[i * IID + j]))
+                CHECK(memcmp(&v, &x[i * IID + j], sizeof v) == 0, "%s: observed entry (%d, %d) changed", what, i, j);
+        }
+}
+
+static void sel_iterimp_case(void) {
+    float x[IIN * IID], xt[IIN * IID];
+    ii_fixture(x);
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_ITERATIVEIMPUTER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                     &state));
+    OK(mojolearn_member_fit(family, state, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                            MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_TRANSFORM, xt, IIN, IID, MOJOLEARN_DTYPE_F32, 0,
+                            NULL, NULL, NULL, NULL, NULL, NULL));
+    ii_check(x, xt, IID, "IterativeImputer fit_transform");
+    int64_t rows = -1, cols = -1, dtype = -1, value = -1;
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_features_in_", &value,
+                                     (int64_t)sizeof value, -1, &rows, &cols, &dtype));
+    CHECK(value == IID, "IterativeImputer n_features_in_ %lld", (long long)value);
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_features_with_missing_", &value,
+                                     (int64_t)sizeof value, -1, &rows, &cols, &dtype));
+    CHECK(value == 2, "IterativeImputer n_features_with_missing_ %lld, expected 2", (long long)value);
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ITERATIVEIMPUTER, state, "n_iter_", &value, (int64_t)sizeof value,
+                                     -1, &rows, &cols, &dtype));
+    CHECK(value >= 1 && value <= 10, "IterativeImputer n_iter_ %lld, expected 1 .. 10", (long long)value);
+    float again[IIN * IID];
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, again, IIN, IID, MOJOLEARN_DTYPE_F32, 0, NULL));
+    ii_check(x, again, IID, "IterativeImputer transform");
+    float narrow[IIN * 2];
+    for (int i = 0; i < IIN; i++) {
+        narrow[2 * i] = 1.0f;
+        narrow[2 * i + 1] = 2.0f;
+    }
+    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, narrow, IIN, 2, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                  0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, again, IIN, IID, MOJOLEARN_DTYPE_F32, 0, NULL),
+            "IterativeImputer transform of 2 columns");
+    CHECK(strstr(last_error(), "mojolearn: X has 2 features, IterativeImputer was fitted with 3") != NULL,
+          "IterativeImputer width words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    /* add_indicator: one column per feature with a missing value in fit (0, then 2), 1.0 where it is missing */
+    const char *k[1] = {"add_indicator"};
+    int64_t kk[1] = {MOJOLEARN_VALUE_BOOL};
+    double nn[1] = {1.0};
+    int64_t ii[1] = {1};
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_ITERATIVEIMPUTER, 1, k, kk, nn, ii, NULL, NULL, &family, &state));
+    float wide[IIN * (IID + 2)];
+    OK(mojolearn_member_fit(family, state, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                            MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_TRANSFORM, wide, IIN, IID + 2, MOJOLEARN_DTYPE_F32,
+                            0, NULL, NULL, NULL, NULL, NULL, NULL));
+    ii_check(x, wide, IID + 2, "IterativeImputer(add_indicator=True)");
+    for (int i = 0; i < IIN; i++) {
+        float m0 = isnan(x[i * IID]) ? 1.0f : 0.0f;
+        float m2 = isnan(x[i * IID + 2]) ? 1.0f : 0.0f;
+        CHECK(wide[i * (IID + 2) + IID] == m0 && wide[i * (IID + 2) + IID + 1] == m2,
+              "IterativeImputer indicator row %d: %g %g, expected %g %g", i, (double)wide[i * (IID + 2) + IID],
+              (double)wide[i * (IID + 2) + IID + 1], (double)m0, (double)m2);
+    }
+    OK(mojolearn_member_free(family, state));
+}
+
+static int64_t ii_with(int64_t nested, const char *key, int64_t kind, double number, const char *text,
+                       int64_t *family) {
+    const char *k[2] = {"estimator", key};
+    int64_t kk[2] = {MOJOLEARN_VALUE_ESTIMATOR, kind};
+    double nn[2] = {0.0, number};
+    int64_t ii[2] = {nested, (int64_t)number};
+    const char *tt[2] = {NULL, text};
+    int64_t state = 0;
+    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ITERATIVEIMPUTER, key ? 2 : 1, k, kk, nn, ii, tt, NULL, NULL,
+                                            family, &state));
+    return state;
+}
+
+static void sel_iterimp_member_case(void) {
+    float x[IIN * IID], xt[IIN * IID];
+    ii_fixture(x);
+    int64_t bf = -1, family = -1;
+    int64_t br = sel_make(MOJOLEARN_EST_BAYESIANRIDGE, &bf);
+    int64_t state = ii_with(br, NULL, 0, 0.0, NULL, &family);
+    OK(mojolearn_member_free(bf, br)); /* the imputer holds a clone */
+    OK(mojolearn_member_fit(family, state, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                            MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_TRANSFORM, xt, IIN, IID, MOJOLEARN_DTYPE_F32, 0,
+                            NULL, NULL, NULL, NULL, NULL, NULL));
+    ii_check(x, xt, IID, "IterativeImputer(BayesianRidge()) fit_transform");
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, xt, IIN, IID, MOJOLEARN_DTYPE_F32, 0, NULL));
+    ii_check(x, xt, IID, "IterativeImputer(BayesianRidge()) transform");
+    OK(mojolearn_member_free(family, state));
+    int64_t lf = -1;
+    int64_t lr = sel_make(MOJOLEARN_EST_LINEARREGRESSION, &lf);
+    state = ii_with(lr, "sample_posterior", MOJOLEARN_VALUE_BOOL, 1.0, NULL, &family);
+    REFUSED(mojolearn_member_fit(family, state, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
+            "IterativeImputer(LinearRegression(), sample_posterior=True)");
+    CHECK(strstr(last_error(), "mojolearn: If 'sample_posterior' is True, the estimator must support 'return_std' in "
+                 "its 'predict' method.") != NULL, "sample_posterior words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    state = ii_with(lr, "imputation_order", MOJOLEARN_VALUE_TEXT, 0.0, "bogus", &family);
+    REFUSED(mojolearn_member_fit(family, state, x, IIN, IID, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
+            "IterativeImputer(imputation_order='bogus')");
+    CHECK(strstr(last_error(), "mojolearn: invalid imputation_order 'bogus'") != NULL, "imputation_order words: %s",
+          last_error());
+    OK(mojolearn_member_free(family, state));
+    OK(mojolearn_member_free(lf, lr));
+}
+#endif
+
+static void smoke_p3select(void) {
+#ifdef MOJOLEARN_EST_RFE
+    sel_rfe_regressor_case();
+    sel_rfe_classifier_case();
+    sel_rfe_refusals_case();
+#else
+    printf("capi_smoke: p3select: no RFE in this schema (core/schema/ensemble_select.json not generated yet)\n");
+#endif
+#ifdef MOJOLEARN_EST_ITERATIVEIMPUTER
+    sel_iterimp_case();
+    sel_iterimp_member_case();
+#else
+    printf("capi_smoke: p3select: no IterativeImputer in this schema (core/schema/ensemble_select.json not generated "
+           "yet)\n");
+#endif
+}
+
+#endif /* MOJOLEARN_SMOKE_P3SELECT_H */
