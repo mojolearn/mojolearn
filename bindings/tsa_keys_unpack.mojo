@@ -33,6 +33,8 @@ comptime TSA_OPN_AUTOARIMA_PREDICT = 20
 comptime TSA_OPN_HW_VENDOR_USED = 21
 # ExponentialSmoothing.numeric_mode_used (lane mode-readback-2): tested last by the door
 comptime TSA_OPN_HW_NUMERIC_MODE_USED = 22
+# AutoARIMA.vendor_used (lane audit-num, 2026-12-05): tested after it by the door
+comptime TSA_OPN_AUTOARIMA_VENDOR_USED = 23
 
 
 struct TsaKeys(Defaultable, Movable):
@@ -360,6 +362,7 @@ def _tsa_keys_fill(nk: UnsafePointer[TsaKeys, MutUntrackedOrigin]) raises:
     py_op_add(ops, "autoarima_forecast", TSA_OPN_AUTOARIMA_FORECAST)
     py_op_add(ops, "autoarima_fit", TSA_OPN_AUTOARIMA_FIT)
     py_op_add(ops, "autoarima_predict", TSA_OPN_AUTOARIMA_PREDICT)
+    py_op_add(ops, "autoarima_vendor_used", TSA_OPN_AUTOARIMA_VENDOR_USED)
     nk[].ops = ops
     nk[].ready = True
 

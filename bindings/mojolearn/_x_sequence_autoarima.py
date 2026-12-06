@@ -97,6 +97,16 @@ class AutoARIMA(ParamsMixin):
         # by the native constructor, read once into the estimator's route.
         _TSA(self, "autoarima_initialize", (endog, device), _TSA_CONTEXT)
 
+    def vendor_used(self):
+        """The backend this estimator's search, fits and forecasts run on.
+
+        Returns
+        -------
+        str
+            ``'cpu'``, ``'metal'``, ``'cuda'`` or ``'hip'``, read from the compiled binary its route uses.
+        """
+        return _TSA(self, "autoarima_vendor_used", (), _TSA_CONTEXT)
+
     def search(self, s=None, d=range(3), D=range(2), p=range(1, 4), q=range(1, 4), P=range(3), Q=range(3),
                fit_intercept="auto", ic="aicc", test="kpss", seasonal_test="seas", h=1e-8, maxiter=20,
                method="auto", truncate=0):

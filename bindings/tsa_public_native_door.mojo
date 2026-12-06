@@ -29,11 +29,11 @@ from core.cast_in import CAST_KIND_FLOAT
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.tsa_arima_native_door import arima_fit, arima_predict, arima_forecast
 from bindings.arima_lifecycle_pyapi_door import arima_initialize, arima_parameter, arima_repr
-from bindings.tsa_autoarima_native_door import autoarima_fit
+from bindings.tsa_autoarima_native_door import autoarima_fit, autoarima_vendor_used
 from bindings.autoarima_lifecycle_pyapi_door import autoarima_initialize, autoarima_forecast, autoarima_predict_native
 from bindings.autoarima_search_pyapi_door import autoarima_search
 from bindings.tsa_keys_unpack import (tsa_keys, TSA_OPN_ARIMA_FIT, TSA_OPN_ARIMA_FORECAST, TSA_OPN_ARIMA_INITIALIZE, TSA_OPN_ARIMA_PARAMETER, TSA_OPN_ARIMA_PREDICT, TSA_OPN_ARIMA_REPR, TSA_OPN_AUTOARIMA_FIT, TSA_OPN_AUTOARIMA_FORECAST,
-    TSA_OPN_AUTOARIMA_INITIALIZE, TSA_OPN_AUTOARIMA_PREDICT, TSA_OPN_AUTOARIMA_SEARCH, TSA_OPN_HW_ATTRIBUTE, TSA_OPN_HW_COMPONENT, TSA_OPN_HW_FIT, TSA_OPN_HW_FORECAST,
+    TSA_OPN_AUTOARIMA_INITIALIZE, TSA_OPN_AUTOARIMA_PREDICT, TSA_OPN_AUTOARIMA_SEARCH, TSA_OPN_AUTOARIMA_VENDOR_USED, TSA_OPN_HW_ATTRIBUTE, TSA_OPN_HW_COMPONENT, TSA_OPN_HW_FIT, TSA_OPN_HW_FORECAST,
     TSA_OPN_HW_INITIALIZE, TSA_OPN_HW_PREDICT, TSA_OPN_HW_SAVE, TSA_OPN_HW_SCORE, TSA_OPN_HW_VENDOR_USED, TSA_OPN_KPSS_TEST, TSA_OPN_SELECT_D,
     TSA_OPN_HW_NUMERIC_MODE_USED)
 from bindings.py_keys import py_op_code
@@ -365,6 +365,9 @@ def tsa_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         if operation == TSA_OPN_HW_NUMERIC_MODE_USED:
             # lane mode-readback-2: after every older code, so no older call pays this test
             return hw_numeric_mode_used(call[0], context).steal_data()
+        if operation == TSA_OPN_AUTOARIMA_VENDOR_USED:
+            # lane audit-num: last, so no older call pays this test
+            return autoarima_vendor_used(call[0], context).steal_data()
         raise Error("RuntimeError: unknown tsa operation " + String(py=call[1]))
     except error:
         # classical_require_fitted chose the active class (mojolearn's NotFittedError, or its bridge under

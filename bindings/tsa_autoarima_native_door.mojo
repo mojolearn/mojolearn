@@ -11,6 +11,7 @@ from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.tsa_arima_native_door import arima_fit_routed, _adopt, _no_exog
 from bindings.tsa_arima_held_door import arima_route_plan
 from core.member_abi import MemberPlan
+from core.device_route import device_vendor_word
 from bindings.tsa_arima_route_unpack import autoarima_route
 from bindings.tsa_hw_route_unpack import TsaHwCall
 from bindings.tsa_hw_native_door import tsa_array
@@ -51,6 +52,18 @@ def _new_arima(order: PythonObject, sorder: PythonObject, k: Int, maxiter: Int, 
     py_setitem(fields, nk[].k_numeric_mode, PythonObject(None))
     py_setitem(fields, nk[].k_device, device)
     return model
+
+
+def autoarima_vendor_used(model: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`vendor_used()` (lane audit-num, 2026-12-05): the vendor word ("cpu", "metal", "cuda", "hip") of the one
+    route the AutoARIMA's search, fits and forecasts run on (`autoarima_route`, resolved here when this is its first
+    operation), as `ExponentialSmoothing.vendor_used` reads its own (bindings/tsa_hw_native_door.mojo)."""
+    var nk = tsa_keys()
+    var fields = _fields(model, py_item(context, nk[].k_autoarima_class))
+    var call = autoarima_route(model, fields, context, _b())
+    var word = device_vendor_word(call.route.vendor)
+    _ = call.owner  # the route owner pins the image through the read
+    return PythonObject(word)
 
 
 def autoarima_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
