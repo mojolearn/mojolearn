@@ -299,6 +299,13 @@ from core.prep_labels_prog_run import (
 from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_unique_native, _str_codes_native
 # TargetEncoder's one-call fit encodes an integral 'auto' target with the one encoder (lane M-PREP)
 from core.member_labels import member_labels_encode
+# Scrublet (kind 19, lane M-PREP): the door's RUN, moved to x_prep (spec Q11), and its size checks
+from std.math import sqrt, nan
+from core.neighbors_entry_table import NeighborsEntryKey
+from x_prep.scrublet import db_round_half_even, db_check, DB_THRESHOLD_OK
+from x_prep.scrublet_run import (
+    ScrubletRequest, ScrubletOutputs, scrublet_run, scrublet_mask_genes, scrublet_every_gene,
+)
 from core.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -347,6 +354,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
     MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER, MEMBER_X_CSR,
     member_publish, member_call_from_spans, member_unsupported, MEMBER_FIT_OPTIONS,
+    MEMBER_SEEDS_LENT, MEMBER_OP_PREDICT,
 )
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1499,6 +1507,8 @@ def _kind_name(kind: Int) -> String:
         return String("HighlyVariableGenes")
     if kind == PREP_KIND_LABEL:
         return String("LabelEncoder")
+    if kind == PREP_KIND_SCRUBLET:
+        return String("Scrublet")
     return String("RobustScaler")
 
 
@@ -1534,6 +1544,8 @@ def _block_count(kind: Int) -> Int:
         return 9  # SCALARS and the eight blocks of PREP_KIND_SC_HVG's note
     if kind == PREP_KIND_LABEL:
         return 5  # SCALARS, CENTER (the class words), SCALE / EXTRA / ANCHOR (the CLASS TABLE)
+    if kind == PREP_KIND_SCRUBLET:
+        return 8  # SCALARS and the seven blocks of PREP_KIND_SCRUBLET's note (lane M-PREP)
     return 3
 
 
@@ -1545,6 +1557,8 @@ def _scalar_count(kind: Int) -> Int:
         return 2
     if kind == PREP_KIND_SPLINE or kind == PREP_KIND_TARGET:
         return 4
+    if kind == PREP_KIND_SCRUBLET:
+        return _SCRUBLET_SCALARS
     return 1
 
 
@@ -6139,6 +6153,170 @@ def _label_c_inverse_codes(address: Int, dtype: Int, n: Int, K: Int, dst: Int) -
     return total
 
 
+# ---------------------------------------------------------------- Scrublet (kind 19, lane M-PREP)
+# The doublet detector through the C library (C_LIBRARY_PASS3_SPEC.md 1.6 / 7.1 M-PREP: "a Prep kind 19"). The Python
+# class keeps its own door (bindings/prep_scprep_native_door.mojo `_scrublet_fit`); this kind runs THE SAME RUN, moved
+# to x_prep/scrublet_run.mojo (spec Q11: the door imports it from there), in the door's order and words, over the
+# same tables (the Scrublet, PCA and neighbors entries of the route's mode and vendor; the C library publishes them
+# once, core/member_route_rows_fam2f.mojo `fam2f_route_words`), so a C fit and a Python fit on one column are the same
+# bits.
+#   NEW words (core/schema/prep.json Scrublet): [19, sim_doublet_ratio, n_neighbors, expected_doublet_rate,
+#     stdev_doublet_rate, n_prin_comps, log_transform, threshold given (0: None, automatic), threshold, random_state,
+#     n_neighbors given (0: None, round(0.5 sqrt(n)))], every parameter's kind and range checked by the schema in the
+#     door's words; the size checks (`db_check`) here, after X, as the door makes them.
+#   FIT: dense X (n cells x G genes, float32; the door also takes CSR X, which the C library has no input form for
+#     yet: C_LIBRARY_PASS3_SPEC.md 9.6 sparse X); gene_mask lent at the fit as the core's aux array (MEMBER_SEEDS_LENT,
+#     `call.y`: G values, each 0 or 1), none: every gene. fit_output PREDICT (fit_predict): predicted_doublets_ as
+#     n int32 0 / 1 values into dst.
+#   Blocks: SCALARS [n_features_in_, threshold_, detected_doublet_rate_, detectable_doublet_fraction_,
+#     overall_doublet_rate_ (NaN for the door's None: no simulated doublet above the threshold), n_neighbors_, n, m];
+#     CENTER doublet_scores_ (n), SCALE doublet_errors_ (n), EXTRA doublet_scores_sim_ (m), ANCHOR doublet_errors_sim_
+#     (m), ANCHOR_KIND z_scores_ (n), GROUPS doublet_parents_ (m x 2 int32 words), INFREQUENT predicted_doublets_ (n int32
+#     words, 0 / 1).
+comptime PREP_KIND_SCRUBLET = 19
+comptime PREP_SCRUBLET_PARAM_COUNT = 11
+comptime _SCRUBLET_SCALARS = 8
+comptime _SCRUBLET_NO_MODES = "RuntimeError: mojolearn Scrublet: the automatic threshold found no two modes in the simulated doublets' score histogram; pass threshold= explicitly"
+
+
+def _scrublet_key(call: _Call) -> NeighborsEntryKey:
+    """The (mode, vendor word) of the tables the fit reads: the route's mode, and its vendor on a device route (one
+    with the device transport's PREP_ROUTE_OUT; core/member_route_rows_fam2f.mojo), 0 on the CPU column."""
+    var vendor = call[].route.vendor if (call[].route.flags & PREP_ROUTE_OUT) != 0 else 0
+    return NeighborsEntryKey(call[].route.mode, vendor)
+
+
+def _i32_words(values: List[Int32], count: Int) -> List[Float32]:
+    """`count` int32 values kept as the float32 slots of a block (their bits; read back as MEMBER_I32)."""
+    var words = List[Float32](length=count, fill=Float32(0))
+    if count > 0:
+        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())),
+                      src=values.unsafe_ptr(), count=count)
+    return words^
+
+
+def _scrublet_flags(predicted: List[UInt8], n: Int) -> List[Int32]:
+    """The n called-doublet bytes as int32 0 / 1 words (the block's and fit_predict's form), split over the host's
+    cores."""
+    var flags = List[Int32](length=max(n, 1), fill=Int32(0))
+    if n == 0:
+        return flags^
+    var src = Int(predicted.unsafe_ptr())
+    var dst = Int(flags.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _widen(t: Int) {imm src, imm dst, imm n, imm chunk}:
+        var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
+        var written = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # native output marshaling: this task's rows
+            written[i] = Int32(bytes[i])
+
+    if tasks <= 1:
+        _widen(0)
+    else:
+        host_parallelize(_widen, tasks)
+    _ = len(predicted)  # read through `src` above
+    return flags^
+
+
+def _f32_part(values: List[Float32], first: Int, count: Int) -> List[Float32]:
+    var words = List[Float32](length=count, fill=Float32(0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=values.unsafe_ptr() + first, count=count)
+    return words^
+
+
+def _fit_scrublet(slot: _Slot, call: _Call) raises:
+    """Scrublet.fit / fit_predict (section note): the door's `_scrublet_fit` after its parameter reads (the schema's
+    stages), then the one RUN, then the fitted blocks."""
+    var est = String("Scrublet")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_PREDICT:
+        member_unsupported(est, call[].fit_output)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
+        raise Error("member ABI: a Scrublet fit reads its whole X (no index, no weights)")
+    _dense(call[].x, "X", est)
+    var n = call[].x.rows
+    var genes_all = call[].x.cols
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    # the gene mask (the door's `_scrublet_genes`): the lent aux array, else every gene
+    var genes = List[Int32](length=max(genes_all, 1), fill=Int32(0))
+    var g = genes_all
+    if (call[].flags & MEMBER_SEEDS_LENT) != 0 and call[].y.given():
+        var mask = call[].y
+        var count = mask.rows * mask.cols
+        if not mask.dense_host(MEMBER_F32) or (mask.rows != 1 and mask.cols != 1):
+            raise Error("TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask")
+        if count != genes_all:
+            raise Error("ValueError: mojolearn Scrublet: gene_mask must have one entry per gene (" + String(genes_all)
+                        + "), got " + String(count))
+        var marks = List[UInt8](length=max(genes_all, 1), fill=UInt8(0))
+        var values = _F32P(unsafe_from_address=mask.data)
+        for j in range(genes_all):  # driver-loop: over the genes (the mask, feature metadata)
+            if values[j] != 0.0 and values[j] != 1.0:
+                raise Error("TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask")
+            marks[j] = UInt8(1) if values[j] != 0.0 else UInt8(0)
+        g = scrublet_mask_genes(Int(marks.unsafe_ptr()), genes_all, Int(genes.unsafe_ptr()))
+        _ = len(marks)  # read through its address above
+    elif genes_all > 0:
+        scrublet_every_gene(Int(genes.unsafe_ptr()), genes_all)
+    var ratio = w[1]
+    var rho = w[3]
+    var se_rho = w[4]
+    var comps = Int(w[5])
+    var log_transform = w[6] != 0.0
+    var automatic = w[7] == 0.0
+    var seed = Int(w[9])
+    var m = Int(Float64(n) * ratio)
+    var k = db_round_half_even(0.5 * sqrt(Float64(n))) if w[10] == 0.0 else Int(w[2])
+    var k_adj = db_round_half_even(Float64(k) * (1.0 + Float64(m) / Float64(max(n, 1))))
+    db_check(n, genes_all, g, m, k, k_adj, comps)
+    var cells = n + m
+    var scores = List[Float32](length=cells, fill=Float32(0))
+    var errors = List[Float32](length=cells, fill=Float32(0))
+    var zvals = List[Float32](length=n, fill=Float32(0))
+    var pairs = List[Int32](length=2 * m, fill=Int32(0))
+    var predicted = List[UInt8](length=n, fill=UInt8(0))
+    var thr_word = List[Float32](length=1, fill=Float32(w[8]))
+    var above = List[Int32](length=2, fill=Int32(0))
+    var request = ScrubletRequest(call[].x.data, 0, 0, Int(genes.unsafe_ptr()), n, genes_all, 0, False, g, m, seed,
+                                  log_transform, comps, k, k_adj, rho, se_rho, automatic)
+    var outputs = ScrubletOutputs(Int(scores.unsafe_ptr()), Int(errors.unsafe_ptr()), Int(zvals.unsafe_ptr()),
+                                  Int(pairs.unsafe_ptr()), Int(thr_word.unsafe_ptr()), Int(above.unsafe_ptr()),
+                                  Int(predicted.unsafe_ptr()))
+    var status = scrublet_run(_scrublet_key(call), request, outputs)
+    _ = len(genes)  # read by the run through its address
+    if status != DB_THRESHOLD_OK:
+        raise Error(String(_SCRUBLET_NO_MODES))
+    var detected = Float64(Int(above[0])) / Float64(n)
+    var detectable = Float64(Int(above[1])) / Float64(m)
+    var overall = detected / detectable if Int(above[1]) > 0 else nan[DType.float64]()
+    var flags = _scrublet_flags(predicted, n)
+    slot[].clear()
+    slot[].center = _f32_part(scores, 0, n)
+    slot[].scale = _f32_part(errors, 0, n)
+    slot[].extra = _f32_part(scores, n, m)
+    slot[].anchor = _f32_part(errors, n, m)
+    slot[].anchor_kind = zvals^
+    slot[].groups_words = _i32_words(pairs, 2 * m)
+    slot[].inf_words = _i32_words(flags, n)
+    slot[].scalars = [Float64(genes_all), Float64(thr_word[0]), detected, detectable, overall, Float64(k), Float64(n),
+                      Float64(m)]
+    slot[].features = genes_all
+    slot[].fitted = True
+    call[].value = 0.0
+    if call[].fit_output == MEMBER_OP_PREDICT:
+        var dst = call[].dst
+        if not dst.dense_host(MEMBER_I32) or dst.rows * dst.cols != n or (dst.cols != 1 and dst.rows != 1):
+            raise Error("ValueError: mojolearn core: Scrublet.fit_predict writes " + String(n)
+                        + " int32 values (1 for a called doublet) into dst")
+        if n > 0:
+            unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst.data),
+                          src=flags.unsafe_ptr(), count=n)
+
+
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
@@ -6213,6 +6391,9 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
         if slot[].kind() == PREP_KIND_TARGET:
             # TargetEncoder's one-call fit: target_type_'s code, one int32 word (lane M-PREP; empty after a door's fit)
             return MemberMatrix(Int(slot[].groups_words.unsafe_ptr()), 1, len(slot[].groups_words), MEMBER_I32)
+        if slot[].kind() == PREP_KIND_SCRUBLET:
+            # Scrublet: doublet_parents_, m x 2 int32 words (lane M-PREP)
+            return MemberMatrix(Int(slot[].groups_words.unsafe_ptr()), len(slot[].groups_words) // 2, 2, MEMBER_I32)
         return MemberMatrix(Int(slot[].groups_words.unsafe_ptr()), 1, len(slot[].groups_words))
     if block == PREP_BLOCK_INFREQUENT:
         return MemberMatrix(Int(slot[].inf_words.unsafe_ptr()), 1, len(slot[].inf_words))
@@ -6451,6 +6632,13 @@ def _outputs(call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if call[].param_count >= 1 and call[].params:
             kind = Int(source[0])
+        if kind == PREP_KIND_SCRUBLET:
+            # fit_predict's output (lane M-PREP): one int32 0 / 1 per cell
+            if call[].flags != MEMBER_OP_PREDICT:
+                member_unsupported(String("Scrublet"), call[].flags)
+            call[].out_cols = 1
+            call[].out_dtype = MEMBER_I32
+            return
         if kind == PREP_KIND_LABEL:
             if call[].param_count == PREP_LABEL_C_PARAM_COUNT and source[4] == Float64(PREP_LABEL_C_ENCODER):
                 # the C form's LabelEncoder (lane M-PREP): one int32 code per label, both ways (the door decodes)
@@ -6502,6 +6690,13 @@ def _outputs(call: _Call) raises:
         call[].out_cols = call[].x.cols
         return
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if slot[].kind() == PREP_KIND_SCRUBLET:
+        # fit_predict's output (lane M-PREP): one int32 0 / 1 per cell, fitted or not
+        if call[].flags != MEMBER_OP_PREDICT:
+            member_unsupported(_name(slot), call[].flags)
+        call[].out_cols = 1
+        call[].out_dtype = MEMBER_I32
+        return
     if _label_c(slot):
         # kind 18's C form (lane M-PREP): int32 outputs; a transform is 1 (LabelEncoder), W (LabelBinarizer: 1 for at
         # most two classes, else K) or K (MultiLabelBinarizer) columns; an inverse one code per row (the door decodes)
@@ -6588,6 +6783,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_SC_HVG_PARAM_COUNT
     if kind == PREP_KIND_LABEL:
         return PREP_LABEL_PARAM_COUNT
+    if kind == PREP_KIND_SCRUBLET:
+        return PREP_SCRUBLET_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -6824,6 +7021,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_sc_hvg(slot, call)
         elif kind == PREP_KIND_LABEL:
             _fit_label(slot, call)
+        elif kind == PREP_KIND_SCRUBLET:
+            _fit_scrublet(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -6861,6 +7060,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_sc_hvg(slot, call)
         elif kind == PREP_KIND_LABEL:
             _transform_label(slot, call)
+        elif kind == PREP_KIND_SCRUBLET:
+            member_unsupported(_name(slot), operation)  # Scrublet has fit and fit_predict only
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:

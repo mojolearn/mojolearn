@@ -105,6 +105,17 @@ from x_prep.image_words import (
     X_PREP_FAST_UNIQUE, SPLINE_FAST_FUSED, X_PREP_TARGET_SCRATCH, X_PREP_IDN_FAM_PUBLISHED, X_PREP_IDN_FAM,
     X_PREP_C08_ROUTES, X_PREP_CLS2_CAT,
 )
+# Scrublet (Prep kind 19, lane M-PREP): the three tables its RUN reads, published by this library once
+from core.prep_member import PREP_KIND_SCRUBLET
+from core.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_publish, neighbors_ops_entry
+from core.decomp_entry_table_pca import pca_ops_publish, pca_ops_entry
+from x_prep.scrublet_table import db_ops_publish, db_ops_entry
+from x_prep.host.scrublet_host import SCRUBLET_OPS_HOST_API, scrublet_ops_host_v1
+from x_prep.scrublet_device import SCRUBLET_OPS_DEVICE_API, scrublet_ops_device_v1
+from decomposition.pca_ops_entry_host import PCA_OPS_HOST_API, pca_ops_host_v1
+from decomposition.pca_ops_entry_device import PCA_OPS_DEVICE_API, pca_ops_device_v1
+from neighbors.ops_entry_host import NEIGHBORS_OPS_HOST_API, neighbors_ops_host_v1
+from neighbors.ops_entry_device import NEIGHBORS_OPS_DEVICE_API, neighbors_ops_device_v1
 
 #: The families this file routes, for the resolver's refusal words (core/member_route_resolve.mojo
 #: MEMBER_ROUTE_FAMILIES gains them: RESULT "wiring").
@@ -340,6 +351,62 @@ def fam2f_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
     elif kind == PREP_KIND_SC_HVG:
         _put(words, 10, r3, family, kind)
     elif kind == PREP_KIND_LABEL:
+        # LabelEncoder / LabelBinarizer / MultiLabelBinarizer (the C form's word 4 is the schema's fixed word)
         _put(words, 1, r3, family, kind)
         _put(words, 2, Float64(FAM2F_LABEL_PACKED), family, kind)
         _put(words, 3, Float64(FAM2F_LABEL_FALLBACK), family, kind)
+    elif kind == PREP_KIND_SCRUBLET:
+        # no route word; the tables its RUN reads (lane M-PREP)
+        fam2f_scrublet_tables()
+
+
+def fam2f_scrublet_tables() raises:
+    """THE SCRUBLET TABLES of this library's column (lane M-PREP): Scrublet's RUN (x_prep/scrublet_run.mojo) reads the
+    Scrublet, PCA and neighbors entry tables of its (mode, vendor) key, which each Python image publishes at its import
+    (bindings/_mojolearn_x_prep{,_host}.mojo `_publish_scrublet_ops`, bindings/_mojolearn_decomp{,_host}.mojo,
+    bindings/_mojolearn{,_core_host}.mojo). The C library has no image import, so a construction of a Scrublet state
+    publishes each table this column's entry serves, unless one is published already (an image loaded in the same
+    process: the same source, read as it is; a publication of another pointer is refused by the table). Once per
+    Scrublet construction: three table reads (an acquire each), and at most three publications in the process's life.
+    Serial by nature: metadata."""
+    comptime m = MEMBER_ROUTE_MODE
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var key = NeighborsEntryKey(m, 0)
+        try:
+            _ = db_ops_entry(key)
+        except error:
+            _ = error
+            var api = SCRUBLET_OPS_HOST_API.get_or_create_ptr()
+            db_ops_publish(key, Int(api[].entries.unsafe_ptr()), scrublet_ops_host_v1)
+        try:
+            _ = pca_ops_entry(key)
+        except error:
+            _ = error
+            var api = PCA_OPS_HOST_API.get_or_create_ptr()
+            pca_ops_publish(key, Int(api[].entries.unsafe_ptr()), pca_ops_host_v1)
+        try:
+            _ = neighbors_ops_entry(key)
+        except error:
+            _ = error
+            var api = NEIGHBORS_OPS_HOST_API.get_or_create_ptr()
+            neighbors_ops_publish(key, Int(api[].entries.unsafe_ptr()), neighbors_ops_host_v1)
+    else:
+        var key = NeighborsEntryKey(m, MEMBER_ROUTE_VENDOR)
+        try:
+            _ = db_ops_entry(key)
+        except error:
+            _ = error
+            var api = SCRUBLET_OPS_DEVICE_API.get_or_create_ptr()
+            db_ops_publish(key, Int(api[].entries.unsafe_ptr()), scrublet_ops_device_v1)
+        try:
+            _ = pca_ops_entry(key)
+        except error:
+            _ = error
+            var api = PCA_OPS_DEVICE_API.get_or_create_ptr()
+            pca_ops_publish(key, Int(api[].entries.unsafe_ptr()), pca_ops_device_v1)
+        try:
+            _ = neighbors_ops_entry(key)
+        except error:
+            _ = error
+            var api = NEIGHBORS_OPS_DEVICE_API.get_or_create_ptr()
+            neighbors_ops_publish(key, Int(api[].entries.unsafe_ptr()), neighbors_ops_device_v1)

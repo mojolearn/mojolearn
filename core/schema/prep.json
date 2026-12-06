@@ -1379,6 +1379,112 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels: the sorted union of the labels seen in fit."}
       ]
+    },
+    {
+      "name": "Scrublet",
+      "kind": 19,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_stateless.py",
+      "doc": "Detect doublets (two cells captured as one) in a single-cell count matrix.",
+      "signature": ["*", "sim_doublet_ratio", "n_neighbors", "expected_doublet_rate", "stdev_doublet_rate", "n_prin_comps", "gene_mask", "log_transform", "threshold", "random_state", "device"],
+      "words": 11,
+      "fixed": {"0": 19.0},
+      "aux_lent": true,
+      "note": "Prep kind 19 (lane M-PREP; core/prep_member.mojo PREP_KIND_SCRUBLET): the Python door's RUN (x_prep/scrublet_run.mojo, moved from bindings/ per spec Q11) over the Scrublet, PCA and neighbors tables of the library's column, which the C library publishes once (core/member_route_rows_fam2f.mojo). NEW words [19, sim_doublet_ratio, n_neighbors, expected_doublet_rate, stdev_doublet_rate, n_prin_comps, log_transform, threshold given, threshold, random_state, n_neighbors given]; gene_mask is the aux array lent at the fit (each value 0 or 1). X is dense: the door's CSR X has no C input form yet (spec 9.6, sparse X). fit_predict writes predicted_doublets_ as int32 0 / 1 (Python: a uint8 array of the same values). overall_doublet_rate_ is NaN where Python's is None (no simulated doublet above the threshold).",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the detector runs: ``'cpu'``, a GPU, or None for the default device."
+        },
+        {
+          "name": "sim_doublet_ratio", "type": "number", "default": 2.0, "pack": {"word": 1},
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn Scrublet: sim_doublet_ratio must be > 0, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: sim_doublet_ratio must be a real number, got {repr}", "TypeError: sim_doublet_ratio must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "Simulated doublets per observed cell."
+        },
+        {
+          "name": "expected_doublet_rate", "type": "number", "default": 0.1, "pack": {"word": 3},
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn Scrublet: expected_doublet_rate must be in (0, 1), got {repr}"},
+          "max": {"value": 1, "inclusive": false, "text": "ValueError: mojolearn Scrublet: expected_doublet_rate must be in (0, 1), got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: expected_doublet_rate must be a real number, got {repr}", "TypeError: expected_doublet_rate must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The fraction of observed cells expected to be doublets."
+        },
+        {
+          "name": "stdev_doublet_rate", "type": "number", "default": 0.02, "pack": {"word": 4},
+          "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn Scrublet: stdev_doublet_rate must be a positive finite number, got {repr}"},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: mojolearn Scrublet: stdev_doublet_rate must be a positive finite number, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: stdev_doublet_rate must be a real number, got {repr}", "TypeError: stdev_doublet_rate must be a real number, got {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The uncertainty of ``expected_doublet_rate``, used for the scores' standard errors."
+        },
+        {
+          "name": "n_prin_comps", "type": "number", "default": 30, "pack": {"word": 5},
+          "kind_texts": ["", "TypeError: n_prin_comps must be an integer, got {repr}", "TypeError: n_prin_comps must be an integer, got {repr}", "TypeError: n_prin_comps must be an integer, got {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int",
+          "doc": "PCA components of the embedding; checked against ``min(n_samples, n_genes)`` at the fit."
+        },
+        {
+          "name": "log_transform", "type": "truthy", "default": false, "pack": {"word": 6},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Take ``log10(1 + x)`` of the normalized counts before standardizing."
+        },
+        {
+          "name": "random_state", "type": "number", "default": 0, "pack": {"word": 9},
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn Scrublet: random_state must be a non-negative int, got {repr}"},
+          "kind_texts": ["", "TypeError: random_state must be an integer, got {repr}", "TypeError: random_state must be an integer, got {repr}", "TypeError: random_state must be an integer, got {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int",
+          "doc": "Seed of the doublet simulation."
+        },
+        {
+          "name": "threshold", "type": "number", "default": null, "pack": {"word": 8}, "none_flag_word": 7,
+          "min": {"value": -1.7976931348623157e308, "inclusive": true, "text": "ValueError: mojolearn Scrublet: threshold must be None or a finite number, got {repr}"},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: mojolearn Scrublet: threshold must be None or a finite number, got {repr}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "TypeError: threshold must be a real number, got {repr}", "TypeError: threshold must be a real number, got {repr}", ""],
+          "stage": "fit", "value": "float|None",
+          "doc": "The score above which a cell is called a doublet; None finds it automatically as the minimum between the two modes of the simulated doublets' score histogram."
+        },
+        {
+          "name": "gene_mask", "type": "array", "default": null, "pack": {"aux": 0},
+          "kind_texts": ["TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask", "TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask", "TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask", "TypeError: mojolearn Scrublet: gene_mask must be None or a 1-D boolean mask", ""],
+          "stage": "fit_xy", "value": "array|None",
+          "doc": "The genes used for the embedding (one 0 / 1 value per gene, for example the highly variable genes); None uses every gene."
+        },
+        {
+          "name": "n_neighbors", "type": "number", "default": null, "pack": {"word": 2}, "none_flag_word": 10,
+          "kind_texts": ["", "TypeError: n_neighbors must be an integer, got {repr}", "TypeError: n_neighbors must be an integer, got {repr}", "TypeError: n_neighbors must be an integer, got {repr}", ""],
+          "stage": "fit_xy", "value": "int|None",
+          "doc": "Neighbors per cell before the adjustment for the simulated cells; None takes ``round(0.5 * sqrt(n))``."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]"}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of genes seen in fit."},
+        {"name": "threshold_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The threshold used."},
+        {"name": "detected_doublet_rate_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The fraction of observed cells called doublets."},
+        {"name": "detectable_doublet_fraction_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The fraction of simulated doublets above the threshold."},
+        {"name": "overall_doublet_rate_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "``detected_doublet_rate_ / detectable_doublet_fraction_``; NaN when no simulated doublet is above the threshold."},
+        {"name": "n_neighbors_", "block": "SCALARS", "at": 5, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The neighbor count before the adjustment."},
+        {"name": "doublet_scores_", "block": "FAMILY", "shape": "[n]", "dtype": "F32", "doc": "Each observed cell's doublet score."},
+        {"name": "doublet_errors_", "block": "FAMILY+1", "shape": "[n]", "dtype": "F32", "doc": "The scores' standard errors."},
+        {"name": "doublet_scores_sim_", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "doc": "The simulated doublets' scores."},
+        {"name": "doublet_errors_sim_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "The simulated doublets' standard errors."},
+        {"name": "z_scores_", "block": "FAMILY+4", "shape": "[n]", "dtype": "F32", "doc": "``(doublet_scores_ - threshold_) / doublet_errors_``."},
+        {"name": "doublet_parents_", "block": "FAMILY+5", "shape": "[m,2]", "dtype": "I32", "doc": "The two observed cells each simulated doublet was made from."},
+        {"name": "predicted_doublets_", "block": "FAMILY+6", "as": "I32", "shape": "[n]", "dtype": "F32", "doc": "1 for a cell called a doublet, 0 otherwise."}
+      ]
     }
   ],
   "stages": "construct: RobustScaler / MaxAbsScaler device (their __init__ calls the door's init). fit (before X): device of every other class (the route is resolved at the first data operation, before X), RobustScaler / MaxAbsScaler numeric_mode, the encode door's `_precheck` (SimpleImputer strategy / fill_value; Ordinal / OneHot min_frequency, max_categories, handle_unknown, unknown_value, encoded_missing_value, drop; Spline extrapolation, handle_missing, order, sparse_output, degree; KBins encode, strategy, quantile_method), TargetEncoder `_target_check`, the count-data parameters, LabelBinarizer sparse_output / neg_label / pos_label. fit_xy (after X is admitted): RobustScaler quantile_range / unit_variance / with_*, Normalizer norm, PolynomialFeatures order / degree / *_only / include_bias, Quantile and Power words, SimpleImputer missing_values / keep_empty_features / add_indicator, KBins subsample / random_state / n_bins, Spline include_bias / knots / n_knots, the encoders' categories, TargetEncoder shuffle / random_state, TotalCountNormalizer columns. Binarizer threshold is read by Python at TRANSFORM (python_stage); the C path checks it at fit."
