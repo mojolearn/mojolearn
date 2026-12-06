@@ -263,6 +263,7 @@ from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
 )
 from core.label_weights_native import label_weights_native_v1
+from core.forest_class_weight import forest_class_rows
 from core.member_notices import member_notice_add, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_FOLD_LACKING
 from core.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
@@ -3586,27 +3587,17 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
     the x_trees image's own label-weights kernels (the descriptor the door
     reaches through its provider: `label_weights_native_v1`). Answers the
     rows' address (in `rows`), or 0 when every class weight is 1 (the door
-    then hands the fit no weights). No Python."""
+    then hands the fit no weights). No Python.
+    ONE BODY (audit of lane M-TREES, 2026-12-06): the counts, ratios, plan and gather are
+    core/forest_class_weight.mojo `forest_class_rows`, the body the forest member's own C fit
+    (`class_weight='balanced'` / a dict table) runs; this function reads only the tail's mode and its dict
+    table. The body that stood here was that function word for word (recoverable at 97957df7ed)."""
     var mode = _cw_mode(words, at)
     if mode == META_CW_NONE:
         return 0
-    var driver = LabelWeightsDriver(label_weights_native_v1)
     var inputs = ClassWeightInputs()
     var balanced = mode == META_CW_BALANCED
-    if balanced:
-        var counts = List[Int32](length=max(k, 1), fill=Int32(0))
-        _ = driver.run(LABEL_WEIGHTS_COUNTS, LabelWeightsRequest(codes if n > 0 else 0, Int(counts.unsafe_ptr()), 0,
-                                                                  n, k))
-        var wide = List[Int64](length=max(k, 1), fill=Int64(0))
-        for c in range(k):  # small-loop(k class counts widened to int64, as the door's cast)
-            wide[c] = Int64(counts[c])
-        inputs.values = List[Float64](length=k, fill=0.0)
-        if k > 0 and class_ratio_f64(_I64P(unsafe_from_address=Int(wide.unsafe_ptr())),
-                                     _F64P(unsafe_from_address=Int(inputs.values.unsafe_ptr())), k, n, 0) != 0:
-            raise Error("ZeroDivisionError: division by zero")
-        _ = len(counts)
-        _ = len(wide)
-    else:
+    if not balanced:
         var table = Int(words[at + META_CW_K])
         if table < 0:
             raise Error("TypeError: mojolearn: a member whose tree has a class_weight dict is fitted only by a "
@@ -3617,15 +3608,7 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
         for c in range(k):  # small-loop(the k dict weights read at UNPACK)
             inputs.values.append(words[at + META_CW_HEAD + c])
         inputs.all_one = words[at + META_CW_ALL_ONE] != 0.0
-    var plan = class_weight_rows_plan(inputs, balanced)
-    if plan.all_one:
-        return 0
-    rows = List[Float32](length=max(n, 1), fill=0.0)
-    if n > 0:
-        _ = driver.run(LABEL_WEIGHTS_ROWS, LabelWeightsRequest(codes, Int(plan.words.unsafe_ptr()),
-                                                               Int(rows.unsafe_ptr()), n, k))
-    _ = len(plan.words)  # the gather above read the plan's words through their address
-    return Int(rows.unsafe_ptr())
+    return forest_class_rows(balanced, inputs, codes, n, k, rows)
 
 
 # TOMBSTONE: _bag_class_rows (the per-draw class_weight rows of a Bagging unit fitted on its draw's classes) deleted

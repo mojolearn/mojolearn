@@ -27,8 +27,8 @@ The kernels are the x_trees image's label-weights kernels through their typed de
 `label_weights_native_v1`, the descriptor the door reaches through its provider and core/ensemble_member.mojo
 `_tree_class_rows` calls for a nested tree): on the library's own column (the host kernels on the CPU column, the
 device kernels on a GPU column), as the door's image on the same column. ONE BODY with the ensemble member: its
-`_tree_class_rows` is this function's `forest_class_rows` for 'balanced' and a dict table (SHARED NEED for lane E0:
-switch it to this function in the next pass; the bodies are the same today, word for word).
+`_tree_class_rows` reads its class-weight tail (mode, dict table) and calls `forest_class_rows` (audit of lane
+M-TREES: the copy it held, word for word, is gone).
 
 Cost: once per FIT of a class-weighted classifier, never per tree or per row of a loop of the member: two kernel
 calls over the rows (counts, gather), a k-word plan, and one product pass when sample weights are given; a fit
