@@ -13,7 +13,7 @@
   {"op": "Ceil", "subset": "any input"},
   {"op": "Clip", "subset": "constant or computed min and max"},
   {"op": "Concat", "subset": "any axis"},
-  {"op": "Constant", "listed": false, "note": "lowered as an upload of its 'value' tensor (autograd/import_lower.mojo:1848) and never in supported_ops' table"},
+  {"op": "Constant", "subset": "a numeric value given as value, value_float, value_floats, value_int or value_ints; string and sparse values are refused", "note": "lane P3-S1 (2026-12-06): listed. The reader turns every Constant node into a constant tensor of the graph (autograd/import_reader.mojo `constant_tensor` :1203, called at :1455: value, value_float, value_floats, value_int, value_ints; 'a Constant without a numeric value (string and sparse constants are not supported)' :1258), and the lowering uploads a Constant's 'value' tensor where one reaches it (autograd/import_lower.mojo :1848; `_in_table` :372). It was imported but never in supported_ops' table."},
   {"op": "ConstantOfShape", "subset": "a static shape"},
   {"op": "Conv", "subset": "1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad"},
   {"op": "ConvTranspose", "subset": "1-D, 2-D and 3-D; any group, strides and dilations; the same pad at both ends of an axis, output_padding below the stride, output_shape or auto_pad"},

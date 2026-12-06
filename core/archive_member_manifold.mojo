@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MODEL FILE OF THE UMAP MEMBER (lane AUDIT-P3-S1, 2026-12-06; was refused in words by lane P3-S1:
+docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): `mojolearn-umap-1`. SAVE through the ONE writer Python's save calls
+(core/native_archive_writer.mojo `native_archive_umap_members`), LOAD through the ONE reader Python's load calls
+(core/native_archive_reader.mojo `native_archive_umap_plan`) into core/archive_member_common.mojo `ArchiveLoad`.
+
+THE TWO MAPS, each the composition of two the Python package already makes:
+  state -> file   the Python fit's fields from the member (bindings/member_manifold_boundary_door.mojo
+                  `manifold_member_pack` :311-330: `_transform_training` / `_transform_embedding` the two blocks,
+                  `_transform_config` the NEW words 1 .. 15 with the exact words 30 .. 32 (`_config_tuple` :277-291),
+                  `_transform_mode` the mode word), then the Python save's members (bindings/archive_schema_native_door.mojo
+                  `_typed_save_umap` :2286-2322: extras = config 11 .. 14, meta = config 0, 1, 2, 7, 10 + [n_epochs is
+                  None, input_copied_], controls = config 3, 4, 5, 6, 8, 9 as float32)
+  file -> state   the Python load's fields (bindings/host_archive_native_door.mojo `host_archive_umap` :1223-1301), then
+                  the Python package's import of them (`manifold_member_state` :333-370: the rows, then the embedding
+                  with MEMBER_IMPORT_DONE)
+
+The member (core/manifold_member.mojo): NEW words [1] n_neighbors .. [11] negative_sample_rate, [12] metric code,
+[13] p, [14] a, [15] b, [19] the mode word, [20] init code, [30 .. 32] the exact n_neighbors, n_epochs, seed; blocks
+FAMILY the training rows float32 n x d, FAMILY + 1 the embedding float32 n x n_components.
+
+Once per save or load; nothing per row (the blocks are views in place, the import copies each once). Python-free.
+"""
+from std.memory import bitcast
+from core.native_archive_read import NativeArchiveDecoded
+from core.native_archive_reader import (
+    NativeArchivePlan, native_archive_umap_plan, ARCHIVE_UMAP_HAVE_A, ARCHIVE_UMAP_HAVE_B,
+    ARCHIVE_UMAP_MINKOWSKI_KWDS, ARCHIVE_UMAP_INIT_ARRAY, ARCHIVE_UMAP_TRAINING, ARCHIVE_UMAP_EMBEDDING,
+)
+from core.native_archive_writer import native_archive_umap_members
+from core.native_archive_write import NativeArchiveMember, archive_string
+from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.archive_member_common import (
+    ArchiveLoad, archive_block, archive_view_member, archive_named_value, archive_word, archive_word_int,
+    archive_word_bits, archive_is_fast, archive_fitted, archive_c_refusal, archive_saved_text, archive_block_of,
+    archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_text, archive_value_none,
+    archive_enum_table, archive_c_ancestry,
+)
+
+comptime _ROWS = MEMBER_BLOCK_FAMILY
+comptime _EMBEDDING = MEMBER_BLOCK_FAMILY + 1
+
+
+def _one_table(var table: List[String]) -> List[List[String]]:
+    var tables = List[List[String]]()
+    tables.append(table^)
+    return tables^
+
+
+def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
+    """UMAP.save's members from a fitted C state (`_typed_save_umap`, in its order): embedding, init (the init name,
+    or 'array'), metric (as given), numeric_mode (the fit's mode text), training; extras, meta, controls."""
+    archive_fitted(plan, state, String("ValueError: UMAP save requires a successful fit"))
+    var est = record.name.copy()
+    var training = archive_block(plan, state, _ROWS, est)
+    var embedding = archive_block(plan, state, _EMBEDDING, est)
+    var init = archive_named_value(record, String("init"))
+    var start = init.text.copy() if init.kind == SCHEMA_VALUE_TEXT else String("array")
+    var metric = archive_named_value(record, String("metric"))
+    if metric.kind != SCHEMA_VALUE_TEXT:
+        raise Error("ValueError: mojolearn UMAP.save: metric holds a value whose saved text the format does not give")
+    var admitted = List[NativeArchiveMember]()
+    admitted.append(archive_view_member(String("embedding"), embedding, [embedding.rows, embedding.cols]))
+    admitted.append(archive_string(String("init"), start))
+    admitted.append(archive_string(String("metric"), metric.text))
+    admitted.append(archive_string(String("numeric_mode"),
+                                   String("fast") if archive_is_fast(plan) else String("identical")))
+    admitted.append(archive_view_member(String("training"), training, [training.rows, training.cols]))
+    # config words 11 .. 14 (NEW 12 .. 15: the metric code, p, a, b) as Python floats
+    var extras: List[Float64] = [archive_word(record, 12), archive_word(record, 13), archive_word(record, 14),
+                                 archive_word(record, 15)]
+    # config words 0, 1, 2, 7, 10: n_neighbors, n_components, n_epochs, the seed (their exact words 30 .. 32) and
+    # negative_sample_rate; then n_epochs is None, then input_copied_ (False: a member fit reads the caller's view,
+    # `manifold_member_pack` :325; a C state never copies X)
+    var epochs_none = archive_named_value(record, String("n_epochs")).kind == SCHEMA_VALUE_NONE
+    var meta: List[Int] = [archive_word_bits(record, 30), archive_word_int(record, 2), archive_word_bits(record, 31),
+                           archive_word_bits(record, 32), archive_word_int(record, 11), 1 if epochs_none else 0, 0]
+    # config words 3, 4, 5, 6, 8, 9 (NEW 4, 5, 6, 7, 9, 10): min_dist, spread, set_op_mix_ratio, local_connectivity,
+    # learning_rate, repulsion_strength (written as float32 by the writer)
+    var controls: List[Float64] = [archive_word(record, 4), archive_word(record, 5), archive_word(record, 6),
+                                   archive_word(record, 7), archive_word(record, 9), archive_word(record, 10)]
+    return native_archive_umap_members(admitted^, est, extras, meta, controls)
+
+
+def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
+    """UMAP.load through C: the reader's checks in Python's order (the metric table is the schema's spellings, the
+    one the Python door connects), the constructor's values as the Python load publishes them, then the training
+    rows and the embedding. A minkowski file whose p is not 2 is refused in the construction's words (the C library
+    takes no metric_kwds yet: core/schema/manifold.json `metric_kwds`)."""
+    var metric_names = List[String]()
+    var metric_codes = List[Int]()
+    archive_enum_table(index, String("metric"), metric_names, metric_codes)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_umap_plan(members, False, 0, metric_names, metric_codes, archive_c_ancestry(members))
+    except error:
+        raise Error(archive_c_refusal(String(error), members, _one_table(metric_names^)))
+    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
+    load.mode = archive_mode_of_plan(plan.flags)
+    ref w = plan.ints
+    var automatic_epochs = w[5] != 0
+    if (plan.flags & ARCHIVE_UMAP_MINKOWSKI_KWDS) != 0 and plan.reals[10] != 2.0:
+        # the Python load publishes metric_kwds={'p': p}; the C construction refuses any metric_kwds but None, and
+        # without it p is 2 (the schema's fixed word 13)
+        raise Error("NotImplementedError: mojolearn core C API: metric_kwds (a dict; minkowski's 'p') is not "
+            + "supported yet; p is 2")
+    load.put(String("n_neighbors"), archive_value_int(w[0]))
+    load.put(String("n_components"), archive_value_int(w[1]))
+    load.put(String("min_dist"), archive_value_float(plan.reals[0]))
+    load.put(String("spread"), archive_value_float(plan.reals[1]))
+    load.put(String("n_epochs"), archive_value_none() if automatic_epochs else archive_value_int(w[2]))
+    load.put(String("random_state"), archive_value_int(w[3]))
+    load.put(String("set_op_mix_ratio"), archive_value_float(plan.reals[2]))
+    load.put(String("local_connectivity"), archive_value_float(plan.reals[3]))
+    load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
+    # a saved init 'array' is published as 'spectral' (the reader's ARCHIVE_UMAP_INIT_ARRAY)
+    if (plan.flags & ARCHIVE_UMAP_INIT_ARRAY) != 0:
+        load.put(String("init"), archive_value_text(String("spectral")))
+    else:
+        load.put(String("init"), archive_value_text(archive_saved_text(members, String("init"))))
+    load.put(String("learning_rate"), archive_value_float(plan.reals[4]))
+    load.put(String("repulsion_strength"), archive_value_float(plan.reals[5]))
+    load.put(String("negative_sample_rate"), archive_value_int(w[4]))
+    var have_a = (plan.flags & ARCHIVE_UMAP_HAVE_A) != 0
+    var have_b = (plan.flags & ARCHIVE_UMAP_HAVE_B) != 0
+    load.put(String("a"), archive_value_float(plan.reals[8]) if have_a else archive_value_none())
+    load.put(String("b"), archive_value_float(plan.reals[9]) if have_b else archive_value_none())
+    ref training = members[plan.blocks[ARCHIVE_UMAP_TRAINING]]
+    ref embedding = members[plan.blocks[ARCHIVE_UMAP_EMBEDDING]]
+    # the reader checked both are rank 2, the embedding n x n_components (`native_archive_umap_plan` :2007-2011)
+    var n = training.layout.shape[0]
+    var d = training.layout.shape[1]
+    load.block(archive_block_of(_ROWS, training, n, d))
+    load.block(archive_block_of(_EMBEDDING, embedding, n, w[1]))
+    # the Python load sets no a_ / b_ (`host_archive_umap` sets the parameters a and b, not the fitted curve):
+    # refused in its words after the load, never the placeholder zeros the import leaves in the curve words
+    load.not_held(String("a_"))
+    load.not_held(String("b_"))
+    load.fitted_shape(d, w[1], 0)
+    return load^
