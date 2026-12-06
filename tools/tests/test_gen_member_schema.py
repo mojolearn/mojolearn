@@ -871,15 +871,22 @@ def test_core_words_of_pass3():
     assert words["SCHEMA_VALUE_KINDS"] == 10
     assert [words["SCHEMA_" + n] for n in ("ESTIMATOR", "ESTIMATOR_LIST", "PARAM_GRID", "SCORER", "CV", "PROGRAM")] \
         == list(range(16, 22))
-    assert words["SCHEMA_ESTIMATOR_SPEC"] == 6
+    assert words["SCHEMA_ESTIMATOR_SPEC"] == 6 and words["SCHEMA_ESTIMATOR_SPLITTER"] == 7
+    # lane R1 D2, D9, D12
+    assert words["SCHEMA_HANDLE_DROP"] == -1 and words["SCHEMA_HANDLE_PASSTHROUGH"] == -2
+    assert words["SCHEMA_OUTPUT_RESULT"] == 3 and words["SCHEMA_DTYPE_TEXT"] == 5
+    assert words["SCHEMA_ATTR_LIST"] == 15 and words["SCHEMA_ATTR_TEXT_CODES"] == 16
 
 
 PASS3_RULE_ZERO = [
     ("roles on a number", param(roles=["classifier"]), "roles belongs to type estimator / estimator_list"),
     ("distributions on an estimator", est_param(distributions=True), "distributions belongs to type param_grid"),
-    ("roles need role_text", est_param(role_text=None), "roles go with role_text"),
+    ("roles are role words", est_param(roles=["LogisticRegression"]), "roles is a nonempty list of role words"),
+    ("role_text needs roles", est_param(roles=None), "role_text goes with roles"),
     ("need texts per need", est_param(need_texts={"decision_function": "x"}), "one text for each of needs"),
     ("needs names", est_param(needs=["Predict Proba"], need_texts={"Predict Proba": "x"}), "capability names"),
+    ("needs are R1's", est_param(needs=["predict_log_proba"], need_texts={"predict_log_proba": "x"}),
+     "capability names"),
     ("fitted values", est_param(fitted="copy"), "fitted 'copy'"),
     ("prefit_when with prefit", est_param(fitted="prefit", prefit_when={"param": "cv", "in": ["prefit"]}),
      "prefit_when goes with fitted \"clone\""),
@@ -895,8 +902,8 @@ PASS3_RULE_ZERO = [
 
 @pytest.mark.parametrize("what,p,want", PASS3_RULE_ZERO, ids=[c[0] for c in PASS3_RULE_ZERO])
 def test_pass3_reading_rule_zero(what, p, want):
-    if p.get("role_text", "") is None:
-        del p["role_text"]
+    if "roles" in p and p["roles"] is None:
+        del p["roles"]
     found = problems(est([p, param("cv", type="enum", value="str", default="x", spellings={"x": 0}, enum_text="e",
                                    stage="construct")]))
     assert any(want in x for x in found), found
@@ -919,23 +926,27 @@ def test_pass3_readings_accepted():
              lst, grid, scorer, cv, prog])
     e["signature"] = [p["name"] for p in e["params"]]
     assert problems(e) == []
+    # role_text / need_texts are optional (lane R1 D3: the reader's own words)
+    bare = est([est_param(role_text=None, need_texts=None)])
+    for key in ("role_text", "need_texts"):
+        del bare["params"][0][key]
+    assert problems(bare) == []
+    spl = est([param("cv", type="cv", value="int|estimator|None", default=None, stage="construct",
+                     kind_texts=list(REFUSE5))])
+    assert problems(spl) == []
 
 
 def test_pass3_kind_texts_of_the_handle_kinds():
+    # lane R1 D2: a handle given to a reading that takes none is refused in the reader's words; the table gives kinds
+    # 8 / 9 no text unless the JSON does (the 160 estimators' kind texts unchanged)
     plain = gen.kind_texts(param())
-    assert len(plain) == 10
-    assert plain[8] == "TypeError: {estimator}: a takes float, not an estimator"
-    assert plain[9] == "TypeError: {estimator}: a takes float, not a list of estimators"
-    nested = gen.kind_texts(est_param())
-    assert nested[8] == "" and nested[9].endswith("not a list of estimators")
-    lst = gen.kind_texts(param("e", type="estimator_list", value="estimator_list", kind_texts=list(REFUSE5)))
-    assert lst[9] == "" and lst[8].endswith("not an estimator")
-    assert gen.kind_texts(param("s", type="scorer", value="str|estimator", kind_texts=list(REFUSE5)))[8] == ""
-    # C48: a param_grid given by name is refused, every kind, with the one text
-    grid = {"name": "param_grid", "type": "param_grid", "value": "dict"}
-    assert gen.kind_texts(grid) == ["TypeError: {estimator}: pass param_grid through mojolearn_estimator_grid"] * 10
-    # a reading of any kind whose value names the handle kinds takes them (as array / dict)
-    assert gen.kind_texts(param(type="ignored", value="int|estimator"))[8] == ""
+    assert len(plain) == 10 and plain[8] == "" and plain[9] == ""
+    given = gen.kind_texts(param(kind_texts=list(NONE5) + ["", "", "", "TypeError: no {repr}"]))
+    assert given[8] == "TypeError: no {repr}" and given[9] == ""
+    # C48 (lane R1 D6): a param_grid given by name is refused by the reader: no kind text
+    assert gen.kind_texts({"name": "param_grid", "type": "param_grid", "value": "dict"}) == [""] * 10
+    lines = emitted(est([param()])).split("\n")
+    assert not any(x.startswith("    p0.kind_texts[8]") or x.startswith("    p0.kind_texts[9]") for x in lines)
 
 
 def test_pass3_reading_emission():
@@ -944,22 +955,27 @@ def test_pass3_reading_emission():
              param("cv", type="enum", value="str", default="x", spellings={"x": 0}, enum_text="e",
                    stage="construct")])
     lines = emitted(e).split("\n")
-    assert '    p0.roles.append("classifier")' in lines
-    assert "    p0.role_text = String(SCHEMA_TEXT_T_ESTIMATOR_ROLE)" in lines
-    assert '    p0.needs.append("predict_proba")' in lines
-    assert "    p0.need_texts.append(String(SCHEMA_TEXT_T_ESTIMATOR_NEED_PREDICT_PROBA))" in lines
-    assert '    p0.default_estimator = "LogisticRegression"' in lines
-    assert '    p0.default_estimator_keys.append("C")' in lines
-    assert '    p0.default_estimator_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))' in lines
-    assert '    p0.default_estimator_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))' in lines
-    assert "    p0.prefit_when = 0" in lines and e["_conds"][0]["param"] == 1
-    assert "    p0.kind_texts[9] = String(SCHEMA_TEXT_T_ESTIMATOR_KIND9)" in lines
-    assert not any(x.startswith("    p0.kind_texts[8]") for x in lines)
+    # lane R1 D3's field names
+    assert "    p0.est_roles.append(SCHEMA_ESTIMATOR_CLASSIFIER)" in lines
+    assert "    p0.est_role_text = String(SCHEMA_TEXT_T_ESTIMATOR_ROLE)" in lines
+    assert '    p0.est_needs.append("predict_proba")' in lines
+    assert "    p0.est_need_texts.append(String(SCHEMA_TEXT_T_ESTIMATOR_NEED_PREDICT_PROBA))" in lines
+    assert '    p0.est_default_name = "LogisticRegression"' in lines
+    assert '    p0.est_default_keys.append("C")' in lines
+    assert '    p0.est_default_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))' in lines
+    assert '    p0.est_default_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))' in lines
+    assert "    p0.est_prefit_when = 0" in lines and e["_conds"][0]["param"] == 1
+    assert not any(x.startswith("    p0.kind_texts[8]") or x.startswith("    p0.kind_texts[9]") for x in lines)
+    quiet = est([est_param(need_texts={"predict_proba": ""})])
+    assert '    p0.est_need_texts.append(String(""))' in emitted(quiet).split("\n")
     lst = param("estimators", type="estimator_list", value="estimator_list", default=None, stage="construct",
-                kind_texts=list(REFUSE5), named=True, allow=["passthrough"])
+                kind_texts=list(REFUSE5), named=True, allow=["passthrough"], roles=["splitter"])
     lines = emitted(est([lst])).split("\n")
-    assert "    p0.list_named = True" in lines and "    p0.allow_passthrough = True" in lines
-    assert "    p0.allow_drop = True" not in lines
+    assert "    p0.est_named = True" in lines and "    p0.est_allow_passthrough = True" in lines
+    assert "    p0.est_allow_drop = True" not in lines
+    assert "    p0.est_roles.append(SCHEMA_ESTIMATOR_SPLITTER)" in lines
+    prefit = est([est_param(fitted="prefit")])
+    assert "    p0.est_prefit = True" in emitted(prefit).split("\n")
     multi = param("scoring", type="scorer", value="str|estimator", default=None, multi=True, kind_texts=list(REFUSE5))
     assert "    p0.scorer_multi = True" in emitted(est([multi])).split("\n")
 
@@ -974,14 +990,11 @@ def test_pass3_manifest_reading():
 
 def test_pass3_estimator_refs():
     target = est([param("C")], name="LogisticRegression")
-    meta = est([est_param(roles=["classifier", "LogisticRegression", "Nope"],
-                          default_estimator={"name": "LogisticRegression", "params": {"C": 1.0, "D": 2}})],
+    meta = est([est_param(default_estimator={"name": "LogisticRegression", "params": {"C": 1.0, "D": 2}})],
                name="M", _file="m.json")
     del gen._PROBLEMS[:]
     gen.check_estimator_refs([target, meta])
-    assert any("roles names 'Nope'" in x for x in gen._PROBLEMS)
-    assert any("names 'D', not a parameter of LogisticRegression" in x for x in gen._PROBLEMS)
-    assert not any("'LogisticRegression'" in x and "roles" in x for x in gen._PROBLEMS)
+    assert len(gen._PROBLEMS) == 1 and "names 'D', not a parameter of LogisticRegression" in gen._PROBLEMS[0]
     del gen._PROBLEMS[:]
     gen.check_estimator_refs([dict(meta, params=[est_param(default_estimator={"name": "Gone"})])])
     assert any("default_estimator names 'Gone'" in x for x in gen._PROBLEMS)
@@ -995,6 +1008,7 @@ def test_pass3_spec_role_skip_and_offer():
     text = gen.conformance_c_text([spec], 7)
     assert '"spec", 4, 0, 0, 0, 0, 0, 0, 0},' in text and "#define MOJOLEARN_CONFORMANCE_SKIP_SPEC 4" in text
     assert offer.estimator_reason({"name": "RBF", "routed": True, "role": "spec", "methods": []}) is None
+    assert gen.skip_reason(full_est([param()], role="splitter", methods=[])) == "spec"
 
 
 def method_problems(e, m):
@@ -1007,28 +1021,37 @@ KNEIGHBORS = {"name": "kneighbors", "op": "PREDICT", "query": 3, "inputs": ["X:F
               "params": [param("n_neighbors", value="int|None", default=None, pack={"option": 0},
                                kind_texts=["", "", "", "no", ""])],
               "outputs": [{"name": "distances", "dtype": "F32", "shape": "[n,k]"},
-                          {"name": "indices", "dtype": "I64", "shape": "[n,k]", "when_keyword": "n_neighbors"}]}
+                          {"name": "indices", "dtype": "I64", "shape": "[n,k]"}]}
+RADIUS = {"name": "radius_neighbors", "op": "PREDICT", "query": 5, "inputs": ["X:F32[n,d]"],
+          "outputs": [{"name": "distances", "kind": "data", "dtype": "F64", "block": "SCALARS+1"},
+                      {"name": "indices", "kind": "data", "dtype": "I64", "shape": "[m]", "block": "SCALARS+2"}]}
 
 
 def test_pass3_several_outputs():
     e = est([param()], role="regressor")
-    assert method_problems(e, KNEIGHBORS) == []
+    assert method_problems(e, KNEIGHBORS) == [] and method_problems(e, RADIUS) == []
     assert any("\"outputs\" replaces \"output\"" in x for x in method_problems(e, dict(KNEIGHBORS, output="F32[n]")))
     bad = dict(KNEIGHBORS, outputs=[{"name": "d", "dtype": "F32", "shape": "[n,k]"},
                                     {"name": "s", "kind": "scalar", "dtype": "F64", "shape": "[n]"},
-                                    {"name": "r", "kind": "data", "dtype": "I64"},
-                                    {"name": "d", "dtype": "U8", "shape": "[n]", "when_keyword": "nope"}])
+                                    {"name": "d", "dtype": "U8", "shape": "[n]", "block": "SCALARS"}])
     found = method_problems(e, bad)
     for want in ("a scalar output has no shape", "name is an identifier, once per method", "dtype 'U8'",
-                 "when_keyword names a keyword param"):
+                 "names its export \"block\"", "at most two dst outputs"):
         assert any(want in x for x in found), (want, found)
-    assert not any("outputs[2]" in x for x in found)  # a data output needs no shape
+    mixed = dict(KNEIGHBORS, outputs=[KNEIGHBORS["outputs"][0], RADIUS["outputs"][0]])
+    assert any("all \"data\"" in x for x in method_problems(e, mixed))
+    no_block = dict(RADIUS, outputs=[{"name": "r", "kind": "data", "dtype": "F64"}])
+    assert any("names its export \"block\"" in x for x in method_problems(e, no_block))
+    with_y = dict(KNEIGHBORS, inputs=["X:F32[n,d]", "y:F32[n]"])
+    assert any("a method reading y has one dst output" in x for x in method_problems(e, with_y))
     words = gen.method_words(KNEIGHBORS, dict(ABI, OP_PREDICT=4))
     assert words[3] == gen.OUTPUT_FORMS["rows"] and words[4] == ABI["F32"]
-    assert gen.output_words(KNEIGHBORS, ABI) == [("distances", 1, 0, 2, -1), ("indices", 1, 3, 2, 0)]
-    assert gen.output_words({"outputs": [{"name": "r", "kind": "data", "dtype": "labels"},
-                                         {"name": "v", "kind": "scalar", "dtype": "F64"}]}, ABI) == \
-        [("r", 2, -1, -1, -1), ("v", 0, 1, 0, -1)]
+    assert gen.method_words(RADIUS, ABI)[3] == 3  # SCHEMA_OUTPUT_RESULT (lane R1 D9)
+    # lane R1 D8 / D9: (name, MEMBER dtype, rank, export block or -1)
+    assert gen.output_words(KNEIGHBORS, ABI) == [("distances", 0, 2, -1), ("indices", 3, 2, -1)]
+    abi = dict(ABI, BLOCK_SCALARS=70)
+    assert gen.output_words(RADIUS, abi) == [("distances", 1, 1, 71), ("indices", 3, 1, 72)]
+    assert gen.output_words({"outputs": [{"name": "v", "kind": "scalar", "dtype": "F64"}]}, ABI) == [("v", 1, 0, -1)]
 
 
 def test_pass3_outputs_emission_and_manifest():
@@ -1036,14 +1059,13 @@ def test_pass3_outputs_emission_and_manifest():
     e["_methods"] = [gen.method_words(KNEIGHBORS, ABI)]
     e["_outputs"] = {"kneighbors": gen.output_words(KNEIGHBORS, ABI)}
     lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
-    for want in ('    m0.output_names.append("distances")', '    m0.output_names.append("indices")',
-                 "    m0.output_kinds.append(1)", "    m0.output_dtypes.append(3)", "    m0.output_ranks.append(2)",
-                 "    m0.output_when.append(0)", "    m0.output_when.append(-1)"):
+    for want in ('    m0.out_names.append("distances")', '    m0.out_names.append("indices")',
+                 "    m0.out_dtypes.append(3)", "    m0.out_ranks.append(2)", "    m0.out_blocks.append(-1)"):
         assert want in lines, want
     m = gen.manifest_method(KNEIGHBORS)
     assert m["output"] == {"form": "rows", "dtype": "F32", "shape": "[n,k]", "role": "values"}
     assert [o["name"] for o in m["outputs"]] == ["distances", "indices"]
-    assert m["outputs"][1]["when_keyword"] == "n_neighbors" and "when_keyword" not in m["outputs"][0]
+    assert gen.manifest_method(RADIUS)["output"]["form"] == "result"
     assert "several or data-sized outputs" in offer.method_reason(m)
     one = gen.manifest_method(dict(KNEIGHBORS, outputs=KNEIGHBORS["outputs"][:1]))
     assert offer.method_reason(one) is None
@@ -1055,22 +1077,27 @@ def test_pass3_available_when():
     lof = est([param("novelty", type="truthy", value="bool", default=False)], role="outlier_detector")
     m = {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]",
          "available_when": {"param": "novelty", "truthy": True},
-         "unavailable_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'"}
+         "available_text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'"}
     assert method_problems(lof, m) == []
-    no_text = {k: v for k, v in m.items() if k != "unavailable_text"}
-    assert any("available_when goes with unavailable_text" in x for x in method_problems(lof, no_text))
+    no_text = {k: v for k, v in m.items() if k != "available_text"}
+    assert method_problems(lof, no_text) == []  # lane R1 D7: "" -> the reader's AttributeError words
+    no_cond = {k: v for k, v in m.items() if k != "available_when"}
+    assert any("available_text goes with available_when" in x for x in method_problems(lof, no_cond))
     selfish = dict(m, available_when={"param": "@self", "truthy": True})
     assert any("\"@self\" outside a parameter" in x for x in method_problems(lof, selfish))
     e = full_est(lof["params"], role="outlier_detector", methods=[m])
     e["_methods"] = [gen.method_words(m, ABI)]
     lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
     assert "    m0.available_when = 0" in lines
-    assert "    m0.unavailable_text = String(SCHEMA_TEXT_T_METHOD_PREDICT_UNAVAILABLE)" in lines
+    assert "    m0.available_text = String(SCHEMA_TEXT_T_METHOD_PREDICT_UNAVAILABLE)" in lines
     assert "    var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 0)" in lines
     assert gen.manifest_method(m)["conditional"] is True
+    e = full_est(lof["params"], role="outlier_detector", methods=[no_text])
+    e["_methods"] = [gen.method_words(no_text, ABI)]
+    assert not any("available_text" in x for x in gen.estimator_lines(0, e, gen.Texts(), [], []))
 
 
-def test_pass3_x_less_calls_and_sparse_x():
+def test_pass3_x_less_calls():
     gpr = est([param()], role="regressor")
     sample = {"name": "sample_y", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[n,s]",
               "params": [param("n_samples", value="int", default=1, pack={"option": 0})]}
@@ -1080,42 +1107,56 @@ def test_pass3_x_less_calls_and_sparse_x():
     assert method_problems(gpr, y_only) == []
     fit = {"name": "fit", "op": "FIT", "inputs": ["y:F32[n]"], "output": "self"}
     assert any("a fit without X" in x for x in method_problems(gpr, fit))
-    umap = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "sparse_x": True}
-    assert method_problems(gpr, umap) == []
-    assert (gen.method_words(umap, ABI)[2] & gen.INPUT_BITS["sparse"]) == 2048
-    assert gen.manifest_method(umap)["sparse_x"] is True
-    assert any("sparse_x takes true" in x for x in method_problems(gpr, dict(sample, sparse_x=True)))
-    assert gen.core_words()["SCHEMA_INPUT_SPARSE"] == 2048
-    assert gen.core_words()["SCHEMA_OUTPUT_KIND_DATA"] == 2
+    assert any("unknown key 'sparse_x'" in x for x in method_problems(gpr, dict(sample, sparse_x=True)))
+
+
+def test_pass3_aux_lent():
+    # lane R1 D11: an estimator whose member reads the C path's aux lending says so
+    seeds = param("seeds", type="array", value="array|None", default=None, pack={"aux": 0})
+    e = est([seeds], aux_lent=True, _file="t.json")
+    del gen._PROBLEMS[:]
+    gen.check_estimator(e, {"devices": ["cpu"]})
+    assert gen._PROBLEMS == []
+    for bad, want in ((est([param()], aux_lent=True, _file="t.json"), "an array param packed"),
+                      (est([seeds], aux_lent=1, _file="t.json"), "aux_lent takes true")):
+        del gen._PROBLEMS[:]
+        gen.check_estimator(bad, {"devices": ["cpu"]})
+        assert any(want in x for x in gen._PROBLEMS), gen._PROBLEMS
+    assert "    e.aux_lent = True" in gen.estimator_lines(0, full_est([seeds], aux_lent=True), gen.Texts(), [], [])
 
 
 def test_pass3_list_and_text_attributes():
     abi = dict(ABI, BLOCK_COEF=60, BLOCK_SCALARS=70, U8=4)
-    coefs = {"name": "coefs_", "block": "COEF", "list": {"count_block": "SCALARS", "count_at": 2}, "shape": "[a,b]",
-             "dtype": "F32", "doc": "C."}
+    coefs = {"name": "coefs_", "block": "COEF", "list": {"count_at": 2, "step": 2, "dtypes": ["F32", "F64"]},
+             "shape": "[a,b]", "dtype": "F32", "doc": "C."}
     words = gen.attribute_words(coefs, abi)
-    assert words[:2] == (15, 60) and words[5]["arg0"] == 70 and words[5]["arg1"] == 2
+    assert words[:2] == (15, 60)
+    assert (words[5]["list_count"], words[5]["list_count_at"], words[5]["list_step"]) == (0, 2, 2)
+    assert words[5]["list_dtypes"] == [0, 1]
     graph = dict(coefs, name="graph_", list={"count": 3}, shape="[m]")
     words = gen.attribute_words(graph, abi)
-    assert words[0] == 15 and (words[5]["arg0"], words[5]["arg1"]) == (-1, 3)
-    for bad in ({"count": 0}, {"count": 2, "count_at": 1}, {"count_block": "SCALARS"}, {"size": 2}):
+    assert words[0] == 15 and (words[5]["list_count"], words[5]["list_step"], words[5]["list_dtypes"]) == (3, 1, [])
+    for bad in ({"count": 0}, {"count": 2, "count_at": 1}, {"step": 2}, {"size": 2}, {"count": 2, "step": 0},
+                {"count": 2, "dtypes": ["X"]}):
         with pytest.raises(gen.SchemaError):
             gen.attribute_words(dict(coefs, list=bad), abi)
     model = {"name": "model_", "block": "SCALARS+4", "dtype": "text", "shape": "[s]", "doc": "M.",
-             "text_from": ["STM", "OTM"]}
+             "text_codes": ["STM", "OTM"]}
     words = gen.attribute_words(model, abi)
-    assert words[:2] == (16, 74) and words[4] == -1 and words[5]["arg0"] == 1 and words[5]["names"] == ["STM", "OTM"]
-    utf8 = {k: v for k, v in model.items() if k != "text_from"}
-    assert gen.attribute_words(utf8, abi)[5]["arg0"] == 0
-    for bad in (dict(model, row=0), dict(model, text_from="ascii"), dict(model, shape="[a,b]")):
+    assert words[:2] == (16, 74) and words[4] == 5 and words[5]["names"] == ["STM", "OTM"]
+    for bad in (dict(model, row=0), dict(model, text_codes="STM"), dict(model, shape="[a,b]"),
+                {k: v for k, v in model.items() if k != "text_codes"}):
         with pytest.raises(gen.SchemaError):
             gen.attribute_words(bad, abi)
     with pytest.raises(gen.SchemaError):
-        gen.attribute_words(dict(coefs, text_from="utf8"), abi)
+        gen.attribute_words(dict(coefs, text_codes=["a"]), abi)
     e = full_est([param()], attributes=[model, coefs])
     e["_attributes"] = [gen.attribute_words(model, abi), gen.attribute_words(coefs, abi)]
     lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
-    assert '    a0.text_names.append("STM")' in lines and "    a1.arg0 = 70" in lines
+    for want in ('    a0.texts.append("STM")', "    a1.list_count = 0", "    a1.list_count_at = 2",
+                 "    a1.list_step = 2", "    a1.list_dtypes.append(1)"):
+        assert want in lines, want
+    assert not any(x.startswith("    a0.list_") for x in lines)
     del gen._PROBLEMS[:]
     gen.check_attribute(e, dict(coefs, row=1), "T")
     assert any("not ['row', 'list']" in x for x in gen._PROBLEMS)
