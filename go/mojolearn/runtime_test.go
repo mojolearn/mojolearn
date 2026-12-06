@@ -979,6 +979,74 @@ func TestWriteFileLeavesNoCutFile(t *testing.T) {
 	}
 }
 
+// ---- audit-w2-gen ------------------------------------------------------------------------------------------------
+
+// THE LENT RULE (capi/mojolearn_core.h MOJOLEARN_VALUE_LENT 256): an array value of a construction is flagged LENT and
+// pinned with a pin of its own; a name given twice lends the last only; another holder (a clone, a meta-estimator, a
+// handed-out state) pins the same buffer under its own pin (pinLent).
+func TestLentValuesAreFlaggedAndPinned(t *testing.T) {
+	keys := []string{"a", "b", "c"}
+	values := []Value{VectorValue([]float64{1, 2, 3}), Str("x"), Integers(4, 5)}
+	p, err := pack(keys, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.free()
+	lent := lend(p, keys, values)
+	if int64(p.kinds[0]) != 6|256 || int64(p.kinds[1]) != 3 || int64(p.kinds[2]) != 11|256 {
+		t.Errorf("kinds %v; want ARRAY|LENT, TEXT, INTEGERS|LENT", p.kinds)
+	}
+	if len(lent) != 2 || lent["a"] == nil || lent["c"] == nil {
+		t.Fatalf("lent %v; want a and c", lent)
+	}
+	held := pinLent(nil, lent, "nested:")
+	if len(held) != 2 || held["nested:a"] == nil || held["nested:a"].pin == lent["a"].pin {
+		t.Errorf("pinLent %v; want its own pin per value under the prefix", held)
+	}
+	unpinAll(held)
+	unpinAll(lent)
+
+	twice := []string{"a", "a"}
+	again := []Value{VectorValue([]float64{1}), VectorValue([]float64{2})}
+	q, err := pack(twice, again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.free()
+	l2 := lend(q, twice, again)
+	if int64(q.kinds[0]) != 6 || int64(q.kinds[1]) != 6|256 || len(l2) != 1 || l2["a"].index != 1 {
+		t.Errorf("a name given twice: kinds %v, lent %v; want only the last lent", q.kinds, l2)
+	}
+	unpinAll(l2)
+}
+
+// decision (o): a y GIVEN and empty is a non-NULL pointer with 0 rows (Python's y=[]); a nil y is NULL.
+func TestAGivenEmptyYIsNotAMissingOne(t *testing.T) {
+	for _, y := range []Array{Labels{}, NewMatrix[float64](0, 1)} {
+		v, err := yViewOf(y)
+		if err != nil || v.absent || v.ptr == nil || v.rows != 0 {
+			t.Errorf("%T given empty: %+v, %v; want a non-NULL pointer with 0 rows", y, v, err)
+		}
+	}
+	if v, err := yViewOf(nil); err != nil || !v.absent || v.ptr != nil {
+		t.Errorf("a nil y: %+v, %v; want NULL", v, err)
+	}
+}
+
+// A RESULT's warnings ride on one Outputs entry (Outputs.Warnings); the outputs are read by name as before.
+func TestOutputsCarryTheCallsWarnings(t *testing.T) {
+	o := Outputs{{Name: "a", Scalar: 1}, {Absent: true, Warnings: []Warning{{Category: "UserWarning", Text: "w"}}}}
+	if w := o.Warnings(); len(w) != 1 || w[0].Category != "UserWarning" {
+		t.Errorf("Warnings = %v", w)
+	}
+	if x, ok := o.Get("a"); !ok || x.Scalar != 1 {
+		t.Errorf("Get(a) = %v, %v", x, ok)
+	}
+	if (Outputs{{Name: "a"}}).Warnings() != nil {
+		t.Errorf("an Outputs without warnings answered some")
+	}
+}
+
 // A model named from one goroutine while others read its name and call it: every field the runtime reads is read
 // under the model's lock (run with go test -race).
 func TestNamingAModelWhileOthersUseItIsNoRace(t *testing.T) {
