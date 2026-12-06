@@ -1342,7 +1342,9 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this SpectralClustering member is not fitted yet")
+        # the state's own class (a SpectralEmbedding state said "SpectralClustering": lane cfix-d)
+        raise Error("NotFittedError: this " + (String(_SE_EST) if slot[].kind == _KIND_EMBEDDING else String(_EST))
+            + " member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the training rows, once; no view is answered.
         _own_refs(slot)
@@ -1572,6 +1574,22 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         call[].classes = 0
         if call[].flags == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_I32  # int32 labels, with or without a state
+        elif call[].flags == MEMBER_OP_TRANSFORM:
+            # SpectralEmbedding's fit_transform (`_fit_se` fit_output MEMBER_OP_TRANSFORM): n_components float32
+            # columns, its NEW word [2], from the state or the NEW words (lane cfix-d: it answered 1 column and no
+            # dtype, so a caller sized by this answer was refused "the embedding buffer holds n x k float32 values")
+            var embedding = -1
+            if call[].state != 0:
+                var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+                if held[].kind == _KIND_EMBEDDING:
+                    embedding = held[].components
+            elif call[].params != 0 and call[].param_count >= 3:
+                var words = _Words(unsafe_from_address=call[].params)
+                if Int(words[0]) == _KIND_EMBEDDING:
+                    embedding = Int(words[2])
+            if embedding >= 0:
+                call[].out_cols = embedding
+                call[].out_dtype = MEMBER_F32
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if slot[].kind == SPECTRAL_KIND_DIFFMAP:
