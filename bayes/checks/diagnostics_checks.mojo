@@ -157,13 +157,20 @@ def check_ess_prob() raises:
     """`ess_prob_words`, ArviZ 1.3's reading of `prob` (bayes/diagnostics.mojo docstring)."""
     var d = ess_prob_words(ESS_TAIL, ESS_PROB_NONE, 0.0, 0.0)
     require(d[0] == ESS_CI_LOW and d[1] == ESS_CI_HIGH, "tail default: (1 - 0.89, 0.89)")
-    require(dv(d[1]) == 0.89 and dv(d[0]) == 1.0 - 0.89, "tail default words are 0.89 and 1 - 0.89")
-    var a = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, 0.89, 0.0)
+    # The wants in float64 arithmetic, as ArviZ's Python computes 1 - p: a Mojo `1.0 - 0.89` of two literals is a
+    # FloatLiteral folded exactly to 0.11, one word above float64's 1 - 0.89 = 0.10999999999999999 (nfix, 2026-12-06:
+    # the Linux native run of 77389f4a07 failed here on the check's want, the product's word being Python's).
+    var one = Float64(1.0)
+    var p89 = Float64(0.89)
+    var p05 = Float64(0.05)
+    var p95 = Float64(0.95)
+    require(dv(d[1]) == p89 and dv(d[0]) == one - p89, "tail default words are 0.89 and 1 - 0.89")
+    var a = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, p89, 0.0)
     require(a[0] == d[0] and a[1] == d[1], "tail prob 0.89 is the default")
-    var p = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, 0.05, 0.0)
-    require(dv(p[0]) == 0.05 and dv(p[1]) == 1.0 - 0.05, "tail prob 0.05 sorted (0.05, 0.95)")
-    var p2 = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, 1.0 - 0.05, 0.0)
-    require(dv(p2[0]) == 1.0 - (1.0 - 0.05) and dv(p2[1]) == 1.0 - 0.05, "tail prob 0.95 sorted (1 - 0.95, 0.95)")
+    var p = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, p05, 0.0)
+    require(dv(p[0]) == p05 and dv(p[1]) == one - p05, "tail prob 0.05 sorted (0.05, 1 - 0.05)")
+    var p2 = ess_prob_words(ESS_TAIL, ESS_PROB_ONE, p95, 0.0)
+    require(dv(p2[0]) == one - p95 and dv(p2[1]) == p95, "tail prob 0.95 sorted (1 - 0.95, 0.95)")
     var pair = ess_prob_words(ESS_TAIL, ESS_PROB_PAIR, 0.3, 0.2)
     require(dv(pair[0]) == 0.3 and dv(pair[1]) == 0.2, "a tail pair is used as given")
     var q = ess_prob_words(ESS_QUANTILE, ESS_PROB_NONE, 0.0, 0.0)
