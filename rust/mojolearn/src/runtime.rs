@@ -2183,10 +2183,10 @@ impl Estimator {
     pub(crate) fn attribute_text(&self, attribute: &CStr) -> Result<Vec<String>> {
         // UTF-8 values, each followed by a NUL byte (MOJOLEARN_DTYPE_TEXT)
         let bytes = self.attr_bytes(attribute)?;
-        let body = bytes.strip_suffix(&[0u8]).unwrap_or(&bytes);
-        if body.is_empty() && bytes.len() <= 1 {
+        if bytes.is_empty() {
             return Ok(Vec::new());
         }
+        let body = bytes.strip_suffix(&[0u8]).unwrap_or(&bytes);
         Ok(body.split(|b| *b == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect())
     }
 
