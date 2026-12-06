@@ -796,7 +796,10 @@ def man_pages(manifest):
     return {"r/mojolearn/man/%s.Rd" % name: text for name, text in pages.items()}
 
 
-def render(manifest, conformance):
+def render(manifest, conformance, function_conformance=None):
+    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py; the
+    # R function replay is lane A-R's (spec 7.3), so nothing is written from it yet
+    _ = function_conformance
     out = {"r/mojolearn/R/estimators_generated.R": generated_r(manifest),
            "r/mojolearn/NAMESPACE": namespace(manifest),
            "r/mojolearn/tests/testthat/helper-conformance_generated.R": conformance_r(conformance, manifest)}

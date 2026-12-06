@@ -145,8 +145,8 @@ static int64_t f2f_run(const char *est, const char *tag, const f2f_values *v, co
     int64_t state = f2f_new(est, v, family);
     if (state == 0) return 0;
     OK(f2f_fit(*family, state, dt, 0, NULL, 0));
-    OK(mojolearn_member_outputs(*family, state, MOJOLEARN_OP_TRANSFORM, F2F_D, dt->transform_y ? dt->y_cols : 0, width,
-                                &dtype));
+    OK(mojolearn_member_outputs(*family, state, MOJOLEARN_OP_TRANSFORM, 0, 0, F2F_D, dt->transform_y ? dt->y_cols : 0,
+                                NULL, width, &dtype));
     CHECK(*width >= 1 && *width <= F2F_W, "%s transform width %lld", tag, (long long)*width);
     if (*width < 1 || *width > F2F_W) return state;
     OK(f2f_call(*family, state, MOJOLEARN_OP_TRANSFORM, dt->x, F2F_D, dt, out, *width));

@@ -31,6 +31,13 @@ differs or is missing, so the header cannot drift:
                            MOJOLEARN_VALUE_TENSORS, _DTYPE_F16 / _BF16, _ARRAY_INOUT, _FUNCTION_SIZE_WORDS ==
                            CAPI_* capi/capi_abi.mojo (words the core has no constant for yet)
 
+    lane P3-W1B: MOJOLEARN_STAGE_<N> / _SCORE_<N> == SCHEMA_STAGE_<N> / SCHEMA_SCORE_<N>; every SCHEMA_OUTPUT_ /
+                           _ROLE_ / _STAGE_ / _SCORE_ word has its define (MOJOLEARN_OUTPUT_RESULT was missing);
+                           core/member_labels.mojo MEMBER_LABELS_TEXT == MOJOLEARN_DTYPE_TEXT; and EVERY code of the
+                           manifest capi/mojolearn_api.json (value_kinds, estimator_list_words, stages, inputs,
+                           outputs, roles, scores, device_codes, mode_codes, classes_labels, abi_version) equals the
+                           header define of its name, both ways (`manifest_problems`)
+
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
 capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
 `mojolearn_*` function the header does not declare.
@@ -113,6 +120,8 @@ def mojo_name(define):
                                 ("MOJOLEARN_INPUT_", "schema", "SCHEMA_INPUT_"),
                                 ("MOJOLEARN_OUTPUT_", "schema", "SCHEMA_OUTPUT_"),
                                 ("MOJOLEARN_ROLE_", "schema", "SCHEMA_ROLE_"),
+                                ("MOJOLEARN_STAGE_", "schema", "SCHEMA_STAGE_"),
+                                ("MOJOLEARN_SCORE_", "schema", "SCHEMA_SCORE_"),
                                 ("MOJOLEARN_LAYOUT_", "door", "MEMBER_LAYOUT_"),
                                 ("MOJOLEARN_CLASSES_", "labels", "MEMBER_CLASSES_")):
         if define.startswith(prefix):
@@ -122,6 +131,61 @@ def mojo_name(define):
     if define == "MOJOLEARN_CORE_ABI_VERSION":
         return "capi", "CAPI_ABI_VERSION"
     return None
+
+
+MANIFEST = "capi/mojolearn_api.json"
+# The manifest's code tables (tools/ops/gen_member_schema.py `manifest_body`) and the header prefix of each; a key
+# whose header name is not its upper-cased spelling is in MANIFEST_SPELLINGS. "classes_labels" is one number.
+MANIFEST_TABLES = {"value_kinds": "MOJOLEARN_VALUE_", "estimator_list_words": "MOJOLEARN_HANDLE_",
+                   "stages": "MOJOLEARN_STAGE_", "inputs": "MOJOLEARN_INPUT_", "outputs": "MOJOLEARN_OUTPUT_",
+                   "roles": "MOJOLEARN_ROLE_", "scores": "MOJOLEARN_SCORE_", "device_codes": "MOJOLEARN_DEVICE_",
+                   "mode_codes": "MOJOLEARN_MODE_"}
+MANIFEST_SPELLINGS = {("value_kinds", "str"): "TEXT", ("value_kinds", "None"): "NONE",
+                      ("value_kinds", "tuple"): "NUMBERS", ("value_kinds", "list"): "NUMBERS",
+                      ("inputs", "sample_weight"): "WEIGHTS"}
+MANIFEST_SCALARS = {"classes_labels": "MOJOLEARN_CLASSES_LABELS", "abi_version": "MOJOLEARN_CORE_ABI_VERSION"}
+
+
+def manifest_problems(root, defines):
+    """Each code of the manifest's tables against the header define of its name (one problem per missing or
+    different code), and each header define of those prefixes against the manifest (a header code the manifest does
+    not carry). A missing manifest is reported once."""
+    import json
+    try:
+        with open(os.path.join(root, MANIFEST), encoding="utf-8") as f:
+            manifest = json.load(f)
+    except (OSError, ValueError) as e:
+        return ["cannot read %s: %s" % (MANIFEST, e)]
+    problems = []
+    carried = set()
+    for table, prefix in sorted(MANIFEST_TABLES.items()):
+        codes = manifest.get(table)
+        if not isinstance(codes, dict):
+            problems.append("%s has no \"%s\" table" % (MANIFEST, table))
+            continue
+        for key, value in sorted(codes.items()):
+            name = prefix + MANIFEST_SPELLINGS.get((table, key), key.upper())
+            carried.add(name)
+            if name not in defines:
+                problems.append("%s: \"%s\".\"%s\" = %s has no header name %s in %s" % (MANIFEST, table, key, value,
+                                                                                         name, HEADER))
+            elif defines[name] != value:
+                problems.append("%s: \"%s\".\"%s\" = %s but %s %s = %d" % (MANIFEST, table, key, value, HEADER, name,
+                                                                         defines[name]))
+    for key, name in sorted(MANIFEST_SCALARS.items()):
+        carried.add(name)
+        if key in manifest and defines.get(name) != manifest[key]:
+            problems.append("%s: \"%s\" = %s but %s %s = %s" % (MANIFEST, key, manifest[key], HEADER, name,
+                                                               defines.get(name)))
+    # the other way: a header code of these tables the manifest does not carry (MOJOLEARN_VALUE_TENSORS is the neural
+    # surface's, wave 2: the manifest's value kinds gain it with its first estimator; MOJOLEARN_OUTPUT_KIND_* are the
+    # functions' output kinds, whose manifest form is each function's own "kind")
+    for table, prefix in sorted(MANIFEST_TABLES.items()):
+        for name in sorted(defines):
+            if (name.startswith(prefix) and name not in carried and name != "MOJOLEARN_VALUE_TENSORS"
+                    and not name.startswith("MOJOLEARN_OUTPUT_KIND_")):
+                problems.append("%s: %s is not in %s \"%s\"" % (HEADER, name, MANIFEST, table))
+    return problems
 
 
 def main():
@@ -174,15 +238,27 @@ def main():
         problems.append("cannot read a generated schema file: %s" % e)
     # completeness: every family and every operation of the core has its define; ABI 8 (lane SCHEMA-READER): every
     # value kind (SCHEMA_VALUE_ARRAY / _DICT included; SCHEMA_VALUE_KINDS is a count, not a kind) and every input bit
+    # lane P3-W1B: every output form, role, stage and score of the schema too (MOJOLEARN_OUTPUT_RESULT was missing)
     for key, prefix, mirror in (("families", "MEMBER_FAMILY_", "MOJOLEARN_FAMILY_"),
                                 ("abi", "MEMBER_OP_", "MOJOLEARN_OP_"),
                                 ("schema", "SCHEMA_VALUE_", "MOJOLEARN_VALUE_"),
-                                ("schema", "SCHEMA_INPUT_", "MOJOLEARN_INPUT_")):
+                                ("schema", "SCHEMA_INPUT_", "MOJOLEARN_INPUT_"),
+                                ("schema", "SCHEMA_OUTPUT_", "MOJOLEARN_OUTPUT_"),
+                                ("schema", "SCHEMA_ROLE_", "MOJOLEARN_ROLE_"),
+                                ("schema", "SCHEMA_STAGE_", "MOJOLEARN_STAGE_"),
+                                ("schema", "SCHEMA_SCORE_", "MOJOLEARN_SCORE_")):
         for name in sorted(values[key]):
             if name == "SCHEMA_VALUE_KINDS":
                 continue
             if name.startswith(prefix) and mirror + name[len(prefix):] not in defines:
                 problems.append("%s: %s (%s) has no %s%s" % (HEADER, name, SOURCES[key], mirror, name[len(prefix):]))
+    # lane P3-W1B: the TEXT labels' dtype word of core/member_labels.mojo is the header's TEXT dtype
+    if values["labels"].get("MEMBER_LABELS_TEXT") != defines.get("MOJOLEARN_DTYPE_TEXT"):
+        problems.append("%s MEMBER_LABELS_TEXT = %s but %s MOJOLEARN_DTYPE_TEXT = %s" % (
+            SOURCES["labels"], values["labels"].get("MEMBER_LABELS_TEXT"), HEADER, defines.get("MOJOLEARN_DTYPE_TEXT")))
+    # lane P3-W1B: EVERY code the manifest carries has its header name with the same value (an adapter generated from
+    # the manifest and one written against the header must read the same numbers): walk both lists
+    problems.extend(manifest_problems(root, defines))
     # the functions
     protos = {m.group(1): arg_count(m.group(2)) for m in PROTO_RE.finditer(texts["header"])}
     if texts["library"] is None:

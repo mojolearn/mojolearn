@@ -125,7 +125,7 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
         int64_t out_op = op == MOJOLEARN_OP_FIT ? fo : op;
         int64_t oc = 1, od = -1;
         if (output != MOJOLEARN_OUTPUT_SCALAR) {
-            OK(mojolearn_member_outputs(family, state, out_op, cols, 1, &oc, &od));
+            OK(mojolearn_member_outputs(family, state, out_op, 0, 0, cols, 1, NULL, &oc, &od));
             CHECK(oc >= 1, "%s.%s output width %lld", k->est, name, (long long)oc);
             if (oc < 1) continue;
         }

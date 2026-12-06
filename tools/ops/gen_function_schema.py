@@ -17,8 +17,11 @@ nothing) and writes:
                                            file (the route rows do).
     capi/mojolearn_functions.h             documentation of each function's values, arrays and outputs (no symbol per
                                            function: the C caller finds a function once by its public path)
-    capi/tests/function_conformance.json   one generic case per function (spec 4.5): its fixture or "owes_fixture",
-                                           the refusal the schema states, the unknown keyword, the data outputs
+    capi/tests/function_conformance.json   one generic case per function (spec 4.5): its lanes' cases INLINE (values,
+                                           arrays as data, expectations; at most CASE_ELEMENTS_MAX elements a case;
+                                           lane P3-W1B) or "owes_case", its oracle fixture as `source` (provenance,
+                                           never a file a runner opens), the refusal the schema states, the unknown
+                                           keyword, the data outputs
     capi/tests/function_conformance.h      the function lanes' cases (capi/tests/function_conformance_<lane>.json)
                                            as MOJOLEARN_FUNCTION_CASES (the struct is capi/tests/function_smoke.c's)
     (the manifest's "functions" array is written by tools/ops/gen_member_schema.py, which calls `load_functions`:
@@ -118,6 +121,9 @@ CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "no
 CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple"}
 CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data"}
 CASE_EXPECT_KEYS = {"name", "values", "tolerance"}
+#: lane P3-W1B: a case's array elements plus expected values, at most (the cases travel inline in
+#: capi/tests/function_conformance.json, which every language's runner reads: small cases only)
+CASE_ELEMENTS_MAX = 4096
 #: MOJOLEARN_VALUE_* of a case value's kind (capi/mojolearn_core.h)
 CASE_KINDS = {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "numbers": 5}
 CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32_t", "%d"), "I64": ("int64_t", "%dLL")}
@@ -1154,17 +1160,22 @@ def c_text(gen, functions, digest):
 # ---- THE GENERIC CASES (capi/tests/function_conformance.json; spec 4.5)
 
 
-def conformance_entry(gen, f):
-    """One function's generic case: its fixture or "owes_fixture" (property checks only: shapes, finiteness,
-    determinism), the refusal the schema states (the JSON's own, else gen_member_schema.py `refusal_case`: a value
-    refusal, met after the arrays' keys, so a replay passes the fixture's arrays with it), the unknown keyword in
-    Python's words, the data outputs read through the RESULT handle, the same call twice."""
+def conformance_entry(gen, f, cases=()):
+    """One function's generic case: its CASES INLINE (lane P3-W1B: the lanes' cases of this function, each with its
+    values, its arrays AS DATA, its expectations and its refusal, so a runner in any language replays them from this
+    file alone; `source` says where each expectation comes from, for a person, never a file a runner opens), or
+    "owes_case" with none (property checks only: shapes, finiteness, determinism), the refusal the schema states (the
+    JSON's own, else gen_member_schema.py `refusal_case`: a value refusal, met after the arrays' keys, so a replay passes
+    a case's arrays with it), the unknown keyword in Python's words, the data outputs read through the RESULT handle,
+    the same call twice. `source` is the schema's oracle fixture path (provenance of its expectations: a Mojo test
+    reads it; no adapter does)."""
     entry = {"function": f["_path"]}
     if "c_pending" in f:
         entry["skip"] = "c_pending"
         return entry
-    entry["fixture"] = f.get("fixture")
-    entry["owes_fixture"] = "fixture" not in f
+    entry["source"] = f.get("fixture")
+    entry["cases"] = [inline_case(c) for c in cases]
+    entry["owes_case"] = len(entry["cases"]) == 0
     given = (f.get("conformance") or {}).get("refusal")
     if given is not None:
         entry["refusal"] = dict(given)
@@ -1179,9 +1190,23 @@ def conformance_entry(gen, f):
     return entry
 
 
-def conformance_text(gen, functions, digest):
-    out = {"generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json; do not edit",
-           "schema_hash": digest, "functions": [conformance_entry(gen, f) for f in functions]}
+def inline_case(c):
+    """A lane's case as data (lane P3-W1B): its values, its arrays with their elements, its expectations and refusal,
+    and `source` (where the expectations come from: an oracle fixture or a source file:line, for a person)."""
+    return {"source": c["fixture"], "values": c.get("values", []), "arrays": c.get("arrays", []),
+            "expect": c.get("expect", []), "refusal": c.get("refusal")}
+
+
+def conformance_text(gen, functions, digest, cases=()):
+    """capi/tests/function_conformance.json: one entry per function, each with its lanes' cases inline (`cases`: the
+    [(file, case)] of `load_cases`, bounded by CASE_ELEMENTS_MAX)."""
+    by_function = {}
+    for _name, c in cases:
+        by_function.setdefault(c["function"], []).append(c)
+    out = {"generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and "
+                        "capi/tests/function_conformance_<lane>.json; do not edit",
+           "schema_hash": digest, "case_elements_max": CASE_ELEMENTS_MAX,
+           "functions": [conformance_entry(gen, f, by_function.get(f["_path"], ())) for f in functions]}
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -1239,6 +1264,13 @@ def check_case(gen, c, w, paths):
         elif not all(gen._is_number_word(x) for x in a["data"]):
             gen.problem(w, "array %s's data are numbers (\"inf\" / \"-inf\" / \"nan\" for those)" % a["key"])
             ok = False
+    elements = sum(len(a.get("data") or []) for a in c.get("arrays", []) if isinstance(a, dict))
+    elements += sum(len(x.get("values") or []) for x in c.get("expect", []) if isinstance(x, dict))
+    if elements > CASE_ELEMENTS_MAX:
+        # lane P3-W1B: the cases travel inline in capi/tests/function_conformance.json for every language's runner
+        gen.problem(w, "a conformance case carries its arrays and expectations inline: at most %d elements, this one "
+                    "%d (a larger fixture belongs in the function's Mojo test)" % (CASE_ELEMENTS_MAX, elements))
+        ok = False
     for x in c.get("expect", []):
         if not gen._keys(x, CASE_EXPECT_KEYS, w + " expect") or not isinstance(x.get("name"), str) \
                 or not isinstance(x.get("values"), list) or not all(gen._is_number_word(v) for v in x["values"]) \
@@ -1419,7 +1451,8 @@ def outputs_of(gen, functions, abi, digest):
         raise gen.SchemaError("%d rule-zero problems:\n" % len(gen._PROBLEMS) + "\n".join(
             "RULE ZERO " + x for x in gen._PROBLEMS))
     return {MOJO_OUT: mojo_text(gen, functions, abi, digest), C_OUT: c_text(gen, functions, digest),
-            CONFORMANCE_OUT: conformance_text(gen, functions, digest), CASES_OUT: cases_c_text(gen, cases, digest)}
+            CONFORMANCE_OUT: conformance_text(gen, functions, digest, cases),
+            CASES_OUT: cases_c_text(gen, cases, digest)}
 
 
 def main():

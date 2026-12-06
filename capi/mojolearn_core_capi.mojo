@@ -60,7 +60,7 @@ from core.member_abi import (
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
 from core.member_host_door import (
-    member_host_fit, member_host_apply, member_host_new_named, member_host_outputs, member_host_labels_restore,
+    member_host_fit, member_host_apply, member_host_new_named, member_host_outputs_sized, member_host_labels_restore,
     member_host_named_refusal, member_host_partial_fit, member_host_record, MemberNamed,
     member_host_call, member_host_nested, member_host_grid, member_host_folds, member_host_new_admitted,
     member_host_nested_fit,
@@ -321,6 +321,11 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
+    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (
+            classes != MEMBER_CLASSES_LABELS or y_cols != 1):
+        # TEXT labels (lane P3-W1B): y_rows NUL-ended UTF-8 values packed in one buffer, encoded by the core
+        bad = ("a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column with classes = MOJOLEARN_CLASSES_LABELS "
+            + "(the core encodes them), got classes " + String(classes) + " and y_cols " + String(y_cols))
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_fit: " + bad)
     if fit_output != 0 and dst == 0:
@@ -409,6 +414,8 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
+    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE or y_cols != 1):
+        bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
@@ -534,6 +541,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
+    if bad.byte_length() == 0 and y_rows > 0 and y_dtype == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE or y_cols != 1):
+        bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
     var query = flags & CAPI_QUERY_MASK
@@ -585,19 +594,35 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
 
 
 @export
-def mojolearn_member_outputs(family: Int, state: Int, op: Int, features: Int, targets: Int, out_cols: Int,
-                             out_dtype: Int) abi("C") -> Int:
+def mojolearn_member_outputs(family: Int, state: Int, op: Int, flags: Int, rows: Int, features: Int, targets: Int,
+                             out_rows: Int, out_cols: Int, out_dtype: Int) abi("C") -> Int:
+    """THE SIZING CALL OF THE TWO-CALL PROTOCOL (ABI 9 amended, lane P3-W1B: `flags`, `rows` and *out_rows added):
+    the output of `op` with the coming call's `flags` (its query + 1 and X's steps, as mojolearn_member_call takes
+    them) for `rows` x `features` X and `targets` y columns: *out_rows, *out_cols, *out_dtype (core/member_host_door.mojo
+    `member_host_outputs_sized`). Asked of an unfitted state for a fit output (fit_transform), the member answers from
+    its constructor words where it can (KMeans' n_clusters), else refuses in its words."""
     if out_cols == 0:
         return _arguments("mojolearn_member_outputs: out_cols is NULL")
     if state == 0:
         return _arguments("mojolearn_member_outputs: state is 0 (ask a state made by mojolearn_member_new)")
+    if rows < 0 or features < 0 or targets < 0:
+        return _arguments("mojolearn_member_outputs: rows, features and targets are counts >= 0, got " + String(rows)
+            + ", " + String(features) + ", " + String(targets))
+    var query = flags & CAPI_QUERY_MASK
+    var steps = flags >> CAPI_X_STEPS_SHIFT
+    if flags < 0 or steps > CAPI_X_STEPS_MAX:
+        return _arguments("mojolearn_member_outputs: flags is a method's query + 1 (0 none, at most "
+            + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
     try:
         var entry = _entry(family, state)
-        # the member's answer; a classifier fitted on numeric labels answers PREDICT in the labels' dtype (ABI 6)
-        var answer = member_host_outputs(entry[].plan, entry[].record, entry[].state, op, features, targets)
-        _put(out_cols, answer[0])
-        if out_dtype != 0:
-            _put(out_dtype, answer[1])
+        # the member's answer; a classifier fitted on labels answers PREDICT in the labels' dtype (ABI 6; TEXT labels:
+        # the class index); a query by its schema method's size rule (X's steps are validated as the call validates
+        # them; `features` is the caller's per-step width, as the member's OUTPUTS reads it)
+        var answer = member_host_outputs_sized(entry[].plan, entry[].record, entry[].state, op, query - 1, rows,
+                                               features, targets)
+        _put_or_skip(out_rows, answer[0])
+        _put(out_cols, answer[1])
+        _put_or_skip(out_dtype, answer[2])
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -773,6 +798,9 @@ def _copy_name(text: String, buf: Int, cap: Int, what: String) raises:
 
 
 def _estimator_index(name: Int) raises -> Int:
+    if name == 0:
+        # the NULL rules (lane P3-W1B): a NULL name is refused as NULL, not looked up as ''
+        raise Error("ValueError: mojolearn core C API: the estimator name is NULL")
     var text = _c_text(name)
     var index = schema_find(text)
     if index < 0:
@@ -1413,12 +1441,14 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
 
 @export
 def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, integer: Int, text_buf: Int,
-                                  text_cap: Int, handle: Int) abi("C") -> Int:
+                                  text_cap: Int, text_length: Int, handle: Int) abi("C") -> Int:
     """scikit-learn's get_params()[key] of a state made by name (spec 3.3): the value it was made (or set_params) with,
     else the parameter's default: *kind MOJOLEARN_VALUE_*, *number, *integer (an INT's exact value; the element count
     of a NUMBERS / ARRAY / DICT value, the handle count of an ESTIMATOR_LIST), the TEXT into text_buf (a buffer too
-    short is refused, nothing written), *handle (an ESTIMATOR's handle as given; an ESTIMATOR_LIST's first). Every
-    pointer may be NULL. An unknown key is refused with Python's KeyError words."""
+    short is refused, nothing written into it), *text_length the TEXT's length in bytes without its NUL (0 for any
+    other kind; written also when the buffer is refused: lane P3-W1B, the buffer protocol of the other text entries),
+    *handle (an ESTIMATOR's handle as given; an ESTIMATOR_LIST's first). Every pointer may be NULL. An unknown key is
+    refused with Python's KeyError words."""
     if state == 0 or key == 0:
         return _arguments("mojolearn_estimator_get_param: state and key must not be 0 / NULL")
     try:
@@ -1442,6 +1472,7 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
                     found = True
         if not found:
             raise Error("KeyError: '" + wanted + "'")
+        _put_or_skip(text_length, value.text.byte_length() if value.kind == SCHEMA_VALUE_TEXT else 0)
         if value.kind == SCHEMA_VALUE_TEXT:
             _copy_name(value.text, text_buf, text_cap, "the text")  # a short buffer: refused, nothing written
         _put_or_skip(kind, value.kind)
@@ -1628,7 +1659,14 @@ def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
 
 @export
 def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_outputs: Int, devices: Int,
-                                modes: Int) abi("C") -> Int:
+                                modes: Int, flags: Int) abi("C") -> Int:
+    """The function's counts and the devices / modes it is served on; *flags (ABI 9 amended, lane P3-W1B) its thread
+    word: MOJOLEARN_GIL_FREE when calls of it may run on several threads at once. No function's host state has been
+    traced for that yet (the member kinds' MEMBER_GIL_FREE trace has no function counterpart: F0's route rows carry
+    no such bit), so every function answers 0 today: one call of it at a time per process. A function lane that
+    traces its body adds the bit to its route row and this answer reads it. Every pointer may be NULL."""
+    if flags != 0:
+        _put(flags, 0)
     try:
         var plan = function_plan_at(function)
         if n_params != 0:
@@ -1697,14 +1735,17 @@ def mojolearn_function_array(function: Int, index: Int, name_buf: Int, cap: Int,
 
 
 @export
-def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int, kind: Int, dtype: Int,
+def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int, length: Int, kind: Int, dtype: Int,
                               rank: Int) abi("C") -> Int:
+    """Visible output `index`: its name into name_buf (a buffer too short for the name and its NUL is refused, nothing
+    written into it; *length the name's length in bytes, written also then: lane P3-W1B), *kind, *dtype, *rank."""
     try:
         var plan = function_plan_at(function)
         if index < 0 or index >= len(plan[].visible):
             return _arguments("mojolearn_function_output: index " + String(index) + " is not in 0 .. "
                 + String(len(plan[].visible) - 1))
         ref o = plan[].layout.outputs[plan[].visible[index]]
+        _put_or_skip(length, o.name.byte_length())
         _copy_name(o.name, name_buf, cap, "the output name")
         if kind != 0:
             _put(kind, o.kind)
@@ -1761,6 +1802,9 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     if n_arrays > 0 and (array_keys == 0 or arrays == 0):
         return _arguments("mojolearn_function_call: array_keys and arrays must hold n_arrays = " + String(n_arrays)
             + " entries")
+    if n_values < 0 or (n_values > 0 and values == 0):
+        # the NULL rules (lane P3-W1B): values may be NULL only when n_values is 0
+        return _arguments("mojolearn_function_call: values must hold n_values = " + String(n_values) + " doubles")
     if n_dst > 0 and dsts == 0:
         return _arguments("mojolearn_function_call: dsts must hold n_dst = " + String(n_dst) + " entries")
     try:
@@ -1839,9 +1883,10 @@ def mojolearn_result_name(result: Int, index: Int, buf: Int, cap: Int, length: I
         if index < 0 or index >= len(kept[].arrays):
             return _arguments("mojolearn_result_name: index " + String(index) + " is not in 0 .. "
                 + String(len(kept[].arrays) - 1))
-        _copy_name(kept[].arrays[index].name, buf, cap, "the field name")
+        # the text buffer protocol (lane P3-W1B): *length first, so a refused buffer still answers the length
         if length != 0:
             _put(length, kept[].arrays[index].name.byte_length())
+        _copy_name(kept[].arrays[index].name, buf, cap, "the field name")
         return CAPI_OK
     except error:
         return _refused(String(error))

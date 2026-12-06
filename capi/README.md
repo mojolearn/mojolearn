@@ -150,8 +150,12 @@ mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE
 - **Numeric class labels are the core's (ABI 6).** `classes` = MOJOLEARN_CLASSES_LABELS: y holds the caller's float /
   int labels; the core refuses what the Python door refuses of a classifier target (same words), encodes them with
   the Python door's own encoder (core/labels_prepare.mojo), keeps the sorted classes (`classes_`, by name, float64 or
-  int64 as the labels were), predicts labels and scores labels (an unseen label is a miss). Text labels (R factors,
-  strings) stay the language's: it passes codes and their count. The classes are not in the exported blocks: a SAVE
+  int64 as the labels were), predicts labels and scores labels (an unseen label is a miss). TEXT LABELS ARE THE
+  CORE'S TOO (ABI 9 amended, lane P3-W1B; no adapter encodes labels): a TEXT y (MOJOLEARN_DTYPE_TEXT: the labels' UTF-8
+  bytes, each followed by a NUL, in one buffer) with MOJOLEARN_CLASSES_LABELS is encoded by the Python door's str-label
+  encoder (code-point order: `classes_` and the fitted bits equal Python's); `classes_` is TEXT (whole, or item by item
+  through the list calls); PREDICT writes the class index, which the adapter maps through `classes_` (an index lookup);
+  SCORE takes TEXT y; digest_ is refused in words. The classes are not in the exported blocks: a SAVE
   also reads `classes_`, and a RESTORE hands it back after the import with `mojolearn_member_labels_restore` (an
   import forgets the state's labels). An integer output dtype that cannot hold a label or a value is refused, never
   wrapped.
@@ -162,8 +166,22 @@ mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE
 
 ## ADDING A LANGUAGE (lane ADAPTER-GEN)
 
-A language adapter (Julia, Rust, Go, C++, ...; R and Mojo are the worked examples) is TWO things, and adding one
-changes nothing in the core, the header or any other adapter:
+A language adapter is TWO things, and adding one changes nothing in the core, the header or any other adapter. THE
+LANGUAGE ADAPTERS (C_LIBRARY_PASS3_SPEC.md 7.3; each one runtime, one template, one conformance runner):
+
+| language | runtime | template | runner |
+|---|---|---|---|
+| R | `r/mojolearn/R/model.R`, `r/mojolearn/src/mojolearn_glue.c` | `tools/ops/adapter_templates/r_template.py` | `r/mojolearn/tests/testthat` |
+| Mojo | `mojo_api/member.mojo` | `tools/ops/adapter_templates/mojo_template.py` | `mojo_api/tests` |
+| C++ | `cpp/include/mojolearn/mojolearn.hpp` (header-only C++17, RAII) | `tools/ops/adapter_templates/cpp_template.py` | `cpp` CTest conformance |
+| Rust | `rust/mojolearn-sys`, `rust/mojolearn` (Drop frees, `Result`) | `tools/ops/adapter_templates/rust_template.py` | `cargo test` |
+| Go | `go/mojolearn` (cgo, finalizers, `error`) | `tools/ops/adapter_templates/go_template.py` | `go test` |
+| Julia | `julia/Mojolearn.jl` (`ccall`, finalizers, column-major as it is) | `tools/ops/adapter_templates/julia_template.py` | `Pkg.test` |
+| Python | last (spec 7.4): the generated glue calls this library through `ctypes` | (wave 4) | (wave 4) |
+
+(The C++, Rust, Go and Julia trees live on their adapter branches until wave 3 merges; their exact paths are those
+lanes'.) Every adapter follows the header's THREADS and NULL RULES paragraphs and the LABELS RULE
+(`MOJOLEARN_CLASSES_LABELS`). The two pieces:
 
 1. **A small hand-written RUNTIME**, generic over estimators: it never names an estimator, a parameter, a default,
    a choice, a word position or where an attribute is stored. Its five duties:
@@ -179,9 +197,11 @@ changes nothing in the core, the header or any other adapter:
    3. *Arrays in and out.* X, a regressor's y and the sample weights as the language holds them (float32 / float64
       / int32 / int64, row- or column-major: `MOJOLEARN_LAYOUT_COLUMN_MAJOR`): the core casts them once; a
       classifier's NUMERIC labels as they are with `MOJOLEARN_CLASSES_LABELS` when the method's inputs carry
-      `MOJOLEARN_INPUT_Y_LABELS` (the core encodes them, predicts them back and keeps `classes_`), its text labels
-      as int32 codes 0 .. classes-1 (`MOJOLEARN_INPUT_Y_CODES`; the language keeps its levels);
-      `mojolearn_member_outputs` sizes an output; a fit method with a `fit_output` writes the training rows' output
+      `MOJOLEARN_INPUT_Y_LABELS` (the core encodes them, predicts them back and keeps `classes_`), its TEXT labels as
+      one packed TEXT y with the same `MOJOLEARN_CLASSES_LABELS` (the core encodes them; PREDICT answers the class
+      index, mapped through `classes_`); class codes with their count stay valid;
+      `mojolearn_member_outputs` sizes an output (ask with the call's flags and rows, allocate, call); a fit method
+      with a `fit_output` writes the training rows' output
       in the same `mojolearn_member_fit`. Every output and attribute is written by the core in the dtype and layout
       the language names (dst_dtype), so the runtime allocates the language's own array and copies nothing.
       Outputs come back by the method's role: `MOJOLEARN_ROLE_CLASS_CODES` maps codes to the language's text labels
@@ -193,7 +213,8 @@ changes nothing in the core, the header or any other adapter:
       foreign handle is refused by the core in words, never dereferenced.
    R: `r/mojolearn/R/model.R` + `r/mojolearn/src/mojolearn_glue.c`. Mojo: `mojo_api/member.mojo`.
 2. **One TEMPLATE module**, `tools/ops/adapter_templates/<lang>_template.py`: `LANG` and
-   `render(manifest, conformance) -> {repo-relative path: text}`, listed in `TEMPLATES` of
+   `render(manifest, conformance, function_conformance=None) -> {repo-relative path: text}` (the function cases,
+   inline, from `capi/tests/function_conformance.json`; lane P3-W1B), listed in `TEMPLATES` of
    `tools/ops/gen_adapters.py`. It writes the language's estimator wrappers (constructors with the manifest's
    names, order and defaults; one method per manifest method; one accessor per attribute) and the conformance
    cases as the language's data. Only the language's IDIOM lives in it (a name style, a type mapping, aliases).
@@ -237,6 +258,15 @@ No signature of the header grows: every adapter calls only the generic functions
 
 ## Changes by ABI version (update the R glue on each)
 
+- **9, amended before release** (lane P3-W1B, no new number): TEXT labels through the core (a TEXT y with
+  `MOJOLEARN_CLASSES_LABELS`; `classes_` TEXT, a list read by item; PREDICT the class index; TEXT SCORE y and restore);
+  `mojolearn_estimator_get_param(..., text_buf, text_cap, *text_length, *handle)`;
+  `mojolearn_function_output(..., name_buf, cap, *length, *kind, *dtype, *rank)`; `mojolearn_function_describe(...,
+  *flags)` (the thread word); `mojolearn_member_outputs(family, state, op, flags, rows, features, targets, *out_rows,
+  *out_cols, *out_dtype)` (the two-call protocol; a query sized by its schema rule or refused); `MOJOLEARN_OUTPUT_RESULT`,
+  `MOJOLEARN_STAGE_*`, `MOJOLEARN_SCORE_*`, `MOJOLEARN_INPUT_Y_OPTIONAL` (a missing required y refused in Python's
+  words); the header's THREADS and NULL RULES; the manifest's `"positional"` per method; the function conformance
+  cases inline. The R glue's calls are updated (NULL for the new outputs).
 - **9** (lane P3-W1, ONE bump for pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md section 9): nested estimators as state
   handles (`MOJOLEARN_VALUE_ESTIMATOR` / `_ESTIMATOR_LIST`, `mojolearn_estimator_new_with_handles`; a meta-estimator
   clones them), `mojolearn_member_call_named` (method keywords, two outputs, X-less methods, a RESULT handle),
@@ -338,7 +368,8 @@ words. Dtype and shape refusals are the members' own (they read only dense row-m
 | y finite (regression) | | | done | done (regressor) | admission |
 | y class codes in 0 .. classes-1 | | | | done | admission (C only: Python encodes labels) |
 | numeric class labels to codes, their target checks | | | | done | the core (ABI 6, core/member_labels.mojo; the Python door's encoder and words) |
-| text class labels to codes | | | | the language's | the adapter (it cannot be seen by the core) |
+| text class labels to codes | | | | done | the core (ABI 9 amended, lane P3-W1B: a TEXT y, core/member_labels.mojo `member_labels_encode_text`, the Python door's str-label encoder) |
+| a missing required y | | | done | done | the core (ABI 9 amended: Python's argument-binding words, `MOJOLEARN_INPUT_Y_OPTIONAL` absent) |
 | at least 2 classes | | | | done | the member |
 | X / y row counts agree | | | done | done | the member |
 | weights finite | not verified | done | done | done | KMeans: member; linear, forest: admission (float64 weights cast first, ABI 6) |

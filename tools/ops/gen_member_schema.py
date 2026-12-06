@@ -130,7 +130,8 @@ FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3}  # a number: 4 (
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "classes": 32, "exog": 64, "lengths": 128,
-              "no_x": 256, "x3": 512, "scalars": 1024}
+              "no_x": 256, "x3": 512, "scalars": 1024,
+              "y_optional": 2048}  # lane P3-W1B: "y:...?" (Python's y=None); without it a missing y is refused
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -468,6 +469,8 @@ def core_words():
                 "SCHEMA_INPUT_EXOG": INPUT_BITS["exog"], "SCHEMA_INPUT_LENGTHS": INPUT_BITS["lengths"],
                 "SCHEMA_INPUT_NO_X": INPUT_BITS["no_x"], "SCHEMA_INPUT_X3": INPUT_BITS["x3"],
                 "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"], "SCHEMA_OUTPUT_RESULT": OUTPUT_FORMS["result"],
+                "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
+                "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
                 "SCHEMA_OUTPUT_SELF": OUTPUT_FORMS["self"], "SCHEMA_OUTPUT_ROWS": OUTPUT_FORMS["rows"],
                 "SCHEMA_OUTPUT_SCALAR": OUTPUT_FORMS["scalar"], "SCHEMA_ROLE_VALUES": ROLES["values"],
@@ -2053,6 +2056,8 @@ def method_words(m, abi):
                 mask |= INPUT_BITS["x3"]
         elif name == "y":
             mask |= INPUT_BITS["y"]
+            if found.group(4) == "?":
+                mask |= INPUT_BITS["y_optional"]  # lane P3-W1B: the core refuses a missing y without it
         else:
             mask |= INPUT_BITS[name]
         if dtype in ("I32codes", "labels"):
@@ -3106,7 +3111,34 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_dtypes.append(%d)" % (k, dtype))
         out.append("    m%d.out_ranks.append(%d)" % (k, rank))
         out.append("    m%d.out_blocks.append(%d)" % (k, block))
+    if m.get("query") is not None:
+        out.append("    m%d.size_rule = %d" % (k, query_size_rule(e, m)))
     return out
+
+
+SIZE_UNKNOWN, SIZE_BASE, SIZE_SCALAR = -1, 0, 1  # core/member_schema_types.mojo SCHEMA_SIZE_* (lane P3-W1B)
+SHAPE_RE = re.compile(r"\[([^\]]*)\]")
+
+
+def query_size_rule(e, m):
+    """How a QUERY method's output is sized before its call (mojolearn_member_outputs with the query's flags; lane
+    P3-W1B): SIZE_SCALAR for an output with no shape (a score query's float64), SIZE_BASE when its shape is the base
+    method's (the method of the same op with no query: predict_log_proba "[n,c]" as predict_proba "[n,c]"; the member's
+    OUTPUTS of the base op then answers it), else SIZE_UNKNOWN (a symbol the inputs do not give: kneighbors' k,
+    sample's s; the C library refuses to size it in words). Several outputs or a RESULT: SIZE_UNKNOWN."""
+    output = m.get("output")
+    if not isinstance(output, str) or "outputs" in m:
+        return SIZE_UNKNOWN
+    shape = SHAPE_RE.search(output)
+    if shape is None:
+        return SIZE_SCALAR
+    for b in e.get("methods", []):
+        if b is m or b.get("query") is not None or b.get("op") != m.get("op"):
+            continue
+        base = SHAPE_RE.search(b.get("output") or "") if isinstance(b.get("output"), str) else None
+        if base is not None and base.group(1).replace(" ", "") == shape.group(1).replace(" ", ""):
+            return SIZE_BASE
+    return SIZE_UNKNOWN
 
 
 def dispatch_lines(finishes, hooks):
@@ -3331,6 +3363,25 @@ def manifest_reading(p):
     return out
 
 
+def positional_order(m, inputs):
+    """The method's POSITIONAL arguments in Python's order (lane P3-W1B; the C++ audit found KMeans.fit(X,
+    sample_weight) generated with sample_weight second, where Python's is fit(X, y=None, sample_weight=None),
+    bindings/mojolearn/cluster.py:256). Rule zero, scikit-learn's method convention over the schema's inputs: X first;
+    then y: a fit (fit, fit_predict, fit_transform), partial_fit or score always has y second, and when the schema
+    lists no y it is Python's ignored y=None (named here; an adapter passes nothing for it); then partial_fit's
+    `classes`; then every other input in the schema's order. A method without X keeps the schema's order. Generated
+    wrappers take their positional arguments in this order."""
+    names = [i["name"] for i in inputs]
+    if "X" not in names:
+        return names
+    head = ["X"]
+    if m["op"] in ("FIT", "PARTIAL_FIT", "SCORE") or "y" in names:
+        head.append("y")
+    if "classes" in names:
+        head.append("classes")
+    return head + [n for n in names if n not in head]
+
+
 def manifest_method(m):
     inputs = [manifest_input(spec) for spec in m["inputs"]]
     if "outputs" in m and "output" not in m:
@@ -3347,7 +3398,8 @@ def manifest_method(m):
         output = {"form": "rows" if found.group(2) else "scalar", "dtype": found.group(1),
                   "shape": ("[%s]" % found.group(2)) if found.group(2) else None}
     output["role"] = m.get("role", "values")
-    out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output}
+    out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
+           "positional": positional_order(m, inputs)}
     if "query" in m:
         out["query"] = m["query"]
     if m.get("score", "member") != "member":
@@ -3400,7 +3452,8 @@ def manifest_estimators(estimators):
            "inputs": {"X": INPUT_BITS["X"], "y": INPUT_BITS["y"], "y_codes": INPUT_BITS["codes"],
                       "sample_weight": INPUT_BITS["sample_weight"], "y_labels": INPUT_BITS["labels"],
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
-                      "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"]},
+                      "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
+                      "y_optional": INPUT_BITS["y_optional"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},

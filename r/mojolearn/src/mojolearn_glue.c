@@ -471,7 +471,8 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     }
     /* the visible outputs: their kinds, dtypes and sizes for these values and shapes */
     int64_t n_params = 0, n_arrays = 0, n_out = 0, devices = 0, modes = 0;
-    ML_CHECK("function_describe", mojolearn_function_describe(id, &n_params, &n_arrays, &n_out, &devices, &modes));
+    ML_CHECK("function_describe", mojolearn_function_describe(id, &n_params, &n_arrays, &n_out, &devices, &modes,
+                                                              NULL));
     int64_t *okind = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
     char **oname = (char **)ml_alloc(n_out > 0 ? n_out : 1, sizeof(char *));
     int64_t *sranks = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
@@ -480,7 +481,8 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     for (int64_t k = 0; k < n_out; k++) {
         oname[k] = (char *)ml_alloc(ML_NAME_CAP, 1);
         int64_t dtype = 0, rank = 0;
-        ML_CHECK("function_output", mojolearn_function_output(id, k, oname[k], ML_NAME_CAP, &okind[k], &dtype, &rank));
+        ML_CHECK("function_output", mojolearn_function_output(id, k, oname[k], ML_NAME_CAP, NULL, &okind[k], &dtype,
+                                                              &rank));
     }
     ML_CHECK("function_outputs", mojolearn_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                             v.tuples, v.handles, na, akeys, aranks, ashapes, sranks,
@@ -655,8 +657,11 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_, SE
                                                 y_dtype, w, nw, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, flags, &value));
         return Rf_ScalarReal(value);
     }
-    int64_t out_cols = 0, out_dtype = -1;
-    ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, cols, 0, &out_cols, &out_dtype));
+    int64_t out_rows = 0, out_cols = 0, out_dtype = -1;
+    /* ABI 9 amended (lane P3-W1B): the call's flags size a query method by its own rule (refused in words when the
+       inputs do not size it), never by its base operation's width */
+    ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, rows, cols, 0, &out_rows, &out_cols,
+                                                 &out_dtype));
     if (out_dtype < 0) out_dtype = MOJOLEARN_DTYPE_F32;
     void *dst = NULL;
     int64_t dst_dtype = 0;

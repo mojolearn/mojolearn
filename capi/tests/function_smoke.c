@@ -150,13 +150,16 @@ typedef struct {
 /* An output of `function` by name: its index among the visible outputs, its kind, and (for a scalar) its place in
    `values`; -1 when the function has no such output. */
 static int64_t output_index(int64_t function, const char *name, int64_t *kind, int64_t *scalar_at) {
-    int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0;
-    if (mojolearn_function_describe(function, &n_params, &n_arrays, &n_outputs, &devices, &modes) != 0) return -1;
+    int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = -1;
+    if (mojolearn_function_describe(function, &n_params, &n_arrays, &n_outputs, &devices, &modes, &flags) != 0)
+        return -1;
     int64_t scalars = 0;
     for (int64_t i = 0; i < n_outputs; i++) {
         char buf[256];
-        int64_t k = -1, dtype = -1, rank = -1;
-        if (mojolearn_function_output(function, i, buf, (int64_t)sizeof buf, &k, &dtype, &rank) != 0) return -1;
+        int64_t k = -1, dtype = -1, rank = -1, length = -1;
+        if (mojolearn_function_output(function, i, buf, (int64_t)sizeof buf, &length, &k, &dtype, &rank) != 0)
+            return -1;
+        if (length != (int64_t)strlen(buf)) return -1; /* the length protocol: the name's bytes without the NUL */
         if (!strcmp(buf, name)) {
             *kind = k;
             *scalar_at = k == MOJOLEARN_OUTPUT_KIND_SCALAR ? scalars : -1;

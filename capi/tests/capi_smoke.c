@@ -101,8 +101,12 @@ static void scaler_case(void) {
     OK(mojolearn_member_fit(MOJOLEARN_FAMILY_SCALER, state, x, SN, SD, MOJOLEARN_DTYPE_F32,
                             NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     int64_t cols = -1, dtype = -2;
-    OK(mojolearn_member_outputs(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, SD, 0, &cols, &dtype));
+    int64_t out_rows = -1;
+    OK(mojolearn_member_outputs(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, 0, SN, SD, 0, &out_rows, &cols,
+                                &dtype));
     CHECK(cols == SD, "StandardScaler transform width %lld", (long long)cols);
+    /* the two-call protocol (lane P3-W1B): a row-wise output has the call's rows */
+    CHECK(out_rows == SN, "StandardScaler transform rows %lld (expected the call's %d)", (long long)out_rows, SN);
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD, MOJOLEARN_DTYPE_F32,
                              NULL, 0, 0, 0, NULL, 0, 0, dst, SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL));
     for (int j = 0; j < SD; j++) {
@@ -804,7 +808,7 @@ static void core_admit_case(void) {
                             MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL,
                             NULL, NULL));
     int64_t oc = -1, od = -2;
-    OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, d, 0, &oc, &od));
+    OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 0, 0, d, 0, NULL, &oc, &od));
     CHECK(oc == 1 && od == MOJOLEARN_DTYPE_F64, "labelled RandomForestClassifier predict: %lld cols dtype %lld",
           (long long)oc, (long long)od);
     double got[2] = {0, 0};
@@ -990,7 +994,7 @@ static void core_admit_case(void) {
         OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, rx, 4, 2, MOJOLEARN_DTYPE_F32, ry, 4, 2, MOJOLEARN_DTYPE_F32, NULL, 0,
                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 2, 2, &oc, &od));
+        OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 0, 0, 2, 2, NULL, &oc, &od));
         CHECK(oc == 2, "multi-target Ridge predict width %lld (expected 2)", (long long)oc);
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, rq, 1, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, rp, 1,
                                  2, MOJOLEARN_DTYPE_F32, 0, NULL));
@@ -1258,7 +1262,8 @@ static void conformance_case(void) {
                                     k->targets, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, fit.x_flags, 0, NULL, 0,
                                     0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
             int64_t oc = -1, od = -1;
-            OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, fit.x_cols, k->targets, &oc, &od));
+            OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT, 0, 0, fit.x_cols, k->targets, NULL, &oc,
+                                        &od));
             CHECK(oc == k->targets, "%s predict width %lld (expected %lld)", k->estimator, (long long)oc,
                   (long long)k->targets);
         }
@@ -1459,12 +1464,16 @@ static void devices_case(void) {
 /* pass 3 (lane P3-W1): ABI 9's wiring; the wave-1 member lanes' capi/tests/smoke_p3<lane>.h are included here by the
    wiring lane, one line and one part each */
 #include "smoke_p3w1.h"
+/* lane P3-W1B: the C interface changes the language adapters need (text labels, the length and two-call protocols, a
+   missing required y) */
+#include "smoke_p3w1b.h"
 
 /* capi_smoke                 the whole smoke (the deciding run)
    capi_smoke base            the hand-written cases of the first families
    capi_smoke est NAME        the two conformance cases of one estimator
    capi_smoke fam2a .. fam2g  one family lane's cases
    capi_smoke abi9            ABI 9's wiring (notices, the named call, parameters, handles, a nested estimator)
+   capi_smoke w1b             text labels, the length and two-call protocols, a missing required y (lane P3-W1B)
    (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
 int main(int argc, char **argv) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
@@ -1512,6 +1521,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "fam2g")) smoke_fam2g();
     /* pass 3 (ABI 9): the wiring's cases (capi/tests/smoke_p3w1.h); the member lanes' parts join here */
     if (!part || !strcmp(part, "abi9")) smoke_p3w1();
+    if (!part || !strcmp(part, "w1b")) smoke_p3w1b();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

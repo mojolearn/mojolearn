@@ -354,7 +354,7 @@ static void f2b_kernel_svm(void) {
         int64_t oc = -1, od = -1;
         OK(mojolearn_estimator_new_named(svc, 4, pk, pkk, pnn, pii, ptt, NULL, &family, &state));
         OK(f2b_fit_rc(family, state, x, 1));
-        OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT_PROBA, F2B_C, 0, &oc, &od));
+        OK(mojolearn_member_outputs(family, state, MOJOLEARN_OP_PREDICT_PROBA, 0, 0, F2B_C, 0, NULL, &oc, &od));
         CHECK(oc == F2B_K && od == MOJOLEARN_DTYPE_F64, "SVC(probability=True) predict_proba outputs %lld, dtype %lld",
               (long long)oc, (long long)od);
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, x, F2B_R, F2B_C, MOJOLEARN_DTYPE_F32, NULL,

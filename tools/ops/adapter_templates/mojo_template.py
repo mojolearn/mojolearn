@@ -500,7 +500,10 @@ def functions_text(manifest):
     return "\n".join(out) + "\n"
 
 
-def render(manifest, conformance):
+def render(manifest, conformance, function_conformance=None):
+    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py; the
+    # Mojo function replay is lane A-MOJO's (spec 7.3), so nothing is written from it yet
+    _ = function_conformance
     estimators, left = mojo_offered(manifest)
     left += construct_left(estimators, conformance)
     ops = op_names(estimators)

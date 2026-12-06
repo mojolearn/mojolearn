@@ -139,7 +139,7 @@ from core.metrics_reg_run import reg_check_weights
 from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
-    member_labels_encode_unlabeled,
+    member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, member_labels_text_restore,
 )
 from core.member_schema import (
     schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
@@ -151,7 +151,8 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_ACCURACY,
     SCHEMA_SCORE_R2,
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_ESTIMATOR, SCHEMA_PARAM_GRID,
-    SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER,
+    SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
+    SCHEMA_INPUT_Y_OPTIONAL,
 )
 from core.member_schema_table import schema_estimator
 from core.member_schema_text import schema_repr_text
@@ -496,6 +497,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
         fit_e = schema_method_estimator(e, _fit_method(e, String("partial_fit") if partial else String("fit")))
         schema_names_check(fit_e, fit_keys, fit_values)
+    if named >= 0 and not call.y.given():
+        # A MISSING REQUIRED y (lane P3-W1B, audit-rsce G): the fit method that takes y without the schema's optional
+        # mark ("y:...?", SCHEMA_INPUT_Y_OPTIONAL) is refused in Python's argument-binding words, after an unknown
+        # keyword (Python binds keywords first) and before any stage, so no adapter decides it by role. A fit given y
+        # pays this one test; a fit without y one pass over the estimator's methods
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given no y)
+            ref m = e.methods[i]
+            if (m.op == operation and (partial or m.fit_output == call.fit_output)
+                    and (m.inputs & SCHEMA_INPUT_Y) != 0 and (m.inputs & SCHEMA_INPUT_Y_OPTIONAL) == 0):
+                raise Error("TypeError: " + e.name + "." + m.name + "() missing 1 required positional argument: 'y'")
     # what each stage knows of the data (core/member_schema.mojo SchemaAt): y given, then X's shape (fit_x), the
     # class count (fit_data), the fitted rows (the call stage)
     var at = SchemaAt()
@@ -1234,8 +1245,44 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
     var answer: List[Int] = [call.out_cols, call.out_dtype]
     if operation == MEMBER_OP_PREDICT and state != 0 and _labelled(record):
-        answer[1] = record.labels[0].dtype
+        answer[1] = record.labels[0].output_dtype()  # TEXT labels: the class index, int32 (lane P3-W1B)
     return answer^
+
+
+def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
+                              rows: Int, features: Int, targets: Int) raises -> List[Int]:
+    """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
+    `features` X columns and `targets` y columns: THE SIZING OF THE TWO-CALL PROTOCOL (ask, allocate, call; lane
+    P3-W1B, mojolearn_member_outputs). A plain method: `member_host_outputs` (the member's OUTPUTS, which an unfitted
+    state answers where the member reads its NEW words: KMeans' fit_transform width) and the call's rows. A QUERY
+    method (a state made by name): its schema method's `size_rule`: SCHEMA_SIZE_SCALAR one float64; SCHEMA_SIZE_BASE
+    the base operation's sizing (predict_log_proba as predict_proba); any other is refused in words, never answered
+    with the base operation's width (kneighbors' k columns are not predict's). A method without X (its rows come from
+    its keywords) is refused in words likewise. Once per sizing call; nothing here runs on a fit or a call."""
+    if query >= 0 or (len(record.no_x_ops) > 0 and record.no_x(operation, query)):
+        if not record.named():
+            raise Error("ValueError: mojolearn core C API: a query method is sized by the schema: make the state by "
+                + "name (mojolearn_estimator_new_named)")
+        var e = schema_estimator(record.index)
+        var rule = -1
+        var name = String("")
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
+            if e.methods[i].op == operation and e.methods[i].query == query:
+                rule = e.methods[i].size_rule if query >= 0 else -1
+                name = e.methods[i].name.copy()
+        if name.byte_length() == 0:
+            raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
+                + " and query " + String(query))
+        if rule == SCHEMA_SIZE_SCALAR:
+            var scalar: List[Int] = [1, 1, MEMBER_F64]
+            return scalar^
+        if rule != SCHEMA_SIZE_BASE:
+            raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " is not "
+                + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
+                + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
+    var answer = member_host_outputs(plan, record, state, operation, features, targets)
+    var sized: List[Int] = [rows, answer[0], answer[1]]
+    return sized^
 
 
 # lane CAPI-STATE: `member_host_release` (forget a state's fit at an IMPORT) and `member_host_free` (forget its labels
@@ -1258,12 +1305,15 @@ def member_host_labels_restore(plan: MemberPlan, record: MemberSchemaRecord, sta
         raise Error("ValueError: mojolearn core: " + est + " is not a classifier: it keeps no class labels")
     # an unfitted state is refused here, in the member's words
     var shape = member_host_shape(plan, state, mask, record.fitted_shape)
-    if dtype != MEMBER_F64 and dtype != MEMBER_I64:
-        raise Error("TypeError: mojolearn core: the classes of a labelled fit are float64 or int64 words, not dtype "
-            + String(dtype))
+    if dtype != MEMBER_F64 and dtype != MEMBER_I64 and dtype != MEMBER_LABELS_TEXT:
+        raise Error("TypeError: mojolearn core: the classes of a labelled fit are float64 or int64 words or TEXT "
+            + "values, not dtype " + String(dtype))
     if words == 0 or count != shape[2]:
         raise Error("ValueError: mojolearn core: " + est + " was fitted on " + String(shape[2]) + " classes; "
             + String(count) + " labels were given back")
+    if dtype == MEMBER_LABELS_TEXT:
+        # TEXT classes (lane P3-W1B): `count` NUL-ended UTF-8 values packed at `words`, as classes_ answered them
+        return member_labels_text_restore(words, count, est)
     var held = List[UInt64](capacity=count)
     var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=words)
     for i in range(count):  # small-loop(the fit's classes, once per restore)

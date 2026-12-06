@@ -122,13 +122,15 @@ static void w1_params_case(void) {
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
     int64_t kind = -1, integer = -1, handle = -1;
     double number = -1.0;
-    OK(mojolearn_estimator_get_param(state, "with_mean", &kind, &number, &integer, NULL, 0, &handle));
+    int64_t text_length = -1;
+    OK(mojolearn_estimator_get_param(state, "with_mean", &kind, &number, &integer, NULL, 0, &text_length, &handle));
     CHECK(kind == MOJOLEARN_VALUE_BOOL && number == 0.0, "get_param with_mean: kind %lld number %g", (long long)kind,
           number);
-    OK(mojolearn_estimator_get_param(state, "with_std", &kind, &number, NULL, NULL, 0, NULL));
+    CHECK(text_length == 0, "get_param of a bool answers text_length 0, got %lld", (long long)text_length);
+    OK(mojolearn_estimator_get_param(state, "with_std", &kind, &number, NULL, NULL, 0, NULL, NULL));
     CHECK(kind == MOJOLEARN_VALUE_BOOL && number == 1.0, "get_param with_std (default True): kind %lld number %g",
           (long long)kind, number);
-    REFUSED(mojolearn_estimator_get_param(state, "no_such_param", &kind, NULL, NULL, NULL, 0, NULL),
+    REFUSED(mojolearn_estimator_get_param(state, "no_such_param", &kind, NULL, NULL, NULL, 0, NULL, NULL),
             "get_param of an unknown key");
     EXPECT_TEXT("KeyError: 'no_such_param'");
     double one[1] = {1.0};
@@ -140,7 +142,7 @@ static void w1_params_case(void) {
     CHECK(strstr(last_error(), "ValueError: Invalid parameter 'no_such_param' for estimator StandardScaler. Valid "
                  "parameters are: [") != NULL, "set_params unknown key words: %s", last_error());
     OK(mojolearn_estimator_set_params(state, 1, k, kk, one, NULL, NULL, NULL, NULL));
-    OK(mojolearn_estimator_get_param(state, "with_mean", &kind, &number, NULL, NULL, 0, NULL));
+    OK(mojolearn_estimator_get_param(state, "with_mean", &kind, &number, NULL, NULL, 0, NULL, NULL));
     CHECK(number == 1.0, "set_params(with_mean=True) then get_param answers %g", number);
     OK(mojolearn_member_fit(family, state, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
