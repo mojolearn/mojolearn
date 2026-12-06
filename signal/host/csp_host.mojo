@@ -10,11 +10,12 @@ import. No module state."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from x_prep.common import FP
-from x_prep.prims import div, sqrtf
+from x_prep.prims import sub, div, sqrtf
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower, chol_host_trsm_upper
 from x_decomp.eigh_ops_host import eigh_op_dense_host
 from signal.csp import (
-    CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on,
+    CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
+    csp_row_mean, csp_corr_entry,
     csp_gram_cell, csp_fourth_cell, csp_shrink_info, csp_cv_best, csp_pham_pair, csp_pham_col, csp_pham_row,
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
@@ -38,12 +39,15 @@ struct CspHost(CspColumn):
     var x: Int
     var codes: Int
     var no_codes: List[Int32]
+    #: X's centred copy (`center`; empty until asked): `x` then points at it
+    var centred: List[Float32]
 
     def __init__(out self, x: Int, codes: Int):
         self.arena = List[Float32]()
         self.x = x
         self.codes = codes
         self.no_codes = List[Int32](length=1, fill=Int32(-1))
+        self.centred = List[Float32]()
 
     @always_inline
     def _f(self) -> FP:
@@ -353,6 +357,51 @@ struct CspHost(CspColumn):
     def finish(mut self, src: Int, count: Int, dst_addr: Int) raises:
         if count > 0:
             unsafe_memcpy(dest=FP(unsafe_from_address=dst_addr), src=self._f() + src, count=count)
+
+    def center(mut self, n: Int, c: Int, t: Int) raises:
+        # the caller's X is read only: the centred copy is the column's own (once per call)
+        var rows = n * c
+        var means = List[Float32](length=max(rows, 1), fill=Float32(0))
+        var mp = means.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var x = self._xp()
+
+        def mean_task(q: Int) {imm x, imm mp, imm t, imm rows}:
+            for r in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, rows)):  # the task's rows
+                mp[r] = csp_row_mean(x, r, t)
+
+        host_parallelize(mean_task, _tasks(rows))
+        self.centred = List[Float32](length=max(rows * t, 1), fill=Float32(0))
+        var cp = self.centred.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var words = rows * t
+
+        def copy_task(q: Int) {imm x, imm mp, imm cp, imm t, imm words}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
+                cp[w] = sub(x[w], mp[w // t])
+
+        host_parallelize(copy_task, _tasks(words))
+        self.x = Int(self.centred.unsafe_ptr())
+        _ = len(means)
+
+    def corr(mut self, count: Int, d: Int, m: Int) raises:
+        var f = self._f()
+        var cells = count * d * d
+        var stage = List[Float32](length=max(cells, 1), fill=Float32(0))
+        if cells > 0:
+            unsafe_memcpy(dest=stage.unsafe_ptr(), src=f + m, count=cells)
+        var sp = stage.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def task(q: Int) {imm f, imm sp, imm d, imm m, imm cells}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
+                f[m + w] = csp_corr_entry(f, sp, w, d, m)
+
+        host_parallelize(task, _tasks(cells))
+        _ = len(stage)
+
+
+def csp_covariances_host(x: Int, n: Int, c: Int, t: Int, estimator: Int, dst: Int) raises:
+    """pyriemann's covariances on the host column (signal/csp.mojo `csp_covariances_on`)."""
+    var col = CspHost(x, 0)
+    csp_covariances_on(col, n, c, t, estimator, dst)
 
 
 def csp_fit_host(req: CspRequest) raises -> CspFitted:

@@ -30,9 +30,10 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import trsm_lower, trsm_upper
 from x_decomp.eigh_ops import eigh_op_dense
 from x_prep.common import FP
-from x_prep.prims import div, sqrtf
+from x_prep.prims import sub, div, sqrtf
 from signal.csp import (
-    CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on,
+    CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
+    csp_row_mean, csp_corr_entry,
     csp_gram_cell, csp_fourth_cell, csp_shrink_info, csp_cv_best, csp_pham_pair, csp_pham_col, csp_pham_row,
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
@@ -506,6 +507,52 @@ struct CspDevice(CspColumn):
             self.ctx.enqueue_copy(dst_ptr=f32_ptr(dst_addr), src_buf=part)
             self.ctx.synchronize()
             _ = part^
+
+    def center(mut self, n: Int, c: Int, t: Int) raises:
+        # the column's uploaded X is centred in place (the caller's words are never written)
+        var rows = n * c
+        var means = self.ctx.enqueue_create_buffer[DType.float32](max(rows, 1))
+        self.ctx.enqueue_function[csp_row_mean_kernel](self._xp(), means.unsafe_ptr(), Int32(rows), Int32(t),
+                                                       grid_dim=_grid(rows), block_dim=_TPB)
+        self.ctx.enqueue_function[csp_center_kernel](self._xp(), means.unsafe_ptr(), Int32(rows * t), Int32(t),
+                                                     grid_dim=_grid(rows * t), block_dim=_TPB)
+        self.ctx.synchronize()
+        _ = means^
+
+    def corr(mut self, count: Int, d: Int, m: Int) raises:
+        var cells = count * d * d
+        var stage = self.ctx.enqueue_create_buffer[DType.float32](max(cells, 1))
+        var src = self.df.create_sub_buffer[DType.float32](m, cells)
+        self.ctx.enqueue_copy(dst_buf=stage, src_buf=src)
+        self.ctx.enqueue_function[csp_corr_kernel](self._f(), stage.unsafe_ptr(), Int32(cells), Int32(d), Int32(m),
+                                                   grid_dim=_grid(cells), block_dim=_TPB)
+        self.ctx.synchronize()
+        _ = src^
+        _ = stage^
+
+
+def csp_row_mean_kernel(x: FP, means: FP, rows: Int32, t: Int32):
+    var r = _tid()
+    if r < Int(rows):
+        means[r] = csp_row_mean(x, r, Int(t))
+
+
+def csp_center_kernel(x: FP, means: FP, words: Int32, t: Int32):
+    var w = _tid()
+    if w < Int(words):
+        x[w] = sub(x[w], means[w // Int(t)])
+
+
+def csp_corr_kernel(f: FP, stage: FP, cells: Int32, d: Int32, m: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(m) + w] = csp_corr_entry(f, stage, w, Int(d), Int(m))
+
+
+def csp_covariances_device(ctx: DeviceContext, x: Int, n: Int, c: Int, t: Int, estimator: Int, dst: Int) raises:
+    """pyriemann's covariances on the device (signal/csp.mojo `csp_covariances_on`)."""
+    var col = CspDevice(ctx, x, n * c * t, 0, 0)
+    csp_covariances_on(col, n, c, t, estimator, dst)
 
 
 def csp_fit_device(ctx: DeviceContext, req: CspRequest) raises -> CspFitted:

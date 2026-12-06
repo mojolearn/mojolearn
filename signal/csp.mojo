@@ -574,6 +574,29 @@ def csp_col_dot_cell(f: FP, w: Int, rows: Int, cols: Int, a: Int, a_bs: Int, b: 
 
 
 @always_inline
+def csp_row_mean(x: FP, row: Int, t: Int) -> Float32:
+    """The mean of one (epoch, channel) row of X over its t times (ascending), numpy's x.mean(axis=-1)."""
+    var s = Float32(0)
+    for k in range(t):  # the times, ascending
+        s = add(s, x.unsafe_load(row * t + k))
+    return div(s, Float32(t))
+
+
+@always_inline
+def csp_corr_entry(f: FP, stage: FP, w: Int, d: Int, m: Int) -> Float32:
+    """Word w = (u d + a) d + b of `corr`: C_ab / sqrt(C_aa C_bb) (np.corrcoef: the covariance's divisor cancels),
+    read from the stage copy `stage` (the matrices before the call)."""
+    var dd = d * d
+    var u = w // dd
+    var e = w - u * dd
+    var a = e // d
+    var b = e - a * d
+    var base = u * dd
+    return div(stage.unsafe_load(base + e), sqrtf(mul(stage.unsafe_load(base + a * d + a),
+                                                       stage.unsafe_load(base + b * d + b))))
+
+
+@always_inline
 def csp_gather_cell(f: FP, w: Int, cols: Int, src: Int, perm: Int) -> Float32:
     """Word w = i cols + j of `gather_rows`: src[perm[i], j]."""
     var i = w // cols
@@ -720,6 +743,16 @@ trait CspColumn(Movable):
 
     def finish(mut self, src: Int, count: Int, dst_addr: Int) raises:
         """`count` arena words into the caller's float32 words at dst_addr (the end of a run)."""
+        ...
+
+    def center(mut self, n: Int, c: Int, t: Int) raises:
+        """X replaced by its centred copy: every (epoch, channel) row minus its mean over times (`csp_row_mean`), one
+        unit per row for the means and one per word for the copy (the caller's X is never written)."""
+        ...
+
+    def corr(mut self, count: Int, d: Int, m: Int) raises:
+        """Each d x d covariance at m turned into its correlation matrix (`csp_corr_entry`), one unit per word, the
+        diagonal read before any word is written (a stage)."""
         ...
 
 
@@ -1287,3 +1320,51 @@ def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], ds
 
     host_parallelize(task, n)
     _ = len(patterns)
+
+
+# ---------------------------------------------------------------- the epochs' covariances as a function
+
+#: pyriemann.utils.covariance.covariances' estimators served (`estimator=`)
+comptime COVS_SCM = 0    # X X' / T (no centring)
+comptime COVS_COV = 1    # np.cov: centred, divisor T - 1 (the default)
+comptime COVS_LWF = 2    # sklearn ledoit_wolf(X.T): centred, divisor T, Ledoit-Wolf shrinkage
+comptime COVS_OAS = 3    # sklearn oas(X.T)
+comptime COVS_CORR = 4   # np.corrcoef
+comptime COVS_ESTIMATORS = 5
+
+
+def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimator: Int, dst_addr: Int) raises:
+    """pyriemann.utils.covariance.covariances(X, estimator) of N epochs x C channels x T times into the caller's
+    float32 N x C x C words: every epoch's Gram in one launch (CSP's own `gram`), centred first except for 'scm'
+    (`center`), divided by T (T - 1 for 'cov'), the shrinkage of 'lwf' / 'oas' through the one shrinkage body
+    (`shrink`: scikit-learn's estimators on X.T, assume_centered=False), 'corr' normalized (`corr`). The same
+    operations on every column."""
+    if estimator < 0 or estimator >= COVS_ESTIMATORS:
+        raise Error("RuntimeError: covariances: unknown estimator code " + String(estimator))
+    var cc = c * c
+    var A = _Arena()
+    var g = A.take(n * cc)
+    var ones = A.take(max(n, t))
+    var four = A.take(n * t) if estimator == COVS_LWF else -1
+    var beta = A.take(n)
+    var nsamp = A.take(n)
+    var lam = A.take(n)
+    var info = A.take(4 * n)
+    col.begin(A.top)
+    if estimator != COVS_SCM:
+        col.center(n, c, t)
+    col.gram(n, c, t, g)
+    var divisor = Float32(t - 1) if estimator == COVS_COV else Float32(t)
+    col.scale_rows(n, cc, g, -1, 0, divisor, g)
+    if estimator == COVS_LWF or estimator == COVS_OAS:
+        col.put(nsamp, List[Float32](length=n, fill=Float32(t)))
+        var reg = CSP_REG_OAS
+        if estimator == COVS_LWF:
+            reg = CSP_REG_LEDOIT_WOLF
+            col.put(ones, List[Float32](length=max(n, t), fill=Float32(1)))
+            col.fourth(n, c, t, four)
+            col.matmul(n, 1, 1, t, four, t, t, 1, ones, 0, 1, 0, beta, 1)
+        col.shrink(n, c, c, reg, g, lam, beta, nsamp, -1, info)
+    if estimator == COVS_CORR:
+        col.corr(n, c, g)
+    col.finish(g, n * cc, dst_addr)
