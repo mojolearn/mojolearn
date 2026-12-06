@@ -1584,9 +1584,9 @@ GPU and fast story is its entry's: both columns, both modes, as each SharedSlot 
 | CONFORMAL (new) | the four conformal META estimators | conformal/run.mojo:158 + the nested member | M |
 | EXPLAIN (new) | TreeExplainer, KernelExplainer, PermutationExplainer | xtrees glue; the nested model's member | M |
 | SPLIT (new; for `cv`) | the 15 splitters; ParameterGrid, ParameterSampler as a search's grid (3.3) | core/msel_split_run.mojo, core/msel_split_spec_run.mojo | M |
-| FORECAST (37) / FORECAST_SEQ (43) new kinds | ExponentialSmoothing, AutoARIMA, STL, VAR, CrostonClassic / Optimized / SBA, GARCH, ProphetForecaster | tsa/tsa_ops_host.mojo:28, arima/arima_ops_host.mojo:23, sequence/xseq_glue_host.mojo:20 | L |
+| FORECAST_X (new; not kinds of 37 / 43, so no lane shares a member file with M-FCST) | ExponentialSmoothing, AutoARIMA, STL, VAR, CrostonClassic / Optimized / SBA, GARCH, ProphetForecaster | tsa/tsa_ops_host.mojo:28, arima/arima_ops_host.mojo:23, sequence/xseq_glue_host.mojo:20 | L |
 | XCLUSTER (25) new kinds | Harmony, SelfOrganizingMap, FlowSOM | x_cluster/harmony_host.mojo:12, x_cluster/flowsom_host.mojo:12 | M |
-| XNEIGHBORS (12) new kinds (or a GRAPH family) | PageRank, Louvain, Leiden, PAGA, PhenoGraph | x_neighbors/native_descriptor_host.mojo:1120 | M |
+| GRAPH (new; core/xneighbors_member.mojo stays M-XNB's) | PageRank, Louvain, Leiden, PAGA, PhenoGraph | x_neighbors/native_descriptor_host.mojo:1120 | M |
 | NEIGHBORS (11) new kinds | IVFPQIndex, CagraIndex, IVFSQIndex, IVFRaBitQIndex (with IVFIndex, 2.1) | x_ann/ops_entry_host.mojo:312 | L |
 | SPECTRAL (30) new kind | DiffusionMap | spectral/diffmap_words.mojo (an entry to write) | M |
 | PREP (35) kinds 18 / 19 | MultiLabelBinarizer (ragged label sets), Scrublet | x_prep label kernels; x_prep/host/scrublet_host.mojo:327 | M |
@@ -1647,4 +1647,39 @@ language's constant; `__version__` becomes `mojolearn_core_version(buf, cap, *le
 
 ---------------------------------------------------------------------------------------------------------------------
 
-<!-- PART9 -->
+## 6. SAVE / LOAD AND MODEL FILES ACROSS LANGUAGES
+
+| fact | file:line |
+|---|---|
+| Python: 45 `save` methods in 34 product modules, 54 `load` (rg `def save\(` / `def load\(` over bindings/mojolearn less tests/ and the three _verify_* tooling files) | e.g. cluster.py:424 / :452, linear_model.py:359 / :380, preprocessing.py:282 / :302 |
+| the format: a ZIP of .npy members per format tag ("mojolearn-kmeans-1", ...), each format a schema of member names, dtypes and word orders | core/native_archive_zip.mojo, core/native_archive_npy.mojo, core/native_archive_writer.mojo:1-25 |
+| the core READS and WRITES them Python-free: the reader checks a file against its format and hands out typed blocks; the writer builds the members from typed values; the adapter opens the file, unpacks the fitted Python attributes, and builds the estimator from the reader's plan | core/native_archive_reader.mojo:1-25, core/native_archive_writer.mojo:1-25; bindings/host_archive_native_door.mojo |
+| 33 format tags are in the core's reader and writer; 7 more appear only in bindings/mojolearn: mojolearn-cagra-2, -ivf-pq-1, -ivf-rabitq-1, -ivf-sq-1 (the ANN indices), -randomforest-1-parallel-groves-1, -extratrees-1-parallel-groves-1, -iforest-1 (the core has -iforest-2) | rg of the format strings in core/*.mojo and bindings/mojolearn/*.py, compared |
+| C today: EXPORT / IMPORT of a member's fitted blocks, by index or name, and the numeric labels' restore; no file form | capi/mojolearn_core.h:470-494 |
+| the exported blocks are NOT the archive's members: e.g. KMeans' file holds `labels` shaped (n,), a `meta` int64 vector of 7 words built from NEW words and block shapes, a `reals` float64 vector, the init and metric as texts | audit-wire-RESULT.md 4a (the KMeans field table) |
+| so: a model saved by Python cannot be loaded by a C caller, a state fitted through C cannot be saved in the Python format, and an imported C state forgets its fitted shape for ~25 families (O3) | audit-wire-RESULT.md F11 |
+| the digest: `mojolearn_member_digest` hashes the export blocks; Python's `digest_` hashes the save schema's answer members: different fields, so different strings (O2) | capi/mojolearn_core.h:403-412; audit-wire-RESULT.md 4a |
+| other model files: ops programs (`ops.Program.save`, ops.py:4193), Sequential checkpoints (bindings/sequential_checkpoint_door.mojo), byte-LM JSON checkpoints (bindings/byte_lm_json_checkpoint_pyapi_door.mojo), safetensors (models.Checkpoint, models.SafetensorsFile: read), tokenizer vocabularies, XGBoost / LightGBM text (ImportedTreeModel), NM-TRAN control streams (pharmacometrics.read_nmtran) | the files named |
+
+The C form (ABI 9; one implementation that the Python pass then uses too, so every language reads every other's file):
+
+```
+int64_t mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
+        /* the archive BYTES of a fitted state in its format (the file Python's save writes); buf NULL: the length */
+int64_t mojolearn_model_load(const void *bytes, int64_t length, int64_t device, int64_t *family, int64_t *state);
+        /* a fitted state from archive bytes of any format this library serves; device as mojolearn_member_new */
+int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len);
+        /* the format tag, without loading */
+```
+
+Bytes, not paths: the file is the language's (paths, encodings and permissions are its idiom); the content and every
+check are the core's. Per format the core needs two functions: state -> typed values (the export blocks, the NEW words,
+the schema finals, the kept labels) -> `native_archive_<format>_members`, and reader plan -> NEW words + IMPORT blocks
++ labels restore + the fitted shape (which also answers O3). The 7 Python-only format tags get core formats first.
+The other model files go with their families (section 5.2 lanes NN1 / NN2 / LM2 / LM3, M-TREES for ImportedTreeModel,
+N-NLME for read_nmtran). One digest: `mojolearn_member_digest` computes `digest_`'s fields (lane M-DIGEST); the C
+digest and Python's are then the same string.
+
+---------------------------------------------------------------------------------------------------------------------
+
+<!-- PART10 -->
