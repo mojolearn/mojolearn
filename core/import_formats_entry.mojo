@@ -55,8 +55,13 @@ def import_formats_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if not a[0] or q[0] < length:
             raise Error("RuntimeError: import formats entry: the manifest has " + String(length)
                 + " bytes, the buffer holds " + String(q[0]))
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=a[0]), src=bytes.unsafe_ptr(), count=length)
-        _ = text  # the bytes are read through `bytes` up to here
+        # audit FORMATS: both pointers untracked from their addresses, the form core/generation_buffers_impl.mojo:78-80
+        # compiles (the lane's `src=bytes.unsafe_ptr()` was an immutable Span pointer, a form the tree never passes)
+        var dst = _U8P(unsafe_from_address=a[0])
+        var src = _U8P(unsafe_from_address=Int(bytes.unsafe_ptr()))
+        unsafe_memcpy(dest=dst, src=src, count=length)
+        _ = bytes
+        _ = text  # the bytes are read through `src` up to here
         _IntP(unsafe_from_address=result)[] = length
         return 0
     except problem:
