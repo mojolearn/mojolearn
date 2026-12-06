@@ -26,7 +26,9 @@ the success path (the refusal texts are built only when a request is refused).
 from std.sys.compile import is_defined
 from std.sys.info import CompilationTarget
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
-from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL, DEVICE_GPU_ABSENT_TEXT
+from core.device_route import (
+    DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL, DEVICE_GPU_ABSENT_TEXT, VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP,
+)
 from checks.numerics import GLOBAL_NUMERIC_MODE
 
 #: True in the CPU column's library (`-D MOJOLEARN_COLUMN_CPU`, tools/ops/capi_build.sh --target host).
@@ -37,8 +39,9 @@ comptime MEMBER_ROUTE_DEVICE = DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVIC
 #: 2 cuda, 3 hip). A GPU build with no accelerator target answers 0 and serves nothing on the GPU: its resolver
 #: refuses (`member_route_column_refusal`).
 comptime MEMBER_ROUTE_VENDOR = (
-    0 if MEMBER_ROUTE_COLUMN_HOST else (
-        3 if TARGET_HAS_AMD_GPU else (2 if TARGET_HAS_NVIDIA_GPU else (1 if TARGET_HAS_APPLE_GPU else 0))))
+    VENDOR_CPU if MEMBER_ROUTE_COLUMN_HOST else (
+        VENDOR_HIP if TARGET_HAS_AMD_GPU else (VENDOR_CUDA if TARGET_HAS_NVIDIA_GPU else (
+            VENDOR_METAL if TARGET_HAS_APPLE_GPU else VENDOR_CPU))))
 #: This library's numeric mode (1 identical, 0 fast).
 comptime MEMBER_ROUTE_MODE = Int(GLOBAL_NUMERIC_MODE)
 #: A request's `device=None` / `numeric_mode=None`: the library's own.
@@ -63,8 +66,8 @@ comptime MEMBER_ROUTE_NO_TARGET_TEXT: StaticString = "RuntimeError: this core li
 def member_route_column_name() -> String:
     """This library's column as words, for a refusal: "cpu identical", "cuda fast", ..."""
     comptime vendor: StaticString = (
-        "metal" if MEMBER_ROUTE_VENDOR == 1 else ("cuda" if MEMBER_ROUTE_VENDOR == 2 else (
-            "hip" if MEMBER_ROUTE_VENDOR == 3 else "cpu")))
+        "metal" if MEMBER_ROUTE_VENDOR == VENDOR_METAL else ("cuda" if MEMBER_ROUTE_VENDOR == VENDOR_CUDA else (
+            "hip" if MEMBER_ROUTE_VENDOR == VENDOR_HIP else "cpu")))
     return String(vendor) + (String(" identical") if MEMBER_ROUTE_MODE == 1 else String(" fast"))
 
 

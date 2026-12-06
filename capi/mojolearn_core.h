@@ -61,11 +61,25 @@
  * non-finite (and, for the forests, negative) sample weights. Dtype and shape refusals are the members'
  * own.
  *
- * DEVICE. This version serves the HOST (CPU) column only: device must be MOJOLEARN_DEVICE_CPU, and the
- * library is compiled for one numeric mode (identical, -D MOJOLEARN_NUMERIC_IDENTICAL=1). A GPU device
- * needs the GPU column's kernel tables compiled into a second library (or resolved from a loaded GPU
- * image), a device route per vendor (Metal / CUDA / HIP) in the core resolver, and a device context
- * owned by the library; nothing in this header changes for it (device is already an argument).
+ * DEVICE AND NUMERIC MODE (ABI 7). ONE LIBRARY PER COLUMN AND MODE, as the GPU wheels ship one binary set per
+ * tier (tools/ops/capi_build.sh --target T --mode M; core/member_route_rule.mojo):
+ *     libmojolearn_core                      the CPU column, identical
+ *     libmojolearn_core_<T>_identical        a GPU column, T = metal | sm_80 | sm_89 | gfx942
+ *     libmojolearn_core_<T>_fast             the same GPU column, fast
+ * A library serves its OWN column: every call runs on its device, with its kernels (the host tables, or one GPU
+ * vendor's: core/member_route_resolve.mojo, the same rows the Python adapter's member doors fill), so a state is
+ * used with the library that made it. mojolearn_core_column says which column a loaded library is. `device` of
+ * mojolearn_member_new (and a schema estimator's `device` parameter) is MOJOLEARN_DEVICE_DEFAULT (None: the
+ * library's column), or the library's own device; another column's device is refused in words naming the library
+ * that serves it (no CPU substitute for a missing GPU kernel). The numeric mode is the library's: `numeric_mode`
+ * None or the library's own runs; `fast` asked of an identical library is answered by the identical kernels off
+ * macOS (the Python selector's answer when no fast set is installed), refused on macOS naming the fast library;
+ * `identical` asked of a fast library is refused naming the identical one. An adapter that wants both modes, or
+ * the CPU beside a GPU, loads both libraries (they share the core's named process slots: core/shared_slot.mojo).
+ * On a GPU column the member's device kernels upload the caller's host buffers ONCE per call (inside the call,
+ * as under the Python door) on the library's process-lifetime device context (created at the first GPU member,
+ * never per call); no host step runs inside the GPU fit, transform or predict (the input cast and the admission
+ * scans below run before the member call, as the Python door's UNPACK does).
  *
  * THREADS. Independent states may be used on different threads at once for the families whose
  * capability mask has MOJOLEARN_GIL_FREE (the core's word for "traced: no global lock needed"); a
@@ -88,7 +102,13 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 6
+#define MOJOLEARN_CORE_ABI_VERSION 7
+/* 7 (2026-12-06, lane CAPI-DEVICES, ONE BUMP for all of it): one library per column and mode ("DEVICE AND NUMERIC
+ * MODE" above: GPU columns and `fast`); MOJOLEARN_DEVICE_DEFAULT; MOJOLEARN_MODE_*; MOJOLEARN_VENDOR_*;
+ * mojolearn_core_column; mojolearn_member_route_check takes `mode`; mojolearn_member_capabilities answers `devices`
+ * and `modes`; mojolearn_member_digest (the fitted digest); a schema estimator's device=None is the library's column
+ * and its numeric_mode follows the library's mode rule; the manifest says per estimator the devices and modes its
+ * family has kernels for. */
 /* 6 (2026-12-05, lane CORE-ADMIT, ONE BUMP for all of it): mojolearn_member_fit takes `weights_dtype` (float64
  * weights cast once by the core: no adapter converts them) and the fit method's KEYWORDS by name (n_keywords,
  * keywords, kinds, numbers, integers, texts, tuples: the same named values as mojolearn_estimator_new_named, checked
@@ -123,6 +143,22 @@ extern "C" {
 
 #define MOJOLEARN_DEVICE_GPU 0
 #define MOJOLEARN_DEVICE_CPU 1
+/* None: the loaded library's column (ABI 7) */
+#define MOJOLEARN_DEVICE_DEFAULT 2
+
+/* ---- numeric modes (checks/numerics.mojo NUMERIC_*; ABI 7) ------------------------------------ */
+
+#define MOJOLEARN_MODE_FAST 0
+#define MOJOLEARN_MODE_IDENTICAL 1
+/* None: the loaded library's mode */
+#define MOJOLEARN_MODE_DEFAULT -1
+
+/* ---- vendor words of a column (core/device_route.mojo VENDOR_*; ABI 7) ------------------------- */
+
+#define MOJOLEARN_VENDOR_CPU 0
+#define MOJOLEARN_VENDOR_METAL 1
+#define MOJOLEARN_VENDOR_CUDA 2
+#define MOJOLEARN_VENDOR_HIP 3
 
 /* ---- element types (core/member_abi.mojo MEMBER_F32 ...) -------------------------------------- */
 
@@ -194,10 +230,10 @@ extern "C" {
 #define MOJOLEARN_GIL_FREE 268435456
 
 /* ---- families (core/member_families.mojo MEMBER_FAMILY_*; numbers are never reused) ----------- */
-/* Routed by this library (host column; core/member_route_resolve.mojo): LINEAR, FOREST, KMEANS, SCALER (by name
+/* Routed by every library, on its column (core/member_route_resolve.mojo): LINEAR, FOREST, KMEANS, SCALER (by name
  * through the schema: the six of capi/mojolearn_estimators.h); twelve more rows wait in
  * core/member_route_rows_more.mojo for their family lanes (capi-family-brief.md). Every other family is
- * refused at mojolearn_member_new with a text naming it until its host route is added to
+ * refused at mojolearn_member_new with a text naming it until its route row is added to
  * core/member_route_resolve.mojo; the numbers are here so a caller is written once. */
 
 #define MOJOLEARN_FAMILY_LINEAR 0
@@ -297,22 +333,42 @@ int64_t mojolearn_core_schema_hash(void);
  * buf != NULL and cap > 0 (call with buf NULL to size a buffer). */
 int64_t mojolearn_core_last_error(char *buf, int64_t cap);
 
-/* 0 when this library routes `family` on `device` (its kernel tables are compiled in); nonzero with
- * the reason in mojolearn_core_last_error otherwise. Makes no state. */
-int64_t mojolearn_member_route_check(int64_t family, int64_t device);
+/* This library's column (ABI 7): *device MOJOLEARN_DEVICE_CPU or _GPU, *vendor MOJOLEARN_VENDOR_*, *mode
+ * MOJOLEARN_MODE_IDENTICAL or _FAST (each pointer may be NULL). An adapter compares it with the library it meant
+ * to load ("DEVICE AND NUMERIC MODE"). */
+int64_t mojolearn_core_column(int64_t *device, int64_t *vendor, int64_t *mode);
+
+/* 0 when this library routes `family` on `device` in numeric `mode` (MOJOLEARN_DEVICE_DEFAULT / MOJOLEARN_MODE_DEFAULT:
+ * the library's own; ABI 7 added `mode`); nonzero with the reason in mojolearn_core_last_error otherwise (the same
+ * words mojolearn_member_new and a fit refuse with). Makes no state. */
+int64_t mojolearn_member_route_check(int64_t family, int64_t device, int64_t mode);
 
 /* ---- the member surface ----------------------------------------------------------------------- */
 
 /* NEW: an unfitted state of `family` from its hyperparameter words params[0 .. n_params) (borrowed for
- * the call; the order is the family's, capi/README.md). *state receives the handle (> 0). */
+ * the call; the order is the family's, capi/README.md) on `device` (MOJOLEARN_DEVICE_DEFAULT or the library's own
+ * device; ABI 7). *state receives the handle (> 0). */
 int64_t mojolearn_member_new(int64_t family, const double *params, int64_t n_params, int64_t device,
                              int64_t *state);
 
 /* FREE: release the state. A handle that is 0 is nothing to free (returns 0). */
 int64_t mojolearn_member_free(int64_t family, int64_t state);
 
-/* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. */
-int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask);
+/* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. ABI 7: *devices
+ * (bits 1 << MOJOLEARN_DEVICE_*) and *modes (bits 1 << MOJOLEARN_MODE_*) this library serves the family on (0 and 0
+ * for a family it does not route; `modes` holds FAST on an identical library off macOS, where the identical kernels
+ * answer it). Any pointer may be NULL (not all three). */
+int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices,
+                                      int64_t *modes);
+
+/* THE FITTED DIGEST (ABI 7): the identity digest of a fitted state, 64 lowercase hex digits (core/fitted_digest.mojo
+ * `fitted_digest_hex`, the function `model.digest_` and `python -m mojolearn verify` use) over its fitted blocks (every
+ * block mojolearn_member_export gives by index, but the notices, in name order) and, for a classifier fitted on
+ * numeric labels, its classes_, under its public class name. Nothing of the device or vendor is hashed: in
+ * `identical` mode the same fit gives the same digest on every column. Written into buf with a NUL (cap >= 65);
+ * *length 64 (each may be NULL: buf NULL answers the length alone). A buffer too short is refused, nothing written.
+ * An unfitted state is refused in the member's words. */
+int64_t mojolearn_member_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
 
 /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
  * transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or

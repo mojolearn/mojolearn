@@ -13,7 +13,10 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_BLOCK_<N>    == MEMBER_BLOCK_<N>    core/member_abi.mojo
     MOJOLEARN_CAN_<N>      == MEMBER_CAN_<N>      core/member_abi.mojo
     MOJOLEARN_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE == MEMBER_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE
-    MOJOLEARN_DEVICE_<N>   == DEVICE_<N>          core/device_route.mojo
+    MOJOLEARN_DEVICE_<N>   == DEVICE_<N>          core/device_route.mojo (MOJOLEARN_DEVICE_DEFAULT == DEVICE_INSTALL)
+    MOJOLEARN_VENDOR_<N>   == VENDOR_<N>          core/device_route.mojo (ABI 7)
+    MOJOLEARN_MODE_FAST / _IDENTICAL == NUMERIC_FAST / NUMERIC_IDENTICAL checks/numerics.mojo; MOJOLEARN_MODE_DEFAULT
+                           == MEMBER_ROUTE_MODE_DEFAULT core/member_route_rule.mojo (ABI 7)
     MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo
     MOJOLEARN_INPUT_<N> / _OUTPUT_<N> / _ROLE_<N> == SCHEMA_INPUT_<N> / ... core/member_schema_types.mojo
     MOJOLEARN_LAYOUT_<N>   == MEMBER_LAYOUT_<N>   core/member_host_door.mojo (the cast's layout flag)
@@ -45,6 +48,8 @@ SOURCES = {
     "schema": "core/member_schema_types.mojo",
     "door": "core/member_host_door.mojo",
     "labels": "core/member_labels.mojo",
+    "rule": "core/member_route_rule.mojo",
+    "numerics": "checks/numerics.mojo",
 }
 
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
@@ -66,7 +71,14 @@ def arg_count(args):
 
 def mojo_name(define):
     """The Mojo constant a header define mirrors, and the source key it lives in (None: not a mirror)."""
-    for prefix, key, target in (("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
+    # ABI 7 (lane CAPI-DEVICES): the library's column words
+    named = {"MOJOLEARN_DEVICE_DEFAULT": ("device", "DEVICE_INSTALL"),
+             "MOJOLEARN_MODE_FAST": ("numerics", "NUMERIC_FAST"),
+             "MOJOLEARN_MODE_IDENTICAL": ("numerics", "NUMERIC_IDENTICAL"),
+             "MOJOLEARN_MODE_DEFAULT": ("rule", "MEMBER_ROUTE_MODE_DEFAULT")}
+    if define in named:
+        return named[define]
+    for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
                                 ("MOJOLEARN_OP_", "abi", "MEMBER_OP_"),
                                 ("MOJOLEARN_DTYPE_", "abi", "MEMBER_"),
                                 ("MOJOLEARN_BLOCK_", "abi", "MEMBER_BLOCK_"),

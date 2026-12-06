@@ -239,7 +239,7 @@ struct Member(Movable):
         self.values = values^
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
-        """MEMBER_OP_NEW of `family` on the host column with the NEW words `params` (the family's documented
+        """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
         order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
         var plan = member_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
         var new = MemberCall(plan.route)
