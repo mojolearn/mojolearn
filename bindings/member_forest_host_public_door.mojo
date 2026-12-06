@@ -42,12 +42,13 @@ from core.member_abi import (
 
 
 def host_tree_trees_context(host: PythonObject) raises -> PythonObject:
-    """The tree family's connection context (bindings/mojolearn/_native_trees_bridge.py `connect`), which the host
-    tree context `host` holds under `host_tree_trees_context` (entered once at the forest host module's import,
-    bindings/mojolearn/_forest_host.py `_register_tree_twins`). The member admissions of a saved model
-    (`forest_member_host_admit`, the Gbdt `_host_admit`) read the tree table set and its CPU run context
-    (`trees_cpu_context`) from it, as they do for a host member of a meta-estimator. Read once per hold miss,
-    never per predict.
+    """The saved tree models' run context (bindings/mojolearn/_native_trees_bridge.py `host_tree_run_context`:
+    the connection context on a CPU-only process, else a copy whose table set is the host images of the forest
+    and gradient-boosting bindings, loaded at import), which the host tree context `host` holds under
+    `host_tree_trees_context` (entered once at the forest host module's import, bindings/mojolearn/_forest_host.py
+    `_register_tree_twins`). The member admissions of a saved model (`forest_member_host_admit`, the Gbdt
+    `_host_admit`) read their table from it; no predict loads a binding. Read once per hold miss, never per
+    predict.
     TFIX2-TREES (2026-12-05): waves 4g / 4h (be8ca8909c, 732b058efa) passed the classical saved-model context
     here; it carries no `trees_cpu_bindings` and no tree CPU loader, so every HostForest / HostGBDT predict on
     a GPU installation refused "device='cpu' is not connected in this installation"."""
