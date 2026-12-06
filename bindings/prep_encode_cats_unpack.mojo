@@ -29,6 +29,7 @@ from bindings.prep_stateless_words_unpack import _int_like, _repr
 from bindings.prep_entry_cache_unpack import prep_entry_word
 from bindings.prep_encode_words_unpack import _user_values, _f32, _is_nan_value, _real_like, _float, _truth, _is_str
 from core.prep_encode_cats_run import CAT_MF_NONE, CAT_MF_COUNT, CAT_MF_FRACTION
+from core.member_abi import MemberPlan
 from core.prep_encode_onehot_run import OH_DROP_NONE, OH_DROP_FIRST, OH_DROP_IF_BINARY
 
 
@@ -241,6 +242,24 @@ def encode_record_owner(record: PythonObject) raises -> PythonObject:
     if len(record) < 8:
         return PythonObject(None)
     return record[7]
+
+
+def encode_held_plan_head(mut held: MemberPlan, fixed: Int) -> MemberPlan:
+    """A transform's copy of a held encoder owner's plan (OrdinalEncoder, OneHotEncoder, TargetEncoder; lane
+    loop-prep) with only the kind's first `fixed` words, the words a transform reads: the fit's plan the owner keeps
+    also carries the fit's given category lists (and drop entries), which no transform reads and which a full copy
+    paid per call (O(given categories) words; the encode door made no such copy). The held words are taken out for
+    the copy and put back (one swap each way, no allocation): the caller holds the GIL, and no other reader of the
+    owner's plan runs without it (each RUN reads its own copy)."""
+    var words = List[Float64]()
+    swap(words, held.params)
+    var plan = held.copy()
+    swap(words, held.params)
+    var head = List[Float64](capacity=fixed)
+    for i in range(min(fixed, len(held.params))):  # small-loop(params: the kind's fixed words)
+        head.append(held.params[i])
+    plan.params = head^
+    return plan^
 
 
 def encode_record_kept(owner: PythonObject, record: PythonObject) raises -> Bool:
