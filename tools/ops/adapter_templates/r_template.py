@@ -524,7 +524,7 @@ def construct_reason(e):
     for c in e.get("construct", []):
         # lane FIX-TEMPLATES: every construct value through `stated_r` (a value of another JSON type than its kind,
         # a tuple / array of one element, an array of rank above 2: the case is skipped with the reason)
-        shown, why = stated_r(c["kind"], c.get("value"), c.get("cols"))
+        shown, why = stated_r(c["kind"], c.get("value"), c.get("cols"), plain=True)
         if why:
             return "R cannot pass the conformance construct value %s: %s" % (c["param"], why)
     return None
@@ -536,7 +536,7 @@ def construct_r(construct):
     `stated_r` cannot give."""
     parts = []
     for c in construct:
-        shown, _ = stated_r(c["kind"], c.get("value"), c.get("cols"))
+        shown, _ = stated_r(c["kind"], c.get("value"), c.get("cols"), plain=True)
         parts.append("%s = %s" % (c["param"], shown))
     return "list(%s)" % ", ".join(parts)
 
@@ -582,7 +582,7 @@ def conformance_r(conformance, manifest):
         if r is not None:
             # lane FIX-TEMPLATES: the refusal value read as its kind (`stated_r`); one R cannot pass is LEFT (the case
             # replays without it, as a "no_refusal" one) with its reason in the header
-            shown, why = stated_r(r["kind"], r.get("value"))
+            shown, why = stated_r(r["kind"], r.get("value"), plain=True)
             if why:
                 refusal_left.append((e["name"], None, "its refusal case: %s" % why))
                 r, shown = None, "NULL"
@@ -894,7 +894,14 @@ def case_skip_reason(c):
     return None
 
 
-def stated_r(kind, value, cols=None):
+def _plain_double(x):
+    """A finite double as Python's shortest repr (the construct values' form before lane FIX-TEMPLATES, kept so the
+    generated cases do not change); a non-finite one as r_double."""
+    v = float(x)
+    return repr(v) if v == v and v not in (float("inf"), float("-inf")) else r_double(v)
+
+
+def stated_r(kind, value, cols=None, plain=False):
     """A stated conformance value (an estimator's construct or refusal value, a function's stated refusal) read as its
     kind first (offer.py `stated_value`: a function schema states kind int, value "3", which is the int 3 the
     refused call passes, never the text "3"), then as the R value `.ml_values` sorts into that kind: (literal, None),
@@ -902,20 +909,23 @@ def stated_r(kind, value, cols=None):
     v, why = offer.stated_value(kind, value)
     if why:
         return None, why
+    # `plain`: a double as the construct / estimator refusal values were written before (Python's repr); else as the
+    # function cases' doubles (hexadecimal, r_double)
+    double = _plain_double if plain else r_double
     if kind in ("None", "none"):
         return "NULL", None
     if kind == "int":
         return r_int_or_double(v), None
     if kind == "float":
-        return r_double(v), None
+        return double(v), None
     if kind == "bool":
         return ("TRUE" if v else "FALSE"), None
     if kind == "str":
-        return json.dumps(v, ensure_ascii=False), None
+        return json.dumps(v), None
     if kind == "numbers":
         if len(v) == 1:
             return None, "R cannot pass a tuple of one number (`.ml_values` reads it as one number)"
-        return "c(%s)" % ", ".join(r_double(x) for x in v), None
+        return "c(%s)" % ", ".join(double(x) for x in v), None
     # kind array: a matrix by rows (rows given), else a vector
     if v and all(isinstance(row, list) for row in v):
         width = len(v[0])
@@ -924,13 +934,13 @@ def stated_r(kind, value, cols=None):
             return None, "an array value that is no matrix of numbers"
         if len(v) * width == 1:
             return None, "R cannot pass an array of one element (`.ml_values` reads it as one number)"
-        return "matrix(c(%s), nrow = %dL, byrow = TRUE)" % (", ".join(r_double(x) for row in v for x in row),
+        return "matrix(c(%s), nrow = %dL, byrow = TRUE)" % (", ".join(double(x) for row in v for x in row),
                                                             len(v)), None
     if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
         return None, "an array value that is no vector of numbers"
     if len(v) == 1:
         return None, "R cannot pass an array of one element (`.ml_values` reads it as one number)"
-    return "c(%s)" % ", ".join(r_double(x) for x in v), None
+    return "c(%s)" % ", ".join(double(x) for x in v), None
 
 
 def refusal_value_r(r):
