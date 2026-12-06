@@ -648,8 +648,10 @@ static void pv_multi_case(void) {
     REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, PV_X, PV_N, PV_D, MOJOLEARN_DTYPE_F32, ylab, PV_N,
                                   2, MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0, &mscore),
             "MultiOutputClassifier.score of two outputs before SHARED NEED F");
-    CHECK(strstr(last_error(), "outputs is not served yet") != NULL, "MultiOutputClassifier score guard words: %s",
-          last_error());
+    /* (the host door's label coding refuses the two-column y first today, core/member_labels.mojo `_vector`: "a
+     * MultiOutputClassifier member fits one target column"; the member's guard words if it reaches the member) */
+    CHECK(strstr(last_error(), "outputs is not served yet") != NULL || strstr(last_error(), "one target column") != NULL,
+          "MultiOutputClassifier score refusal words: %s", last_error());
     /* predict_proba is not decoded by the host door (probabilities in each output's class order): served; each
      * output's block of two columns sums to one per row (GaussianNB's probabilities) */
     double proba[PV_N * 4];
