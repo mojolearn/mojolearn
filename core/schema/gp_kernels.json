@@ -1,0 +1,225 @@
+{
+  "family": "GP",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane M-GP (pass 3, C_LIBRARY_PASS3_SPEC.md 5.1 \"SPEC values\"): the Gaussian process kernels as kernel SPECIFICATIONS of the GP family (kinds 2-9; role \"spec\": made by name, never fitted, passed to GaussianProcessRegressor / GaussianProcessClassifier `kernel` as an ESTIMATOR value). bindings/mojolearn/_gp_impl.py ConstantKernel.__init__ (constant_value=1.0, constant_value_bounds=(1e-5, 1e5)), WhiteKernel (noise_level=1.0, noise_level_bounds=(1e-5, 1e5)), RBF (length_scale=1.0, length_scale_bounds=(1e-5, 1e5)), Matern (length_scale=1.0, length_scale_bounds=(1e-5, 1e5), nu=1.5), TanimotoKernel / MinMaxKernel (variance=1.0, variance_bounds=(1e-5, 1e5)), and Kernel.__add__ / __mul__ (`k1 + k2`, `k1 * k2`: _Combined), here scikit-learn's Sum(k1, k2) and Product(k1, k2). The constructors' checks are bindings/gp_kernel_public_native_door.mojo `_kernel_construct` and `_kernel_bounds_input` (every refusal text below is theirs); the hyperparameters' values are not judged at construction (the module's docstring: the Mojo constructors refuse them at fit). The canonical words each state keeps: core/gp_schema.mojo `gp_kernel_schema_finish`; read by the estimators' finish `gp_schema_finish`.",
+  "estimators": [
+    {
+      "name": "ConstantKernel",
+      "kind": 2,
+      "role": "spec",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "Constant kernel: k(x, y) = constant_value for every pair of points.",
+      "signature": ["constant_value", "constant_value_bounds"],
+      "words": 6,
+      "fixed": {"0": 2.0},
+      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "params": [
+        {"name": "constant_value", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The constant."},
+        {"name": "constant_value_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
+         "kind_texts": ["", "", "", "", "", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+      ]
+    },
+    {
+      "name": "WhiteKernel",
+      "kind": 3,
+      "role": "spec",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "White noise kernel: adds noise_level to the training diagonal.",
+      "signature": ["noise_level", "noise_level_bounds"],
+      "words": 6,
+      "fixed": {"0": 3.0},
+      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "params": [
+        {"name": "noise_level", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The noise variance."},
+        {"name": "noise_level_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
+         "kind_texts": ["", "", "", "", "", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+      ]
+    },
+    {
+      "name": "RBF",
+      "kind": 4,
+      "role": "spec",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "Radial basis function (squared exponential) kernel.",
+      "signature": ["length_scale", "length_scale_bounds"],
+      "words": 6,
+      "fixed": {"0": 4.0},
+      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "params": [
+        {"name": "length_scale", "type": "number_list", "default": 1.0, "scalar_as_list": "all", "pack": {"count_tail": 2}, "text_read": "float",
+         "empty_text": "ValueError: GP kernel length_scale is an empty sequence",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+         "stage": "construct", "value": "float|list", "doc": "A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature."},
+        {"name": "length_scale_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
+         "kind_texts": ["", "", "", "", "", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+      ]
+    },
+    {
+      "name": "Matern",
+      "kind": 5,
+      "role": "spec",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "Matern kernel with nu in {0.5, 1.5, 2.5}.",
+      "signature": ["length_scale", "length_scale_bounds", "nu"],
+      "words": 6,
+      "fixed": {"0": 5.0},
+      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "params": [
+        {"name": "length_scale", "type": "number_list", "default": 1.0, "scalar_as_list": "all", "pack": {"count_tail": 2}, "text_read": "float",
+         "empty_text": "ValueError: GP kernel length_scale is an empty sequence",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+         "stage": "construct", "value": "float|list", "doc": "A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature."},
+        {"name": "length_scale_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
+         "kind_texts": ["", "", "", "", "", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."},
+        {"name": "nu", "type": "number", "default": 1.5, "pack": {"word": 1}, "text_read": "float",
+         "note": "not judged here: the Mojo constructor refuses a nu outside {0.5, 1.5, 2.5} at fit (the class's docstring)",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: Matern nu must be a native scalar", "TypeError: Matern nu must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "Smoothness: 0.5, 1.5 or 2.5."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+      ]
+    },
+    {
+      "name": "TanimotoKernel",
+      "kind": 6,
+      "role": "spec",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.",
+      "signature": ["variance", "variance_bounds"],
+      "words": 6,
+      "fixed": {"0": 6.0},
+      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "params": [
+        {"name": "variance", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The kernel's scale; NaN and negative values are refused when the model is fitted."},
+        {"name": "variance_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
+         "kind_texts": ["", "", "", "", "", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+      ]
+    },
+    {
+      "name": "MinMaxKernel",
+      "kind": 7,
+      "role": "spec",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "MinMax kernel for count fingerprints, scaled by variance.",
+      "signature": ["variance", "variance_bounds"],
+      "words": 6,
+      "fixed": {"0": 7.0},
+      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "params": [
+        {"name": "variance", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The kernel's scale; NaN and negative values are refused when the model is fitted."},
+        {"name": "variance_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-5, 1e5)",
+         "kind_texts": ["", "", "", "", "", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+      ]
+    },
+    {
+      "name": "Sum",
+      "kind": 8,
+      "role": "spec",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "The sum k1 + k2 of two kernels (Python's `k1 + k2`).",
+      "signature": ["k1", "k2"],
+      "words": 3,
+      "fixed": {"0": 8.0},
+      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "note": "scikit-learn's Sum(k1, k2); Mojolearn's Python spells it `k1 + k2` (Kernel.__add__, a _Combined with op 4)",
+      "params": [
+        {"name": "k1", "type": "estimator", "default": null, "required": true, "roles": ["spec"],
+         "role_text": "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols",
+         "pack": {"count_tail": 1},
+         "kind_texts": ["TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols"],
+         "stage": "construct", "value": "estimator", "doc": "The first kernel (a kernel specification's handle)."},
+        {"name": "k2", "type": "estimator", "default": null, "required": true, "roles": ["spec"],
+         "role_text": "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols",
+         "pack": {"count_tail": 2},
+         "kind_texts": ["TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols"],
+         "stage": "construct", "value": "estimator", "doc": "The second kernel (a kernel specification's handle)."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, k1's then k2's."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+      ]
+    },
+    {
+      "name": "Product",
+      "kind": 9,
+      "role": "spec",
+      "python": "bindings/mojolearn/_gp_impl.py",
+      "doc": "The product k1 * k2 of two kernels (Python's `k1 * k2`).",
+      "signature": ["k1", "k2"],
+      "words": 3,
+      "fixed": {"0": 9.0},
+      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "note": "scikit-learn's Product(k1, k2); Mojolearn's Python spells it `k1 * k2` (Kernel.__mul__, a _Combined with op 5)",
+      "params": [
+        {"name": "k1", "type": "estimator", "default": null, "required": true, "roles": ["spec"],
+         "role_text": "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols",
+         "pack": {"count_tail": 1},
+         "kind_texts": ["TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols"],
+         "stage": "construct", "value": "estimator", "doc": "The first kernel (a kernel specification's handle)."},
+        {"name": "k2", "type": "estimator", "default": null, "required": true, "roles": ["spec"],
+         "role_text": "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols",
+         "pack": {"count_tail": 2},
+         "kind_texts": ["TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols"],
+         "stage": "construct", "value": "estimator", "doc": "The second kernel (a kernel specification's handle)."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, k1's then k2's."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+      ]
+    }
+  ],
+  "stages": "Every parameter at construction, in the signature's order (the Python constructors' `_kernel_construct`). The hyperparameter values themselves are judged by the Mojo constructors when an estimator using the kernel is fitted (gaussian_process/checks/kernels.mojo), as in Python."
+}

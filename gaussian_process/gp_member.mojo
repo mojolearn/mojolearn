@@ -109,6 +109,8 @@ from core.gp_native_api import (
     GP_CAP_COVARIANCE, GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_THETA,
 )
 from core.gp_native_fit_summary import GPCFitSummary
+from core.gp_schema import gp_spec_is_kernel, gp_spec_counts, GP_SPEC_HEAD
+from gaussian_process.gp_kernel_public_native_run import _kernel_log
 from core.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
 from core.gp_native_storage import GPKernelStorage, GPCQueryScratch
 from core.hotpath_impl import cast_elements, HP_I32, HP_I64
@@ -547,9 +549,27 @@ def _finite_of(view: MemberMatrix, name: String, est: String) raises:
         raise Error("ValueError: " + admitted_finite_wording(est, name))
 
 
+def _parse_spec(call: _Call) raises -> Int:
+    """NEW of a KERNEL SPECIFICATION (kinds 2-9, core/schema/gp_kernels.json; lane M-GP): its canonical words
+    (core/gp_schema.mojo module note: kind, N, S, F, B, then the table) checked and kept as the state's params. It
+    holds no fit: an estimator reads its words through its own construction (gp.json `kernel`), never this state."""
+    var count = call[].param_count
+    var source = _F64P(unsafe_from_address=call[].params)
+    var words = List[Float64](length=count, fill=0.0)
+    for i in range(count):  # small-loop(the specification's words, once per construction)
+        words[i] = source[i]
+    try:
+        _ = gp_spec_counts(words, 0, count)
+    except:
+        raise Error("member ABI: a Gp kernel specification's words do not match their counts")
+    return _mint(words^, GPKernelStorage(), List[Int32](), List[Float32](), List[Int]())
+
+
 def _parse(call: _Call) raises -> Int:
     """NEW: check the parameter words, build the kernel table, mint."""
     var count = call[].param_count
+    if count >= 1 and call[].params and gp_spec_is_kernel(Int(_F64P(unsafe_from_address=call[].params)[0])):
+        return _parse_spec(call)
     if count < _HEADER or not call[].params:
         raise Error("member ABI: a Gp member takes at least " + String(_HEADER) + " parameters")
     var source = _F64P(unsafe_from_address=call[].params)
@@ -1778,6 +1798,81 @@ def _gpc(slot: _Slot) -> Bool:
     return Int(slot[].params[0]) == _KIND_GPC
 
 
+def _spec(slot: _Slot) -> Bool:
+    """A kernel specification's state (kinds 2-9; lane M-GP)."""
+    return gp_spec_is_kernel(Int(slot[].params[0]))
+
+
+comptime _SPEC_NAMES = "ConstantKernel / WhiteKernel / RBF / Matern / TanimotoKernel / MinMaxKernel / Sum / Product"
+
+
+def _spec_export(slot: _Slot, call: _Call) raises:
+    """A kernel specification's blocks (lane M-GP; Python's Kernel properties, bindings/mojolearn/_gp_impl.py:
+    n_dims, theta, bounds, computed as the door computes them, bindings/gp_kernel_public_native_door.mojo
+    `gp_kernel_operation`): SCALARS (16 float64: kind, n_dims, N, S, F, B, then 0); _B_SPEC_THETA the natural log of
+    every free value in postfix order (a free node's parameter, or its length scales) by `_kernel_log` (the door's,
+    with its math-domain refusal); _B_SPEC_BOUNDS the log of each free value's (low, high). By index: 0 SCALARS,
+    1 theta, 2 bounds. Computed per export (a handful of words, never per row)."""
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > 2:
+            raise Error("member ABI: a Gp kernel specification has 3 blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (_B_SPEC_THETA if block == 1 else _B_SPEC_BOUNDS)
+    var counts = gp_spec_counts(slot[].params, 0, len(slot[].params))
+    var n = counts[0]
+    var s = counts[1]
+    var f = counts[2]
+    var b = counts[3]
+    if block == MEMBER_BLOCK_SCALARS:
+        slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
+        slot[].scalars[0] = slot[].params[0]
+        slot[].scalars[1] = Float64(f)
+        slot[].scalars[2] = Float64(n)
+        slot[].scalars[3] = Float64(s)
+        slot[].scalars[4] = Float64(f)
+        slot[].scalars[5] = Float64(b)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
+    elif block == _B_SPEC_THETA:
+        # a spec state never fits: its `theta` list holds the logs (the fitted regressor's theta_ is another state's)
+        slot[].theta = List[Float64](capacity=f)
+        var parameters = GP_SPEC_HEAD + n
+        var lengths = GP_SPEC_HEAD + 2 * n
+        var scales = GP_SPEC_HEAD + 3 * n
+        var targets = GP_SPEC_HEAD + 3 * n + s
+        var offset = 0
+        for i in range(n):  # driver-loop: over the kernel's postfix nodes
+            var target = Int(slot[].params[targets + i])
+            var length = Int(slot[].params[lengths + i])
+            if target == 1:
+                slot[].theta.append(_kernel_log(slot[].params[parameters + i]))
+            elif target == 2:
+                for j in range(length):  # driver-loop: over one node's length scales
+                    slot[].theta.append(_kernel_log(slot[].params[scales + offset + j]))
+            offset += length
+        call[].dst = MemberMatrix(Int(slot[].theta.unsafe_ptr()), 1 if f > 0 else 0, f, MEMBER_F64)
+    elif block == _B_SPEC_BOUNDS:
+        var first = GP_SPEC_HEAD + 4 * n + s
+        slot[].values = List[Float64](capacity=b)
+        for i in range(b):  # small-loop(two bound words per free value)
+            slot[].values.append(_kernel_log(slot[].params[first + i]))
+        call[].dst = MemberMatrix(Int(slot[].values.unsafe_ptr()), b // 2, 2, MEMBER_F64)
+    else:
+        raise Error("member ABI: a Gp kernel specification has no block " + String(block))
+    call[].block = block
+    call[].out_cols = 3
+
+
+def _spec_operation(slot: _Slot, call: _Call, operation: Int) raises:
+    """Every operation of a kernel specification's state besides NEW, FREE and CAPABILITIES (lane M-GP): EXPORT its
+    blocks; anything else is refused in words (it has no fit and no prediction: it is a GaussianProcessRegressor's
+    or GaussianProcessClassifier's `kernel`)."""
+    if operation == MEMBER_OP_EXPORT:
+        _spec_export(slot, call)
+        return
+    raise Error("TypeError: mojolearn core: a kernel specification (" + String(_SPEC_NAMES) + ") has no fit and "
+                + "no prediction: pass it as the kernel of a GaussianProcessRegressor or GaussianProcessClassifier")
+
+
 # MEMBER_CAN_TEST_ROWS (both kinds): FIT tests X and the regressor's y
 # (`_fit`, `_gpc_fit`: `_finite`); every query tests X, through the resident
 # entry's status word or here (`_query`, `_gpc_query`). Codes are integers.
@@ -1823,7 +1918,7 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         var bits = _gp_member_whole(operation, address)
-        if _route_fold(call, _asked_kind(call)):
+        if bits != 0 and _route_fold(call, _asked_kind(call)):  # a kernel specification (bits 0) reads no fold
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         return bits
     # (A DeviceRows fold of the public door, `_fold_query`, is the resident
@@ -1943,12 +2038,17 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
-            # Kind-exact from the NEW words when given (item 17).
+            # Kind-exact from the NEW words when given (item 17); a kernel specification (lane M-GP) can nothing.
             if call[].params and call[].param_count >= 1:
-                return _CAN_GPC if Int(_F64P(unsafe_from_address=call[].params)[0]) == _KIND_GPC else _CAN_GPR
+                var asked = Int(_F64P(unsafe_from_address=call[].params)[0])
+                if gp_spec_is_kernel(asked):
+                    return 0
+                return _CAN_GPC if asked == _KIND_GPC else _CAN_GPR
             return _CAN_GPR | _CAN_GPC
         # A live state answers for its own kind.
         var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        if _spec(held):
+            return 0
         return _CAN_GPC if _gpc(held) else _CAN_GPR
     if operation == MEMBER_OP_NEW:
         call[].state = _parse(call)
@@ -1960,6 +2060,8 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
         var kind = _KIND_GPR
         if call[].params and call[].param_count >= 1:
             kind = Int(_F64P(unsafe_from_address=call[].params)[0])
+        if gp_spec_is_kernel(kind):
+            member_unsupported(String(_SPEC_NAMES), operation)
         var classifier = kind == _KIND_GPC
         _gp_outputs(call, classifier, call[].classes)
         return 0
@@ -1968,6 +2070,9 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if _spec(slot):
+        _spec_operation(slot, call, operation)  # a kernel specification (lane M-GP): its blocks, else refused
+        return 0
     var classifier = _gpc(slot)
     if operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # FIT NOTICES, by name, either kind (the classifier's are empty).
