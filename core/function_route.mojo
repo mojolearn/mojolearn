@@ -49,9 +49,9 @@ THE COLUMN RULE (before any row): a function whose family has no kernel on this 
 `devices`) is refused naming the library that serves it; a function whose family has no `fast` kernels, asked of a
 fast library, names the identical one. Nothing substitutes another column.
 
-SECOND BINARY / TWO LIBRARIES: the plan table is a named process slot PER COLUMN AND MODE (its name carries both),
-so a CPU and a GPU library loaded in one process each keep their own plans (their compiled-in entries); the plans
-hold no Python and no device state. Callers: the C library root (capi/mojolearn_core_capi.mojo, the wiring lane's)
+SECOND BINARY / TWO LIBRARIES: the plan table is one named process slot with a SECTION PER LIBRARY KIND (device,
+vendor, mode: `_PLANS_SECTION`), so a CPU and a GPU library loaded in one process each keep their own plans (their
+compiled-in entries) and never read the other's; the plans hold no Python and no device state. Callers: the C library root (capi/mojolearn_core_capi.mojo, the wiring lane's)
 and the Mojo API. An image that does not import this file compiles none of the entries it names.
 
 Cost: a plan is built once per function per process (the schema's params and layout, a handful of words for the
@@ -61,7 +61,7 @@ from std.atomic import Atomic, Ordering
 from std.memory import alloc
 from core.entry_table import EntryRef, entry_ref_word
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.device_route import DEVICE_CPU, VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA
+from core.device_route import DEVICE_CPU
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
     MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT, member_route_column_name,
@@ -177,28 +177,35 @@ def _column_refusal(layout: FunctionLayout) -> String:
 # ---- the plan table (module note)
 
 
+#: One SECTION of the plan table per library kind (module note): (device * 4 + vendor) * 2 + mode, device
+#: DEVICE_GPU 0 / DEVICE_CPU 1, vendor VENDOR_* 0..3, mode 0 fast / 1 identical: 16 sections. Audit P3-F0-AUDIT: the
+#: lane's per-library slot NAME was a four-level nested compile-time string choice, a form the tree never compiled
+#: (it compiles one level: x_metrics/descriptor_host.mojo:56, neighbors/ops_entry_device.mojo:300); a fixed name and
+#: an Int section are plain comptime Int arithmetic (core/member_route_rule.mojo:40-49). A GPU build with no target
+#: (vendor 0, device GPU) keeps a section apart from the CPU column's.
+comptime _PLANS_SECTIONS = 16
+comptime _PLANS_SECTION = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + MEMBER_ROUTE_MODE
+
+
 struct FunctionPlans(Defaultable, Movable):
-    """The plans of this library: `plans[id]` the address of function `id`'s plan (0 until its first use), written
-    once under `lock` and read with an acquire load; sized at creation to the table's count and never grown."""
+    """The plans of every library in the process: `plans[section * count + id]` the address of function `id`'s plan
+    in the library of `section` (0 until its first use there), written once under `lock` and read with an acquire
+    load; sized at creation to the table's count times the sections and never grown. `count` is the function table
+    the slot was made for: a library of another table in the same process is refused, never indexed past it."""
     var lock: List[Int64]
+    var count: Int
     var plans: List[Int64]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
         self.lock = List[Int64](length=1, fill=Int64(0))
-        self.plans = List[Int64](length=max(FUNCTION_SCHEMA_COUNT, 1), fill=Int64(0))
+        self.count = FUNCTION_SCHEMA_COUNT
+        self.plans = List[Int64](length=max(FUNCTION_SCHEMA_COUNT, 1) * _PLANS_SECTIONS, fill=Int64(0))
 
 
-#: One plan table per column and mode (module note): the slot's name carries both.
-comptime _PLANS_NAME = (
-    ("MojolearnFunctionPlansCpuIdenticalV1" if MEMBER_ROUTE_MODE == 1 else "MojolearnFunctionPlansCpuFastV1")
-    if MEMBER_ROUTE_VENDOR == VENDOR_CPU else (
-    ("MojolearnFunctionPlansMetalIdenticalV1" if MEMBER_ROUTE_MODE == 1 else "MojolearnFunctionPlansMetalFastV1")
-    if MEMBER_ROUTE_VENDOR == VENDOR_METAL else (
-    ("MojolearnFunctionPlansCudaIdenticalV1" if MEMBER_ROUTE_MODE == 1 else "MojolearnFunctionPlansCudaFastV1")
-    if MEMBER_ROUTE_VENDOR == VENDOR_CUDA else (
-    ("MojolearnFunctionPlansHipIdenticalV1" if MEMBER_ROUTE_MODE == 1 else "MojolearnFunctionPlansHipFastV1")))))
-comptime _PLANS = SharedSlot[FunctionPlans, _PLANS_NAME, 1]
+#: ONE slot for every library of the process (a fixed name, one level: core/entry_table.mojo's form); each library
+#: reads and writes its own section only, so a CPU and a GPU library keep their own compiled-in entries.
+comptime _PLANS = SharedSlot[FunctionPlans, "MojolearnFunctionPlansV2", 2]
 comptime FunctionPlanPtr = MutPointer[FunctionPlan, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 
@@ -246,7 +253,11 @@ def function_plan_at(id: Int) raises -> FunctionPlanPtr:
         raise Error("ValueError: mojolearn core C API: function " + String(id) + " is not in 0 .. "
             + String(FUNCTION_SCHEMA_COUNT - 1) + " (mojolearn_function_find gives the id of a name)")
     var table = _PLANS.get_or_create_ptr()
-    var word = rebind[_WordPtr](table[].plans.unsafe_ptr()) + id
+    if table[].count != FUNCTION_SCHEMA_COUNT:
+        raise Error("RuntimeError: mojolearn core: this library describes " + String(FUNCTION_SCHEMA_COUNT)
+            + " functions and a library loaded before it in this process " + String(table[].count)
+            + "; load core libraries of one Mojolearn version together")
+    var word = rebind[_WordPtr](table[].plans.unsafe_ptr()) + (_PLANS_SECTION * max(FUNCTION_SCHEMA_COUNT, 1) + id)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:
         return FunctionPlanPtr(unsafe_from_address=address)
