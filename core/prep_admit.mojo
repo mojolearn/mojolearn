@@ -44,7 +44,7 @@ from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_T
 from core.member_families import MEMBER_FAMILY_SCALER, MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT
 from core.prep_member import (
     PREP_KIND_ROBUST, PREP_KIND_MAXABS, PREP_KIND_NORMALIZER, PREP_KIND_KBINS, PREP_KIND_TARGET,
-    PREP_KIND_SC_SCALE, PREP_KIND_SC_REGRESS, PREP_KIND_SC_HVG,
+    PREP_KIND_SC_SCALE, PREP_KIND_SC_REGRESS, PREP_KIND_SC_HVG, PREP_KIND_LABEL,
 )
 from core.select_member import SELECT_KIND_KBEST
 
@@ -95,6 +95,10 @@ def prep_host_admit_x(family: Int, kind: Int, operation: Int, x: MemberMatrix, y
     these families, the generic empty-X refusal of `member_host_admit` (whose words are scikit-learn's: the same text
     for every class but the four scalers)."""
     if family != MEMBER_FAMILY_SCALER and family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_SELECT:
+        return
+    if family == MEMBER_FAMILY_PREP and kind == PREP_KIND_LABEL and not x.given():
+        # LabelEncoder / LabelBinarizer (kind 18): a fit and a transform of y alone have no X to admit (their schema
+        # methods are X-less, spec 2.6; lane M-PREP); the labels are the core's encoder's to admit
         return
     if _scaler_words(family, kind):
         prep_admit_scaler_shape(x.rows, x.cols)

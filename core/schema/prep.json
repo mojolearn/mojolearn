@@ -1256,10 +1256,10 @@
       "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Encode target labels as integers ``0`` to ``n_classes - 1``.",
       "signature": ["*", "device"],
-      "words": 4,
-      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0},
+      "words": 5,
+      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 0.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none), the fast image's", "3": "the fallback category route"},
-      "c_pending": "NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)",
+      "note": "kind 18's C FORM (lane M-PREP; core/prep_member.mojo, its section note): five NEW words, word 4 = 0 names LabelEncoder (the Python door's states keep four words). The core encodes the caller's numeric or TEXT labels (core/member_labels.mojo, any numbers: the member's capability PREP_LABELS_ANY), keeps classes_ in the state's record, looks transform's labels up among them and decodes inverse_transform's codes; the member holds the class count. A TEXT fit's classes_ is TEXT and inverse_transform answers the class index (every adapter maps it through classes_, as a TEXT classifier's predict).",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1286,10 +1286,10 @@
       "python": "bindings/mojolearn/_prep_encode.py",
       "doc": "Binarize labels in a one-vs-all fashion.",
       "signature": ["*", "neg_label", "pos_label", "sparse_output", "device"],
-      "words": 4,
-      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0},
+      "words": 5,
+      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 1.0},
       "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
-      "c_pending": "NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])",
+      "note": "kind 18's C FORM (lane M-PREP), word 4 = 1 names LabelBinarizer: LabelEncoder's form (the core encodes the labels, classes_ in the record), neg_label / pos_label as fit option words 0 / 1, kept by the fit; transform is label_binarize of the codes (an unseen label a row of neg_label), inverse_transform the codes the core decodes (TEXT classes: the class index). A 2-D multilabel indicator y is not a C input: y is one label per row.",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -1306,16 +1306,16 @@
           "doc": "Must be False; True raises ``NotImplementedError``."
         },
         {
-          "name": "neg_label", "type": "number", "default": 0,
-          "note": "transform_word: the per-call words after the NEW words: [K, W, neg_label, pos_label] (core/prep_member.mojo PREP_LABEL_BINARIZE): the member's call words are pass 2's (C22).",
+          "name": "neg_label", "type": "number", "default": 0, "pack": {"fit_option": 0},
+          "note": "fit option word 0 (lane M-PREP): the C form's fit keeps it for every transform and inverse_transform (the Python door hands it per call as [K, W, neg_label, pos_label]).",
           "refuse_when": [{"if": {"param": "@self", "ge_param": "pos_label"}, "text": "mojolearn: neg_label must be an integer below pos_label"}],
           "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
           "stage": "fit", "value": "int",
           "doc": "Value for negative entries."
         },
         {
-          "name": "pos_label", "type": "number", "default": 1,
-          "note": "transform_word: the per-call words after the NEW words: [K, W, neg_label, pos_label] (pass 2, C22).",
+          "name": "pos_label", "type": "number", "default": 1, "pack": {"fit_option": 1},
+          "note": "fit option word 1 (lane M-PREP), as neg_label's.",
           "kind_texts": ["", "mojolearn: neg_label must be an integer below pos_label", "", "mojolearn: neg_label must be an integer below pos_label", "mojolearn: neg_label must be an integer below pos_label"],
           "stage": "fit", "value": "int",
           "doc": "Value for positive entries; must be greater than ``neg_label`` (``ValueError`` otherwise)."
@@ -1325,10 +1325,55 @@
         {"name": "fit", "op": "FIT", "inputs": ["y:labels[n]"], "output": "self"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["y:labels[n]"], "output": "I32[n,k]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None (None: halfway between neg_label and pos_label, the member's; None packs 0 here and the member's call word reading is pass 2's, C22)."}]}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "params": [{"name": "threshold", "type": "number", "default": null, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Values above this are the positive class; None is halfway between neg_label and pos_label.", "note": "call_params read: float() or None; option word 0 the value, option word 1 whether it was given (none_flag_word: 0 for None), so None is halfway between neg_label and pos_label, the member's rule (core/prep_member.mojo `_inverse_label_c`; lane M-PREP)."}]}
       ],
       "attributes": [
-        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."}
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels."},
+        {"name": "y_type_", "block": "FAMILY+3", "text_codes": ["binary", "multiclass"], "shape": "scalar", "dtype": "text", "doc": "``'binary'`` for at most two classes, else ``'multiclass'``."}
+      ]
+    },
+    {
+      "name": "MultiLabelBinarizer",
+      "kind": 18,
+      "role": "transformer",
+      "python": "bindings/mojolearn/_prep_encode.py",
+      "doc": "Convert sets of labels to a binary indicator matrix.",
+      "signature": ["*", "classes", "sparse_output", "device"],
+      "words": 5,
+      "fixed": {"0": 18.0, "1": 1.0, "2": 0.0, "3": 0.0, "4": 2.0},
+      "route_words": {"1": "R3 work region: xprep_r3(\"work\")", "2": "the packed category route + 1 (0: none)", "3": "the fallback category route"},
+      "note": "kind 18's C FORM (lane M-PREP), word 4 = 2 names MultiLabelBinarizer. ITS RAGGED INPUT (C_LIBRARY_PASS3_SPEC.md 7.1): y holds every row's labels one row after the other (numbers, or TEXT, with classes = MOJOLEARN_CLASSES_LABELS) and X each row's label count (n_samples x 1 integers adding up to y's length): one row with no label is a count of 0. The core encodes the labels (any numbers: PREP_LABELS_ANY) and keeps classes_ in the record; transform is the door's ragged scatter (core/prep_member.mojo `_mlb_program`, SCATTER + CODES): an unseen label is ignored, as Python's (which also warns).",
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "fit", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn: MultiLabelBinarizer(sparse_output=True) is not implemented",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Must be False; True raises ``NotImplementedError``."
+        },
+        {
+          "name": "classes", "type": "array", "default": null,
+          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: MultiLabelBinarizer classes given as a list is not supported yet (the output's columns in the given order: the core keeps the fit's sorted labels); pass classes=None",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "array|None",
+          "doc": "Class labels in the order of the output columns; None uses the sorted union of all labels in fit."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,1]", "y:labels[m]"], "output": "I32[n,k]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "labels[n]", "c_pending": "NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)"}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "Class labels: the sorted union of the labels seen in fit."}
       ]
     }
   ],

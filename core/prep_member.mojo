@@ -294,7 +294,7 @@ from core.prep_encode_prog_run import EncProgram, enc_sel_chunks, enc_input, SCR
 from core.prep_labels_prog_run import (
     LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_list_transform_stage_at,
     lab_lookup_codes_of, LabelUnbinarize, lab_binarize, lab_buffer_codes, lab_indicator_stage, lab_unbinarize_stage,
-    LAB_NONE, LAB_Y_MULTILABEL, lab_row_ones_stage, lab_scatter_ones_of,
+    LAB_NONE, LAB_Y_MULTILABEL, LAB_Y_MULTICLASS, LAB_Y_BINARY, lab_row_ones_stage, lab_scatter_ones_of,
 )
 from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_unique_native, _str_codes_native
 from core.prep_encode_kbins_run import (
@@ -1565,6 +1565,9 @@ def _name(slot: _Slot) -> String:
         # kind 13 serves two classes, told apart by its operation word
         return String("ArcsinhTransformer") if slot[].words[1] == Float64(PREP_SC_ASINH) else String(
             "Log1pTransformer")
+    if slot[].kind() == PREP_KIND_LABEL and len(slot[].words) == PREP_LABEL_C_PARAM_COUNT:
+        # kind 18's C form names its class by word 4 (lane M-PREP)
+        return _label_c_name(Int(slot[].words[4]))
     return _kind_name(slot[].kind())
 
 
@@ -5264,7 +5267,11 @@ def _fit_label_words(slot: _Slot, call: _Call) raises:
 
 def _fit_label(slot: _Slot, call: _Call) raises:
     """The door's `_label_fit_run` :355 over the caller's label buffer (module note above, kind 18), or the
-    OBJECT, TEXT or WORDS fit its form word names."""
+    OBJECT, TEXT or WORDS fit its form word names; a state made with the C FORM's five NEW words fits the codes the
+    core's door encoded (`_fit_label_c`, lane M-PREP)."""
+    if _label_c(slot):
+        _fit_label_c(slot, call)
+        return
     var form = Int(call[].value)
     if form >= 0 and (form & PREP_LABEL_OBJECT) != 0:
         _fit_label_object(slot, call)
@@ -5305,6 +5312,9 @@ def _fit_label(slot: _Slot, call: _Call) raises:
 
 def _transform_label(slot: _Slot, call: _Call) raises:
     """The door's `_le_transform_device` :938 over the caller's label buffer and the state's class words."""
+    if _label_c(slot):
+        _transform_label_c(slot, call)  # the C FORM (lane M-PREP)
+        return
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
     if (Int(call[].value) & (PREP_LABEL_BINARIZE | PREP_LABEL_INDICATOR)) != 0:
@@ -5348,6 +5358,9 @@ def _transform_label(slot: _Slot, call: _Call) raises:
 
 def _inverse_label(slot: _Slot, call: _Call) raises:
     """The door's `_le_inverse_device` :1034 over the caller's code buffer and the state's class words."""
+    if _label_c(slot):
+        _inverse_label_c(slot, call)  # the C FORM (lane M-PREP)
+        return
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
     if (Int(call[].value) & PREP_LABEL_UNBINARIZE) != 0:
@@ -5583,6 +5596,388 @@ def prep_label_unbinarize_layout(target: Int, n: Int, W: Int, K: Int, kc: Int, g
     return _enc_arena_words(prog, route_flags)
 
 
+# ---------------------------------------------------------------- kind 18's C FORM (lane M-PREP, pass 3)
+# LabelEncoder, LabelBinarizer and MultiLabelBinarizer through the C library (docs/plans/C_LIBRARY_PASS3_SPEC.md 2.1
+# and 7.1 M-PREP; owed O4). A state made by name packs FIVE NEW words: kind 18's four and `which` (word 4:
+# PREP_LABEL_C_ENCODER / _BINARIZER / _MULTILABEL, core/schema/prep.json "fixed"). The Python door's states keep their
+# four words and every form above: nothing of the Python path changes. THE LABELS ARE THE CORE'S: the C door
+# (core/member_host_door.mojo) encodes the caller's numeric or TEXT labels once per fit with the one encoder
+# (core/member_labels.mojo, the Python door's ORDER RULE), keeps the classes in the state's record (`classes_` reads
+# them there) and hands this member the int32 codes (`call.y`, one per label) and the class count (`call.classes`); at
+# a transform it looks the caller's labels up among the fit's classes (-1: a label the fit did not see) and at an
+# inverse_transform it maps the int32 codes this member writes back to the labels (SHARED NEEDS of lane M-PREP). So
+# this form computes on codes only, with the Python door's program builders (one body):
+#   FIT        LabelEncoder, LabelBinarizer: y alone (no X). MultiLabelBinarizer: ITS RAGGED INPUT, X = each row's label
+#              count (n x 1) and y = every row's labels one after the other (m = the counts' sum). State: scalars
+#              [K, PREP_LABEL_C_FORM, neg_label, pos_label]; LabelBinarizer's neg_label / pos_label are its fit
+#              option words 0 / 1 (MEMBER_FIT_OPTIONS) and its y_type_ code (0 'binary': K <= 2, 1 'multiclass') is
+#              the ANCHOR block's one int32 word. fit_output TRANSFORM writes fit_transform's output (below).
+#   TRANSFORM  LabelEncoder: the codes into the n int32 dst; a label the fit did not see is refused in the door's words.
+#              LabelBinarizer: `_lab_bin_program`'s CODES form (the door's label_binarize), n x W int32 (W 1 for
+#              K <= 2, else K); an unseen label is a row of neg_label. MultiLabelBinarizer: `_mlb_program`'s
+#              SCATTER + CODES form (the door's ragged route), the (n, K) int32 indicator; an unseen label is ignored.
+#   INVERSE    LabelEncoder: `call.y` the codes (int32, int64, or integral float32), each checked against K, written as
+#              int32 into dst (the door decodes them). LabelBinarizer: Y (X, n x W float32) through the door's
+#              `lab_unbinarize_stage` (the block argmax for multiclass, the threshold for binary), the int32 codes into
+#              dst (the door decodes); the threshold is the method's option words [threshold, given] (given 0: halfway
+#              between neg_label and pos_label, the door's `_threshold`). MultiLabelBinarizer: c_pending (its ragged
+#              output, the schema's words; refused here too).
+comptime PREP_LABEL_C_PARAM_COUNT = 5
+comptime PREP_LABEL_C_ENCODER = 0
+comptime PREP_LABEL_C_BINARIZER = 1
+comptime PREP_LABEL_C_MULTILABEL = 2
+#: scalars[1] of a C-form fit: the classes are the C owner's (its record); the state holds their count K.
+comptime PREP_LABEL_C_FORM = 4
+#: The capability bit of a state whose fit takes any numeric labels as classes, continuous ones included
+#: (LabelEncoder, MultiLabelBinarizer: scikit-learn's `np.unique` of any y), so the core's encoder skips the classifier
+#: target's "continuous" refusal for it. 2^30, free in core/member_abi.mojo; its MEMBER_LABELS_ANY (SHARED NEED of lane
+#: M-PREP, the door's reading) mirrors it.
+comptime PREP_LABELS_ANY = 1073741824
+
+
+def _label_c(slot: _Slot) -> Bool:
+    """A kind 18 state made with the C form's five NEW words (two compares, once per label call)."""
+    return slot[].kind() == PREP_KIND_LABEL and len(slot[].words) == PREP_LABEL_C_PARAM_COUNT
+
+
+def _label_c_name(which: Int) -> String:
+    """The public class of a C-form kind 18 state."""
+    if which == PREP_LABEL_C_BINARIZER:
+        return String("LabelBinarizer")
+    if which == PREP_LABEL_C_MULTILABEL:
+        return String("MultiLabelBinarizer")
+    return String("LabelEncoder")
+
+
+def _label_c_codes(call: _Call, est: String) raises -> Int:
+    """The number of int32 codes the core's door handed in `call.y` (one per label, a vector; none: 0), refused in
+    the member ABI's words in any other form."""
+    var y = call[].y
+    if not y.given():
+        return 0
+    if not y.dense_host(MEMBER_I32) or (y.cols != 1 and y.rows != 1):
+        raise Error("member ABI: a C-form " + est + " member reads y as the int32 codes the core encoded, one per label")
+    return y.rows * y.cols
+
+
+def _label_c_codes_f32(address: Int, n: Int) -> List[Float32]:
+    """The n int32 codes as the float32 code words the label builders read (-1 stays -1), split over the host's
+    cores. Once per call."""
+    var codes = List[Float32](length=max(n, 1), fill=Float32(0))
+    if n == 0:
+        return codes^
+    var dst = Int(codes.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, n * 4)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _words(t: Int) {imm address, imm dst, imm n, imm chunk}:
+        var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
+        var written = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # native input marshaling: this task's codes
+            written[i] = Float32(src[i])
+
+    if tasks <= 1:
+        _words(0)
+    else:
+        host_parallelize(_words, tasks)
+    return codes^
+
+
+def _label_c_unseen(address: Int, n: Int) -> Int:
+    """The number of -1 codes (labels the fit did not see) among n int32 codes, counted over the host's cores."""
+    if n == 0:
+        return 0
+    var tasks = host_predict_task_count_work(n, n * 4)
+    var chunk = host_predict_chunk(n, tasks)
+    var counts = List[Int](length=max(tasks, 1), fill=0)
+    var at = Int(counts.unsafe_ptr())
+
+    def _count(t: Int) {imm address, imm at, imm n, imm chunk}:
+        var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        var c = 0
+        for i in range(lo, hi):  # native input marshaling: this task's codes
+            if src[i] < 0:
+                c += 1
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[t] = c
+
+    if tasks <= 1:
+        _count(0)
+    else:
+        host_parallelize(_count, tasks)
+    var total = 0
+    for t in range(len(counts)):  # driver-loop: over the host tasks' counts
+        total += counts[t]
+    return total
+
+
+def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
+    """MultiLabelBinarizer's RAGGED INPUT: `call.x` holds each row's label count (n x 1 float32: the core's cast of
+    the caller's integers) and y the m labels row after row; returns each label's row as the Float64 words the scatter
+    reads (the door's `row_of`). A count that is negative or not whole, or counts that do not add up to y's labels, is
+    refused in words. The row starts are a prefix over the rows (serial by nature: each start is the previous row's
+    end; one compare and one add a row); the fill splits the rows over the host's cores."""
+    var x = call[].x
+    if not x.dense_host(MEMBER_F32) or x.cols != 1:
+        raise Error("ValueError: mojolearn core: " + est + " takes X as each row's label count (n_samples x 1) and y as "
+            + "every row's labels, one row after the other")
+    var n = x.rows
+    var counts = _F32P(unsafe_from_address=x.data)
+    var starts = List[Int](length=n + 1, fill=0)
+    for r in range(n):  # native input marshaling: the row starts, a prefix over the counts (serial by nature)
+        var c = counts[r]
+        if c != c or c < 0.0 or c > 2147483647.0 or Float32(Int(c)) != c:
+            raise Error("ValueError: mojolearn core: " + est + " X holds each row's label count, a whole number >= 0; "
+                + "row " + String(r) + " has " + String(c))
+        starts[r + 1] = starts[r] + Int(c)
+    if starts[n] != m:
+        raise Error("ValueError: mojolearn core: " + est + " X's label counts add up to " + String(starts[n])
+            + " labels, y holds " + String(m))
+    var rows = List[Float64](length=max(m, 1), fill=0.0)
+    if m == 0 or n == 0:
+        return rows^
+    var dst = Int(rows.unsafe_ptr())
+    var at = Int(starts.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, m)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _fill(t: Int) {imm dst, imm at, imm n, imm chunk}:
+        var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)
+        var written = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for r in range(lo, hi):  # native input marshaling: this task's rows
+            for j in range(first[r], first[r + 1]):  # native input marshaling: the labels of row r
+                written[j] = Float64(r)
+
+    if tasks <= 1:
+        _fill(0)
+    else:
+        host_parallelize(_fill, tasks)
+    _ = len(starts)  # read through `at` above
+    return rows^
+
+
+def _label_c_dst(call: _Call, rows: Int, cols: Int, est: String) raises:
+    """dst is the dense host int32 rows x cols the operation writes (a vector output may be n x 1 or 1 x n)."""
+    var dst = call[].dst
+    var shaped = (dst.rows == rows and dst.cols == cols) or (cols == 1 and dst.rows == 1 and dst.cols == rows)
+    if not dst.dense_host(MEMBER_I32) or not shaped:
+        raise Error("ValueError: mojolearn core: " + est + " writes " + String(rows) + " x " + String(cols)
+            + " int32 values into dst")
+
+
+def _label_c_out(call: _Call, prog: EncProgram, arena: HostZeroArena, offset: Int, words: Int):
+    """The program's int32 output into dst: the run wrote it there (dst was its output region), else one copy of its
+    words out of the member's arena."""
+    if prog.out_words > 0 or words == 0:
+        return
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=_label_base(call, arena) + offset, count=words)
+
+
+def _fit_label_c(slot: _Slot, call: _Call) raises:
+    """FIT of the C form (section note): the class count the core encoded, LabelBinarizer's neg_label / pos_label,
+    MultiLabelBinarizer's counts checked; fit_transform's output by the transform's own body."""
+    var which = Int(slot[].words[4])
+    var est = _label_c_name(which)
+    var K = call[].classes
+    if K < 1:
+        raise Error("member ABI: a C-form " + est + " fit takes the class count the core encoded (call.classes)")
+    var m = _label_c_codes(call, est)
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(est, call[].fit_output)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
+        raise Error("member ABI: a C-form " + est + " fit reads its whole labels (no index, no weights)")
+    if which == PREP_LABEL_C_MULTILABEL:
+        if call[].fit_output == 0:
+            _ = _label_c_rows(call, m, est)  # the counts' check (fit_transform's transform makes it once below)
+    elif call[].x.given():
+        raise Error("member ABI: a C-form " + est + " fits y alone (no X)")
+    var neg = 0.0
+    var pos = 1.0
+    if which == PREP_LABEL_C_BINARIZER:
+        if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 2:
+            raise Error("member ABI: a C-form LabelBinarizer fit takes [neg_label, pos_label] as its fit option words")
+        var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        neg = options[0]
+        pos = options[1]
+    slot[].clear()
+    slot[].features = K
+    slot[].scalars = [Float64(K), Float64(PREP_LABEL_C_FORM), neg, pos]
+    if which == PREP_LABEL_C_BINARIZER:
+        # y_type_: 'binary' (code 0) for at most two classes, else 'multiclass' (1); an int32 word (`_block_view`)
+        slot[].anchor = List[Float32](length=1, fill=Float32(0))
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0] = Int32(
+            0 if K <= 2 else 1)
+    slot[].fitted = True
+    call[].value = 0.0
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _transform_label_c(slot, call)
+
+
+def _transform_label_c(slot: _Slot, call: _Call) raises:
+    """TRANSFORM of the C form (section note), into the caller's int32 dst."""
+    var which = Int(slot[].words[4])
+    var est = _label_c_name(which)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + est + " instance is not fitted yet")
+    var K = Int(slot[].scalars[0])
+    var m = _label_c_codes(call, est)
+    if which == PREP_LABEL_C_ENCODER:
+        if call[].x.given():
+            raise Error("member ABI: a C-form LabelEncoder transforms y alone (no X)")
+        _label_c_dst(call, m, 1, est)
+        if _label_c_unseen(call[].y.data, m) > 0:
+            raise Error(String(_LABEL_UNSEEN))
+        if m > 0:
+            unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
+                          src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].y.data), count=m)
+        call[].value = 0.0
+        return
+    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var codes = _label_c_codes_f32(call[].y.data if m > 0 else 0, m)
+    var seconds: List[Int] = [Int(codes.unsafe_ptr())]
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var out = 0
+    var words = 0
+    if which == PREP_LABEL_C_BINARIZER:
+        if call[].x.given():
+            raise Error("member ABI: a C-form LabelBinarizer transforms y alone (no X)")
+        var W = 1 if K <= 2 else K
+        _label_c_dst(call, m, W, est)
+        if m == 0:
+            return
+        out = _lab_bin_program(prog, PREP_LABEL_CODES, m, 1, 0, K, K, W, Int(slot[].scalars[2]),
+                               Int(slot[].scalars[3]), region, False)
+        words = m * W
+    else:
+        var rows = _label_c_rows(call, m, est)
+        var n = call[].x.rows
+        _label_c_dst(call, n, K, est)
+        if n == 0:
+            return
+        out = _mlb_program(prog, PREP_LABEL_SCATTER | PREP_LABEL_CODES, m, 1, 0, Int(rows.unsafe_ptr()), K, K, n,
+                           region, False)
+        words = n * K
+        _ = len(rows)  # read in place by the builder above (`put_floats_at`)
+    var arena = _label_run(slot, call, prog, seconds, 0)
+    _label_c_out(call, prog, arena, out, words)
+    call[].value = 0.0
+    _ = arena^
+    _ = len(codes)  # read by the run above
+
+
+def _inverse_label_c(slot: _Slot, call: _Call) raises:
+    """INVERSE_TRANSFORM of the C form (section note): the int32 codes into dst, which the core's door decodes."""
+    var which = Int(slot[].words[4])
+    var est = _label_c_name(which)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + est + " instance is not fitted yet")
+    var K = Int(slot[].scalars[0])
+    if which == PREP_LABEL_C_MULTILABEL:
+        raise Error("NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet "
+            + "(one tuple of labels per row: a ragged output, which needs a RESULT method)")
+    if which == PREP_LABEL_C_ENCODER:
+        # the codes: `call.y` as the caller gave them (int32, int64 or float32 after the core's cast)
+        var y = call[].y
+        var n = y.rows * y.cols if y.given() else 0
+        if y.given() and y.cols != 1 and y.rows != 1:
+            raise Error("ValueError: mojolearn core: LabelEncoder.inverse_transform takes a vector of codes")
+        if y.given() and not (y.dense_host(MEMBER_I32) or y.dense_host(MEMBER_I64) or y.dense_host(MEMBER_F32)):
+            raise Error("TypeError: mojolearn core: LabelEncoder.inverse_transform takes int32, int64 or float codes")
+        _label_c_dst(call, n, 1, est)
+        if _label_c_inverse_codes(y.data, y.dtype, n, K, call[].dst.data) > 0:
+            raise Error(String(_LABEL_UNSEEN))  # the door's words for a code outside the classes
+        call[].value = 0.0
+        return
+    # LabelBinarizer: Y (X) through the door's unbinarize program; its float codes into dst as int32
+    var x = call[].x
+    var W = 1 if K <= 2 else K
+    _dense(x, "Y", est)
+    if x.cols != W:
+        raise Error("mojolearn: Y has " + String(x.cols) + " columns, expected " + String(W))
+    var n = _rows(call)
+    _label_c_dst(call, n, 1, est)
+    if n == 0:
+        return
+    var neg = slot[].scalars[2]
+    var pos = slot[].scalars[3]
+    var threshold = (neg + pos) / 2.0
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 2:
+        var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if options[1] != 0.0:
+            threshold = options[0]  # threshold given (word 1 the schema's none flag)
+    var target = LAB_Y_BINARY if K <= 2 else LAB_Y_MULTICLASS
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_unbinarize_stage(prog, LabelUnbinarize(target, n, W, K, 0, threshold, False,
+                                                          LabelCats(LAB_NONE, 0, 0), False))
+    var arena = _label_run(slot, call, prog, List[Int](), 0)
+    var src = Int(_label_base(call, arena) + plan.codes)
+    var dst = call[].dst.data
+    var tasks = host_predict_task_count_work(n, n * 4)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _codes(t: Int) {imm src, imm dst, imm n, imm K, imm chunk}:
+        var codes = _F32P(unsafe_from_address=src)
+        var written = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # native output marshaling: this task's float codes as int32
+            # one class: both codes name it (the door's doubled table), so every row is class 0
+            written[i] = Int32(0) if K <= 1 else Int32(Int(codes[i]))
+
+    if tasks <= 1:
+        _codes(0)
+    else:
+        host_parallelize(_codes, tasks)
+    call[].value = 0.0
+    _ = arena^
+
+
+def _label_c_inverse_codes(address: Int, dtype: Int, n: Int, K: Int, dst: Int) -> Int:
+    """LabelEncoder.inverse_transform's codes (int32, int64 or float32) as int32 into `dst`, split over the host's
+    cores; returns how many are not a class index (outside 0 .. K-1, or not whole), which the caller refuses."""
+    if n == 0:
+        return 0
+    var tasks = host_predict_task_count_work(n, n * 8)
+    var chunk = host_predict_chunk(n, tasks)
+    var counts = List[Int](length=max(tasks, 1), fill=0)
+    var at = Int(counts.unsafe_ptr())
+
+    def _codes(t: Int) {imm address, imm dtype, imm n, imm K, imm dst, imm at, imm chunk}:
+        var written = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        var bad = 0
+        for i in range(lo, hi):  # native input marshaling: this task's codes
+            var code = -1
+            if dtype == MEMBER_I32:
+                code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[i])
+            elif dtype == MEMBER_I64:
+                var wide = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[i]
+                code = Int(wide) if wide >= 0 and wide < Int64(K) else -1
+            else:
+                var v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i]
+                code = Int(v) if (v == v and v >= 0.0 and v < Float32(K) and Float32(Int(v)) == v) else -1
+            if code < 0 or code >= K:
+                bad += 1
+                code = 0
+            written[i] = Int32(code)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[t] = bad
+
+    if tasks <= 1:
+        _codes(0)
+    else:
+        host_parallelize(_codes, tasks)
+    var total = 0
+    for t in range(len(counts)):  # driver-loop: over the host tasks' counts
+        total += counts[t]
+    return total
+
+
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
@@ -5649,6 +6044,9 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
             return _target_enc(slot)
         return MemberMatrix(Int(slot[].extra.unsafe_ptr()), 1, len(slot[].extra))
     if block == PREP_BLOCK_ANCHOR:
+        if _label_c(slot):
+            # kind 18's C form: LabelBinarizer's y_type_ code, an int32 word (lane M-PREP; empty otherwise)
+            return MemberMatrix(Int(slot[].anchor.unsafe_ptr()), 1, len(slot[].anchor), MEMBER_I32)
         return MemberMatrix(Int(slot[].anchor.unsafe_ptr()), 1, len(slot[].anchor))
     if block == PREP_BLOCK_GROUPS:
         return MemberMatrix(Int(slot[].groups_words.unsafe_ptr()), 1, len(slot[].groups_words))
@@ -5887,7 +6285,15 @@ def _outputs(call: _Call) raises:
         if call[].param_count >= 1 and call[].params:
             kind = Int(source[0])
         if kind == PREP_KIND_LABEL:
-            # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note)
+            if call[].param_count == PREP_LABEL_C_PARAM_COUNT and source[4] == Float64(PREP_LABEL_C_ENCODER):
+                # the C form's LabelEncoder (lane M-PREP): one int32 code per label, both ways (the door decodes)
+                if call[].flags != MEMBER_OP_TRANSFORM and call[].flags != MEMBER_OP_INVERSE_TRANSFORM:
+                    member_unsupported(String("LabelEncoder"), call[].flags)
+                call[].out_cols = 1
+                call[].out_dtype = MEMBER_I32
+                return
+            # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note);
+            # the C form's binarizers are as wide as the fitted classes
             raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
         if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and _invertible(kind)):
             member_unsupported(_kind_name(kind), call[].flags)
@@ -5929,6 +6335,21 @@ def _outputs(call: _Call) raises:
         call[].out_cols = call[].x.cols
         return
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if _label_c(slot):
+        # kind 18's C form (lane M-PREP): int32 outputs; a transform is 1 (LabelEncoder), W (LabelBinarizer: 1 for at
+        # most two classes, else K) or K (MultiLabelBinarizer) columns; an inverse one code per row (the door decodes)
+        var which = Int(slot[].words[4])
+        if call[].flags != MEMBER_OP_TRANSFORM and call[].flags != MEMBER_OP_INVERSE_TRANSFORM:
+            member_unsupported(_name(slot), call[].flags)
+        call[].out_dtype = MEMBER_I32
+        if call[].flags == MEMBER_OP_INVERSE_TRANSFORM or which == PREP_LABEL_C_ENCODER:
+            call[].out_cols = 1
+            return
+        if not slot[].fitted:
+            raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+        var K = Int(slot[].scalars[0])
+        call[].out_cols = (1 if K <= 2 else K) if which == PREP_LABEL_C_BINARIZER else K
+        return
     if slot[].kind() == PREP_KIND_LABEL:
         raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
     if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM
@@ -6114,6 +6535,9 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # LabelEncoder (lane pyout-w6-L6e, kind 18): the same three facts (the typed label builders and str tables
             # over local words, `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its GIL release).
             mask |= MEMBER_GIL_DOOR
+            if _label_c(held) and Int(held[].words[4]) != PREP_LABEL_C_BINARIZER:
+                # the C form's LabelEncoder / MultiLabelBinarizer take any numeric labels (lane M-PREP)
+                mask |= PREP_LABELS_ANY
         if held[].kind() == PREP_KIND_SC_HVG:
             # HighlyVariableGenes (lane pyout-w6-L6d; its public door runs this member): the same three facts (the
             # typed dispersion / seurat_v3 / keep / select builders over local words, `_enc_run`, the transport the
@@ -6133,6 +6557,13 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))
+        if kind == PREP_KIND_LABEL and call[].param_count == PREP_LABEL_C_PARAM_COUNT:
+            # kind 18's C form (lane M-PREP): word 4 names the class; the Python door's states keep four words
+            if (source[4] != Float64(PREP_LABEL_C_ENCODER) and source[4] != Float64(PREP_LABEL_C_BINARIZER)
+                    and source[4] != Float64(PREP_LABEL_C_MULTILABEL)):
+                raise Error("member ABI: a C-form label member's word 4 is LabelEncoder (0), LabelBinarizer (1) or "
+                            + "MultiLabelBinarizer (2)")
+            expected = PREP_LABEL_C_PARAM_COUNT
         if Float64(kind) != source[0] or call[].param_count != expected:
             raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(_new_count(kind))
                         + " parameter words")
