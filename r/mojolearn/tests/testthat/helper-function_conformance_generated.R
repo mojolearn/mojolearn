@@ -85,7 +85,7 @@ function_conformance <- list(
            arrays = list(),
            expect = list(),
            refusal = "ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'"))),
-    list(path = "set_numeric_profile", skip = NULL, unknown_keyword = "TypeError: set_numeric_profile() got an unexpected keyword argument 'bogus'", refusal = list(param = "name", value = "3", text = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"),
+    list(path = "set_numeric_profile", skip = NULL, unknown_keyword = "TypeError: set_numeric_profile() got an unexpected keyword argument 'bogus'", refusal = list(param = "name", value = 3L, text = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"),
          required_arrays = 0L, owes_case = FALSE, twice = TRUE,
          cases = list(
       list(source = "bindings/numeric_profile_native_door.mojo:178-180 `_canonical` (REJECTED, bindings/mojolearn/_numeric_profile.py:220-224)", skip = NULL,

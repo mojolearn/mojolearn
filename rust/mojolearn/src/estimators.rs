@@ -6,7 +6,15 @@
 //! `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang rust`.
 //!
 //! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-//!   KernelDensity.sample: C path: NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)
+//!   IVFPQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   IVFSQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   IVFRaBitQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   CagraIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   TruncatedSVD.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KernelDensity.sample: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   ExtraTreesClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ExtraTreesRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //!   ARIMA: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 //!   AutoTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 //!   Theta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
@@ -15,37 +23,60 @@
 //!   DynamicOptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 //!   ETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 //!   DampedETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-//!   GradientBoosting: C path: NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-//!   GradientBoostingClassifier: C path: NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-//!   GradientBoostingRegressor: C path: NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-//!   OrderedRMSE: C path: NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words and the fit's required row permutation are the GBDT validator pass's)
-//!   ExperimentalTwoLevelFeatureFreq: C path: NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its validator and packer gbdt_config_words are the GBDT validator pass's)
-//!   GaussianProcessRegressor.predict_cov: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.predict_cov is not served yet (the covariance query also writes the mean: a second output)
-//!   GaussianProcessRegressor.sample_y: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.sample_y is not served yet (its n_samples and random_state keywords: a GP query keyword method)
-//!   GaussianProcessRegressor.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
-//!   GaussianProcessClassifier.latent_mean_and_variance: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.latent_mean_and_variance is not served yet (the query writes the mean into dst and the variance into y: a tuple, gaussian_process/gp_member.mojo:1327-1331)
-//!   GaussianProcessClassifier.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
+//!   RandomForestClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RandomForestRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GradientBoosting.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GradientBoosting.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   OrderedRMSE.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   OrderedRMSE.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ExperimentalTwoLevelFeatureFreq.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ExperimentalTwoLevelFeatureFreq.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   HostGBDT: no fit method
+//!   GaussianProcessRegressor.predict_cov: gives cov, mean: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GaussianProcessRegressor.log_marginal_likelihood: gives log_likelihood, gradient: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GaussianProcessClassifier.latent_mean_and_variance: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GaussianProcessClassifier.log_marginal_likelihood: gives log_likelihood: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //!   HDBSCAN: C path: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)
-//!   SVC.predict_log_proba: C path: NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)
-//!   GaussianMixture.bic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)
-//!   GaussianMixture.aic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)
-//!   GaussianMixture.sample: C path: NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)
-//!   MLPClassifier.partial_fit: C path: NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//!   GaussianNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//!   MultinomialNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//!   BernoulliNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//!   ComplementNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//!   CategoricalNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//!   NearestNeighbors.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-//!   KNeighborsClassifier.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-//!   KNeighborsRegressor.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-//!   RadiusNeighbors: C path: NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)
-//!   RadiusNeighborsClassifier: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)
-//!   RadiusNeighborsRegressor: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)
-//!   IVFIndex: C path: NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)
-//!   TargetEncoder: C path: NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)
-//!   LabelEncoder: C path: NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)
-//!   LabelBinarizer: C path: NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])
+//!   Nystroem.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RBFSampler.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GaussianMixture.sample: gives x, y: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   MLPClassifier.partial_fit: takes classes: the runtime has no form for it in this pass
+//!   GaussianNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//!   MultinomialNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//!   BernoulliNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//!   ComplementNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//!   CategoricalNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//!   NearestNeighbors.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   NearestNeighbors.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   NearestNeighbors.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KNeighborsClassifier.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KNeighborsClassifier.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KNeighborsClassifier.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KNeighborsRegressor.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KNeighborsRegressor.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KNeighborsRegressor.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RadiusNeighbors.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RadiusNeighborsClassifier.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RadiusNeighborsClassifier.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RadiusNeighborsRegressor.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RadiusNeighborsRegressor.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   IVFIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PLSRegression.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PLSRegression.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PLSRegression.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+//!   PLSRegression.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PLSCanonical.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PLSCanonical.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PLSCanonical.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+//!   PLSCanonical.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   CCA.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   CCA.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   CCA.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+//!   CCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LabelEncoder: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   LabelBinarizer: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   MultiLabelBinarizer.inverse_transform: C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)
 //!   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   LSTMRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
@@ -54,31 +85,96 @@
 //!   GRUClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
 //!   RNNRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
 //!   RNNClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-//!   MiniBatchKMeans.partial_fit: C path: NotImplementedError: mojolearn core C API: MiniBatchKMeans.partial_fit is not served yet (the member's step takes the stream state its public door keeps on the model, nine step words and the lent previous centres, counts and weights: x_cluster/xcluster_member.mojo MEMBER_OP_PARTIAL_FIT of kind 0; that state is not kept by the core)
-//!   LatentDirichletAllocation.partial_fit: C path: NotImplementedError: mojolearn core C API: LatentDirichletAllocation.partial_fit is not served yet (its nineteen call words are read from the estimator per call: batch_size, which the NEW words carry only for learning_method='online', the fitted priors, the draw counter and n_batch_iter_, and the previous state: bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit`, core/xdecomp_member.mojo `_partial_lda`; a state's own partial fit needs those words kept in the state)
-//!   LocalOutlierFactor.fit_predict: C path: AttributeError: fit_predict is not available when novelty=True; use predict on new data
-//!   LocalOutlierFactor.predict: C path: AttributeError: predict is not available when novelty=False; use fit_predict
-//!   LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-//!   LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-//!   GaussianProcessClassifier.log_marginal_likelihood_value_: C path: AttributeError: mojolearn core C API: log_marginal_likelihood_value_ is not served yet (the mean of column 0 of block FAMILY+11 over the binary fits: column_mean)
-//!   UMAP.input_copied_: C path: AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)
-//!   UMAP.graph_: C path: AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)
-//!   MLPRegressor.coefs_: C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
-//!   MLPRegressor.intercepts_: C path: AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)
-//!   MLPRegressor.n_layers_: C path: AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)
-//!   MLPRegressor.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
-//!   MLPClassifier.coefs_: C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
-//!   MLPClassifier.intercepts_: C path: AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)
-//!   MLPClassifier.n_layers_: C path: AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)
-//!   MLPClassifier.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
-//!   CategoricalNB.category_count_: C path: AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)
-//!   CategoricalNB.feature_log_prob_: C path: AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)
+//!   KFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   KFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   StratifiedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   StratifiedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GroupKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GroupKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   StratifiedGroupKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   StratifiedGroupKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   TimeSeriesSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   TimeSeriesSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LeaveOneOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LeaveOneOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LeavePOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LeavePOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LeaveOneGroupOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LeaveOneGroupOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LeavePGroupsOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LeavePGroupsOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PredefinedSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   PredefinedSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GroupShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GroupShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   StratifiedShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   StratifiedShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RepeatedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RepeatedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RepeatedStratifiedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   RepeatedStratifiedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ParameterGrid.__len__: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   ParameterGrid.__iter__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ParameterGrid.__getitem__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ParameterSampler.__len__: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   ParameterSampler.__iter__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   DecisionTreeClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   DecisionTreeClassifier.get_depth: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   DecisionTreeClassifier.get_n_leaves: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   DecisionTreeRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   DecisionTreeRegressor.get_depth: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   DecisionTreeRegressor.get_n_leaves: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   RandomTreesEmbedding.fit_transform: gives embedding: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
+//!   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
+//!   MiniBatchKMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   BisectingKMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   IncrementalPCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   NMF.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   GaussianRandomProjection.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   SparseRandomProjection.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   FastICA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   FactorAnalysis.get_covariance: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   FactorAnalysis.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   FactorAnalysis.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   DictionaryLearning.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   MiniBatchDictionaryLearning.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
+//!   SparsePCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   MiniBatchSparsePCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   MinCovDet.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   EllipticEnvelope.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   LatentDirichletAllocation.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   Isomap.reconstruction_error: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//!   Isomap.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   LocallyLinearEmbedding.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   AlternatingLeastSquares.recommend: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//!   ElasticNet.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
+//!   Lasso.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
+//!   GradientBoosting.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
+//!   GradientBoosting.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+//!   GradientBoostingClassifier.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
+//!   GradientBoostingClassifier.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+//!   GradientBoostingRegressor.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
+//!   GradientBoostingRegressor.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+//!   GaussianProcessRegressor.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7
+//!   GaussianProcessClassifier.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)
+//!   GaussianProcessClassifier.estimators_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)
+//!   KNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+//!   KNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+//!   RadiusNeighborsClassifier.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
+//!   RadiusNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+//!   RadiusNeighborsClassifier.outlier_label_: C path: AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)
+//!   RadiusNeighborsRegressor.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
+//!   RadiusNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
 //!   RegressOut.transform: Rust: takes y for an output of rows: mojolearn_member_call reads y for SCORE only
-//!   NMF.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//!   FastICA.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//!   FactorAnalysis.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//!   AlternatingLeastSquares.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//!   LogisticRegressionCV.Cs_: C path: AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)
+//!   MultiLabelBinarizer.transform: Rust: takes y for an output of rows: mojolearn_member_call reads y for SCORE only
+//!   RandomTreesEmbedding.forest_: C path: AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)
 #![forbid(unsafe_code)]
 // the naming rule keeps a Python class name as it is (PCA, TSNE)
 #![allow(clippy::upper_case_acronyms)]
@@ -93,7 +189,811 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 478723978998431777;
+pub const SCHEMA_HASH: i64 = 416756556006838937;
+
+/// Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).
+///
+/// Made by [`IVFPQIndex::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct IVFPQIndex {
+    inner: Estimator,
+}
+
+/// The builder of [`IVFPQIndex`]: one setter per parameter of the Python class `IVFPQIndex`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct IVFPQIndexBuilder {
+    params: Params,
+}
+
+impl IVFPQIndexBuilder {
+    /// Number of inverted lists (k-means clusters); in [1, n_samples], checked at `fit`. Python default: `None`; required.
+    pub fn n_lists(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_lists", Value::Int(value));
+        self
+    }
+
+    /// Number of lists scanned per query; in [1, n_lists]. Python default: `None`; required.
+    pub fn n_probes(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_probes", Value::Int(value));
+        self
+    }
+
+    /// Number of sub-vectors a row is split into; in [1, n_features]. Python default: `4`.
+    pub fn pq_dim(mut self, value: i64) -> Self {
+        self.params.put_static(c"pq_dim", Value::Int(value));
+        self
+    }
+
+    /// Bits per sub-vector code; in [1, 8]. Python default: `8`.
+    pub fn pq_bits(mut self, value: i64) -> Self {
+        self.params.put_static(c"pq_bits", Value::Int(value));
+        self
+    }
+
+    /// Neighbors `search` returns per query. Python default: `8`.
+    pub fn n_neighbors(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_neighbors", Value::Int(value));
+        self
+    }
+
+    /// k-means iterations of the coarse quantizer. Python default: `20`.
+    pub fn kmeans_n_iters(mut self, value: i64) -> Self {
+        self.params.put_static(c"kmeans_n_iters", Value::Int(value));
+        self
+    }
+
+    /// k-means iterations of each sub-vector codebook. Python default: `20`.
+    pub fn pq_kmeans_n_iters(mut self, value: i64) -> Self {
+        self.params.put_static(c"pq_kmeans_n_iters", Value::Int(value));
+        self
+    }
+
+    /// Seed of the k-means initializations. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<IVFPQIndex> {
+        Ok(IVFPQIndex { inner: Estimator::make_static(c"IVFPQIndex", self.params)? })
+    }
+}
+
+static M_IVFPQINDEX__FIT: MethodCell = MethodCell::new(c"IVFPQIndex", c"fit");
+
+impl IVFPQIndex {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> IVFPQIndexBuilder {
+        IVFPQIndexBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_IVFPQINDEX__FIT.get()?, x.into(), None, None)
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Coarse quantizer centers (`[l,d]`, F32).
+    pub fn centers_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"centers_")
+    }
+
+    /// Start of each list in `list_indices_` and `codes_` (n_lists + 1 values) (`[l]`, I32).
+    pub fn list_offsets_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"list_offsets_")
+    }
+
+    /// Original row ids, grouped by list (`[n]`, I32).
+    pub fn list_indices_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"list_indices_")
+    }
+
+    /// The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len) (`[p,c]`, F32).
+    pub fn codebooks_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"codebooks_")
+    }
+
+    /// Each row's sub-vector codes (copied from the device at the first read after a GPU fit) (`[n,p]`, I32).
+    pub fn codes_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"codes_")
+    }
+
+    /// Set by `search`: how many indexed rows each query scanned (`[n]`, I32).
+    pub fn n_candidates_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"n_candidates_")
+    }
+
+    /// Number of indexed rows (`scalar`, I64).
+    pub fn n_rows_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_rows_")
+    }
+
+    /// The fitted value of `n_lists` (`scalar`, I64).
+    pub fn n_lists_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_lists_")
+    }
+
+    /// The fitted value of `pq_dim` (`scalar`, I64).
+    pub fn pq_dim_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"pq_dim_")
+    }
+
+    /// The fitted value of `pq_bits` (`scalar`, I64).
+    pub fn pq_bits_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"pq_bits_")
+    }
+
+    /// Length of each sub-vector (the ceiling of n_features / pq_dim) (`scalar`, I64).
+    pub fn pq_len_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"pq_len_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `IVFPQIndex` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "IVFPQIndex" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no IVFPQIndex", saved.estimator())));
+        }
+        Ok(IVFPQIndex { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&IVFPQIndex> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &IVFPQIndex) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ).
+///
+/// Made by [`IVFSQIndex::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct IVFSQIndex {
+    inner: Estimator,
+}
+
+/// The builder of [`IVFSQIndex`]: one setter per parameter of the Python class `IVFSQIndex`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct IVFSQIndexBuilder {
+    params: Params,
+}
+
+impl IVFSQIndexBuilder {
+    /// Number of inverted lists; in [1, n_samples], checked at `fit`. Python default: `None`; required.
+    pub fn n_lists(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_lists", Value::Int(value));
+        self
+    }
+
+    /// Number of lists scanned per query; in [1, n_lists]. Python default: `None`; required.
+    pub fn n_probes(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_probes", Value::Int(value));
+        self
+    }
+
+    /// Neighbors `search` returns per query. Python default: `8`.
+    pub fn n_neighbors(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_neighbors", Value::Int(value));
+        self
+    }
+
+    /// k-means iterations of the coarse quantizer. Python default: `20`.
+    pub fn kmeans_n_iters(mut self, value: i64) -> Self {
+        self.params.put_static(c"kmeans_n_iters", Value::Int(value));
+        self
+    }
+
+    /// Seed of the k-means initialization. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// Training rows per list for the quantizer; None uses the library's default. Must be positive. Python default: `None`.
+    pub fn max_train_points_per_cluster(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_train_points_per_cluster", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<IVFSQIndex> {
+        Ok(IVFSQIndex { inner: Estimator::make_static(c"IVFSQIndex", self.params)? })
+    }
+}
+
+static M_IVFSQINDEX__FIT: MethodCell = MethodCell::new(c"IVFSQIndex", c"fit");
+
+impl IVFSQIndex {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> IVFSQIndexBuilder {
+        IVFSQIndexBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_IVFSQINDEX__FIT.get()?, x.into(), None, None)
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Coarse quantizer centers (`[l,d]`, F32).
+    pub fn centers_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"centers_")
+    }
+
+    /// Start of each list in `list_indices_` and `codes_` (n_lists + 1 values) (`[l]`, I32).
+    pub fn list_offsets_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"list_offsets_")
+    }
+
+    /// Original row ids, grouped by list (`[n]`, I32).
+    pub fn list_indices_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"list_indices_")
+    }
+
+    /// Each row's quantized features (`[n,d]`, I32).
+    pub fn codes_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"codes_")
+    }
+
+    /// Per-feature minimum of the quantizer (`[d]`, F32).
+    pub fn sq_vmin_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"sq_vmin_")
+    }
+
+    /// Per-feature step of the quantizer (`[d]`, F32).
+    pub fn sq_delta_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"sq_delta_")
+    }
+
+    /// Set by `search`: how many indexed rows each query scanned (`[n]`, I32).
+    pub fn n_candidates_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"n_candidates_")
+    }
+
+    /// Number of indexed rows (`scalar`, I64).
+    pub fn n_rows_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_rows_")
+    }
+
+    /// The fitted value of `n_lists` (`scalar`, I64).
+    pub fn n_lists_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_lists_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `IVFSQIndex` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "IVFSQIndex" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no IVFSQIndex", saved.estimator())));
+        }
+        Ok(IVFSQIndex { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&IVFSQIndex> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &IVFSQIndex) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ).
+///
+/// Made by [`IVFRaBitQIndex::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct IVFRaBitQIndex {
+    inner: Estimator,
+}
+
+/// The builder of [`IVFRaBitQIndex`]: one setter per parameter of the Python class `IVFRaBitQIndex`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct IVFRaBitQIndexBuilder {
+    params: Params,
+}
+
+impl IVFRaBitQIndexBuilder {
+    /// Number of inverted lists; in [1, n_samples], checked at `fit`. Python default: `None`; required.
+    pub fn n_lists(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_lists", Value::Int(value));
+        self
+    }
+
+    /// Number of lists scanned per query; in [1, n_lists]. Python default: `None`; required.
+    pub fn n_probes(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_probes", Value::Int(value));
+        self
+    }
+
+    /// Neighbors `search` returns per query. Python default: `8`.
+    pub fn n_neighbors(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_neighbors", Value::Int(value));
+        self
+    }
+
+    /// k-means iterations of the coarse quantizer. Python default: `20`.
+    pub fn kmeans_n_iters(mut self, value: i64) -> Self {
+        self.params.put_static(c"kmeans_n_iters", Value::Int(value));
+        self
+    }
+
+    /// Seed of the k-means initialization and the random rotation. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<IVFRaBitQIndex> {
+        Ok(IVFRaBitQIndex { inner: Estimator::make_static(c"IVFRaBitQIndex", self.params)? })
+    }
+}
+
+static M_IVFRABITQINDEX__FIT: MethodCell = MethodCell::new(c"IVFRaBitQIndex", c"fit");
+
+impl IVFRaBitQIndex {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> IVFRaBitQIndexBuilder {
+        IVFRaBitQIndexBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_IVFRABITQINDEX__FIT.get()?, x.into(), None, None)
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Coarse quantizer centers (`[l,d]`, F32).
+    pub fn centers_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"centers_")
+    }
+
+    /// Start of each list in `list_indices_` and `codes_` (n_lists + 1 values) (`[l]`, I32).
+    pub fn list_offsets_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"list_offsets_")
+    }
+
+    /// Original row ids, grouped by list (`[n]`, I32).
+    pub fn list_indices_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"list_indices_")
+    }
+
+    /// Each row's one-bit codes, packed 32 to a word (`[n,w]`, I32).
+    pub fn codes_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"codes_")
+    }
+
+    /// Each row's residual norm (`[n]`, F32).
+    pub fn norms_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"norms_")
+    }
+
+    /// Each row's inner-product correction factor (`[n]`, F32).
+    pub fn ip_factors_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"ip_factors_")
+    }
+
+    /// Set by `search`: how many indexed rows each query scanned (`[n]`, I32).
+    pub fn n_candidates_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"n_candidates_")
+    }
+
+    /// Number of indexed rows (`scalar`, I64).
+    pub fn n_rows_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_rows_")
+    }
+
+    /// The fitted value of `n_lists` (`scalar`, I64).
+    pub fn n_lists_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_lists_")
+    }
+
+    /// The seed of the fit's random rotation (`scalar`, I64).
+    pub fn seed_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"seed_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `IVFRaBitQIndex` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "IVFRaBitQIndex" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no IVFRaBitQIndex", saved.estimator())));
+        }
+        Ok(IVFRaBitQIndex { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&IVFRaBitQIndex> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &IVFRaBitQIndex) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA).
+///
+/// Made by [`CagraIndex::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct CagraIndex {
+    inner: Estimator,
+}
+
+/// The builder of [`CagraIndex`]: one setter per parameter of the Python class `CagraIndex`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct CagraIndexBuilder {
+    params: Params,
+}
+
+impl CagraIndexBuilder {
+    /// Degree of the pruned search graph (at most the intermediate degree). Python default: `32`.
+    pub fn graph_degree(mut self, value: i64) -> Self {
+        self.params.put_static(c"graph_degree", Value::Int(value));
+        self
+    }
+
+    /// Degree of the k-nearest-neighbor graph before pruning (at most n_samples - 1). Python default: `64`.
+    pub fn intermediate_graph_degree(mut self, value: i64) -> Self {
+        self.params.put_static(c"intermediate_graph_degree", Value::Int(value));
+        self
+    }
+
+    /// Neighbors `search` returns per query. Python default: `8`.
+    pub fn n_neighbors(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_neighbors", Value::Int(value));
+        self
+    }
+
+    /// Length of the search's internal candidate list. Python default: `64`.
+    pub fn itopk_size(mut self, value: i64) -> Self {
+        self.params.put_static(c"itopk_size", Value::Int(value));
+        self
+    }
+
+    /// Graph nodes expanded per iteration. Python default: `1`.
+    pub fn search_width(mut self, value: i64) -> Self {
+        self.params.put_static(c"search_width", Value::Int(value));
+        self
+    }
+
+    /// Search iterations; 0 uses itopk_size. Python default: `0`.
+    pub fn max_iterations(mut self, value: i64) -> Self {
+        self.params.put_static(c"max_iterations", Value::Int(value));
+        self
+    }
+
+    /// Random entry points per query; 0 uses itopk_size + search_width * graph_degree. Python default: `0`.
+    pub fn n_seeds(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_seeds", Value::Int(value));
+        self
+    }
+
+    /// Seed of the search's random entry points; None uses a fixed seed. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<CagraIndex> {
+        Ok(CagraIndex { inner: Estimator::make_static(c"CagraIndex", self.params)? })
+    }
+}
+
+static M_CAGRAINDEX__FIT: MethodCell = MethodCell::new(c"CagraIndex", c"fit");
+
+impl CagraIndex {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> CagraIndexBuilder {
+        CagraIndexBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_CAGRAINDEX__FIT.get()?, x.into(), None, None)
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The indexed rows (the index's own copy) (`[n,d]`, F32).
+    pub fn dataset_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"dataset_")
+    }
+
+    /// The search graph: each row's graph_degree_ neighbor ids (`[n,g]`, I32).
+    pub fn graph_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"graph_")
+    }
+
+    /// Number of indexed rows (`scalar`, I64).
+    pub fn n_rows_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_rows_")
+    }
+
+    /// The fitted graph degree (graph_degree capped by the intermediate degree) (`scalar`, I64).
+    pub fn graph_degree_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"graph_degree_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `CagraIndex` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "CagraIndex" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no CagraIndex", saved.estimator())));
+        }
+        Ok(CagraIndex { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&CagraIndex> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &CagraIndex) -> Value {
+        Value::from(&e.inner)
+    }
+}
 
 /// Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 ///
@@ -262,6 +1162,11 @@ impl ElasticNet {
     /// The number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Whether `fit` had to copy `X` to float32 (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -488,6 +1393,11 @@ impl Lasso {
     /// The number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Whether `fit` had to copy `X` to float32 (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -912,6 +1822,11 @@ impl CNNClassifier {
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values (`[w]`, F32).
+    pub fn weights(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"weights")
     }
 
     /// Number of input features (C * H * W) (`scalar`, I64).
@@ -1506,6 +2421,11 @@ impl DARTClassifier {
         self.inner.attribute_labels(c"classes_")
     }
 
+    /// Starting score per boosted output (one value for two classes) (`[k]`, F64).
+    pub fn init_score_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"init_score_")
+    }
+
     /// Final weight of each tree after DART normalization (`[r]`, F64).
     pub fn tree_weights_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"tree_weights_")
@@ -1716,6 +2636,11 @@ impl PCA {
     /// allocation.
     pub fn inverse_transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_PCA__INVERSE_TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// Whether X had to be copied to C-order float32 (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// Principal axes, sorted by decreasing explained variance (`[c,d]`, F32).
@@ -1956,6 +2881,11 @@ impl TruncatedSVD {
     /// allocation.
     pub fn inverse_transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_TRUNCATEDSVD__INVERSE_TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// Whether X had to be copied to C-order float32 (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// Right singular vectors (`[c,d]`, F32).
@@ -2408,6 +3338,16 @@ impl DBSCAN {
         self.inner.attribute_matrix(c"components_")
     }
 
+    /// Total label-propagation passes, summed over batches (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
+    }
+
+    /// Number of training rows (`scalar`, I64).
+    pub fn n_samples_fit_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_samples_fit_")
+    }
+
     /// Number of features seen at `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -2702,6 +3642,11 @@ impl LinearDiscriminantAnalysis {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -2956,6 +3901,11 @@ impl QuadraticDiscriminantAnalysis {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -3176,6 +4126,8 @@ static M_EXTRATREESCLASSIFIER__FIT: MethodCell = MethodCell::new(c"ExtraTreesCla
 static M_EXTRATREESCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"ExtraTreesClassifier", c"predict");
 static M_EXTRATREESCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"ExtraTreesClassifier", c"predict_proba");
 static M_EXTRATREESCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"ExtraTreesClassifier", c"score");
+static M_EXTRATREESCLASSIFIER__APPLY: MethodCell = MethodCell::new(c"ExtraTreesClassifier", c"apply");
+static M_EXTRATREESCLASSIFIER__STAGED_PREDICT: MethodCell = MethodCell::new(c"ExtraTreesClassifier", c"staged_predict");
 
 impl ExtraTreesClassifier {
     /// A builder with every parameter at the Python class's default.
@@ -3218,9 +4170,45 @@ impl ExtraTreesClassifier {
         self.inner.call_scalar(M_EXTRATREESCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_EXTRATREESCLASSIFIER__APPLY.get()?, x.into(), None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn apply_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_EXTRATREESCLASSIFIER__APPLY.get()?, x.into(), dst, None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_EXTRATREESCLASSIFIER__STAGED_PREDICT.get()?, x.into(), None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn staged_predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_EXTRATREESCLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None)
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
+    pub fn inference_engine_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"inference_engine_")
     }
 
     /// Number of classes (`scalar`, I64).
@@ -3446,6 +4434,8 @@ impl ExtraTreesRegressorBuilder {
 static M_EXTRATREESREGRESSOR__FIT: MethodCell = MethodCell::new(c"ExtraTreesRegressor", c"fit");
 static M_EXTRATREESREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"ExtraTreesRegressor", c"predict");
 static M_EXTRATREESREGRESSOR__SCORE: MethodCell = MethodCell::new(c"ExtraTreesRegressor", c"score");
+static M_EXTRATREESREGRESSOR__APPLY: MethodCell = MethodCell::new(c"ExtraTreesRegressor", c"apply");
+static M_EXTRATREESREGRESSOR__STAGED_PREDICT: MethodCell = MethodCell::new(c"ExtraTreesRegressor", c"staged_predict");
 
 impl ExtraTreesRegressor {
     /// A builder with every parameter at the Python class's default.
@@ -3490,9 +4480,45 @@ impl ExtraTreesRegressor {
         self.inner.call_scalar(M_EXTRATREESREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_EXTRATREESREGRESSOR__APPLY.get()?, x.into(), None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn apply_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_EXTRATREESREGRESSOR__APPLY.get()?, x.into(), dst, None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_EXTRATREESREGRESSOR__STAGED_PREDICT.get()?, x.into(), None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn staged_predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_EXTRATREESREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None)
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
+    pub fn inference_engine_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"inference_engine_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -3727,6 +4753,8 @@ static M_RANDOMFORESTCLASSIFIER__FIT: MethodCell = MethodCell::new(c"RandomFores
 static M_RANDOMFORESTCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"RandomForestClassifier", c"predict");
 static M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"RandomForestClassifier", c"predict_proba");
 static M_RANDOMFORESTCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"RandomForestClassifier", c"score");
+static M_RANDOMFORESTCLASSIFIER__APPLY: MethodCell = MethodCell::new(c"RandomForestClassifier", c"apply");
+static M_RANDOMFORESTCLASSIFIER__STAGED_PREDICT: MethodCell = MethodCell::new(c"RandomForestClassifier", c"staged_predict");
 
 impl RandomForestClassifier {
     /// A builder with every parameter at the Python class's default.
@@ -3770,6 +4798,42 @@ impl RandomForestClassifier {
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_RANDOMFORESTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__APPLY.get()?, x.into(), None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn apply_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_RANDOMFORESTCLASSIFIER__APPLY.get()?, x.into(), dst, None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__STAGED_PREDICT.get()?, x.into(), None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn staged_predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_RANDOMFORESTCLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
+    pub fn inference_engine_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"inference_engine_")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -4027,6 +5091,8 @@ impl RandomForestRegressorBuilder {
 static M_RANDOMFORESTREGRESSOR__FIT: MethodCell = MethodCell::new(c"RandomForestRegressor", c"fit");
 static M_RANDOMFORESTREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"RandomForestRegressor", c"predict");
 static M_RANDOMFORESTREGRESSOR__SCORE: MethodCell = MethodCell::new(c"RandomForestRegressor", c"score");
+static M_RANDOMFORESTREGRESSOR__APPLY: MethodCell = MethodCell::new(c"RandomForestRegressor", c"apply");
+static M_RANDOMFORESTREGRESSOR__STAGED_PREDICT: MethodCell = MethodCell::new(c"RandomForestRegressor", c"staged_predict");
 
 impl RandomForestRegressor {
     /// A builder with every parameter at the Python class's default.
@@ -4072,6 +5138,42 @@ impl RandomForestRegressor {
     /// With [`Options`]: the sample weights.
     pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
         self.inner.call_scalar(M_RANDOMFORESTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_RANDOMFORESTREGRESSOR__APPLY.get()?, x.into(), None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn apply_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_RANDOMFORESTREGRESSOR__APPLY.get()?, x.into(), dst, None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_RANDOMFORESTREGRESSOR__STAGED_PREDICT.get()?, x.into(), None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn staged_predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_RANDOMFORESTREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
+    pub fn inference_engine_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"inference_engine_")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -4157,6 +5259,1842 @@ impl From<&RandomForestRegressor> for Value {
     }
 }
 
+/// Gradient-boosted decision trees with CatBoost's GPU defaults.
+///
+/// Made by [`GradientBoosting::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct GradientBoosting {
+    inner: Estimator,
+}
+
+/// The builder of [`GradientBoosting`]: one setter per parameter of the Python class `GradientBoosting`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct GradientBoostingBuilder {
+    params: Params,
+}
+
+impl GradientBoostingBuilder {
+    /// One of LOSSES. Python default: `'RMSE'`.
+    pub fn loss(mut self, value: &str) -> Self {
+        self.params.put_static(c"loss", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// CatBoost's iterations; None is 1000 under SymmetricTree, else 100. Python default: `None`.
+    pub fn n_estimators(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_estimators", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// CatBoost's depth. Python default: `6`.
+    pub fn max_depth(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_depth", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// None under SymmetricTree is CatBoost's GPU auto-selection. Python default: `None`.
+    pub fn learning_rate(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"learning_rate", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// None takes the loss's CatBoost default: 3.0, and 0 for YetiRank. Python default: `None`.
+    pub fn l2_leaf_reg(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"l2_leaf_reg", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Quantization bins per numeric feature. Python default: `128`.
+    pub fn border_count(mut self, value: i64) -> Self {
+        self.params.put_static(c"border_count", Value::Int(value));
+        self
+    }
+
+    /// Random seed. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha. Python default: `None`.
+    pub fn loss_alpha(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"loss_alpha", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Lq's q. Python default: `None`.
+    pub fn loss_q(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"loss_q", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Huber's delta. Python default: `None`.
+    pub fn loss_delta(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"loss_delta", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Tweedie's variance power. Python default: `None`.
+    pub fn loss_variance_power(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"loss_variance_power", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Logloss's target threshold, default 0.5. Python default: `None`.
+    pub fn loss_border(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"loss_border", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// None lets the loss decide, as in CatBoost. Python default: `None`.
+    pub fn leaf_estimation_method(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"leaf_estimation_method", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// None lets the loss decide. Python default: `None`.
+    pub fn leaf_estimation_iterations(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"leaf_estimation_iterations", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// None under SymmetricTree is 'Bayesian' (CatBoost's GPU default). Python default: `None`.
+    pub fn bootstrap_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"bootstrap_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Read by bootstrap_type='Bayesian' only. Python default: `1.0`.
+    pub fn bagging_temperature(mut self, value: f64) -> Self {
+        self.params.put_static(c"bagging_temperature", Value::Float(value));
+        self
+    }
+
+    /// Read by Bernoulli and Poisson only (default 0.66). Python default: `None`.
+    pub fn subsample(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"subsample", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Column indices of the categorical features. Python default: `None`.
+    pub fn cat_features(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"cat_features", value.into());
+        self
+    }
+
+    /// Column indices to one-hot encode. Python default: `None`.
+    pub fn one_hot_features(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"one_hot_features", value.into());
+        self
+    }
+
+    /// The overfitting detector. Python default: `None`.
+    pub fn od_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"od_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// IncToDec's threshold. Python default: `None`.
+    pub fn od_pvalue(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"od_pvalue", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Iterations without a new best before stopping, default 20. Python default: `None`.
+    pub fn od_wait(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"od_wait", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Truncate the fitted ensemble to the best held-out iteration. Python default: `None`.
+    pub fn use_best_model(mut self, value: Option<bool>) -> Self {
+        self.params.put_static(c"use_best_model", match value { Some(v) => Value::Bool(v), None => Value::None });
+        self
+    }
+
+    /// The truncation never keeps fewer than this many trees. Python default: `1`.
+    pub fn best_model_min_trees(mut self, value: i64) -> Self {
+        self.params.put_static(c"best_model_min_trees", Value::Int(value));
+        self
+    }
+
+    /// The split score. Python default: `None`.
+    pub fn score_function(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"score_function", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where a NaN sorts against the borders. Python default: `'Min'`.
+    pub fn nan_mode(mut self, value: &str) -> Self {
+        self.params.put_static(c"nan_mode", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// CatBoost's score noise. Python default: `None`.
+    pub fn random_strength(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"random_strength", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Grow with CatBoost's doc-parallel oblivious searcher. Python default: `False`.
+    pub fn use_pointwise_searcher(mut self, value: bool) -> Self {
+        self.params.put_static(c"use_pointwise_searcher", Value::Bool(value));
+        self
+    }
+
+    /// Start every row at the loss's optimal constant, stored as bias_. Python default: `None`.
+    pub fn boost_from_average(mut self, value: Option<bool>) -> Self {
+        self.params.put_static(c"boost_from_average", match value { Some(v) => Value::Bool(v), None => Value::None });
+        self
+    }
+
+    /// Rows subsampled for the border search only. Python default: `200000`.
+    pub fn border_build_max_samples(mut self, value: i64) -> Self {
+        self.params.put_static(c"border_build_max_samples", Value::Int(value));
+        self
+    }
+
+    /// One weight per class, multiplied into each row's weight. Python default: `None`.
+    pub fn class_weights(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"class_weights", value.into());
+        self
+    }
+
+    /// CatBoost's permutation_count. Python default: `None`.
+    pub fn permutation_count(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"permutation_count", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Which permutation estimates the CTRs. Python default: `None`.
+    pub fn ctr_estimation_permutation_id(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"ctr_estimation_permutation_id", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// None chooses SymmetricTree, or Depthwise when a split constraint is set. Python default: `None`.
+    pub fn grow_policy(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"grow_policy", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The Lossguide leaf budget (CatBoost's default 31, cap 65536). Python default: `None`.
+    pub fn max_leaves(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_leaves", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// A leaf with at most this many rows is terminal. Python default: `1`.
+    pub fn min_data_in_leaf(mut self, value: i64) -> Self {
+        self.params.put_static(c"min_data_in_leaf", Value::Int(value));
+        self
+    }
+
+    /// Strict lower bound on a split's improvement in the selected score. Python default: `None`.
+    pub fn min_split_gain(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"min_split_gain", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Minimum weighted Hessian sum in each candidate child. Python default: `None`.
+    pub fn min_child_hessian(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"min_child_hessian", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Per-tree numeric feature subsampling in (0, 1]. Python default: `1.0`.
+    pub fn feature_fraction(mut self, value: f64) -> Self {
+        self.params.put_static(c"feature_fraction", Value::Float(value));
+        self
+    }
+
+    /// How numeric borders are chosen. Python default: `'GreedyLogSum'`.
+    pub fn feature_border_type(mut self, value: &str) -> Self {
+        self.params.put_static(c"feature_border_type", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// None under SymmetricTree is CatBoost's data-dependent GPU default. Python default: `None`.
+    pub fn boosting_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"boosting_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Ordered only: the fold growth factor, greater than 1. Python default: `2.0`.
+    pub fn fold_len_multiplier(mut self, value: f64) -> Self {
+        self.params.put_static(c"fold_len_multiplier", Value::Float(value));
+        self
+    }
+
+    /// Ordered only: the permutation block size. Python default: `None`.
+    pub fn fold_permutation_block(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"fold_permutation_block", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// The largest number of features one feature combination may hold. Python default: `None`.
+    pub fn max_ctr_complexity(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_ctr_complexity", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Force the prediction to move in one direction with a feature. Python default: `None`.
+    pub fn monotone_constraints(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"monotone_constraints", value.into());
+        self
+    }
+
+    /// Groups of features that may interact. Python default: `None`.
+    pub fn interaction_constraints(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"interaction_constraints", value.into());
+        self
+    }
+
+    /// L1 penalty on leaf values. Python default: `None`.
+    pub fn reg_alpha(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"reg_alpha", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Largest absolute value a leaf may take before the learning rate is applied. Python default: `None`.
+    pub fn max_delta_step(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"max_delta_step", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Weight of the positive class in a binary 'Logloss' fit. Python default: `None`.
+    pub fn scale_pos_weight(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"scale_pos_weight", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// How monotone constraints are enforced, by LightGBM's names. Python default: `'basic'`.
+    pub fn monotone_constraints_method(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"monotone_constraints_method", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// LightGBM's monotone_penalty. Python default: `0.0`.
+    pub fn monotone_penalty(mut self, value: f64) -> Self {
+        self.params.put_static(c"monotone_penalty", Value::Float(value));
+        self
+    }
+
+    /// Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<GradientBoosting> {
+        Ok(GradientBoosting { inner: Estimator::make_static(c"GradientBoosting", self.params)? })
+    }
+}
+
+static M_GRADIENTBOOSTING__FIT: MethodCell = MethodCell::new(c"GradientBoosting", c"fit");
+static M_GRADIENTBOOSTING__PREDICT: MethodCell = MethodCell::new(c"GradientBoosting", c"predict");
+static M_GRADIENTBOOSTING__PREDICT_PROBA: MethodCell = MethodCell::new(c"GradientBoosting", c"predict_proba");
+static M_GRADIENTBOOSTING__PREDICT_CLASSES: MethodCell = MethodCell::new(c"GradientBoosting", c"predict_classes");
+
+impl GradientBoosting {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> GradientBoostingBuilder {
+        GradientBoostingBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_GRADIENTBOOSTING__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_GRADIENTBOOSTING__FIT.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n,k]`.
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_GRADIENTBOOSTING__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n,k]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_GRADIENTBOOSTING__PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
+        self.inner.call_rows(M_GRADIENTBOOSTING__PREDICT_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_GRADIENTBOOSTING__PREDICT_PROBA.get()?, x.into(), dst, None)
+    }
+
+    /// `predict_classes` of the Python class: `X` -> `I64[n]`.
+    pub fn predict_classes<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
+        self.inner.call_rows(M_GRADIENTBOOSTING__PREDICT_CLASSES.get()?, x.into(), None)
+    }
+
+    /// `predict_classes` of the Python class: `X` -> `I64[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_classes_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_GRADIENTBOOSTING__PREDICT_CLASSES.get()?, x.into(), dst, None)
+    }
+
+    /// Number of features seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
+    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"feature_importances_")
+    }
+
+    /// The starting constant (0.0 unless boost_from_average) (`scalar`, F64).
+    pub fn bias_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"bias_")
+    }
+
+    /// Index of the lowest test_loss_curve_ entry (`scalar`, F64).
+    pub fn best_iteration_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"best_iteration_")
+    }
+
+    /// Whether the detector stopped before n_estimators (`scalar`, F64).
+    pub fn stopped_early_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"stopped_early_")
+    }
+
+    /// The learning rate the fit used (`scalar`, F64).
+    pub fn learning_rate_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"learning_rate_")
+    }
+
+    /// The training loss after each iteration (`[t]`, F64).
+    pub fn loss_curve_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"loss_curve_")
+    }
+
+    /// The held-out loss after each iteration (`[t]`, F64).
+    pub fn test_loss_curve_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"test_loss_curve_")
+    }
+
+    /// The boosting type the fit ran (`scalar`, text).
+    pub fn boosting_type_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"boosting_type_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GradientBoosting` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GradientBoosting" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GradientBoosting", saved.estimator())));
+        }
+        Ok(GradientBoosting { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&GradientBoosting> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &GradientBoosting) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Binary gradient-boosted tree classifier with a scikit-learn interface.
+///
+/// Made by [`GradientBoostingClassifier::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct GradientBoostingClassifier {
+    inner: Estimator,
+}
+
+/// The builder of [`GradientBoostingClassifier`]: one setter per parameter of the Python class `GradientBoostingClassifier`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct GradientBoostingClassifierBuilder {
+    params: Params,
+}
+
+impl GradientBoostingClassifierBuilder {
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn n_estimators(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_estimators", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `6`.
+    pub fn max_depth(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_depth", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn learning_rate(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"learning_rate", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn l2_leaf_reg(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"l2_leaf_reg", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `128`.
+    pub fn border_count(mut self, value: i64) -> Self {
+        self.params.put_static(c"border_count", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn leaf_estimation_method(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"leaf_estimation_method", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn leaf_estimation_iterations(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"leaf_estimation_iterations", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn bootstrap_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"bootstrap_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `1.0`.
+    pub fn bagging_temperature(mut self, value: f64) -> Self {
+        self.params.put_static(c"bagging_temperature", Value::Float(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn subsample(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"subsample", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn od_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"od_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn od_pvalue(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"od_pvalue", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn od_wait(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"od_wait", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn use_best_model(mut self, value: Option<bool>) -> Self {
+        self.params.put_static(c"use_best_model", match value { Some(v) => Value::Bool(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `1`.
+    pub fn best_model_min_trees(mut self, value: i64) -> Self {
+        self.params.put_static(c"best_model_min_trees", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn score_function(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"score_function", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `'Min'`.
+    pub fn nan_mode(mut self, value: &str) -> Self {
+        self.params.put_static(c"nan_mode", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn random_strength(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"random_strength", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `False`.
+    pub fn use_pointwise_searcher(mut self, value: bool) -> Self {
+        self.params.put_static(c"use_pointwise_searcher", Value::Bool(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn boost_from_average(mut self, value: Option<bool>) -> Self {
+        self.params.put_static(c"boost_from_average", match value { Some(v) => Value::Bool(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `200000`.
+    pub fn border_build_max_samples(mut self, value: i64) -> Self {
+        self.params.put_static(c"border_build_max_samples", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn class_weights(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"class_weights", value.into());
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn grow_policy(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"grow_policy", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn max_leaves(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_leaves", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `1`.
+    pub fn min_data_in_leaf(mut self, value: i64) -> Self {
+        self.params.put_static(c"min_data_in_leaf", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn min_split_gain(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"min_split_gain", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn min_child_hessian(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"min_child_hessian", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `1.0`.
+    pub fn feature_fraction(mut self, value: f64) -> Self {
+        self.params.put_static(c"feature_fraction", Value::Float(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `'GreedyLogSum'`.
+    pub fn feature_border_type(mut self, value: &str) -> Self {
+        self.params.put_static(c"feature_border_type", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn boosting_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"boosting_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `2.0`.
+    pub fn fold_len_multiplier(mut self, value: f64) -> Self {
+        self.params.put_static(c"fold_len_multiplier", Value::Float(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn fold_permutation_block(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"fold_permutation_block", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn monotone_constraints(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"monotone_constraints", value.into());
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn interaction_constraints(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"interaction_constraints", value.into());
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn reg_alpha(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"reg_alpha", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn max_delta_step(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"max_delta_step", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting (the classifier only). Python default: `None`.
+    pub fn scale_pos_weight(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"scale_pos_weight", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `'basic'`.
+    pub fn monotone_constraints_method(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"monotone_constraints_method", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `0.0`.
+    pub fn monotone_penalty(mut self, value: f64) -> Self {
+        self.params.put_static(c"monotone_penalty", Value::Float(value));
+        self
+    }
+
+    /// Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<GradientBoostingClassifier> {
+        Ok(GradientBoostingClassifier { inner: Estimator::make_static(c"GradientBoostingClassifier", self.params)? })
+    }
+}
+
+static M_GRADIENTBOOSTINGCLASSIFIER__FIT: MethodCell = MethodCell::new(c"GradientBoostingClassifier", c"fit");
+static M_GRADIENTBOOSTINGCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"GradientBoostingClassifier", c"predict");
+static M_GRADIENTBOOSTINGCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"GradientBoostingClassifier", c"predict_proba");
+static M_GRADIENTBOOSTINGCLASSIFIER__DECISION_FUNCTION: MethodCell = MethodCell::new(c"GradientBoostingClassifier", c"decision_function");
+static M_GRADIENTBOOSTINGCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"GradientBoostingClassifier", c"score");
+
+impl GradientBoostingClassifier {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> GradientBoostingClassifierBuilder {
+        GradientBoostingClassifierBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_GRADIENTBOOSTINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_GRADIENTBOOSTINGCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
+        self.inner.call_labels(M_GRADIENTBOOSTINGCLASSIFIER__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_GRADIENTBOOSTINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_GRADIENTBOOSTINGCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+    }
+
+    /// `decision_function` of the Python class: `X` -> `F32[n]`.
+    pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_GRADIENTBOOSTINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
+    }
+
+    /// `decision_function` of the Python class: `X` -> `F32[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn decision_function_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_GRADIENTBOOSTINGCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None)
+    }
+
+    /// `score` of the Python class: `X`, `y` -> one number.
+    pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_GRADIENTBOOSTINGCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// Number of features seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Always 2 (`scalar`, I64).
+    pub fn n_classes_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_classes_")
+    }
+
+    /// The two class labels, sorted (`[c]`, labels).
+    pub fn classes_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"classes_")
+    }
+
+    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
+    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"feature_importances_")
+    }
+
+    /// As on GradientBoosting (`scalar`, F64).
+    pub fn best_iteration_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"best_iteration_")
+    }
+
+    /// As on GradientBoosting (`scalar`, F64).
+    pub fn stopped_early_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"stopped_early_")
+    }
+
+    /// As on GradientBoosting (`scalar`, F64).
+    pub fn learning_rate_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"learning_rate_")
+    }
+
+    /// As on GradientBoosting (`[t]`, F64).
+    pub fn loss_curve_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"loss_curve_")
+    }
+
+    /// As on GradientBoosting (`[t]`, F64).
+    pub fn test_loss_curve_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"test_loss_curve_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GradientBoostingClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GradientBoostingClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GradientBoostingClassifier", saved.estimator())));
+        }
+        Ok(GradientBoostingClassifier { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&GradientBoostingClassifier> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &GradientBoostingClassifier) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Gradient-boosted tree regressor with a scikit-learn interface.
+///
+/// Made by [`GradientBoostingRegressor::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct GradientBoostingRegressor {
+    inner: Estimator,
+}
+
+/// The builder of [`GradientBoostingRegressor`]: one setter per parameter of the Python class `GradientBoostingRegressor`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct GradientBoostingRegressorBuilder {
+    params: Params,
+}
+
+impl GradientBoostingRegressorBuilder {
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn n_estimators(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_estimators", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `6`.
+    pub fn max_depth(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_depth", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn learning_rate(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"learning_rate", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn l2_leaf_reg(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"l2_leaf_reg", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `128`.
+    pub fn border_count(mut self, value: i64) -> Self {
+        self.params.put_static(c"border_count", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn leaf_estimation_method(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"leaf_estimation_method", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn leaf_estimation_iterations(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"leaf_estimation_iterations", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn bootstrap_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"bootstrap_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `1.0`.
+    pub fn bagging_temperature(mut self, value: f64) -> Self {
+        self.params.put_static(c"bagging_temperature", Value::Float(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn subsample(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"subsample", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn od_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"od_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn od_pvalue(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"od_pvalue", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn od_wait(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"od_wait", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn use_best_model(mut self, value: Option<bool>) -> Self {
+        self.params.put_static(c"use_best_model", match value { Some(v) => Value::Bool(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `1`.
+    pub fn best_model_min_trees(mut self, value: i64) -> Self {
+        self.params.put_static(c"best_model_min_trees", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn score_function(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"score_function", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `'Min'`.
+    pub fn nan_mode(mut self, value: &str) -> Self {
+        self.params.put_static(c"nan_mode", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn random_strength(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"random_strength", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `False`.
+    pub fn use_pointwise_searcher(mut self, value: bool) -> Self {
+        self.params.put_static(c"use_pointwise_searcher", Value::Bool(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn boost_from_average(mut self, value: Option<bool>) -> Self {
+        self.params.put_static(c"boost_from_average", match value { Some(v) => Value::Bool(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `200000`.
+    pub fn border_build_max_samples(mut self, value: i64) -> Self {
+        self.params.put_static(c"border_build_max_samples", Value::Int(value));
+        self
+    }
+
+    /// Raises NotImplementedError. Python default: `None`.
+    pub fn class_weights(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"class_weights", value.into());
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn grow_policy(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"grow_policy", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn max_leaves(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_leaves", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `1`.
+    pub fn min_data_in_leaf(mut self, value: i64) -> Self {
+        self.params.put_static(c"min_data_in_leaf", Value::Int(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn min_split_gain(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"min_split_gain", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn min_child_hessian(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"min_child_hessian", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `1.0`.
+    pub fn feature_fraction(mut self, value: f64) -> Self {
+        self.params.put_static(c"feature_fraction", Value::Float(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `'GreedyLogSum'`.
+    pub fn feature_border_type(mut self, value: &str) -> Self {
+        self.params.put_static(c"feature_border_type", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn boosting_type(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"boosting_type", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `2.0`.
+    pub fn fold_len_multiplier(mut self, value: f64) -> Self {
+        self.params.put_static(c"fold_len_multiplier", Value::Float(value));
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn fold_permutation_block(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"fold_permutation_block", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn monotone_constraints(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"monotone_constraints", value.into());
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn interaction_constraints(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"interaction_constraints", value.into());
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn reg_alpha(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"reg_alpha", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `None`.
+    pub fn max_delta_step(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"max_delta_step", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting (the classifier only). Python default: `None`.
+    pub fn scale_pos_weight(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"scale_pos_weight", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `'basic'`.
+    pub fn monotone_constraints_method(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"monotone_constraints_method", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// As in GradientBoosting. Python default: `0.0`.
+    pub fn monotone_penalty(mut self, value: f64) -> Self {
+        self.params.put_static(c"monotone_penalty", Value::Float(value));
+        self
+    }
+
+    /// Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<GradientBoostingRegressor> {
+        Ok(GradientBoostingRegressor { inner: Estimator::make_static(c"GradientBoostingRegressor", self.params)? })
+    }
+}
+
+static M_GRADIENTBOOSTINGREGRESSOR__FIT: MethodCell = MethodCell::new(c"GradientBoostingRegressor", c"fit");
+static M_GRADIENTBOOSTINGREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"GradientBoostingRegressor", c"predict");
+static M_GRADIENTBOOSTINGREGRESSOR__SCORE: MethodCell = MethodCell::new(c"GradientBoostingRegressor", c"score");
+
+impl GradientBoostingRegressor {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> GradientBoostingRegressorBuilder {
+        GradientBoostingRegressorBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_GRADIENTBOOSTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_GRADIENTBOOSTINGREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n]`.
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_GRADIENTBOOSTINGREGRESSOR__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_GRADIENTBOOSTINGREGRESSOR__PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_GRADIENTBOOSTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
+        self.inner.call_scalar(M_GRADIENTBOOSTINGREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// Number of features seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
+    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"feature_importances_")
+    }
+
+    /// As on GradientBoosting (`scalar`, F64).
+    pub fn best_iteration_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"best_iteration_")
+    }
+
+    /// As on GradientBoosting (`scalar`, F64).
+    pub fn stopped_early_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"stopped_early_")
+    }
+
+    /// As on GradientBoosting (`scalar`, F64).
+    pub fn learning_rate_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"learning_rate_")
+    }
+
+    /// As on GradientBoosting (`[t]`, F64).
+    pub fn loss_curve_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"loss_curve_")
+    }
+
+    /// As on GradientBoosting (`[t]`, F64).
+    pub fn test_loss_curve_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"test_loss_curve_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GradientBoostingRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GradientBoostingRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GradientBoostingRegressor", saved.estimator())));
+        }
+        Ok(GradientBoostingRegressor { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&GradientBoostingRegressor> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &GradientBoostingRegressor) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Ordered-boosting RMSE regressor with an explicit row permutation.
+///
+/// Made by [`OrderedRMSE::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct OrderedRMSE {
+    inner: Estimator,
+}
+
+/// The builder of [`OrderedRMSE`]: one setter per parameter of the Python class `OrderedRMSE`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct OrderedRMSEBuilder {
+    params: Params,
+}
+
+impl OrderedRMSEBuilder {
+    /// Number of trees. Python default: `100`.
+    pub fn n_estimators(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_estimators", Value::Int(value));
+        self
+    }
+
+    /// 1 to 8. Python default: `6`.
+    pub fn max_depth(mut self, value: i64) -> Self {
+        self.params.put_static(c"max_depth", Value::Int(value));
+        self
+    }
+
+    /// The learning rate. Python default: `0.03`.
+    pub fn learning_rate(mut self, value: f64) -> Self {
+        self.params.put_static(c"learning_rate", Value::Float(value));
+        self
+    }
+
+    /// The L2 leaf regularization. Python default: `3.0`.
+    pub fn l2_leaf_reg(mut self, value: f64) -> Self {
+        self.params.put_static(c"l2_leaf_reg", Value::Float(value));
+        self
+    }
+
+    /// 1 to 255. Python default: `128`.
+    pub fn border_count(mut self, value: i64) -> Self {
+        self.params.put_static(c"border_count", Value::Int(value));
+        self
+    }
+
+    /// 'identical' or 'fast'; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<OrderedRMSE> {
+        Ok(OrderedRMSE { inner: Estimator::make_static(c"OrderedRMSE", self.params)? })
+    }
+}
+
+static M_ORDEREDRMSE__FIT: MethodCell = MethodCell::new(c"OrderedRMSE", c"fit");
+static M_ORDEREDRMSE__PREDICT: MethodCell = MethodCell::new(c"OrderedRMSE", c"predict");
+static M_ORDEREDRMSE__PREDICT_PROBA: MethodCell = MethodCell::new(c"OrderedRMSE", c"predict_proba");
+static M_ORDEREDRMSE__PREDICT_CLASSES: MethodCell = MethodCell::new(c"OrderedRMSE", c"predict_classes");
+
+impl OrderedRMSE {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> OrderedRMSEBuilder {
+        OrderedRMSEBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_ORDEREDRMSE__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the sample weights, the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `permutation` (array|list|None, default `None`): The row order of the ordered boosting: one row id per training row, each row once.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_ORDEREDRMSE__FIT.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n]`.
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_ORDEREDRMSE__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_ORDEREDRMSE__PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
+        self.inner.call_rows(M_ORDEREDRMSE__PREDICT_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_ORDEREDRMSE__PREDICT_PROBA.get()?, x.into(), dst, None)
+    }
+
+    /// `predict_classes` of the Python class: `X` -> `I64[n]`.
+    pub fn predict_classes<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
+        self.inner.call_rows(M_ORDEREDRMSE__PREDICT_CLASSES.get()?, x.into(), None)
+    }
+
+    /// `predict_classes` of the Python class: `X` -> `I64[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_classes_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_ORDEREDRMSE__PREDICT_CLASSES.get()?, x.into(), dst, None)
+    }
+
+    /// Number of features seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
+    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"feature_importances_")
+    }
+
+    /// The starting constant (0.0) (`scalar`, F64).
+    pub fn bias_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"bias_")
+    }
+
+    /// Always False: an ordered fit runs every tree (`scalar`, F64).
+    pub fn stopped_early_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"stopped_early_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `OrderedRMSE` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "OrderedRMSE" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no OrderedRMSE", saved.estimator())));
+        }
+        Ok(OrderedRMSE { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&OrderedRMSE> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &OrderedRMSE) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// One-tree, depth-two RMSE model over a combination of categorical source columns.
+///
+/// Made by [`ExperimentalTwoLevelFeatureFreq::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct ExperimentalTwoLevelFeatureFreq {
+    inner: Estimator,
+}
+
+/// The builder of [`ExperimentalTwoLevelFeatureFreq`]: one setter per parameter of the Python class `ExperimentalTwoLevelFeatureFreq`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct ExperimentalTwoLevelFeatureFreqBuilder {
+    params: Params,
+}
+
+impl ExperimentalTwoLevelFeatureFreqBuilder {
+    /// At least two distinct column indices holding dense category codes 0..k-1. Python default: `None`; required.
+    pub fn sources(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"sources", value.into());
+        self
+    }
+
+    /// The learning rate. Python default: `0.03`.
+    pub fn learning_rate(mut self, value: f64) -> Self {
+        self.params.put_static(c"learning_rate", Value::Float(value));
+        self
+    }
+
+    /// The L2 leaf regularization. Python default: `3.0`.
+    pub fn l2_leaf_reg(mut self, value: f64) -> Self {
+        self.params.put_static(c"l2_leaf_reg", Value::Float(value));
+        self
+    }
+
+    /// Random seed. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// 'identical' or 'fast'; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<ExperimentalTwoLevelFeatureFreq> {
+        Ok(ExperimentalTwoLevelFeatureFreq { inner: Estimator::make_static(c"ExperimentalTwoLevelFeatureFreq", self.params)? })
+    }
+}
+
+static M_EXPERIMENTALTWOLEVELFEATUREFREQ__FIT: MethodCell = MethodCell::new(c"ExperimentalTwoLevelFeatureFreq", c"fit");
+static M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT: MethodCell = MethodCell::new(c"ExperimentalTwoLevelFeatureFreq", c"predict");
+static M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_PROBA: MethodCell = MethodCell::new(c"ExperimentalTwoLevelFeatureFreq", c"predict_proba");
+static M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_CLASSES: MethodCell = MethodCell::new(c"ExperimentalTwoLevelFeatureFreq", c"predict_classes");
+
+impl ExperimentalTwoLevelFeatureFreq {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> ExperimentalTwoLevelFeatureFreqBuilder {
+        ExperimentalTwoLevelFeatureFreqBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_EXPERIMENTALTWOLEVELFEATUREFREQ__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_EXPERIMENTALTWOLEVELFEATUREFREQ__FIT.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n]`.
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
+        self.inner.call_rows(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_PROBA.get()?, x.into(), dst, None)
+    }
+
+    /// `predict_classes` of the Python class: `X` -> `I64[n]`.
+    pub fn predict_classes<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
+        self.inner.call_rows(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_CLASSES.get()?, x.into(), None)
+    }
+
+    /// `predict_classes` of the Python class: `X` -> `I64[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_classes_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_EXPERIMENTALTWOLEVELFEATUREFREQ__PREDICT_CLASSES.get()?, x.into(), dst, None)
+    }
+
+    /// Number of features seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
+    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"feature_importances_")
+    }
+
+    /// The starting constant (0.0) (`scalar`, F64).
+    pub fn bias_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"bias_")
+    }
+
+    /// Always 0: the model is one tree (`scalar`, F64).
+    pub fn best_iteration_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"best_iteration_")
+    }
+
+    /// Always False (`scalar`, F64).
+    pub fn stopped_early_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"stopped_early_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ExperimentalTwoLevelFeatureFreq` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ExperimentalTwoLevelFeatureFreq" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ExperimentalTwoLevelFeatureFreq", saved.estimator())));
+        }
+        Ok(ExperimentalTwoLevelFeatureFreq { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&ExperimentalTwoLevelFeatureFreq> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &ExperimentalTwoLevelFeatureFreq) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
 /// Exact Gaussian process regression on the GPU.
 ///
 /// Made by [`GaussianProcessRegressor::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -4168,7 +7106,7 @@ pub struct GaussianProcessRegressor {
 
 /// The builder of [`GaussianProcessRegressor`]: one setter per parameter of the Python class `GaussianProcessRegressor`.
 ///
-/// Parameters whose only value is their default (None) have no setter: `kernel`, `n_targets`.
+/// Parameters whose only value is their default (None) have no setter: `n_targets`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct GaussianProcessRegressorBuilder {
@@ -4176,6 +7114,12 @@ pub struct GaussianProcessRegressorBuilder {
 }
 
 impl GaussianProcessRegressorBuilder {
+    /// A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed'). Python default: `None`.
+    pub fn kernel(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"kernel", value.into());
+        self
+    }
+
     /// Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time. Python default: `9.5367431640625e-07`.
     pub fn alpha(mut self, value: f64) -> Self {
         self.params.put_static(c"alpha", Value::Float(value));
@@ -4241,6 +7185,7 @@ impl GaussianProcessRegressorBuilder {
 static M_GAUSSIANPROCESSREGRESSOR__FIT: MethodCell = MethodCell::new(c"GaussianProcessRegressor", c"fit");
 static M_GAUSSIANPROCESSREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"GaussianProcessRegressor", c"predict");
 static M_GAUSSIANPROCESSREGRESSOR__PREDICT_STD: MethodCell = MethodCell::new(c"GaussianProcessRegressor", c"predict_std");
+static M_GAUSSIANPROCESSREGRESSOR__SAMPLE_Y: MethodCell = MethodCell::new(c"GaussianProcessRegressor", c"sample_y");
 static M_GAUSSIANPROCESSREGRESSOR__SCORE: MethodCell = MethodCell::new(c"GaussianProcessRegressor", c"score");
 
 impl GaussianProcessRegressor {
@@ -4278,6 +7223,30 @@ impl GaussianProcessRegressor {
     /// allocation.
     pub fn predict_std_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_GAUSSIANPROCESSREGRESSOR__PREDICT_STD.get()?, x.into(), dst, None)
+    }
+
+    /// `sample_y` of the Python class: `X` -> `F32[n,s]`.
+    pub fn sample_y<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_GAUSSIANPROCESSREGRESSOR__SAMPLE_Y.get()?, x.into(), None)
+    }
+
+    /// `sample_y` of the Python class: `X` -> `F32[n,s]`.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `n_samples` (int, default `1`): Number of joint draws.
+    /// - `random_state` (int, default `0`): Seed of the draws, an int in [0, 2**64).
+    pub fn sample_y_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_GAUSSIANPROCESSREGRESSOR__SAMPLE_Y.get()?, x.into(), Some(options))
+    }
+
+    /// `sample_y` of the Python class: `X` -> `F32[n,s]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn sample_y_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_GAUSSIANPROCESSREGRESSOR__SAMPLE_Y.get()?, x.into(), dst, None)
     }
 
     /// `score` of the Python class: `X`, `y` -> one number.
@@ -4328,6 +7297,21 @@ impl GaussianProcessRegressor {
     /// Number of features seen during fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero (`[q]`, I32).
+    pub fn clamped_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"clamped_")
+    }
+
+    /// Set by predict(X, return_std=True): how many variances were clamped to zero (`scalar`, I64).
+    pub fn n_clamped_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_clamped_")
+    }
+
+    /// Whether fit had to copy X to reach float32 C order (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -4404,7 +7388,7 @@ pub struct GaussianProcessClassifier {
 
 /// The builder of [`GaussianProcessClassifier`]: one setter per parameter of the Python class `GaussianProcessClassifier`.
 ///
-/// Parameters whose only value is their default (None) have no setter: `kernel`, `optimizer`.
+/// Parameters whose only value is their default (None) have no setter: `optimizer`.
 #[derive(Clone, Debug, Default)]
 #[must_use]
 pub struct GaussianProcessClassifierBuilder {
@@ -4412,6 +7396,12 @@ pub struct GaussianProcessClassifierBuilder {
 }
 
 impl GaussianProcessClassifierBuilder {
+    /// A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0). Python default: `None`.
+    pub fn kernel(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"kernel", value.into());
+        self
+    }
+
     /// Only 0 is accepted. Python default: `0`.
     pub fn n_restarts_optimizer(mut self, value: i64) -> Self {
         self.params.put_static(c"n_restarts_optimizer", Value::Int(value));
@@ -4534,6 +7524,11 @@ impl GaussianProcessClassifier {
         self.inner.attribute_matrix(c"X_train_")
     }
 
+    /// The binary fit's log marginal likelihood, or the mean over the binary fits past two classes (`scalar`, F64).
+    pub fn log_marginal_likelihood_value_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"log_marginal_likelihood_value_")
+    }
+
     /// Newton iterations run: one per binary fit (`[m]`, I64).
     pub fn n_iter_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"n_iter_")
@@ -4542,6 +7537,31 @@ impl GaussianProcessClassifier {
     /// Number of features seen during fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The binary model's training targets (0 / 1), two classes only (`[n]`, F32).
+    pub fn y_train_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"y_train_")
+    }
+
+    /// The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only (`[n,n]`, F32).
+    pub fn l_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"L_")
+    }
+
+    /// The binary model's training probabilities at the mode, two classes only (`[n]`, F32).
+    pub fn pi_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"pi_")
+    }
+
+    /// The binary model's square root of W, two classes only (`[n]`, F32).
+    pub fn w_sr_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"W_sr_")
+    }
+
+    /// Whether fit had to copy X to reach float32 C order (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -4603,6 +7623,1028 @@ impl GaussianProcessClassifier {
 impl From<&GaussianProcessClassifier> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &GaussianProcessClassifier) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Constant kernel: k(x, y) = constant_value for every pair of points.
+///
+/// Made by [`ConstantKernel::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct ConstantKernel {
+    inner: Estimator,
+}
+
+/// The builder of [`ConstantKernel`]: one setter per parameter of the Python class `ConstantKernel`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct ConstantKernelBuilder {
+    params: Params,
+}
+
+impl ConstantKernelBuilder {
+    /// The constant. Python default: `1.0`.
+    pub fn constant_value(mut self, value: f64) -> Self {
+        self.params.put_static(c"constant_value", Value::Float(value));
+        self
+    }
+
+    /// Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`.
+    pub fn constant_value_bounds(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"constant_value_bounds", value.into());
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<ConstantKernel> {
+        Ok(ConstantKernel { inner: Estimator::make_static(c"ConstantKernel", self.params)? })
+    }
+}
+
+impl ConstantKernel {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> ConstantKernelBuilder {
+        ConstantKernelBuilder::default()
+    }
+
+    /// Number of free hyperparameters (the length of theta) (`scalar`, I64).
+    pub fn n_dims(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_dims")
+    }
+
+    /// Natural log of the free hyperparameters (`[t]`, F64).
+    pub fn theta(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"theta")
+    }
+
+    /// Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64).
+    pub fn bounds(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"bounds")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ConstantKernel` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ConstantKernel" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ConstantKernel", saved.estimator())));
+        }
+        Ok(ConstantKernel { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&ConstantKernel> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &ConstantKernel) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// White noise kernel: adds noise_level to the training diagonal.
+///
+/// Made by [`WhiteKernel::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct WhiteKernel {
+    inner: Estimator,
+}
+
+/// The builder of [`WhiteKernel`]: one setter per parameter of the Python class `WhiteKernel`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct WhiteKernelBuilder {
+    params: Params,
+}
+
+impl WhiteKernelBuilder {
+    /// The noise variance. Python default: `1.0`.
+    pub fn noise_level(mut self, value: f64) -> Self {
+        self.params.put_static(c"noise_level", Value::Float(value));
+        self
+    }
+
+    /// Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`.
+    pub fn noise_level_bounds(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"noise_level_bounds", value.into());
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<WhiteKernel> {
+        Ok(WhiteKernel { inner: Estimator::make_static(c"WhiteKernel", self.params)? })
+    }
+}
+
+impl WhiteKernel {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> WhiteKernelBuilder {
+        WhiteKernelBuilder::default()
+    }
+
+    /// Number of free hyperparameters (the length of theta) (`scalar`, I64).
+    pub fn n_dims(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_dims")
+    }
+
+    /// Natural log of the free hyperparameters (`[t]`, F64).
+    pub fn theta(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"theta")
+    }
+
+    /// Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64).
+    pub fn bounds(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"bounds")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `WhiteKernel` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "WhiteKernel" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no WhiteKernel", saved.estimator())));
+        }
+        Ok(WhiteKernel { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&WhiteKernel> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &WhiteKernel) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Radial basis function (squared exponential) kernel.
+///
+/// Made by [`RBF::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct RBF {
+    inner: Estimator,
+}
+
+/// The builder of [`RBF`]: one setter per parameter of the Python class `RBF`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct RBFBuilder {
+    params: Params,
+}
+
+impl RBFBuilder {
+    /// A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature. Python default: `1.0`.
+    pub fn length_scale(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"length_scale", value.into());
+        self
+    }
+
+    /// One pair for every length scale, one pair per length scale (rows x 2), or "fixed". Python default: `(1e-05, 100000.0)`.
+    pub fn length_scale_bounds(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"length_scale_bounds", value.into());
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<RBF> {
+        Ok(RBF { inner: Estimator::make_static(c"RBF", self.params)? })
+    }
+}
+
+impl RBF {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> RBFBuilder {
+        RBFBuilder::default()
+    }
+
+    /// Number of free hyperparameters (the length of theta) (`scalar`, I64).
+    pub fn n_dims(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_dims")
+    }
+
+    /// Natural log of the free hyperparameters (`[t]`, F64).
+    pub fn theta(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"theta")
+    }
+
+    /// Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64).
+    pub fn bounds(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"bounds")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RBF` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RBF" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RBF", saved.estimator())));
+        }
+        Ok(RBF { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&RBF> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &RBF) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Matern kernel with nu in {0.5, 1.5, 2.5}.
+///
+/// Made by [`Matern::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct Matern {
+    inner: Estimator,
+}
+
+/// The builder of [`Matern`]: one setter per parameter of the Python class `Matern`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct MaternBuilder {
+    params: Params,
+}
+
+impl MaternBuilder {
+    /// A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature. Python default: `1.0`.
+    pub fn length_scale(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"length_scale", value.into());
+        self
+    }
+
+    /// One pair for every length scale, one pair per length scale (rows x 2), or "fixed". Python default: `(1e-05, 100000.0)`.
+    pub fn length_scale_bounds(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"length_scale_bounds", value.into());
+        self
+    }
+
+    /// Smoothness: 0.5, 1.5 or 2.5. Python default: `1.5`.
+    pub fn nu(mut self, value: f64) -> Self {
+        self.params.put_static(c"nu", Value::Float(value));
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<Matern> {
+        Ok(Matern { inner: Estimator::make_static(c"Matern", self.params)? })
+    }
+}
+
+impl Matern {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> MaternBuilder {
+        MaternBuilder::default()
+    }
+
+    /// Number of free hyperparameters (the length of theta) (`scalar`, I64).
+    pub fn n_dims(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_dims")
+    }
+
+    /// Natural log of the free hyperparameters (`[t]`, F64).
+    pub fn theta(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"theta")
+    }
+
+    /// Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64).
+    pub fn bounds(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"bounds")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Matern` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Matern" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Matern", saved.estimator())));
+        }
+        Ok(Matern { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&Matern> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &Matern) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.
+///
+/// Made by [`TanimotoKernel::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct TanimotoKernel {
+    inner: Estimator,
+}
+
+/// The builder of [`TanimotoKernel`]: one setter per parameter of the Python class `TanimotoKernel`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct TanimotoKernelBuilder {
+    params: Params,
+}
+
+impl TanimotoKernelBuilder {
+    /// The kernel's scale; NaN and negative values are refused when the model is fitted. Python default: `1.0`.
+    pub fn variance(mut self, value: f64) -> Self {
+        self.params.put_static(c"variance", Value::Float(value));
+        self
+    }
+
+    /// Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`.
+    pub fn variance_bounds(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"variance_bounds", value.into());
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<TanimotoKernel> {
+        Ok(TanimotoKernel { inner: Estimator::make_static(c"TanimotoKernel", self.params)? })
+    }
+}
+
+impl TanimotoKernel {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> TanimotoKernelBuilder {
+        TanimotoKernelBuilder::default()
+    }
+
+    /// Number of free hyperparameters (the length of theta) (`scalar`, I64).
+    pub fn n_dims(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_dims")
+    }
+
+    /// Natural log of the free hyperparameters (`[t]`, F64).
+    pub fn theta(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"theta")
+    }
+
+    /// Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64).
+    pub fn bounds(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"bounds")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `TanimotoKernel` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "TanimotoKernel" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no TanimotoKernel", saved.estimator())));
+        }
+        Ok(TanimotoKernel { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&TanimotoKernel> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &TanimotoKernel) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// MinMax kernel for count fingerprints, scaled by variance.
+///
+/// Made by [`MinMaxKernel::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct MinMaxKernel {
+    inner: Estimator,
+}
+
+/// The builder of [`MinMaxKernel`]: one setter per parameter of the Python class `MinMaxKernel`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct MinMaxKernelBuilder {
+    params: Params,
+}
+
+impl MinMaxKernelBuilder {
+    /// The kernel's scale; NaN and negative values are refused when the model is fitted. Python default: `1.0`.
+    pub fn variance(mut self, value: f64) -> Self {
+        self.params.put_static(c"variance", Value::Float(value));
+        self
+    }
+
+    /// Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`.
+    pub fn variance_bounds(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"variance_bounds", value.into());
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<MinMaxKernel> {
+        Ok(MinMaxKernel { inner: Estimator::make_static(c"MinMaxKernel", self.params)? })
+    }
+}
+
+impl MinMaxKernel {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> MinMaxKernelBuilder {
+        MinMaxKernelBuilder::default()
+    }
+
+    /// Number of free hyperparameters (the length of theta) (`scalar`, I64).
+    pub fn n_dims(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_dims")
+    }
+
+    /// Natural log of the free hyperparameters (`[t]`, F64).
+    pub fn theta(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"theta")
+    }
+
+    /// Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64).
+    pub fn bounds(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"bounds")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MinMaxKernel` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MinMaxKernel" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MinMaxKernel", saved.estimator())));
+        }
+        Ok(MinMaxKernel { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&MinMaxKernel> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &MinMaxKernel) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// The sum k1 + k2 of two kernels (Python's `k1 + k2`).
+///
+/// Made by [`Sum::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct Sum {
+    inner: Estimator,
+}
+
+/// The builder of [`Sum`]: one setter per parameter of the Python class `Sum`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct SumBuilder {
+    params: Params,
+}
+
+impl SumBuilder {
+    /// The first kernel (a kernel specification's handle). Python default: `None`; required.
+    pub fn k1(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"k1", value.into());
+        self
+    }
+
+    /// The second kernel (a kernel specification's handle). Python default: `None`; required.
+    pub fn k2(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"k2", value.into());
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<Sum> {
+        Ok(Sum { inner: Estimator::make_static(c"Sum", self.params)? })
+    }
+}
+
+impl Sum {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> SumBuilder {
+        SumBuilder::default()
+    }
+
+    /// Number of free hyperparameters (the length of theta) (`scalar`, I64).
+    pub fn n_dims(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_dims")
+    }
+
+    /// Natural log of the free hyperparameters, k1's then k2's (`[t]`, F64).
+    pub fn theta(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"theta")
+    }
+
+    /// Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64).
+    pub fn bounds(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"bounds")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Sum` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Sum" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Sum", saved.estimator())));
+        }
+        Ok(Sum { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&Sum> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &Sum) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// The product k1 * k2 of two kernels (Python's `k1 * k2`).
+///
+/// Made by [`Product::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct Product {
+    inner: Estimator,
+}
+
+/// The builder of [`Product`]: one setter per parameter of the Python class `Product`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct ProductBuilder {
+    params: Params,
+}
+
+impl ProductBuilder {
+    /// The first kernel (a kernel specification's handle). Python default: `None`; required.
+    pub fn k1(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"k1", value.into());
+        self
+    }
+
+    /// The second kernel (a kernel specification's handle). Python default: `None`; required.
+    pub fn k2(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"k2", value.into());
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<Product> {
+        Ok(Product { inner: Estimator::make_static(c"Product", self.params)? })
+    }
+}
+
+impl Product {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> ProductBuilder {
+        ProductBuilder::default()
+    }
+
+    /// Number of free hyperparameters (the length of theta) (`scalar`, I64).
+    pub fn n_dims(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_dims")
+    }
+
+    /// Natural log of the free hyperparameters, k1's then k2's (`[t]`, F64).
+    pub fn theta(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"theta")
+    }
+
+    /// Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64).
+    pub fn bounds(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"bounds")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Product` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Product" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Product", saved.estimator())));
+        }
+        Ok(Product { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&Product> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &Product) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -4759,6 +8801,11 @@ impl AgglomerativeClustering {
     /// Connected components of the connectivity graph (`scalar`, I64).
     pub fn n_connected_components_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_connected_components_")
+    }
+
+    /// Number of leaves of the merge tree (the training rows) (`scalar`, I64).
+    pub fn n_leaves_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_leaves_")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -5002,6 +9049,11 @@ impl IsolationForest {
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -5680,7 +9732,7 @@ impl SVCBuilder {
         self
     }
 
-    /// The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows. Python default: `'rbf'`.
+    /// The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). Python default: `'rbf'`.
     pub fn kernel(mut self, value: &str) -> Self {
         self.params.put_static(c"kernel", Value::Text(value.to_owned()));
         self
@@ -5788,6 +9840,7 @@ static M_SVC__FIT: MethodCell = MethodCell::new(c"SVC", c"fit");
 static M_SVC__DECISION_FUNCTION: MethodCell = MethodCell::new(c"SVC", c"decision_function");
 static M_SVC__PREDICT: MethodCell = MethodCell::new(c"SVC", c"predict");
 static M_SVC__PREDICT_PROBA: MethodCell = MethodCell::new(c"SVC", c"predict_proba");
+static M_SVC__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"SVC", c"predict_log_proba");
 static M_SVC__SCORE: MethodCell = MethodCell::new(c"SVC", c"score");
 
 impl SVC {
@@ -5839,6 +9892,19 @@ impl SVC {
         self.inner.call_into(M_SVC__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// `predict_log_proba` of the Python class: `X` -> `F64[n,k]`.
+    pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
+        self.inner.call_rows(M_SVC__PREDICT_LOG_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_log_proba` of the Python class: `X` -> `F64[n,k]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_log_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_SVC__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
+    }
+
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_SVC__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -5854,7 +9920,7 @@ impl SVC {
         self.inner.attribute_matrix(c"support_")
     }
 
-    /// The support vectors (`[s,d]`, F32).
+    /// The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255) (`[s,d]`, F32).
     pub fn support_vectors_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"support_vectors_")
     }
@@ -5981,7 +10047,7 @@ pub struct SVRBuilder {
 }
 
 impl SVRBuilder {
-    /// The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows. Python default: `'rbf'`.
+    /// The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). Python default: `'rbf'`.
     pub fn kernel(mut self, value: &str) -> Self {
         self.params.put_static(c"kernel", Value::Text(value.to_owned()));
         self
@@ -6112,7 +10178,7 @@ impl SVR {
         self.inner.attribute_matrix(c"support_")
     }
 
-    /// The support vectors (`[s,d]`, F32).
+    /// The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255) (`[s,d]`, F32).
     pub fn support_vectors_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"support_vectors_")
     }
@@ -6419,6 +10485,21 @@ impl KMeans {
         self.inner.attribute_i64(c"n_iter_")
     }
 
+    /// The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// The fixed-point accumulator scale of the sums chosen for your data (`scalar`, F64).
+    pub fn sum_scale_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"sum_scale_")
+    }
+
+    /// The fixed-point accumulator scale of the weights chosen for your data (`scalar`, F64).
+    pub fn weight_scale_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"weight_scale_")
+    }
+
     /// Number of features seen during `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -6538,6 +10619,7 @@ impl LinearRegressionBuilder {
 
 static M_LINEARREGRESSION__FIT: MethodCell = MethodCell::new(c"LinearRegression", c"fit");
 static M_LINEARREGRESSION__PREDICT: MethodCell = MethodCell::new(c"LinearRegression", c"predict");
+static M_LINEARREGRESSION__SCORE: MethodCell = MethodCell::new(c"LinearRegression", c"score");
 
 impl LinearRegression {
     /// A builder with every parameter at the Python class's default.
@@ -6570,6 +10652,11 @@ impl LinearRegression {
         self.inner.call_into(M_LINEARREGRESSION__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// `score` of the Python class: `X`, `y` -> one number.
+    pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_LINEARREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
     /// The fitted coefficients (`[d]`, F32).
     pub fn coef_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"coef_")
@@ -6583,6 +10670,11 @@ impl LinearRegression {
     /// The number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Whether `fit` had to copy `X` to float32 C order (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -6717,6 +10809,7 @@ impl RidgeBuilder {
 
 static M_RIDGE__FIT: MethodCell = MethodCell::new(c"Ridge", c"fit");
 static M_RIDGE__PREDICT: MethodCell = MethodCell::new(c"Ridge", c"predict");
+static M_RIDGE__SCORE: MethodCell = MethodCell::new(c"Ridge", c"score");
 
 impl Ridge {
     /// A builder with every parameter at the Python class's default.
@@ -6749,6 +10842,11 @@ impl Ridge {
         self.inner.call_into(M_RIDGE__PREDICT.get()?, x.into(), dst, None)
     }
 
+    /// `score` of the Python class: `X`, `y` -> one number.
+    pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_RIDGE__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
     /// The fitted coefficients, one row per target for a 2-D `y` (`[t,d]`, F32).
     pub fn coef_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"coef_")
@@ -6759,9 +10857,19 @@ impl Ridge {
         self.inner.attribute_matrix(c"intercept_")
     }
 
+    /// The solver used, always 'eig' (`scalar`, text).
+    pub fn solver_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"solver_")
+    }
+
     /// The number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Whether `fit` had to copy `X` to float32 C order (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -7017,6 +11125,11 @@ impl LinearSVC {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// Whether `fit` had to copy `X` to float32 C order (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -7253,6 +11366,11 @@ impl LinearSVR {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// Whether `fit` had to copy `X` to float32 C order (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -7417,6 +11535,7 @@ static M_LOGISTICREGRESSION__FIT: MethodCell = MethodCell::new(c"LogisticRegress
 static M_LOGISTICREGRESSION__DECISION_FUNCTION: MethodCell = MethodCell::new(c"LogisticRegression", c"decision_function");
 static M_LOGISTICREGRESSION__PREDICT: MethodCell = MethodCell::new(c"LogisticRegression", c"predict");
 static M_LOGISTICREGRESSION__PREDICT_PROBA: MethodCell = MethodCell::new(c"LogisticRegression", c"predict_proba");
+static M_LOGISTICREGRESSION__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"LogisticRegression", c"predict_log_proba");
 static M_LOGISTICREGRESSION__SCORE: MethodCell = MethodCell::new(c"LogisticRegression", c"score");
 
 impl LogisticRegression {
@@ -7468,6 +11587,19 @@ impl LogisticRegression {
         self.inner.call_into(M_LOGISTICREGRESSION__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
+    /// `predict_log_proba` of the Python class: `X` -> `F64[n,c]`.
+    pub fn predict_log_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
+        self.inner.call_rows(M_LOGISTICREGRESSION__PREDICT_LOG_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_log_proba` of the Python class: `X` -> `F64[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_log_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_LOGISTICREGRESSION__PREDICT_LOG_PROBA.get()?, x.into(), dst, None)
+    }
+
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LOGISTICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), None)
@@ -7506,6 +11638,11 @@ impl LogisticRegression {
     /// The number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Whether `fit` had to copy `X` to float32 C order (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -7750,6 +11887,11 @@ impl QNRegressor {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// Whether `fit` had to copy `X` to float32 C order (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -7920,7 +12062,7 @@ impl UMAPBuilder {
         self
     }
 
-    /// Metric arguments; only {'p': value} with metric='minkowski'. Python default: `None`.
+    /// Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0). Python default: `None`.
     pub fn metric_kwds(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"metric_kwds", value.into());
         self
@@ -8054,6 +12196,16 @@ impl UMAP {
     /// Number of features seen during `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Whether X had to be copied to C-order float32 (`scalar`, U8).
+    pub fn input_copied_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"input_copied_")
+    }
+
+    /// The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data) (`[k]`, F32).
+    pub fn graph_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"graph_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -8240,6 +12392,8 @@ static M_GAUSSIANMIXTURE__PREDICT: MethodCell = MethodCell::new(c"GaussianMixtur
 static M_GAUSSIANMIXTURE__PREDICT_PROBA: MethodCell = MethodCell::new(c"GaussianMixture", c"predict_proba");
 static M_GAUSSIANMIXTURE__SCORE_SAMPLES: MethodCell = MethodCell::new(c"GaussianMixture", c"score_samples");
 static M_GAUSSIANMIXTURE__SCORE: MethodCell = MethodCell::new(c"GaussianMixture", c"score");
+static M_GAUSSIANMIXTURE__BIC: MethodCell = MethodCell::new(c"GaussianMixture", c"bic");
+static M_GAUSSIANMIXTURE__AIC: MethodCell = MethodCell::new(c"GaussianMixture", c"aic");
 
 impl GaussianMixture {
     /// A builder with every parameter at the Python class's default.
@@ -8299,6 +12453,16 @@ impl GaussianMixture {
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_GAUSSIANMIXTURE__SCORE.get()?, x.into(), None, None)
+    }
+
+    /// `bic` of the Python class: `X` -> one number.
+    pub fn bic<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_GAUSSIANMIXTURE__BIC.get()?, x.into(), None, None)
+    }
+
+    /// `aic` of the Python class: `X` -> one number.
+    pub fn aic<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_GAUSSIANMIXTURE__AIC.get()?, x.into(), None, None)
     }
 
     /// Weight of each component (`[k]`, F32).
@@ -8661,6 +12825,26 @@ impl MLPRegressor {
         self.inner.attribute_matrix(c"loss_curve_")
     }
 
+    /// Weight matrix of each layer, (n_in, n_out) (`[a,b]`, F32).
+    pub fn coefs_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"coefs_")
+    }
+
+    /// Bias vector of each layer (`[b]`, F32).
+    pub fn intercepts_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"intercepts_")
+    }
+
+    /// Number of layers, input and output included (`scalar`, I64).
+    pub fn n_layers_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_layers_")
+    }
+
+    /// Output activation (`scalar`, text).
+    pub fn out_activation_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"out_activation_")
+    }
+
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"fit_loop_")
@@ -8996,6 +13180,26 @@ impl MLPClassifier {
         self.inner.attribute_matrix(c"loss_curve_")
     }
 
+    /// Weight matrix of each layer, (n_in, n_out) (`[a,b]`, F32).
+    pub fn coefs_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"coefs_")
+    }
+
+    /// Bias vector of each layer (`[b]`, F32).
+    pub fn intercepts_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"intercepts_")
+    }
+
+    /// Number of layers, input and output included (`scalar`, I64).
+    pub fn n_layers_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_layers_")
+    }
+
+    /// Output activation (`scalar`, text).
+    pub fn out_activation_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"out_activation_")
+    }
+
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
     pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"fit_loop_")
@@ -9238,6 +13442,11 @@ impl GaussianNB {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -9464,6 +13673,11 @@ impl MultinomialNB {
     /// Number of columns seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -9700,6 +13914,11 @@ impl BernoulliNB {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -9934,6 +14153,11 @@ impl ComplementNB {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -10153,6 +14377,16 @@ impl CategoricalNB {
         self.inner.attribute_matrix(c"class_log_prior_")
     }
 
+    /// Per feature, the (n_classes, n_categories) category counts (`[k,c]`, F32).
+    pub fn category_count_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"category_count_")
+    }
+
+    /// Per feature, the (n_classes, n_categories) smoothed log probabilities (`[k,c]`, F32).
+    pub fn feature_log_prob_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"feature_log_prob_")
+    }
+
     /// Number of categories of each feature (`[d]`, I64).
     pub fn n_categories_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"n_categories_")
@@ -10161,6 +14395,11 @@ impl CategoricalNB {
     /// Number of columns seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -10332,6 +14571,16 @@ impl NearestNeighbors {
     /// Number of features seen at `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Query batch size the last `kneighbors` call ran with (`scalar`, I64).
+    pub fn used_query_tile_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"used_query_tile_")
+    }
+
+    /// Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed (`scalar`, I64).
+    pub fn n_candidate_distances_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_candidate_distances_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -10543,6 +14792,16 @@ impl KNeighborsClassifier {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// Query batch size the last query ran with (`scalar`, I64).
+    pub fn used_query_tile_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"used_query_tile_")
+    }
+
+    /// Set only by an ``algorithm='rbc'`` search (NearestNeighbors) (`scalar`, I64).
+    pub fn n_candidate_distances_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_candidate_distances_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -10741,6 +15000,16 @@ impl KNeighborsRegressor {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
+    /// Query batch size the last query ran with (`scalar`, I64).
+    pub fn used_query_tile_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"used_query_tile_")
+    }
+
+    /// Set only by an ``algorithm='rbc'`` search (NearestNeighbors) (`scalar`, I64).
+    pub fn n_candidate_distances_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_candidate_distances_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -10800,6 +15069,786 @@ impl KNeighborsRegressor {
 impl From<&KNeighborsRegressor> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &KNeighborsRegressor) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Find every fitted point within a radius of each query.
+///
+/// Made by [`RadiusNeighbors::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct RadiusNeighbors {
+    inner: Estimator,
+}
+
+/// The builder of [`RadiusNeighbors`]: one setter per parameter of the Python class `RadiusNeighbors`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct RadiusNeighborsBuilder {
+    params: Params,
+}
+
+impl RadiusNeighborsBuilder {
+    /// Default search radius; must be positive and finite. Python default: `1.0`.
+    pub fn radius(mut self, value: f64) -> Self {
+        self.params.put_static(c"radius", Value::Float(value));
+        self
+    }
+
+    /// Any distance that satisfies the triangle inequality, by name. Python default: `'euclidean'`.
+    pub fn metric(mut self, value: &str) -> Self {
+        self.params.put_static(c"metric", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// 'auto' and 'rbc' both search the exact random ball cover. Python default: `'auto'`.
+    pub fn algorithm(mut self, value: &str) -> Self {
+        self.params.put_static(c"algorithm", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1. Python default: `2`.
+    pub fn p(mut self, value: f64) -> Self {
+        self.params.put_static(c"p", Value::Float(value));
+        self
+    }
+
+    /// Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<RadiusNeighbors> {
+        Ok(RadiusNeighbors { inner: Estimator::make_static(c"RadiusNeighbors", self.params)? })
+    }
+}
+
+static M_RADIUSNEIGHBORS__FIT: MethodCell = MethodCell::new(c"RadiusNeighbors", c"fit");
+
+impl RadiusNeighbors {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> RadiusNeighborsBuilder {
+        RadiusNeighborsBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_RADIUSNEIGHBORS__FIT.get()?, x.into(), None, None)
+    }
+
+    /// Number of fitted samples (`scalar`, I64).
+    pub fn n_samples_fit_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_samples_fit_")
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RadiusNeighbors` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RadiusNeighbors" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RadiusNeighbors", saved.estimator())));
+        }
+        Ok(RadiusNeighbors { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&RadiusNeighbors> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &RadiusNeighbors) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Classifier that votes among the training points within a radius.
+///
+/// Made by [`RadiusNeighborsClassifier::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct RadiusNeighborsClassifier {
+    inner: Estimator,
+}
+
+/// The builder of [`RadiusNeighborsClassifier`]: one setter per parameter of the Python class `RadiusNeighborsClassifier`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct RadiusNeighborsClassifierBuilder {
+    params: Params,
+}
+
+impl RadiusNeighborsClassifierBuilder {
+    /// Range of the neighbor search; must be positive and finite. Python default: `1.0`.
+    pub fn radius(mut self, value: f64) -> Self {
+        self.params.put_static(c"radius", Value::Float(value));
+        self
+    }
+
+    /// 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. Python default: `'uniform'`.
+    pub fn weights(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"weights", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; every value runs the same exact search. Python default: `'auto'`.
+    pub fn algorithm(mut self, value: &str) -> Self {
+        self.params.put_static(c"algorithm", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; no tree is built. Python default: `30`.
+    pub fn leaf_size(mut self, value: i64) -> Self {
+        self.params.put_static(c"leaf_size", Value::Int(value));
+        self
+    }
+
+    /// Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Python default: `2`.
+    pub fn p(mut self, value: f64) -> Self {
+        self.params.put_static(c"p", Value::Float(value));
+        self
+    }
+
+    /// A true metric, by name. Python default: `'minkowski'`.
+    pub fn metric(mut self, value: &str) -> Self {
+        self.params.put_static(c"metric", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// The label of a query with no training point within `radius`. Python default: `None`.
+    pub fn outlier_label(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"outlier_label", value.into());
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; no metric here takes extra keywords. Python default: `None`.
+    pub fn metric_params(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"metric_params", value.into());
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; not read. Python default: `None`.
+    pub fn n_jobs(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_jobs", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where the estimator runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<RadiusNeighborsClassifier> {
+        Ok(RadiusNeighborsClassifier { inner: Estimator::make_static(c"RadiusNeighborsClassifier", self.params)? })
+    }
+}
+
+static M_RADIUSNEIGHBORSCLASSIFIER__FIT: MethodCell = MethodCell::new(c"RadiusNeighborsClassifier", c"fit");
+static M_RADIUSNEIGHBORSCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"RadiusNeighborsClassifier", c"predict");
+static M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"RadiusNeighborsClassifier", c"predict_proba");
+static M_RADIUSNEIGHBORSCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"RadiusNeighborsClassifier", c"score");
+
+impl RadiusNeighborsClassifier {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> RadiusNeighborsClassifierBuilder {
+        RadiusNeighborsClassifierBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_RADIUSNEIGHBORSCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
+        self.inner.call_labels(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_RADIUSNEIGHBORSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
+        self.inner.call_scalar(M_RADIUSNEIGHBORSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// Sorted unique labels (a list of lists for a 2-D `y`) (`[c]`, labels).
+    pub fn classes_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"classes_")
+    }
+
+    /// Number of training samples (`scalar`, I64).
+    pub fn n_samples_fit_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_samples_fit_")
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The metric the search uses (`scalar`, text).
+    pub fn effective_metric_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"effective_metric_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RadiusNeighborsClassifier` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RadiusNeighborsClassifier" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RadiusNeighborsClassifier", saved.estimator())));
+        }
+        Ok(RadiusNeighborsClassifier { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&RadiusNeighborsClassifier> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &RadiusNeighborsClassifier) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Regressor that averages the targets of the training points within a radius.
+///
+/// Made by [`RadiusNeighborsRegressor::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct RadiusNeighborsRegressor {
+    inner: Estimator,
+}
+
+/// The builder of [`RadiusNeighborsRegressor`]: one setter per parameter of the Python class `RadiusNeighborsRegressor`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct RadiusNeighborsRegressorBuilder {
+    params: Params,
+}
+
+impl RadiusNeighborsRegressorBuilder {
+    /// Range of the neighbor search; must be positive and finite. Python default: `1.0`.
+    pub fn radius(mut self, value: f64) -> Self {
+        self.params.put_static(c"radius", Value::Float(value));
+        self
+    }
+
+    /// 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. Python default: `'uniform'`.
+    pub fn weights(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"weights", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; every value runs the same exact search. Python default: `'auto'`.
+    pub fn algorithm(mut self, value: &str) -> Self {
+        self.params.put_static(c"algorithm", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; no tree is built. Python default: `30`.
+    pub fn leaf_size(mut self, value: i64) -> Self {
+        self.params.put_static(c"leaf_size", Value::Int(value));
+        self
+    }
+
+    /// Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Python default: `2`.
+    pub fn p(mut self, value: f64) -> Self {
+        self.params.put_static(c"p", Value::Float(value));
+        self
+    }
+
+    /// A true metric, by name. Python default: `'minkowski'`.
+    pub fn metric(mut self, value: &str) -> Self {
+        self.params.put_static(c"metric", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; no metric here takes extra keywords. Python default: `None`.
+    pub fn metric_params(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"metric_params", value.into());
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; not read. Python default: `None`.
+    pub fn n_jobs(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_jobs", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where the estimator runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<RadiusNeighborsRegressor> {
+        Ok(RadiusNeighborsRegressor { inner: Estimator::make_static(c"RadiusNeighborsRegressor", self.params)? })
+    }
+}
+
+static M_RADIUSNEIGHBORSREGRESSOR__FIT: MethodCell = MethodCell::new(c"RadiusNeighborsRegressor", c"fit");
+static M_RADIUSNEIGHBORSREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"RadiusNeighborsRegressor", c"predict");
+static M_RADIUSNEIGHBORSREGRESSOR__SCORE: MethodCell = MethodCell::new(c"RadiusNeighborsRegressor", c"score");
+
+impl RadiusNeighborsRegressor {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> RadiusNeighborsRegressorBuilder {
+        RadiusNeighborsRegressorBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_RADIUSNEIGHBORSREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_RADIUSNEIGHBORSREGRESSOR__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_RADIUSNEIGHBORSREGRESSOR__PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_RADIUSNEIGHBORSREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
+        self.inner.call_scalar(M_RADIUSNEIGHBORSREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// Number of training samples (`scalar`, I64).
+    pub fn n_samples_fit_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_samples_fit_")
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The metric the search uses (`scalar`, text).
+    pub fn effective_metric_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"effective_metric_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RadiusNeighborsRegressor` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RadiusNeighborsRegressor" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RadiusNeighborsRegressor", saved.estimator())));
+        }
+        Ok(RadiusNeighborsRegressor { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&RadiusNeighborsRegressor> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &RadiusNeighborsRegressor) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Approximate nearest-neighbor index with inverted lists (IVF-Flat).
+///
+/// Made by [`IVFIndex::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct IVFIndex {
+    inner: Estimator,
+}
+
+/// The builder of [`IVFIndex`]: one setter per parameter of the Python class `IVFIndex`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct IVFIndexBuilder {
+    params: Params,
+}
+
+impl IVFIndexBuilder {
+    /// Number of inverted lists the coarse k-means quantizer splits the rows into. Python default: `None`; required.
+    pub fn n_lists(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_lists", Value::Int(value));
+        self
+    }
+
+    /// Number of lists scanned per query. Python default: `None`; required.
+    pub fn n_probes(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_probes", Value::Int(value));
+        self
+    }
+
+    /// Neighbors returned per query. Python default: `8`.
+    pub fn n_neighbors(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_neighbors", Value::Int(value));
+        self
+    }
+
+    /// Iterations of the coarse quantizer's k-means. Python default: `20`.
+    pub fn kmeans_n_iters(mut self, value: i64) -> Self {
+        self.params.put_static(c"kmeans_n_iters", Value::Int(value));
+        self
+    }
+
+    /// 'sqeuclidean' (code 0) or 'euclidean' (code 1). Python default: `'sqeuclidean'`.
+    pub fn metric(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"metric", value.into());
+        self
+    }
+
+    /// Seed of the coarse quantizer. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<IVFIndex> {
+        Ok(IVFIndex { inner: Estimator::make_static(c"IVFIndex", self.params)? })
+    }
+}
+
+static M_IVFINDEX__FIT: MethodCell = MethodCell::new(c"IVFIndex", c"fit");
+static M_IVFINDEX__EXTEND: MethodCell = MethodCell::new(c"IVFIndex", c"extend");
+
+impl IVFIndex {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> IVFIndexBuilder {
+        IVFIndexBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_IVFINDEX__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `extend` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn extend<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_IVFINDEX__EXTEND.get()?, x.into(), None, None)
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Coarse quantizer centers (`[l,d]`, F32).
+    pub fn centers_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"centers_")
+    }
+
+    /// Squared norm of each center (`[l]`, F32).
+    pub fn center_norms_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"center_norms_")
+    }
+
+    /// Start of each list in `list_indices_` and `list_data_` (n_lists + 1 values) (`[l]`, I32).
+    pub fn list_offsets_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"list_offsets_")
+    }
+
+    /// Original row ids, grouped by list and ascending within each list (`[n]`, I32).
+    pub fn list_indices_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"list_indices_")
+    }
+
+    /// The indexed rows, in the order of `list_indices_` (copied from the device at the first read) (`[n,d]`, F32).
+    pub fn list_data_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"list_data_")
+    }
+
+    /// Number of indexed rows, including rows added by `extend` (`scalar`, I64).
+    pub fn n_rows_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_rows_")
+    }
+
+    /// The fitted value of `n_lists` (`scalar`, I64).
+    pub fn n_lists_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_lists_")
+    }
+
+    /// The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean' (`scalar`, I64).
+    pub fn metric_code_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"metric_code_")
+    }
+
+    /// Set by `search`: how many indexed rows each query scanned (`[n]`, I32).
+    pub fn n_candidates_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"n_candidates_")
+    }
+
+    /// Set by `extend`: the list each new row joined (`[n]`, I32).
+    pub fn extend_labels_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"extend_labels_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `IVFIndex` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "IVFIndex" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no IVFIndex", saved.estimator())));
+        }
+        Ok(IVFIndex { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&IVFIndex> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &IVFIndex) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -10879,8 +15928,6 @@ impl PLSRegressionBuilder {
 
 static M_PLSREGRESSION__FIT: MethodCell = MethodCell::new(c"PLSRegression", c"fit");
 static M_PLSREGRESSION__PREDICT: MethodCell = MethodCell::new(c"PLSRegression", c"predict");
-static M_PLSREGRESSION__TRANSFORM: MethodCell = MethodCell::new(c"PLSRegression", c"transform");
-static M_PLSREGRESSION__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"PLSRegression", c"inverse_transform");
 static M_PLSREGRESSION__SCORE: MethodCell = MethodCell::new(c"PLSRegression", c"score");
 
 impl PLSRegression {
@@ -10901,36 +15948,20 @@ impl PLSRegression {
 
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
+    pub fn predict_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_PLSREGRESSION__PREDICT.get()?, x.into(), Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
     pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_PLSREGRESSION__PREDICT.get()?, x.into(), dst, None)
-    }
-
-    /// `transform` of the Python class: `X` -> `F32[n,c]`.
-    pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_PLSREGRESSION__TRANSFORM.get()?, x.into(), None)
-    }
-
-    /// `transform` of the Python class: `X` -> `F32[n,c]`.
-    ///
-    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
-    /// allocation.
-    pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_PLSREGRESSION__TRANSFORM.get()?, x.into(), dst, None)
-    }
-
-    /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
-    pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_PLSREGRESSION__INVERSE_TRANSFORM.get()?, x.into(), None)
-    }
-
-    /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
-    ///
-    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
-    /// allocation.
-    pub fn inverse_transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_PLSREGRESSION__INVERSE_TRANSFORM.get()?, x.into(), dst, None)
     }
 
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -11149,8 +16180,6 @@ impl PLSCanonicalBuilder {
 
 static M_PLSCANONICAL__FIT: MethodCell = MethodCell::new(c"PLSCanonical", c"fit");
 static M_PLSCANONICAL__PREDICT: MethodCell = MethodCell::new(c"PLSCanonical", c"predict");
-static M_PLSCANONICAL__TRANSFORM: MethodCell = MethodCell::new(c"PLSCanonical", c"transform");
-static M_PLSCANONICAL__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"PLSCanonical", c"inverse_transform");
 static M_PLSCANONICAL__SCORE: MethodCell = MethodCell::new(c"PLSCanonical", c"score");
 
 impl PLSCanonical {
@@ -11171,36 +16200,20 @@ impl PLSCanonical {
 
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
+    pub fn predict_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_PLSCANONICAL__PREDICT.get()?, x.into(), Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
     pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_PLSCANONICAL__PREDICT.get()?, x.into(), dst, None)
-    }
-
-    /// `transform` of the Python class: `X` -> `F32[n,c]`.
-    pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_PLSCANONICAL__TRANSFORM.get()?, x.into(), None)
-    }
-
-    /// `transform` of the Python class: `X` -> `F32[n,c]`.
-    ///
-    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
-    /// allocation.
-    pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_PLSCANONICAL__TRANSFORM.get()?, x.into(), dst, None)
-    }
-
-    /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
-    pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_PLSCANONICAL__INVERSE_TRANSFORM.get()?, x.into(), None)
-    }
-
-    /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
-    ///
-    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
-    /// allocation.
-    pub fn inverse_transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_PLSCANONICAL__INVERSE_TRANSFORM.get()?, x.into(), dst, None)
     }
 
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -11403,8 +16416,6 @@ impl CCABuilder {
 
 static M_CCA__FIT: MethodCell = MethodCell::new(c"CCA", c"fit");
 static M_CCA__PREDICT: MethodCell = MethodCell::new(c"CCA", c"predict");
-static M_CCA__TRANSFORM: MethodCell = MethodCell::new(c"CCA", c"transform");
-static M_CCA__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"CCA", c"inverse_transform");
 static M_CCA__SCORE: MethodCell = MethodCell::new(c"CCA", c"score");
 
 impl CCA {
@@ -11425,36 +16436,20 @@ impl CCA {
 
     /// `predict` of the Python class: `X` -> `F32[n,t]`.
     ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
+    pub fn predict_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_CCA__PREDICT.get()?, x.into(), Some(options))
+    }
+
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
+    ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
     pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_CCA__PREDICT.get()?, x.into(), dst, None)
-    }
-
-    /// `transform` of the Python class: `X` -> `F32[n,c]`.
-    pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_CCA__TRANSFORM.get()?, x.into(), None)
-    }
-
-    /// `transform` of the Python class: `X` -> `F32[n,c]`.
-    ///
-    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
-    /// allocation.
-    pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_CCA__TRANSFORM.get()?, x.into(), dst, None)
-    }
-
-    /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
-    pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_CCA__INVERSE_TRANSFORM.get()?, x.into(), None)
-    }
-
-    /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
-    ///
-    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
-    /// allocation.
-    pub fn inverse_transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_CCA__INVERSE_TRANSFORM.get()?, x.into(), dst, None)
     }
 
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -13782,6 +18777,205 @@ impl From<&OneHotEncoder> for Value {
     }
 }
 
+/// Encode numeric categorical features by the target mean of each category.
+///
+/// Made by [`TargetEncoder::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct TargetEncoder {
+    inner: Estimator,
+}
+
+/// The builder of [`TargetEncoder`]: one setter per parameter of the Python class `TargetEncoder`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct TargetEncoderBuilder {
+    params: Params,
+}
+
+impl TargetEncoderBuilder {
+    /// ``'auto'`` takes the categories from the training data. Python default: `'auto'`.
+    pub fn categories(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"categories", value.into());
+        self
+    }
+
+    /// Type of the target; ``'auto'`` infers it from ``y``. Python default: `'auto'`.
+    pub fn target_type(mut self, value: &str) -> Self {
+        self.params.put_static(c"target_type", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly. Python default: `'auto'`.
+    pub fn smooth(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"smooth", value.into());
+        self
+    }
+
+    /// Folds for ``fit_transform``. Python default: `5`.
+    pub fn cv(mut self, value: i64) -> Self {
+        self.params.put_static(c"cv", Value::Int(value));
+        self
+    }
+
+    /// Shuffle the rows before splitting into folds. Python default: `True`.
+    pub fn shuffle(mut self, value: bool) -> Self {
+        self.params.put_static(c"shuffle", Value::Bool(value));
+        self
+    }
+
+    /// Seed for the shuffle. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<TargetEncoder> {
+        Ok(TargetEncoder { inner: Estimator::make_static(c"TargetEncoder", self.params)? })
+    }
+}
+
+static M_TARGETENCODER__FIT: MethodCell = MethodCell::new(c"TargetEncoder", c"fit");
+static M_TARGETENCODER__TRANSFORM: MethodCell = MethodCell::new(c"TargetEncoder", c"transform");
+static M_TARGETENCODER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"TargetEncoder", c"fit_transform");
+
+impl TargetEncoder {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> TargetEncoderBuilder {
+        TargetEncoderBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_TARGETENCODER__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `transform` of the Python class: `X` -> `F32[n,k]`.
+    pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_TARGETENCODER__TRANSFORM.get()?, x.into(), None)
+    }
+
+    /// `transform` of the Python class: `X` -> `F32[n,k]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_TARGETENCODER__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_TARGETENCODER__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// Number of columns seen in fit (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The target's classes (a binary or multiclass target); empty for a continuous one (`[k]`, labels).
+    pub fn classes_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"classes_")
+    }
+
+    /// ``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y`` (`scalar`, text).
+    pub fn target_type_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"target_type_")
+    }
+
+    /// The target's mean: one value, or one per class of a multiclass target (`[t]`, F32).
+    pub fn target_mean_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"target_mean_")
+    }
+
+    /// Sorted categories of each column, float32: one array per column (`[k]`, F32).
+    pub fn categories_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"categories_")
+    }
+
+    /// Per-column encoding of each category (times the number of classes for a multiclass target): one array per column (`[k]`, F32).
+    pub fn encodings_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"encodings_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `TargetEncoder` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "TargetEncoder" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no TargetEncoder", saved.estimator())));
+        }
+        Ok(TargetEncoder { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&TargetEncoder> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &TargetEncoder) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
 /// Apply ``log(1 + x)`` to every value.
 ///
 /// Made by [`Log1pTransformer::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -14811,6 +20005,380 @@ impl From<&HighlyVariableGenes> for Value {
     }
 }
 
+/// Convert sets of labels to a binary indicator matrix.
+///
+/// Made by [`MultiLabelBinarizer::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct MultiLabelBinarizer {
+    inner: Estimator,
+}
+
+/// The builder of [`MultiLabelBinarizer`]: one setter per parameter of the Python class `MultiLabelBinarizer`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct MultiLabelBinarizerBuilder {
+    params: Params,
+}
+
+impl MultiLabelBinarizerBuilder {
+    /// Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Python default: `None`.
+    pub fn classes(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"classes", value.into());
+        self
+    }
+
+    /// Must be False; True raises ``NotImplementedError``. Python default: `False`.
+    pub fn sparse_output(mut self, value: bool) -> Self {
+        self.params.put_static(c"sparse_output", Value::Bool(value));
+        self
+    }
+
+    /// Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<MultiLabelBinarizer> {
+        Ok(MultiLabelBinarizer { inner: Estimator::make_static(c"MultiLabelBinarizer", self.params)? })
+    }
+}
+
+static M_MULTILABELBINARIZER__FIT: MethodCell = MethodCell::new(c"MultiLabelBinarizer", c"fit");
+static M_MULTILABELBINARIZER__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MultiLabelBinarizer", c"fit_transform");
+
+impl MultiLabelBinarizer {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> MultiLabelBinarizerBuilder {
+        MultiLabelBinarizerBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_MULTILABELBINARIZER__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `y` -> `I32[n,k]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<i32>> {
+        self.inner.fit_rows(M_MULTILABELBINARIZER__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// Class labels: the sorted union of the labels seen in fit (`[k]`, labels).
+    pub fn classes_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"classes_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MultiLabelBinarizer` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MultiLabelBinarizer" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MultiLabelBinarizer", saved.estimator())));
+        }
+        Ok(MultiLabelBinarizer { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&MultiLabelBinarizer> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &MultiLabelBinarizer) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Detect doublets (two cells captured as one) in a single-cell count matrix.
+///
+/// Made by [`Scrublet::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct Scrublet {
+    inner: Estimator,
+}
+
+/// The builder of [`Scrublet`]: one setter per parameter of the Python class `Scrublet`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct ScrubletBuilder {
+    params: Params,
+}
+
+impl ScrubletBuilder {
+    /// Simulated doublets per observed cell. Python default: `2.0`.
+    pub fn sim_doublet_ratio(mut self, value: f64) -> Self {
+        self.params.put_static(c"sim_doublet_ratio", Value::Float(value));
+        self
+    }
+
+    /// Neighbors per cell before the adjustment for the simulated cells; None takes ``round(0.5 * sqrt(n))``. Python default: `None`.
+    pub fn n_neighbors(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_neighbors", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// The fraction of observed cells expected to be doublets. Python default: `0.1`.
+    pub fn expected_doublet_rate(mut self, value: f64) -> Self {
+        self.params.put_static(c"expected_doublet_rate", Value::Float(value));
+        self
+    }
+
+    /// The uncertainty of ``expected_doublet_rate``, used for the scores' standard errors. Python default: `0.02`.
+    pub fn stdev_doublet_rate(mut self, value: f64) -> Self {
+        self.params.put_static(c"stdev_doublet_rate", Value::Float(value));
+        self
+    }
+
+    /// PCA components of the embedding; checked against ``min(n_samples, n_genes)`` at the fit. Python default: `30`.
+    pub fn n_prin_comps(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_prin_comps", Value::Int(value));
+        self
+    }
+
+    /// The genes used for the embedding (one 0 / 1 value per gene, for example the highly variable genes); None uses every gene. Python default: `None`.
+    pub fn gene_mask(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"gene_mask", value.into());
+        self
+    }
+
+    /// Take ``log10(1 + x)`` of the normalized counts before standardizing. Python default: `False`.
+    pub fn log_transform(mut self, value: bool) -> Self {
+        self.params.put_static(c"log_transform", Value::Bool(value));
+        self
+    }
+
+    /// The score above which a cell is called a doublet; None finds it automatically as the minimum between the two modes of the simulated doublets' score histogram. Python default: `None`.
+    pub fn threshold(mut self, value: Option<f64>) -> Self {
+        self.params.put_static(c"threshold", match value { Some(v) => Value::Float(v), None => Value::None });
+        self
+    }
+
+    /// Seed of the doublet simulation. Python default: `0`.
+    pub fn random_state(mut self, value: i64) -> Self {
+        self.params.put_static(c"random_state", Value::Int(value));
+        self
+    }
+
+    /// Where the detector runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<Scrublet> {
+        Ok(Scrublet { inner: Estimator::make_static(c"Scrublet", self.params)? })
+    }
+}
+
+static M_SCRUBLET__FIT: MethodCell = MethodCell::new(c"Scrublet", c"fit");
+static M_SCRUBLET__FIT_PREDICT: MethodCell = MethodCell::new(c"Scrublet", c"fit_predict");
+
+impl Scrublet {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> ScrubletBuilder {
+        ScrubletBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_SCRUBLET__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_predict` of the Python class: `X` -> `I32[n]`.
+    pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.fit_rows(M_SCRUBLET__FIT_PREDICT.get()?, x.into(), None, None)
+    }
+
+    /// Number of genes seen in fit (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The threshold used (`scalar`, F64).
+    pub fn threshold_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"threshold_")
+    }
+
+    /// The fraction of observed cells called doublets (`scalar`, F64).
+    pub fn detected_doublet_rate_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"detected_doublet_rate_")
+    }
+
+    /// The fraction of simulated doublets above the threshold (`scalar`, F64).
+    pub fn detectable_doublet_fraction_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"detectable_doublet_fraction_")
+    }
+
+    /// ``detected_doublet_rate_ / detectable_doublet_fraction_``; NaN when no simulated doublet is above the threshold (`scalar`, F64).
+    pub fn overall_doublet_rate_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"overall_doublet_rate_")
+    }
+
+    /// The neighbor count before the adjustment (`scalar`, I64).
+    pub fn n_neighbors_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_neighbors_")
+    }
+
+    /// Each observed cell's doublet score (`[n]`, F32).
+    pub fn doublet_scores_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"doublet_scores_")
+    }
+
+    /// The scores' standard errors (`[n]`, F32).
+    pub fn doublet_errors_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"doublet_errors_")
+    }
+
+    /// The simulated doublets' scores (`[m]`, F32).
+    pub fn doublet_scores_sim_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"doublet_scores_sim_")
+    }
+
+    /// The simulated doublets' standard errors (`[m]`, F32).
+    pub fn doublet_errors_sim_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"doublet_errors_sim_")
+    }
+
+    /// ``(doublet_scores_ - threshold_) / doublet_errors_`` (`[n]`, F32).
+    pub fn z_scores_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"z_scores_")
+    }
+
+    /// The two observed cells each simulated doublet was made from (`[m,2]`, I32).
+    pub fn doublet_parents_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"doublet_parents_")
+    }
+
+    /// 1 for a cell called a doublet, 0 otherwise (`[n]`, I32).
+    pub fn predicted_doublets_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"predicted_doublets_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Scrublet` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Scrublet" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Scrublet", saved.estimator())));
+        }
+        Ok(Scrublet { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&Scrublet> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &Scrublet) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
 /// Standardize features by removing the mean and scaling to unit variance.
 ///
 /// Made by [`StandardScaler::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -14984,6 +20552,16 @@ impl StandardScaler {
     /// Per-feature scale; None when `with_std=False` (`[d]`, F32).
     pub fn scale_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"scale_")
+    }
+
+    /// Rows seen; served as an int for an unweighted fit without NaN (`scalar`, I64).
+    pub fn n_samples_seen_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_samples_seen_")
+    }
+
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -15198,6 +20776,21 @@ impl MinMaxScaler {
         self.inner.attribute_matrix(c"min_")
     }
 
+    /// The `clip` setting captured by the fit (`scalar`, BOOL).
+    pub fn clip_(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"clip_")
+    }
+
+    /// `feature_range` as rounded to float32 (`[2]`, F64).
+    pub fn feature_range_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"feature_range_")
+    }
+
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
     /// (refused in words in `fast` mode and before a fit).
     pub fn digest(&self) -> Result<String> {
@@ -15340,6 +20933,11 @@ impl VarianceThreshold {
     /// Number of columns seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
     }
 
     /// Variance of each column (`[d]`, F32).
@@ -15495,6 +21093,11 @@ impl SelectKBest {
     /// Number of columns seen in fit (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The numeric mode used by the fit (`scalar`, text).
+    pub fn numeric_mode_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"numeric_mode_")
     }
 
     /// Score of each column (`[d]`, F32).
@@ -17451,6 +23054,21 @@ impl SpectralClustering {
         self.inner.attribute_matrix(c"embedding_")
     }
 
+    /// Number of eigenvectors used (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
+    }
+
+    /// Iterations of the 'discretize' label assignment; set only for it (`scalar`, I64).
+    pub fn n_iter_assign_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_assign_")
+    }
+
+    /// The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors' (`[n,m]`, F32).
+    pub fn affinity_matrix_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"affinity_matrix_")
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -17628,6 +23246,21 @@ impl SpectralEmbedding {
         self.inner.attribute_matrix(c"embedding_")
     }
 
+    /// The dense affinity matrix built for affinity='rbf' (`[n,n]`, F32).
+    pub fn affinity_matrix_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"affinity_matrix_")
+    }
+
+    /// Number of neighbors used, for the nearest-neighbor affinities (`scalar`, I64).
+    pub fn n_neighbors_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_neighbors_")
+    }
+
+    /// The RBF coefficient used, for affinity='rbf' (`scalar`, F64).
+    pub fn gamma_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"gamma_")
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -17692,6 +23325,2286 @@ impl SpectralEmbedding {
 impl From<&SpectralEmbedding> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &SpectralEmbedding) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// K-fold cross-validator.
+///
+/// Made by [`KFold::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct KFold {
+    inner: Estimator,
+}
+
+/// The builder of [`KFold`]: one setter per parameter of the Python class `KFold`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct KFoldBuilder {
+    params: Params,
+}
+
+impl KFoldBuilder {
+    /// Number of folds, at least 2. Python default: `5`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Shuffle the rows before splitting into folds. Python default: `False`.
+    pub fn shuffle(mut self, value: bool) -> Self {
+        self.params.put_static(c"shuffle", Value::Bool(value));
+        self
+    }
+
+    /// Seed for the shuffle. Setting it with shuffle=False raises ValueError. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<KFold> {
+        Ok(KFold { inner: Estimator::make_static(c"KFold", self.params)? })
+    }
+}
+
+impl KFold {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> KFoldBuilder {
+        KFoldBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `KFold` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "KFold" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no KFold", saved.estimator())));
+        }
+        Ok(KFold { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&KFold> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &KFold) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Stratified k-fold cross-validator.
+///
+/// Made by [`StratifiedKFold::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct StratifiedKFold {
+    inner: Estimator,
+}
+
+/// The builder of [`StratifiedKFold`]: one setter per parameter of the Python class `StratifiedKFold`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct StratifiedKFoldBuilder {
+    params: Params,
+}
+
+impl StratifiedKFoldBuilder {
+    /// Number of folds, at least 2. Python default: `5`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Shuffle each class's rows before assigning folds. Python default: `False`.
+    pub fn shuffle(mut self, value: bool) -> Self {
+        self.params.put_static(c"shuffle", Value::Bool(value));
+        self
+    }
+
+    /// Seed for the shuffle. Setting it with shuffle=False raises ValueError. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<StratifiedKFold> {
+        Ok(StratifiedKFold { inner: Estimator::make_static(c"StratifiedKFold", self.params)? })
+    }
+}
+
+impl StratifiedKFold {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> StratifiedKFoldBuilder {
+        StratifiedKFoldBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `StratifiedKFold` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "StratifiedKFold" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no StratifiedKFold", saved.estimator())));
+        }
+        Ok(StratifiedKFold { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&StratifiedKFold> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &StratifiedKFold) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// K-fold cross-validator that keeps each group in a single fold.
+///
+/// Made by [`GroupKFold::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct GroupKFold {
+    inner: Estimator,
+}
+
+/// The builder of [`GroupKFold`]: one setter per parameter of the Python class `GroupKFold`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct GroupKFoldBuilder {
+    params: Params,
+}
+
+impl GroupKFoldBuilder {
+    /// Number of folds, at least 2 and at most the number of groups. Python default: `5`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Shuffle the groups before splitting. Python default: `False`.
+    pub fn shuffle(mut self, value: bool) -> Self {
+        self.params.put_static(c"shuffle", Value::Bool(value));
+        self
+    }
+
+    /// Seed for the shuffle. Setting it with shuffle=False raises ValueError. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<GroupKFold> {
+        Ok(GroupKFold { inner: Estimator::make_static(c"GroupKFold", self.params)? })
+    }
+}
+
+impl GroupKFold {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> GroupKFoldBuilder {
+        GroupKFoldBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GroupKFold` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GroupKFold" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GroupKFold", saved.estimator())));
+        }
+        Ok(GroupKFold { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&GroupKFold> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &GroupKFold) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Stratified k-fold cross-validator that keeps each group in a single fold.
+///
+/// Made by [`StratifiedGroupKFold::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct StratifiedGroupKFold {
+    inner: Estimator,
+}
+
+/// The builder of [`StratifiedGroupKFold`]: one setter per parameter of the Python class `StratifiedGroupKFold`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct StratifiedGroupKFoldBuilder {
+    params: Params,
+}
+
+impl StratifiedGroupKFoldBuilder {
+    /// Number of folds, at least 2. Python default: `5`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Shuffle the group order instead of sorting it. Python default: `False`.
+    pub fn shuffle(mut self, value: bool) -> Self {
+        self.params.put_static(c"shuffle", Value::Bool(value));
+        self
+    }
+
+    /// Seed for the shuffle. Setting it with shuffle=False raises ValueError. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<StratifiedGroupKFold> {
+        Ok(StratifiedGroupKFold { inner: Estimator::make_static(c"StratifiedGroupKFold", self.params)? })
+    }
+}
+
+impl StratifiedGroupKFold {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> StratifiedGroupKFoldBuilder {
+        StratifiedGroupKFoldBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `StratifiedGroupKFold` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "StratifiedGroupKFold" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no StratifiedGroupKFold", saved.estimator())));
+        }
+        Ok(StratifiedGroupKFold { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&StratifiedGroupKFold> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &StratifiedGroupKFold) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Time-series cross-validator with expanding training windows.
+///
+/// Made by [`TimeSeriesSplit::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct TimeSeriesSplit {
+    inner: Estimator,
+}
+
+/// The builder of [`TimeSeriesSplit`]: one setter per parameter of the Python class `TimeSeriesSplit`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct TimeSeriesSplitBuilder {
+    params: Params,
+}
+
+impl TimeSeriesSplitBuilder {
+    /// Number of splits, at least 2. Python default: `5`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Largest training window; older rows are dropped beyond it. Python default: `None`.
+    pub fn max_train_size(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_train_size", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Rows per test block. None means n_samples // (n_splits + 1). Python default: `None`.
+    pub fn test_size(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"test_size", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Rows left out between the end of each training window and its test block. Python default: `0`.
+    pub fn gap(mut self, value: i64) -> Self {
+        self.params.put_static(c"gap", Value::Int(value));
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<TimeSeriesSplit> {
+        Ok(TimeSeriesSplit { inner: Estimator::make_static(c"TimeSeriesSplit", self.params)? })
+    }
+}
+
+impl TimeSeriesSplit {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> TimeSeriesSplitBuilder {
+        TimeSeriesSplitBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `TimeSeriesSplit` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "TimeSeriesSplit" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no TimeSeriesSplit", saved.estimator())));
+        }
+        Ok(TimeSeriesSplit { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&TimeSeriesSplit> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &TimeSeriesSplit) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Leave-one-out cross-validator.
+///
+/// Made by [`LeaveOneOut::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LeaveOneOut {
+    inner: Estimator,
+}
+
+/// The builder of [`LeaveOneOut`]: one setter per parameter of the Python class `LeaveOneOut`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LeaveOneOutBuilder {
+    params: Params,
+}
+
+impl LeaveOneOutBuilder {
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<LeaveOneOut> {
+        Ok(LeaveOneOut { inner: Estimator::make_static(c"LeaveOneOut", self.params)? })
+    }
+}
+
+impl LeaveOneOut {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LeaveOneOutBuilder {
+        LeaveOneOutBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LeaveOneOut` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LeaveOneOut" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LeaveOneOut", saved.estimator())));
+        }
+        Ok(LeaveOneOut { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LeaveOneOut> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LeaveOneOut) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Leave-P-out cross-validator.
+///
+/// Made by [`LeavePOut::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LeavePOut {
+    inner: Estimator,
+}
+
+/// The builder of [`LeavePOut`]: one setter per parameter of the Python class `LeavePOut`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LeavePOutBuilder {
+    params: Params,
+}
+
+impl LeavePOutBuilder {
+    /// Size of each test set; must be less than the number of rows. Python default: `None`; required.
+    pub fn p(mut self, value: i64) -> Self {
+        self.params.put_static(c"p", Value::Int(value));
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<LeavePOut> {
+        Ok(LeavePOut { inner: Estimator::make_static(c"LeavePOut", self.params)? })
+    }
+}
+
+impl LeavePOut {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LeavePOutBuilder {
+        LeavePOutBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LeavePOut` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LeavePOut" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LeavePOut", saved.estimator())));
+        }
+        Ok(LeavePOut { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LeavePOut> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LeavePOut) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Leave-one-group-out cross-validator.
+///
+/// Made by [`LeaveOneGroupOut::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LeaveOneGroupOut {
+    inner: Estimator,
+}
+
+/// The builder of [`LeaveOneGroupOut`]: one setter per parameter of the Python class `LeaveOneGroupOut`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LeaveOneGroupOutBuilder {
+    params: Params,
+}
+
+impl LeaveOneGroupOutBuilder {
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<LeaveOneGroupOut> {
+        Ok(LeaveOneGroupOut { inner: Estimator::make_static(c"LeaveOneGroupOut", self.params)? })
+    }
+}
+
+impl LeaveOneGroupOut {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LeaveOneGroupOutBuilder {
+        LeaveOneGroupOutBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LeaveOneGroupOut` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LeaveOneGroupOut" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LeaveOneGroupOut", saved.estimator())));
+        }
+        Ok(LeaveOneGroupOut { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LeaveOneGroupOut> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LeaveOneGroupOut) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Leave-P-groups-out cross-validator.
+///
+/// Made by [`LeavePGroupsOut::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LeavePGroupsOut {
+    inner: Estimator,
+}
+
+/// The builder of [`LeavePGroupsOut`]: one setter per parameter of the Python class `LeavePGroupsOut`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LeavePGroupsOutBuilder {
+    params: Params,
+}
+
+impl LeavePGroupsOutBuilder {
+    /// Number of groups in each test set; must be less than the number of distinct groups. Python default: `None`; required.
+    pub fn n_groups(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_groups", Value::Int(value));
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<LeavePGroupsOut> {
+        Ok(LeavePGroupsOut { inner: Estimator::make_static(c"LeavePGroupsOut", self.params)? })
+    }
+}
+
+impl LeavePGroupsOut {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LeavePGroupsOutBuilder {
+        LeavePGroupsOutBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LeavePGroupsOut` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LeavePGroupsOut" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LeavePGroupsOut", saved.estimator())));
+        }
+        Ok(LeavePGroupsOut { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LeavePGroupsOut> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LeavePGroupsOut) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Cross-validator with user-defined folds.
+///
+/// Made by [`PredefinedSplit::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct PredefinedSplit {
+    inner: Estimator,
+}
+
+/// The builder of [`PredefinedSplit`]: one setter per parameter of the Python class `PredefinedSplit`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct PredefinedSplitBuilder {
+    params: Params,
+}
+
+impl PredefinedSplitBuilder {
+    /// The fold of each row, or -1 (the row is never tested). Python default: `None`; required.
+    pub fn test_fold(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"test_fold", value.into());
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<PredefinedSplit> {
+        Ok(PredefinedSplit { inner: Estimator::make_static(c"PredefinedSplit", self.params)? })
+    }
+}
+
+impl PredefinedSplit {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> PredefinedSplitBuilder {
+        PredefinedSplitBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PredefinedSplit` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PredefinedSplit" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PredefinedSplit", saved.estimator())));
+        }
+        Ok(PredefinedSplit { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&PredefinedSplit> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &PredefinedSplit) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Random permutation cross-validator.
+///
+/// Made by [`ShuffleSplit::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct ShuffleSplit {
+    inner: Estimator,
+}
+
+/// The builder of [`ShuffleSplit`]: one setter per parameter of the Python class `ShuffleSplit`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct ShuffleSplitBuilder {
+    params: Params,
+}
+
+impl ShuffleSplitBuilder {
+    /// Number of splits. Python default: `10`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// A float in (0, 1) is a fraction of the rows (rounded up), an int an absolute count. None means the complement of train_size, or 0.1 when both are None. Python default: `None`.
+    pub fn test_size(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"test_size", value.into());
+        self
+    }
+
+    /// A float in (0, 1) is a fraction of the rows (rounded down), an int an absolute count. None means the complement of test_size. Python default: `None`.
+    pub fn train_size(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"train_size", value.into());
+        self
+    }
+
+    /// Seed for the permutations. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<ShuffleSplit> {
+        Ok(ShuffleSplit { inner: Estimator::make_static(c"ShuffleSplit", self.params)? })
+    }
+}
+
+impl ShuffleSplit {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> ShuffleSplitBuilder {
+        ShuffleSplitBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ShuffleSplit` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ShuffleSplit" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ShuffleSplit", saved.estimator())));
+        }
+        Ok(ShuffleSplit { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&ShuffleSplit> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &ShuffleSplit) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Shuffle-split cross-validator over groups.
+///
+/// Made by [`GroupShuffleSplit::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct GroupShuffleSplit {
+    inner: Estimator,
+}
+
+/// The builder of [`GroupShuffleSplit`]: one setter per parameter of the Python class `GroupShuffleSplit`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct GroupShuffleSplitBuilder {
+    params: Params,
+}
+
+impl GroupShuffleSplitBuilder {
+    /// Number of splits. Python default: `10`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are None. Python default: `None`.
+    pub fn test_size(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"test_size", value.into());
+        self
+    }
+
+    /// Fraction or number of groups in the training set. None means the complement of test_size. Python default: `None`.
+    pub fn train_size(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"train_size", value.into());
+        self
+    }
+
+    /// Seed for the permutations. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<GroupShuffleSplit> {
+        Ok(GroupShuffleSplit { inner: Estimator::make_static(c"GroupShuffleSplit", self.params)? })
+    }
+}
+
+impl GroupShuffleSplit {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> GroupShuffleSplitBuilder {
+        GroupShuffleSplitBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GroupShuffleSplit` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GroupShuffleSplit" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GroupShuffleSplit", saved.estimator())));
+        }
+        Ok(GroupShuffleSplit { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&GroupShuffleSplit> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &GroupShuffleSplit) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Stratified random-permutation cross-validator.
+///
+/// Made by [`StratifiedShuffleSplit::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct StratifiedShuffleSplit {
+    inner: Estimator,
+}
+
+/// The builder of [`StratifiedShuffleSplit`]: one setter per parameter of the Python class `StratifiedShuffleSplit`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct StratifiedShuffleSplitBuilder {
+    params: Params,
+}
+
+impl StratifiedShuffleSplitBuilder {
+    /// Number of splits. Python default: `10`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Fraction or number of rows in the test set. None means the complement of train_size, or 0.1 when both are None. Python default: `None`.
+    pub fn test_size(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"test_size", value.into());
+        self
+    }
+
+    /// Fraction or number of rows in the training set. None means the complement of test_size. Python default: `None`.
+    pub fn train_size(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"train_size", value.into());
+        self
+    }
+
+    /// Seed for the permutations. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<StratifiedShuffleSplit> {
+        Ok(StratifiedShuffleSplit { inner: Estimator::make_static(c"StratifiedShuffleSplit", self.params)? })
+    }
+}
+
+impl StratifiedShuffleSplit {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> StratifiedShuffleSplitBuilder {
+        StratifiedShuffleSplitBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `StratifiedShuffleSplit` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "StratifiedShuffleSplit" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no StratifiedShuffleSplit", saved.estimator())));
+        }
+        Ok(StratifiedShuffleSplit { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&StratifiedShuffleSplit> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &StratifiedShuffleSplit) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Repeated k-fold cross-validator.
+///
+/// Made by [`RepeatedKFold::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct RepeatedKFold {
+    inner: Estimator,
+}
+
+/// The builder of [`RepeatedKFold`]: one setter per parameter of the Python class `RepeatedKFold`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct RepeatedKFoldBuilder {
+    params: Params,
+}
+
+impl RepeatedKFoldBuilder {
+    /// Number of folds per repeat, at least 2. Python default: `5`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Number of repeats, at least 1. Python default: `10`.
+    pub fn n_repeats(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_repeats", Value::Int(value));
+        self
+    }
+
+    /// Seed that fixes every repeat's shuffle. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<RepeatedKFold> {
+        Ok(RepeatedKFold { inner: Estimator::make_static(c"RepeatedKFold", self.params)? })
+    }
+}
+
+impl RepeatedKFold {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> RepeatedKFoldBuilder {
+        RepeatedKFoldBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RepeatedKFold` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RepeatedKFold" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RepeatedKFold", saved.estimator())));
+        }
+        Ok(RepeatedKFold { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&RepeatedKFold> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &RepeatedKFold) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Repeated stratified k-fold cross-validator.
+///
+/// Made by [`RepeatedStratifiedKFold::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct RepeatedStratifiedKFold {
+    inner: Estimator,
+}
+
+/// The builder of [`RepeatedStratifiedKFold`]: one setter per parameter of the Python class `RepeatedStratifiedKFold`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct RepeatedStratifiedKFoldBuilder {
+    params: Params,
+}
+
+impl RepeatedStratifiedKFoldBuilder {
+    /// Number of folds per repeat, at least 2. Python default: `5`.
+    pub fn n_splits(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_splits", Value::Int(value));
+        self
+    }
+
+    /// Number of repeats, at least 1. Python default: `10`.
+    pub fn n_repeats(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_repeats", Value::Int(value));
+        self
+    }
+
+    /// Seed that fixes every repeat's shuffle. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<RepeatedStratifiedKFold> {
+        Ok(RepeatedStratifiedKFold { inner: Estimator::make_static(c"RepeatedStratifiedKFold", self.params)? })
+    }
+}
+
+impl RepeatedStratifiedKFold {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> RepeatedStratifiedKFoldBuilder {
+        RepeatedStratifiedKFoldBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RepeatedStratifiedKFold` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RepeatedStratifiedKFold" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RepeatedStratifiedKFold", saved.estimator())));
+        }
+        Ok(RepeatedStratifiedKFold { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&RepeatedStratifiedKFold> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &RepeatedStratifiedKFold) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Grid of parameter combinations, iterated as dicts.
+///
+/// Made by [`ParameterGrid::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct ParameterGrid {
+    inner: Estimator,
+}
+
+/// The builder of [`ParameterGrid`]: one setter per parameter of the Python class `ParameterGrid`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct ParameterGridBuilder {
+    params: Params,
+}
+
+impl ParameterGridBuilder {
+    /// Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values). Python default: `None`; required.
+    pub fn param_grid(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"param_grid", value.into());
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<ParameterGrid> {
+        Ok(ParameterGrid { inner: Estimator::make_static(c"ParameterGrid", self.params)? })
+    }
+}
+
+impl ParameterGrid {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> ParameterGridBuilder {
+        ParameterGridBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ParameterGrid` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ParameterGrid" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ParameterGrid", saved.estimator())));
+        }
+        Ok(ParameterGrid { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&ParameterGrid> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &ParameterGrid) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Random sample of parameter combinations, iterated as dicts.
+///
+/// Made by [`ParameterSampler::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct ParameterSampler {
+    inner: Estimator,
+}
+
+/// The builder of [`ParameterSampler`]: one setter per parameter of the Python class `ParameterSampler`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct ParameterSamplerBuilder {
+    params: Params,
+}
+
+impl ParameterSamplerBuilder {
+    /// Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid. Python default: `None`; required.
+    pub fn param_distributions(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"param_distributions", value.into());
+        self
+    }
+
+    /// Number of combinations to sample. Python default: `None`; required.
+    pub fn n_iter(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_iter", Value::Int(value));
+        self
+    }
+
+    /// Seed for the sampling. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<ParameterSampler> {
+        Ok(ParameterSampler { inner: Estimator::make_static(c"ParameterSampler", self.params)? })
+    }
+}
+
+impl ParameterSampler {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> ParameterSamplerBuilder {
+        ParameterSamplerBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `ParameterSampler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "ParameterSampler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no ParameterSampler", saved.estimator())));
+        }
+        Ok(ParameterSampler { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&ParameterSampler> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &ParameterSampler) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Configuration of a permutation version of a hypothesis test.
+///
+/// Made by [`PermutationMethod::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct PermutationMethod {
+    inner: Estimator,
+}
+
+/// The builder of [`PermutationMethod`]: one setter per parameter of the Python class `PermutationMethod`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct PermutationMethodBuilder {
+    params: Params,
+}
+
+impl PermutationMethodBuilder {
+    /// The number of random arrangements; float('inf') enumerates every arrangement. Python default: `9999`.
+    pub fn n_resamples(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"n_resamples", value.into());
+        self
+    }
+
+    /// Accepted for compatibility; it has no effect. Python default: `None`.
+    pub fn batch(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"batch", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Seed of the arrangements (the legacy name of rng). Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Seed of the arrangements. None uses seed 0. Python default: `None`.
+    pub fn rng(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"rng", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<PermutationMethod> {
+        Ok(PermutationMethod { inner: Estimator::make_static(c"PermutationMethod", self.params)? })
+    }
+}
+
+impl PermutationMethod {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> PermutationMethodBuilder {
+        PermutationMethodBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `PermutationMethod` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "PermutationMethod" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no PermutationMethod", saved.estimator())));
+        }
+        Ok(PermutationMethod { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&PermutationMethod> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &PermutationMethod) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Configuration of a Monte Carlo version of a hypothesis test.
+///
+/// Made by [`MonteCarloMethod::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct MonteCarloMethod {
+    inner: Estimator,
+}
+
+/// The builder of [`MonteCarloMethod`]: one setter per parameter of the Python class `MonteCarloMethod`.
+///
+/// Parameters whose only value is their default (None) have no setter: `rvs`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct MonteCarloMethodBuilder {
+    params: Params,
+}
+
+impl MonteCarloMethodBuilder {
+    /// The number of Monte Carlo samples. Python default: `9999`.
+    pub fn n_resamples(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_resamples", Value::Int(value));
+        self
+    }
+
+    /// Accepted for compatibility; it has no effect. Python default: `None`.
+    pub fn batch(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"batch", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Seed of the draws. None uses seed 0. Python default: `None`.
+    pub fn rng(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"rng", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<MonteCarloMethod> {
+        Ok(MonteCarloMethod { inner: Estimator::make_static(c"MonteCarloMethod", self.params)? })
+    }
+}
+
+impl MonteCarloMethod {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> MonteCarloMethodBuilder {
+        MonteCarloMethodBuilder::default()
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `MonteCarloMethod` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "MonteCarloMethod" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no MonteCarloMethod", saved.estimator())));
+        }
+        Ok(MonteCarloMethod { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&MonteCarloMethod> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &MonteCarloMethod) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -17829,6 +25742,8 @@ static M_DECISIONTREECLASSIFIER__FIT: MethodCell = MethodCell::new(c"DecisionTre
 static M_DECISIONTREECLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"DecisionTreeClassifier", c"predict");
 static M_DECISIONTREECLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"DecisionTreeClassifier", c"predict_proba");
 static M_DECISIONTREECLASSIFIER__SCORE: MethodCell = MethodCell::new(c"DecisionTreeClassifier", c"score");
+static M_DECISIONTREECLASSIFIER__APPLY: MethodCell = MethodCell::new(c"DecisionTreeClassifier", c"apply");
+static M_DECISIONTREECLASSIFIER__STAGED_PREDICT: MethodCell = MethodCell::new(c"DecisionTreeClassifier", c"staged_predict");
 
 impl DecisionTreeClassifier {
     /// A builder with every parameter at the Python class's default.
@@ -17871,6 +25786,32 @@ impl DecisionTreeClassifier {
         self.inner.call_scalar(M_DECISIONTREECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
     }
 
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_DECISIONTREECLASSIFIER__APPLY.get()?, x.into(), None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn apply_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_DECISIONTREECLASSIFIER__APPLY.get()?, x.into(), dst, None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_DECISIONTREECLASSIFIER__STAGED_PREDICT.get()?, x.into(), None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn staged_predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_DECISIONTREECLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None)
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -17884,6 +25825,31 @@ impl DecisionTreeClassifier {
     /// Class labels seen in `fit` (`[c]`, labels).
     pub fn classes_(&self) -> Result<Labels> {
         self.inner.attribute_labels(c"classes_")
+    }
+
+    /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
+    pub fn inference_engine_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"inference_engine_")
+    }
+
+    /// Impurity importances (a DecisionTree's fit does not compute them) (`[d]`, F32).
+    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"feature_importances_")
+    }
+
+    /// Out-of-bag score (a DecisionTree has none) (`scalar`, F64).
+    pub fn oob_score_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"oob_score_")
+    }
+
+    /// Out-of-bag class probabilities (a DecisionTree has none) (`[n,c]`, F64).
+    pub fn oob_decision_function_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"oob_decision_function_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -18075,6 +26041,8 @@ impl DecisionTreeRegressorBuilder {
 static M_DECISIONTREEREGRESSOR__FIT: MethodCell = MethodCell::new(c"DecisionTreeRegressor", c"fit");
 static M_DECISIONTREEREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"DecisionTreeRegressor", c"predict");
 static M_DECISIONTREEREGRESSOR__SCORE: MethodCell = MethodCell::new(c"DecisionTreeRegressor", c"score");
+static M_DECISIONTREEREGRESSOR__APPLY: MethodCell = MethodCell::new(c"DecisionTreeRegressor", c"apply");
+static M_DECISIONTREEREGRESSOR__STAGED_PREDICT: MethodCell = MethodCell::new(c"DecisionTreeRegressor", c"staged_predict");
 
 impl DecisionTreeRegressor {
     /// A builder with every parameter at the Python class's default.
@@ -18119,9 +26087,60 @@ impl DecisionTreeRegressor {
         self.inner.call_scalar(M_DECISIONTREEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_DECISIONTREEREGRESSOR__APPLY.get()?, x.into(), None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn apply_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_DECISIONTREEREGRESSOR__APPLY.get()?, x.into(), dst, None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    pub fn staged_predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_DECISIONTREEREGRESSOR__STAGED_PREDICT.get()?, x.into(), None)
+    }
+
+    /// `staged_predict` of the Python class: `X` -> `F32[n,t*o]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn staged_predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_DECISIONTREEREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None)
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
+    pub fn inference_engine_(&self) -> Result<Vec<String>> {
+        self.inner.attribute_text(c"inference_engine_")
+    }
+
+    /// Impurity importances (a DecisionTree's fit does not compute them) (`[d]`, F32).
+    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"feature_importances_")
+    }
+
+    /// Out-of-bag score (a DecisionTree has none) (`scalar`, F64).
+    pub fn oob_score_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"oob_score_")
+    }
+
+    /// Out-of-bag predictions (a DecisionTree has none) (`[n]`, F64).
+    pub fn oob_prediction_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"oob_prediction_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -18183,6 +26202,236 @@ impl DecisionTreeRegressor {
 impl From<&DecisionTreeRegressor> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &DecisionTreeRegressor) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// An unsupervised embedding by totally random trees.
+///
+/// Made by [`RandomTreesEmbedding::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct RandomTreesEmbedding {
+    inner: Estimator,
+}
+
+/// The builder of [`RandomTreesEmbedding`]: one setter per parameter of the Python class `RandomTreesEmbedding`.
+///
+/// Parameters whose only value is their default (None) have no setter: `n_jobs`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct RandomTreesEmbeddingBuilder {
+    params: Params,
+}
+
+impl RandomTreesEmbeddingBuilder {
+    /// Number of trees. Python default: `100`.
+    pub fn n_estimators(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_estimators", Value::Int(value));
+        self
+    }
+
+    /// Maximum depth of each tree. Python default: `5`.
+    pub fn max_depth(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_depth", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Minimum number of rows a node needs before it can be split. Python default: `2`.
+    pub fn min_samples_split(mut self, value: i64) -> Self {
+        self.params.put_static(c"min_samples_split", Value::Int(value));
+        self
+    }
+
+    /// Minimum number of rows in each leaf. Python default: `1`.
+    pub fn min_samples_leaf(mut self, value: i64) -> Self {
+        self.params.put_static(c"min_samples_leaf", Value::Int(value));
+        self
+    }
+
+    /// Stored for scikit-learn compatibility; not used by the fit. Python default: `0.0`.
+    pub fn min_weight_fraction_leaf(mut self, value: f64) -> Self {
+        self.params.put_static(c"min_weight_fraction_leaf", Value::Float(value));
+        self
+    }
+
+    /// Grow each tree best-first to at most this many leaves. Python default: `None`.
+    pub fn max_leaf_nodes(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"max_leaf_nodes", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// A node is split only if the split decreases impurity by at least this much. Python default: `0.0`.
+    pub fn min_impurity_decrease(mut self, value: f64) -> Self {
+        self.params.put_static(c"min_impurity_decrease", Value::Float(value));
+        self
+    }
+
+    /// Only False is accepted: the embedding is a dense float64 array. Python default: `False`.
+    pub fn sparse_output(mut self, value: bool) -> Self {
+        self.params.put_static(c"sparse_output", Value::Bool(value));
+        self
+    }
+
+    /// Seed for the random targets and the trees; None means seed 0. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Only 0 is accepted. Python default: `0`.
+    pub fn verbose(mut self, value: i64) -> Self {
+        self.params.put_static(c"verbose", Value::Int(value));
+        self
+    }
+
+    /// Only False is accepted. Python default: `False`.
+    pub fn warm_start(mut self, value: bool) -> Self {
+        self.params.put_static(c"warm_start", Value::Bool(value));
+        self
+    }
+
+    /// Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and transforms. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<RandomTreesEmbedding> {
+        Ok(RandomTreesEmbedding { inner: Estimator::make_static(c"RandomTreesEmbedding", self.params)? })
+    }
+}
+
+static M_RANDOMTREESEMBEDDING__FIT: MethodCell = MethodCell::new(c"RandomTreesEmbedding", c"fit");
+static M_RANDOMTREESEMBEDDING__TRANSFORM: MethodCell = MethodCell::new(c"RandomTreesEmbedding", c"transform");
+static M_RANDOMTREESEMBEDDING__APPLY: MethodCell = MethodCell::new(c"RandomTreesEmbedding", c"apply");
+
+impl RandomTreesEmbedding {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> RandomTreesEmbeddingBuilder {
+        RandomTreesEmbeddingBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_RANDOMTREESEMBEDDING__FIT.get()?, x.into(), y, None)
+    }
+
+    /// `transform` of the Python class: `X` -> `F64[n,w]`.
+    pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
+        self.inner.call_rows(M_RANDOMTREESEMBEDDING__TRANSFORM.get()?, x.into(), None)
+    }
+
+    /// `transform` of the Python class: `X` -> `F64[n,w]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_RANDOMTREESEMBEDDING__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    pub fn apply<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_RANDOMTREESEMBEDDING__APPLY.get()?, x.into(), None)
+    }
+
+    /// `apply` of the Python class: `X` -> `I32[n,t]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn apply_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_RANDOMTREESEMBEDDING__APPLY.get()?, x.into(), dst, None)
+    }
+
+    /// Number of features seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Number of trees (`scalar`, I64).
+    pub fn n_trees_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_trees_")
+    }
+
+    /// Width of the embedding: the total number of leaves (`scalar`, I64).
+    pub fn n_output_features_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_output_features_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `RandomTreesEmbedding` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "RandomTreesEmbedding" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no RandomTreesEmbedding", saved.estimator())));
+        }
+        Ok(RandomTreesEmbedding { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&RandomTreesEmbedding> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &RandomTreesEmbedding) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -18327,6 +26576,11 @@ impl TSNE {
     /// Number of iterations run (always `max_iter`) (`scalar`, F64).
     pub fn n_iter_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"n_iter_")
+    }
+
+    /// The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -18513,6 +26767,7 @@ impl MiniBatchKMeansBuilder {
 }
 
 static M_MINIBATCHKMEANS__FIT: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"fit");
+static M_MINIBATCHKMEANS__PARTIAL_FIT: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"partial_fit");
 static M_MINIBATCHKMEANS__FIT_PREDICT: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"fit_predict");
 static M_MINIBATCHKMEANS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"fit_transform");
 static M_MINIBATCHKMEANS__PREDICT: MethodCell = MethodCell::new(c"MiniBatchKMeans", c"predict");
@@ -18535,6 +26790,18 @@ impl MiniBatchKMeans {
     /// With [`Options`]: the sample weights.
     pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_MINIBATCHKMEANS__FIT.get()?, x.into(), None, Some(options))
+    }
+
+    /// `partial_fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
+    pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_MINIBATCHKMEANS__PARTIAL_FIT.get()?, x.into(), None, None)
+    }
+
+    /// `partial_fit` of the Python class: `X`, `sample_weight` (optional) -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn partial_fit_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_MINIBATCHKMEANS__PARTIAL_FIT.get()?, x.into(), None, Some(options))
     }
 
     /// `fit_predict` of the Python class: `X`, `sample_weight` (optional) -> `I32[n]` (cluster numbers from 0).
@@ -18627,6 +26894,11 @@ impl MiniBatchKMeans {
     /// Number of passes over the data (`scalar`, I64).
     pub fn n_iter_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_iter_")
+    }
+
+    /// The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -18902,6 +27174,11 @@ impl BisectingKMeans {
         self.inner.attribute_f64(c"inertia_")
     }
 
+    /// The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label (`[m,3]`, I32).
+    pub fn tree_nodes_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"tree_nodes_")
+    }
+
     /// Number of features seen in `fit` (`scalar`, I64).
     pub fn n_features_in_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_features_in_")
@@ -19096,6 +27373,11 @@ impl MeanShift {
     /// Cluster of each training row (`[n]`, I32).
     pub fn labels_(&self) -> Result<Matrix<i32>> {
         self.inner.attribute_matrix(c"labels_")
+    }
+
+    /// Bandwidth used, given or estimated (`scalar`, F64).
+    pub fn bandwidth_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"bandwidth_")
     }
 
     /// Largest number of iterations over the seeds (`scalar`, I64).
@@ -19559,6 +27841,11 @@ impl AffinityPropagation {
         self.inner.attribute_matrix(c"affinity_matrix_")
     }
 
+    /// Diagonals of the final messages: the availabilities A[i, i], then the responsibilities R[i, i] (`[m]`, F32).
+    pub fn message_diag_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"message_diag_")
+    }
+
     /// Number of iterations run (`scalar`, I64).
     pub fn n_iter_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_iter_")
@@ -19854,6 +28141,56 @@ impl BayesianGaussianMixture {
         self.inner.attribute_matrix(c"means_")
     }
 
+    /// Precision of each component's mean (`[k]`, F32).
+    pub fn mean_precision_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"mean_precision_")
+    }
+
+    /// Prior on the means (the mean of X when None was given) (`[d]`, F32).
+    pub fn mean_prior_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"mean_prior_")
+    }
+
+    /// Dirichlet concentration of each component's weight used by the fit (`scalar`, F64).
+    pub fn weight_concentration_prior_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"weight_concentration_prior_")
+    }
+
+    /// Precision prior on the means used by the fit (`scalar`, F64).
+    pub fn mean_precision_prior_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"mean_precision_prior_")
+    }
+
+    /// Prior on the Wishart degrees of freedom used by the fit (`scalar`, F64).
+    pub fn degrees_of_freedom_prior_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"degrees_of_freedom_prior_")
+    }
+
+    /// Covariance of each component, in the shape of `covariance_type` (`[k,d,d]`, F32).
+    pub fn covariances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"covariances_")
+    }
+
+    /// Cholesky factors of the precisions, in the shape of `covariance_type` (`[k,d,d]`, F32).
+    pub fn precisions_cholesky_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"precisions_cholesky_")
+    }
+
+    /// The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution' (`[2,k]`, F32).
+    pub fn weight_concentration_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"weight_concentration_")
+    }
+
+    /// Wishart degrees of freedom of each component (one value for 'tied') (`[k]`, F32).
+    pub fn degrees_of_freedom_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"degrees_of_freedom_")
+    }
+
+    /// Prior on the covariances, in the shape of `covariance_type` (`[d,d]`, F32).
+    pub fn covariance_prior_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"covariance_prior_")
+    }
+
     /// Lower bound of the best fit's evidence (`scalar`, F64).
     pub fn lower_bound_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"lower_bound_")
@@ -19938,6 +28275,833 @@ impl BayesianGaussianMixture {
 impl From<&BayesianGaussianMixture> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &BayesianGaussianMixture) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Harmony batch integration of a cell embedding.
+///
+/// Made by [`Harmony::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct Harmony {
+    inner: Estimator,
+}
+
+/// The builder of [`Harmony`]: one setter per parameter of the Python class `Harmony`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct HarmonyBuilder {
+    params: Params,
+}
+
+impl HarmonyBuilder {
+    /// Number of soft clusters; None uses min(round(n_samples / 30), 100), at least 1. Python default: `None`.
+    pub fn n_clusters(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_clusters", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Diversity penalty, one value for every batch covariate or one per covariate. None is 2.0. Python default: `2.0`.
+    pub fn theta(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"theta", value.into());
+        self
+    }
+
+    /// Width of the soft clustering; larger values give softer assignments. Python default: `0.1`.
+    pub fn sigma(mut self, value: f64) -> Self {
+        self.params.put_static(c"sigma", Value::Float(value));
+        self
+    }
+
+    /// Ridge penalty of the correction, one value or one per covariate; None (or -1) estimates it from alpha. Python default: `None`.
+    pub fn lamb(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"lamb", value.into());
+        self
+    }
+
+    /// Scale of the estimated ridge penalty when lamb is None; must be positive. Python default: `0.2`.
+    pub fn alpha(mut self, value: f64) -> Self {
+        self.params.put_static(c"alpha", Value::Float(value));
+        self
+    }
+
+    /// Protection of small batches. Python default: `0.0`.
+    pub fn tau(mut self, value: f64) -> Self {
+        self.params.put_static(c"tau", Value::Float(value));
+        self
+    }
+
+    /// Fraction of the cells updated together. Python default: `0.05`.
+    pub fn block_size(mut self, value: f64) -> Self {
+        self.params.put_static(c"block_size", Value::Float(value));
+        self
+    }
+
+    /// Maximum number of cluster-and-correct rounds. Python default: `10`.
+    pub fn max_iter_harmony(mut self, value: i64) -> Self {
+        self.params.put_static(c"max_iter_harmony", Value::Int(value));
+        self
+    }
+
+    /// Maximum number of clustering iterations in a round. Python default: `4`.
+    pub fn max_iter_kmeans(mut self, value: i64) -> Self {
+        self.params.put_static(c"max_iter_kmeans", Value::Int(value));
+        self
+    }
+
+    /// Relative change of the objective that ends a round's clustering. Python default: `0.001`.
+    pub fn epsilon_cluster(mut self, value: f64) -> Self {
+        self.params.put_static(c"epsilon_cluster", Value::Float(value));
+        self
+    }
+
+    /// Relative decrease of the objective between rounds that ends the fit. Python default: `0.01`.
+    pub fn epsilon_harmony(mut self, value: f64) -> Self {
+        self.params.put_static(c"epsilon_harmony", Value::Float(value));
+        self
+    }
+
+    /// Batch labels (of any covariate) whose cells are not moved; None corrects every batch. Python default: `None`.
+    pub fn reference_values(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"reference_values", value.into());
+        self
+    }
+
+    /// Seed of the k-means initialization and of the update order; None is 0. Python default: `0`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the computation runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<Harmony> {
+        Ok(Harmony { inner: Estimator::make_static(c"Harmony", self.params)? })
+    }
+}
+
+static M_HARMONY__FIT: MethodCell = MethodCell::new(c"Harmony", c"fit");
+static M_HARMONY__FIT_TRANSFORM: MethodCell = MethodCell::new(c"Harmony", c"fit_transform");
+
+impl Harmony {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> HarmonyBuilder {
+        HarmonyBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_HARMONY__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `fit_transform` of the Python class: `X`, `y` -> `F32[n,d]`.
+    pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_HARMONY__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// The batch-corrected embedding (`[n,d]`, F32).
+    pub fn embedding_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"embedding_")
+    }
+
+    /// Soft cluster assignment of each cell (rows sum to one) (`[n,k]`, F32).
+    pub fn r_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"R_")
+    }
+
+    /// Unit-norm cluster centroids of the last round (`[k,d]`, F32).
+    pub fn cluster_centers_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"cluster_centers_")
+    }
+
+    /// Objective after the initialization and after each round (`[m]`, F64).
+    pub fn objective_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"objective_")
+    }
+
+    /// Number of rounds run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
+    }
+
+    /// Whether the objective converged before max_iter_harmony rounds (`scalar`, BOOL).
+    pub fn converged_(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"converged_")
+    }
+
+    /// Number of clusters used (`scalar`, I64).
+    pub fn n_clusters_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_clusters_")
+    }
+
+    /// Number of embedding dimensions seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `Harmony` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "Harmony" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no Harmony", saved.estimator())));
+        }
+        Ok(Harmony { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&Harmony> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &Harmony) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Self-organizing map (Kohonen map) as trained by FlowSOM.
+///
+/// Made by [`SelfOrganizingMap::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct SelfOrganizingMap {
+    inner: Estimator,
+}
+
+/// The builder of [`SelfOrganizingMap`]: one setter per parameter of the Python class `SelfOrganizingMap`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct SelfOrganizingMapBuilder {
+    params: Params,
+}
+
+impl SelfOrganizingMapBuilder {
+    /// Width of the map grid. Python default: `10`.
+    pub fn xdim(mut self, value: i64) -> Self {
+        self.params.put_static(c"xdim", Value::Int(value));
+        self
+    }
+
+    /// Height of the map grid. Python default: `10`.
+    pub fn ydim(mut self, value: i64) -> Self {
+        self.params.put_static(c"ydim", Value::Int(value));
+        self
+    }
+
+    /// Number of passes over the data. Python default: `10`.
+    pub fn rlen(mut self, value: i64) -> Self {
+        self.params.put_static(c"rlen", Value::Int(value));
+        self
+    }
+
+    /// Number of training runs. Python default: `1`.
+    pub fn mst(mut self, value: i64) -> Self {
+        self.params.put_static(c"mst", Value::Int(value));
+        self
+    }
+
+    /// Start and end learning rate of online training. Python default: `(0.05, 0.01)`.
+    pub fn alpha(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"alpha", value.into());
+        self
+    }
+
+    /// Start and end neighbourhood radius, in grid steps; None uses the 0.67 quantile of the map distances down to 0. Python default: `None`.
+    pub fn radius(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"radius", value.into());
+        self
+    }
+
+    /// Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'. Python default: `2`.
+    pub fn distf(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"distf", value.into());
+        self
+    }
+
+    /// 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. Python default: `'bubble'`.
+    pub fn neighborhood(mut self, value: &str) -> Self {
+        self.params.put_static(c"neighborhood", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// 'online' is FlowSOM's training; 'batch' assigns every row in each pass. Python default: `'batch'`.
+    pub fn training(mut self, value: &str) -> Self {
+        self.params.put_static(c"training", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca'). Python default: `False`.
+    pub fn init(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"init", value.into());
+        self
+    }
+
+    /// The initialization used when init=True: 'pca'. Python default: `None`.
+    pub fn initf(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"initf", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Whether fit maps the rows to their nearest codes. Python default: `True`.
+    pub fn map(mut self, value: bool) -> Self {
+        self.params.put_static(c"map", Value::Bool(value));
+        self
+    }
+
+    /// Explicit initial codes, of shape (xdim * ydim, n_features), with init=False. Python default: `None`.
+    pub fn codes(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"codes", value.into());
+        self
+    }
+
+    /// Positive weight of each feature. Python default: `None`.
+    pub fn importance(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"importance", value.into());
+        self
+    }
+
+    /// Seed of the row draws; None is 0. Python default: `None`.
+    pub fn seed(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"seed", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Another name for seed; give one of them. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the computation runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<SelfOrganizingMap> {
+        Ok(SelfOrganizingMap { inner: Estimator::make_static(c"SelfOrganizingMap", self.params)? })
+    }
+}
+
+static M_SELFORGANIZINGMAP__FIT: MethodCell = MethodCell::new(c"SelfOrganizingMap", c"fit");
+static M_SELFORGANIZINGMAP__FIT_PREDICT: MethodCell = MethodCell::new(c"SelfOrganizingMap", c"fit_predict");
+static M_SELFORGANIZINGMAP__PREDICT: MethodCell = MethodCell::new(c"SelfOrganizingMap", c"predict");
+
+impl SelfOrganizingMap {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> SelfOrganizingMapBuilder {
+        SelfOrganizingMapBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_SELFORGANIZINGMAP__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
+    pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.fit_rows(M_SELFORGANIZINGMAP__FIT_PREDICT.get()?, x.into(), None, None)
+    }
+
+    /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_SELFORGANIZINGMAP__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_SELFORGANIZINGMAP__PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// The trained codes (`[m,d]`, F32).
+    pub fn codes_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"codes_")
+    }
+
+    /// Index of each training row's nearest code (`[n]`, I32).
+    pub fn cluster_labels_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"cluster_labels_")
+    }
+
+    /// The same as cluster_labels_ (`[n]`, I32).
+    pub fn labels_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"labels_")
+    }
+
+    /// Distance of each training row to its code, by distf (`[n]`, F32).
+    pub fn distances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"distances_")
+    }
+
+    /// Start radius used (`scalar`, F64).
+    pub fn radius_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"radius_")
+    }
+
+    /// Number of features seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `SelfOrganizingMap` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "SelfOrganizingMap" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no SelfOrganizingMap", saved.estimator())));
+        }
+        Ok(SelfOrganizingMap { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&SelfOrganizingMap> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &SelfOrganizingMap) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering.
+///
+/// Made by [`FlowSOM::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct FlowSOM {
+    inner: Estimator,
+}
+
+/// The builder of [`FlowSOM`]: one setter per parameter of the Python class `FlowSOM`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct FlowSOMBuilder {
+    params: Params,
+}
+
+impl FlowSOMBuilder {
+    /// Number of metaclusters. Python default: `10`.
+    pub fn n_clusters(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_clusters", Value::Int(value));
+        self
+    }
+
+    /// Width of the map grid. Python default: `10`.
+    pub fn xdim(mut self, value: i64) -> Self {
+        self.params.put_static(c"xdim", Value::Int(value));
+        self
+    }
+
+    /// Height of the map grid. Python default: `10`.
+    pub fn ydim(mut self, value: i64) -> Self {
+        self.params.put_static(c"ydim", Value::Int(value));
+        self
+    }
+
+    /// Number of passes over the data. Python default: `10`.
+    pub fn rlen(mut self, value: i64) -> Self {
+        self.params.put_static(c"rlen", Value::Int(value));
+        self
+    }
+
+    /// Number of training runs. Python default: `1`.
+    pub fn mst(mut self, value: i64) -> Self {
+        self.params.put_static(c"mst", Value::Int(value));
+        self
+    }
+
+    /// Start and end learning rate of online training. Python default: `(0.05, 0.01)`.
+    pub fn alpha(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"alpha", value.into());
+        self
+    }
+
+    /// Start and end neighbourhood radius, in grid steps; None uses the 0.67 quantile of the map distances down to 0. Python default: `None`.
+    pub fn radius(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"radius", value.into());
+        self
+    }
+
+    /// Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'. Python default: `2`.
+    pub fn distf(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"distf", value.into());
+        self
+    }
+
+    /// 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. Python default: `'bubble'`.
+    pub fn neighborhood(mut self, value: &str) -> Self {
+        self.params.put_static(c"neighborhood", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// 'online' is FlowSOM's training; 'batch' assigns every row in each pass. Python default: `'batch'`.
+    pub fn training(mut self, value: &str) -> Self {
+        self.params.put_static(c"training", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca'). Python default: `False`.
+    pub fn init(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"init", value.into());
+        self
+    }
+
+    /// The initialization used when init=True: 'pca'. Python default: `None`.
+    pub fn initf(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"initf", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Explicit initial codes, of shape (xdim * ydim, n_features), with init=False. Python default: `None`.
+    pub fn codes(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"codes", value.into());
+        self
+    }
+
+    /// Positive weight of each feature. Python default: `None`.
+    pub fn importance(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"importance", value.into());
+        self
+    }
+
+    /// Number of clusters of each repetition; None uses n_clusters. Python default: `None`.
+    pub fn k(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"K", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Number of repetitions. Python default: `100`.
+    pub fn h(mut self, value: i64) -> Self {
+        self.params.put_static(c"H", Value::Int(value));
+        self
+    }
+
+    /// Fraction of the codes each repetition clusters. Python default: `0.9`.
+    pub fn resample_proportion(mut self, value: f64) -> Self {
+        self.params.put_static(c"resample_proportion", Value::Float(value));
+        self
+    }
+
+    /// Linkage of the repetitions' and the final hierarchical clusterings. Python default: `'average'`.
+    pub fn linkage(mut self, value: &str) -> Self {
+        self.params.put_static(c"linkage", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Seed of the row draws and the consensus samples; None is 0. Python default: `None`.
+    pub fn seed(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"seed", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Another name for seed; give one of them. Python default: `None`.
+    pub fn random_state(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the computation runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<FlowSOM> {
+        Ok(FlowSOM { inner: Estimator::make_static(c"FlowSOM", self.params)? })
+    }
+}
+
+static M_FLOWSOM__FIT: MethodCell = MethodCell::new(c"FlowSOM", c"fit");
+static M_FLOWSOM__FIT_PREDICT: MethodCell = MethodCell::new(c"FlowSOM", c"fit_predict");
+static M_FLOWSOM__PREDICT: MethodCell = MethodCell::new(c"FlowSOM", c"predict");
+
+impl FlowSOM {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> FlowSOMBuilder {
+        FlowSOMBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_FLOWSOM__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
+    pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.fit_rows(M_FLOWSOM__FIT_PREDICT.get()?, x.into(), None, None)
+    }
+
+    /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i32>> {
+        self.inner.call_rows(M_FLOWSOM__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0).
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_FLOWSOM__PREDICT.get()?, x.into(), dst, None)
+    }
+
+    /// The trained codes (`[m,d]`, F32).
+    pub fn codes_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"codes_")
+    }
+
+    /// Index of each training row's code (`[n]`, I32).
+    pub fn cluster_labels_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"cluster_labels_")
+    }
+
+    /// Distance of each training row to its code, by distf (`[n]`, F32).
+    pub fn distances_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"distances_")
+    }
+
+    /// Metacluster of each code (`[m]`, I32).
+    pub fn metaclustering_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"metaclustering_")
+    }
+
+    /// Metacluster of each training row (`[n]`, I32).
+    pub fn metacluster_labels_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"metacluster_labels_")
+    }
+
+    /// The same as metacluster_labels_ (`[n]`, I32).
+    pub fn labels_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"labels_")
+    }
+
+    /// Share of the repetitions drawing both codes that clustered them together (`[m,m]`, F32).
+    pub fn consensus_matrix_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"consensus_matrix_")
+    }
+
+    /// Edges of the minimum spanning tree of the codes, each as (parent, code) (`[e,2]`, I32).
+    pub fn mst_edges_(&self) -> Result<Matrix<i32>> {
+        self.inner.attribute_matrix(c"mst_edges_")
+    }
+
+    /// Euclidean length of each edge (`[e]`, F32).
+    pub fn mst_lengths_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"mst_lengths_")
+    }
+
+    /// Start radius used (`scalar`, F64).
+    pub fn radius_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"radius_")
+    }
+
+    /// Number of metaclusters (`scalar`, I64).
+    pub fn n_clusters_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_clusters_")
+    }
+
+    /// Number of features seen in `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `FlowSOM` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "FlowSOM" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no FlowSOM", saved.estimator())));
+        }
+        Ok(FlowSOM { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&FlowSOM> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &FlowSOM) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -20311,9 +29475,31 @@ impl NMF {
         self.inner.fit_spec(M_NMF__FIT.get()?, x.into(), None, None)
     }
 
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `W` (array|None, default `None`): Starting W, of shape (n_samples, n_components); read with init='custom' only.
+    /// - `H` (array|None, default `None`): Starting H, of shape (n_components, n_features); read with init='custom' only.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_NMF__FIT.get()?, x.into(), None, Some(options))
+    }
+
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_NMF__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `W` (array|None, default `None`): Starting W, of shape (n_samples, n_components); read with init='custom' only.
+    /// - `H` (array|None, default `None`): Starting H, of shape (n_components, n_features); read with init='custom' only.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_NMF__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -20360,6 +29546,11 @@ impl NMF {
     /// The beta divergence between X and W @ H (`scalar`, F64).
     pub fn reconstruction_err_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"reconstruction_err_")
+    }
+
+    /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -20972,6 +30163,16 @@ impl FastICA {
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
+    pub fn transform_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_FASTICA__TRANSFORM.get()?, x.into(), Some(options))
+    }
+
+    /// `transform` of the Python class: `X` -> `F32[n,c]`.
+    ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
@@ -20981,6 +30182,16 @@ impl FastICA {
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
     pub fn inverse_transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_FASTICA__INVERSE_TRANSFORM.get()?, x.into(), None)
+    }
+
+    /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `copy` (bool, default `True`): Accepted for scikit-learn compatibility; the input is never modified.
+    pub fn inverse_transform_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_FASTICA__INVERSE_TRANSFORM.get()?, x.into(), Some(options))
     }
 
     /// `inverse_transform` of the Python class: `X` -> `F32[n,d]`.
@@ -21014,6 +30225,11 @@ impl FastICA {
     /// Number of iterations run (`scalar`, F64).
     pub fn n_iter_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"n_iter_")
+    }
+
+    /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -21252,6 +30468,16 @@ impl FactorAnalysis {
     /// Number of EM iterations run (`scalar`, F64).
     pub fn n_iter_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"n_iter_")
+    }
+
+    /// The log-likelihood at each EM iteration (`[k]`, F64).
+    pub fn loglike_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"loglike_")
+    }
+
+    /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -22674,6 +31900,7 @@ impl MinCovDetBuilder {
 
 static M_MINCOVDET__FIT: MethodCell = MethodCell::new(c"MinCovDet", c"fit");
 static M_MINCOVDET__SCORE: MethodCell = MethodCell::new(c"MinCovDet", c"score");
+static M_MINCOVDET__MAHALANOBIS: MethodCell = MethodCell::new(c"MinCovDet", c"mahalanobis");
 
 impl MinCovDet {
     /// A builder with every parameter at the Python class's default.
@@ -22689,6 +31916,19 @@ impl MinCovDet {
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_MINCOVDET__SCORE.get()?, x.into(), None, None)
+    }
+
+    /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
+    pub fn mahalanobis<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_MINCOVDET__MAHALANOBIS.get()?, x.into(), None)
+    }
+
+    /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn mahalanobis_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_MINCOVDET__MAHALANOBIS.get()?, x.into(), dst, None)
     }
 
     /// The robust location (`[d]`, F32).
@@ -22878,6 +32118,7 @@ static M_ELLIPTICENVELOPE__FIT_PREDICT: MethodCell = MethodCell::new(c"EllipticE
 static M_ELLIPTICENVELOPE__DECISION_FUNCTION: MethodCell = MethodCell::new(c"EllipticEnvelope", c"decision_function");
 static M_ELLIPTICENVELOPE__SCORE_SAMPLES: MethodCell = MethodCell::new(c"EllipticEnvelope", c"score_samples");
 static M_ELLIPTICENVELOPE__SCORE: MethodCell = MethodCell::new(c"EllipticEnvelope", c"score");
+static M_ELLIPTICENVELOPE__MAHALANOBIS: MethodCell = MethodCell::new(c"EllipticEnvelope", c"mahalanobis");
 
 impl EllipticEnvelope {
     /// A builder with every parameter at the Python class's default.
@@ -22937,6 +32178,19 @@ impl EllipticEnvelope {
     /// `score` of the Python class: `X`, `y` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_ELLIPTICENVELOPE__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
+    pub fn mahalanobis<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_ELLIPTICENVELOPE__MAHALANOBIS.get()?, x.into(), None)
+    }
+
+    /// `mahalanobis` of the Python class: `X` -> `F32[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn mahalanobis_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_ELLIPTICENVELOPE__MAHALANOBIS.get()?, x.into(), dst, None)
     }
 
     /// The robust location (`[d]`, F32).
@@ -23192,9 +32446,11 @@ impl LatentDirichletAllocationBuilder {
 }
 
 static M_LATENTDIRICHLETALLOCATION__FIT: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"fit");
+static M_LATENTDIRICHLETALLOCATION__PARTIAL_FIT: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"partial_fit");
 static M_LATENTDIRICHLETALLOCATION__TRANSFORM: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"transform");
 static M_LATENTDIRICHLETALLOCATION__FIT_TRANSFORM: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"fit_transform");
 static M_LATENTDIRICHLETALLOCATION__SCORE: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"score");
+static M_LATENTDIRICHLETALLOCATION__PERPLEXITY: MethodCell = MethodCell::new(c"LatentDirichletAllocation", c"perplexity");
 
 impl LatentDirichletAllocation {
     /// A builder with every parameter at the Python class's default.
@@ -23207,9 +32463,24 @@ impl LatentDirichletAllocation {
         self.inner.fit_spec(M_LATENTDIRICHLETALLOCATION__FIT.get()?, x.into(), None, None)
     }
 
+    /// `partial_fit` of the Python class: `X` -> the estimator, fitted in place.
+    pub fn partial_fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_LATENTDIRICHLETALLOCATION__PARTIAL_FIT.get()?, x.into(), None, None)
+    }
+
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn transform<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_LATENTDIRICHLETALLOCATION__TRANSFORM.get()?, x.into(), None)
+    }
+
+    /// `transform` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `normalize` (bool, default `True`): Normalize each row of the document-topic distribution to sum to one.
+    pub fn transform_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_LATENTDIRICHLETALLOCATION__TRANSFORM.get()?, x.into(), Some(options))
     }
 
     /// `transform` of the Python class: `X` -> `F32[n,c]`.
@@ -23225,9 +32496,34 @@ impl LatentDirichletAllocation {
         self.inner.fit_rows(M_LATENTDIRICHLETALLOCATION__FIT_TRANSFORM.get()?, x.into(), None, None)
     }
 
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `normalize` (bool, default `True`): Normalize each row of the document-topic distribution to sum to one.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_LATENTDIRICHLETALLOCATION__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
+    }
+
     /// `score` of the Python class: `X` -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_LATENTDIRICHLETALLOCATION__SCORE.get()?, x.into(), None, None)
+    }
+
+    /// `perplexity` of the Python class: `X` -> one number.
+    pub fn perplexity<'a>(&self, x: impl Into<View<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_LATENTDIRICHLETALLOCATION__PERPLEXITY.get()?, x.into(), None, None)
+    }
+
+    /// `perplexity` of the Python class: `X` -> one number.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `sub_sampling` (bool, default `False`): Scale the document count by total_samples, as the online updates do.
+    pub fn perplexity_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<f64> {
+        self.inner.call_scalar(M_LATENTDIRICHLETALLOCATION__PERPLEXITY.get()?, x.into(), None, Some(options))
     }
 
     /// Variational parameters of the topic-word distribution (`[c,d]`, F32).
@@ -23919,9 +33215,29 @@ impl MDS {
         self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), None, None)
     }
 
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `init` (array|None, default `None`): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_MDS__FIT.get()?, x.into(), None, Some(options))
+    }
+
     /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_MDS__FIT_TRANSFORM.get()?, x.into(), None, None)
+    }
+
+    /// `fit_transform` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `init` (array|None, default `None`): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start.
+    pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
+        self.inner.fit_rows(M_MDS__FIT_TRANSFORM.get()?, x.into(), None, Some(options))
     }
 
     /// Pairwise dissimilarities of the training rows (`[n,n]`, F32).
@@ -23937,6 +33253,11 @@ impl MDS {
     /// Final value of the stress (`scalar`, F64).
     pub fn stress_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"stress_")
+    }
+
+    /// Number of iterations of the best start (`scalar`, F64).
+    pub fn n_iter_(&self) -> Result<f64> {
+        self.inner.attribute_f64(c"n_iter_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -24274,6 +33595,16 @@ impl AlternatingLeastSquares {
         self.inner.fit_spec(M_ALTERNATINGLEASTSQUARES__FIT.get()?, x.into(), None, None)
     }
 
+    /// `fit` of the Python class: `X` -> the estimator, fitted in place.
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `show_progress` (bool, default `False`): Accepted for compatibility with implicit; no progress is shown.
+    pub fn fit_with<'a>(&mut self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<()> {
+        self.inner.fit_spec(M_ALTERNATINGLEASTSQUARES__FIT.get()?, x.into(), None, Some(options))
+    }
+
     /// The user factors (`[n,f]`, F32).
     pub fn user_factors(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"user_factors")
@@ -24292,6 +33623,16 @@ impl AlternatingLeastSquares {
     /// The item factors (scikit-learn style name) (`[d,f]`, F32).
     pub fn item_factors_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"item_factors_")
+    }
+
+    /// The training loss after each sweep (with `calculate_training_loss`) (`[k]`, F64).
+    pub fn training_loss_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"training_loss_")
+    }
+
+    /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -27563,9 +36904,9 @@ impl LogisticRegressionCV {
         self.inner.attribute_matrix(c"intercept_")
     }
 
-    /// The chosen C (the Cs entry nearest the best) (`scalar`, F64).
-    pub fn c_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"C_")
+    /// The chosen C (the Cs entry nearest the best), once per row of `coef_` (`[t]`, F64).
+    pub fn c_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"C_")
     }
 
     /// The number of iterations of the final fit (`scalar`, F64).
@@ -27586,6 +36927,11 @@ impl LogisticRegressionCV {
     /// The held-out accuracy of each fold and C (one table every class label shares) (`[f,m]`, F32).
     pub fn scores_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"scores_")
+    }
+
+    /// The grid of C values searched (`[m]`, F64).
+    pub fn cs_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"Cs_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
@@ -28179,6 +37525,8 @@ impl LocalOutlierFactorBuilder {
 }
 
 static M_LOCALOUTLIERFACTOR__FIT: MethodCell = MethodCell::new(c"LocalOutlierFactor", c"fit");
+static M_LOCALOUTLIERFACTOR__FIT_PREDICT: MethodCell = MethodCell::new(c"LocalOutlierFactor", c"fit_predict");
+static M_LOCALOUTLIERFACTOR__PREDICT: MethodCell = MethodCell::new(c"LocalOutlierFactor", c"predict");
 static M_LOCALOUTLIERFACTOR__DECISION_FUNCTION: MethodCell = MethodCell::new(c"LocalOutlierFactor", c"decision_function");
 static M_LOCALOUTLIERFACTOR__SCORE_SAMPLES: MethodCell = MethodCell::new(c"LocalOutlierFactor", c"score_samples");
 
@@ -28191,6 +37539,24 @@ impl LocalOutlierFactor {
     /// `fit` of the Python class: `X` -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {
         self.inner.fit_spec(M_LOCALOUTLIERFACTOR__FIT.get()?, x.into(), None, None)
+    }
+
+    /// `fit_predict` of the Python class: `X` -> `I64[n]`.
+    pub fn fit_predict<'a>(&mut self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
+        self.inner.fit_rows(M_LOCALOUTLIERFACTOR__FIT_PREDICT.get()?, x.into(), None, None)
+    }
+
+    /// `predict` of the Python class: `X` -> `I64[n]`.
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<i64>> {
+        self.inner.call_rows(M_LOCALOUTLIERFACTOR__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict` of the Python class: `X` -> `I64[n]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_LOCALOUTLIERFACTOR__PREDICT.get()?, x.into(), dst, None)
     }
 
     /// `decision_function` of the Python class: `X` -> `F32[n]`.
@@ -29322,6 +38688,458 @@ impl SkewedChi2Sampler {
 impl From<&SkewedChi2Sampler> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &SkewedChi2Sampler) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Semi-supervised label propagation over a similarity graph.
+///
+/// Made by [`LabelPropagation::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LabelPropagation {
+    inner: Estimator,
+}
+
+/// The builder of [`LabelPropagation`]: one setter per parameter of the Python class `LabelPropagation`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LabelPropagationBuilder {
+    params: Params,
+}
+
+impl LabelPropagationBuilder {
+    /// Graph kernel: 'rbf' or 'knn'. Python default: `'rbf'`.
+    pub fn kernel(mut self, value: &str) -> Self {
+        self.params.put_static(c"kernel", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Coefficient of the 'rbf' kernel. Python default: `20`.
+    pub fn gamma(mut self, value: f64) -> Self {
+        self.params.put_static(c"gamma", Value::Float(value));
+        self
+    }
+
+    /// Neighbors of the 'knn' kernel. Python default: `7`.
+    pub fn n_neighbors(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_neighbors", Value::Int(value));
+        self
+    }
+
+    /// Maximum number of iterations. Python default: `1000`.
+    pub fn max_iter(mut self, value: i64) -> Self {
+        self.params.put_static(c"max_iter", Value::Int(value));
+        self
+    }
+
+    /// Convergence tolerance. Python default: `0.001`.
+    pub fn tol(mut self, value: f64) -> Self {
+        self.params.put_static(c"tol", Value::Float(value));
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; ignored. Python default: `None`.
+    pub fn n_jobs(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_jobs", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<LabelPropagation> {
+        Ok(LabelPropagation { inner: Estimator::make_static(c"LabelPropagation", self.params)? })
+    }
+}
+
+static M_LABELPROPAGATION__FIT: MethodCell = MethodCell::new(c"LabelPropagation", c"fit");
+static M_LABELPROPAGATION__PREDICT: MethodCell = MethodCell::new(c"LabelPropagation", c"predict");
+static M_LABELPROPAGATION__PREDICT_PROBA: MethodCell = MethodCell::new(c"LabelPropagation", c"predict_proba");
+static M_LABELPROPAGATION__SCORE: MethodCell = MethodCell::new(c"LabelPropagation", c"score");
+
+impl LabelPropagation {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LabelPropagationBuilder {
+        LabelPropagationBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_LABELPROPAGATION__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
+        self.inner.call_labels(M_LABELPROPAGATION__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_LABELPROPAGATION__PREDICT_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_LABELPROPAGATION__PREDICT_PROBA.get()?, x.into(), dst, None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_LABELPROPAGATION__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
+        self.inner.call_scalar(M_LABELPROPAGATION__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// Class labels (the unlabeled marker -1 left out) (`[c]`, labels).
+    pub fn classes_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"classes_")
+    }
+
+    /// The training rows (`[n,d]`, F32).
+    pub fn x_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"X_")
+    }
+
+    /// Class distribution of each training row (`[n,c]`, F32).
+    pub fn label_distributions_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"label_distributions_")
+    }
+
+    /// Label assigned to each training row (`[n]`, labels).
+    pub fn transduction_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"transduction_")
+    }
+
+    /// Number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
+    }
+
+    /// The iterations run and the propagation loop's milliseconds (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LabelPropagation` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LabelPropagation" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LabelPropagation", saved.estimator())));
+        }
+        Ok(LabelPropagation { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LabelPropagation> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LabelPropagation) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Semi-supervised label spreading over a normalized similarity graph.
+///
+/// Made by [`LabelSpreading::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct LabelSpreading {
+    inner: Estimator,
+}
+
+/// The builder of [`LabelSpreading`]: one setter per parameter of the Python class `LabelSpreading`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct LabelSpreadingBuilder {
+    params: Params,
+}
+
+impl LabelSpreadingBuilder {
+    /// Graph kernel: 'rbf' or 'knn'. Python default: `'rbf'`.
+    pub fn kernel(mut self, value: &str) -> Self {
+        self.params.put_static(c"kernel", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Coefficient of the 'rbf' kernel. Python default: `20`.
+    pub fn gamma(mut self, value: f64) -> Self {
+        self.params.put_static(c"gamma", Value::Float(value));
+        self
+    }
+
+    /// Neighbors of the 'knn' kernel. Python default: `7`.
+    pub fn n_neighbors(mut self, value: i64) -> Self {
+        self.params.put_static(c"n_neighbors", Value::Int(value));
+        self
+    }
+
+    /// Clamping factor in (0, 1): the weight of the neighbors' labels against the initial ones. Python default: `0.2`.
+    pub fn alpha(mut self, value: f64) -> Self {
+        self.params.put_static(c"alpha", Value::Float(value));
+        self
+    }
+
+    /// Maximum number of iterations. Python default: `30`.
+    pub fn max_iter(mut self, value: i64) -> Self {
+        self.params.put_static(c"max_iter", Value::Int(value));
+        self
+    }
+
+    /// Convergence tolerance. Python default: `0.001`.
+    pub fn tol(mut self, value: f64) -> Self {
+        self.params.put_static(c"tol", Value::Float(value));
+        self
+    }
+
+    /// Accepted for scikit-learn compatibility; ignored. Python default: `None`.
+    pub fn n_jobs(mut self, value: Option<i64>) -> Self {
+        self.params.put_static(c"n_jobs", match value { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python.
+    pub fn build(self) -> Result<LabelSpreading> {
+        Ok(LabelSpreading { inner: Estimator::make_static(c"LabelSpreading", self.params)? })
+    }
+}
+
+static M_LABELSPREADING__FIT: MethodCell = MethodCell::new(c"LabelSpreading", c"fit");
+static M_LABELSPREADING__PREDICT: MethodCell = MethodCell::new(c"LabelSpreading", c"predict");
+static M_LABELSPREADING__PREDICT_PROBA: MethodCell = MethodCell::new(c"LabelSpreading", c"predict_proba");
+static M_LABELSPREADING__SCORE: MethodCell = MethodCell::new(c"LabelSpreading", c"score");
+
+impl LabelSpreading {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> LabelSpreadingBuilder {
+        LabelSpreadingBuilder::default()
+    }
+
+    /// `fit` of the Python class: `X`, `y` -> the estimator, fitted in place.
+    pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
+        self.inner.fit_spec(M_LABELSPREADING__FIT.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
+    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
+        self.inner.call_labels(M_LABELSPREADING__PREDICT.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_LABELSPREADING__PREDICT_PROBA.get()?, x.into(), None)
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_LABELSPREADING__PREDICT_PROBA.get()?, x.into(), dst, None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
+        self.inner.call_scalar(M_LABELSPREADING__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
+        self.inner.call_scalar(M_LABELSPREADING__SCORE.get()?, x.into(), Some(y.into()), Some(options))
+    }
+
+    /// Class labels (the unlabeled marker -1 left out) (`[c]`, labels).
+    pub fn classes_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"classes_")
+    }
+
+    /// The training rows (`[n,d]`, F32).
+    pub fn x_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"X_")
+    }
+
+    /// Class distribution of each training row (`[n,c]`, F32).
+    pub fn label_distributions_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"label_distributions_")
+    }
+
+    /// Label assigned to each training row (`[n]`, labels).
+    pub fn transduction_(&self) -> Result<Labels> {
+        self.inner.attribute_labels(c"transduction_")
+    }
+
+    /// Number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
+    }
+
+    /// The iterations run and the propagation loop's milliseconds (`[2]`, F64).
+    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"fit_loop_")
+    }
+
+    /// Number of features seen at `fit` (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit
+    /// (refused in words in `fast` mode and before a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `LabelSpreading` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "LabelSpreading" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no LabelSpreading", saved.estimator())));
+        }
+        Ok(LabelSpreading { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&LabelSpreading> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &LabelSpreading) -> Value {
         Value::from(&e.inner)
     }
 }

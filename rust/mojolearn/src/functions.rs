@@ -4,7 +4,483 @@
 //! path. A wrapper takes the required arrays and parameters; the call builder it returns takes the
 //! optional ones; `call()` runs it. Arrays are borrowed views (no copy); the outputs come back by name.
 //!
-//! The schema of this build serves no function yet.
+//! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+//!   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//!   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//!   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//!   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
 #![forbid(unsafe_code)]
 // a wrapper takes every required argument of the Python function, as many as it has
 #![allow(clippy::too_many_arguments)]
+
+#[allow(unused_imports)]
+use crate::runtime::{ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+
+/// The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
+///
+/// Its outputs: `value` (data). Optional arguments through [`NumericMode`].
+pub fn numeric_mode<'a>() -> NumericMode<'a> {
+    let call = FunctionCall::new();
+    NumericMode { call }
+}
+
+/// The call of [`numeric_mode`]: its optional arguments, then [`NumericMode::call`].
+#[must_use]
+pub struct NumericMode<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> NumericMode<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_NUMERIC_MODE)
+    }
+}
+
+static F_NUMERIC_MODE: FunctionCell = FunctionCell::new(c"numeric_mode");
+
+/// The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
+///
+/// Its outputs: `value` (data). Optional arguments through [`Vendor`].
+pub fn vendor<'a>() -> Vendor<'a> {
+    let call = FunctionCall::new();
+    Vendor { call }
+}
+
+/// The call of [`vendor`]: its optional arguments, then [`Vendor::call`].
+#[must_use]
+pub struct Vendor<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> Vendor<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VENDOR)
+    }
+}
+
+static F_VENDOR: FunctionCell = FunctionCell::new(c"vendor");
+
+/// The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.
+///
+/// Its outputs: `value` (data). Optional arguments through [`GpuArch`].
+pub fn gpu_arch<'a>() -> GpuArch<'a> {
+    let call = FunctionCall::new();
+    GpuArch { call }
+}
+
+/// The call of [`gpu_arch`]: its optional arguments, then [`GpuArch::call`].
+#[must_use]
+pub struct GpuArch<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> GpuArch<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_GPU_ARCH)
+    }
+}
+
+static F_GPU_ARCH: FunctionCell = FunctionCell::new(c"gpu_arch");
+
+/// How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.
+///
+/// Its outputs: `value` (data). Optional arguments through [`GpuArchHow`].
+pub fn gpu_arch_how<'a>() -> GpuArchHow<'a> {
+    let call = FunctionCall::new();
+    GpuArchHow { call }
+}
+
+/// The call of [`gpu_arch_how`]: its optional arguments, then [`GpuArchHow::call`].
+#[must_use]
+pub struct GpuArchHow<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> GpuArchHow<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_GPU_ARCH_HOW)
+    }
+}
+
+static F_GPU_ARCH_HOW: FunctionCell = FunctionCell::new(c"gpu_arch_how");
+
+/// What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash.
+///
+/// Its outputs: `value` (data). Optional arguments through [`RuntimeReport`].
+pub fn runtime_report<'a>() -> RuntimeReport<'a> {
+    let call = FunctionCall::new();
+    RuntimeReport { call }
+}
+
+/// The call of [`runtime_report`]: its optional arguments, then [`RuntimeReport::call`].
+#[must_use]
+pub struct RuntimeReport<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> RuntimeReport<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_RUNTIME_REPORT)
+    }
+}
+
+static F_RUNTIME_REPORT: FunctionCell = FunctionCell::new(c"runtime_report");
+
+/// The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text.
+///
+/// Its outputs: `value` (data). Optional arguments through [`NumericProfile`].
+pub fn numeric_profile<'a>() -> NumericProfile<'a> {
+    let call = FunctionCall::new();
+    NumericProfile { call }
+}
+
+/// The call of [`numeric_profile`]: its optional arguments, then [`NumericProfile::call`].
+#[must_use]
+pub struct NumericProfile<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> NumericProfile<'a> {
+    /// Which default to return: 'inference' or 'training' (default `'inference'`).
+    pub fn use_(mut self, use_: &str) -> Self {
+        let call = &mut self.call;
+        call.value(c"use", Value::Text(use_.to_owned()));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_NUMERIC_PROFILE)
+    }
+}
+
+static F_NUMERIC_PROFILE: FunctionCell = FunctionCell::new(c"numeric_profile");
+
+/// Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.
+///
+/// Its outputs: `value` (data). Optional arguments through [`SetNumericProfile`].
+pub fn set_numeric_profile<'a>(name: &str) -> SetNumericProfile<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"name", Value::Text(name.to_owned()));
+    SetNumericProfile { call }
+}
+
+/// The call of [`set_numeric_profile`]: its optional arguments, then [`SetNumericProfile::call`].
+#[must_use]
+pub struct SetNumericProfile<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> SetNumericProfile<'a> {
+    /// Which default to set: 'inference' or 'training' (default `'inference'`).
+    pub fn use_(mut self, use_: &str) -> Self {
+        let call = &mut self.call;
+        call.value(c"use", Value::Text(use_.to_owned()));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_SET_NUMERIC_PROFILE)
+    }
+}
+
+static F_SET_NUMERIC_PROFILE: FunctionCell = FunctionCell::new(c"set_numeric_profile");
+
+/// Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects).
+///
+/// Its outputs: `value` (data). Optional arguments through [`NumericProfiles`].
+pub fn numeric_profiles<'a>() -> NumericProfiles<'a> {
+    let call = FunctionCall::new();
+    NumericProfiles { call }
+}
+
+/// The call of [`numeric_profiles`]: its optional arguments, then [`NumericProfiles::call`].
+#[must_use]
+pub struct NumericProfiles<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> NumericProfiles<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_NUMERIC_PROFILES)
+    }
+}
+
+static F_NUMERIC_PROFILES: FunctionCell = FunctionCell::new(c"numeric_profiles");
+
+/// Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
+///
+/// Its outputs: `value` (data). Optional arguments through [`NumericProfileMeasured`].
+pub fn numeric_profile_measured<'a>(profile: &str) -> NumericProfileMeasured<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"profile", Value::Text(profile.to_owned()));
+    NumericProfileMeasured { call }
+}
+
+/// The call of [`numeric_profile_measured`]: its optional arguments, then [`NumericProfileMeasured::call`].
+#[must_use]
+pub struct NumericProfileMeasured<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> NumericProfileMeasured<'a> {
+    /// One vendor ('metal', 'cuda' or 'hip'), or None for every measured vendor (default `None`).
+    pub fn vendor(mut self, vendor: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"vendor", match vendor { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_NUMERIC_PROFILE_MEASURED)
+    }
+}
+
+static F_NUMERIC_PROFILE_MEASURED: FunctionCell = FunctionCell::new(c"numeric_profile_measured");
+
+/// KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
+///
+/// Its outputs: `stationary` (array), `statistic` (array). Optional arguments through [`KpssTest`].
+pub fn kpss_test<'a>(y: impl Into<ArrayRef<'a>>) -> KpssTest<'a> {
+    let mut call = FunctionCall::new();
+    call.array(c"y", y.into());
+    KpssTest { call }
+}
+
+/// The call of [`kpss_test`]: its optional arguments, then [`KpssTest::call`].
+#[must_use]
+pub struct KpssTest<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> KpssTest<'a> {
+    /// Order of simple differencing (default `0`).
+    pub fn d(mut self, d: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"d", Value::Int(d));
+        self
+    }
+
+    /// Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2 (default `0`).
+    pub fn d_upper(mut self, d_upper: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"D", Value::Int(d_upper));
+        self
+    }
+
+    /// Seasonal period (default `0`).
+    pub fn s(mut self, s: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"s", Value::Int(s));
+        self
+    }
+
+    /// Significance level (default `0.05`).
+    pub fn pval_threshold(mut self, pval_threshold: f64) -> Self {
+        let call = &mut self.call;
+        call.value(c"pval_threshold", Value::Float(pval_threshold));
+        self
+    }
+
+    /// Also return the test statistic (cuML returns the flags only) (default `False`).
+    pub fn return_statistic(mut self, return_statistic: bool) -> Self {
+        let call = &mut self.call;
+        call.value(c"return_statistic", Value::Bool(return_statistic));
+        self
+    }
+
+    /// Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it (default `None`).
+    pub fn device(mut self, device: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_KPSS_TEST)
+    }
+}
+
+static F_KPSS_TEST: FunctionCell = FunctionCell::new(c"kpss_test");
+
+/// Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
+///
+/// Its outputs: `d` (array). Optional arguments through [`SelectD`].
+pub fn select_d<'a>(y: impl Into<ArrayRef<'a>>) -> SelectD<'a> {
+    let mut call = FunctionCall::new();
+    call.array(c"y", y.into());
+    SelectD { call }
+}
+
+/// The call of [`select_d`]: its optional arguments, then [`SelectD::call`].
+#[must_use]
+pub struct SelectD<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> SelectD<'a> {
+    /// Seasonal differencing applied before the test (default `0`).
+    pub fn d(mut self, d: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"D", Value::Int(d));
+        self
+    }
+
+    /// Seasonal period (default `0`).
+    pub fn s(mut self, s: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"s", Value::Int(s));
+        self
+    }
+
+    /// Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words) (default `None`).
+    pub fn d_max(mut self, d_max: Option<i64>) -> Self {
+        let call = &mut self.call;
+        call.value(c"d_max", match d_max { Some(v) => Value::Int(v), None => Value::None });
+        self
+    }
+
+    /// Significance level of the KPSS test (default `0.05`).
+    pub fn pval_threshold(mut self, pval_threshold: f64) -> Self {
+        let call = &mut self.call;
+        call.value(c"pval_threshold", Value::Float(pval_threshold));
+        self
+    }
+
+    /// Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it (default `None`).
+    pub fn device(mut self, device: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_SELECT_D)
+    }
+}
+
+static F_SELECT_D: FunctionCell = FunctionCell::new(c"select_d");
+
+/// The public module `ensemble`.
+pub mod ensemble {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+
+    /// The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
+    ///
+    /// Its outputs: `learning_rate` (scalar), `has_rate` (scalar). Optional arguments through [`CatboostAutoLearningRate`].
+    pub fn catboost_auto_learning_rate<'a>(loss: &str, n_rows: impl Into<Value>, iterations: impl Into<Value>, use_best_model: bool, boost_from_average: bool) -> CatboostAutoLearningRate<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"loss", Value::Text(loss.to_owned()));
+        call.value(c"n_rows", n_rows.into());
+        call.value(c"iterations", iterations.into());
+        call.value(c"use_best_model", Value::Bool(use_best_model));
+        call.value(c"boost_from_average", Value::Bool(boost_from_average));
+        CatboostAutoLearningRate { call }
+    }
+
+    /// The call of [`catboost_auto_learning_rate`]: its optional arguments, then [`CatboostAutoLearningRate::call`].
+    #[must_use]
+    pub struct CatboostAutoLearningRate<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CatboostAutoLearningRate<'a> {
+        /// Coefficient table to use instead of the GPU learner's (default `None`).
+        pub fn table(mut self, table: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"table", table.into());
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CATBOOST_AUTO_LEARNING_RATE)
+        }
+    }
+
+    static F_CATBOOST_AUTO_LEARNING_RATE: FunctionCell = FunctionCell::new(c"ensemble.catboost_auto_learning_rate");
+
+}

@@ -20,7 +20,7 @@ use core::ffi::{CStr, c_char, c_void};
 pub const LINKED_LIBRARY: &str = env!("MOJOLEARN_LINKED_LIBRARY");
 
 /// The layout of THIS header's functions; bumped on any change of a signature or a meaning.
-pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 9;
+pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 10;
 /// The caller's fields of a `flags` word (ABI 8, above).
 pub const MOJOLEARN_QUERY_MASK: i64 = 65535;
 /// `#define MOJOLEARN_X_STEPS_SHIFT` of the header.
@@ -29,6 +29,10 @@ pub const MOJOLEARN_X_STEPS_SHIFT: i64 = 16;
 pub const fn MOJOLEARN_X_STEPS(t: i64) -> i64 {
     t << MOJOLEARN_X_STEPS_SHIFT
 }
+/// ABI 10 (decision (e)): or-ed into mojolearn_member_outputs' flags (bit 48, above the step field): the ask is a FIT
+/// OUTPUT's (fit_transform / fit_predict), answered from the constructor settings and the given rows / features
+/// whether the state is fitted or not (a refit on new X is never sized by the last fit).
+pub const MOJOLEARN_SIZE_FIT_OUTPUT: i64 = 281474976710656;
 /// `#define MOJOLEARN_DEVICE_GPU` of the header.
 pub const MOJOLEARN_DEVICE_GPU: i64 = 0;
 /// `#define MOJOLEARN_DEVICE_CPU` of the header.
@@ -73,6 +77,21 @@ pub const MOJOLEARN_DTYPE_BF16: i64 = 7;
 /// ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
 /// array in place during the call (an optimizer step's parameters); it must then be float32, row-major.
 pub const MOJOLEARN_ARRAY_INOUT: i64 = 512;
+/// or-ed into x_dtype / an array dtype word: the pointer is a mojolearn_sparse (core/member_csr_input.mojo
+/// MEMBER_LAYOUT_SPARSE)
+pub const MOJOLEARN_LAYOUT_SPARSE: i64 = 1024;
+/// `#define MOJOLEARN_SPARSE_CSR` of the header.
+pub const MOJOLEARN_SPARSE_CSR: i64 = 1;
+/// `#define MOJOLEARN_SPARSE_CSC` of the header.
+pub const MOJOLEARN_SPARSE_CSC: i64 = 2;
+/// `#define MOJOLEARN_SPARSE_COO` of the header.
+pub const MOJOLEARN_SPARSE_COO: i64 = 3;
+/// `#define MOJOLEARN_SPARSE_ONE_BASED` of the header.
+pub const MOJOLEARN_SPARSE_ONE_BASED: i64 = 1;
+/// `#define MOJOLEARN_SPARSE_CANONICAL` of the header.
+pub const MOJOLEARN_SPARSE_CANONICAL: i64 = 2;
+/// `#define MOJOLEARN_SPARSE_WORDS` of the header.
+pub const MOJOLEARN_SPARSE_WORDS: i64 = 12;
 /// Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
 /// Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
 /// X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
@@ -100,9 +119,15 @@ pub const MOJOLEARN_LAYOUT_COLUMN_MAJOR: i64 = 256;
 /// - SCORE takes its y as TEXT labels in the same form (a label the fit did not see is a miss);
 /// - a save keeps classes_ (its TEXT bytes) beside the blocks and mojolearn_member_labels_restore gives it back
 /// (dtype MOJOLEARN_DTYPE_TEXT);
-/// - digest_ of such a fit is refused in words (Python hashes a fit on str labels by its public attributes).
-/// A TEXT y is refused unless classes is MOJOLEARN_CLASSES_LABELS; a partial fit takes class codes only. Numeric labels
-/// keep their path (PREDICT writes the labels themselves); class codes with their count (classes > 0) stay valid.
+/// - digest_ of such a fit is served: classes_ is hashed as its text (lane M-DIGEST);
+/// - TRANSFORM takes its y as TEXT labels in the same form too (ABI 10: a label transformer's transform, a
+/// splitter's split).
+/// A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS. A PARTIAL fit on labels (ABI 10, lanes
+/// M-NB / M-MLPSEQ) codes y against the FIRST call's classes: its `classes` (labels) travels as the partial_fit keyword
+/// `classes` (an ARRAY / INTEGERS of numbers, or a TEXTS list), Python's classes=; a later call without it uses the
+/// first call's. An output='sequence' recurrent predict is sized n x (T width) by mojolearn_member_outputs. Numeric
+/// labels keep their path (PREDICT writes the labels themselves); class codes with their count (classes > 0) stay
+/// valid.
 pub const MOJOLEARN_CLASSES_LABELS: i64 = -1;
 /// `#define MOJOLEARN_OP_CAPABILITIES` of the header.
 pub const MOJOLEARN_OP_CAPABILITIES: i64 = 0;
@@ -352,6 +377,16 @@ pub const MOJOLEARN_VALUE_ESTIMATOR_LIST: i64 = 9;
 /// ABI 9: n tensor ids of a neural session (integers[i] the count, handles[i] the ids): the neural surface's value
 /// kind, read from wave 2 on; refused in words before.
 pub const MOJOLEARN_VALUE_TENSORS: i64 = 10;
+/// ABI 10 (decision (c)): INTEGERS, an EXACT int64 array (naive Bayes classes above 2^53, a GBDT's index lists, an int
+/// list Python checks by type): integers[i] its element count, numbers[i] its columns (0: a vector, as ARRAY), tuples[i]
+/// points at its int64 elements row-major. TEXTS, a list of texts (Harmony's reference values, a categories list, a
+/// partial_fit's text classes): integers[i] its item count, texts[i] points at that many NUL-ended UTF-8 values back to
+/// back (a value holding a NUL cannot be passed). Both borrowed for the call; the core keeps the exact elements beside
+/// their float64 view (core/member_schema_types.mojo SchemaValue.exact / .texts), and get_param answers the kind they
+/// were given as (mojolearn_estimator_get_param_items: the elements).
+pub const MOJOLEARN_VALUE_INTEGERS: i64 = 11;
+/// `#define MOJOLEARN_VALUE_TEXTS` of the header.
+pub const MOJOLEARN_VALUE_TEXTS: i64 = 12;
 /// `#define MOJOLEARN_HANDLE_DROP` of the header.
 pub const MOJOLEARN_HANDLE_DROP: i64 = -1;
 /// `#define MOJOLEARN_HANDLE_PASSTHROUGH` of the header.
@@ -385,6 +420,12 @@ pub const MOJOLEARN_INPUT_SCALARS: i64 = 1024;
 /// MOJOLEARN_INPUT_Y and without this bit refuses a missing y in Python's words ("TypeError: <Estimator>.fit() missing
 /// 1 required positional argument: 'y'"), after an unknown keyword and before any stage: no adapter decides it.
 pub const MOJOLEARN_INPUT_Y_OPTIONAL: i64 = 2048;
+/// ABI 10 (decision (g), C_LIBRARY_SPARSE_INPUT.md 2.4): the method's X may be a sparse descriptor (mojolearn_sparse,
+/// MOJOLEARN_LAYOUT_SPARSE). 4096, not the design's 2048, which MOJOLEARN_INPUT_Y_OPTIONAL took first.
+pub const MOJOLEARN_INPUT_SPARSE: i64 = 4096;
+/// ABI 10 (lane audit-p3-m-xcl X3; schema "y:batch[n,c]"): y is handed to the member AS GIVEN (no label encoding, no
+/// cast): Harmony's batch covariates. SCHEMA_INPUT_Y_RAW in core/member_schema_types.mojo.
+pub const MOJOLEARN_INPUT_Y_RAW: i64 = 8192;
 /// Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
 /// double (mojolearn_member_call's *value: score).
 pub const MOJOLEARN_OUTPUT_SELF: i64 = 0;
@@ -452,9 +493,9 @@ pub const MOJOLEARN_FUNCTION_RANK_1_OR_2: i64 = 12;
 /// (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words).
 pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 160;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 200;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 478723978998431777;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 416756556006838937;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -499,12 +540,66 @@ pub const MOJOLEARN_NOTICE_SCORE_FAILED: i64 = 18;
 pub const MOJOLEARN_NOTICE_UMAP_INIT: i64 = 19;
 /// `#define MOJOLEARN_NOTICE_UMAP_NEIGHBORS` of the header.
 pub const MOJOLEARN_NOTICE_UMAP_NEIGHBORS: i64 = 20;
+/// `#define MOJOLEARN_NOTICE_HDBSCAN_NO_CLUSTERS` of the header.
+pub const MOJOLEARN_NOTICE_HDBSCAN_NO_CLUSTERS: i64 = 21;
+/// `#define MOJOLEARN_NOTICE_SAMPLER_SPACE` of the header.
+pub const MOJOLEARN_NOTICE_SAMPLER_SPACE: i64 = 22;
+/// `#define MOJOLEARN_NOTICE_RADIUS_NAN` of the header.
+pub const MOJOLEARN_NOTICE_RADIUS_NAN: i64 = 23;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_USER` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_USER: i64 = 1;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_RUNTIME` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_RUNTIME: i64 = 2;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC: i64 = 3;
+/// `#define MOJOLEARN_EST_IVFPQINDEX` of the header.
+pub const MOJOLEARN_EST_IVFPQINDEX: &CStr = c"IVFPQIndex";
+/// `#define MOJOLEARN_EST_IVFPQINDEX_FAMILY` of the header.
+pub const MOJOLEARN_EST_IVFPQINDEX_FAMILY: i64 = MOJOLEARN_FAMILY_NEIGHBORS;
+/// `#define MOJOLEARN_EST_IVFPQINDEX_KIND` of the header.
+pub const MOJOLEARN_EST_IVFPQINDEX_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_IVFPQINDEX_PARAMS` of the header.
+pub const MOJOLEARN_EST_IVFPQINDEX_PARAMS: i64 = 9;
+/// `#define MOJOLEARN_EST_IVFPQINDEX_DEVICES` of the header.
+pub const MOJOLEARN_EST_IVFPQINDEX_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_IVFPQINDEX_MODES` of the header.
+pub const MOJOLEARN_EST_IVFPQINDEX_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_IVFSQINDEX` of the header.
+pub const MOJOLEARN_EST_IVFSQINDEX: &CStr = c"IVFSQIndex";
+/// `#define MOJOLEARN_EST_IVFSQINDEX_FAMILY` of the header.
+pub const MOJOLEARN_EST_IVFSQINDEX_FAMILY: i64 = MOJOLEARN_FAMILY_NEIGHBORS;
+/// `#define MOJOLEARN_EST_IVFSQINDEX_KIND` of the header.
+pub const MOJOLEARN_EST_IVFSQINDEX_KIND: i64 = 8;
+/// `#define MOJOLEARN_EST_IVFSQINDEX_PARAMS` of the header.
+pub const MOJOLEARN_EST_IVFSQINDEX_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_IVFSQINDEX_DEVICES` of the header.
+pub const MOJOLEARN_EST_IVFSQINDEX_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_IVFSQINDEX_MODES` of the header.
+pub const MOJOLEARN_EST_IVFSQINDEX_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_IVFRABITQINDEX` of the header.
+pub const MOJOLEARN_EST_IVFRABITQINDEX: &CStr = c"IVFRaBitQIndex";
+/// `#define MOJOLEARN_EST_IVFRABITQINDEX_FAMILY` of the header.
+pub const MOJOLEARN_EST_IVFRABITQINDEX_FAMILY: i64 = MOJOLEARN_FAMILY_NEIGHBORS;
+/// `#define MOJOLEARN_EST_IVFRABITQINDEX_KIND` of the header.
+pub const MOJOLEARN_EST_IVFRABITQINDEX_KIND: i64 = 9;
+/// `#define MOJOLEARN_EST_IVFRABITQINDEX_PARAMS` of the header.
+pub const MOJOLEARN_EST_IVFRABITQINDEX_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_IVFRABITQINDEX_DEVICES` of the header.
+pub const MOJOLEARN_EST_IVFRABITQINDEX_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_IVFRABITQINDEX_MODES` of the header.
+pub const MOJOLEARN_EST_IVFRABITQINDEX_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CAGRAINDEX` of the header.
+pub const MOJOLEARN_EST_CAGRAINDEX: &CStr = c"CagraIndex";
+/// `#define MOJOLEARN_EST_CAGRAINDEX_FAMILY` of the header.
+pub const MOJOLEARN_EST_CAGRAINDEX_FAMILY: i64 = MOJOLEARN_FAMILY_NEIGHBORS;
+/// `#define MOJOLEARN_EST_CAGRAINDEX_KIND` of the header.
+pub const MOJOLEARN_EST_CAGRAINDEX_KIND: i64 = 10;
+/// `#define MOJOLEARN_EST_CAGRAINDEX_PARAMS` of the header.
+pub const MOJOLEARN_EST_CAGRAINDEX_PARAMS: i64 = 9;
+/// `#define MOJOLEARN_EST_CAGRAINDEX_DEVICES` of the header.
+pub const MOJOLEARN_EST_CAGRAINDEX_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CAGRAINDEX_MODES` of the header.
+pub const MOJOLEARN_EST_CAGRAINDEX_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_ELASTICNET` of the header.
 pub const MOJOLEARN_EST_ELASTICNET: &CStr = c"ElasticNet";
 /// `#define MOJOLEARN_EST_ELASTICNET_FAMILY` of the header.
@@ -853,6 +948,18 @@ pub const MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_PARAMS: i64 = 6;
 pub const MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_MODES` of the header.
 pub const MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_HOSTGBDT` of the header.
+pub const MOJOLEARN_EST_HOSTGBDT: &CStr = c"HostGBDT";
+/// `#define MOJOLEARN_EST_HOSTGBDT_FAMILY` of the header.
+pub const MOJOLEARN_EST_HOSTGBDT_FAMILY: i64 = MOJOLEARN_FAMILY_GBDT;
+/// `#define MOJOLEARN_EST_HOSTGBDT_KIND` of the header.
+pub const MOJOLEARN_EST_HOSTGBDT_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_HOSTGBDT_PARAMS` of the header.
+pub const MOJOLEARN_EST_HOSTGBDT_PARAMS: i64 = 9;
+/// `#define MOJOLEARN_EST_HOSTGBDT_DEVICES` of the header.
+pub const MOJOLEARN_EST_HOSTGBDT_DEVICES: i64 = 2;
+/// `#define MOJOLEARN_EST_HOSTGBDT_MODES` of the header.
+pub const MOJOLEARN_EST_HOSTGBDT_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR` of the header.
 pub const MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR: &CStr = c"GaussianProcessRegressor";
 /// `#define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_FAMILY` of the header.
@@ -877,6 +984,102 @@ pub const MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_PARAMS: i64 = 11;
 pub const MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_MODES` of the header.
 pub const MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_CONSTANTKERNEL` of the header.
+pub const MOJOLEARN_EST_CONSTANTKERNEL: &CStr = c"ConstantKernel";
+/// `#define MOJOLEARN_EST_CONSTANTKERNEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_CONSTANTKERNEL_FAMILY: i64 = MOJOLEARN_FAMILY_GP;
+/// `#define MOJOLEARN_EST_CONSTANTKERNEL_KIND` of the header.
+pub const MOJOLEARN_EST_CONSTANTKERNEL_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_CONSTANTKERNEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_CONSTANTKERNEL_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_CONSTANTKERNEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_CONSTANTKERNEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_CONSTANTKERNEL_MODES` of the header.
+pub const MOJOLEARN_EST_CONSTANTKERNEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_WHITEKERNEL` of the header.
+pub const MOJOLEARN_EST_WHITEKERNEL: &CStr = c"WhiteKernel";
+/// `#define MOJOLEARN_EST_WHITEKERNEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_WHITEKERNEL_FAMILY: i64 = MOJOLEARN_FAMILY_GP;
+/// `#define MOJOLEARN_EST_WHITEKERNEL_KIND` of the header.
+pub const MOJOLEARN_EST_WHITEKERNEL_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_WHITEKERNEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_WHITEKERNEL_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_WHITEKERNEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_WHITEKERNEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_WHITEKERNEL_MODES` of the header.
+pub const MOJOLEARN_EST_WHITEKERNEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_RBF` of the header.
+pub const MOJOLEARN_EST_RBF: &CStr = c"RBF";
+/// `#define MOJOLEARN_EST_RBF_FAMILY` of the header.
+pub const MOJOLEARN_EST_RBF_FAMILY: i64 = MOJOLEARN_FAMILY_GP;
+/// `#define MOJOLEARN_EST_RBF_KIND` of the header.
+pub const MOJOLEARN_EST_RBF_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_RBF_PARAMS` of the header.
+pub const MOJOLEARN_EST_RBF_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_RBF_DEVICES` of the header.
+pub const MOJOLEARN_EST_RBF_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_RBF_MODES` of the header.
+pub const MOJOLEARN_EST_RBF_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MATERN` of the header.
+pub const MOJOLEARN_EST_MATERN: &CStr = c"Matern";
+/// `#define MOJOLEARN_EST_MATERN_FAMILY` of the header.
+pub const MOJOLEARN_EST_MATERN_FAMILY: i64 = MOJOLEARN_FAMILY_GP;
+/// `#define MOJOLEARN_EST_MATERN_KIND` of the header.
+pub const MOJOLEARN_EST_MATERN_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_MATERN_PARAMS` of the header.
+pub const MOJOLEARN_EST_MATERN_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_MATERN_DEVICES` of the header.
+pub const MOJOLEARN_EST_MATERN_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MATERN_MODES` of the header.
+pub const MOJOLEARN_EST_MATERN_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_TANIMOTOKERNEL` of the header.
+pub const MOJOLEARN_EST_TANIMOTOKERNEL: &CStr = c"TanimotoKernel";
+/// `#define MOJOLEARN_EST_TANIMOTOKERNEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_TANIMOTOKERNEL_FAMILY: i64 = MOJOLEARN_FAMILY_GP;
+/// `#define MOJOLEARN_EST_TANIMOTOKERNEL_KIND` of the header.
+pub const MOJOLEARN_EST_TANIMOTOKERNEL_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_TANIMOTOKERNEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_TANIMOTOKERNEL_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_TANIMOTOKERNEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_TANIMOTOKERNEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_TANIMOTOKERNEL_MODES` of the header.
+pub const MOJOLEARN_EST_TANIMOTOKERNEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MINMAXKERNEL` of the header.
+pub const MOJOLEARN_EST_MINMAXKERNEL: &CStr = c"MinMaxKernel";
+/// `#define MOJOLEARN_EST_MINMAXKERNEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_MINMAXKERNEL_FAMILY: i64 = MOJOLEARN_FAMILY_GP;
+/// `#define MOJOLEARN_EST_MINMAXKERNEL_KIND` of the header.
+pub const MOJOLEARN_EST_MINMAXKERNEL_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_MINMAXKERNEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_MINMAXKERNEL_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_MINMAXKERNEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_MINMAXKERNEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MINMAXKERNEL_MODES` of the header.
+pub const MOJOLEARN_EST_MINMAXKERNEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SUM` of the header.
+pub const MOJOLEARN_EST_SUM: &CStr = c"Sum";
+/// `#define MOJOLEARN_EST_SUM_FAMILY` of the header.
+pub const MOJOLEARN_EST_SUM_FAMILY: i64 = MOJOLEARN_FAMILY_GP;
+/// `#define MOJOLEARN_EST_SUM_KIND` of the header.
+pub const MOJOLEARN_EST_SUM_KIND: i64 = 8;
+/// `#define MOJOLEARN_EST_SUM_PARAMS` of the header.
+pub const MOJOLEARN_EST_SUM_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_SUM_DEVICES` of the header.
+pub const MOJOLEARN_EST_SUM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SUM_MODES` of the header.
+pub const MOJOLEARN_EST_SUM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PRODUCT` of the header.
+pub const MOJOLEARN_EST_PRODUCT: &CStr = c"Product";
+/// `#define MOJOLEARN_EST_PRODUCT_FAMILY` of the header.
+pub const MOJOLEARN_EST_PRODUCT_FAMILY: i64 = MOJOLEARN_FAMILY_GP;
+/// `#define MOJOLEARN_EST_PRODUCT_KIND` of the header.
+pub const MOJOLEARN_EST_PRODUCT_KIND: i64 = 9;
+/// `#define MOJOLEARN_EST_PRODUCT_PARAMS` of the header.
+pub const MOJOLEARN_EST_PRODUCT_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_PRODUCT_DEVICES` of the header.
+pub const MOJOLEARN_EST_PRODUCT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PRODUCT_MODES` of the header.
+pub const MOJOLEARN_EST_PRODUCT_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_HDBSCAN` of the header.
 pub const MOJOLEARN_EST_HDBSCAN: &CStr = c"HDBSCAN";
 /// `#define MOJOLEARN_EST_HDBSCAN_FAMILY` of the header.
@@ -1537,6 +1740,30 @@ pub const MOJOLEARN_EST_LABELBINARIZER_PARAMS: i64 = 4;
 pub const MOJOLEARN_EST_LABELBINARIZER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_LABELBINARIZER_MODES` of the header.
 pub const MOJOLEARN_EST_LABELBINARIZER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTILABELBINARIZER` of the header.
+pub const MOJOLEARN_EST_MULTILABELBINARIZER: &CStr = c"MultiLabelBinarizer";
+/// `#define MOJOLEARN_EST_MULTILABELBINARIZER_FAMILY` of the header.
+pub const MOJOLEARN_EST_MULTILABELBINARIZER_FAMILY: i64 = MOJOLEARN_FAMILY_PREP;
+/// `#define MOJOLEARN_EST_MULTILABELBINARIZER_KIND` of the header.
+pub const MOJOLEARN_EST_MULTILABELBINARIZER_KIND: i64 = 18;
+/// `#define MOJOLEARN_EST_MULTILABELBINARIZER_PARAMS` of the header.
+pub const MOJOLEARN_EST_MULTILABELBINARIZER_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTILABELBINARIZER_DEVICES` of the header.
+pub const MOJOLEARN_EST_MULTILABELBINARIZER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTILABELBINARIZER_MODES` of the header.
+pub const MOJOLEARN_EST_MULTILABELBINARIZER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SCRUBLET` of the header.
+pub const MOJOLEARN_EST_SCRUBLET: &CStr = c"Scrublet";
+/// `#define MOJOLEARN_EST_SCRUBLET_FAMILY` of the header.
+pub const MOJOLEARN_EST_SCRUBLET_FAMILY: i64 = MOJOLEARN_FAMILY_PREP;
+/// `#define MOJOLEARN_EST_SCRUBLET_KIND` of the header.
+pub const MOJOLEARN_EST_SCRUBLET_KIND: i64 = 19;
+/// `#define MOJOLEARN_EST_SCRUBLET_PARAMS` of the header.
+pub const MOJOLEARN_EST_SCRUBLET_PARAMS: i64 = 10;
+/// `#define MOJOLEARN_EST_SCRUBLET_DEVICES` of the header.
+pub const MOJOLEARN_EST_SCRUBLET_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SCRUBLET_MODES` of the header.
+pub const MOJOLEARN_EST_SCRUBLET_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_STANDARDSCALER` of the header.
 pub const MOJOLEARN_EST_STANDARDSCALER: &CStr = c"StandardScaler";
 /// `#define MOJOLEARN_EST_STANDARDSCALER_FAMILY` of the header.
@@ -1777,6 +2004,234 @@ pub const MOJOLEARN_EST_SPECTRALEMBEDDING_PARAMS: i64 = 9;
 pub const MOJOLEARN_EST_SPECTRALEMBEDDING_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SPECTRALEMBEDDING_MODES` of the header.
 pub const MOJOLEARN_EST_SPECTRALEMBEDDING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_KFOLD` of the header.
+pub const MOJOLEARN_EST_KFOLD: &CStr = c"KFold";
+/// `#define MOJOLEARN_EST_KFOLD_FAMILY` of the header.
+pub const MOJOLEARN_EST_KFOLD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_KFOLD_KIND` of the header.
+pub const MOJOLEARN_EST_KFOLD_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_KFOLD_PARAMS` of the header.
+pub const MOJOLEARN_EST_KFOLD_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_KFOLD_DEVICES` of the header.
+pub const MOJOLEARN_EST_KFOLD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_KFOLD_MODES` of the header.
+pub const MOJOLEARN_EST_KFOLD_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_STRATIFIEDKFOLD` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDKFOLD: &CStr = c"StratifiedKFold";
+/// `#define MOJOLEARN_EST_STRATIFIEDKFOLD_FAMILY` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDKFOLD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_STRATIFIEDKFOLD_KIND` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDKFOLD_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_STRATIFIEDKFOLD_PARAMS` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDKFOLD_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_STRATIFIEDKFOLD_DEVICES` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDKFOLD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_STRATIFIEDKFOLD_MODES` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDKFOLD_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GROUPKFOLD` of the header.
+pub const MOJOLEARN_EST_GROUPKFOLD: &CStr = c"GroupKFold";
+/// `#define MOJOLEARN_EST_GROUPKFOLD_FAMILY` of the header.
+pub const MOJOLEARN_EST_GROUPKFOLD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_GROUPKFOLD_KIND` of the header.
+pub const MOJOLEARN_EST_GROUPKFOLD_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_GROUPKFOLD_PARAMS` of the header.
+pub const MOJOLEARN_EST_GROUPKFOLD_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_GROUPKFOLD_DEVICES` of the header.
+pub const MOJOLEARN_EST_GROUPKFOLD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GROUPKFOLD_MODES` of the header.
+pub const MOJOLEARN_EST_GROUPKFOLD_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_STRATIFIEDGROUPKFOLD` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDGROUPKFOLD: &CStr = c"StratifiedGroupKFold";
+/// `#define MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_FAMILY` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_KIND` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_PARAMS` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_DEVICES` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_MODES` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDGROUPKFOLD_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_TIMESERIESSPLIT` of the header.
+pub const MOJOLEARN_EST_TIMESERIESSPLIT: &CStr = c"TimeSeriesSplit";
+/// `#define MOJOLEARN_EST_TIMESERIESSPLIT_FAMILY` of the header.
+pub const MOJOLEARN_EST_TIMESERIESSPLIT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_TIMESERIESSPLIT_KIND` of the header.
+pub const MOJOLEARN_EST_TIMESERIESSPLIT_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_TIMESERIESSPLIT_PARAMS` of the header.
+pub const MOJOLEARN_EST_TIMESERIESSPLIT_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_TIMESERIESSPLIT_DEVICES` of the header.
+pub const MOJOLEARN_EST_TIMESERIESSPLIT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_TIMESERIESSPLIT_MODES` of the header.
+pub const MOJOLEARN_EST_TIMESERIESSPLIT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEAVEONEOUT` of the header.
+pub const MOJOLEARN_EST_LEAVEONEOUT: &CStr = c"LeaveOneOut";
+/// `#define MOJOLEARN_EST_LEAVEONEOUT_FAMILY` of the header.
+pub const MOJOLEARN_EST_LEAVEONEOUT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_LEAVEONEOUT_KIND` of the header.
+pub const MOJOLEARN_EST_LEAVEONEOUT_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_LEAVEONEOUT_PARAMS` of the header.
+pub const MOJOLEARN_EST_LEAVEONEOUT_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_LEAVEONEOUT_DEVICES` of the header.
+pub const MOJOLEARN_EST_LEAVEONEOUT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEAVEONEOUT_MODES` of the header.
+pub const MOJOLEARN_EST_LEAVEONEOUT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEAVEPOUT` of the header.
+pub const MOJOLEARN_EST_LEAVEPOUT: &CStr = c"LeavePOut";
+/// `#define MOJOLEARN_EST_LEAVEPOUT_FAMILY` of the header.
+pub const MOJOLEARN_EST_LEAVEPOUT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_LEAVEPOUT_KIND` of the header.
+pub const MOJOLEARN_EST_LEAVEPOUT_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_LEAVEPOUT_PARAMS` of the header.
+pub const MOJOLEARN_EST_LEAVEPOUT_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_LEAVEPOUT_DEVICES` of the header.
+pub const MOJOLEARN_EST_LEAVEPOUT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEAVEPOUT_MODES` of the header.
+pub const MOJOLEARN_EST_LEAVEPOUT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEAVEONEGROUPOUT` of the header.
+pub const MOJOLEARN_EST_LEAVEONEGROUPOUT: &CStr = c"LeaveOneGroupOut";
+/// `#define MOJOLEARN_EST_LEAVEONEGROUPOUT_FAMILY` of the header.
+pub const MOJOLEARN_EST_LEAVEONEGROUPOUT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_LEAVEONEGROUPOUT_KIND` of the header.
+pub const MOJOLEARN_EST_LEAVEONEGROUPOUT_KIND: i64 = 8;
+/// `#define MOJOLEARN_EST_LEAVEONEGROUPOUT_PARAMS` of the header.
+pub const MOJOLEARN_EST_LEAVEONEGROUPOUT_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_LEAVEONEGROUPOUT_DEVICES` of the header.
+pub const MOJOLEARN_EST_LEAVEONEGROUPOUT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEAVEONEGROUPOUT_MODES` of the header.
+pub const MOJOLEARN_EST_LEAVEONEGROUPOUT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEAVEPGROUPSOUT` of the header.
+pub const MOJOLEARN_EST_LEAVEPGROUPSOUT: &CStr = c"LeavePGroupsOut";
+/// `#define MOJOLEARN_EST_LEAVEPGROUPSOUT_FAMILY` of the header.
+pub const MOJOLEARN_EST_LEAVEPGROUPSOUT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_LEAVEPGROUPSOUT_KIND` of the header.
+pub const MOJOLEARN_EST_LEAVEPGROUPSOUT_KIND: i64 = 9;
+/// `#define MOJOLEARN_EST_LEAVEPGROUPSOUT_PARAMS` of the header.
+pub const MOJOLEARN_EST_LEAVEPGROUPSOUT_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_LEAVEPGROUPSOUT_DEVICES` of the header.
+pub const MOJOLEARN_EST_LEAVEPGROUPSOUT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LEAVEPGROUPSOUT_MODES` of the header.
+pub const MOJOLEARN_EST_LEAVEPGROUPSOUT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PREDEFINEDSPLIT` of the header.
+pub const MOJOLEARN_EST_PREDEFINEDSPLIT: &CStr = c"PredefinedSplit";
+/// `#define MOJOLEARN_EST_PREDEFINEDSPLIT_FAMILY` of the header.
+pub const MOJOLEARN_EST_PREDEFINEDSPLIT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_PREDEFINEDSPLIT_KIND` of the header.
+pub const MOJOLEARN_EST_PREDEFINEDSPLIT_KIND: i64 = 10;
+/// `#define MOJOLEARN_EST_PREDEFINEDSPLIT_PARAMS` of the header.
+pub const MOJOLEARN_EST_PREDEFINEDSPLIT_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_PREDEFINEDSPLIT_DEVICES` of the header.
+pub const MOJOLEARN_EST_PREDEFINEDSPLIT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PREDEFINEDSPLIT_MODES` of the header.
+pub const MOJOLEARN_EST_PREDEFINEDSPLIT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SHUFFLESPLIT` of the header.
+pub const MOJOLEARN_EST_SHUFFLESPLIT: &CStr = c"ShuffleSplit";
+/// `#define MOJOLEARN_EST_SHUFFLESPLIT_FAMILY` of the header.
+pub const MOJOLEARN_EST_SHUFFLESPLIT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_SHUFFLESPLIT_KIND` of the header.
+pub const MOJOLEARN_EST_SHUFFLESPLIT_KIND: i64 = 11;
+/// `#define MOJOLEARN_EST_SHUFFLESPLIT_PARAMS` of the header.
+pub const MOJOLEARN_EST_SHUFFLESPLIT_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_SHUFFLESPLIT_DEVICES` of the header.
+pub const MOJOLEARN_EST_SHUFFLESPLIT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SHUFFLESPLIT_MODES` of the header.
+pub const MOJOLEARN_EST_SHUFFLESPLIT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GROUPSHUFFLESPLIT` of the header.
+pub const MOJOLEARN_EST_GROUPSHUFFLESPLIT: &CStr = c"GroupShuffleSplit";
+/// `#define MOJOLEARN_EST_GROUPSHUFFLESPLIT_FAMILY` of the header.
+pub const MOJOLEARN_EST_GROUPSHUFFLESPLIT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_GROUPSHUFFLESPLIT_KIND` of the header.
+pub const MOJOLEARN_EST_GROUPSHUFFLESPLIT_KIND: i64 = 12;
+/// `#define MOJOLEARN_EST_GROUPSHUFFLESPLIT_PARAMS` of the header.
+pub const MOJOLEARN_EST_GROUPSHUFFLESPLIT_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_GROUPSHUFFLESPLIT_DEVICES` of the header.
+pub const MOJOLEARN_EST_GROUPSHUFFLESPLIT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GROUPSHUFFLESPLIT_MODES` of the header.
+pub const MOJOLEARN_EST_GROUPSHUFFLESPLIT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT: &CStr = c"StratifiedShuffleSplit";
+/// `#define MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_FAMILY` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_KIND` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_KIND: i64 = 13;
+/// `#define MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_PARAMS` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_DEVICES` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_MODES` of the header.
+pub const MOJOLEARN_EST_STRATIFIEDSHUFFLESPLIT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_REPEATEDKFOLD` of the header.
+pub const MOJOLEARN_EST_REPEATEDKFOLD: &CStr = c"RepeatedKFold";
+/// `#define MOJOLEARN_EST_REPEATEDKFOLD_FAMILY` of the header.
+pub const MOJOLEARN_EST_REPEATEDKFOLD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_REPEATEDKFOLD_KIND` of the header.
+pub const MOJOLEARN_EST_REPEATEDKFOLD_KIND: i64 = 14;
+/// `#define MOJOLEARN_EST_REPEATEDKFOLD_PARAMS` of the header.
+pub const MOJOLEARN_EST_REPEATEDKFOLD_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_REPEATEDKFOLD_DEVICES` of the header.
+pub const MOJOLEARN_EST_REPEATEDKFOLD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_REPEATEDKFOLD_MODES` of the header.
+pub const MOJOLEARN_EST_REPEATEDKFOLD_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD` of the header.
+pub const MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD: &CStr = c"RepeatedStratifiedKFold";
+/// `#define MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_FAMILY` of the header.
+pub const MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_KIND` of the header.
+pub const MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_KIND: i64 = 15;
+/// `#define MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_PARAMS` of the header.
+pub const MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_DEVICES` of the header.
+pub const MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_MODES` of the header.
+pub const MOJOLEARN_EST_REPEATEDSTRATIFIEDKFOLD_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PARAMETERGRID` of the header.
+pub const MOJOLEARN_EST_PARAMETERGRID: &CStr = c"ParameterGrid";
+/// `#define MOJOLEARN_EST_PARAMETERGRID_FAMILY` of the header.
+pub const MOJOLEARN_EST_PARAMETERGRID_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_PARAMETERGRID_KIND` of the header.
+pub const MOJOLEARN_EST_PARAMETERGRID_KIND: i64 = 20;
+/// `#define MOJOLEARN_EST_PARAMETERGRID_PARAMS` of the header.
+pub const MOJOLEARN_EST_PARAMETERGRID_PARAMS: i64 = 1;
+/// `#define MOJOLEARN_EST_PARAMETERGRID_DEVICES` of the header.
+pub const MOJOLEARN_EST_PARAMETERGRID_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PARAMETERGRID_MODES` of the header.
+pub const MOJOLEARN_EST_PARAMETERGRID_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PARAMETERSAMPLER` of the header.
+pub const MOJOLEARN_EST_PARAMETERSAMPLER: &CStr = c"ParameterSampler";
+/// `#define MOJOLEARN_EST_PARAMETERSAMPLER_FAMILY` of the header.
+pub const MOJOLEARN_EST_PARAMETERSAMPLER_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_PARAMETERSAMPLER_KIND` of the header.
+pub const MOJOLEARN_EST_PARAMETERSAMPLER_KIND: i64 = 21;
+/// `#define MOJOLEARN_EST_PARAMETERSAMPLER_PARAMS` of the header.
+pub const MOJOLEARN_EST_PARAMETERSAMPLER_PARAMS: i64 = 3;
+/// `#define MOJOLEARN_EST_PARAMETERSAMPLER_DEVICES` of the header.
+pub const MOJOLEARN_EST_PARAMETERSAMPLER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PARAMETERSAMPLER_MODES` of the header.
+pub const MOJOLEARN_EST_PARAMETERSAMPLER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_PERMUTATIONMETHOD` of the header.
+pub const MOJOLEARN_EST_PERMUTATIONMETHOD: &CStr = c"PermutationMethod";
+/// `#define MOJOLEARN_EST_PERMUTATIONMETHOD_FAMILY` of the header.
+pub const MOJOLEARN_EST_PERMUTATIONMETHOD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_PERMUTATIONMETHOD_KIND` of the header.
+pub const MOJOLEARN_EST_PERMUTATIONMETHOD_KIND: i64 = 22;
+/// `#define MOJOLEARN_EST_PERMUTATIONMETHOD_PARAMS` of the header.
+pub const MOJOLEARN_EST_PERMUTATIONMETHOD_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_PERMUTATIONMETHOD_DEVICES` of the header.
+pub const MOJOLEARN_EST_PERMUTATIONMETHOD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_PERMUTATIONMETHOD_MODES` of the header.
+pub const MOJOLEARN_EST_PERMUTATIONMETHOD_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MONTECARLOMETHOD` of the header.
+pub const MOJOLEARN_EST_MONTECARLOMETHOD: &CStr = c"MonteCarloMethod";
+/// `#define MOJOLEARN_EST_MONTECARLOMETHOD_FAMILY` of the header.
+pub const MOJOLEARN_EST_MONTECARLOMETHOD_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_MONTECARLOMETHOD_KIND` of the header.
+pub const MOJOLEARN_EST_MONTECARLOMETHOD_KIND: i64 = 23;
+/// `#define MOJOLEARN_EST_MONTECARLOMETHOD_PARAMS` of the header.
+pub const MOJOLEARN_EST_MONTECARLOMETHOD_PARAMS: i64 = 4;
+/// `#define MOJOLEARN_EST_MONTECARLOMETHOD_DEVICES` of the header.
+pub const MOJOLEARN_EST_MONTECARLOMETHOD_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MONTECARLOMETHOD_MODES` of the header.
+pub const MOJOLEARN_EST_MONTECARLOMETHOD_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_DECISIONTREECLASSIFIER` of the header.
 pub const MOJOLEARN_EST_DECISIONTREECLASSIFIER: &CStr = c"DecisionTreeClassifier";
 /// `#define MOJOLEARN_EST_DECISIONTREECLASSIFIER_FAMILY` of the header.
@@ -1801,6 +2256,42 @@ pub const MOJOLEARN_EST_DECISIONTREEREGRESSOR_PARAMS: i64 = 16;
 pub const MOJOLEARN_EST_DECISIONTREEREGRESSOR_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_DECISIONTREEREGRESSOR_MODES` of the header.
 pub const MOJOLEARN_EST_DECISIONTREEREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMTREESEMBEDDING` of the header.
+pub const MOJOLEARN_EST_RANDOMTREESEMBEDDING: &CStr = c"RandomTreesEmbedding";
+/// `#define MOJOLEARN_EST_RANDOMTREESEMBEDDING_FAMILY` of the header.
+pub const MOJOLEARN_EST_RANDOMTREESEMBEDDING_FAMILY: i64 = MOJOLEARN_FAMILY_EXTRA_TREES;
+/// `#define MOJOLEARN_EST_RANDOMTREESEMBEDDING_KIND` of the header.
+pub const MOJOLEARN_EST_RANDOMTREESEMBEDDING_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_RANDOMTREESEMBEDDING_PARAMS` of the header.
+pub const MOJOLEARN_EST_RANDOMTREESEMBEDDING_PARAMS: i64 = 14;
+/// `#define MOJOLEARN_EST_RANDOMTREESEMBEDDING_DEVICES` of the header.
+pub const MOJOLEARN_EST_RANDOMTREESEMBEDDING_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_RANDOMTREESEMBEDDING_MODES` of the header.
+pub const MOJOLEARN_EST_RANDOMTREESEMBEDDING_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_HOSTFOREST` of the header.
+pub const MOJOLEARN_EST_HOSTFOREST: &CStr = c"HostForest";
+/// `#define MOJOLEARN_EST_HOSTFOREST_FAMILY` of the header.
+pub const MOJOLEARN_EST_HOSTFOREST_FAMILY: i64 = MOJOLEARN_FAMILY_EXTRA_TREES;
+/// `#define MOJOLEARN_EST_HOSTFOREST_KIND` of the header.
+pub const MOJOLEARN_EST_HOSTFOREST_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_HOSTFOREST_PARAMS` of the header.
+pub const MOJOLEARN_EST_HOSTFOREST_PARAMS: i64 = 12;
+/// `#define MOJOLEARN_EST_HOSTFOREST_DEVICES` of the header.
+pub const MOJOLEARN_EST_HOSTFOREST_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_HOSTFOREST_MODES` of the header.
+pub const MOJOLEARN_EST_HOSTFOREST_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_IMPORTEDTREEMODEL` of the header.
+pub const MOJOLEARN_EST_IMPORTEDTREEMODEL: &CStr = c"ImportedTreeModel";
+/// `#define MOJOLEARN_EST_IMPORTEDTREEMODEL_FAMILY` of the header.
+pub const MOJOLEARN_EST_IMPORTEDTREEMODEL_FAMILY: i64 = MOJOLEARN_FAMILY_EXTRA_TREES;
+/// `#define MOJOLEARN_EST_IMPORTEDTREEMODEL_KIND` of the header.
+pub const MOJOLEARN_EST_IMPORTEDTREEMODEL_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_IMPORTEDTREEMODEL_PARAMS` of the header.
+pub const MOJOLEARN_EST_IMPORTEDTREEMODEL_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_IMPORTEDTREEMODEL_DEVICES` of the header.
+pub const MOJOLEARN_EST_IMPORTEDTREEMODEL_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_IMPORTEDTREEMODEL_MODES` of the header.
+pub const MOJOLEARN_EST_IMPORTEDTREEMODEL_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_TSNE` of the header.
 pub const MOJOLEARN_EST_TSNE: &CStr = c"TSNE";
 /// `#define MOJOLEARN_EST_TSNE_FAMILY` of the header.
@@ -1885,6 +2376,42 @@ pub const MOJOLEARN_EST_BAYESIANGAUSSIANMIXTURE_PARAMS: i64 = 19;
 pub const MOJOLEARN_EST_BAYESIANGAUSSIANMIXTURE_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_BAYESIANGAUSSIANMIXTURE_MODES` of the header.
 pub const MOJOLEARN_EST_BAYESIANGAUSSIANMIXTURE_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_HARMONY` of the header.
+pub const MOJOLEARN_EST_HARMONY: &CStr = c"Harmony";
+/// `#define MOJOLEARN_EST_HARMONY_FAMILY` of the header.
+pub const MOJOLEARN_EST_HARMONY_FAMILY: i64 = MOJOLEARN_FAMILY_XCLUSTER;
+/// `#define MOJOLEARN_EST_HARMONY_KIND` of the header.
+pub const MOJOLEARN_EST_HARMONY_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_HARMONY_PARAMS` of the header.
+pub const MOJOLEARN_EST_HARMONY_PARAMS: i64 = 15;
+/// `#define MOJOLEARN_EST_HARMONY_DEVICES` of the header.
+pub const MOJOLEARN_EST_HARMONY_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_HARMONY_MODES` of the header.
+pub const MOJOLEARN_EST_HARMONY_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SELFORGANIZINGMAP` of the header.
+pub const MOJOLEARN_EST_SELFORGANIZINGMAP: &CStr = c"SelfOrganizingMap";
+/// `#define MOJOLEARN_EST_SELFORGANIZINGMAP_FAMILY` of the header.
+pub const MOJOLEARN_EST_SELFORGANIZINGMAP_FAMILY: i64 = MOJOLEARN_FAMILY_XCLUSTER;
+/// `#define MOJOLEARN_EST_SELFORGANIZINGMAP_KIND` of the header.
+pub const MOJOLEARN_EST_SELFORGANIZINGMAP_KIND: i64 = 7;
+/// `#define MOJOLEARN_EST_SELFORGANIZINGMAP_PARAMS` of the header.
+pub const MOJOLEARN_EST_SELFORGANIZINGMAP_PARAMS: i64 = 18;
+/// `#define MOJOLEARN_EST_SELFORGANIZINGMAP_DEVICES` of the header.
+pub const MOJOLEARN_EST_SELFORGANIZINGMAP_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SELFORGANIZINGMAP_MODES` of the header.
+pub const MOJOLEARN_EST_SELFORGANIZINGMAP_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_FLOWSOM` of the header.
+pub const MOJOLEARN_EST_FLOWSOM: &CStr = c"FlowSOM";
+/// `#define MOJOLEARN_EST_FLOWSOM_FAMILY` of the header.
+pub const MOJOLEARN_EST_FLOWSOM_FAMILY: i64 = MOJOLEARN_FAMILY_XCLUSTER;
+/// `#define MOJOLEARN_EST_FLOWSOM_KIND` of the header.
+pub const MOJOLEARN_EST_FLOWSOM_KIND: i64 = 8;
+/// `#define MOJOLEARN_EST_FLOWSOM_PARAMS` of the header.
+pub const MOJOLEARN_EST_FLOWSOM_PARAMS: i64 = 22;
+/// `#define MOJOLEARN_EST_FLOWSOM_DEVICES` of the header.
+pub const MOJOLEARN_EST_FLOWSOM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_FLOWSOM_MODES` of the header.
+pub const MOJOLEARN_EST_FLOWSOM_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_INCREMENTALPCA` of the header.
 pub const MOJOLEARN_EST_INCREMENTALPCA: &CStr = c"IncrementalPCA";
 /// `#define MOJOLEARN_EST_INCREMENTALPCA_FAMILY` of the header.
@@ -2434,6 +2961,10 @@ extern "C" {
     /// capi/mojolearn_api.json carry the same number). An adapter generated from other schema data compares it at
     /// load and refuses with a clear text.
     pub fn mojolearn_core_schema_hash() -> i64;
+    /// ABI 10: the package version this library was generated with (core/member_schema_table.mojo SCHEMA_PACKAGE_VERSION,
+    /// the version file of the Python package read by the generator), UTF-8 into buf with a NUL (a short buffer refused,
+    /// nothing written), *length its bytes (written first: buf NULL asks the length).
+    pub fn mojolearn_core_version(buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
     /// The calling thread's last refusal text (UTF-8). Returns its full length in bytes (no terminator),
     /// 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when
     /// buf != NULL and cap > 0 (call with buf NULL to size a buffer).
@@ -2457,17 +2988,33 @@ extern "C" {
     /// for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
     /// answer it). Any pointer may be NULL (not all three).
     pub fn mojolearn_member_capabilities(family: i64, state: i64, mask: *mut i64, devices: *mut i64, modes: *mut i64) -> i64;
-    /// THE FITTED DIGEST (ABI 7): the identity digest of a fitted state, 64 lowercase hex digits: the SAME string as
-    /// Python's `model.digest_` for the same fit (core/member_digest.mojo `member_digest_hex`, lane CAPI-STATE: the
-    /// members `digest_` hashes for the estimator, as its schema's "digest" describes them, through core/fitted_digest.mojo
-    /// `fitted_digest_hex`, the function `python -m mojolearn verify` uses), so identity can be checked from any language.
-    /// Nothing of the device or vendor is hashed: in `identical` mode the same fit gives the same digest on every column.
+    /// THE FITTED DIGESTS (ABI 7; one rule in core, lane M-DIGEST 2026-12-06: core/member_digest.mojo). digest: 64
+    /// lowercase hex digits over the schema's served fitted attributes that decide the answers (less the training and run
+    /// records) in name order, then the packed settings, hashed under the class name by core/fitted_digest.mojo
+    /// `fitted_digest_hex`. training_digest (ABI 10): the training records (iteration counts, losses, convergence) under
+    /// "<class>#training". They are the core's: not the existing Python package's digest_ until its Python pass. Nothing
+    /// of the device or vendor is hashed: in `identical` mode the same fit gives the same digests on every column.
     /// Written into buf with a NUL (cap >= 65); *length 64 (each may be NULL: buf NULL answers the length alone). A buffer
-    /// too short is refused, nothing written. Refused in words, never another digest: a state of a FAST library (in
-    /// `digest_`'s words: fast promises no identical bits); a state made by mojolearn_member_new (no schema estimator);
-    /// an estimator whose schema does not describe its digest_ members yet ("<Estimator> has no digest_ through the C
-    /// library yet: ..."; the conformance case's `digest` is 0); an unfitted state, in the member's words.
+    /// too short is refused, nothing written. Refused in words: a state of a FAST library (fast promises no identical
+    /// bits); a state made by mojolearn_member_new (no schema estimator: "<Estimator> has no digest_ through the C library
+    /// yet: ..."); an unfitted state, in the member's words; a fitted state whose read fails (a failed factorization).
     pub fn mojolearn_member_digest(family: i64, state: i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// THE FITTED DIGESTS (ABI 7; one rule in core, lane M-DIGEST 2026-12-06: core/member_digest.mojo). digest: 64
+    /// lowercase hex digits over the schema's served fitted attributes that decide the answers (less the training and run
+    /// records) in name order, then the packed settings, hashed under the class name by core/fitted_digest.mojo
+    /// `fitted_digest_hex`. training_digest (ABI 10): the training records (iteration counts, losses, convergence) under
+    /// "<class>#training". They are the core's: not the existing Python package's digest_ until its Python pass. Nothing
+    /// of the device or vendor is hashed: in `identical` mode the same fit gives the same digests on every column.
+    /// Written into buf with a NUL (cap >= 65); *length 64 (each may be NULL: buf NULL answers the length alone). A buffer
+    /// too short is refused, nothing written. Refused in words: a state of a FAST library (fast promises no identical
+    /// bits); a state made by mojolearn_member_new (no schema estimator: "<Estimator> has no digest_ through the C library
+    /// yet: ..."); an unfitted state, in the member's words; a fitted state whose read fails (a failed factorization).
+    pub fn mojolearn_member_training_digest(family: i64, state: i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// WHAT THE STATE RUNS ON (ABI 10, lane P3-F9): the column a state of this library runs on, from its route record
+    /// (core/member_used.mojo): *device MOJOLEARN_DEVICE_CPU / _GPU, *vendor MOJOLEARN_VENDOR_*, *mode MOJOLEARN_MODE_IDENTICAL
+    /// / _FAST (each pointer may be NULL, not all three). Python's numeric_mode_used() is 'identical' / 'fast' of *mode;
+    /// vendor_used() is 'cpu' / 'metal' / 'cuda' / 'hip' of *vendor. Needs no fit.
+    pub fn mojolearn_member_used(family: i64, state: i64, device: *mut i64, vendor: *mut i64, mode: *mut i64) -> i64;
     /// FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
     /// transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
     /// _F64, cast once by the core; NULL / 0: none); classes is a classifier's class count (y holds int32 codes
@@ -2512,10 +3059,11 @@ extern "C" {
     /// one float64 for a score query; a query whose shape names a size the inputs do not give (kneighbors' k, sample's
     /// n_samples) and a method
     /// without X are REFUSED in words, never answered with the base operation's width. A FIT OUTPUT (fit_transform,
-    /// fit_predict) is asked of the UNFITTED state with op = the fit's fit_output: the member answers from its constructor
-    /// words where it can (KMeans' n_clusters), else refuses in its words (c_pending: that member's OUTPUTS reads its
-    /// fitted state only; the fix is in the member, not a RESULT form: this ask is the one mechanism). ABI 9 amended (lane
-    /// P3-W1B: flags, rows, *out_rows added). out_rows and out_dtype may be NULL; out_cols may not.
+    /// fit_predict) is asked with op = the fit's fit_output and MOJOLEARN_SIZE_FIT_OUTPUT or-ed into flags (ABI 10,
+    /// decision (e)): the core answers from the constructor settings and THIS input's rows / features, whether the state
+    /// is fitted or not (a refit on wider X is never sized by the last fit: core/member_host_door.mojo
+    /// `member_host_fit_outputs_sized`), else refuses in the member's words. ABI 9 amended (lane P3-W1B: flags, rows,
+    /// *out_rows added). out_rows and out_dtype may be NULL; out_cols may not.
     pub fn mojolearn_member_outputs(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, out_rows: *mut i64, out_cols: *mut i64, out_dtype: *mut i64) -> i64;
     /// A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
     /// MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED
@@ -2537,6 +3085,66 @@ extern "C" {
     /// in one buffer (MOJOLEARN_DTYPE_TEXT), strictly increasing (code-point order for TEXT), count the state's class count.
     /// The restored state then predicts, scores and serves classes_ as the saved one did. ABI 6 (lane AUDIT-ADMIT).
     pub fn mojolearn_member_labels_restore(family: i64, state: i64, labels: *const c_void, count: i64, dtype: i64) -> i64;
+    /// MODEL FILES (ABI 10; lane P3-S1, as revised by audit-p3-s1): ONE FORMAT, ONE READER, ONE WRITER for every language.
+    /// A model file is the BYTES the Python package's `save` writes (a ZIP of .npy members per format tag
+    /// "mojolearn-kmeans-1", ...); the file and its path are the caller's language's, the content and every check the
+    /// core's. A file saved by the Python package loads here and predicts what the saved model predicts; a file saved here
+    /// loads in the Python package.
+    /// mojolearn_model_save: the bytes of a fitted state made by mojolearn_estimator_new_named (or loaded). buf NULL asks
+    /// *length AND KEEPS THE BUILT FILE ON THE STATE until the copy call (or the state's next fit, import, labels restore,
+    /// set_params or free): call again with a buffer of that length, which takes the kept bytes (the file is built once
+    /// per pair); a short buffer is refused, nothing written, the bytes kept for the retry. The Python save's refusals in
+    /// its words (an unfitted state: "RuntimeError: this estimator is not fitted yet", ...). A state of
+    /// mojolearn_member_new is refused (no class). The pair is one operation of the state (THREADS).
+    /// mojolearn_model_load: a fitted state from the bytes of any format this library serves, made by name on `device`
+    /// (MOJOLEARN_DEVICE_*, as mojolearn_member_new) with the file's hyperparameters; *family / *state as
+    /// mojolearn_estimator_new_named answers them. The reader's refusals in its words ("mojolearn: the model bytes ..."
+    /// where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
+    /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
+    /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
+    /// HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
+    /// mojolearn_model_format: the format tag, without loading.
+    pub fn mojolearn_model_save(family: i64, state: i64, buf: *mut c_void, cap: i64, length: *mut i64) -> i64;
+    /// MODEL FILES (ABI 10; lane P3-S1, as revised by audit-p3-s1): ONE FORMAT, ONE READER, ONE WRITER for every language.
+    /// A model file is the BYTES the Python package's `save` writes (a ZIP of .npy members per format tag
+    /// "mojolearn-kmeans-1", ...); the file and its path are the caller's language's, the content and every check the
+    /// core's. A file saved by the Python package loads here and predicts what the saved model predicts; a file saved here
+    /// loads in the Python package.
+    /// mojolearn_model_save: the bytes of a fitted state made by mojolearn_estimator_new_named (or loaded). buf NULL asks
+    /// *length AND KEEPS THE BUILT FILE ON THE STATE until the copy call (or the state's next fit, import, labels restore,
+    /// set_params or free): call again with a buffer of that length, which takes the kept bytes (the file is built once
+    /// per pair); a short buffer is refused, nothing written, the bytes kept for the retry. The Python save's refusals in
+    /// its words (an unfitted state: "RuntimeError: this estimator is not fitted yet", ...). A state of
+    /// mojolearn_member_new is refused (no class). The pair is one operation of the state (THREADS).
+    /// mojolearn_model_load: a fitted state from the bytes of any format this library serves, made by name on `device`
+    /// (MOJOLEARN_DEVICE_*, as mojolearn_member_new) with the file's hyperparameters; *family / *state as
+    /// mojolearn_estimator_new_named answers them. The reader's refusals in its words ("mojolearn: the model bytes ..."
+    /// where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
+    /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
+    /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
+    /// HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
+    /// mojolearn_model_format: the format tag, without loading.
+    pub fn mojolearn_model_load(bytes: *const c_void, length: i64, device: i64, family: *mut i64, state: *mut i64) -> i64;
+    /// MODEL FILES (ABI 10; lane P3-S1, as revised by audit-p3-s1): ONE FORMAT, ONE READER, ONE WRITER for every language.
+    /// A model file is the BYTES the Python package's `save` writes (a ZIP of .npy members per format tag
+    /// "mojolearn-kmeans-1", ...); the file and its path are the caller's language's, the content and every check the
+    /// core's. A file saved by the Python package loads here and predicts what the saved model predicts; a file saved here
+    /// loads in the Python package.
+    /// mojolearn_model_save: the bytes of a fitted state made by mojolearn_estimator_new_named (or loaded). buf NULL asks
+    /// *length AND KEEPS THE BUILT FILE ON THE STATE until the copy call (or the state's next fit, import, labels restore,
+    /// set_params or free): call again with a buffer of that length, which takes the kept bytes (the file is built once
+    /// per pair); a short buffer is refused, nothing written, the bytes kept for the retry. The Python save's refusals in
+    /// its words (an unfitted state: "RuntimeError: this estimator is not fitted yet", ...). A state of
+    /// mojolearn_member_new is refused (no class). The pair is one operation of the state (THREADS).
+    /// mojolearn_model_load: a fitted state from the bytes of any format this library serves, made by name on `device`
+    /// (MOJOLEARN_DEVICE_*, as mojolearn_member_new) with the file's hyperparameters; *family / *state as
+    /// mojolearn_estimator_new_named answers them. The reader's refusals in its words ("mojolearn: the model bytes ..."
+    /// where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
+    /// the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
+    /// (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
+    /// HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
+    /// mojolearn_model_format: the format tag, without loading.
+    pub fn mojolearn_model_format(bytes: *const c_void, length: i64, buf: *mut c_char, cap: i64, len: *mut i64) -> i64;
     /// The hyperparameter words of the Python class's constructor defaults for (family, kind): SCALER 0
     /// StandardScaler / 1 MinMaxScaler; KMEANS 0; LINEAR 0 LinearRegression / 1 Ridge; FOREST 0 classifier /
     /// 1 regressor. *n receives the word count; with dst != NULL and cap >= *n they are copied to dst (else
@@ -2583,7 +3191,8 @@ extern "C" {
     /// Fitted attribute `attribute` of `estimator` (by name; or by index as above): its name, *count the estimator's
     /// attribute count, *rank (0 a scalar, 1 a vector, 2 a matrix) and *dtype (MOJOLEARN_DTYPE_*; -1: the dtype of the
     /// fit's labels, "classes_", which mojolearn_estimator_attribute answers per state); a name_buf too
-    /// short for the whole name is refused, nothing written.
+    /// short for the whole name is refused, nothing written. ABI 10: *rank -2 for an attribute whose rank a setting decides
+    /// (ask the state: mojolearn_estimator_attribute_shape).
     pub fn mojolearn_estimator_attribute_info(estimator: *const c_char, attribute: *const c_char, index: i64, name_buf: *mut c_char, name_cap: i64, count: *mut i64, rank: *mut i64, dtype: *mut i64) -> i64;
     /// READ fitted attribute `attribute` (e.g. "cluster_centers_", "coef_", "n_features_in_", "classes_") of a fitted
     /// `state` of `estimator` (its family's state; of that estimator's own kind, else refused): *rows, *cols, *dtype
@@ -2608,7 +3217,11 @@ extern "C" {
     pub fn mojolearn_estimator_new_with_handles(name: *const c_char, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, family: *mut i64, state: *mut i64) -> i64;
     /// One operation over a fitted state with the method's KEYWORDS and SEVERAL OUTPUTS (the form of kneighbors,
     /// predict(return_std=True), sample, a forecaster's predict(h)). op, x, y, weights, flags and value as
-    /// mojolearn_member_call (NEW, FREE, FIT, PARTIAL_FIT, OUTPUTS, EXPORT and IMPORT are refused here). The keywords:
+    /// mojolearn_member_call (NEW, FREE, PARTIAL_FIT, OUTPUTS, EXPORT and IMPORT are refused here). ABI 10: op
+    /// MOJOLEARN_OP_FIT runs a FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width is
+    /// known only after the fit): the flags' query field is the method's *fit_output (mojolearn_estimator_method), no dst,
+    /// result may NOT be NULL; every other fit is mojolearn_member_fit's. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
+    /// SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
     /// n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
     /// keywords[i], or, with keywords NULL, the method's parameters in their documented order (the first n_keywords of
     /// them, the rest at their defaults). A method without X (sample, log_marginal_likelihood) takes x NULL. The array
@@ -2633,11 +3246,33 @@ extern "C" {
     /// (MOJOLEARN_DTYPE_TEXT) is its UTF-8 values, each followed by a NUL byte: rows 1, cols its byte count (one class of
     /// a TEXT classes_: its bytes and one NUL).
     pub fn mojolearn_estimator_attribute_item(estimator: *const c_char, state: i64, attribute: *const c_char, item: i64, dst: *mut c_void, dst_bytes: i64, dst_dtype: i64, rows: *mut i64, cols: *mut i64, dtype: *mut i64) -> i64;
-    /// scikit-learn's set_params on a state made by name, before its fit: the n named values (as
-    /// mojolearn_estimator_new_with_handles takes them) replace or join the state's own and the state is made again from
-    /// them (its construct-stage checks run again). The handle stays the same. A key that is not a parameter is refused
-    /// as scikit-learn refuses it ("ValueError: Invalid parameter ..."). Refused in words: a fitted state (set the
-    /// parameters before fit, or make the estimator again) and a nested estimator's `a__b` key.
+    /// ABI 10 (decision (f)): THE RUN-TIME SHAPE of attribute `attribute` of `state`: *rank (0 .. 3) and extents[0 .. 2]
+    /// (the unused ones 0). For an attribute whose rank a setting decides (mojolearn_estimator_attribute_info answers *rank
+    /// -2: GaussianMixture's covariances_ / precisions_cholesky_ by covariance_type) the state's own rank; a rank-3
+    /// attribute is rows x n_features_in_ x (cols / n_features_in_) of the row-major words mojolearn_estimator_attribute
+    /// copies.
+    pub fn mojolearn_estimator_attribute_shape(estimator: *const c_char, state: i64, attribute: *const c_char, rank: *mut i64, extents: *mut i64) -> i64;
+    /// ABI 10 (decision (d)): A HANDLE-VALUED ATTRIBUTE (an attribute whose value is an estimator: a GP's fitted kernel_,
+    /// a meta-estimator's fitted estimators_, a search's best_estimator_) as a RESULT: *result receives its handle (read it
+    /// with mojolearn_result_get, free it with mojolearn_result_free). Its fields: `name` (int64: rank 0 one NEW state
+    /// handle, rank 1 one per item of a list attribute) and "family" (int64, the same rank: each state's member family).
+    /// EVERY HANDLE IS A NEW STATE THE CALLER OWNS: free each with mojolearn_member_free (freeing the result does not). An
+    /// attribute that is not handle-valued is refused in words (read it with mojolearn_estimator_attribute); an unknown
+    /// one in Python's AttributeError words; an unfitted state in the member's words.
+    pub fn mojolearn_estimator_result(state: i64, name: *const c_char, result: *mut i64) -> i64;
+    /// ABI 10 (decision (e)): scikit-learn's clone: a NEW UNFITTED state with the state's parameters (its named values;
+    /// nested estimators as the core cloned them at construction), *family its member family, *clone its handle (free it
+    /// with mojolearn_member_free). What an adapter sizes a refit on, and remakes a state from.
+    pub fn mojolearn_estimator_clone(state: i64, family: *mut i64, clone: *mut i64) -> i64;
+    /// scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles
+    /// takes them) replace or join the state's own and the state is made again from them (its construct-stage checks run
+    /// again). The handle stays the same. A key that is not a parameter is refused as scikit-learn refuses it
+    /// ("ValueError: Invalid parameter ..."); another library's spelling of a parameter (a GBDT's CatBoost / XGBoost /
+    /// LightGBM names) is mapped onto the class's first. ABI 10: a FITTED state KEEPS ITS FIT, as scikit-learn's does: its
+    /// fitted blocks, labels and fitted shape are carried into the new state, so predict answers from the fit and a
+    /// partial_fit / warm start continues it with the new values; where the member refuses the carry (the new values change
+    /// what its blocks mean) it is refused in words and the state is left as it was. Refused in words: a nested
+    /// estimator's `a__b` key, and a specification's set_params (the GP kernels: Python's have none).
     pub fn mojolearn_estimator_set_params(state: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64) -> i64;
     /// scikit-learn's get_params()[key] of a state made by name: the value it was made with, else the parameter's
     /// default. *kind MOJOLEARN_VALUE_*, *number, *integer (an INT's exact value, the element count of a NUMBERS /
@@ -2646,8 +3281,18 @@ extern "C" {
     /// ESTIMATOR_LIST's first). THE TEXT BUFFER PROTOCOL (as every text entry): *text_length is ALWAYS written; a buffer
     /// too short (text_cap <= *text_length) is refused and nothing is written into it: call again with *text_length + 1
     /// bytes; text_buf NULL asks the length alone. ABI 9 (amended, lane P3-W1B: text_length added before handle). Every
-    /// pointer but key may be NULL. An unknown key is refused with Python's KeyError words.
+    /// pointer but key may be NULL. An unknown key is refused with Python's KeyError words. ABI 10: a value given as
+    /// MOJOLEARN_VALUE_INTEGERS / _TEXTS answers that kind (*integer its count; a TEXTS value's text its items joined by
+    /// "\x1f").
     pub fn mojolearn_estimator_get_param(state: i64, key: *const c_char, kind: *mut i64, number: *mut f64, integer: *mut i64, text_buf: *mut c_char, text_cap: i64, text_length: *mut i64, handle: *mut i64) -> i64;
+    /// ABI 10 (a2-go SHARED NEED 1): THE ELEMENTS of get_params()[key]: `numbers` the value's doubles as stored (a NUMBERS
+    /// / ARRAY value's elements row-major; a DICT with text keys its n values, with numeric keys its n keys then its n
+    /// values; numbers_cap doubles), `integers` an ESTIMATOR_LIST's handles or an INTEGERS value's exact elements
+    /// (integers_cap words), `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's names joined by
+    /// "\x1f" with a NUL (texts_cap bytes); *count the item count (as get_param's *integer), *texts_length the text's bytes
+    /// without the NUL. The counts are written first; a buffer too short for its part is refused before anything is
+    /// written into any. Every pointer but key may be NULL (that part not written).
+    pub fn mojolearn_estimator_get_param_items(state: i64, key: *const c_char, numbers: *mut f64, numbers_cap: i64, integers: *mut i64, integers_cap: i64, texts_buf: *mut c_char, texts_cap: i64, count: *mut i64, texts_length: *mut i64) -> i64;
     /// One entry of a search's param_grid (or param_distributions): `grid` the index of its dict in a list of dicts
     /// (0 for one dict), `key` the parameter, its n candidate values (kinds[i], numbers[i], integers[i], texts[i],
     /// tuples[i], handles[i], as named values without names). Called once per (dict, key), before the fit. An empty
@@ -2698,7 +3343,9 @@ extern "C" {
     pub fn mojolearn_function_call(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, arrays: *const *const c_void, ranks: *const i64, shapes: *const *const i64, dtypes: *const i64, n_dst: i64, dsts: *const *mut c_void, dst_ranks: *const i64, dst_shapes: *const *const i64, dst_dtypes: *const i64, values: *mut f64, n_values: i64, result: *mut i64) -> i64;
     /// Field `name` of a result: *rows, *cols (0: a vector), *dtype; copied into dst (dst_bytes long; dst_dtype -1 as
     /// stored, else the dtype wanted, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR) when dst != NULL; a buffer too short is
-    /// refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent).
+    /// refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent). ABI 10
+    /// (decision (a)): a TEXT field (*dtype MOJOLEARN_DTYPE_TEXT; get_feature_names_out's names) is *rows NUL-ended UTF-8
+    /// values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT).
     pub fn mojolearn_result_get(result: i64, name: *const c_char, dst: *mut c_void, dst_bytes: i64, dst_dtype: i64, rows: *mut i64, cols: *mut i64, dtype: *mut i64) -> i64;
     /// Field `name`'s rank (0 .. 8) and its extents into shape[0 .. 7] (the unused ones 0).
     pub fn mojolearn_result_shape(result: i64, name: *const c_char, rank: *mut i64, shape: *mut i64) -> i64;
