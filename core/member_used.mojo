@@ -19,10 +19,24 @@ bindings/mojolearn/_backend.py above `numeric_mode`).
 As Python: the answer needs no fit (Python answers an unfitted estimator from its route too). `fast` asked of an
 identical library ran on the identical kernels (core/member_route_rule.mojo): the answer is 'identical', what ran.
 
+WHERE PYTHON ANSWERS OTHERWISE (audit P3-F9, read from bindings/mode_metadata_native_door.mojo `_readback`; each a
+Python answer the Python pass replaces with this one, never a C answer to copy):
+  - a CPU-only install (and the `Host*` classes, route "host"): Python reads the HOST binary's `<prefix>_vendor()`,
+    which is checks/vendor.mojo COMPILED_VENDOR = 'none' for a build with no accelerator target; this answers 'cpu',
+    the word Python itself gives for the same CPU kernels beside a GPU set (`_readback` line 500) and for the process
+    (`mojolearn.vendor()` on a CPU-only install).
+  - `numeric_mode='fast'` where no fast set is loaded: Python's connect raises at import for a CPU-only install
+    ("has no 'fast' tier on a CPU-only install") and its read-back refuses a set whose mode differs from the request;
+    the C library admits `fast` on an identical library by the one route rule and so answers 'identical', what ran.
+  - a host-route class given numeric_mode='fast': Python refuses ("this host estimator runs identical only"); the C
+    route rule admits it (as above).
+  - a forest refitted under another mode (Python's `_fit_numeric_mode` lock): a C state cannot change library, so
+    there is nothing to lock.
+
 Cost: a read of two words of a record the caller already holds; nothing allocated except the returned name. Called once
 per question, never in a loop. Python-free; imports no kernel table.
 """
-from core.device_route import DeviceRoute, DEVICE_GPU, DEVICE_CPU, VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
+from core.device_route import DeviceRoute, DEVICE_GPU, DEVICE_CPU, VENDOR_CPU, device_mode_word, device_vendor_word
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 
 
@@ -51,16 +65,13 @@ def member_used(route: DeviceRoute) -> MemberUsed:
 
 
 def member_used_mode_name(mode: Int) -> String:
-    """Python's numeric-mode word of mode word `mode`: 'identical' (1) or 'fast' (0)."""
-    return String("identical") if mode == 1 else String("fast")
+    """Python's numeric-mode word of mode word `mode`: 'identical' (1) or 'fast' (0). The ONE table is
+    core/device_route.mojo `device_mode_word` (audit P3-F9: this file had a second copy of it)."""
+    return device_mode_word(mode)
 
 
-def member_used_vendor_name(vendor: Int) -> String:
-    """Python's vendor word of vendor word `vendor` (checks/vendor.mojo's names, and 'cpu' for the CPU column)."""
-    if vendor == VENDOR_METAL:
-        return String("metal")
-    if vendor == VENDOR_CUDA:
-        return String("cuda")
-    if vendor == VENDOR_HIP:
-        return String("hip")
-    return String("cpu")
+def member_used_vendor_name(vendor: Int) raises -> String:
+    """Python's vendor word of vendor word `vendor`: 'cpu' / 'metal' / 'cuda' / 'hip'. The ONE table is
+    core/device_route.mojo `device_vendor_word` (audit P3-F9: this file had a second copy of it, which answered 'cpu'
+    for an unknown word where the table refuses it)."""
+    return device_vendor_word(vendor)

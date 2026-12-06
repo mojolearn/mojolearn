@@ -131,7 +131,7 @@ def _vendor_how() -> String:
             + "COMPILED_VENDOR)")
 
 
-def runtime_report_json() -> String:
+def runtime_report_json() raises -> String:
     """`runtime_report()` of this library, in Python's key order (bindings/backend_public_native_door.mojo
     `_runtime_report`). The keys that describe the Python package's FILES (host_dir, host_families_built, host_paths,
     bindings, harness_source, source_commit, checkout_root, package_dir) answer about this library, which has none of
