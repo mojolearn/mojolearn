@@ -493,6 +493,12 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # old record's capsule freed the buffer when the last running query dropped its entry.
     var users: Int
     var release_owed: Bool
+    # THE SAVED SCALARS (lane cfix-e, 2026-12-06): the scalars block as a save and the fitted digest read it
+    # (MEMBER_BLOCK_BY_INDEX), the fit loop's nanoseconds word zeroed (`_saved_scalars`): how long a fit ran is not
+    # the model (the `fit_loop_` record kmeans and the neighbors members keep by name only), so two equal fits give
+    # one digest. Rebuilt at each by-index export of the scalars of NMF, FastICA, FactorAnalysis and ALS; empty
+    # otherwise. The by-name export (every Python door read, the attributes) is the live `scalars`, unchanged.
+    var saved: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -507,6 +513,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.handle_entry = entry_ref_unresolved()
         self.users = 0
         self.release_owed = False
+        self.saved = List[Float64]()
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -519,6 +526,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.features = 0
         self.blocks = List[List[Float32]]()
         self.scalars = List[Float64]()
+        self.saved = List[Float64]()
 
 
 struct XDecompMemberStore(Defaultable, Movable):
@@ -535,7 +543,7 @@ struct XDecompMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV3", 3]  # V3: slot users/release_owed (lane FZ)
+comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV4", 4]  # V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1228,13 +1236,30 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
         admitted_finite_refuse(result.finite, estimator)
 
 
+def _saved_scalars(slot: _Slot, timing: Int) -> MemberMatrix:
+    """THE SAVED SCALARS (lane cfix-e): the scalars block of a by-index export (a save, the fitted digest), with the
+    fit loop's nanoseconds word `timing` zeroed, as an import without it reads it (each import here takes 0 there).
+    The time a fit took is how the fit ran, not the model: kept in the block it made two equal fits two digests
+    (capi_smoke 2026-12-05: NMF, FactorAnalysis, AlternatingLeastSquares). A copy of the few scalar words (plus
+    the recorded losses or log-likelihoods) once per by-index export, never on a fit or a query; the by-name export
+    (the Python doors' reads, the attributes) stays the live block. The view is valid until the next by-index
+    export of this state's scalars, its next fit, import or free."""
+    slot[].saved = slot[].scalars.copy()
+    if timing < len(slot[].saved):
+        slot[].saved[timing] = 0.0
+    return MemberMatrix(Int(slot[].saved.unsafe_ptr()), 1, len(slot[].saved), MEMBER_F64)
+
+
 def _export_nmf(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 1:
             raise Error("member ABI: an NMF member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        call[].dst = _saved_scalars(slot, 4)  # word 4: the solver loop's nanoseconds
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
@@ -1387,7 +1412,8 @@ def _query_ica_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
 
 def _export_ica(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 4:
             raise Error("member ABI: a FastICA member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
@@ -1395,7 +1421,9 @@ def _export_ica(slot: _Slot, call: _Call) raises:
     var d = slot[].features
     var cols = Int(slot[].scalars[4])
     var whiten = slot[].scalars[3] != 0.0
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        call[].dst = _saved_scalars(slot, 5)  # word 5: the fixed-point loop's nanoseconds
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         call[].dst = MemberMatrix(_address(slot, 0), nc, cols)
@@ -1589,11 +1617,14 @@ def _derived_fa(slot: _Slot, call: _Call) raises:
 
 def _export_fa(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 3:
             raise Error("member ABI: a FactorAnalysis member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        call[].dst = _saved_scalars(slot, 3)  # word 3: the EM loop's nanoseconds
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
@@ -3619,11 +3650,14 @@ def _query_als(slot: _Slot, call: _Call) raises:
 
 def _export_als(slot: _Slot, call: _Call) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         if block < 0 or block > 2:
             raise Error("member ABI: an AlternatingLeastSquares member has three fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
-    if block == MEMBER_BLOCK_SCALARS:
+    if block == MEMBER_BLOCK_SCALARS and by_index:
+        call[].dst = _saved_scalars(slot, 4)  # word 4: the sweep loop's nanoseconds
+    elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         if slot[].count < 1:
