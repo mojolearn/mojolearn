@@ -17,7 +17,8 @@
  * Properties where no stored reference exists: the two groups split (clusterers), the codes come back (classifiers),
  * probabilities sum to one, a KernelDensity score is the sum of its score_samples.
  * Not served (c_pending, refused at construction in their words, so not run here): RadiusNeighbors*, IVFIndex,
- * LabelPropagation, LabelSpreading, HDBSCAN (core/schema/neighbors.json, xneighbors.json, hdbscan.json). KernelPCA is
+ * HDBSCAN (core/schema/neighbors.json, hdbscan.json). LabelPropagation / LabelSpreading are served since lane M-XNB
+ * (their cases, with the unlabeled -1, are capi/tests/smoke_p3xnb.h). KernelPCA is
  * served since lane afam2-d (its eigensolver route in core/member_route_rows_fam2d.mojo).
  * The refusal texts with a float were traced (lane afam2-d): MeanShift's bandwidth prints format(v, 'f')
  * (bindings/member_xcluster_boundary_door.mojo:222-224; the schema's {fixed6}, core/member_schema.mojo:171
@@ -687,7 +688,7 @@ static void smoke_fam2d(void) {
     smoke_fam2d_hierarchy_spectral(fx);
     /* the c_pending classes are refused at construction in their words (spec C27), before anything else */
     static const char *pending[] = {"RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor",
-                                    "IVFIndex", "LabelPropagation", "LabelSpreading", "HDBSCAN"};
+                                    "IVFIndex", "HDBSCAN"}; /* LabelPropagation / LabelSpreading: smoke_p3xnb.h */
     for (size_t i = 0; i < sizeof pending / sizeof pending[0]; i++) {
         int64_t family = -1, state = 0;
         int64_t rc = mojolearn_estimator_new_named(pending[i], 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state);
