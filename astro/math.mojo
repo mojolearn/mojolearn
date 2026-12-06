@@ -151,7 +151,11 @@ def as_wrap_2pi(x: Float32) -> Float32:
 
 @always_inline
 def as_wrap_pi(x: Float32) -> Float32:
-    """x reduced to [-pi, pi) (`as_wrap_2pi(x + pi) - pi`)."""
+    """x reduced to [-pi, pi) (`as_wrap_2pi(x + pi) - pi`); an x already inside is returned as it is. Lane oracle-3
+    (2026-12-05): the sum x + pi rounded every small x to the spacing of pi (2.4e-7 rad), so a short Vincenty line's
+    longitude difference of 5e-4 rad carried 2e-4 relative error (1.1 m in 5.6 km)."""
+    if x >= -AS_PI and x < AS_PI:
+        return x
     return as_s(as_wrap_2pi(as_a(x, AS_PI)), AS_PI)
 
 
