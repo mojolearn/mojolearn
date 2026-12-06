@@ -234,31 +234,44 @@ def _bin_read(address: Int, w: Int, d: Int, fn_name: String) raises -> _Bin:
     var base_f = base_i + oi
     var base_c = base_f + of_
     var base_b = base_c + cw
-    var src = address
-    var kinds = Int(bn.kinds.unsafe_ptr())
-    var bi = Int(bn.bi.unsafe_ptr())
-    var bf = Int(bn.bf.unsafe_ptr())
-    var cv = Int(bn.cv.unsafe_ptr())
-    var cb = Int(bn.cb.unsafe_ptr())
+    # one task per feature (the word list below: its column's sources and destinations)
+    var words: List[Int] = [address, d, oi, of_, cstride, base_i, base_f, base_c, base_b,
+                            Int(bn.kinds.unsafe_ptr()), Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()),
+                            Int(bn.cv.unsafe_ptr()), Int(bn.cb.unsafe_ptr())]
+    var at = Int(words.unsafe_ptr())
 
-    def column(j: Int) {imm src, imm d, imm oi, imm of_, imm cstride, imm base_i, imm base_f, imm base_c, imm base_b,
-                        imm kinds, imm bi, imm bf, imm cv, imm cb}:
-        var mm = _FP(unsafe_from_address=src)
-        _I32P(unsafe_from_address=kinds)[j] = Int32(Int(mm[4 * d + j]))
-        var ip = _I32P(unsafe_from_address=bi) + j * oi
-        for i in range(oi):  # this feature's table int words
-            ip[i] = Int32(Int(mm[(base_i + i) * d + j]))
-        var fp = _F32P(unsafe_from_address=bf) + j * of_
-        for i in range(of_):  # this feature's table float words
-            fp[i] = Float32(mm[(base_f + i) * d + j])
-        var vp = _F32P(unsafe_from_address=cv) + j * cstride
-        var bp = _I32P(unsafe_from_address=cb) + j * cstride
-        for c in range(cstride):  # this feature's categories and their bins
-            vp[c] = Float32(mm[(base_c + c) * d + j])
-            bp[c] = Int32(Int(mm[(base_b + c) * d + j]))
+    def column(j: Int) {imm at}:
+        _bin_read_feature(j, at)
 
     host_parallelize(column, d)
+    _ = len(words)
     return bn^
+
+
+def _bin_read_feature(j: Int, at: Int):
+    """Feature j's words of a binning matrix into the typed buffers (`at`: _bin_read's word list)."""
+    var p = _IP(unsafe_from_address=at)
+    var mm = _FP(unsafe_from_address=p[0])
+    var d = p[1]
+    var oi = p[2]
+    var of_ = p[3]
+    var cstride = p[4]
+    var base_i = p[5]
+    var base_f = p[6]
+    var base_c = p[7]
+    var base_b = p[8]
+    _I32P(unsafe_from_address=p[9])[j] = Int32(Int(mm[4 * d + j]))
+    var ip = _I32P(unsafe_from_address=p[10]) + j * oi
+    for i in range(oi):  # this feature's table int words
+        ip[i] = Int32(Int(mm[(base_i + i) * d + j]))
+    var fp = _F32P(unsafe_from_address=p[11]) + j * of_
+    for i in range(of_):  # this feature's table float words
+        fp[i] = Float32(mm[(base_f + i) * d + j])
+    var vp = _F32P(unsafe_from_address=p[12]) + j * cstride
+    var bp = _I32P(unsafe_from_address=p[13]) + j * cstride
+    for c in range(cstride):  # this feature's categories and their bins
+        vp[c] = Float32(mm[(base_c + c) * d + j])
+        bp[c] = Int32(Int(mm[(base_b + c) * d + j]))
 
 
 def _check_width(xd: Int, bn: _Bin, fn_name: String) raises:
@@ -562,7 +575,8 @@ def _select_by_iv(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
 #    lent), 4 scaling_method_params' values (binary64; 0: None), 5 their keys (UTF-8, "\x1f"-joined; S-DICT),
 #    outputs 6 points (f32 flat d x (max_n_bins + 3)), 7 factor, 8 offset, 9 min_log_odds, 10 max_log_odds,
 #    11 intercept_points (f64), 12 _points (f64 (6 + max_n_bins + 3) x d), 13 sizes (2 i64)
-# ints 0 w, 1 d, 2 r, 3 c, 4 the intercept's count, 5 scaling_method (SC_SCALE_*), 6 the params' count, 7 their keys'
+# ints 0 w, 1 d, 2 r, 3 c, 4 the intercept's count, 5 scaling_method (0 None, 1 'pdo_odds', 2 'min_max'), 6 the
+#    params' count, 7 their keys'
 #    byte length, 8 intercept_based, 9 reverse_scorecard, 10 rounding, 11 the capacity of output 6, 12 of output 12
 
 
@@ -604,7 +618,8 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
     if q[4] != 1 or a[3] == 0:
         raise Error("ValueError: scorecard_points: intercept must be a number or a one-element array")
     var icpt = _FP(unsafe_from_address=a[3])[0]
-    var method = q[5]
+    # the schema's codes: None 0 (an enum packs nothing for None), 'pdo_odds' 1, 'min_max' 2
+    var method = SC_SCALE_NONE if q[5] == 0 else (SC_SCALE_PDO_ODDS if q[5] == 1 else SC_SCALE_MIN_MAX)
     var has_params = a[4] != 0
     var pdo = 0.0
     var odds = 1.0
