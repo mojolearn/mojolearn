@@ -4147,6 +4147,16 @@ impl<'a, T: Element> From<&'a Matrix<T>> for ArrayRef<'a> {
     }
 }
 
+impl<'a> From<&'a PackedText> for ArrayRef<'a> {
+    /// An array of TEXT labels (header, ABI 10 decision (c): "dtype MOJOLEARN_DTYPE_TEXT, rank 1, shape[0] its value
+    /// count, data its NUL-ended UTF-8 values back to back"): a metric's y_true / y_pred on str labels, borrowed.
+    fn from(t: &'a PackedText) -> ArrayRef<'a> {
+        let mut shape = [0i64; 8];
+        shape[0] = t.count as i64; // PackedText::new checked the count fits int64
+        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
+    }
+}
+
 impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for ArrayRef<'b> {
     /// A sparse array of a function (header, ABI 10: "array_dtypes[i] MOJOLEARN_LAYOUT_SPARSE, ranks[i] 2").
     fn from(s: &'b SparseMatrix<'a>) -> ArrayRef<'b> {
