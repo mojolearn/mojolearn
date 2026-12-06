@@ -1,0 +1,31 @@
+{
+  "source": "lane P3-F5 FN-SCI (2026-12-06): the conformance cases of core/schema/functions/pharmacometrics.json, inline. checks/oracle_fixtures/pharmacometrics/expm.oracle holds float bit words no case can carry by hand; expm's A and simulate's rate_matrix are rank 3 in the C form, which the case format (rows and cols) cannot carry (SHARED NEED S7: expm of the zero (1, 2, 2) matrix is the identity, the value case owed), and simulate, vpc and expm_multiply answer entry-made RESULTs (SHARED NEED S11). The cases are the doors' refusals, each made by the entry in the door's words before any table is called (file:line of the door's text).",
+  "cases": [
+    {"function": "pharmacometrics.npde", "fixture": "bindings/linalg_ops_pmx_door.mojo:307-308 (decorr_method='polar' is refused)",
+     "values": [{"key": "decorr_method", "kind": "str", "text": "polar"}],
+     "arrays": [{"key": "observed", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}, {"key": "simulated", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 2.0, 1.5, 2.5, 0.5, 1.5]}, {"key": "ids", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 1]}],
+     "refusal": "ValueError: mojolearn npde: decorr_method='polar' is not supported; use 'cholesky' or 'inverse'"},
+    {"function": "pharmacometrics.npde", "fixture": "bindings/linalg_ops_pmx_door.mojo:315-316 (ties=False is refused)",
+     "values": [{"key": "ties", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "observed", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}, {"key": "simulated", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 2.0, 1.5, 2.5, 0.5, 1.5]}, {"key": "ids", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 1]}],
+     "refusal": "ValueError: mojolearn npde: ties=False (smoothing of tied prediction discrepancies) is not supported"},
+    {"function": "pharmacometrics.npde", "fixture": "bindings/linalg_ops_pmx_door.mojo:300-301 (one replicate)",
+     "arrays": [{"key": "observed", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}, {"key": "simulated", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}, {"key": "ids", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 1]}],
+     "refusal": "ValueError: mojolearn npde: simulated needs at least two replicates"},
+    {"function": "pharmacometrics.vpc", "fixture": "bindings/linalg_ops_pmx_door.mojo:229-230, :122-133 (_pm_word: an unknown bin_mid)",
+     "values": [{"key": "bin_mid", "kind": "str", "text": "median"}],
+     "arrays": [{"key": "time", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}, {"key": "observed", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}, {"key": "simulated", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 1.5, 2.5]}],
+     "refusal": "ValueError: mojolearn vpc: bin_mid must be one of 'mean', 'middle', got 'median'"},
+    {"function": "pharmacometrics.vpc", "fixture": "bindings/linalg_ops_pmx_door.mojo:199-202 (bins below 1)",
+     "values": [{"key": "bins", "kind": "int", "integer": 0}],
+     "arrays": [{"key": "time", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}, {"key": "observed", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}, {"key": "simulated", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 1.5, 2.5]}],
+     "refusal": "ValueError: mojolearn vpc: bins must be at least 1"},
+    {"function": "pharmacometrics.simulate", "fixture": "bindings/pkpd_native_door.mojo:416-500 (an unknown model)",
+     "values": [{"key": "model", "kind": "str", "text": "four_compartment"}],
+     "arrays": [{"key": "time", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
+     "refusal": "ValueError: simulate: model must be 'three_compartment', 'linear', 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral' or 'three_compartment_oral'"},
+    {"function": "pharmacometrics.simulate", "fixture": "bindings/pkpd_native_door.mojo:436-445 (model='linear' without rate_matrix)",
+     "arrays": [{"key": "time", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
+     "refusal": "ValueError: simulate: model='linear' requires rate_matrix"}
+  ]
+}

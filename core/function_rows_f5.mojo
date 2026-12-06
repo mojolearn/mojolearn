@@ -35,9 +35,16 @@ from mcrisk.device import mcrisk_device_v1
 from core.optimize_fn_entry import optimize_fn_entry_v1, OPTIMIZE_FN_ABI, OPTIMIZE_FN_OPERATION_COUNT
 from optimize.host.native import optimize_native_v1 as optimize_table_host_v1
 from optimize.native import optimize_native_v1 as optimize_table_device_v1
+# pharmacometrics (core/pmx_fn_entry.mojo; TWO companions: the pkpd tables pkpd/pkpd_host.mojo and
+# pkpd/pkpd_device.mojo, and the pmx tables pmx/native_host.mojo and pmx/native_device.mojo)
+from core.pmx_fn_entry import pmx_fn_entry_v1, PMX_FN_ABI, PMX_FN_OPERATION_COUNT
+from pkpd.pkpd_host import pkpd_host_v1
+from pkpd.pkpd_device import pkpd_device_v1
+from pmx.native_host import pmx_host_native_v1
+from pmx.native_device import pmx_native_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.functions.v1, mojolearn.portfolio.functions.v1, mojolearn.pharmadev.functions.v1, mojolearn.mcrisk.functions.v1, mojolearn.optimize.functions.v1"
+comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.functions.v1, mojolearn.portfolio.functions.v1, mojolearn.pharmadev.functions.v1, mojolearn.mcrisk.functions.v1, mojolearn.optimize.functions.v1, mojolearn.pharmacometrics.functions.v1"
 
 #: the companion slot of each typed entry (its request's address of the column's family table)
 comptime _ASTRO_TABLE_SLOT = 12
@@ -46,12 +53,15 @@ comptime _PORTFOLIO_TABLE_SLOT = 12
 comptime _PHARMADEV_TABLE_SLOT = 22
 comptime _MCRISK_TABLE_SLOT = 10
 comptime _OPTIMIZE_TABLE_SLOT = 9
+comptime _PMX_PKPD_SLOT = 26
+comptime _PMX_PMX_SLOT = 27
 
 
 def fn_f5_route_serves(table: String) -> Bool:
     """One compare per table; no state."""
     return (table == ASTRO_FN_ABI or table == PDE_FN_ABI or table == PORTFOLIO_FN_ABI
-            or table == PHARMADEV_FN_ABI or table == MCRISK_FN_ABI or table == OPTIMIZE_FN_ABI)
+            or table == PHARMADEV_FN_ABI or table == MCRISK_FN_ABI or table == OPTIMIZE_FN_ABI
+            or table == PMX_FN_ABI)
 
 
 def fn_f5_route(table: String) raises -> FunctionRoute:
@@ -102,5 +112,14 @@ def fn_f5_route(table: String) raises -> FunctionRoute:
             route.companion(_OPTIMIZE_TABLE_SLOT, optimize_table_host_v1)
         else:
             route.companion(_OPTIMIZE_TABLE_SLOT, optimize_table_device_v1)
+        return route^
+    if table == PMX_FN_ABI:
+        var route = FunctionRoute(EntryRef(pmx_fn_entry_v1, entry_ref_word(m, v, PMX_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(_PMX_PKPD_SLOT, pkpd_host_v1)
+            route.companion(_PMX_PMX_SLOT, pmx_host_native_v1)
+        else:
+            route.companion(_PMX_PKPD_SLOT, pkpd_device_v1)
+            route.companion(_PMX_PMX_SLOT, pmx_native_v1)
         return route^
     raise Error("RuntimeError: mojolearn core: no P3-F5 row for table '" + table + "'")
