@@ -91,7 +91,8 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.bayes.rhat, ess, mcse and summary (RECORD OWED): a (4 chains, 50 draws, 3) float32 array from the
     hashed stream with a drift along the draws added elementwise in float32 (draw index times 0.02, so the chains
     are not stationary and R-hat and the ESS move off their trivial values), and a (3, 21) float64 array (an odd
-    draw count: the split drops the middle draw); every R-hat, ESS and MCSE method once and the summary of both."""
+    draw count: the split drops the middle draw); every R-hat, ESS and MCSE method once, the ESS prob forms once and
+    the summary of both."""
     b = ml.bayes
     drift = (np.float32(0.02) * np.arange(50, dtype=np.float32))[None, :, None]
     a = np.ascontiguousarray(_hw((4, 50, 3), "bayes-diagnostics:a", -1.0, 1.0) + drift)
@@ -99,8 +100,13 @@ def _(ml, X, yc, yr, Xh=None):
     parts = {}
     for method in ("rank", "split", "folded", "z_scale", "identity"):  # glue: each R-hat method once
         parts["rhat-" + method] = _functions_d(b.rhat(a, method=method), b.rhat(c, method=method))
-    for method in ("bulk", "tail", "mean", "sd", "median", "identity"):  # glue: each ESS method once
+    for method in ("bulk", "tail", "quantile", "mean", "sd", "median", "mad", "z_scale", "folded",
+                   "identity"):  # glue: each ESS method once (prob at its default where one is read)
         parts["ess-" + method] = _functions_d(b.ess(a, method=method), b.ess(c, method=method, relative=True))
+    # glue: the ESS prob forms once each (lane numfix, 2026-12-05): tail's one p and pair, quantile's p, local's pair
+    parts["ess-prob"] = _functions_d(b.ess(a, method="tail", prob=0.05), b.ess(c, method="tail", prob=(0.1, 0.8)),
+                                     b.ess(a, method="quantile", prob=0.3),
+                                     b.ess(c, method="local", prob=(0.25, 0.75), relative=True))
     for method in ("mean", "sd"):  # glue: each MCSE method once
         parts["mcse-" + method] = _functions_d(b.mcse(a, method=method), b.mcse(c, method=method))
     parts["summary"] = _functions_d(b.summary({"a": a, "c": c}))

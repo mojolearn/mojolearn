@@ -401,7 +401,7 @@ def rhat(data, *, var_names=None, method="rank", device=None):
     return _CALL(_RHAT, (data, var_names, method, False, device), _CONTEXT)
 
 
-def ess(data, *, var_names=None, method="bulk", relative=False, device=None):
+def ess(data, *, var_names=None, method="bulk", relative=False, prob=None, device=None):
     """The effective sample size (ArviZ's definitions, Geyer's initial monotone sequence).
 
     Parameters
@@ -410,10 +410,17 @@ def ess(data, *, var_names=None, method="bulk", relative=False, device=None):
         The draws (at least 4 per chain).
     var_names : list of str or None, default None
         The keys of a dict to read (None: all).
-    method : {'bulk', 'tail', 'mean', 'sd', 'median', 'identity'}, default 'bulk'
-        Which effective sample size.
+    method : str, default 'bulk'
+        Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad',
+        'z_scale', 'folded' or 'identity'.
     relative : bool, default False
         Divide by the number of draws.
+    prob : float, tuple of two floats, or None, default None
+        The probability read by the 'tail', 'quantile' and 'local' methods, as in ArviZ. 'tail': one value ``p``
+        uses the quantiles ``p`` and ``1 - p``, a pair ``(low, high)`` uses those two, and None uses 0.89 and
+        1 - 0.89. 'quantile': one value, None meaning 0.89. 'local': a pair ``(low, high)``, the ESS of the draws
+        between those two quantiles. A probability must lie in (0, 1] (a pair's lower one in [0, 1]); the other
+        methods take no ``prob``.
     device : {None, 'gpu', 'cpu'}, default None
         Where the diagnostics run: None on this installation's device, 'gpu' on the GPU (it requires a GPU
         installation), 'cpu' on the CPU. Every device returns the same values.
@@ -422,7 +429,7 @@ def ess(data, *, var_names=None, method="bulk", relative=False, device=None):
     -------
     float for a (chain, draw) array, Array of the parameter shape otherwise; a dict of those for a dict.
     """
-    return _CALL(_ESS, (data, var_names, method, relative, device), _CONTEXT)
+    return _CALL(_ESS, (data, var_names, method, relative, device, prob), _CONTEXT)
 
 
 def mcse(data, *, var_names=None, method="mean", device=None):

@@ -1,12 +1,12 @@
 diff --git a/survx/reads.mojo b/survx/reads.mojo
 --- a/survx/reads.mojo
 +++ b/survx/reads.mojo
-@@ -159,7 +159,7 @@
+@@ -166,7 +166,7 @@
          while c < nt and dlt(times[c], base_t[u]):  # small-loop(the evaluation times before this baseline time)
              dst[c * m + i] = cif
              c += 1
--        var s_prev = dexp(dneg(cum_all))
-+        var s_prev = dexp(dneg(dadd(cum_all, dmul(hazard[u], rel[0]))))  # SABOTAGE (coverage-survx-csh-order)
-         cif = dadd(cif, dmul(s_prev, dmul(hazard[which * u_count + u], rel[which])))
+-        cif = dadd(cif, dmul(surv, dmul(hazard[which * u_count + u], rel[which])))
++        cif = dadd(cif, dmul(dmul(surv, dsub(D64_ONE, dmul(hazard[u], rel[0]))), dmul(hazard[which * u_count + u], rel[which])))  # SABOTAGE (coverage-survx-csh-order)
          var step = D64_ZERO
          for k in range(k_count):  # causes, ascending
+             step = dadd(step, dmul(hazard[k * u_count + u], rel[k]))

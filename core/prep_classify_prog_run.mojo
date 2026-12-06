@@ -1211,11 +1211,50 @@ def _cls_lda_binary(mut program: ClsProgram, coef: Int, inter: Int, K: Int, d: I
         program.stage(CLS_OP_MATMUL, 1, words)
 
 
+def cls_svd_refine(mut program: ClsProgram, mode: ClsDaMode, a: Int, rows: Int, d: Int, v: Int, pbuf: Int,
+                   e_out: Int, v_out: Int):
+    """The singular values and right vectors of A (rows x d) from its float32
+    Gram's eigenvectors V (d x d, columns): P = A V into `pbuf` (rows * d
+    words), H = P'P, eigh(H) = (E, W), and V W into `v_out`; `e_out` holds E
+    = S^2, descending.
+
+    Why (lane numfix, 2026-12-05): the eigenvalues of a float32 Gram carry an
+    absolute error of about eps32 S_max^2, so S = sqrt(e) resolves nothing
+    below about 3e-4 S_max and `tol` (1e-4, scikit-learn's) cannot decide the
+    rank (oracle_classify svd_rank_deficient: the null direction of x4 = x0
+    + x1 was kept). P's columns are the data along V's directions, so they
+    are close to orthogonal; the Gram of nearly orthogonal columns is exact
+    RELATIVE to each column's own norm, and the Jacobi eigensolver
+    (x_prep/eigh.mojo, its skip test relative to the pair's own diagonal)
+    keeps that relative accuracy. A singular value is then resolved to about
+    eps32 S_max, as an SVD of A itself resolves it (scikit-learn's
+    `linalg.svd(X)`), and V W is the matching set of right vectors.
+    x_decomp's TSQR cannot serve this program: it takes at most TS_MAX_N =
+    512 columns and needs rows >= columns (x_decomp/tsqr_core.mojo:69, 204),
+    LDA takes any width, and it runs in the x_decomp image, not in the x_prep
+    program these stages run in. Cost: two passes over A (the product, the
+    Gram), 2 rows d^2 multiply-adds, one d x d eigh of a nearly diagonal
+    matrix and one d^3 product; once per fit."""
+    var prod: List[Int] = [a, d, 1, v, d, 1, pbuf, d, d, CLS_NONE, CLS_NONE]
+    program.stage(CLS_OP_MATMUL, rows * d, prod)
+    var h = program.alloc(d * d)
+    cls_gram(program, mode, pbuf, rows, d, h)
+    var w = program.alloc(d * d)
+    var eig: List[Int] = [h, d, 0, e_out, w]
+    program.stage(CLS_OP_EIGH, 1, eig)
+    var rot: List[Int] = [v, d, 1, w, d, 1, v_out, d, d, CLS_NONE, CLS_NONE]
+    program.stage(CLS_OP_MATMUL, d * d, rot)
+
+
 def cls_lda_svd_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int, K: Int, tol: Float64,
                         priors_given: List[Float64], store_covariance: Bool) -> ClsLdaFit:
     """LinearDiscriminantAnalysis.fit, solver 'svd'. Buffer records, in
     order: X (n * d float32), the class codes (n int32). `priors_given`:
-    the checked `priors` parameter (empty: None)."""
+    the checked `priors` parameter (empty: None). scikit-learn 1.9's
+    `_solve_svd` step by step: the within-class scaled data Z (Z2 here), its
+    SVD (the Gram's eigenpairs refined on Z, `cls_svd_refine`), the rank by
+    `tol`, the scaled class means, their SVD (refined the same way), the
+    rank by `tol * S[0]`."""
     var xo = cls_buffer(program, n * d)
     var yo = cls_codes(program, n)
     var cnt = program.alloc(K)
@@ -1255,11 +1294,21 @@ def cls_lda_svd_program(mut program: ClsProgram, mode: ClsDaMode, n: Int, d: Int
     cls_gram(program, mode, z2, n, d, g)
     var eigh1: List[Int] = [g, d, 0, e1, v1]
     program.stage(CLS_OP_EIGH, 1, eigh1)
-    var stage2: List[Int] = [e1, v1, std, mean, xbar, priors, K, d, n, meta, scal1, g2, ms]
+    # S and V of Z2 itself: P = Z2 V1 goes into `z` (n * d work words; its
+    # last reader, the column statistics above, is done)
+    var e1r = program.alloc(d)
+    var v1r = program.alloc(d * d)
+    cls_svd_refine(program, mode, z2, n, d, v1, z, e1r, v1r)
+    var stage2: List[Int] = [e1r, v1r, std, mean, xbar, priors, K, d, n, meta, scal1, g2, ms]
     program.stage(CLS_OP_LDA_STAGE2, 1, stage2)
     var eigh2: List[Int] = [g2, d, 0, e2, v2]
     program.stage(CLS_OP_EIGH, 1, eigh2)
-    var stage3: List[Int] = [e2, v2, scal1, mean, xbar, priors, K, d, meta, scal, coef, inter, evr, tmp]
+    # the second SVD (of the K x d scaled class means MS), refined the same way
+    var p2 = program.alloc(K * d)
+    var e2r = program.alloc(d)
+    var v2r = program.alloc(d * d)
+    cls_svd_refine(program, mode, ms, K, d, v2, p2, e2r, v2r)
+    var stage3: List[Int] = [e2r, v2r, scal1, mean, xbar, priors, K, d, meta, scal, coef, inter, evr, tmp]
     program.stage(CLS_OP_LDA_STAGE3, 1, stage3)
     var cd = CLS_NONE
     var ci = CLS_NONE

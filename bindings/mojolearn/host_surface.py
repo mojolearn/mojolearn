@@ -5649,6 +5649,9 @@ PUBLIC_PENDING_LANES = {
     # lane sc-scrublet-1 (2026-11-28): the doublet detector's new lane; RECORD OWED (the next release record)
     "x-prep-scrublet": "no reference",
     "x-prep-da-solvers": "stale reference",
+    # lane numfix (2026-12-05): LinearDiscriminantAnalysis(solver="svd") refines its SVDs on the data
+    # (tools/identity_break.py LANE_REVISIONS "numfix-lda-svd-refine-1"); RECORD OWED at the release
+    "x-prep-lda": "stale reference",
     "x-prep-nb-weights": "stale reference",
     "x-prep-priors": "stale reference",
     "x-prep-rfe": "stale reference",

@@ -23,8 +23,8 @@ from bayes.device import _BAYES_DEVCTX_SLOT, BAYES_TPB
 comptime _DIAG_WS_WORDS = 134217728
 
 
-def k_diag(src: U64P, ws: U64P, dst: U64P, which: Int32, method: Int32, relative: Int32, m: Int32, n: Int32,
-           k: Int32, j0: Int32, count: Int32):
+def k_diag(src: U64P, ws: U64P, dst: U64P, which: Int32, method: Int32, relative: Int32, q_low: UInt64,
+           q_high: UInt64, m: Int32, n: Int32, k: Int32, j0: Int32, count: Int32):
     """One thread per parameter j0 + t of the block (t < count), its workspace at ws + t stride."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= Int(count):
@@ -32,10 +32,11 @@ def k_diag(src: U64P, ws: U64P, dst: U64P, which: Int32, method: Int32, relative
     var mm = Int(m)
     var nn = Int(n)
     diag_series(src, mm, nn, Int(k), Int(j0) + t, ws + t * diag_stride(mm, nn), Int(which), Int(method),
-                relative != Int32(0), dst)
+                relative != Int32(0), q_low, q_high, dst)
 
 
-def diag_run_device(which: Int, method: Int, relative: Bool, addr: Int, m: Int, n: Int, k: Int, dst: Int) raises:
+def diag_run_device(which: Int, method: Int, relative: Bool, q_low: UInt64, q_high: UInt64, addr: Int, m: Int, n: Int,
+                    k: Int, dst: Int) raises:
     """The device column of `diagnostics.diag_run`: the same arguments, the same answers at `dst`."""
     var ctx = process_ctx[_BAYES_DEVCTX_SLOT]()
     var total = m * n * k
@@ -56,7 +57,7 @@ def diag_run_device(which: Int, method: Int, relative: Bool, addr: Int, m: Int, 
         var count = min(block, k - j0)
         ctx.enqueue_function[k_diag](
             src.unsafe_ptr(), ws.unsafe_ptr(), res.unsafe_ptr(), Int32(which), Int32(method),
-            Int32(1) if relative else Int32(0), Int32(m), Int32(n), Int32(k), Int32(j0), Int32(count),
+            Int32(1) if relative else Int32(0), q_low, q_high, Int32(m), Int32(n), Int32(k), Int32(j0), Int32(count),
             grid_dim=((count + BAYES_TPB - 1) // BAYES_TPB, 1, 1), block_dim=(BAYES_TPB, 1, 1),
         )
         j0 += count

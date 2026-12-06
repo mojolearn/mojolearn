@@ -25,7 +25,7 @@ themselves are identical, not only their distribution.
 | `LogisticRegressionModel(X, y, fit_intercept, prior_scale, intercept_scale)` | Bernoulli-logit likelihood, normal priors | |
 | `HierarchicalNormalModel(y, sigma, mu_scale, tau_scale)` | eight-schools, non-centred, half-Cauchy on tau | |
 | `rhat(data, var_names, method)` | rank, split, folded, z_scale, identity (ArviZ) | GPU and CPU (float64) |
-| `ess(data, var_names, method, relative)` | bulk, tail, mean, sd, median, identity (ArviZ) | GPU and CPU |
+| `ess(data, var_names, method, relative, prob)` | bulk, tail, quantile, local, mean, sd, median, mad, z_scale, folded, identity; `prob` as ArviZ 1.3 (tail default 0.89) | GPU and CPU |
 | `mcse(data, var_names, method)` | mean, sd (ArviZ 0.12's sd form) | GPU and CPU |
 | `summary(data, var_names)` | mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat (ArviZ's columns without the HDI) | GPU and CPU |
 
@@ -37,8 +37,8 @@ on the host cores (one task per block of parameters) from one body over float64 
 `MCMC.summary` runs on the MCMC object's device.
 
 Not available, refused by name: `dense_mass=True`, `postprocess_fn`, model arguments to `run` (the built-in models
-hold their data), a JAX PRNG key (an integer seed is taken), ESS methods `quantile`, `local`, `mad`, MCSE methods
-`median`, `quantile`. A Python log-density callable is never run (AGENTS.md "No Python in the runtime").
+hold their data), a JAX PRNG key (an integer seed is taken), MCSE methods `median`,
+`quantile`. A Python log-density callable is never run (AGENTS.md "No Python in the runtime").
 
 ## The hazard rows (pinned decisions)
 

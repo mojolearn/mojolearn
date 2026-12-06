@@ -62,8 +62,8 @@ TRAINING_LANE_NAMES = {
                   "thinning; draws, extra fields and last state",
     "bayes-hmc-rwm": "HMC with num_steps and with trajectory_length on the linear and logistic regressions, and "
                      "random-walk Metropolis with caller initial points",
-    "bayes-diagnostics": "rhat (rank, split, folded, z_scale, identity), ess (bulk, tail, mean, sd, median, "
-                         "identity), mcse (mean, sd) and summary",
+    "bayes-diagnostics": "rhat (rank, split, folded, z_scale, identity), ess (bulk, tail, quantile, local, mean, "
+                         "sd, median, mad, z_scale, folded, identity; prob), mcse (mean, sd) and summary",
     "usermodel-bayes": "UserModel through NUTS (a user Gaussian) and HMC (a two-input user logistic regression)",
 }
 PUBLIC_PENDING_LANES = {

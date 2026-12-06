@@ -8,9 +8,12 @@ oracle-G1, 2026-12-04).
 Without --write it reports which files under checks/oracle_fixtures/bayes/ differ from what it would write (exit 1 when
 any does); with --write it rewrites them. Nothing here is imported by a test or by the product.
 
-Reference. ArviZ 1.3.0 itself (arviz_stats 1.3.3): `arviz_stats.base.array_stats.rhat / ess / mcse` (tail ESS with
-prob=0.05, its two quantiles 0.05 and 0.95: the array interface requires a prob; `arviz_stats.summary` calls
-ess(method="tail") with none, so its ess_tail column takes rcParams stats.ci_prob 0.89, quantiles 1 - 0.89 and 0.89) and `arviz_stats.summary(...,
+Reference. ArviZ 1.3.0 itself (arviz_stats 1.3.3, its latest release at 2026-12-05):
+`arviz_stats.base.array_stats.rhat / ess / mcse` for a given `prob`, and `arviz_stats.ess({"x": draws}, ...)` (the
+dict path, which resolves prob None to rcParams stats.ci_prob 0.89: tail quantiles 1 - 0.89 and 0.89, quantile 0.89)
+for the cases without one (lane numfix, 2026-12-05: `prob` is a parameter of `mojolearn.bayes.ess`; its default is
+that dict path's); `arviz_stats.summary` calls ess(method="tail") with none, so its ess_tail column takes the same
+0.89 pair) and `arviz_stats.summary(...,
 round_to='none')` for the seven summary columns (lane oracle-G1b, 2026-12-04; G1 had a transcription of ArviZ 0.12,
 whose ESS sd and MCSE sd forms ArviZ has since replaced: the product now follows ArviZ 1.x).
 
@@ -20,7 +23,8 @@ returns the series' size for it whether or not `relative` is set.
 The fixture's words (the check checks/native_tests/oracle_bayes.mojo hands them to bayes/diagnostics.mojo `diag_run`,
 the host column the door hands an admitted CPU call to): `op` DIAG_RHAT / DIAG_ESS / DIAG_MCSE / DIAG_SUMMARY; words
 METHOD (the RHAT_* / ESS_* / MCSE_* index, the door's order of the method names), RELATIVE, M chains, N draws, K
-parameters; one in64 slot, the C-order (M, N, K) draws; one output slot, K values (7 K for the summary, parameter-major
+parameters, and for an ESS case given a prob, PROB_KIND (bayes/diagnostics.mojo ESS_PROB_ONE 1 / ESS_PROB_PAIR 2) with
+the floats PROB_A (and PROB_B), which the check hands to `ess_prob_words`; one in64 slot, the C-order (M, N, K) draws; one output slot, K values (7 K for the summary, parameter-major
 in the summary's column order mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat).
 """
 import os
@@ -40,7 +44,15 @@ SEED = 20261204
 REGEN = "~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_bayes.py --write"
 REF = f"ArviZ (arviz_stats {arviz_stats.__version__}) arviz_stats.base.array_stats rhat / ess / mcse, arviz_stats.summary"
 RHAT_METHODS = ["rank", "split", "folded", "z_scale", "identity"]
-ESS_METHODS = ["bulk", "tail", "mean", "sd", "median", "identity"]
+# the ESS_* index order of bayes/diagnostics.mojo
+ESS_METHODS = ["bulk", "tail", "mean", "sd", "median", "identity", "quantile", "local", "z_scale", "folded", "mad"]
+# the prob cases of each method that reads one: (case suffix, None or a number or a pair); the suffix "" keeps the
+# 0.05 tail cases' names
+ESS_PROBS = {
+    "tail": [("", 0.05), ("_default", None), ("_pair", (0.1, 0.8))],
+    "quantile": [("", None), ("_p30", 0.3)],
+    "local": [("", (0.25, 0.75))],
+}
 MCSE_METHODS = ["mean", "sd"]
 WHY = ("float64 throughout; the sums run in index order natively and pairwise in numpy, the normal quantile is AS241 "
        "natively and scipy.stats.norm.ppf in ArviZ (both within a few ulps): 1e-10 relative")
@@ -54,8 +66,12 @@ def rhat_method(x, method):
     return float(AZ.rhat(x, method=method))
 
 
-def ess_method(x, method, relative=False):
-    kw = {"prob": 0.05} if method == "tail" else {}
+def ess_method(x, method, relative=False, prob=None):
+    """ArviZ's ESS of one (chain, draw) series. With no prob for a method that reads one, the dict path
+    (`arviz_stats.ess`), whose default it is; else the array interface with the prob given."""
+    if prob is None and method in ESS_PROBS:
+        return float(arviz_stats.ess({"x": x}, method=method, relative=relative)["x"])
+    kw = {} if prob is None else {"prob": prob}
     return float(AZ.ess(x, method=method, relative=relative, **kw))
 
 
@@ -96,8 +112,10 @@ def build_one(which):
     for tag, m, n, k in SHAPES:
         x = draws_of(tag, m, n, k)
         for mi, meth in enumerate(methods):
-            for rel in ((0, 1) if which == "ess" and meth in ("bulk", "identity") else (0,)):
-                want = [fn(x[:, :, j], meth, bool(rel)) if which == "ess" else fn(x[:, :, j], meth)
+            variants = ESS_PROBS.get(meth, [("", None)]) if which == "ess" else [("", None)]
+            for (suffix, prob), rel in [(v, r) for v in variants
+                                        for r in ((0, 1) if which == "ess" and meth in ("bulk", "identity") else (0,))]:
+                want = [fn(x[:, :, j], meth, bool(rel), prob) if which == "ess" else fn(x[:, :, j], meth)
                         for j in range(k)]
                 why = WHY
                 if rel and tag.startswith("const"):
@@ -106,8 +124,12 @@ def build_one(which):
                     assert all(w == x.shape[0] * 2 * (x.shape[1] // 2) or w == x.size for w in want), want
                     want = [1.0] * k
                     why = WHY + "; DOCUMENTED DIFFERENCE: ArviZ returns the size for a constant series with relative=True, Mojolearn 1"
-                c = f.case(f"{tag}_{meth}" + ("_relative" if rel else "")).items(k).op(op)
+                c = f.case(f"{tag}_{meth}{suffix}" + ("_relative" if rel else "")).items(k).op(op)
                 c.word("METHOD", mi).word("RELATIVE", rel).word("M", m).word("N", n).word("K", k)
+                if isinstance(prob, tuple):
+                    c.word("PROB_KIND", 2).float("PROB_A", prob[0]).float("PROB_B", prob[1])
+                elif prob is not None:
+                    c.word("PROB_KIND", 1).float("PROB_A", prob)
                 c.input64(x.ravel(), 1)
                 c.output(want, 1, 1e-10, 1e-12).why(why)
     return f

@@ -17,8 +17,10 @@ without censoring is the mean and the (ddof 0) standard deviation of log t; with
 least squares (the slope, intercept and sigma^2 = RSS / n). Weibull and log-logistic fits stop converged with a
 score below 1e-6; the Weibull curve read equals exp(-exp((log t - eta) / sigma)) and S(median) = 1/2. The log-normal
 tail is continuous across its pinned switch at w = 30.
-CAUSE-SPECIFIC INCIDENCE, two causes on the baseline times [1, 2] with hazards [0.2, 0.3] and [0.1, 0.4] at the
-mean covariate: F_1 = 0, 0.2, 0.2 + exp(-0.3) 0.3 at the times 0.5, 1, 2 (and after).
+CAUSE-SPECIFIC INCIDENCE (Aalen-Johansen, product-limit), two causes on the baseline times [1, 2] with hazards
+[0.2, 0.3] and [0.1, 0.4] at the mean covariate: the all-cause steps 0.3 and 0.7, S = 1, 0.7, 0.21; F_1 = 0, 0.2,
+0.2 + 0.7 * 0.3 = 0.41 and F_2 = 0, 0.1, 0.1 + 0.7 * 0.4 = 0.38 at the times 0.5, 1, 2 (and after); F_1 + F_2 + S = 1
+at every time (0.2 + 0.1 + 0.7, 0.41 + 0.38 + 0.21).
 """
 from std.math import exp, log, sqrt
 from checks.native_tests.testsuite_cases import require
@@ -305,17 +307,22 @@ def check_csh_two_causes() raises:
     var hazard: List[Float64] = [0.2, 0.3, 0.1, 0.4]  # K x U
     var times: List[Float64] = [0.5, 1.0, 2.0, 9.0]
     var out = List[Float64](length=4, fill=-1.0)
+    var out2 = List[Float64](length=4, fill=-1.0)
     csh_predict(_p(x), 1, 1, _p(mean), _p(params), 2, 0, _p(base_t), 2, _p(hazard), _p(times), 4, _p(out))
+    csh_predict(_p(x), 1, 1, _p(mean), _p(params), 2, 1, _p(base_t), 2, _p(hazard), _p(times), 4, _p(out2))
     _ = base_t^
     _ = hazard^
     _ = mean^
     _ = params^
     _ = times^
     _ = x^
-    var f2 = 0.2 + exp(-0.3) * 0.3
-    require(out[0] == 0.0, "CS before the first time")
-    require(_near(out[1], 0.2, 1e-15), "CS at the first time")
-    require(_near(out[2], f2, 1e-14) and _near(out[3], f2, 1e-14), "CS after the last time")
+    var surv: List[Float64] = [1.0, 0.7, 0.21, 0.21]
+    require(out[0] == 0.0 and out2[0] == 0.0, "CS before the first time")
+    require(_near(out[1], 0.2, 1e-15) and _near(out2[1], 0.1, 1e-15), "CS at the first time")
+    require(_near(out[2], 0.41, 1e-14) and _near(out[3], 0.41, 1e-14), "CS F_1 after the last time")
+    require(_near(out2[2], 0.38, 1e-14) and _near(out2[3], 0.38, 1e-14), "CS F_2 after the last time")
+    for j in range(4):
+        require(_near(out[j] + out2[j] + surv[j], 1.0, 1e-14), "CS F_1 + F_2 + S = 1 at " + String(j))
 
 
 def run_checks() raises:

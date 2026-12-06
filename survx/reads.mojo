@@ -12,7 +12,8 @@ functions).
                   model per cause k, every model on the same subjects, so every Breslow baseline is on the same grid
                   u_1 < ... < u_U with the same covariate means; h_k(u | x) = h0_k(u) exp((x - mean) . beta_k) and
                   CIF_k(t | x) = sum over u_j <= t of S(u_{j-1} | x) h_k(u_j | x), S(u_{j-1} | x) =
-                  exp(-sum over u_i < u_j of sum over causes c of h_c(u_i | x)) (S(u_0) = 1), read at the caller's
+                  prod over u_i < u_j of (1 - sum over causes c of h_c(u_i | x)) (S(u_0) = 1; the Aalen-Johansen
+                  product-limit form, so the causes' incidences sum to 1 - S), read at the caller's
                   ascending times as a right-continuous step (0 before u_1). FIXED ORDER: eta_c over the covariates
                   ascending, the causes' hazards of one time in cause order, the times ascending.
   READ_FG         FineGrayFitter.predict_cumulative_incidence: the survival family's Cox curve body
@@ -155,19 +156,21 @@ def csh_read_body(i: Int, x: WP64, p: Int, mean: WP64, params: WP64, k_count: In
         for j in range(p):  # covariates, ascending
             eta = dadd(eta, dmul(dsub(x[i * p + j], mean[j]), params[k * p + j]))
         rel[k] = dexp(eta)
-    var cum_all = D64_ZERO
+    # Aalen-Johansen (product-limit): `surv` is S(u_{j-1} | x) = prod over u_i < u_j of (1 - sum over causes of
+    # h_c(u_i | x)), so sum over causes of CIF_k = 1 - S. Lane numfix (Andrew, 2026-12-05): was exp(-cumulative
+    # all-cause hazard), which let the incidences of the causes sum past 1 (one dexp per baseline time, now none).
+    var surv = D64_ONE
     var cif = D64_ZERO
     var c = 0
     for u in range(u_count):  # the baseline times, ascending
         while c < nt and dlt(times[c], base_t[u]):  # small-loop(the evaluation times before this baseline time)
             dst[c * m + i] = cif
             c += 1
-        var s_prev = dexp(dneg(cum_all))
-        cif = dadd(cif, dmul(s_prev, dmul(hazard[which * u_count + u], rel[which])))
+        cif = dadd(cif, dmul(surv, dmul(hazard[which * u_count + u], rel[which])))
         var step = D64_ZERO
         for k in range(k_count):  # causes, ascending
             step = dadd(step, dmul(hazard[k * u_count + u], rel[k]))
-        cum_all = dadd(cum_all, step)
+        surv = dmul(surv, dsub(D64_ONE, step))
     while c < nt:  # small-loop(the evaluation times after the last baseline time)
         dst[c * m + i] = cif
         c += 1
