@@ -980,8 +980,13 @@ def _to_bf16(a: _IntP, q: _IntP) raises:
     var shape = linalg_fn_shape(a, 0)
     linalg_fn_admit_rank(String("x"), shape, -1)
     var n = linalg_fn_count(shape)
-    var bits = List[UInt8](unsafe_uninit_length=max(n * 2, 8))
     linalg_fn_lowbit(lin)
+    if a[LINALG_FN_OUT0]:
+        # the caller's dst of x's shape (SHARED NEED S-SHAPE-OF of audit-p3-f3a-RESULT.md: an output "shape_of" an
+        # array, written in place as the door writes its new array; no RESULT copy)
+        _ = _lin_call(lin, LIN_OP_TO_BF16, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0]], [n])
+        return
+    var bits = List[UInt8](unsafe_uninit_length=max(n * 2, 8))
     _ = _lin_call(lin, LIN_OP_TO_BF16, [Int(bits.unsafe_ptr()), a[LINALG_FN_IN0]], [n])
     linalg_fn_field(a, String("bits"), LINALG_FN_DT_BF16, shape, bits^)
 
@@ -997,8 +1002,12 @@ def _widen(a: _IntP, name: String, field: String, who: String) raises:
     elif linalg_fn_count(shape) == 0:
         raise Error(who + ": " + name + " has no elements")
     var n = linalg_fn_count(shape)
-    var values = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
     linalg_fn_lowbit(lin)
+    if a[LINALG_FN_OUT0]:
+        # the caller's dst of the bits' shape (SHARED NEED S-SHAPE-OF): written in place, no RESULT copy
+        _ = _lin_call(lin, LIN_OP_FROM_BF16, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0]], [n])
+        return
+    var values = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
     _ = _lin_call(lin, LIN_OP_FROM_BF16, [Int(values.unsafe_ptr()), a[LINALG_FN_IN0]], [n])
     linalg_fn_field(a, field.copy(), MEMBER_F32, shape, values^)
 
