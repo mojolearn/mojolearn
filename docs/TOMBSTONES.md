@@ -1997,6 +1997,7 @@ in the tables after the sections.
 | [`MOJOLEARN_BN_FOLD_BLOCK_OFF`](#mojolearn_bn_fold_block_off) | Neural (CNN batch-norm blocked fold oracle) | removed (old path, no A/B recorded) | 2026-11-15 | [MOJOLEARN_BN_FOLD_BLOCK_OFF.patch](../experiments/removed/MOJOLEARN_BN_FOLD_BLOCK_OFF.patch) |
 | [`MOJOLEARN_IDN_ATTN_FOLD_V2`](#mojolearn_idn_attn_fold_v2) | Neural (IDENTICAL transformer) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_IDN_ATTN_FOLD_V2.patch](../experiments/removed/MOJOLEARN_IDN_ATTN_FOLD_V2.patch) |
 | [`MOJOLEARN_DISABLE_RESIDUAL2_NEXT_NORM`](#mojolearn_disable_residual2_next_norm) | Neural (IDENTICAL transformer) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_DISABLE_RESIDUAL2_NEXT_NORM.patch](../experiments/removed/MOJOLEARN_DISABLE_RESIDUAL2_NEXT_NORM.patch) |
+| [x_prep/calib.mojo: CalibratedClassifierCV(GaussianNB) fold units, ops 142-156, and `CF_CALIB_FOLDS`](#x_prepcalibmojo-calibratedclassifiercvgaussiannb-fold-units-ops-142-156) | Preprocessing (FAST) | removed (unreachable: no stager since 2026-10-22) | 2026-12-05 | `~/mojolearn-evidence/experiments-removed/x_prep_calib_folds_units.patch` |
 | [`MOJOLEARN_FUSE_RESIDUAL1_NORM2`](#mojolearn_fuse_residual1_norm2) | Neural (IDENTICAL transformer) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_FUSE_RESIDUAL1_NORM2.patch](../experiments/removed/MOJOLEARN_FUSE_RESIDUAL1_NORM2.patch) |
 | [`MOJOLEARN_ATTN_CACHE_WAIT`](#mojolearn_attn_cache_wait) | Neural (IDENTICAL transformer) | removed (opt-in arm, no A/B recorded) | 2026-11-15 | [MOJOLEARN_ATTN_CACHE_WAIT.patch](../experiments/removed/MOJOLEARN_ATTN_CACHE_WAIT.patch) |
 | [`MOJOLEARN_IDN_ATTN_CACHE_NOWAIT_OFF`](#mojolearn_idn_attn_cache_nowait_off) | Neural (IDENTICAL transformer) | removed (old path, no A/B recorded) | 2026-11-15 | [MOJOLEARN_IDN_ATTN_CACHE_NOWAIT_OFF.patch](../experiments/removed/MOJOLEARN_IDN_ATTN_CACHE_NOWAIT_OFF.patch) |
@@ -26845,3 +26846,23 @@ for its owed L40S A/B, under four weeks); `MOJOLEARN_GBDT_INDEX_PACK_DEVICE` no 
 - Patch: `~/mojolearn-evidence/experiments-removed/MOJOLEARN_ATTN_SPECULATIVE.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BWD_NORM_SPLIT_TRIAL.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_EXPERIMENT_RESIDENT_SAMPLING_FP32.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_M2_BWD_FOLD_TILED_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_M3_SESSION_STAGE_REUSE_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA3_REPORTS_ON_REQUEST_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA_ALLOC_NOWAIT_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MAMBA_CONV_CELL_OFF.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_MLP_DEVICE_EPOCH_ORDER.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_LLAMA_INT15_TUNED.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_OPT_POOL.purge-neural.patch`, `~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRAIN_LIVE_STATUS.purge-neural.patch` (the reverse of the deletion commit, code files; listed in `experiments/tombstones/removed_patches.tsv`).
 - Restore: `git apply ~/mojolearn-evidence/experiments-removed/<patch>` (use `git apply -3` once main has moved), then delete the define's `removed` refusal in `core/experiment_guards_neural.mojo` (section "lane purge-neural").
 - Records: refusals in `core/experiment_guards_neural.mojo`; the `ni52_mlp_epoch_order` and `train_live_status` entries moved to `removed` in `experiments/six_lane_integration/grid_controls/neural-seq-train-dedupe.json`; `docs/apple-fast/EXPERIMENTS.md` rows (purge-neural section). Bits: unchanged on every column (only non-default arms went).
+
+## x_prep/calib.mojo: CalibratedClassifierCV(GaussianNB) fold units, ops 142-156
+
+- Defines: none read any more (`CALIB_FOLDS` was FAST + Apple, or `CF_CALIB_FOLDS` on the NVIDIA / AMD fast set;
+  `MOJOLEARN_CALIB_GNB_FOLDS_OFF` already refused in `core/experiment_guards_base.mojo`).
+- What it was: lane apple-fast-meta's one-program CalibratedClassifierCV(GaussianNB, sigmoid, ensemble=True): the
+  stratified folds, each fold's GaussianNB by Chan's merge, the held-out scores (`cal_jll_folds`, a second copy of
+  GaussianNB's joint log likelihood), Platt's sigmoid by Newton, the member average (x_prep/calib.mojo, ops 142-156).
+- Why deleted: unreachable. Its only stager, the Python `_cal_fast_*` route of `_expansion_trees.py`, went with
+  e1ba62a736 (2026-10-22: CalibratedClassifierCV one native call through core/ensemble_member.mojo, whose GaussianNB
+  members run the one gnb body), and bb4259d55 removed the `x_prep_calib_folds` entry as dead; no `stage(` of an op
+  142-156 and no op name remained in core, bindings or x_prep. Its `cal_jll_folds` copy had also missed the
+  constant-column rule of 8fea587690 (AGENTS.md "One body per operation"). Dead code: no measurement needed.
+- Files: x_prep/calib.mojo (deleted), x_prep/units.mojo (import and op block), core/classical_fast_nvamd.mojo
+  (`CF_CALIB_FOLDS`), bindings/mojolearn/_prep_common.py (op names 142-156).
+- Deleted by: lane/audit-num, commit 7527662764; code recoverable at `7527662764^`.
+- Patch: `~/mojolearn-evidence/experiments-removed/x_prep_calib_folds_units.patch` (git diff 7527662764 7527662764^ on
+  the four files).
+- Records: `docs/apple-fast/EXPERIMENTS.md` row (audit-num). Bits: none (nothing ran it); N_OPS unchanged in every
+  build (each build that had CALIB_FOLDS also has CAT_CLS2_PACK).
