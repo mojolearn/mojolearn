@@ -113,6 +113,23 @@ static void p3geo_result(int64_t result, const char *name, int64_t count, const 
     if (want) p3geo_compare(what, got, count, want);
 }
 
+/* a RESULT field's rank and extents: Python's shape of execute's outputs (bindings/geostat_door.mojo:697-706) */
+static void p3geo_shape(int64_t result, const char *name, int64_t rank, int64_t e0, int64_t e1, int64_t e2,
+                        const char *what) {
+    int64_t got_rank = -1, shape[8] = {0};
+    OK(mojolearn_result_shape(result, name, &got_rank, shape));
+    CHECK(got_rank == rank && shape[0] == e0 && (rank < 2 || shape[1] == e1) && (rank < 3 || shape[2] == e2),
+          "%s %s: rank %lld shape (%lld, %lld, %lld), Python's is rank %lld (%lld, %lld, %lld)", what, name,
+          (long long)got_rank, (long long)shape[0], (long long)shape[1], (long long)shape[2], (long long)rank,
+          (long long)e0, (long long)e1, (long long)e2);
+}
+
+/* the C refit (`fit(X, y)`: X n x d the data's coordinate columns, y its values) of a kriging state */
+static int64_t p3geo_refit(int64_t family, int64_t state, const float *x, int64_t n, int64_t d, const float *z) {
+    return mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, z, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL);
+}
+
 /* ---- VariogramModel.oracle spherical_variogram / spherical_covariance: KIND 1 (spherical), NU 1 (1.5), PSILL 1.5,
  * RANGE 2.0, NUGGET 0.1, 20 distances */
 static const uint32_t P3GEO_VM_H[20] = {0u, 897988541u, 1048576000u, 1056964608u, 1065353216u, 1073733435u, 1073741824u,
@@ -169,7 +186,7 @@ static void p3geo_variogram_case(void) {
 static void p3geo_variogram_fit_case(void) {
     float lags[4] = {1.0f, 2.0f, 3.0f, 4.0f};
     float sv[4] = {0.5f, 0.8f, 0.9f, 0.95f};
-    char d1[65], d2[65];
+    char d1[65] = {0}, d2[65] = {0};
     double psill = 0, rng = 0, nugget = 0, sill = 0;
     for (int run = 0; run < 2; run++) {
         p3geo_named v = {0};
@@ -204,7 +221,11 @@ static void p3geo_variogram_fit_case(void) {
         OK(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "converged_", &converged,
                                          sizeof converged, -1, &r, &c, &t));
         CHECK(converged == 0 || converged == 1, "converged_ byte %d", converged);
-        (void)digest_or_refused("VariogramModel", family, state, run == 0 ? d1 : d2);
+        if (column_mode != MOJOLEARN_MODE_FAST) {
+            /* served by the core's one rule (lane M-DIGEST; the conformance case says digest 1) */
+            CHECK(digest_or_refused("VariogramModel", family, state, run == 0 ? d1 : d2) == 1,
+                  "VariogramModel's digest is served by the core's rule");
+        }
         OK(mojolearn_member_free(family, state));
     }
     CHECK(strcmp(d1, d2) == 0, "two equal VariogramModel fits give two digests: %s / %s", d1, d2);
@@ -296,34 +317,88 @@ static void p3geo_ordinary_case(void) {
     CHECK(result != 0, "OrdinaryKriging.execute kept no RESULT");
     p3geo_result(result, "zvalues", 9, P3GEO_OK_MEAN, "OrdinaryKriging spherical_global", zv);
     p3geo_result(result, "sigmasq", 9, P3GEO_OK_VAR, "OrdinaryKriging spherical_global", ss);
+    p3geo_shape(result, "zvalues", 1, 9, 0, 0, "OrdinaryKriging points");
     OK(mojolearn_result_free(result));
-    /* 'grid' over the first three target x and y: the bits of 'points' at its cells, x fastest */
-    double gx[3] = {txp[0], txp[1], txp[2]}, gy[3] = {typ[0], typ[1], typ[2]};
-    double px[9], py[9];
+    /* 'grid' over two target x and the first three target y: Python's (len(ypoints), len(xpoints)) = (3, 2), the
+     * bits of 'points' at its cells, x fastest */
+    double gx[2] = {txp[0], txp[1]}, gy[3] = {typ[0], typ[1], typ[2]};
+    double px[6], py[6];
     for (int j = 0; j < 3; j++)
-        for (int i = 0; i < 3; i++) {
-            px[j * 3 + i] = gx[i];
-            py[j * 3 + i] = gy[j];
+        for (int i = 0; i < 2; i++) {
+            px[j * 2 + i] = gx[i];
+            py[j * 2 + i] = gy[j];
         }
     p3geo_named g = {0};
     p3geo_text(&g, "style", "grid");
-    p3geo_array(&g, "xpoints", gx, 3);
+    p3geo_array(&g, "xpoints", gx, 2);
     p3geo_array(&g, "ypoints", gy, 3);
-    float gz[9], gs[9], pz[9], ps[9];
+    float gz[6], gs[6], pz[6], ps[6];
     OK(p3geo_execute(family, state, &g, &result));
-    p3geo_result(result, "zvalues", 9, NULL, "OrdinaryKriging grid", gz);
-    p3geo_result(result, "sigmasq", 9, NULL, "OrdinaryKriging grid", gs);
+    p3geo_result(result, "zvalues", 6, NULL, "OrdinaryKriging grid", gz);
+    p3geo_result(result, "sigmasq", 6, NULL, "OrdinaryKriging grid", gs);
+    p3geo_shape(result, "zvalues", 2, 3, 2, 0, "OrdinaryKriging grid");
+    p3geo_shape(result, "sigmasq", 2, 3, 2, 0, "OrdinaryKriging grid");
+    OK(mojolearn_result_free(result));
+    /* a grid of one row keeps Python's rank 2: (1, 2) */
+    p3geo_named g1 = {0};
+    p3geo_text(&g1, "style", "grid");
+    p3geo_array(&g1, "xpoints", gx, 2);
+    p3geo_array(&g1, "ypoints", gy, 1);
+    float g1z[2];
+    OK(p3geo_execute(family, state, &g1, &result));
+    p3geo_result(result, "zvalues", 2, NULL, "OrdinaryKriging one-row grid", g1z);
+    p3geo_shape(result, "zvalues", 2, 1, 2, 0, "OrdinaryKriging one-row grid");
     OK(mojolearn_result_free(result));
     p3geo_named p = {0};
     p3geo_text(&p, "style", "points");
-    p3geo_array(&p, "xpoints", px, 9);
-    p3geo_array(&p, "ypoints", py, 9);
+    p3geo_array(&p, "xpoints", px, 6);
+    p3geo_array(&p, "ypoints", py, 6);
     OK(p3geo_execute(family, state, &p, &result));
-    p3geo_result(result, "zvalues", 9, NULL, "OrdinaryKriging grid as points", pz);
-    p3geo_result(result, "sigmasq", 9, NULL, "OrdinaryKriging grid as points", ps);
+    p3geo_result(result, "zvalues", 6, NULL, "OrdinaryKriging grid as points", pz);
+    p3geo_result(result, "sigmasq", 6, NULL, "OrdinaryKriging grid as points", ps);
     OK(mojolearn_result_free(result));
     CHECK(memcmp(gz, pz, sizeof gz) == 0 && memcmp(gs, ps, sizeof gs) == 0,
           "OrdinaryKriging 'grid' differs from 'points' at its cells");
+    CHECK(memcmp(g1z, pz, sizeof g1z) == 0, "OrdinaryKriging one-row grid differs from its points");
+    /* the data every execute reads, PyKrige's names (no anisotropy: X_ADJUSTED / Y_ADJUSTED are the data's x / y in
+     * float32; Z the values as given) */
+    {
+        float col[24];
+        int64_t r0 = 0, c0 = 0, t0 = -1;
+        OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ORDINARYKRIGING, state, "X_ADJUSTED", col, (int64_t)sizeof col,
+                                         -1, &r0, &c0, &t0));
+        for (int i = 0; i < 24; i++)
+            CHECK(col[i] == p3geo_f(P3GEO_OK_POS[2 * i]), "X_ADJUSTED[%d] %g is not the data's x", i, col[i]);
+        OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ORDINARYKRIGING, state, "Y_ADJUSTED", col, (int64_t)sizeof col,
+                                         -1, &r0, &c0, &t0));
+        for (int i = 0; i < 24; i++)
+            CHECK(col[i] == p3geo_f(P3GEO_OK_POS[2 * i + 1]), "Y_ADJUSTED[%d] %g is not the data's y", i, col[i]);
+        OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ORDINARYKRIGING, state, "Z", col, (int64_t)sizeof col, -1, &r0,
+                                         &c0, &t0));
+        for (int i = 0; i < 24; i++)
+            CHECK(col[i] == p3geo_f(P3GEO_OK_Z[i]), "Z[%d] %g is not the data's value", i, col[i]);
+    }
+    /* the digest (the core's one rule, core/member_digest.mojo): a C refit on the construction's own data gives the
+     * construction's digest; on other values, another one (the data is hashed through X_ADJUSTED / Y_ADJUSTED / Z).
+     * A fast library has no digest (smoke_p3digest checks its words) */
+    if (column_mode != MOJOLEARN_MODE_FAST) {
+        char d0[65], d1[65], d2[65];
+        float xy[48], zz[24];
+        for (int i = 0; i < 48; i++) xy[i] = p3geo_f(P3GEO_OK_POS[i]);
+        for (int i = 0; i < 24; i++) zz[i] = p3geo_f(P3GEO_OK_Z[i]);
+        int64_t length = 0;
+        OK(mojolearn_member_digest(family, state, d0, 65, &length));
+        OK(p3geo_refit(family, state, xy, 24, 2, zz));
+        OK(mojolearn_member_digest(family, state, d1, 65, &length));
+        CHECK(strcmp(d0, d1) == 0, "OrdinaryKriging refit on its own data moved the digest: %s / %s", d0, d1);
+        float other[24];
+        memcpy(other, zz, sizeof other);
+        other[0] = zz[0] + 1.0f;
+        OK(p3geo_refit(family, state, xy, 24, 2, other));
+        OK(mojolearn_member_digest(family, state, d2, 65, &length));
+        CHECK(strcmp(d1, d2) != 0, "OrdinaryKriging refit on other values kept the digest %s", d2);
+        OK(p3geo_refit(family, state, xy, 24, 2, zz));  /* back to the construction's data for the cases below */
+    }
     /* the fitted attributes the door sets (bindings/geostat_door.mojo:638-642) */
     float params[3] = {-1, -1, -1};
     int64_t r = 0, c = 0, t = -1;
@@ -365,6 +440,37 @@ static void p3geo_ordinary_case(void) {
     p3geo_numbers(&two, "variogram_parameters", vp, 2);
     REFUSED(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &two, &family, &state), "variogram_parameters of two entries");
     EXPECT_TEXT("ValueError: OrdinaryKriging: variogram_parameters is [psill, range, nugget] (and nu for 'matern')");
+    /* a str variogram_parameters is the door's sequence of characters (bindings/geostat_door.mojo:479-488: len(), then
+     * float() of each entry read): "162" is [1, 6, 2]; "1a2" refuses float('a') in Python's words */
+    p3geo_named s = {0};
+    p3geo_array(&s, "x", xs, 24);
+    p3geo_array(&s, "y", ys, 24);
+    p3geo_array(&s, "z", zs, 24);
+    p3geo_text(&s, "variogram_parameters", "162");
+    OK(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &s, &family, &state));
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ORDINARYKRIGING, state, "variogram_model_parameters", params,
+                                     (int64_t)sizeof params, -1, &r, &c, &t));
+    CHECK(params[0] == 1.0f && params[1] == 6.0f && params[2] == 2.0f, "variogram_parameters '162' read as [%g, %g, %g]",
+          params[0], params[1], params[2]);
+    OK(mojolearn_member_free(family, state));
+    s.n = 3;
+    p3geo_text(&s, "variogram_parameters", "1a2");
+    REFUSED(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &s, &family, &state), "variogram_parameters '1a2'");
+    EXPECT_TEXT("ValueError: could not convert string to float: 'a'");
+    /* the data's arrays admitted in admit_family's words (bindings/admitted_family_door.mojo:171-172): a scalar is
+     * 0-D, a matrix 2-D with its shape */
+    p3geo_named k0 = {0};
+    p3geo_put(&k0, "x", MOJOLEARN_VALUE_FLOAT, 1.0, 0, NULL, NULL);
+    p3geo_array(&k0, "y", ys, 24);
+    p3geo_array(&k0, "z", zs, 24);
+    REFUSED(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &k0, &family, &state), "a scalar x");
+    EXPECT_TEXT("mojolearn: x must be 1-D, got 0-D shape ()");
+    p3geo_named k2 = {0};
+    p3geo_put(&k2, "x", MOJOLEARN_VALUE_ARRAY, 2.0, 24, NULL, xs);
+    p3geo_array(&k2, "y", ys, 12);
+    p3geo_array(&k2, "z", zs, 12);
+    REFUSED(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &k2, &family, &state), "a 2-D x");
+    EXPECT_TEXT("mojolearn: x must be 1-D, got 2-D shape (12, 2)");
 }
 
 static void p3geo_moving_window_case(void) {
@@ -428,6 +534,13 @@ static void p3geo_simple_case(void) {
     p3geo_result(result, "zvalues", 9, P3GEO_SK_MEAN, "SimpleKriging known_mean", zv);
     p3geo_result(result, "sigmasq", 9, P3GEO_SK_VAR, "SimpleKriging known_mean", ss);
     OK(mojolearn_result_free(result));
+    /* Z: the values as given, not the z - mean the kriging works on */
+    float col[24];
+    int64_t r0 = 0, c0 = 0, t0 = -1;
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_SIMPLEKRIGING, state, "Z", col, (int64_t)sizeof col, -1, &r0, &c0,
+                                     &t0));
+    for (int i = 0; i < 24; i++)
+        CHECK(col[i] == p3geo_f(P3GEO_SK_Z[i]), "SimpleKriging Z[%d] %g is not the value given", i, col[i]);
     OK(mojolearn_member_free(family, state));
 }
 
@@ -544,6 +657,51 @@ static void p3geo_ordinary3d_case(void) {
     p3geo_result(result, "kvalues", 9, P3GEO_3D_MEAN, "OrdinaryKriging3D spherical_global", kv);
     p3geo_result(result, "sigmasq", 9, P3GEO_3D_VAR, "OrdinaryKriging3D spherical_global", ss);
     OK(mojolearn_result_free(result));
+    /* 'grid' of 2 x, 3 y and 1 z: Python's (len(zpoints), len(ypoints), len(xpoints)) = (1, 3, 2), rank 3, the bits of
+     * 'points' at its cells, x fastest (geostat/door_run.mojo:505-515) */
+    double gx[2] = {tx[0], tx[1]}, gy[3] = {ty[0], ty[1], ty[2]}, gz1[1] = {tz[0]};
+    double px[6], py[6], pz[6];
+    for (int j = 0; j < 3; j++)
+        for (int i = 0; i < 2; i++) {
+            px[j * 2 + i] = gx[i];
+            py[j * 2 + i] = gy[j];
+            pz[j * 2 + i] = gz1[0];
+        }
+    p3geo_named g = {0};
+    p3geo_text(&g, "style", "grid");
+    p3geo_array(&g, "xpoints", gx, 2);
+    p3geo_array(&g, "ypoints", gy, 3);
+    p3geo_array(&g, "zpoints", gz1, 1);
+    float gk[6], gks[6], pk[6], pks[6];
+    OK(p3geo_execute(family, state, &g, &result));
+    p3geo_result(result, "kvalues", 6, NULL, "OrdinaryKriging3D grid", gk);
+    p3geo_result(result, "sigmasq", 6, NULL, "OrdinaryKriging3D grid", gks);
+    p3geo_shape(result, "kvalues", 3, 1, 3, 2, "OrdinaryKriging3D grid");
+    p3geo_shape(result, "sigmasq", 3, 1, 3, 2, "OrdinaryKriging3D grid");
+    OK(mojolearn_result_free(result));
+    p3geo_named p = {0};
+    p3geo_text(&p, "style", "points");
+    p3geo_array(&p, "xpoints", px, 6);
+    p3geo_array(&p, "ypoints", py, 6);
+    p3geo_array(&p, "zpoints", pz, 6);
+    OK(p3geo_execute(family, state, &p, &result));
+    p3geo_result(result, "kvalues", 6, NULL, "OrdinaryKriging3D grid as points", pk);
+    p3geo_result(result, "sigmasq", 6, NULL, "OrdinaryKriging3D grid as points", pks);
+    OK(mojolearn_result_free(result));
+    CHECK(memcmp(gk, pk, sizeof gk) == 0 && memcmp(gks, pks, sizeof gks) == 0,
+          "OrdinaryKriging3D 'grid' differs from 'points' at its cells");
+    /* VALUES: the data's values as given */
+    float col[24];
+    int64_t r0 = 0, c0 = 0, t0 = -1;
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ORDINARYKRIGING3D, state, "VALUES", col, (int64_t)sizeof col, -1, &r0,
+                                     &c0, &t0));
+    for (int i = 0; i < 24; i++)
+        CHECK(col[i] == p3geo_f(P3GEO_3D_VAL[i]), "OrdinaryKriging3D VALUES[%d] %g is not the data's value", i, col[i]);
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ORDINARYKRIGING3D, state, "Z_ADJUSTED", col, (int64_t)sizeof col, -1,
+                                     &r0, &c0, &t0));
+    for (int i = 0; i < 24; i++)
+        CHECK(col[i] == p3geo_f(P3GEO_3D_POS[3 * i + 2]), "OrdinaryKriging3D Z_ADJUSTED[%d] %g is not the data's z", i,
+              col[i]);
     OK(mojolearn_member_free(family, state));
 }
 
