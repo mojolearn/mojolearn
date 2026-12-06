@@ -57,7 +57,7 @@ one); nothing per sample in a serial loop. The device-work lock is `member_call`
 from std.sys.info import size_of
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_HOME_DEVICE,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_IGNORES_Y, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
@@ -94,6 +94,17 @@ comptime WP_RECONSTRUCT = MEMBER_BLOCK_FAMILY + 18
 #: the largest tree a fit builds: 2**30 coefficient words (Python has no bound: a maxlevel far above the signal's
 #: length makes 2**maxlevel nodes until memory runs out; here such a tree is refused in words before any work)
 comptime _WP_MAX_WORDS = 1073741824
+#: THE "READS X AS GIVEN" CAPABILITY (audit N-SIGSPEC, 2026-12-06; the X twin of audit-p3-m-prep's MEMBER_Y_AS_GIVEN
+#: 2^33): a kind whose capability mask carries it gets its X from the core UNCAST (core/member_host_door.mojo
+#: `_fit_steps` / `_apply` skip `member_host_cast` of X for it: SHARED NEED X1 of
+#: ~/mojolearn-evidence/briefs-20261206/audit-p3-n-sigspec-RESULT.md) and reads X's dtype, stride and layout itself.
+#: Pelt opts in: Python admits the signal as float64 (bindings/signal_door.mojo:1985-1997 `_samples64`), so a float32
+#: cast before the member could move a breakpoint. The value is core/member_abi.mojo MEMBER_X_AS_GIVEN of that SHARED
+#: NEED (2^35); the wiring lane imports MEMBER_X_AS_GIVEN in this constant's place (one line).
+comptime _X_AS_GIVEN = 34359738368
+#: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (capi MOJOLEARN_LAYOUT_COLUMN_MAJOR), or-ed into a view's
+#: dtype: element (i, j) at i + j * rows (that file is not imported here: it is the host door's, this the member's)
+comptime _COLUMN_MAJOR = 256
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -348,27 +359,50 @@ def _whole_x(call: _Call, est: String) raises:
 
 
 def _pelt_fit(slot: _Slot, call: _Call) raises:
-    """`Pelt.fit(signal)`: the signal kept as float64 n x d (module note)."""
+    """`Pelt.fit(signal)` (and the fit half of `fit_predict(signal, pen)`): the signal kept as float64 n x d, read AS
+    THE CALLER GAVE IT (the kind's capability `_X_AS_GIVEN`: the core hands X over uncast, module note), as the door's
+    `_samples64` admits it (`admit_typed(signal, "<f8")`): float64 words copied, float32 / int32 / int64 words widened
+    exactly as numpy's float64 conversion widens them, a column-major X (R's matrices) transposed in the same one pass,
+    a row stride honoured. ONE pass over the samples, split into row tasks across the host's cores
+    (core/member_convert.mojo). With fit_output MEMBER_OP_PREDICT (fit_predict), predict(pen) follows on the kept
+    signal, its breakpoints kept as the method's RESULT block."""
     _whole_x(call, _PELT)
-    if call[].fit_output != 0:
-        raise Error("NotImplementedError: mojolearn core C API: Pelt.fit_predict(signal, pen) is fit(signal) then "
-            + "predict(pen): call the two")
-    var n = call[].x.rows
-    var d = call[].x.cols
-    var f64 = call[].x.dense_host(MEMBER_F64)
-    if not f64 and not call[].x.dense_host(MEMBER_F32):
-        raise Error("TypeError: a Pelt member reads the signal as a dense host float32 or float64 n x d view")
+    var predict_after = call[].fit_output == MEMBER_OP_PREDICT
+    if call[].fit_output != 0 and not predict_after:
+        raise Error("NotImplementedError: mojolearn core C API: a Pelt fit writes no output but fit_predict's "
+            + "breakpoints (fit_output MEMBER_OP_PREDICT), got fit_output " + String(call[].fit_output))
+    var n = call[].x.rows if call[].x.rows > 0 else 0
+    var d = call[].x.cols if call[].x.cols > 0 else 0
+    var dtype = call[].x.dtype & (_COLUMN_MAJOR - 1)
+    var column_major = (call[].x.dtype & _COLUMN_MAJOR) != 0 and n > 1 and d > 1
+    var item = 0
+    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
+        item = 8
+    elif dtype == MEMBER_F32 or dtype == MEMBER_I32:
+        item = 4
+    if item == 0 or (n * d > 0 and call[].x.data == 0):
+        raise Error("TypeError: a Pelt member reads the signal as float64, float32, int32 or int64 words, n_samples x "
+            + "n_features, row- or column-major (the door's float64 admission)")
     slot[].fitted = False
     slot[].breakpoints = List[Int64]()
-    slot[].samples = List[Float64](unsafe_uninit_length=n * d)
-    if f64:
-        unsafe_memcpy(dest=slot[].samples.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=n * d)
-    else:
-        # the door's float64 admission of a float32 signal (exact), across the host's cores
-        member_convert(call[].x.data, MEMBER_F32, d, Int(slot[].samples.unsafe_ptr()), MEMBER_F64, n, d, False)
+    slot[].samples = List[Float64](unsafe_uninit_length=max(n * d, 1))
+    if n * d > 0:
+        var first = call[].x.data + call[].x.offset * call[].x.stride * item
+        if column_major:
+            # element (i, j) at first + (i + j * n) words: read as d rows of n, written transposed (row-major n x d)
+            member_convert(first, dtype, n, Int(slot[].samples.unsafe_ptr()), MEMBER_F64, d, n, True)
+        else:
+            var stride = call[].x.stride if call[].x.stride >= d else d
+            member_convert(first, dtype, stride, Int(slot[].samples.unsafe_ptr()), MEMBER_F64, n, d, False)
     slot[].n = n
     slot[].d = d
     slot[].fitted = True
+    if predict_after:
+        # fit_predict(signal, pen) = fit(signal).predict(pen) (bindings/mojolearn/_signal_api.py:1043-1045): the fit
+        # above is kept whatever predict says, as Python's object stays fitted when its predict raises
+        if _options(call) < 1:
+            raise Error("TypeError: Pelt.fit_predict() missing 1 required positional argument: 'pen'")
+        _pelt_predict(slot, call)
 
 
 def _pelt_predict(slot: _Slot, call: _Call) raises:
@@ -732,8 +766,14 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             kind = _Slot(unsafe_from_address=_lookup(call[].state, False))[].kind
         if kind == SIGNAL_KIND_WAVELET_PACKET:
+            # its data is float32, as the door admits it (`_signal`: "<f4"): the core's cast stays
             return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y
-        # Pelt, and the family's union (a WaveletPacket answers less: no import)
+        if kind == SIGNAL_KIND_PELT:
+            # the float64 signal read as given (`_X_AS_GIVEN`, `_pelt_fit`)
+            return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
+                    | _X_AS_GIVEN)
+        # the family's union (no state): every kind's operations; not `_X_AS_GIVEN`, which is kind-exact (the core
+        # reads the state's own mask, core/member_host_door.mojo `member_host_mask(plan, state)`)
         return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
     if operation == MEMBER_OP_NEW:
         if call[].params == 0 or call[].param_count < 1:
