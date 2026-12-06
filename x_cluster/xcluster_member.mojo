@@ -2145,6 +2145,10 @@ def _som_fit(slot: _Slot, call: _Call) raises:
     if codes_rows > 0:
         if init != FLOWSOM_INIT_SAMPLE or init_code == 3:
             raise Error("ValueError: " + owner + ": codes are the initialization; leave init at False")
+        # the door's `admit_f32(codes, 2, "codes")` refuses a NaN or an infinity before the shape (audit M-XCL: not
+        # checked; bindings/flowsom_native_door.mojo:207, core/admitted_input.mojo:322's words)
+        if not host_all_finite_f32(_F32P(unsafe_from_address=Int(w) + 8 * _SOM_WORDS), codes_rows * codes_cols):
+            raise Error("Input codes contains NaN or infinity")
         if codes_rows != m or codes_cols != d:
             raise Error("ValueError: " + owner + ": codes must have shape (xdim * ydim, n_features)")
         codes = member_words_take_f32(Int(w), _SOM_WORDS, codes_rows * codes_cols)
@@ -2157,6 +2161,11 @@ def _som_fit(slot: _Slot, call: _Call) raises:
     var importance = List[Float32]()
     var weights = Int(w[26])
     if weights >= 0:
+        # the door's `admit_f32(importance, 1, "importance")` refuses a NaN or an infinity before the count (audit
+        # M-XCL: a NaN was refused in the positivity words; bindings/flowsom_native_door.mojo:221)
+        if not host_all_finite_f32(_F32P(unsafe_from_address=Int(w) + 8 * (_SOM_WORDS
+                + member_words_f32_slots(codes_rows * codes_cols))), weights):
+            raise Error("Input importance contains NaN or infinity")
         if weights != d:
             raise Error("ValueError: " + owner + ": importance must hold one positive weight per feature")
         importance = member_words_take_f32(Int(w), _SOM_WORDS + member_words_f32_slots(codes_rows * codes_cols), d)
