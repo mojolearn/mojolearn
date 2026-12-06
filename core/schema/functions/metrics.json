@@ -1,0 +1,87 @@
+{
+  "module": "metrics",
+  "source": "lane P3-F1 FN-METRICS (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F1 of 7.1: the 69 public functions of mojolearn.metrics (bindings/mojolearn/_metrics_impl.py __all__) through the generic C function call. Served (26): the 17 regression metrics (core/metrics_reg_entry.mojo, its outside-caller path), the 5 ranking metrics without codes (core/metrics_rank_entry.mojo), auc (core/metrics_curve_entry.mojo), and log_loss, roc_curve, det_curve (the typed entry core/metrics_fn_entry.mojo, which holds the doors' label sequences). The other 43 are c_pending: each names the typed op of core/metrics_fn_entry.mojo that owes its door's sequence; their value packs and output layouts are PROVISIONAL until that op exists (~/mojolearn-evidence/briefs-20261206/p3-f1-RESULT.md OWED).",
+  "note": "Every served row: values are the C library's named values (MOJOLEARN_VALUE_*), arrays are borrowed or cast once by core/function_call.mojo, the entry runs every refusal of an outside caller in the Python door's words (the C path never sets an entry's ADMITTED bit). numeric_mode and device follow the library rule (capi/mojolearn_core.h DEVICE AND NUMERIC MODE). Labels through the function surface are int32 / int64 numbers (a float label is refused in the doors' words; TEXT labels have no function form yet).",
+  "functions": [
+    {
+      "name": "r2_score",
+      "python": "bindings/mojolearn/_metrics_impl.py",
+      "doc": "Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score).",
+      "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 0, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "mojolearn r2_score: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
+      "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,d]", "min_rows": 1, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn r2_score: y_true must have dtype float32 or float64", "shape_text": "mojolearn r2_score: y_true must be a nonempty (n,) or (n, n_outputs) array"},
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,d]", "min_rows": 1, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn r2_score: y_pred must have dtype float32 or float64", "shape_text": "mojolearn r2_score: y_pred must be a nonempty (n,) or (n, n_outputs) array"},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn r2_score: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn r2_score: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "multioutput", "type": "union", "default": "uniform_average", "pack": {"int": 2}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"uniform_average": 0, "raw_values": 1, "variance_weighted": 2}, "enum_text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput={repr}"}, {"accept": "array", "text": "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"}], "kind_texts": ["NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "", "", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"], "stage": "fit_data", "value": "str|array|None", "doc": "How to combine several outputs: 'uniform_average', 'raw_values' (one score per output) or 'variance_weighted'; None is 'uniform_average'."},
+        {"name": "force_finite", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "True: constant targets give 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "when": {"int": 2, "not": 1}, "doc": "The score (absent with multioutput='raw_values': NaN in its place)."},
+        {"name": "scores", "kind": "array", "dtype": "F64", "shape": "[d]", "pack": {"address": 4}, "capacity": {"int": 5}, "when": {"int": 2, "equals": 1}, "doc": "One float64 score per output (multioutput='raw_values')."},
+        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "doc": "1: fewer than two samples; the score is NaN (Python warns 'R^2 score is not well-defined with less than two samples.')."}
+      ],
+      "conformance": {"refusal": {"param": "multioutput", "kind": "str", "value": "bogus", "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput='bogus'"}}
+    },
+    {
+      "name": "mean_squared_error",
+      "python": "bindings/mojolearn/_metrics_impl.py",
+      "doc": "Mean squared error, computed in float32 (scikit-learn's mean_squared_error).",
+      "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 1, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "mojolearn mean_squared_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
+      "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,d]", "min_rows": 1, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn mean_squared_error: y_true must have dtype float32 or float64", "shape_text": "mojolearn mean_squared_error: y_true must be a nonempty (n,) or (n, n_outputs) array"},
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,d]", "min_rows": 1, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn mean_squared_error: y_pred must have dtype float32 or float64", "shape_text": "mojolearn mean_squared_error: y_pred must be a nonempty (n,) or (n, n_outputs) array"},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn mean_squared_error: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn mean_squared_error: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "multioutput", "type": "union", "default": "uniform_average", "pack": {"int": 2}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"uniform_average": 0, "raw_values": 1}, "enum_text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"}, {"accept": "array", "text": "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"}], "kind_texts": ["NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "", "", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"], "stage": "fit_data", "value": "str|array|None", "doc": "How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "loss", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "when": {"int": 2, "not": 1}, "doc": "The loss (absent with multioutput='raw_values': NaN in its place)."},
+        {"name": "losses", "kind": "array", "dtype": "F64", "shape": "[d]", "pack": {"address": 4}, "capacity": {"int": 5}, "when": {"int": 2, "equals": 1}, "doc": "One float64 loss per output (multioutput='raw_values')."}
+      ],
+      "conformance": {"refusal": {"param": "multioutput", "kind": "str", "value": "bogus", "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"}}
+    },
+    {
+      "name": "mean_absolute_error",
+      "python": "bindings/mojolearn/_metrics_impl.py",
+      "doc": "Mean absolute error, computed in float32 (scikit-learn's mean_absolute_error).",
+      "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 2, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "mismatch_text": "mojolearn mean_absolute_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
+      "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,d]", "min_rows": 1, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn mean_absolute_error: y_true must have dtype float32 or float64", "shape_text": "mojolearn mean_absolute_error: y_true must be a nonempty (n,) or (n, n_outputs) array"},
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n] or [n,d]", "min_rows": 1, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn mean_absolute_error: y_pred must have dtype float32 or float64", "shape_text": "mojolearn mean_absolute_error: y_pred must be a nonempty (n,) or (n, n_outputs) array"},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn mean_absolute_error: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "mojolearn mean_absolute_error: sample_weight has {got} entries for {expected} samples"}
+      ],
+      "params": [
+        {"name": "multioutput", "type": "union", "default": "uniform_average", "pack": {"int": 2}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"uniform_average": 0, "raw_values": 1}, "enum_text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"}, {"accept": "array", "text": "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"}], "kind_texts": ["NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "", "", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)", "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"], "stage": "fit_data", "value": "str|array|None", "doc": "How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "loss", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "when": {"int": 2, "not": 1}, "doc": "The loss (absent with multioutput='raw_values': NaN in its place)."},
+        {"name": "losses", "kind": "array", "dtype": "F64", "shape": "[d]", "pack": {"address": 4}, "capacity": {"int": 5}, "when": {"int": 2, "equals": 1}, "doc": "One float64 loss per output (multioutput='raw_values')."}
+      ],
+      "conformance": {"refusal": {"param": "multioutput", "kind": "str", "value": "bogus", "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"}}
+    }
+  ]
+}
