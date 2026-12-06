@@ -154,6 +154,14 @@ def _deg_wrap180(x: Float32) -> Float32:
 
 
 @always_inline
+def _lon_wrap(x: Float32, deg: Bool) -> Float32:
+    """An output longitude in the call's unit reduced to [-180, 180) degrees or [-pi, pi) radians: the one wrap of
+    every longitude this module answers (`vincenty_direct_item`, `from_local`); a word already inside is returned as
+    it is (compares only)."""
+    return _deg_wrap180(x) if deg else as_wrap_pi(x)
+
+
+@always_inline
 def _ang_diff(v: Float32, v0: Float32, deg: Bool, wrap: Bool) -> Float32:
     """v - v0 in radians, the difference taken on the input words BEFORE the unit change (exact for nearby angles,
     Sterbenz), so a nearby point's offset keeps its relative precision instead of the 6e-8 rad (0.4 m) rounding of
@@ -287,7 +295,10 @@ def from_local(e: Float32, n: Float32, u: Float32, la0: Float32, lo0: Float32, h
     var rp = as_m(as_a(nn, h), c1)
     o1 = lo1
     if as_abs(rp) >= Float32(1.0):
+        # the correction is added after ecef_to_geodetic's atan2, so near the antimeridian the sum can land one
+        # float32 spacing past 180 degrees (pi): the final word is reduced (lane audit-num, 2026-12-05)
         o1 = as_a(lo1, _ang_out(as_q(pe, rp), deg))
+    o1 = _lon_wrap(o1, deg)
     o2 = as_a(h, pu)
 
 
@@ -630,5 +641,5 @@ def vincenty_direct_item(a1: FPtr, o1: FPtr, z1: FPtr, ds: FPtr, a2: FPtr, o2: F
     # the end longitude: the start's word plus the difference in the call's unit, wrapped to [-180, 180) degrees
     # (exact, Sterbenz) or [-pi, pi) radians only when outside
     var lon2 = as_a(o1[i * _st(iw, 1)], _ang_out(big_l, deg))
-    o2[i] = _deg_wrap180(lon2) if deg else as_wrap_pi(lon2)
+    o2[i] = _lon_wrap(lon2, deg)
     z2[i] = _ang_out(az2, deg)

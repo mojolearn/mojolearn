@@ -146,6 +146,21 @@ def check_local() raises:
         require(close(e, 30.0, 0.03) and close(n, -40.0, 0.25) and close(u, 100.0, 2e-3),
                 "enu2geodetic (deg " + String(deg) + ") returned to " + String(e) + ", " + String(n) + ", "
                 + String(u))
+    # the antimeridian (lane audit-num, 2026-12-05): an origin one float32 spacing below 180 degrees and points 0.05 m
+    # to 3 m east of it cross the line; the answered longitude is in [-180, 180) degrees ([-pi, pi) radians) for
+    # every one (the correction after the atan2 could land one spacing past 180 before it was reduced)
+    for deg_k in range(2):  # small-loop(degrees, radians)
+        var in_deg = deg_k == 0
+        var lo_edge = Float32(179.99998) if in_deg else Float32(3.1415925)
+        var top = Float32(180.0) if in_deg else Float32(3.1415927)
+        for step in range(60):  # small-loop(east offsets)
+            var g0 = Float32(0)
+            var g1 = Float32(0)
+            var g2 = Float32(0)
+            from_local(Float32(0.05) * Float32(step + 1), Float32(0.0), Float32(0.0), Float32(0.0), lo_edge,
+                       Float32(0.0), True, in_deg, g0, g1, g2)
+            require(g1 >= -top and g1 < top, "enu2geodetic at the antimeridian (deg " + String(in_deg) + ", east "
+                    + String(Float32(0.05) * Float32(step + 1)) + " m): longitude " + String(g1) + " outside the range")
     # ECEF in: the float64 point 100 m up and (30, -40) m along the ground from the origin, rounded to float32 words;
     # the reference is the float64 ENU of those words
     var o = _ecef64(Float64(lat0), Float64(lon0), 300.0)
