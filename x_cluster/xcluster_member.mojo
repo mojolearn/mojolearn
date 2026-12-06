@@ -30,7 +30,9 @@ MEMBER_OP_NEW parameters (Float64 words):
   columns, [13..] their float32 words), [3] n_init ('auto' resolved by
   the caller's UNPACK with the estimator's own rule), [4] max_iter, [5] tol,
   [6] random_state as int64 BITS (as kind 1), [7] batch_size,
-  [8] max_no_improvement (-1 for None), [9] init_size (0 for None),
+  [8] max_no_improvement (-1 for None), [9] init_size (0 for None; the C
+  schema packs None as 0.5, which a fit reads as 0 and a first kept
+  partial step tells from an explicit 0: `_MB_INIT_SIZE_NONE`),
   [10] reassignment_ratio.
   kind 1 BisectingKMeans (8 words): [0] 1, [1] n_clusters, [2] init
   (0 'random', 1 'k-means++'), [3] n_init, [4] max_iter, [5] tol,
@@ -912,6 +914,9 @@ def _minibatch_partial(slot: _Slot, call: _Call) raises:
 
 
 comptime _MB_STREAM_WORDS = 6
+# MiniBatchKMeans NEW word [9] for init_size=None on the C path (core/schema/xcluster.json "none": 0.5): no int, so an
+# explicit init_size=0 stays explicit for a first partial step; `Int(w[9])` is 0 for a fit, the door's None word
+comptime _MB_INIT_SIZE_NONE = 0.5
 
 
 def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
@@ -953,8 +958,10 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     if first:
         cluster_rows_cover(k, rows)
         batch = minibatch_partial_batch(Int(w[7]), rows)
-        # NEW word [9] 0 is init_size=None (the schema's "none": 0)
-        init_size = minibatch_partial_init_size(w[9] != 0.0, Int(w[9]), batch, k, rows)
+        # NEW word [9] _MB_INIT_SIZE_NONE (0.5, no int) is init_size=None (the schema's "none"; audit M-XCL: it was 0,
+        # so an explicit init_size=0 took None's 3 * batch where the door's explicit 0 takes 3 * n_clusters,
+        # bindings/member_xcluster_public_door.mojo:759-762); a fit reads Int(w[9]) = 0 for None, as before
+        init_size = minibatch_partial_init_size(w[9] != _MB_INIT_SIZE_NONE, Int(w[9]), batch, k, rows)
         var has_init = len(slot[].words) > _param_count(kind)
         mode = 2 if has_init else (1 if w[2] == 1.0 else 0)
         if has_init:
@@ -1011,10 +1018,16 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     var step: List[Float64] = [Float64(result.storage[0].state_hi), Float64(result.storage[0].state_lo),
         Float64(result.storage[0].since_reassignment)]
     slot[].step = step^
-    var stream: List[Float64] = [Float64(batch), Float64(mode), Float64(init_size),
-        Float64(result.storage[0].state_hi), Float64(result.storage[0].state_lo),
-        Float64(result.storage[0].since_reassignment)]
-    slot[].stream = stream^
+    # the carried stream, written IN PLACE (audit M-XCL: a new six-word list was built per step); a first step sizes
+    # it once
+    if len(slot[].stream) != _MB_STREAM_WORDS:
+        slot[].stream = List[Float64](length=_MB_STREAM_WORDS, fill=0.0)
+    slot[].stream[0] = Float64(batch)
+    slot[].stream[1] = Float64(mode)
+    slot[].stream[2] = Float64(init_size)
+    slot[].stream[3] = Float64(result.storage[0].state_hi)
+    slot[].stream[4] = Float64(result.storage[0].state_lo)
+    slot[].stream[5] = Float64(result.storage[0].since_reassignment)
     slot[].features = cols
     slot[].fitted = True
 
