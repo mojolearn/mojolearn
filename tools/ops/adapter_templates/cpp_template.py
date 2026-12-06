@@ -425,7 +425,10 @@ def signature(m):
     """(C++ parameters, call arguments X, y, w) of a method's inputs in the manifest's order: a required input after
     an optional one is given a default too (absent: the core refuses its absence in its words). A classifier's y is
     its NUMERIC labels, which the core encodes (MOJOLEARN_CLASSES_LABELS): text labels are not taken by the C library
-    (orchestrator decision 2026-12-06: the adapter does not encode them; the core need is "text labels through C")."""
+    (orchestrator decision 2026-12-06: the adapter does not encode them; the core need is "text labels through C").
+    PENDING (lane W1b): the manifest lists only the inputs the C library takes, not Python's positional order (KMeans'
+    fit(X, y=None, sample_weight=None) is listed X, sample_weight), so KMeans.fit(X, w) keeps the manifest's order;
+    follow the manifest's positional order here once W1b adds it."""
     params, given, optional_seen = [], {}, False
     for i in m["inputs"]:
         name = i["name"]

@@ -630,7 +630,8 @@ private:
 
 // ---- values: C++ values as the core's named values (capi/mojolearn_core.h MOJOLEARN_VALUE_*) --------------------------
 
-/// One estimator of a list of estimators: a model (its state handle), optionally named, or drop / passthrough.
+/// One estimator of a list of estimators: a model (its state handle), optionally named, or mojolearn::drop_step /
+/// mojolearn::passthrough_step (Python's 'drop' / 'passthrough').
 struct Nested {
     Nested(const Model &model);
     Nested(std::string item_name, const Model &model);

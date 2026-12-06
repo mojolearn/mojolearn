@@ -55,6 +55,10 @@ written into the program as run-time search paths.
   `"auto"` a str, `mojolearn::none` is None, `mojolearn::Value::numbers({0.0, 1.0})` a tuple. An invalid value is
   refused with the same message Python gives, at the same point (the constructor or `fit`). With C++20 you can write
   `KMeans km({.n_clusters = 2})`.
+- **Estimators as values.** A model is passed as a value as it is (`Value(km)`); a list of steps is
+  `Value::estimators({{"scale", scaler}, {"skip", mojolearn::drop_step}})`, where `mojolearn::drop_step` and
+  `mojolearn::passthrough_step` are Python's `'drop'` and `'passthrough'` (named so that a parameter called `drop`,
+  as OneHotEncoder's, keeps its own name).
 - **Data in.** Any `const Input&` takes a `std::vector`, a `std::array`, a `std::span`, a `mojolearn::Matrix` or a
   `MatrixView` (a pointer with its rows, columns and layout), of `float`, `double`, `int32_t` or `int64_t`, row-major
   or column-major. Nothing is copied: a float32 row-major matrix is read as it is, and any other element type or
