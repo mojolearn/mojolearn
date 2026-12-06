@@ -13,6 +13,9 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
          family's ADMM body, optimize/qp_body.mojo `opt_qp_problem`; portfolio/qp_form.mojo forms it)
     2   risk parity      cov, mu, budget, w_out, rc_out, info_out           RW_LEN    RF_LEN
         (Spinu's convex form by cyclical coordinate descent, portfolio/rp_body.mojo)
+    3   minimum CVaR     returns, mu, lo, hi, target, A, b, w_out, info_out CW_LEN    CF_LEN
+        (Rockafellar and Uryasev's linear program from return scenarios, solved by the optimize family's PDLP
+         body, optimize/lp_body.mojo `opt_pdlp_problem`; portfolio/cvar_body.mojo forms it; lane new-finance)
 
 Every portfolio of a batch has the same number of assets n; each input has a STRIDE word in elements between
 consecutive portfolios, either its per-portfolio size or 0 (one block shared by every portfolio of the batch: one
@@ -27,7 +30,12 @@ full by the column that runs the operation (the door allocates them unfilled).
 comptime PF_OP_NUMERIC_MODE = 0
 comptime PF_OP_QP = 1
 comptime PF_OP_RISK_PARITY = 2
-comptime PF_OPERATIONS = 3
+#: lane new-finance (2026-12-06): the minimum-CVaR portfolios (portfolio/cvar_body.mojo)
+comptime PF_OP_CVAR = 3
+comptime PF_OPERATIONS = 4
+#: The table's operation count as the function generator reads it (tools/ops/gen_function_schema.py `entry_facts`:
+#: a literal under the ABI name's prefix).
+comptime PORTFOLIO_NATIVE_OPERATION_COUNT = 4
 
 comptime PORTFOLIO_NATIVE_ABI_NAME = "mojolearn.portfolio.v1"
 
@@ -74,6 +82,49 @@ comptime RF_TOL = 0
 comptime RF_RF = 1
 comptime RF_LEN = 2
 
+# ------------------------------------------------------------------------------------------------ minimum CVaR
+#: Operation 3's plan words (lane new-finance, 2026-12-06). Inputs per portfolio: returns T x n (scenario rows),
+#: mu n, lo n, hi n, target 1, A k x n, b k; each with its STRIDE word (0: shared by the batch).
+comptime CW_N = 0
+comptime CW_BATCH = 1
+comptime CW_METHOD = 2
+comptime CW_T = 3
+comptime CW_HAS_MU = 4
+comptime CW_HAS_TARGET = 5
+comptime CW_K = 6
+comptime CW_SR = 7
+comptime CW_SMU = 8
+comptime CW_SLO = 9
+comptime CW_SHI = 10
+comptime CW_STARGET = 11
+comptime CW_SA = 12
+comptime CW_SB = 13
+comptime CW_MAX_ITER = 14
+comptime CW_LEN = 15
+
+comptime CF_BETA = 0
+comptime CF_BUDGET = 1
+comptime CF_EPS_ABS = 2
+comptime CF_EPS_REL = 3
+comptime CF_LEN = 4
+
+#: The methods of operation 3 (the word CW_METHOD): PyPortfolioOpt's EfficientCVaR.min_cvar (with CW_HAS_TARGET:
+#: efficient_return, the target a least expected return) and efficient_risk (the target a CVaR ceiling).
+comptime CM_MIN_CVAR = 0
+comptime CM_MAX_RETURN = 1
+
+#: Operation 3's info row (float32 words; the status and the iteration count are small integers, exact).
+comptime CI_STATUS = 0
+comptime CI_ITER = 1
+comptime CI_RETURN = 2
+comptime CI_CVAR = 3
+comptime CI_VAR = 4
+comptime CI_BUDGET_RES = 5
+comptime CI_BOUND_RES = 6
+comptime CI_TARGET_RES = 7
+comptime CI_LINEAR_RES = 8
+comptime CI_LEN = 9
+
 # ------------------------------------------------------------------------------------------------ the info row
 #: The info row of one portfolio (float32 words; the status and the iteration count are small integers, exact).
 comptime PI_STATUS = 0
@@ -112,6 +163,10 @@ def portfolio_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]
         na = 6
         np = RW_LEN
         nf = RF_LEN
+    elif op == PF_OP_CVAR:
+        na = 9
+        np = CW_LEN
+        nf = CF_LEN
     else:
         raise Error("portfolio native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:
@@ -130,6 +185,17 @@ def portfolio_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]
             raise Error("portfolio native ABI: plan word " + String(i) + " out of range: " + String(p[i]))
     if op == PF_OP_QP and p[PW_METHOD] > PM_MAX_SHARPE:
         raise Error("portfolio native ABI: unknown method " + String(p[PW_METHOD]))
+    if op == PF_OP_CVAR:
+        if p[CW_METHOD] > CM_MAX_RETURN:
+            raise Error("portfolio native ABI: unknown CVaR method " + String(p[CW_METHOD]))
+        if p[CW_T] < 1:
+            raise Error("portfolio native ABI: the CVaR program needs at least one return scenario")
+        if p[CW_METHOD] == CM_MAX_RETURN and (p[CW_HAS_MU] == 0 or p[CW_HAS_TARGET] == 0):
+            raise Error("portfolio native ABI: the CVaR-constrained return needs mu and a CVaR target")
+        if p[CW_HAS_TARGET] != 0 and p[CW_HAS_MU] == 0:
+            raise Error("portfolio native ABI: a return target needs mu")
+        if not (f[CF_BETA] > 0.0 and f[CF_BETA] < 1.0):
+            raise Error("portfolio native ABI: beta must be in (0, 1), got " + String(f[CF_BETA]))
 
 
 def pf_words32(p: List[Int]) -> List[Int32]:
