@@ -22,17 +22,23 @@
  *   CNNClassifier    input_shape=(1, 1, 3), kernel_size=1, pool_size=1, max_iter=2: predict / predict_proba as
  *                    above; fit_loop_ two words; n_features_in_ 3; optimizer='rmsprop' refused at construction
  *                    (cnn.json optimizer enum_text).
- *   LSTMRegressor    c_pending on the C path (core/schema/sequence.json: the C ABI carries no X step count): refused
- *                    by name at NEW in those words. The other five recurrent classes have the same mark.
- *   ARIMA            order (1, 0, 0) on two series of 30 observations (series-major, y only): batch_size_ 2, n_obs_ 30,
- *                    complexity_ 3 (p 1 + intercept 1 + sigma2 1), params_ 2 x 3 finite; the state's series block is
- *                    still y after the caller overwrites its buffer (THE LIFETIME RULE); forecast is c_pending
- *                    (forecast.json: scalar arguments on mojolearn_member_call, Q4); verbose=True refused at
- *                    construction (forecast.json verbose refuse_text).
- *   AutoTheta        one series of 24: fits; model_ is c_pending (forecast_seq.json); predict(h) c_pending;
- *                    decomposition_type='x' refused at construction (forecast_seq.json enum_text).
- *   ETS              one series of 24 with model 'AAN' (damped): fits; model='AMN' refused at construction in
- *                    sequence/forecast_seq_admit.mojo ets_spec_check's words.
+ *   The six recurrent classes (LSTM / GRU / RNN Regressor and Classifier) are c_pending on the C path
+ *                    (core/schema/sequence.json: the C ABI carries no X step count): no case here (fam2-audit item 6);
+ *                    capi_smoke.c conformance_case refuses each by name at NEW (its "skip" cases).
+ *   ARIMA            order (1, 0, 0), maxiter=200, on two series of 30 observations (series-major, y only):
+ *                    batch_size_ 2, n_obs_ 30, complexity_ 3 (p 1 + intercept 1 + sigma2 1), params_ 2 x 3 finite;
+ *                    the state's series block is still y after the caller overwrites its buffer (THE LIFETIME RULE);
+ *                    forecast is c_pending (forecast.json: scalar arguments on mojolearn_member_call, Q4);
+ *                    verbose=True refused at construction (forecast.json verbose refuse_text).
+ *   AutoTheta        decomposition_type='additive', one series of 24: fits; model_ is c_pending (forecast_seq.json);
+ *                    predict(h) c_pending; decomposition_type='x' refused at construction (forecast_seq.json
+ *                    enum_text).
+ *   Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta
+ *                    decomposition_type='additive', the same series: each fits (family ForecastSeq), and two fits of
+ *                    one series give one digest (identical mode); predict(h) c_pending.
+ *   ETS              damped=False (model 'AAN' undamped), the same series: fits; model='AMN' refused at
+ *                    construction in sequence/forecast_seq_admit.mojo ets_spec_check's words.
+ *   DampedETS        alpha=0.5, the same series: fits (family ForecastSeq).
  */
 #ifndef MOJOLEARN_SMOKE_FAM2G_H
 #define MOJOLEARN_SMOKE_FAM2G_H
@@ -226,15 +232,6 @@ static void fam2g_cnn_case(void) {
     EXPECT_TEXT("ValueError: optimizer must be sgd, adam or adamw");
 }
 
-static void fam2g_recurrent_case(void) {
-    int64_t family = -1, state = 0;
-    REFUSED(mojolearn_estimator_new_named("LSTMRegressor", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
-            "LSTMRegressor (c_pending)");
-    EXPECT_TEXT("NotImplementedError: mojolearn core C API: LSTMRegressor is not served yet (X of rank 3: "
-                "mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without "
-                "its steps)");
-}
-
 static void fam2g_arima_case(void) {
     enum { S = 2, T = 30 };
     float y[S * T];
@@ -246,7 +243,12 @@ static void fam2g_arima_case(void) {
         }
     }
     int64_t family = -1, state = 0;
-    OK(mojolearn_estimator_new_named("ARIMA", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    /* maxiter=200: a non-default setting (forecast.json maxiter, word 10) */
+    const char *ak[1] = {"maxiter"};
+    int64_t akk[1] = {MOJOLEARN_VALUE_INT};
+    double ann[1] = {200};
+    int64_t aii[1] = {200};
+    OK(mojolearn_estimator_new_named("ARIMA", 1, ak, akk, ann, aii, NULL, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_FORECAST, "ARIMA family %lld", (long long)family);
     /* a forecaster fits y only: series x observations (core/schema/forecast.json fit "y:F32[s,o]") */
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, S, T, MOJOLEARN_DTYPE_F32, NULL, 0,
@@ -298,8 +300,13 @@ static void fam2g_forecast_seq_case(void) {
     float y[T];
     for (int t = 0; t < T; t++) y[t] = 10.0f + (float)sin(0.5 * t) + 0.1f * (float)t;
     int64_t family = -1, state = 0;
+    /* decomposition_type='additive': a non-default setting of every theta class (forecast_seq.json, word 3) */
+    const char *dk[1] = {"decomposition_type"};
+    int64_t dkk[1] = {MOJOLEARN_VALUE_TEXT};
+    double dnn[1] = {0};
+    const char *dt[1] = {"additive"};
     /* AutoTheta: fits one series; model_ and predict(h) are c_pending */
-    OK(mojolearn_estimator_new_named("AutoTheta", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    OK(mojolearn_estimator_new_named("AutoTheta", 1, dk, dkk, dnn, NULL, dt, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_FORECAST_SEQ, "AutoTheta family %lld", (long long)family);
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, T, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
@@ -315,8 +322,32 @@ static void fam2g_forecast_seq_case(void) {
     REFUSED(mojolearn_estimator_new_named("AutoTheta", 1, bk, bkk, bnn, NULL, bt, NULL, &family, &state),
             "AutoTheta(decomposition_type='x')");
     EXPECT_TEXT("ValueError: decomposition_type must be 'multiplicative' or 'additive'");
-    /* ETS('AAN', damped): fits one series; model='AMN' refused at construction */
-    OK(mojolearn_estimator_new_named("ETS", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    /* the four fixed theta models: each fits (family ForecastSeq); two fits of one series give one digest */
+    const char *thetas[4] = {"Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta"};
+    for (int m = 0; m < 4; m++) {
+        int64_t again = 0, family2 = -1;
+        OK(mojolearn_estimator_new_named(thetas[m], 1, dk, dkk, dnn, NULL, dt, NULL, &family, &state));
+        CHECK(family == MOJOLEARN_FAMILY_FORECAST_SEQ, "%s family %lld", thetas[m], (long long)family);
+        OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, T, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+        if (column_mode == MOJOLEARN_MODE_IDENTICAL) {
+            char a[65], b[65];
+            OK(mojolearn_estimator_new_named(thetas[m], 1, dk, dkk, dnn, NULL, dt, NULL, &family2, &again));
+            OK(mojolearn_member_fit(family2, again, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, T, MOJOLEARN_DTYPE_F32, NULL,
+                                    0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+            fam2g_digest(family, state, thetas[m], a);
+            fam2g_digest(family2, again, thetas[m], b);
+            CHECK(strcmp(a, b) == 0, "%s: two fits of one series gave digests %s and %s", thetas[m], a, b);
+            OK(mojolearn_member_free(family2, again));
+        }
+        OK(mojolearn_member_free(family, state));
+    }
+    /* ETS(damped=False): model 'AAN' undamped, fits one series; model='AMN' refused at construction */
+    const char *ek[1] = {"damped"};
+    int64_t ekk[1] = {MOJOLEARN_VALUE_BOOL};
+    double enn[1] = {0};
+    OK(mojolearn_estimator_new_named("ETS", 1, ek, ekk, enn, NULL, NULL, NULL, &family, &state));
+    CHECK(family == MOJOLEARN_FAMILY_FORECAST_SEQ, "ETS family %lld", (long long)family);
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, T, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_free(family, state));
@@ -324,13 +355,21 @@ static void fam2g_forecast_seq_case(void) {
     const char *mt[1] = {"AMN"};
     REFUSED(mojolearn_estimator_new_named("ETS", 1, mk, bkk, bnn, NULL, mt, NULL, &family, &state), "ETS(model='AMN')");
     EXPECT_TEXT("NotImplementedError: ETS: multiplicative trend is not implemented");
+    /* DampedETS(alpha=0.5): fits one series */
+    const char *hk[1] = {"alpha"};
+    int64_t hkk[1] = {MOJOLEARN_VALUE_FLOAT};
+    double hnn[1] = {0.5};
+    OK(mojolearn_estimator_new_named("DampedETS", 1, hk, hkk, hnn, NULL, NULL, NULL, &family, &state));
+    CHECK(family == MOJOLEARN_FAMILY_FORECAST_SEQ, "DampedETS family %lld", (long long)family);
+    OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, T, MOJOLEARN_DTYPE_F32, NULL, 0,
+                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    OK(mojolearn_member_free(family, state));
 }
 
 static void smoke_fam2g(void) {
     fam2g_mlp_regressor_case();
     fam2g_mlp_classifier_case();
     fam2g_cnn_case();
-    fam2g_recurrent_case();
     fam2g_arima_case();
     fam2g_forecast_seq_case();
 }
