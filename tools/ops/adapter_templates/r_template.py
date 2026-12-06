@@ -522,30 +522,21 @@ def construct_reason(e):
     `.ml_values` reads a numeric vector of one element as one number, so a NUMBERS / ARRAY value of one element is
     not a tuple / array in R."""
     for c in e.get("construct", []):
-        if c["kind"] in ("numbers", "array"):
-            count = sum(len(r) for r in c["value"]) if c["kind"] == "array" and c.get("cols") else len(c["value"])
-            if count == 1:
-                return "R cannot pass the conformance construct value %s (a tuple / array of one element)" % c["param"]
+        # lane FIX-TEMPLATES: every construct value through `stated_r` (a value of another JSON type than its kind,
+        # a tuple / array of one element, an array of rank above 2: the case is skipped with the reason)
+        shown, why = stated_r(c["kind"], c.get("value"), c.get("cols"))
+        if why:
+            return "R cannot pass the conformance construct value %s: %s" % (c["param"], why)
     return None
 
 
 def construct_r(construct):
     """A case's conformance_construct values as an R list (R/model.R `.ml_values` reads each: an int an integer, a
-    float a double, a tuple a double vector, an array a matrix by rows)."""
+    float a double, a tuple a double vector, an array a matrix by rows). `construct_reason` has refused every value
+    `stated_r` cannot give."""
     parts = []
     for c in construct:
-        kind, v = c["kind"], c["value"]
-        if kind == "int":
-            shown = "%dL" % v
-        elif kind == "array" and c.get("cols"):
-            shown = "matrix(c(%s), nrow = %dL, byrow = TRUE)" % (", ".join(literal(float(x)) for row in v for x in row),
-                                                                 len(v))
-        elif kind in ("numbers", "array"):
-            shown = literal([float(x) for x in v])
-        elif kind == "float":
-            shown = literal(float(v))
-        else:
-            shown = literal(v)
+        shown, _ = stated_r(c["kind"], c.get("value"), c.get("cols"))
         parts.append("%s = %s" % (c["param"], shown))
     return "list(%s)" % ", ".join(parts)
 
@@ -575,6 +566,7 @@ def conformance_r(conformance, manifest):
            "# conformance_cases$fixtures[[case$fixture]]; its construct values: case$construct)."]
     out += offer.header_lines([(name, None, why) for name, why in skipped
                                if why not in WHOLE_SKIPS and name in served], "#")
+    header_at, refusal_left = len(out), []
     out += ["conformance_cases <- list(",
             "  schema_hash = %s," % json.dumps(str(conformance["schema_hash"])),
             "  fixture = %s," % fixture_r(fixtures["shared"]),
@@ -586,12 +578,14 @@ def conformance_r(conformance, manifest):
         if e["name"] in left:
             continue
         r = e.get("refusal")
-        if r is None:
-            shown = "NULL"
-        elif r["kind"] == "int":
-            shown = "%dL" % r["value"]
-        else:
-            shown = literal(r["value"])
+        shown = "NULL"
+        if r is not None:
+            # lane FIX-TEMPLATES: the refusal value read as its kind (`stated_r`); one R cannot pass is LEFT (the case
+            # replays without it, as a "no_refusal" one) with its reason in the header
+            shown, why = stated_r(r["kind"], r.get("value"))
+            if why:
+                refusal_left.append((e["name"], None, "its refusal case: %s" % why))
+                r, shown = None, "NULL"
         # ABI 7 (lane CAPI-DEVICES): the digest, device and mode cases (gen_member_schema.py `column_cases`)
         dev = e.get("device")
         device = ("list(param = %s, stage = %s, on_cpu = %s, on_gpu = %s)" % (
@@ -613,6 +607,7 @@ def conformance_r(conformance, manifest):
             "TRUE" if e.get("digest") else "FALSE", device, mode))
     out.append(",\n".join(cases))
     out.append("  ))")
+    out[header_at:header_at] = ["# LEFT: %s: %s" % (name, why) for name, _, why in refusal_left]
     return "\n".join(out) + "\n"
 
 
@@ -847,33 +842,101 @@ def case_array_r(a):
 def case_value_r(v):
     """A case's named value as the R value `.ml_values` sorts into the same kind: an int an R integer (or an exact
     whole double above int32), a float a double, a bool TRUE / FALSE, a str a string, None NULL, numbers a vector."""
-    kind = v["kind"]
-    if kind == "int":
-        return r_int_or_double(v.get("integer", v.get("number", 0)))
-    if kind == "float":
-        return r_double(v.get("number", 0.0))
-    if kind == "bool":
-        return "TRUE" if (v.get("integer") or v.get("number")) else "FALSE"
-    if kind == "str":
-        return json.dumps(v.get("text", ""))
-    if kind == "None":
-        return "NULL"
-    return "c(%s)" % ", ".join(r_double(x) for x in v.get("tuple", []))
+    shown, why = case_value_or_reason(v)
+    return "NULL" if why else shown
+
+
+def case_value_or_reason(v):
+    """(literal, None) of a case's named value, or (None, reason) when R cannot pass it as its kind (lane
+    FIX-TEMPLATES: each kind reads its own field AS that kind, offer.py `stated_value`; a value of no R form is a
+    reason, never a raise)."""
+    kind = v.get("kind")
+    if kind == "numbers":
+        t = v.get("tuple", [])
+        if not isinstance(t, list) or not all(isinstance(x, str) and x in R_SPECIAL or
+                                              isinstance(x, (int, float)) and not isinstance(x, bool) for x in t):
+            return None, "the value %s is no tuple of numbers" % v.get("key")
+        if len(t) == 1:
+            return None, "R cannot pass the value %s as a tuple of one number" % v.get("key")
+        return "c(%s)" % ", ".join(r_double(x) for x in t), None
+    if kind == "float" and isinstance(v.get("number"), str) and v["number"] in R_SPECIAL:
+        return R_SPECIAL[v["number"]], None
+    field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}.get(kind)
+    raw = v.get(field) if field else None
+    if raw is None and kind in ("int", "bool"):
+        raw = v.get("number", 0)
+    if raw is None and kind in ("float", "str"):
+        raw = 0.0 if kind == "float" else ""
+    shown, why = stated_r(kind, raw)
+    if why:
+        return None, "the value %s: %s" % (v.get("key"), why)
+    return shown, None
 
 
 def case_skip_reason(c):
     """Why R cannot pass a case's values as the case gives them, or None (a NUMBERS value of one element is read by
-    `.ml_values` as one number, not a tuple: construct_reason's rule)."""
+    `.ml_values` as one number, not a tuple: construct_reason's rule; lane FIX-TEMPLATES: a value of no R form, an
+    array of a dtype R has no form for)."""
     for v in c.get("values", []):
-        if v["kind"] == "numbers" and len(v.get("tuple", [])) == 1:
-            return "R cannot pass the value %s as a tuple of one number" % v["key"]
+        _, why = case_value_or_reason(v)
+        if why:
+            return "R cannot pass %s" % why
+    for a in c.get("arrays", []):
+        if a.get("dtype") not in ("F32", "F64", "I32", "I64"):
+            return "R cannot pass the array %s of dtype %s" % (a.get("key"), a.get("dtype"))
+        if not all(isinstance(x, str) and x in R_SPECIAL or isinstance(x, (int, float)) and not isinstance(x, bool)
+                   for x in a.get("data", [])):
+            return "R cannot pass the array %s: an element is no number" % a.get("key")
+    for x in c.get("expect", []):
+        if not all(isinstance(y, str) and y in R_SPECIAL or isinstance(y, (int, float)) and not isinstance(y, bool)
+                   for y in list(x.get("values", [])) + [x.get("tolerance", 0)]):
+            return "R cannot hold the expectation %s: an element is no number" % x.get("name")
     return None
 
 
+def stated_r(kind, value, cols=None):
+    """A stated conformance value (an estimator's construct or refusal value, a function's stated refusal) read as its
+    kind first (offer.py `stated_value`: a function schema states kind int, value "3", which is the int 3 the
+    refused call passes, never the text "3"), then as the R value `.ml_values` sorts into that kind: (literal, None),
+    or (None, reason) for a value R cannot pass (lane FIX-TEMPLATES)."""
+    v, why = offer.stated_value(kind, value)
+    if why:
+        return None, why
+    if kind in ("None", "none"):
+        return "NULL", None
+    if kind == "int":
+        return r_int_or_double(v), None
+    if kind == "float":
+        return r_double(v), None
+    if kind == "bool":
+        return ("TRUE" if v else "FALSE"), None
+    if kind == "str":
+        return json.dumps(v, ensure_ascii=False), None
+    if kind == "numbers":
+        if len(v) == 1:
+            return None, "R cannot pass a tuple of one number (`.ml_values` reads it as one number)"
+        return "c(%s)" % ", ".join(r_double(x) for x in v), None
+    # kind array: a matrix by rows (rows given), else a vector
+    if v and all(isinstance(row, list) for row in v):
+        width = len(v[0])
+        if not all(len(row) == width and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in row)
+                   for row in v):
+            return None, "an array value that is no matrix of numbers"
+        if len(v) * width == 1:
+            return None, "R cannot pass an array of one element (`.ml_values` reads it as one number)"
+        return "matrix(c(%s), nrow = %dL, byrow = TRUE)" % (", ".join(r_double(x) for row in v for x in row),
+                                                            len(v)), None
+    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
+        return None, "an array value that is no vector of numbers"
+    if len(v) == 1:
+        return None, "R cannot pass an array of one element (`.ml_values` reads it as one number)"
+    return "c(%s)" % ", ".join(r_double(x) for x in v), None
+
+
 def refusal_value_r(r):
-    """The stated refusal's value (gen_member_schema.py refusal_case: kind int / float / bool / str / None)."""
-    return case_value_r({"kind": r["kind"], "integer": r.get("value"), "number": r.get("value"),
-                         "text": r.get("value"), "tuple": r.get("value") or []})
+    """The stated refusal's value (gen_member_schema.py refusal_case: kind int / float / bool / str / None; a function
+    schema states it as text): (literal, None) or (None, reason), as `stated_r`."""
+    return stated_r(r["kind"], r.get("value"))
 
 
 def function_conformance_r(function_conformance, manifest):
@@ -883,7 +946,7 @@ def function_conformance_r(function_conformance, manifest):
     refusal text; a case R cannot pass carries `skip`)."""
     doc = function_conformance or {"schema_hash": manifest["schema_hash"], "functions": []}
     offered = {f["path"]: f for f in r_functions(manifest)[0]}
-    rows = []
+    rows, left_lines = [], []
     for fc in doc.get("functions", []):
         path = fc["function"]
         f = offered.get(path)
@@ -892,15 +955,24 @@ def function_conformance_r(function_conformance, manifest):
             rows.append("    list(path = %s, skip = %s)" % (json.dumps(path), json.dumps(reason)))
             continue
         r = fc.get("refusal")
-        refusal = "NULL" if not r else "list(param = %s, value = %s, text = %s)" % (
-            json.dumps(r["param"]), refusal_value_r(r), json.dumps(r["text"]))
+        refusal = "NULL"
+        if r:
+            shown, why = refusal_value_r(r)
+            if why:
+                # lane FIX-TEMPLATES: a stated value R cannot pass as its kind: the stated refusal is LEFT
+                left_lines.append("# LEFT: %s: its stated refusal: %s" % (path, " ".join(why.split())))
+            else:
+                refusal = "list(param = %s, value = %s, text = %s)" % (json.dumps(r["param"]), shown,
+                                                                       json.dumps(r["text"]))
         cases = []
         for c in fc.get("cases", []):
             why = case_skip_reason(c)
-            values = ", ".join("%s = %s" % (json.dumps(v["key"]), case_value_r(v)) for v in c.get("values", []))
-            arrays = ", ".join("%s = %s" % (json.dumps(a["key"]), case_array_r(a)) for a in c.get("arrays", []))
+            values = "" if why else ", ".join("%s = %s" % (json.dumps(v["key"]), case_value_r(v))
+                                              for v in c.get("values", []))
+            arrays = "" if why else ", ".join("%s = %s" % (json.dumps(a["key"]), case_array_r(a))
+                                              for a in c.get("arrays", []))
             # an empty expectation is double(0): R's c() is NULL, which identical() never matches with an empty output
-            expect = ", ".join("list(name = %s, values = %s, tolerance = %s)" % (
+            expect = "" if why else ", ".join("list(name = %s, values = %s, tolerance = %s)" % (
                 json.dumps(x["name"]),
                 ("c(%s)" % ", ".join(r_double(v) for v in x["values"])) if x["values"] else "double(0)",
                 r_double(x.get("tolerance", 0)))
@@ -919,7 +991,7 @@ def function_conformance_r(function_conformance, manifest):
            "# GENERATED by tools/ops/gen_adapters.py --lang r from capi/tests/function_conformance.json; do not edit.",
            "# The public functions' conformance cases as R data (their cases inline: values, arrays, expectations",
            "# row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);",
-           "# test-function-conformance.R replays them.",
+           "# test-function-conformance.R replays them."] + left_lines + [
            "function_conformance <- list(",
            "  schema_hash = %s," % json.dumps(str(doc.get("schema_hash", manifest["schema_hash"]))),
            "  functions = list(", ",\n".join(rows), "  ))"]
