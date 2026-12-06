@@ -1753,7 +1753,8 @@ digest and Python's are then the same string.
 ### 7.0 Rules every pass-3 lane follows (the pass 2 form, fam2-common.md:57-69)
 
 - A lane writes NEW files and the files of its own families (the member file, the family's schema JSON, its rows
-  file, its smoke file). Every shared file has ONE owner in the whole pass:
+  file, its smoke file). Every shared file has ONE owner at a time (one per wave; W1 and W2 hold the same files one
+  after the other, never together):
 
 | owner | shared files |
 |---|---|
