@@ -47,6 +47,15 @@ attributes, set_params / get_param / grid / folds, the fitted state's warnings a
 ranks 0 .. 8 and RESULT handles. Every ABI 8 entry keeps its signature, its body and its cost: the only change on
 their path is one compare per named value (`_c_named`: its kind is not an estimator) and, at a free, one compare of
 the holders and one of the family (a META's plan store entry).
+
+ABI 10 (lane W1C-CAPI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 9.8): the wave-1 lanes' entries (training
+digest, what a state runs on, model files, version), clone, attribute shapes, handle-valued attributes as RESULT
+handles, a get_param value's elements, the INTEGERS / TEXTS wire value kinds, fit-output sizing on a fitted state,
+set_params of a fitted state (its fit carried), a FIT method with RESULT outputs through call_named, a TEXT y for
+TRANSFORM, TEXT result fields. What an ABI 9 caller pays: one more compare per named value (`_c_named`), one bit test
+per sizing call (`mojolearn_member_outputs`), one compare per call_named (op FIT), one length test per get_param (its
+wire kind), two calls per set_params (the spec refusal, the name map; nothing per row); a fitted set_params pays the
+carry walk (one export and one import per block) where it was refused before.
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
@@ -55,7 +64,8 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
-    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_NOTICES,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_NOTICES, MEMBER_I64,
+    MEMBER_HOME_HOST,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
@@ -65,7 +75,15 @@ from core.member_host_door import (
     member_host_call, member_host_nested, member_host_grid, member_host_folds, member_host_new_admitted,
     member_host_nested_fit,
 )
-from core.member_digest import member_digest_hex
+from core.member_digest import member_digest_hex, member_training_digest_hex
+# ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model files (lane S1, as revised by its audit), clone,
+# fit-output sizing, attribute shapes, handle-valued attributes, the core's parameter-name map (lanes W1C-CORE / M-GBDT)
+from core.member_used import member_used
+from core.archive_member_entry import archive_model_format, archive_model_save_into, archive_model_load
+from core.member_host_door import (
+    member_host_clone, member_host_fit_outputs_sized, member_host_attribute_state, member_host_names,
+    member_host_set_params_refusal, member_host_fit_result,
+)
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
@@ -78,19 +96,21 @@ from core.member_route_rule import (
     MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE_DEFAULT,
     MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT
 from core.member_schema import schema_find, schema_check_on
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_STAGE_CONSTRUCT, SCHEMA_DTYPE_TEXT, SCHEMA_OUTPUT_SELF,
-    SCHEMA_OUTPUT_SCALAR,
+    SCHEMA_OUTPUT_SCALAR, SCHEMA_ATTR_STATE,
 )
 from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_attribute_items,
-    schema_attribute_item,
+    schema_attribute_item, schema_attribute_shape,
 )
-from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, schema_estimator, schema_estimator_name
+from core.member_schema_table import (
+    SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, SCHEMA_PACKAGE_VERSION, schema_estimator, schema_estimator_name,
+)
 # lane LOOP-SPINE: every entry reads the schema estimator built once per binary (was built whole per call: per
 # attribute read, per method / attribute description, per positional call, per get_param / set_params)
 from core.member_schema_cache import schema_estimator_ref
@@ -106,7 +126,8 @@ from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
-    CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX,
+    CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
+    CAPI_SIZE_FIT_OUTPUT,
 )
 from capi.capi_error import capi_error_set, capi_error_get
 
@@ -162,6 +183,21 @@ def mojolearn_core_abi_version() abi("C") -> Int:
 @export
 def mojolearn_core_schema_hash() abi("C") -> Int:
     return SCHEMA_HASH
+
+
+@export
+def mojolearn_core_version(buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    """ABI 10 (a-python SHARED NEED; spec 7.2 W1): the package version this library was generated with
+    (core/member_schema_table.mojo SCHEMA_PACKAGE_VERSION, read by the generator from the package's version file):
+    NUL-ended into buf (a short buffer refused, nothing written), *length its bytes; buf NULL asks the length."""
+    var version = String(SCHEMA_PACKAGE_VERSION)
+    if length != 0:
+        _put(length, version.byte_length())  # first: a refused buffer still answers the length
+    try:
+        _copy_name(version, buf, cap, "the version")
+        return CAPI_OK
+    except error:
+        return _arguments(String(error))
 
 
 @export
@@ -236,22 +272,27 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
     if state == 0:
         return CAPI_OK
     try:
-        var entry = _entry(family, state)
-        # ABI 9 (docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): a state another state holds (a decode session's block) is
-        # not freed under its holder: its handle is refused from now on and the last holder's free frees it. A state
-        # nobody holds pays one compare (read without the lock: a hold racing this free is the caller's misuse)
-        if entry[].holders > 0 and member_state_defer_free(state):
-            return CAPI_OK
-        var made = entry[].state
-        var call = MemberCall(entry[].plan.route, made)
-        _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
-        # a META state's plan store entry (with the nested clones it owns) goes after its FREE (lane E0's wiring W-2):
-        # one compare for every other family
-        meta_admit_release(entry[].plan)
-        member_state_release(state)  # the handle, its plan and its record (named values, labels: lane CAPI-STATE)
+        _free(family, state)
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _free(family: Int, state: Int) raises:
+    """THE ONE FREE of a live handle (mojolearn_member_free; a refusal part-way through mojolearn_estimator_result)."""
+    var entry = _entry(family, state)
+    # ABI 9 (docs/plans/C_LIBRARY_NN_SURFACE.md 3.3): a state another state holds (a decode session's block) is
+    # not freed under its holder: its handle is refused from now on and the last holder's free frees it. A state
+    # nobody holds pays one compare (read without the lock: a hold racing this free is the caller's misuse)
+    if entry[].holders > 0 and member_state_defer_free(state):
+        return
+    var made = entry[].state
+    var call = MemberCall(entry[].plan.route, made)
+    _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
+    # a META state's plan store entry (with the nested clones it owns) goes after its FREE (lane E0's wiring W-2):
+    # one compare for every other family
+    meta_admit_release(entry[].plan)
+    member_state_release(state)  # the handle, its plan and its record (named values, labels: lane CAPI-STATE)
 
 
 @export
@@ -286,11 +327,10 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
 
 @export
 def mojolearn_member_digest(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
-    """THE FITTED DIGEST (ABI 7): 64 lowercase hex digits of core/fitted_digest.mojo `fitted_digest_hex` over the
-    members Python's `digest_` hashes for the estimator (core/member_digest.mojo `member_digest_hex`, lane
-    CAPI-STATE: the same string as `model.digest_` for the same fit, or refused in words), into buf
-    (NUL-terminated; cap >= 65), *length 64. buf NULL: the length alone. A buffer too short is refused, nothing
-    written."""
+    """THE FITTED DIGEST (ABI 7; the core's rule, lane M-DIGEST): 64 lowercase hex digits of core/fitted_digest.mojo
+    `fitted_digest_hex` over the schema's served fitted attributes that decide the answers and the packed settings
+    (core/member_digest.mojo `member_digest_hex`: `digest_`), or refused in words, into buf (NUL-terminated;
+    cap >= 65), *length 64. buf NULL: the length alone. A buffer too short is refused, nothing written."""
     if state == 0:
         return _arguments("mojolearn_member_digest: state is 0 (a fitted state)")
     try:
@@ -299,6 +339,46 @@ def mojolearn_member_digest(family: Int, state: Int, buf: Int, cap: Int, length:
         _copy_name(digest, buf, cap, "the digest")  # a short buffer: refused, nothing written
         if length != 0:
             _put(length, digest.byte_length())
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_training_digest(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    """THE TRAINING DIGEST (ABI 10, lane M-DIGEST): 64 lowercase hex digits over the fitted state's training records
+    under "<class>#training" (core/member_digest.mojo `member_training_digest_hex`: `training_digest_`), into buf
+    as mojolearn_member_digest writes its digest; refused in the same words."""
+    if state == 0:
+        return _arguments("mojolearn_member_training_digest: state is 0 (a fitted state)")
+    try:
+        var entry = _entry(family, state)
+        var digest = member_training_digest_hex(entry[].plan, entry[].record, entry[].state)
+        _copy_name(digest, buf, cap, "the training digest")  # a short buffer: refused, nothing written
+        if length != 0:
+            _put(length, digest.byte_length())
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mode: Int) abi("C") -> Int:
+    """What the state runs on (ABI 10, lane F9; core/member_used.mojo): its route record's device, vendor and mode
+    words (Python's numeric_mode_used() / vendor_used()). Reads the entry only: no lock, no allocation, no call."""
+    if state == 0:
+        return _arguments("mojolearn_member_used: state is 0 (a state of this library)")
+    if device == 0 and vendor == 0 and mode == 0:
+        return _arguments("mojolearn_member_used: device, vendor and mode are all NULL")
+    try:
+        var entry = _entry(family, state)
+        var used = member_used(entry[].plan.route)
+        if device != 0:
+            _put(device, used.device)
+        if vendor != 0:
+            _put(vendor, used.vendor)
+        if mode != 0:
+            _put(mode, used.mode)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -419,9 +499,8 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
-    if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE
-            or y_cols != 1):
-        bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
+    if bad.byte_length() == 0:
+        bad = _text_y_refusal(op, y_rows, y_cols, y_dtype)
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
@@ -454,6 +533,19 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _text_y_refusal(op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
+    """The argument refusal of a TEXT y of a call, "" when it is well formed: y_rows labels x 1 column, given to SCORE
+    (the y of a fit on TEXT labels) or TRANSFORM (a label transformer's labels, audit-p3-m-prep SHARED NEED 5; a
+    splitter's labels, audit-p3-n-split W1-1: one text, both lanes' cases). The dtype part of the word only (255), as
+    the core reads it. One compare for a y that is not TEXT."""
+    if y_rows <= 0 or (y_dtype & 255) != SCHEMA_DTYPE_TEXT:
+        return String("")
+    if y_cols != 1 or (op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM):
+        return ("a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels, or "
+            + "the labels of a TRANSFORM (a label transformer, a splitter's split)")
+    return String("")
 
 
 def _member_dst(k: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int) raises -> MemberMatrix:
@@ -520,11 +612,14 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         _put(result, 0)
     if (op != MEMBER_OP_PREDICT and op != MEMBER_OP_PREDICT_PROBA and op != MEMBER_OP_DECISION
             and op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM and op != MEMBER_OP_INVERSE_TRANSFORM
-            and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES):
+            and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES and op != MEMBER_OP_FIT):
         return _arguments("mojolearn_member_call_named: operation " + String(op)
-            + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD"
-            + " or SCORE_SAMPLES (a fit, with its keywords, is mojolearn_member_fit; FIT through this call is the"
-            + " neural surface's, with its array block)")
+            + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
+            + " SCORE_SAMPLES or FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
+            + " keywords, is mojolearn_member_fit)")
+    if op == MEMBER_OP_FIT and result == 0:
+        return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT: "
+            + "result must not be NULL")
     if state == 0:
         return _arguments("mojolearn_member_call_named: state is 0 (make one with mojolearn_estimator_new_named)")
     if op == MEMBER_OP_SCORE and value == 0:
@@ -547,9 +642,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
-    if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (op != MEMBER_OP_SCORE
-            or y_cols != 1):
-        bad = "a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels"
+    if bad.byte_length() == 0:
+        bad = _text_y_refusal(op, y_rows, y_cols, y_dtype)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
     var query = flags & CAPI_QUERY_MASK
@@ -580,11 +674,31 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         call.weights = _view(weights, weights_len, 1, weights_dtype)
         call.dst = first
         call.flags = 0
-        if query > 0:
-            call.flags = MEMBER_FAMILY_QUERY
-            call.block = query - 1
         var kept = List[ResultArray]()
-        member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept)
+        if op == MEMBER_OP_FIT:
+            # ABI 10 (audit-p3-m-trees SHARED NEED 2): a FIT method whose outputs are a RESULT (RandomTreesEmbedding's
+            # fit_transform: the width is known only after the fit). The flags' query field is the method's
+            # *fit_output (mojolearn_estimator_method); the fit runs with no dst and its out_blocks are copied once into
+            # the result (core/member_host_door.mojo `member_host_fit_result`). What the fit changed goes into the
+            # record on both paths, as mojolearn_member_fit keeps it
+            if not entry[].record.returns_result(MEMBER_OP_FIT, query):
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: " + entry[].record.name
+                    + " has no fit method with fit_output " + String(query) + " whose outputs are a RESULT (any other "
+                    + "fit is mojolearn_member_fit)")
+            call.fit_output = query
+            call.dst = MemberMatrix()
+            var fitted = MemberFitKept()
+            try:
+                member_host_fit_result(plan, entry[].record, call, named.keys, named.values, fitted, kept)
+            except error:
+                entry[].record.keep_fit(fitted)
+                raise error^
+            entry[].record.keep_fit(fitted)
+        else:
+            if query > 0:
+                call.flags = MEMBER_FAMILY_QUERY
+                call.block = query - 1
+            member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept)
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
         if len(kept) == 0:
@@ -606,8 +720,10 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, flags: Int, rows:
     """THE SIZING CALL OF THE TWO-CALL PROTOCOL (ABI 9 amended, lane P3-W1B: `flags`, `rows` and *out_rows added):
     the output of `op` with the coming call's `flags` (its query + 1 and X's steps, as mojolearn_member_call takes
     them) for `rows` x `features` X and `targets` y columns: *out_rows, *out_cols, *out_dtype (core/member_host_door.mojo
-    `member_host_outputs_sized`). Asked of an unfitted state for a fit output (fit_transform), the member answers from
-    its constructor words where it can (KMeans' n_clusters), else refuses in its words."""
+    `member_host_outputs_sized`). A FIT OUTPUT's ask (fit_transform / fit_predict) carries MOJOLEARN_SIZE_FIT_OUTPUT in
+    flags (ABI 10, decision (e)): it is answered from the constructor settings and the given rows / features whether
+    the state is fitted or not (a refit on new X never answers from the last fit; core/member_host_door.mojo
+    `member_host_fit_outputs_sized`)."""
     if out_cols == 0:
         return _arguments("mojolearn_member_outputs: out_cols is NULL")
     if state == 0:
@@ -615,13 +731,27 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, flags: Int, rows:
     if rows < 0 or features < 0 or targets < 0:
         return _arguments("mojolearn_member_outputs: rows, features and targets are counts >= 0, got " + String(rows)
             + ", " + String(features) + ", " + String(targets))
-    var query = flags & CAPI_QUERY_MASK
-    var steps = flags >> CAPI_X_STEPS_SHIFT
-    if flags < 0 or steps > CAPI_X_STEPS_MAX:
+    # ABI 10 (decision (e)): MOJOLEARN_SIZE_FIT_OUTPUT marks a FIT OUTPUT's ask (fit_transform / fit_predict); the
+    # rest of the word is the call's fields, as before
+    var fit_ask = flags >= 0 and (flags & CAPI_SIZE_FIT_OUTPUT) != 0
+    var fields = flags - CAPI_SIZE_FIT_OUTPUT if fit_ask else flags
+    var query = fields & CAPI_QUERY_MASK
+    var steps = fields >> CAPI_X_STEPS_SHIFT
+    if fields < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_outputs: flags is a method's query + 1 (0 none, at most "
-            + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
+            + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, plus MOJOLEARN_SIZE_FIT_OUTPUT "
+            + "for a fit output, got " + String(flags))
     try:
         var entry = _entry(family, state)
+        if fit_ask:
+            # a fit output is sized from the constructor settings and THIS input, fitted or not (a refit on wider X
+            # never answers from the last fit): core/member_host_door.mojo `member_host_fit_outputs_sized`
+            var sized = member_host_fit_outputs_sized(entry[].plan, entry[].record, entry[].state, op, rows,
+                                                      features, targets)
+            _put_or_skip(out_rows, sized[0])
+            _put(out_cols, sized[1])
+            _put_or_skip(out_dtype, sized[2])
+            return CAPI_OK
         # the member's answer; a classifier fitted on labels answers PREDICT in the labels' dtype (ABI 6; TEXT labels:
         # the class index); a query by its schema method's size rule (X's steps are validated as the call validates
         # them; `features` is the caller's per-step width, as the member's OUTPUTS reads it)
@@ -699,6 +829,8 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
         # they go (an adapter that saved the labels hands them back with mojolearn_member_labels_restore; lane
         # AUDIT-ADMIT); what the construction kept stays
         entry[].record.forget_fit()
+        # the imported state is fitted at its last block (audit-p3-m-xcl X1: a later partial_fit step is not the first)
+        entry[].record.fitted = flags == MEMBER_IMPORT_DONE
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -717,6 +849,78 @@ def mojolearn_member_labels_restore(family: Int, state: Int, labels: Int, count:
         # checked by the core and kept in the entry's record
         var restored = member_host_labels_restore(entry[].plan, entry[].record, entry[].state, dtype, labels, count)
         entry[].record.keep_labels(restored^)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+# ---- ABI 10: MODEL FILES (lane P3-S1, as revised by audit-p3-s1: core/archive_member_entry.mojo)
+
+
+@export
+def mojolearn_model_save(family: Int, state: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    """The model file's BYTES of a fitted state made by name (core/archive_member_entry.mojo
+    `archive_model_save_into`): buf NULL builds the file once and keeps it on the state's record for the copy call
+    (the record's `save_bytes`, dropped by the state's next fit, import, labels restore, set_params or free); a short
+    buffer is refused, nothing written (the bytes stay kept for the retry)."""
+    if state == 0:
+        return _arguments("mojolearn_model_save: state is 0 (a fitted state)")
+    if length == 0 and buf == 0:
+        return _arguments("mojolearn_model_save: buf and length are both NULL")
+    try:
+        var entry = _entry(family, state)
+        var n = archive_model_save_into(entry[].plan, entry[].record, entry[].state, buf, cap)
+        if length != 0:
+            _put(length, n)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, state: Int) abi("C") -> Int:
+    """A fitted state from model file bytes of any format this library serves (core/archive_member_entry.mojo
+    `archive_model_load`: the one load tail, a construction by name, the blocks imported, the labels restored), made
+    on `device` (as mojolearn_member_new); *family its member family, *state its handle (free it with
+    mojolearn_member_free). The ONE way a saved model reaches the core from C (decision (k)): a saved forest a
+    Python HostForest reads loads here as its RandomForest* / ExtraTrees* state, on the CPU library."""
+    if family == 0 or state == 0:
+        return _arguments("mojolearn_model_load: family and state must not be NULL")
+    if length < 0 or (length > 0 and bytes == 0):
+        return _arguments("mojolearn_model_load: bytes is NULL with length " + String(length))
+    try:
+        var made = archive_model_load(bytes, length, device)
+        var record = MemberSchemaRecord()
+        swap(record, made.record)
+        var handle = 0
+        try:
+            handle = member_state_mint(made.plan.copy(), made.state, record^)
+        except error:
+            var free = MemberCall(made.plan.route, made.state)
+            try:
+                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass
+            raise error^
+        _put(family, made.plan.family)
+        _put(state, handle)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_model_format(bytes: Int, length: Int, buf: Int, cap: Int, out_length: Int) abi("C") -> Int:
+    """The format tag of model file bytes, without loading (core/archive_member_entry.mojo `archive_model_format`):
+    NUL-terminated into buf; *out_length its bytes (the header's `len`; never `out` in Mojo, AGENTS.md part 6). buf
+    NULL: the length alone; a short buffer refused, nothing written."""
+    if length < 0 or (length > 0 and bytes == 0):
+        return _arguments("mojolearn_model_format: bytes is NULL with length " + String(length))
+    try:
+        var tag = archive_model_format(bytes, length)
+        if out_length != 0:
+            _put(out_length, tag.byte_length())  # first: a refused buffer still answers the length
+        _copy_name(tag, buf, cap, "the format")
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -919,7 +1123,8 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
     only where `takes_handles` (the calls that take `handles`); elsewhere refused in words. POSITIONAL VALUES
     (docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D1): `keys` NULL with n > 0 names value i by `order[i]` (the method's or
     function's parameters in the schema's order; `order` empty: keys are required). Costs nothing new for a value of
-    kind 0-7 (one compare of its kind)."""
+    kind 0-7 (two compares of its kind). ABI 10: INTEGERS (11) and TEXTS (12), decoded into the core's own kinds
+    (CORE's contract, decision (c))."""
     if n < 0 or (n > 0 and (kinds == 0 or numbers == 0)):
         return _Named.refused(what + ": keys, kinds and numbers must hold n = "
             + String(n) + " values")
@@ -985,6 +1190,52 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             var value = SchemaValue(kind, held^, names^)
             value.nested = nested^
             values.append(value^)
+            continue
+        if kind == CAPI_VALUE_INTEGERS or kind == CAPI_VALUE_TEXTS:
+            # ABI 10 (decision (c)): the two wire kinds, decoded into the core's own (CORE's contract): INTEGERS ->
+            # NUMBERS (a vector) or ARRAY (numbers[i] columns) whose `exact` holds the int64 elements (naive Bayes
+            # classes above 2^53, GBDT index lists); TEXTS -> TEXT whose `texts` holds the items and `text` them joined
+            # by "\x1f" (a list of names: Harmony's reference values, a categories list). Copied once
+            if integers == 0 or (kind == CAPI_VALUE_INTEGERS and tuples == 0) or (kind == CAPI_VALUE_TEXTS
+                                                                                 and texts == 0):
+                return _Named.refused(what + ": " + named[i] + " is INTEGERS / TEXTS: integers (its count) and "
+                    + ("tuples (its int64 values)" if kind == CAPI_VALUE_INTEGERS else "texts (its values)")
+                    + " must not be NULL")
+            var count = Int(integer_words[i])
+            var at = (MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if kind == CAPI_VALUE_INTEGERS
+                      else MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+            if count < 0 or count > 16777216 or (count > 0 and at == 0):
+                return _Named.refused(what + ": " + named[i] + " is INTEGERS / TEXTS of " + String(count) + " values at "
+                    + (String("NULL") if at == 0 else String("its buffer")) + " (0 .. 16777216 values)")
+            if kind == CAPI_VALUE_INTEGERS:
+                var columns = Int(number_words[i])
+                if columns < 0 or (columns > 0 and count % columns != 0):
+                    return _Named.refused(what + ": " + named[i] + " is INTEGERS of " + String(count)
+                        + " values in " + String(columns) + " columns")
+                var exact = List[Int64](capacity=count)
+                var views = List[Float64](capacity=count)
+                var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+                for k in range(count):  # small-loop(the elements of one integer list value, once per call)
+                    exact.append(src[k])
+                    views.append(Float64(src[k]))
+                var whole = (SchemaValue(views^) if columns == 0
+                             else SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]()))
+                whole.exact = exact^
+                values.append(whole^)
+            else:
+                var items = List[String](capacity=count)
+                var joined = String("")
+                var offset = 0
+                for k in range(count):  # small-loop(the items of one text list value, once per call)
+                    var item = _c_text(at + offset)
+                    offset += item.byte_length() + 1
+                    if k > 0:
+                        joined += chr(31)
+                    joined += item
+                    items.append(item^)
+                var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+                listed.texts = items^
+                values.append(listed^)
             continue
         if kind == SCHEMA_VALUE_TEXT:
             if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] == 0:
@@ -1202,7 +1453,9 @@ def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: In
         ref a = e.attributes[which]
         _copy_name(a.name, name_buf, name_cap, "the attribute name")  # a short buffer: refused, nothing written
         _put_or_skip(count, len(e.attributes))
-        _put_or_skip(rank, a.rank)
+        # ABI 10 (decision (f)): an attribute whose rank a setting decides (GaussianMixture covariances_) answers -2:
+        # ask the state (mojolearn_estimator_attribute_shape)
+        _put_or_skip(rank, -2 if a.rank_at >= 0 else a.rank)
         _put_or_skip(dtype, a.dtype)
         return CAPI_OK
     except error:
@@ -1331,6 +1584,136 @@ def mojolearn_estimator_attribute_item(estimator: Int, state: Int, attribute: In
         return _refused(String(error))
 
 
+# ---- ABI 10: attribute shapes, handle-valued attributes, clone (decisions (d), (e), (f))
+
+
+@export
+def mojolearn_estimator_attribute_shape(estimator: Int, state: Int, attribute: Int, rank: Int,
+                                        extents: Int) abi("C") -> Int:
+    """The run-time shape of attribute `attribute` of `state` (decision (f), audit-p3-m-mix S1): *rank (0 .. 3) and
+    extents[0 .. 2] (unused ones 0). For an attribute whose rank a setting decides (attribute_info's rank -2:
+    GaussianMixture covariances_ by covariance_type) the rank of the state's setting; a rank-3 attribute is rows x
+    n_features_in_ x (cols / n_features_in_) of its row-major words (core/member_schema_run.mojo
+    `schema_attribute_shape`: one shape read, no copy). Once per read."""
+    if attribute == 0 or rank == 0 or extents == 0:
+        return _arguments("mojolearn_estimator_attribute_shape: attribute, rank and extents must not be NULL")
+    if state == 0:
+        return _arguments("mojolearn_estimator_attribute_shape: state is 0 (a fitted state)")
+    try:
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
+        var which = _attribute_index(e, attribute)
+        var entry = _entry(e.family, state)
+        var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
+        _put(rank, shape[0])
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
+        for a in range(3):  # small-loop(the three extents)
+            out[a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+def _mint(var made: MemberNamed) raises -> Int:
+    """A state the core made (a clone, a handle-valued attribute's state) into this library's state table: its handle.
+    The table's refusal (full) frees the member state (and a META's plan store entry) first. Once per state."""
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, record^)
+    except error:
+        var free = MemberCall(made.plan.route, made.state)
+        try:
+            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass
+        meta_admit_release(made.plan)  # one compare for any other family
+        raise error^
+
+
+def _int64_field(var name: String, values: List[Int64], rank: Int) -> ResultArray:
+    """A RESULT field of int64 words (state handles, family numbers): rank 0 one word, rank 1 a vector."""
+    var data = List[UInt8](length=8 * len(values), fill=UInt8(0))
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
+    for k in range(len(values)):  # small-loop(the handles of one attribute: one, or a list's items)
+        words[k] = values[k]
+    return ResultArray(name^, MEMBER_I64, rank, len(values), 0, data^)
+
+
+@export
+def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> Int:
+    """A HANDLE-VALUED ATTRIBUTE as a RESULT (ABI 10, decision (d): the one form audit-p3-e1c built for
+    best_estimator_; GP's kernel_, a meta-estimator's estimators_ as their members export them): each value is a NEW
+    state the caller owns (free it with mojolearn_member_free), made by the core from the words the fitted state exports
+    (core/member_host_door.mojo `member_host_attribute_state`). Fields: `<name>` int64 (rank 0 one handle; rank 1 one per
+    item of a list attribute) and "family" (int64, the same rank: each handle's member family). Refused in Python's
+    words where the attribute does not exist, and in words for an attribute that is not handle-valued (read it with
+    mojolearn_estimator_attribute). A refusal part-way frees the states already made. Once per read."""
+    if state == 0 or name == 0 or result == 0:
+        return _arguments("mojolearn_estimator_result: state, name and result must not be 0 / NULL")
+    _put(result, 0)
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_result")
+        if not entry[].record.named():
+            raise Error("ValueError: mojolearn core C API: mojolearn_estimator_result reads the schema: the state was "
+                + "made by mojolearn_member_new, not by name")
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        var wanted = _c_text(name)
+        var which = schema_attribute_find(e, wanted)
+        if which < 0:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+        if e.attributes[which].source != SCHEMA_ATTR_STATE:
+            raise Error("ValueError: mojolearn core C API: " + e.name + "." + wanted + " is not a handle-valued "
+                + "attribute: read it with mojolearn_estimator_attribute")
+        var items = schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which)
+        var handles = List[Int64]()
+        var families = List[Int64]()
+        try:
+            for i in range(items if items >= 0 else 1):  # small-loop(one state, or a list attribute's items)
+                var made = member_host_attribute_state(entry[].plan, entry[].record, entry[].state, e, which,
+                                                       i if items >= 0 else -1)
+                var made_family = made.plan.family
+                handles.append(Int64(_mint(made^)))
+                families.append(Int64(made_family))
+        except error:
+            for k in range(len(handles)):  # small-loop(the states made before the refusal)
+                try:
+                    _free(Int(families[k]), Int(handles[k]))
+                except:
+                    pass  # the first refusal is the one reported
+            raise error^
+        var rank = 1 if items >= 0 else 0
+        var arrays = List[ResultArray]()
+        arrays.append(_int64_field(wanted.copy(), handles, rank))
+        arrays.append(_int64_field(String("family"), families, rank))
+        _put(result, result_mint(-1, arrays^))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_estimator_clone(state: Int, family: Int, clone: Int) abi("C") -> Int:
+    """scikit-learn's clone (ABI 10, decision (e); audit-a2-julia SHARED NEED 1): a NEW UNFITTED state with the
+    state's parameters, made by the core from the state's record (core/member_host_door.mojo `member_host_clone`: its
+    named values; nested estimators as the core cloned them at construction). *family its member family, *clone its
+    handle (free it with mojolearn_member_free). Once per clone."""
+    if state == 0 or family == 0 or clone == 0:
+        return _arguments("mojolearn_estimator_clone: state, family and clone must not be 0 / NULL")
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_clone")
+        if not entry[].record.named():
+            raise Error("ValueError: mojolearn core C API: clone reads the schema: the state was made by "
+                + "mojolearn_member_new, not by name")
+        var made = member_host_clone(entry[].record)
+        var made_family = made.plan.family
+        var handle = _mint(made^)
+        _put(family, made_family)
+        _put(clone, handle)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def _entry_here(state: Int, what: String) raises -> MemberStatePtr:
     """The live entry of `state` of any family made by THIS library (a call that names no family: set_params,
     get_param, grid, folds). Once per such call."""
@@ -1371,11 +1754,16 @@ def _sorted_param_names(e: SchemaEstimator) -> String:
 @export
 def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int,
                                    texts: Int, tuples: Int, handles: Int) abi("C") -> Int:
-    """scikit-learn's set_params for an UNFITTED state made by name (spec 3.3): the named values replace or join the
-    state's own, and the state is made again from them (its construct-stage checks, its methods' availability and,
-    for a meta-estimator, its admission: once per call); the handle stays the same. c_pending, refused in words: a
-    fitted state (its fit would be lost: set the parameters before fit, or refit) and a nested `a__b` key (the
-    meta-estimators' kind lanes)."""
+    """scikit-learn's set_params of a state made by name (spec 3.3): the named values replace or join the state's own,
+    and the state is made again from them (its construct-stage checks, its methods' availability and, for a
+    meta-estimator, its admission: once per call); the handle stays the same. ABI 10 (audit-a-python SHARED NEED): a
+    FITTED state keeps its fit, as scikit-learn's does: the fitted blocks are carried into the new state by the
+    export-by-index / import walk (`_carry_fit`; its labels and fitted shape with them), so predict answers from the
+    fit and a partial_fit / warm start continues it with the new values; where the member refuses the carry (the new
+    values change what its blocks mean), refused in words and the state left as it was. c_pending, refused in words:
+    a nested `a__b` key (the meta-estimators' kind lanes) and a specification's set_params (the GP kernels: Python's
+    kernels have none). Another library's parameter names (CatBoost / XGBoost / LightGBM spellings of a GBDT) are
+    mapped onto the class's first (core/member_host_door.mojo `member_host_names`, lane M-GBDT S-B2)."""
     if state == 0:
         return _arguments("mojolearn_estimator_set_params: state is 0 (a state made by name)")
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
@@ -1387,7 +1775,15 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
         if not entry[].record.named():
             raise Error("ValueError: mojolearn core C API: set_params reads the schema: the state was made by "
                 + "mojolearn_member_new, not by name")
+        # a specification (GP kernels) has no set_params in Python (audit-p3-m-gp S2): its words were copied into the
+        # estimator given it, so a change would be silently ignored
+        var spec_refusal = member_host_set_params_refusal(entry[].record)
+        if spec_refusal.byte_length() > 0:
+            raise Error(spec_refusal)
         ref schema = schema_estimator_ref(entry[].record.index)[]
+        # the other libraries' spellings onto the class's parameters, before the parameter check below (nothing for a
+        # family without such names)
+        member_host_names(schema, given.keys, given.values)
         for i in range(len(given.keys)):  # small-loop(the given parameters, once per call)
             # scikit-learn's BaseEstimator.set_params: the name before "__" must be a parameter, else its ValueError
             # (the Python package's words, bindings/mojolearn/tests/test_native_full_reset_params.py:97; audit
@@ -1402,15 +1798,13 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
                     + given.keys[i] + ") is not served by the C path yet (c_pending: the meta-estimators' kind lanes);"
                     + " make the nested estimator with the value and the meta-estimator again")
         var fitted = True
+        var classes = 0
         try:
-            _ = member_host_shape(entry[].plan, entry[].state, entry[].record.mask, entry[].record.kind,
-                                  entry[].record.fitted_shape)
+            var shape = member_host_shape(entry[].plan, entry[].state, entry[].record.mask, entry[].record.kind,
+                                          entry[].record.fitted_shape)
+            classes = shape[2]
         except:
             fitted = False
-        if fitted:
-            raise Error("NotImplementedError: mojolearn core C API: set_params of a fitted " + entry[].record.name
-                + " is not served by the C path yet (c_pending: its fit would be lost); set the parameters before "
-                + "fit, or fit again after making it with them")
         var merged_keys = entry[].record.keys.copy()
         var merged_values = entry[].record.values.copy()
         for i in range(len(given.keys)):  # small-loop(the given parameters, once per call)
@@ -1430,6 +1824,26 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
             made = _meta_new_named(index, e, merged_keys, merged_values)
         else:
             made = member_host_new_named(index, merged_keys, merged_values)
+        if fitted:
+            # the fit goes with the state (module docstring above): the new state imports every fitted block of the
+            # old one; a refusal frees the new state and leaves the old one as it was
+            try:
+                _carry_fit(entry[].plan, entry[].state, made.plan, made.state, classes)
+            except error:
+                var unmade = MemberCall(made.plan.route, made.state)
+                try:
+                    _ = member_call(made.plan.member, MEMBER_OP_FREE, unmade)
+                except:
+                    pass
+                meta_admit_release(made.plan)
+                raise Error("NotImplementedError: mojolearn core C API: set_params of a fitted " + entry[].record.name
+                    + " cannot carry its fit into the new parameters (" + String(error) + "); set the parameters "
+                    + "before fit, or fit again after making it with them")
+            # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal)
+            made.record.labels = entry[].record.labels.copy()
+            made.record.fitted_shape = entry[].record.fitted_shape.copy()
+            made.record.call_refusal = entry[].record.call_refusal.copy()
+            made.record.fitted = True
         # the old member state goes (its META plan store entry with it), the new one takes the entry: the caller's
         # handle and its holders stay
         var old = MemberCall(entry[].plan.route, entry[].state)
@@ -1441,9 +1855,42 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
         entry[].plan = made.plan.copy()
         entry[].state = made.state
         swap(entry[].record, made.record)
+        # what the caller gave the old record beside its values (a search's grid and folds: audit-p3-e1c A5)
+        entry[].record.carry_given(made.record)
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int, classes: Int) raises:
+    """Every fitted block of `from_state` imported into `to_state` (the header's SAVE / RESTORE walk: export by index,
+    import by the name it answers, the last with MEMBER_IMPORT_DONE and the class count). Each block is copied once by
+    the member's IMPORT; nothing else is read. Once per set_params of a fitted state; serial by nature (one member
+    state, one block after the other)."""
+    var count = MemberCall(from_plan.route, from_state)
+    count.block = 0
+    count.flags = MEMBER_BLOCK_BY_INDEX
+    _ = member_call(from_plan.member, MEMBER_OP_EXPORT, count)
+    var n = count.out_cols
+    if n <= 0:
+        raise Error("RuntimeError: mojolearn core C API: the fitted state exports no block to carry")
+    for i in range(n):  # small-loop(the fitted blocks of one state)
+        var out = MemberCall(from_plan.route, from_state)
+        out.block = i
+        out.flags = MEMBER_BLOCK_BY_INDEX
+        _ = member_call(from_plan.member, MEMBER_OP_EXPORT, out)
+        var view = out.dst
+        if view.given() and view.home != MEMBER_HOME_HOST:
+            raise Error("RuntimeError: mojolearn core C API: block " + String(out.block) + " is exported off the host")
+        if view.rows > 0 and (view.stride != view.cols or view.offset != 0):
+            raise Error("RuntimeError: mojolearn core C API: block " + String(out.block) + " is not a dense row-major "
+                + "view (stride " + String(view.stride) + ")")
+        var into = MemberCall(to_plan.route, to_state)
+        into.block = out.block  # the name to import it under
+        into.flags = MEMBER_IMPORT_DONE if i == n - 1 else 0
+        into.classes = classes
+        into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
+        _ = member_call(to_plan.member, MEMBER_OP_IMPORT, into)
 
 
 @export
@@ -1459,30 +1906,13 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
     if state == 0 or key == 0:
         return _arguments("mojolearn_estimator_get_param: state and key must not be 0 / NULL")
     try:
-        var entry = _entry_here(state, "mojolearn_estimator_get_param")
-        if not entry[].record.named():
-            raise Error("ValueError: mojolearn core C API: get_params reads the schema: the state was made by "
-                + "mojolearn_member_new, not by name")
-        var wanted = _c_text(key)
-        var value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-        var found = False
-        ref record = entry[].record
-        for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
-            if record.keys[k] == wanted:
-                value = record.values[k].copy()
-                found = True
-        if not found:
-            ref e = schema_estimator_ref(record.index)[]
-            for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
-                if e.params[j].name == wanted:
-                    value = e.params[j].default_value.copy()
-                    found = True
-        if not found:
-            raise Error("KeyError: '" + wanted + "'")
+        var value = _param_value(state, key, "mojolearn_estimator_get_param")
         _put_or_skip(text_length, value.text.byte_length() if value.kind == SCHEMA_VALUE_TEXT else 0)
         if value.kind == SCHEMA_VALUE_TEXT:
             _copy_name(value.text, text_buf, text_cap, "the text")  # a short buffer: refused, nothing written
-        _put_or_skip(kind, value.kind)
+        # ABI 10: a value given as INTEGERS / TEXTS answers its wire kind (its elements: get_param_items); a TEXTS
+        # value's text is its items joined by "\x1f"
+        _put_or_skip(kind, _wire_kind(value))
         if number != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=number)[] = value.number
         if integer != 0:
@@ -1494,9 +1924,99 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
                 whole = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
             elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
                 whole = len(value.handles)
+            if len(value.texts) > 0:
+                whole = len(value.texts)
             _put(integer, whole)
         if handle != 0:
             _put(handle, Int(value.handles[0]) if len(value.handles) > 0 else 0)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+def _wire_kind(value: SchemaValue) -> Int:
+    """The MOJOLEARN_VALUE_* a value answers: INTEGERS for one given with exact int64 elements, TEXTS for a list of
+    texts, else its own kind. Two length tests."""
+    if len(value.exact) > 0:
+        return CAPI_VALUE_INTEGERS
+    if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) > 0:
+        return CAPI_VALUE_TEXTS
+    return value.kind
+
+
+def _param_value(state: Int, key: Int, what: String) raises -> SchemaValue:
+    """get_params()[key] of a state made by name: the value it was made (or set_params) with, else the parameter's
+    default; an unknown key refused with Python's KeyError words. Once per read."""
+    var entry = _entry_here(state, what)
+    if not entry[].record.named():
+        raise Error("ValueError: mojolearn core C API: get_params reads the schema: the state was made by "
+            + "mojolearn_member_new, not by name")
+    var wanted = _c_text(key)
+    ref record = entry[].record
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
+        if record.keys[k] == wanted:
+            return record.values[k].copy()
+    ref e = schema_estimator_ref(record.index)[]
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
+        if e.params[j].name == wanted:
+            return e.params[j].default_value.copy()
+    raise Error("KeyError: '" + wanted + "'")
+
+
+@export
+def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numbers_cap: Int, integers: Int,
+                                        integers_cap: Int, texts_buf: Int, texts_cap: Int, count: Int,
+                                        texts_length: Int) abi("C") -> Int:
+    """THE ELEMENTS of get_params()[key] (ABI 10; a2-go SHARED NEED 1: get_param answers a list / array / dict
+    value's count only): `numbers` the value's doubles as stored (NUMBERS / ARRAY elements row-major; a DICT with text
+    keys its n values, with numeric keys its n keys then its n values), `integers` an ESTIMATOR_LIST's handles or an
+    INTEGERS value's exact elements, `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's
+    names joined by "\x1f" and NUL-ended; *count the item count (as get_param's *integer), *texts_length the text's
+    bytes. Every pointer may be NULL (that part not written); a buffer too short for its part is refused before
+    anything is written (the lengths are answered first). Once per read."""
+    if state == 0 or key == 0:
+        return _arguments("mojolearn_estimator_get_param_items: state and key must not be 0 / NULL")
+    try:
+        var value = _param_value(state, key, "mojolearn_estimator_get_param_items")
+        var ints = List[Int64]()
+        if len(value.exact) > 0:
+            ints = value.exact.copy()
+        elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST or value.kind == SCHEMA_VALUE_ESTIMATOR:
+            ints = value.handles.copy()
+        var joined = String("")
+        if len(value.texts) > 0:
+            joined = value.text.copy()
+        else:
+            for k in range(len(value.keys)):  # small-loop(a dict's keys / a list's names, once per read)
+                if k > 0:
+                    joined += chr(31)
+                joined += value.keys[k]
+        var items = len(value.numbers)
+        if len(ints) > 0:
+            items = len(ints)
+        elif len(value.texts) > 0:
+            items = len(value.texts)
+        elif value.kind == SCHEMA_VALUE_DICT:
+            items = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
+        _put_or_skip(count, items)
+        _put_or_skip(texts_length, joined.byte_length())
+        if numbers != 0 and numbers_cap < len(value.numbers):
+            return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(len(value.numbers))
+                + " doubles, numbers holds " + String(numbers_cap))
+        if integers != 0 and integers_cap < len(ints):
+            return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(len(ints))
+                + " integers, integers holds " + String(integers_cap))
+        if texts_buf != 0 and texts_cap <= joined.byte_length():
+            _copy_name(joined, texts_buf, texts_cap, "the texts")  # refuses before anything is written
+        if numbers != 0:
+            var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
+            for k in range(len(value.numbers)):  # small-loop(the value's doubles, once per read)
+                dst[k] = value.numbers[k]
+        if integers != 0:
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
+            for k in range(len(ints)):  # small-loop(the value's integers, once per read)
+                dst[k] = ints[k]
+        _copy_name(joined, texts_buf, texts_cap, "the texts")
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -1846,7 +2366,9 @@ def mojolearn_result_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_d
         if rows != 0:
             _put(rows, field.rows)
         if cols != 0:
-            _put(cols, field.cols)
+            # ABI 10 (decision (a)): a TEXT field (MOJOLEARN_DTYPE_TEXT: *rows NUL-ended values back to back, the
+            # names of get_feature_names_out) answers its BYTE count in *cols, the dst_bytes its copy needs
+            _put(cols, field.byte_count() if field.dtype == SCHEMA_DTYPE_TEXT else field.cols)
         if dtype != 0:
             _put(dtype, field.dtype)
         return CAPI_OK
