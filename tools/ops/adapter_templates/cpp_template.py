@@ -536,6 +536,9 @@ def attribute_form(a):
     """(form, element) with form list | text | texts | flag | bytes | integer | number | matrix, or (None, reason)."""
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
+    if a.get("state"):
+        # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a handle the caller frees (mojolearn_estimator_result)
+        return None, "C++ runtime: a state attribute (a handle, mojolearn_estimator_result) has no accessor yet"
     if a.get("list"):
         return "list", None
     dtype = a.get("as") or a["dtype"]
@@ -612,7 +615,7 @@ def cpp_offered(manifest):
     return estimators, left
 
 
-def class_lines(e, top):
+def class_lines(e, top, left_classes=None):
     cls = cpp_name(e["name"], "estimator")
     claim("namespace mojolearn", top, cls, "estimator %s" % e["name"])
     names = {n: "the name %s, which the generated code uses" % n for n in SCOPE_RESERVED}
@@ -643,18 +646,28 @@ def class_lines(e, top):
         field = cpp_name(p["name"], "parameter")
         out.append("        if (params.%s) apply_grid(*params.%s);" % (field, field))
     out.append("    }")
+    # lane FIX-TEMPLATES: a method or attribute C++ cannot name or map is LEFT with its reason, never a raise
     for m, form in e["cpp_methods"]:
         out.append("")
-        out += method_lines(e, cls, m, form, names)
+        try:
+            out += method_lines(e, cls, m, form, names)
+        except (Refused, KeyError) as why:
+            if left_classes is not None:
+                left_classes.add((e["name"], m["name"]))
+            out.append("    // LEFT: %s.%s: %s" % (e["name"], m["name"], comment(why)))
     for a, form, element in e["cpp_attributes"]:
         out.append("")
-        out += attribute_lines(cls, a, form, element, names)
+        try:
+            out += attribute_lines(cls, a, form, element, names)
+        except (Refused, KeyError) as why:
+            out.append("    // LEFT: %s.%s: %s" % (e["name"], a["name"], comment(why)))
     out.append("};")
     return out
 
 
-def estimators_hpp(manifest, top):
+def estimators_hpp(manifest, top, left_classes=None):
     estimators, left = cpp_offered(manifest)
+    left_classes = set() if left_classes is None else left_classes
     out = ["// SPDX-License-Identifier: Apache-2.0", HEAD,
            "// The estimator classes of the C++ adapter (tools/ops/adapter_templates/cpp_template.py). Regenerate with",
            "// python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.", "//"]
@@ -673,7 +686,12 @@ def estimators_hpp(manifest, top):
             '              "estimators.hpp was generated for another C API version than capi/mojolearn_core.h");',
             "} // namespace generated", ""]
     for e in estimators:
-        out += class_lines(e, top)
+        # lane FIX-TEMPLATES: a class C++ cannot name or map is LEFT with its reason (no conformance row), never a raise
+        try:
+            out += class_lines(e, top, left_classes)
+        except (Refused, KeyError) as why:
+            left_classes.add(e["name"])
+            out.append("// LEFT: %s: %s" % (e["name"], comment(why)))
         out.append("")
     out += ["} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_ESTIMATORS_HPP"]
     return "\n".join(out) + "\n"
@@ -807,7 +825,7 @@ def close_namespaces(path):
     return ["} // namespace %s" % part for part in reversed(path)]
 
 
-def functions_hpp(manifest, top, scopes):
+def functions_hpp(manifest, top, scopes, left_functions=None):
     offered, left = [], []
     for f in manifest.get("functions", []):
         reason = function_reason(f)
@@ -828,11 +846,20 @@ def functions_hpp(manifest, top, scopes):
     if not offered:
         out.append("// (the manifest serves no function yet)")
     for f in offered:
-        path, scope, names = module_scope(f["module"], "function %s" % f["path"], top, scopes)
+        # lane FIX-TEMPLATES: a function C++ cannot name or map is LEFT with its reason (its conformance entry a skip),
+        # never a raise
+        try:
+            path, scope, names = module_scope(f["module"], "function %s" % f["path"], top, scopes)
+            body = function_lines(f, names, scope)
+        except (Refused, KeyError) as why:
+            if left_functions is not None:
+                left_functions.add(f["path"])
+            out += ["", "// LEFT: %s: %s" % (f["path"], comment(why))]
+            continue
         out.append("")
         out += open_namespaces(path)
         out.append("")
-        out += function_lines(f, names, scope)
+        out += body
         out.append("")
         out += close_namespaces(path)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
@@ -945,12 +972,22 @@ def constants_hpp(manifest, top, scopes):
         by_module.setdefault(c["module"], []).append(c)
     body = []
     for module, constants in by_module.items():
-        path, scope, names = module_scope(module, "constant %s" % module, top, scopes)
+        # lane FIX-TEMPLATES: a module or constant C++ cannot name or hold is LEFT with its reason, never a raise
+        try:
+            path, scope, names = module_scope(module, "constant %s" % module, top, scopes)
+        except Refused as why:
+            body += ["", "// LEFT: the constants of module %s: %s" % (module, comment(why))]
+            continue
         decls = []
         for c in constants:
-            claim(scope, names, cpp_name(c["name"], "constant"), "constant %s.%s" % (module, c["name"]))
+            try:
+                claim(scope, names, cpp_name(c["name"], "constant"), "constant %s.%s" % (module, c["name"]))
+                decl = constant_decl(c, tree)
+            except Refused as why:
+                decls.append("// LEFT: %s.%s: %s" % (module, c["name"], comment(why)))
+                continue
             decls.append("/// %s" % comment(c["doc"]))
-            decls.append(constant_decl(c, tree))
+            decls.append(decl)
         body.append("")
         body += open_namespaces(path)
         body += decls
@@ -1024,7 +1061,18 @@ CONSTRUCT_KINDS = {"int", "float", "bool", "str", "None", "numbers", "array"}
 
 
 def value_expr(kind, v, cols=None, what="a value"):
-    """A conformance value as a mojolearn::Value expression."""
+    """A conformance value as a mojolearn::Value expression. Lane FIX-TEMPLATES: the value is read as its kind first
+    (offer.py `stated_value`: a function schema states kind int, value "3", the int 3 the refused call passes; kind
+    bool, value "False", false); a value of no C++ form raises Refused, which every caller turns into a skip or a
+    LEFT line."""
+    v, why = offer.stated_value(kind, v)
+    if why:
+        raise Refused("cpp_template: conformance %s: %s" % (what, why))
+    if kind == "array" and v and all(isinstance(row, list) for row in v):
+        width = len(v[0])
+        if not all(len(row) == width and all(is_number(x) for x in row) for row in v):
+            raise Refused("cpp_template: conformance %s: an array value that is no matrix of numbers" % what)
+        cols = cols or width
     if kind == "None" or (v is None and kind != "str"):
         return "mojolearn::Value(mojolearn::none)"
     if kind == "bool":
@@ -1097,20 +1145,32 @@ def function_value_expr(v, what):
     kind = v.get("kind")
     if kind not in FUNCTION_VALUE_KINDS:
         raise Refused("cpp_template: %s has kind %r, which the C++ replay does not know" % (what, kind))
+    # lane FIX-TEMPLATES: each kind's own field read AS that kind (offer.py `stated_value`); one that does not read
+    # as its kind raises Refused (the case is LEFT)
+    field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}.get(kind)
+    raw = v.get(field) if field else None
+    if raw is None and kind in ("int", "bool"):
+        raw = v.get("number", 0)
+    if kind == "float" and isinstance(raw, str) and raw in ("inf", "-inf", "nan"):
+        return "mojolearn::Value(double(%s))" % number_literal(raw, "double", what)
+    if kind in ("int", "bool", "str", "float"):
+        raw, why = offer.stated_value(kind, {"str": "", "float": 0.0}.get(kind) if raw is None else raw)
+        if why:
+            raise Refused("cpp_template: %s: %s" % (what, why))
     if kind == "None":
         return "mojolearn::Value(mojolearn::none)"
     if kind == "int":
-        return "mojolearn::Value(std::int64_t(%s))" % cint(v.get("integer", 0))
+        return "mojolearn::Value(std::int64_t(%s))" % cint(raw)
     if kind == "bool":
-        return "mojolearn::Value(%s)" % ("true" if (v.get("integer") or v.get("number")) else "false")
+        return "mojolearn::Value(%s)" % ("true" if raw else "false")
     if kind == "str":
-        return "mojolearn::Value(%s)" % cstr(v.get("text", ""))
+        return "mojolearn::Value(%s)" % cstr(raw)
     if kind == "float":
-        return "mojolearn::Value(double(%s))" % number_literal(v.get("number", 0.0), "double", what)
+        return "mojolearn::Value(double(%s))" % number_literal(raw, "double", what)
     return "mojolearn::Value::numbers({%s})" % ", ".join(number_literal(x, "double", what) for x in v.get("tuple", []))
 
 
-def function_conformance_lines(function_conformance, manifest):
+def function_conformance_lines(function_conformance, manifest, left_functions=()):
     """The function cases of capi/tests/function_conformance.json as C++ data (lane P3-W1B's inline cases): helper
     arrays at namespace scope, then `function_entries()` (cpp/tests/conformance.cpp replays them). A function the C++
     adapter does not offer (`function_reason`: c_pending, or an array the core writes in place, which the runner's
@@ -1124,52 +1184,66 @@ def function_conformance_lines(function_conformance, manifest):
     for i, entry in enumerate(entries):
         path = entry.get("function")
         if not isinstance(path, str):
-            raise Refused("cpp_template: function_conformance entry %d names no function" % i)
+            rows.append("    // LEFT: function_conformance entry %d: it names no function" % i)
+            continue
         f = by_path.get(path)
-        reason = entry.get("skip") or ("not in capi/mojolearn_api.json" if f is None else function_reason(f))
+        reason = entry.get("skip") or ("not in capi/mojolearn_api.json" if f is None else function_reason(f)) \
+            or ("LEFT by functions.hpp (its LEFT line)" if path in left_functions else None)
         if reason:
             rows.append("    out.push_back(FunctionEntry{%s, %s, false, nullptr, false, nullptr, mojolearn::Value(), "
                         "nullptr, false, 0, {}});" % (cstr(path), cstr("not offered by the C++ adapter: %s" % reason)))
             continue
         required = sum(1 for a in f.get("arrays", []) if not a.get("optional"))
         cases = []
+        # lane FIX-TEMPLATES: one case (or the stated refusal) C++ cannot pass is LEFT with its reason (a comment line
+        # in function_entries()); the function's other cases still replay; never a raise
         for j, c in enumerate(entry.get("cases") or []):
             what = "function case %s #%d" % (path, j)
-            pairs = []
-            for v in c.get("values", []):
-                pairs.append("{%s, %s}" % (cstr(v["key"]), function_value_expr(v, "%s value %s" % (what, v["key"]))))
-            values = ", ".join(pairs)
-            arrays = []
-            for k, a in enumerate(c.get("arrays", [])):
-                if a.get("dtype") not in FUNCTION_ARRAY_TYPES:
-                    raise Refused("cpp_template: %s array %s has dtype %r" % (what, a.get("key"), a.get("dtype")))
-                ctype, word = FUNCTION_ARRAY_TYPES[a["dtype"]]
-                data = "nullptr"
-                if a.get("data"):
-                    data = "function_%d_%d_a%d" % (i, j, k)
-                    helpers.append("inline constexpr %s %s[] = {%s};" % (ctype, data, ", ".join(
-                        number_literal(x, ctype, "%s array %s" % (what, a["key"])) for x in a["data"])))
-                arrays.append("FunctionArray{%s, %s, %s, %s, %s}" % (cstr(a["key"]), word, cint(a["rows"]),
-                                                                    cint(a.get("cols", 0)), data))
-            expects = []
-            for k, x in enumerate(c.get("expect", [])):
-                data = "nullptr"
-                if x.get("values"):
-                    data = "function_%d_%d_e%d" % (i, j, k)
-                    helpers.append("inline constexpr double %s[] = {%s};" % (data, ", ".join(
-                        number_literal(v, "double", "%s expect %s" % (what, x["name"])) for v in x["values"])))
-                expects.append("FunctionExpect{%s, %s, %d, %s}" % (
-                    cstr(x["name"]), data, len(x.get("values") or []),
-                    number_literal(x.get("tolerance", 0.0), "double", "%s tolerance" % what)))
+            mine = []
+            try:
+                pairs = []
+                for v in c.get("values", []):
+                    pairs.append("{%s, %s}" % (cstr(v["key"]),
+                                               function_value_expr(v, "%s value %s" % (what, v["key"]))))
+                values = ", ".join(pairs)
+                arrays = []
+                for k, a in enumerate(c.get("arrays", [])):
+                    if a.get("dtype") not in FUNCTION_ARRAY_TYPES:
+                        raise Refused("cpp_template: %s array %s has dtype %r" % (what, a.get("key"), a.get("dtype")))
+                    ctype, word = FUNCTION_ARRAY_TYPES[a["dtype"]]
+                    data = "nullptr"
+                    if a.get("data"):
+                        data = "function_%d_%d_a%d" % (i, j, k)
+                        mine.append("inline constexpr %s %s[] = {%s};" % (ctype, data, ", ".join(
+                            number_literal(x, ctype, "%s array %s" % (what, a["key"])) for x in a["data"])))
+                    arrays.append("FunctionArray{%s, %s, %s, %s, %s}" % (cstr(a["key"]), word, cint(a["rows"]),
+                                                                        cint(a.get("cols", 0)), data))
+                expects = []
+                for k, x in enumerate(c.get("expect", [])):
+                    data = "nullptr"
+                    if x.get("values"):
+                        data = "function_%d_%d_e%d" % (i, j, k)
+                        mine.append("inline constexpr double %s[] = {%s};" % (data, ", ".join(
+                            number_literal(v, "double", "%s expect %s" % (what, x["name"])) for v in x["values"])))
+                    expects.append("FunctionExpect{%s, %s, %d, %s}" % (
+                        cstr(x["name"]), data, len(x.get("values") or []),
+                        number_literal(x.get("tolerance", 0.0), "double", "%s tolerance" % what)))
+            except (Refused, ValueError, TypeError, KeyError) as why:
+                rows.append("    // LEFT: %s: case %d (%s): %s" % (path, j, comment(c.get("source") or ""),
+                                                                   comment(why)))
+                continue
+            helpers += mine
             cases.append("FunctionCase{%s, mojolearn::Keywords{%s}, {%s}, {%s}, %s}" % (
                 cstr(str(c.get("source") or "")), values, ", ".join(arrays), ", ".join(expects),
                 cstr(c["refusal"]) if c.get("refusal") else "nullptr"))
         r = entry.get("refusal")
+        refusal = "false, nullptr, mojolearn::Value(), nullptr"
         if r:
-            refusal = "true, %s, %s, %s" % (cstr(r["param"]), value_expr(r["kind"], r["value"], None,
-                                                                         "%s refusal" % path), cstr(r["text"]))
-        else:
-            refusal = "false, nullptr, mojolearn::Value(), nullptr"
+            try:
+                refusal = "true, %s, %s, %s" % (cstr(r["param"]), value_expr(r["kind"], r.get("value"), None,
+                                                                             "%s refusal" % path), cstr(r["text"]))
+            except Refused as why:
+                rows.append("    // LEFT: %s: its stated refusal: %s" % (path, comment(why)))
         rows.append("    out.push_back(FunctionEntry{%s, nullptr, %s, %s,\n"
                     "                                %s,\n"
                     "                                %s, %d,\n"
@@ -1196,13 +1270,13 @@ def function_conformance_lines(function_conformance, manifest):
            "    std::vector<FunctionCase> cases;", "};", ""]
     out += helpers
     out += ["", "inline std::vector<FunctionEntry> function_entries() {", "    std::vector<FunctionEntry> out;",
-            "    out.reserve(%d);" % len(rows)]
+            "    out.reserve(%d);" % sum(1 for x in rows if not x.lstrip().startswith("//"))]
     out += rows
     out += ["    return out;", "}"]
     return out
 
 
-def conformance_hpp(conformance, manifest, function_conformance=None):
+def conformance_hpp(conformance, manifest, function_conformance=None, left_classes=(), left_functions=()):
     estimators, _ = cpp_offered(manifest)
     by_name = {e["name"]: e for e in estimators}
     all_by_name = {e["name"]: e for e in manifest["estimators"]}
@@ -1257,31 +1331,41 @@ def conformance_hpp(conformance, manifest, function_conformance=None):
         if fit is None:
             skipped.append((name, "C++ offers no fit form for it"))
             continue
+        if name in left_classes or (name, "fit") in left_classes:
+            skipped.append((name, "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)"))
+            continue
         y = input_of(fit, "y")
         fit_y = "FitY::none" if y is None else ("FitY::labels" if y.get("class_codes") else "FitY::targets")
+        # lane FIX-TEMPLATES: a construct value C++ cannot pass skips the case with its reason; a refusal value it
+        # cannot pass leaves the case without it (has_refusal false) with a LEFT line; never a raise
         construct = []
-        for item in c.get("construct", []):
-            if item["kind"] not in CONSTRUCT_KINDS:
-                raise Refused("cpp_template: conformance %s construct %s has kind %r" % (name, item["param"],
-                                                                                        item["kind"]))
-            construct.append("{%s, %s}" % (cstr(item["param"]), value_expr(item["kind"], item["value"],
-                                                                         item.get("cols"),
-                                                                         "%s construct %s" % (name, item["param"]))))
+        try:
+            for item in c.get("construct", []):
+                if item["kind"] not in CONSTRUCT_KINDS:
+                    raise Refused("cpp_template: conformance %s construct %s has kind %r" % (name, item["param"],
+                                                                                            item["kind"]))
+                construct.append("{%s, %s}" % (cstr(item["param"]), value_expr(
+                    item["kind"], item.get("value"), item.get("cols"), "%s construct %s" % (name, item["param"]))))
+            if c.get("fixture", "shared") not in fixture_index:
+                raise Refused("cpp_template: conformance %s names fixture %s, which the JSON does not hold"
+                              % (name, c.get("fixture")))
+        except Refused as why:
+            skipped.append((name, "LEFT: %s" % why))
+            continue
         r = c.get("refusal")
+        refusal = "false, nullptr, mojolearn::Value(), nullptr, nullptr"
         if r is not None:
-            refusal = "true, %s, %s, %s, %s" % (cstr(r["param"]), value_expr(r["kind"], r["value"], None,
-                                                                             "%s refusal" % name),
-                                                cstr(r["stage"]), cstr(r["text"]))
-        else:
-            refusal = "false, nullptr, mojolearn::Value(), nullptr, nullptr"
+            try:
+                refusal = "true, %s, %s, %s, %s" % (cstr(r["param"]), value_expr(r["kind"], r.get("value"), None,
+                                                                                 "%s refusal" % name),
+                                                    cstr(r.get("stage", "")), cstr(r["text"]))
+            except Refused as why:
+                cases.append("    // LEFT: %s: its refusal case: %s" % (name, comment(why)))
         full = all_by_name[name]
         methods = {m["name"] for m in full["methods"]}
         pending_methods = {m["name"] for m in full["methods"] if m.get("c_pending")}
         attrs = {a["name"] for a in full["attributes"]}
         pending_attrs = {a["name"] for a in full["attributes"] if a.get("c_pending")}
-        if c.get("fixture", "shared") not in fixture_index:
-            raise Refused("cpp_template: conformance %s names fixture %s, which the JSON does not hold"
-                          % (name, c.get("fixture")))
         cases.append(
             "    out.push_back(Case{%s, &fixtures[%d], mojolearn::Keywords{%s},\n"
             "                       %s,\n"
@@ -1307,7 +1391,8 @@ def conformance_hpp(conformance, manifest, function_conformance=None):
             "    FitY fit_y;", "    Served score;", "    Served intercept;", "    bool has_device;",
             "    ColumnCase device_on_cpu;", "    ColumnCase device_on_gpu;", "    bool has_mode;",
             "    ColumnCase mode_on_fast;", "};", "",
-            "inline std::vector<Case> cases() {", "    std::vector<Case> out;", "    out.reserve(%d);" % len(cases)]
+            "inline std::vector<Case> cases() {", "    std::vector<Case> out;",
+            "    out.reserve(%d);" % sum(1 for x in cases if not x.lstrip().startswith("//"))]
     out += cases
     out += ["    return out;", "}", "",
             "/// An estimator with no case: `text` is the core's whole refusal of it by name where the manifest holds it",
@@ -1326,7 +1411,9 @@ def conformance_hpp(conformance, manifest, function_conformance=None):
     out.append("}};")
     method_rows = []
     for e in estimators:
-        for m, form in e["cpp_methods"]:
+        for m, form in ([] if e["name"] in left_classes else e["cpp_methods"]):
+            if (e["name"], m["name"]) in left_classes:
+                continue  # a method class_lines LEFT (lane FIX-TEMPLATES)
             method_rows.append("    MethodRow{%s, %s, %s}" % (cstr(e["name"]), cstr(m["name"]),
                                                              method_literal(m, form).replace("detail::",
                                                                                              "mojolearn::detail::")))
@@ -1336,7 +1423,7 @@ def conformance_hpp(conformance, manifest, function_conformance=None):
             "inline constexpr std::array<MethodRow, %d> methods = {{" % len(method_rows)]
     out.append(",\n".join(method_rows))
     out.append("}};")
-    out += function_conformance_lines(function_conformance, manifest)
+    out += function_conformance_lines(function_conformance, manifest, left_functions)
     out += ["", "} // namespace conformance", "", "#endif // MOJOLEARN_CPP_CONFORMANCE_GENERATED_HPP"]
     return "\n".join(out) + "\n"
 
@@ -1351,8 +1438,10 @@ def render(manifest, conformance, function_conformance=None):
     top = {n: "the name %s, which the generated code uses" % n for n in SCOPE_RESERVED}
     top.update({n: "the runtime's %s" % n for n in RUNTIME_NAMES})
     scopes = {"mojolearn": top}
-    out = {OUT_ESTIMATORS: estimators_hpp(manifest, top)}
-    out[OUT_FUNCTIONS] = functions_hpp(manifest, top, scopes)
+    # lane FIX-TEMPLATES: what the headers LEFT (a class, a (class, method), a function path) has no conformance row
+    left_classes, left_functions = set(), set()
+    out = {OUT_ESTIMATORS: estimators_hpp(manifest, top, left_classes)}
+    out[OUT_FUNCTIONS] = functions_hpp(manifest, top, scopes, left_functions)
     out[OUT_CONSTANTS] = constants_hpp(manifest, top, scopes)
-    out[OUT_CONFORMANCE] = conformance_hpp(conformance, manifest, function_conformance)
+    out[OUT_CONFORMANCE] = conformance_hpp(conformance, manifest, function_conformance, left_classes, left_functions)
     return out

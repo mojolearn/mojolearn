@@ -676,6 +676,33 @@ def test_r_construct_values():
     assert r_template.construct_reason({"construct": construct}) is None
     one = {"construct": [{"param": "shape", "kind": "numbers", "value": [4]}]}
     assert "shape" in r_template.construct_reason(one)
+    deep = {"construct": [{"param": "d", "kind": "array", "value": [[[1.0, 2.0]], [[3.0, 4.0]]]}]}
+    assert "d" in r_template.construct_reason(deep)  # rank 3: a reason, never a raise (lane FIX-TEMPLATES)
+
+
+def test_stated_value_reads_each_kind():
+    # lane FIX-TEMPLATES: a function schema states a refusal's value as TEXT (runtime.json set_numeric_profile: kind
+    # int, value "3"); every template reads it as its kind, or gets a reason (never a raise)
+    assert offer.stated_value("int", "3") == (3, None)
+    assert offer.stated_value("int", 7) == (7, None)
+    assert offer.stated_value("None", "") == (None, None)
+    assert offer.stated_value("bool", "False") == (False, None) and offer.stated_value("bool", True) == (True, None)
+    assert offer.stated_value("float", "inf")[0] == float("inf") and offer.stated_value("float", 0.5) == (0.5, None)
+    assert offer.stated_value("str", "one") == ("one", None)
+    for kind, value in (("int", "many"), ("int", True), ("bool", "maybe"), ("str", 3), ("integers", [1]),
+                        ("numbers", "x")):
+        got, why = offer.stated_value(kind, value)
+        assert got is None and why, (kind, value)
+    assert offer.stated_case_value("name", "int", "3") == ({"key": "name", "kind": "int", "integer": 3}, None)
+    assert offer.stated_case_value("D", "None", "") == ({"key": "D", "kind": "None"}, None)
+    assert r_template.refusal_value_r({"param": "name", "kind": "int", "value": "3"}) == ("3L", None)
+    assert r_template.refusal_value_r({"param": "name", "kind": "int", "value": "many"})[0] is None
+    assert r_template.case_value_r({"key": "k", "kind": "bool", "integer": 1}) == "TRUE"
+    assert r_template.case_skip_reason({"values": [{"key": "k", "kind": "int", "integer": "x"}]})
+    assert mojo_template.mojo_value({"key": "k", "kind": "bool", "integer": 0}) == "named_bool(False)"
+    assert mojo_template.mojo_value({"key": "k", "kind": "int", "integer": "3"}) == "named_int(3)"
+    with pytest.raises(ValueError):
+        mojo_template.mojo_value({"key": "k", "kind": "texts", "tuple": ["a"]})
 
 
 def test_r_conformance_no_refusal_and_skip_kinds():

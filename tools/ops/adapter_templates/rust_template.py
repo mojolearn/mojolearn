@@ -543,6 +543,10 @@ def attribute_type(a):
     """(Rust return type, runtime accessor) of a fitted attribute, or None (with the reason) when not offered."""
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
+    if a.get("state"):
+        # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a "state" attribute is a handle read through
+        # mojolearn_estimator_result, which the Rust runtime does not offer yet
+        return None, "Rust: a state attribute (a handle the caller frees, mojolearn_estimator_result): no Rust form yet"
     if a.get("list"):
         return ("Vec<Matrix<f64>>", "attribute_list"), None
     if a["dtype"] == "text":
@@ -572,9 +576,15 @@ def rust_offered(manifest):
     estimators, left = offer.offered(manifest)
     out = []
     for e in estimators:
-        type_ident(e["name"], "estimator %s" % e["name"])
+        # lane FIX-TEMPLATES: an estimator the naming rule cannot name is LEFT with its reason, never a raise
+        try:
+            type_ident(e["name"], "estimator %s" % e["name"])
+        except TemplateError as why:
+            left.append((e["name"], None, "Rust: %s" % why))
+            continue
         if e["name"] in RUNTIME_NAMES or (e["name"] + "Builder") in RUNTIME_NAMES:
-            raise TemplateError("estimator %s takes a name the runtime exports at the crate root" % e["name"])
+            left.append((e["name"], None, "Rust: it takes a name the runtime exports at the crate root"))
+            continue
         methods = []
         for m in e["offered_methods"]:
             kind, detail, reason = method_kind(m)
@@ -659,7 +669,13 @@ class Names:
         self.where = where
         self.used = set(reserved)
 
-    def take(self, name, what):
+    def take(self, name, what, python=None):
+        """`python`: the Python name `name` was made from by lower-casing it. NAMING RULE (the orchestrator's kpss_test
+        rule, made one rule for every Rust scope by lane FIX-TEMPLATES): two Python names that differ only in letter
+        case give one Rust name; the one with capitals takes the suffix `_upper` (d, d_upper). Any other collision is
+        refused in words (the caller leaves the item out with a LEFT line where it can)."""
+        if name in self.used and python is not None and python != python.lower():
+            name += "_upper"
         if name in self.used:
             raise TemplateError("%s: %s gives the Rust name %s, which is taken (the naming rule refuses a collision)"
                                 % (self.where, what, name))
@@ -673,7 +689,7 @@ def method_rs(e, m, kind, detail, cell, names):
     y_opt = has_y and ins["y"].get("optional")
     takes_w = "sample_weight" in ins
     keywords = bool(m.get("params"))
-    name = names.take(rust_ident(m["name"], "%s.%s" % (e["name"], m["name"])), "method %s" % m["name"])
+    name = names.take(rust_ident(m["name"], "%s.%s" % (e["name"], m["name"])), "method %s" % m["name"], m["name"])
     # the arguments in the manifest's `positional` order (Python's: X, y, then classes and the rest). Rust takes X and
     # y as arguments; a y the schema does not list is Python's ignored y=None (nothing to pass, no argument); every
     # other input (sample_weight, ...) travels by name in `Options`, partial_fit's classes as Target::codes' count
@@ -745,7 +761,7 @@ def method_rs(e, m, kind, detail, cell, names):
 
 def attribute_rs(e, a, typed, names):
     ret, call = typed
-    ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"])
+    ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"])
     served = a.get("as") or a["dtype"]
     return (doc("%s (`%s`, %s)." % (str(a["doc"]).rstrip("."), a.get("shape"), served), "    ")
             + ["    pub fn %s(&self) -> Result<%s> {" % (ident, ret),
@@ -781,7 +797,13 @@ def estimator_rs(e):
         if typed is None:
             continue
         ty, expr = typed
-        ident = setters.take(rust_ident(p["name"], "%s(%s)" % (name, p["name"])), "parameter %s" % p["name"])
+        try:
+            ident = setters.take(rust_ident(p["name"], "%s(%s)" % (name, p["name"])), "parameter %s" % p["name"],
+                                 p["name"])
+        except TemplateError as why:
+            # lane FIX-TEMPLATES: no setter of its own (the builder's `set(name, value)` still takes it by name)
+            out += ["    // LEFT: %s(%s): its setter: %s" % (name, p["name"], " ".join(str(why).split()))]
+            continue
         text = "%s Python default: `%s`%s." % (str(p["doc"]).rstrip(".") + ".", default_shown(p),
                                                "; required" if p.get("required") else "")
         if p["name"] == "device":
@@ -823,10 +845,18 @@ def estimator_rs(e):
             "        %s::default()" % builder,
             "    }",
             ""]
+    # lane FIX-TEMPLATES: a method or attribute whose Rust name the naming rule cannot give is LEFT with its reason
+    # (reached by name through `as_estimator()`), never a raise
     for m, kind, detail in e["rust_methods"]:
-        out += method_rs(e, m, kind, detail, cells[m["name"]], names)
+        try:
+            out += method_rs(e, m, kind, detail, cells[m["name"]], names)
+        except (TemplateError, KeyError) as why:
+            out += ["    // LEFT: %s.%s: %s" % (name, m["name"], " ".join(str(why).split())), ""]
     for a, typed in e["rust_attributes"]:
-        out += attribute_rs(e, a, typed, names)
+        try:
+            out += attribute_rs(e, a, typed, names)
+        except (TemplateError, KeyError) as why:
+            out += ["    // LEFT: %s.%s: %s" % (name, a["name"], " ".join(str(why).split())), ""]
     out += ["    /// The fitted digest: 64 lowercase hex digits, the same string as Python's `digest_` for the same fit",
             "    /// (refused in words in `fast` mode and before a fit).",
             "    pub fn digest(&self) -> Result<String> {",
@@ -957,8 +987,11 @@ def rust_functions(manifest):
 
 def function_rs(f, ind, names):
     where = "function %s" % f["path"]
-    ident = names.take(rust_ident(f["name"], where), where)
-    struct = names.take(camel(f["name"], where), where + " (its call builder)")
+    ident = names.take(rust_ident(f["name"], where), where, f["name"])
+    struct = camel(f["name"], where)
+    if struct in names.used and f["name"] != f["name"].lower():
+        struct += "Upper"  # the naming rule (Names.take), in the call builder's CamelCase (lane FIX-TEMPLATES)
+    struct = names.take(struct, where + " (its call builder)")
     cell = names.take("F_" + ident.upper(), where + " (its id)")
     arrays = {a["name"]: a for a in f["arrays"]}
     params = {p["name"]: p for p in f["params"]}
@@ -1029,7 +1062,11 @@ def emit_functions(node, ind, where):
         out += ["%s#[allow(unused_imports)]" % ind,
                 "%suse crate::runtime::{ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};" % ind, ""]
     for f in node["items"]:
-        out += function_rs(f, ind, names)
+        # lane FIX-TEMPLATES: a function the Rust form cannot name or map is LEFT with its reason, never a raise
+        try:
+            out += function_rs(f, ind, names)
+        except (TemplateError, KeyError) as why:
+            out += ["%s// LEFT: %s: %s" % (ind, f["path"], " ".join(str(why).split())), ""]
     for seg, child in node["mods"].items():
         names.take(seg, "module %s" % seg)
         out += ["%s/// The public module `%s`." % (ind, seg), "%spub mod %s {" % (ind, seg)]
@@ -1165,8 +1202,17 @@ def case_value(kind, value, cols, where):
         return "CaseValue::Numbers(&[%s])" % f64s(value, where)
     if kind == "array":
         if cols:
+            if not all(isinstance(row, list) and len(row) == int(cols) for row in value):
+                raise TemplateError("%s: an array value whose rows are not %d numbers each" % (where, int(cols)))
             flat = [x for row in value for x in row]
             return "CaseValue::Array { data: &[%s], cols: %d }" % (f64s(flat, where), int(cols))
+        if value and all(isinstance(row, list) for row in value):
+            # rows given and no `cols`: the width of the rows (one width, numbers only)
+            width = len(value[0])
+            if not all(len(row) == width for row in value):
+                raise TemplateError("%s: an array value whose rows differ in length" % where)
+            return "CaseValue::Array { data: &[%s], cols: %d }" % (f64s([x for row in value for x in row], where),
+                                                                   width)
         return "CaseValue::Array { data: &[%s], cols: 0 }" % f64s(value, where)
     raise TemplateError("%s: a conformance value of kind %r the Rust template does not map" % (where, kind))
 
@@ -1181,13 +1227,24 @@ def fixture_rs(name, fx):
                 ", ".join(rust_i64(v, name) for v in fx.get("y_codes", [])), classes))
 
 
+def stated_rs(kind, value, cols, where):
+    """A conformance value read as its kind first (offer.py `stated_value`: a schema states a refusal's value as text,
+    kind int value "3" is the int 3), then as its CaseValue; a value of no Rust form raises TemplateError, which the
+    caller turns into a LEFT line (lane FIX-TEMPLATES)."""
+    v, why = offer.stated_value(kind, value)
+    if why:
+        raise TemplateError("%s: %s" % (where, why))
+    return case_value(kind, v, cols, where)
+
+
 def case_rs(c):
     w = "conformance case %s" % c["name"]
     r = c.get("refusal")
     refusal = "None" if r is None else (
         "Some(Refusal { param: %s, value: %s, stage: %s, text: %s })" % (
-            rust_str(r["param"]), case_value(r["kind"], r["value"], None, w), rust_str(r["stage"]), rust_str(r["text"])))
-    construct = "&[%s]" % ", ".join("(%s, %s)" % (rust_str(v["param"]), case_value(v["kind"], v["value"], v.get("cols"), w))
+            rust_str(r["param"]), stated_rs(r["kind"], r["value"], None, w), rust_str(r.get("stage", "")),
+            rust_str(r["text"])))
+    construct = "&[%s]" % ", ".join("(%s, %s)" % (rust_str(v["param"]), stated_rs(v["kind"], v["value"], v.get("cols"), w))
                                     for v in c.get("construct", []))
     dev = c.get("device")
     device = "None" if not dev else "Some(DeviceCase { param: %s, stage: %s, on_cpu: %s, on_gpu: %s })" % (
@@ -1221,19 +1278,22 @@ def number_words(values, where):
 #: carries number / integer / text / tuple as mojolearn_function_call takes them)
 def fn_case_value(v, where):
     kind = v.get("kind")
-    if kind == "int":
-        return "CaseValue::Int(%s)" % rust_i64(int(v.get("integer", 0)), where)
-    if kind == "float":
-        return "CaseValue::Float(%s)" % number_word(v.get("number", 0.0), where)
-    if kind == "bool":
-        on = bool(v.get("integer", 0)) or bool(v.get("number", 0))
-        return "CaseValue::Bool(%s)" % ("true" if on else "false")
-    if kind == "str":
-        return "CaseValue::Str(%s)" % rust_str(v.get("text", ""))
-    if kind == "None":
-        return "CaseValue::None"
-    if kind == "numbers":
-        return "CaseValue::Numbers(&[%s])" % number_words(v.get("tuple", []), where)
+    # each kind's own field, read as that kind (offer.py `stated_value`): a field of another JSON type (text where an
+    # int is read) is the kind's value when it reads as one, else a TemplateError the caller turns into a LEFT line
+    field = {"int": "integer", "float": "number", "bool": "integer", "str": "text", "numbers": "tuple"}.get(kind)
+    raw = v.get(field) if field else None
+    if kind == "bool" and raw is None:
+        raw = v.get("number", 0)
+    if kind == "float" and isinstance(raw, str) and raw.strip().lower() in ("inf", "-inf", "nan"):
+        return "CaseValue::Float(%s)" % number_word(raw.strip().lower(), where)
+    if kind == "numbers" and (raw is None or isinstance(raw, list)):
+        return "CaseValue::Numbers(&[%s])" % number_words(raw or [], where)  # numbers, or the words inf / -inf / nan
+    value, why = offer.stated_value(kind, {"int": 0, "float": 0.0, "bool": 0, "str": ""}.get(kind)
+                                    if raw is None and kind != "None" else raw)
+    if why:
+        raise TemplateError("%s: value %s: %s" % (where, v.get("key"), why))
+    if kind in ("int", "float", "bool", "str", "None"):
+        return case_value(kind, value, None, where)
     raise TemplateError("%s: a function case value of kind %r the Rust template does not map" % (where, kind))
 
 
@@ -1266,7 +1326,7 @@ def function_cases(manifest, function_conformance):
         raise TemplateError("capi/tests/function_conformance.json and capi/mojolearn_api.json are of different "
                             "schemas: rerun python3 tools/ops/gen_member_schema.py and gen_function_schema.py")
     by_path = {f["path"]: f for f in manifest.get("functions", [])}
-    out = []
+    out, left = [], []
     for c in function_conformance.get("functions", []):
         f = by_path.get(c["function"])
         where = "function case %s" % c["function"]
@@ -1275,10 +1335,23 @@ def function_cases(manifest, function_conformance):
                                 % c["function"])
         required = sum(1 for a in f["arrays"] if not a["optional"])
         r = c.get("refusal")
-        refusal = "None" if not r else "Some(Refusal { param: %s, value: %s, stage: %s, text: %s })" % (
-            rust_str(r["param"]), case_value(r["kind"], r["value"], None, where), rust_str(r.get("stage", "")),
-            rust_str(r["text"]))
-        cases = ",\n            ".join(fn_case_rs(k, where) for k in c.get("cases", []))
+        refusal = "None"
+        if r:
+            # lane FIX-TEMPLATES: the stated value read as its kind (kind int, value "3": the int 3); a value of no
+            # Rust form leaves the stated refusal out with a LEFT line, never a raise
+            try:
+                refusal = "Some(Refusal { param: %s, value: %s, stage: %s, text: %s })" % (
+                    rust_str(r["param"]), stated_rs(r["kind"], r.get("value"), None, where),
+                    rust_str(r.get("stage", "")), rust_str(r["text"]))
+            except (ValueError, TypeError, KeyError) as why:
+                left.append((c["function"], "its stated refusal: %s" % why))
+        kept = []
+        for n, k in enumerate(c.get("cases", [])):
+            try:
+                kept.append(fn_case_rs(k, where))
+            except (ValueError, TypeError, KeyError) as why:
+                left.append((c["function"], "case %d (%s): %s" % (n, k.get("source") or "", why)))
+        cases = ",\n            ".join(kept)
         out.append("    FunctionCase {\n        path: %s,\n        skip: %s,\n        unknown_keyword: %s,\n"
                    "        required_arrays: %d,\n        owes_case: %s,\n        refusal: %s,\n"
                    "        twice: %s,\n        cases: &[%s],\n    }" % (
@@ -1286,7 +1359,7 @@ def function_cases(manifest, function_conformance):
                        rust_str(c.get("unknown_keyword", "")), required, "true" if c.get("owes_case") else "false",
                        refusal, "true" if c.get("twice") else "false",
                        ("\n            " + cases + ",\n        ") if cases else ""))
-    return out
+    return out, left
 
 
 CASE_TYPES = '''/// A construct or refusal value of a case.
@@ -1413,7 +1486,11 @@ def cases_text(conformance, manifest, function_conformance):
         elif c["name"] not in fits:
             skipped.append((c["name"], reasons.get(c["name"]) or "its fit is not offered by the Rust adapter"))
         else:
-            cases.append(case_rs(c))
+            # lane FIX-TEMPLATES: a case whose values have no Rust form is SKIPPED with its reason, never a raise
+            try:
+                cases.append(case_rs(c))
+            except (ValueError, TypeError, KeyError) as why:
+                skipped.append((c["name"], "LEFT: the Rust case form: %s" % why))
     out = ["// SPDX-License-Identifier: Apache-2.0",
            "//! " + GENERATED,
            "//! The language-neutral conformance cases (capi/tests/conformance.json, capi/tests/function_conformance.json)",
@@ -1437,10 +1514,17 @@ def cases_text(conformance, manifest, function_conformance):
            "",
            "pub static REFUSED_BY_NAME: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in refused),
            ""]
-    fcases = function_cases(manifest, function_conformance)
+    fcases, fleft = function_cases(manifest, function_conformance)
     out += ["pub static FUNCTION_CASES: &[FunctionCase] = &[",
             (",\n".join(fcases) + ",") if fcases else "",
-            "];"]
+            "];",
+            "",
+            "/// The function cases (or stated refusals) the Rust case form cannot carry, each with its reason: not",
+            "/// replayed here (lane FIX-TEMPLATES; never dropped in silence).",
+            "pub static FUNCTION_LEFT: &[(&str, &str)] = &["]
+    out += ["    // LEFT: %s: %s\n    (%s, %s)," % (n, " ".join(why.split()).replace("*/", "* /"), rust_str(n),
+                                                   rust_str(why)) for n, why in fleft]
+    out.append("];")
     return "\n".join(out) + "\n"
 
 

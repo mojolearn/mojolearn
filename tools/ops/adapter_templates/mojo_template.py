@@ -433,6 +433,9 @@ def mojo_offered(manifest):
         for a in e["attributes"]:
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
+            elif a.get("state"):
+                # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a handle the caller frees (mojolearn_estimator_result)
+                left.append((e["name"], a["name"], "a state attribute (a handle): no Member accessor for it yet"))
             elif a["dtype"] == "text":
                 left.append((e["name"], a["name"], "a text attribute: no Member accessor for it"))
             elif a.get("list"):
@@ -571,15 +574,31 @@ def mojo_number(x, dtype_word):
 
 def mojo_value(v):
     """A case's named value as the named-value helper of mojo_api/member.mojo the core reads as the same kind."""
-    kind = v["kind"]
-    if kind == "int":
-        return "named_int(%d)" % int(v.get("integer", v.get("number", 0)))
-    if kind == "float":
-        return "named_float(%s)" % mojo_number(v.get("number", 0.0), "DType.float64")
-    if kind == "bool":
-        return "named_bool(%s)" % ("True" if (v.get("integer") or v.get("number")) else "False")
-    if kind == "str":
-        return "named_text(String(%s))" % mojo_string(v.get("text", ""))
+    kind = v.get("kind")
+    # lane FIX-TEMPLATES: each kind's own field read AS that kind (offer.py `stated_value`); a value that does not read
+    # as its kind (or a kind with no named-value helper: was read as numbers) raises ValueError, which
+    # function_cases_text turns into a LEFT line
+    if kind not in ("int", "float", "bool", "str", "None", "numbers"):
+        raise ValueError("a case value of kind %r has no named-value helper in mojo_api/member.mojo" % (kind,))
+    if kind == "float" and isinstance(v.get("number"), str):
+        return "named_float(%s)" % mojo_number(v["number"], "DType.float64")  # "inf" / "-inf" / "nan"
+    if kind in ("int", "float", "bool", "str"):
+        field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}[kind]
+        raw = v.get(field)
+        if raw is None and kind in ("int", "bool"):
+            raw = v.get("number", 0)
+        if raw is None:
+            raw = 0.0 if kind == "float" else ""
+        raw, why = offer.stated_value(kind, raw)
+        if why:
+            raise ValueError("the value %s: %s" % (v.get("key"), why))
+        if kind == "int":
+            return "named_int(%d)" % raw
+        if kind == "float":
+            return "named_float(%s)" % mojo_number(raw, "DType.float64")
+        if kind == "bool":
+            return "named_bool(%s)" % ("True" if raw else "False")
+        return "named_text(String(%s))" % mojo_string(raw)
     if kind == "None":
         return "named_none()"
     items = ", ".join(mojo_number(x, "DType.float64") for x in v.get("tuple", []))
@@ -607,6 +626,38 @@ def mojo_call_lines(tag, values, arrays):
         lines.append("    arrays_%s.append(FunctionArray.%s(%s^, %d, %d))" % (tag, maker, name, a["rows"],
                                                                           a.get("cols", 0)))
     return lines
+
+
+def left_print(text):
+    """A LEFT line of the generated replay: printed when it runs (lane FIX-TEMPLATES)."""
+    return '    print(String(%s))' % mojo_string("function conformance: LEFT: " + " ".join(str(text).split()))
+
+
+def case_lines(path, k, c, fc):
+    """The lines that replay inline case k of a function (its call, then its refusal or its expectations and the
+    second call); raises ValueError / KeyError for a case Mojo cannot pass (the caller LEFTs it)."""
+    tag = "c%d" % k
+    what = mojo_string("%s case %d (%s)" % (path, k, c.get("source") or ""))
+    out = mojo_call_lines(tag, c.get("values", []), c.get("arrays", []))
+    if c.get("refusal"):
+        out.append("    _refused(fid, keys_%s, values_%s, akeys_%s, arrays_%s, String(%s), String(%s))" % (
+            tag, tag, tag, tag, mojo_string(c["refusal"]), what))
+        return out
+    out.append("    var out_%s = function_call(fid, keys_%s, values_%s, akeys_%s, arrays_%s)" % (
+        tag, tag, tag, tag, tag))
+    for j, x in enumerate(c.get("expect", [])):
+        want = "want_%s_%d" % (tag, j)
+        if x["values"]:
+            out.append("    var %s: List[Float64] = [%s]" % (want, ", ".join(
+                mojo_number(v, "DType.float64") for v in x["values"])))
+        else:
+            out.append("    var %s = List[Float64]()" % want)
+        out.append("    _expect(out_%s, String(%s), %s, %s, String(%s))" % (
+            tag, mojo_string(x["name"]), want, mojo_number(x.get("tolerance", 0), "DType.float64"), what))
+    if fc.get("twice", True):
+        out.append("    _twice(out_%s, function_call(fid, keys_%s, values_%s, akeys_%s, arrays_%s), "
+                   "String(%s))" % (tag, tag, tag, tag, tag, what))
+    return out
 
 
 def function_cases_text(function_conformance, manifest):
@@ -695,9 +746,17 @@ def function_cases_text(function_conformance, manifest):
         required = sum(1 for a in f["arrays"] if not a.get("optional"))
         out.append("    var fid = function_id(String(%s))" % mojo_string(path))
         out.append("    var replayed = 0")
-        cases = fc.get("cases", [])
-        good = [c for c in cases if not c.get("refusal")]
+        # lane FIX-TEMPLATES: every case's lines are made first; a case (or the stated refusal) Mojo cannot pass is
+        # LEFT (a printed line with its reason), the others replay; never a raise
+        cases, made, left_lines = fc.get("cases", []), {}, []
+        for k, c in enumerate(cases):
+            try:
+                made[k] = case_lines(path, k, c, fc)
+            except (ValueError, TypeError, KeyError) as why:
+                left_lines.append(left_print("%s: case %d (%s): %s" % (path, k, c.get("source") or "", why)))
+        good = [c for k, c in enumerate(cases) if k in made and not c.get("refusal")]
         base = good[0] if good else {"values": [], "arrays": []}
+        out += left_lines
         if required > 0 and not good:
             out.append('    print("function conformance: %s takes %d arrays and has no succeeding case: the unknown '
                        'keyword and the stated refusal are not replayed")' % (path, required))
@@ -709,34 +768,24 @@ def function_cases_text(function_conformance, manifest):
                 mojo_string(fc.get("unknown_keyword", "")), mojo_string(path + " unknown keyword")))
             r = fc.get("refusal")
             if r:
-                given = [v for v in base["values"] if v["key"] != r["param"]]
-                given.append({"key": r["param"], "kind": r["kind"], "integer": r.get("value"),
-                              "number": r.get("value"), "text": r.get("value"), "tuple": []})
-                out += mojo_call_lines("st", given, base["arrays"])
-                out.append("    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String(%s), String(%s))" % (
-                    mojo_string(r["text"]), mojo_string(path + " stated refusal")))
-        for k, c in enumerate(cases):
-            tag = "c%d" % k
-            what = mojo_string("%s case %d (%s)" % (path, k, c.get("source") or ""))
-            out += mojo_call_lines(tag, c.get("values", []), c.get("arrays", []))
-            if c.get("refusal"):
-                out.append("    _refused(fid, keys_%s, values_%s, akeys_%s, arrays_%s, String(%s), String(%s))" % (
-                    tag, tag, tag, tag, mojo_string(c["refusal"]), what))
-            else:
-                out.append("    var out_%s = function_call(fid, keys_%s, values_%s, akeys_%s, arrays_%s)" % (
-                    tag, tag, tag, tag, tag))
-                for j, x in enumerate(c.get("expect", [])):
-                    want = "want_%s_%d" % (tag, j)
-                    if x["values"]:
-                        out.append("    var %s: List[Float64] = [%s]" % (want, ", ".join(
-                            mojo_number(v, "DType.float64") for v in x["values"])))
-                    else:
-                        out.append("    var %s = List[Float64]()" % want)
-                    out.append("    _expect(out_%s, String(%s), %s, %s, String(%s))" % (
-                        tag, mojo_string(x["name"]), want, mojo_number(x.get("tolerance", 0), "DType.float64"), what))
-                if fc.get("twice", True):
-                    out.append("    _twice(out_%s, function_call(fid, keys_%s, values_%s, akeys_%s, arrays_%s), "
-                               "String(%s))" % (tag, tag, tag, tag, tag, what))
+                # the stated value read as its kind (offer.py `stated_case_value`: kind int, value "3", the int 3)
+                stated, why = offer.stated_case_value(r["param"], r["kind"], r.get("value"))
+                lines = None
+                if stated is not None:
+                    given = [v for v in base["values"] if v["key"] != r["param"]]
+                    given.append(stated)
+                    try:
+                        lines = mojo_call_lines("st", given, base["arrays"])
+                    except (ValueError, TypeError, KeyError) as error:
+                        why = str(error)
+                if lines is None:
+                    out.append(left_print("%s: its stated refusal: %s" % (path, why)))
+                else:
+                    out += lines
+                    out.append("    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String(%s), String(%s))" % (
+                        mojo_string(r["text"]), mojo_string(path + " stated refusal")))
+        for k in sorted(made):
+            out += made[k]
             out.append("    replayed += 1")
         if fc.get("owes_case"):
             out.append('    print("function conformance: %s owes a case (no inline case in the schema)")' % path)

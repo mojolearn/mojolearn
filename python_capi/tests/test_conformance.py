@@ -245,10 +245,28 @@ def case_values(case):
     out = {}
     for v in case.get("values", []):
         kind = v["kind"]
+        # a bool carries its value in "integer" (gen_function_schema.py; kpss_test return_statistic): reading only
+        # "number" passed False for every bool (lane FIX-TEMPLATES)
         out[v["key"]] = (None if kind == "None" else v.get("integer") if kind == "int" else
-                         bool(v.get("number")) if kind == "bool" else v.get("text") if kind == "str" else
+                         bool(v.get("integer") or v.get("number")) if kind == "bool" else
+                         v.get("text") if kind == "str" else
                          tuple(v.get("tuple", ())) if kind == "numbers" else v.get("number"))
     return out
+
+
+_CASE_KINDS = {"int", "float", "bool", "str", "None", "numbers"}  # gen_function_schema.py CASE_KINDS
+
+
+def case_left(case):
+    """Why this runner cannot pass a function case as given (an array dtype or a value kind it has no form for), or
+    None (lane FIX-TEMPLATES)."""
+    for a in case.get("arrays", []):
+        if a.get("dtype") not in _NP_DTYPES:
+            return "the array %s has dtype %s" % (a.get("key"), a.get("dtype"))
+    for v in case.get("values", []):
+        if v.get("kind") not in _CASE_KINDS:
+            return "the value %s has kind %s" % (v.get("key"), v.get("kind"))
+    return None
 
 
 def same(got, want, tolerance):
@@ -270,7 +288,14 @@ def test_function_cases(entry):
     assert fn is not None, "%s is served by the core and not generated" % entry["function"]
     if entry.get("owes_case") or not entry.get("cases"):
         pytest.skip("the function's lane owes an inline case (capi/tests/function_conformance.json)")
+    left = []
     for case in entry["cases"]:
+        why = case_left(case)
+        if why:
+            # lane FIX-TEMPLATES: a case this runner cannot pass is LEFT with its reason (the R runner's rule: the
+            # others replay, the test is then skipped with every reason)
+            left.append("%s: %s" % (case.get("source") or "", why))
+            continue
         kwargs = dict(case_arrays(case), **case_values(case))
         if case.get("refusal"):
             refuses(lambda: fn(**kwargs), case["refusal"])
@@ -286,6 +311,10 @@ def test_function_cases(entry):
                     assert same(again[k], np.ravel(np.asarray(out[k], dtype=np.float64)).tolist(), 0)
             elif out is not None and not (isinstance(out, float) and math.isnan(out)):
                 assert same(again, np.ravel(np.asarray(out, dtype=np.float64)).tolist(), 0)
-    first = entry["cases"][0]
-    kwargs = dict(case_arrays(first), **case_values(first))
-    refuses(lambda: fn(**kwargs, bogus=True), entry["unknown_keyword"])
+    passable = [c for c in entry["cases"] if not case_left(c)]
+    if passable:
+        first = passable[0]
+        kwargs = dict(case_arrays(first), **case_values(first))
+        refuses(lambda: fn(**kwargs, bogus=True), entry["unknown_keyword"])
+    if left:
+        pytest.skip("LEFT: " + "; ".join(left))
