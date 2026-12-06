@@ -1743,6 +1743,10 @@ def _max_features(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
     var form = 0
     var count = 0
     var fraction = 1.0
+    # range_when (core/schema/tree.json, lane SFIX-TREES; applied by SFIX-CORE): when it does not hold (a
+    # random-splitter tree) the RF checks are skipped and the value packs as the inner ExtraTrees estimator reads it.
+    # One cond per construction / fit of such a param; nothing per row
+    var checked = p.range_when < 0 or _cond(e, p.range_when, finals, at)
     if value.kind == SCHEMA_VALUE_TEXT:
         var s = _fold(p.fold, value.text)
         if s == "sqrt":
@@ -1750,13 +1754,13 @@ def _max_features(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
         elif s == "log2":
             form = 2
         else:
-            return _refuse(validate, schema_format_at(p.enum_text, value, e, finals, at))
+            return _refuse(validate, schema_format_at(p.enum_text if checked else p.refuse_text, value, e, finals, at))
     elif value.kind == SCHEMA_VALUE_INT:
         # An int count against X's width, once it is known (the fit_data stage of the staged path), in the
         # member's words with the EXACT count (lane CORE-ADMIT: the count word is a float64, so a count above
         # 2**53 reached the member rounded and its refusal printed the rounded number; core/forest_config_run.mojo
         # `forest_features_fraction` is the text; the Python door raises it with Python's exact int).
-        if (validate and at.n_features >= 0 and p.count_text.byte_length() > 0
+        if (checked and validate and at.n_features >= 0 and p.count_text.byte_length() > 0
                 and (value.integer < Int64(1) or value.integer > Int64(at.n_features))):
             raise Error(schema_format_at(p.count_text, value, e, finals, at).replace("{n_features}",
                                                                                     String(at.n_features)))
@@ -1764,11 +1768,13 @@ def _max_features(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
         count = Int(value.integer)
     elif value.kind != SCHEMA_VALUE_NONE:
         var f = value.number
-        if not (f > 0.0 and f <= 1.0):
+        if checked and not (f > 0.0 and f <= 1.0):
             var shown = SchemaValue(SCHEMA_VALUE_FLOAT, f, value.text.copy())
             return _refuse(validate, schema_format_at(p.high_text, shown, e, finals, at))
         form = 4
         fraction = f
+        if not checked and value.kind == SCHEMA_VALUE_BOOL:
+            count = 1  # a bool's float(): core/tree_schema.mojo keeps a regressor's True as the fraction 1.0
     _put_at(sink, p.index, Float64(form))
     _put_at(sink, p.index + 1, Float64(count))
     _put_at(sink, p.index + 2, fraction)
