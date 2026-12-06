@@ -23,7 +23,9 @@ keys.
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT,
 )
-from core.member_schema_text import schema_param_index, schema_word_put, schema_hook_refuse, schema_float_repr
+from core.member_schema_text import (
+    schema_param_index, schema_word_put, schema_hook_refuse, schema_float_repr, schema_repr_text,
+)
 from sequence.xseq_neural_run import (
     XseqOptimizer, xseq_run_opt_sgd, xseq_run_opt_adam, xseq_run_opt_nadam, xseq_run_opt_lion, xseq_run_opt_rmsprop,
     xseq_run_opt_adagrad,
@@ -125,7 +127,7 @@ def _sorted_texts(var names: List[String]) -> String:
     for i in range(len(names)):  # small-loop(a handful of keys)
         if i > 0:
             shown += ", "
-        shown += "'" + names[i] + "'"
+        shown += schema_repr_text(names[i])  # Python's repr of each str key (a quote in a key: its other quotes)
     return shown + "]"
 
 
@@ -190,7 +192,8 @@ def sequence_optimizer_options_hook(e: SchemaEstimator, at: Int, finals: List[Sc
                     shown_unknown += ", "
                 shown_unknown += _number_key(nums[i])
             shown_unknown += "]"
-        _ = schema_hook_refuse(validate, "optimizer '" + name + "' takes no option(s) " + shown_unknown + "; it takes "
+        _ = schema_hook_refuse(validate, "optimizer " + schema_repr_text(name) + " takes no option(s) " + shown_unknown
+            + "; it takes "
             + _sorted_texts(known^))
         return
     # the merge: each key's value over the default; `betas` twice (beta1, then beta2)
