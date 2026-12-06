@@ -1203,9 +1203,21 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
         unb_words.append(Float32((ns - 1.0) / ns))
     col.put(rk, rk_words)
     col.put(unb, unb_words)
-    var reduced = d < c
+    var reduced = False
+    for u in range(units):  # driver-loop: over the estimates' rank words (a plan list)
+        if Int(rk_words[u]) < c:
+            reduced = True
     if reduced and not may_reduce:
         raise Error("RuntimeError: CSP: the plan laid out no subspace for rank " + String(d) + " < " + String(c))
+    if spoc and reduced:
+        # SPoC decomposes eigh(Cz, C) in the channels: C, the mean of estimates each in its epoch's subspace, is
+        # singular when the data as a whole are (scipy's eigh refuses B; float32 rounding could let a Cholesky
+        # through on a rounding-level pivot, so the float64 rank of all the data decides, before any work)
+        var whole = col.rank64(n, c, t, True)
+        if whole[0] < c:
+            raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(whole[0] + 1) + " of B is "
+                        + "not positive definite. The factorization of B could not be completed and no eigenvalues "
+                        + "or eigenvectors were computed.")
     # the decomposition's rank: CSP's one data rank (SPoC decomposes in the channels: no `_smart_eigh`)
     var r = c if spoc else d
     # ---- 3. the regularized estimates, each in its rank-r_u subspace (MNE `_compute_covariance_auto`): with a

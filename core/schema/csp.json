@@ -62,7 +62,7 @@
           {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: rank must be a positive int, got {repr}"}, "words": {"8": "value"}},
           {"accept": "dict", "text": "NotImplementedError: mojolearn core C API: rank as a dict {channel type: rank} is not served through C yet; pass the summed rank as an int"}
          ],
-         "kind_texts": ["", "TypeError: rank must be an instance of None, dict, or str, got <class 'float'> instead.", "TypeError: rank must be an instance of None, dict, or str, got <class 'bool'> instead.", "", ""],
+         "kind_texts": ["", "TypeError: rank must be an instance of dict, None, or str, got <class 'float'> instead.", "TypeError: rank must be an instance of dict, None, or str, got <class 'bool'> instead.", "", ""],
          "stage": "fit", "value": "int|str|dict|None", "doc": "The data rank: None estimates it from the data, 'full' and 'info' take the channel count (no projectors), an int is taken as given (a Mojolearn addition; MNE's dict {channel type: rank} is the same number). With a rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean covariance and gives r filters."},
         {"name": "cov_method_params", "type": "ignored", "default": null,
          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: cov_method_params (a dict of covariance estimator arguments) is not served; pass reg as a float, 'shrinkage', 'ledoit_wolf', 'oas' or 'shrunk'",
@@ -142,7 +142,7 @@
           {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: rank must be a positive int, got {repr}"}, "words": {"8": "value"}},
           {"accept": "dict", "text": "NotImplementedError: mojolearn core C API: rank as a dict {channel type: rank} is not served through C yet; pass the summed rank as an int"}
          ],
-         "kind_texts": ["", "TypeError: rank must be an instance of None, dict, or str, got <class 'float'> instead.", "TypeError: rank must be an instance of None, dict, or str, got <class 'bool'> instead.", "", ""],
+         "kind_texts": ["", "TypeError: rank must be an instance of dict, None, or str, got <class 'float'> instead.", "TypeError: rank must be an instance of dict, None, or str, got <class 'bool'> instead.", "", ""],
          "stage": "fit", "value": "int|str|dict|None", "doc": "The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space)."},
         {"name": "cov_method_params", "type": "ignored", "default": null,
          "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: cov_method_params (a dict of covariance estimator arguments) is not served; pass reg as a float, 'shrinkage', 'ledoit_wolf', 'oas' or 'shrunk'",
