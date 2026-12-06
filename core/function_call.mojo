@@ -55,6 +55,17 @@ next to the params schema; the struct and its words are this file's):
       `aux_count_index` / `aux_count_slot` (the element count of a value lent by address, into an int slot, so the
       entry can refuse a wrong length before it reads: r2_score's custom multioutput weights).
 
+  - THE SECOND WIRING PASS (lane W2-CORE, 2026-12-06; audit-p3-f1b's THE ONE LIST as the later function audits
+    extended it; names in ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md W2-GEN / W2-CORE): the entry may MINT
+    the RESULT (`entry_result`, outputs `by_entry`: core/fn_entry_kit.mojo FnResult); an array's rank and extents into
+    ints (`rank_slot` / `extents_slot`; -1 rank: not given), ANY rank (FUNCTION_RANK_ANY, `any_rank`) and "[a,b] or
+    [a,b,c]" (FUNCTION_RANK_2_OR_3); the ONE dtype table's arrays (U8, TEXT, BF16, U32, I8, C64, C128 cast once to C64)
+    and a sparse descriptor lent as given; THE ARRAY LIST (`list`, `named`, `any_rank` items, per-item outputs); the
+    caller's dtype in a one-dtype array's dtype word; TEXT labels given as a value; the entry's size call (`sizes_slot`);
+    a lent dict's keys (`aux_keys`), a lent value's exact int64 elements (`aux_exact`), a TEXTS value's count
+    (`count_slot`); bounds "n * k" / "+ sym" and a counted axis past the first; a "shape_of" output; TEXT data outputs
+    (bytes bound and count); notices on the RESULT (a result word's bits; the entries' own through FnResult).
+
 THE CALL (`function_call_body`), in the Python function's order:
   0. `c_pending` (a function the C path does not serve yet) and the route's refusal (no kernel on this column);
   1. the keys: an unknown or repeated name, a value given for an array argument or an array for a value, then the
@@ -80,21 +91,28 @@ from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_unresolved, entry_ref_vendor
 from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import (
+    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8,
+    MEMBER_C64, MEMBER_C128,
+)
 from core.member_convert import member_convert
+from core.member_labels import member_labels_encode_text
 from core.admitted_input import admitted_cast_f32_words, admitted_cast_f64, admitted_f64_overflow_refuse, ADMITTED_ALL_FINITE
-from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
+from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED
 from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f64
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_device_refusal
 from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
+    SchemaPacked,
 )
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
-from core.result_store import ResultArray, result_mint, result_item_bytes, RESULT_LAYOUT_COLUMN_MAJOR
+from core.result_store import (
+    ResultArray, result_mint, result_item_bytes, RESULT_LAYOUT_COLUMN_MAJOR, result_at, result_notices_append,
+)
 
 comptime FUNCTION_LAYOUT_DESCRIPTOR = 0
 comptime FUNCTION_LAYOUT_WORDS = 1
@@ -537,6 +555,8 @@ struct FunctionPlan(Movable):
     # lane device-lock (core/device_work_lock.mojo): the device-work table address of a GPU column's entry, resolved
     # once in `function_plan_make`; 0 on the CPU column (the call takes nothing)
     var work: Int
+    # some array takes labels (audit-p3-f8 F0-F8f: a TEXT value may be given under its key); once per plan
+    var labels_arrays: Bool
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -547,6 +567,7 @@ struct FunctionPlan(Movable):
         self.scalars = List[Int]()
         self.scratch_at = List[Int]()
         self.work = 0
+        self.labels_arrays = False
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
         # reader only at those (each `schema_check_at` re-matches every key and copies every value), and the param
@@ -791,6 +812,9 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     plan.device_param = device_param
     plan.stages = stages
     plan.text_params = text_params^
+    for i in range(len(plan.layout.arrays)):  # small-loop(the function's arrays, once per plan)
+        if (plan.layout.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
+            plan.labels_arrays = True
     # THE DEVICE-WORK LOCK (lane device-lock): resolved here, once per function per process; a served route only
     if plan.route.served:
         plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
@@ -1156,6 +1180,41 @@ def function_dims_from_params(plan: FunctionPlan, mut dims: List[Int], words: Li
         var chosen = lay.dim_select_second[d] if _get_int(words, lay.dim_select_slot[d]) != 0 else lay.dim_select_first[d]
         if chosen >= 0:
             dims[d] = dims[chosen]
+
+
+def function_aux_counts(plan: FunctionPlan, mut packed: SchemaPacked):
+    """Each value lent by address: its element count into its int slot (`aux_count_index` / `_slot`), BEFORE the
+    shape symbols are read from the packed ints (audit-p3-f6a N1: conformal's level axis is confidence_level's
+    length). W2-CAPI's `function_sizes` calls it right before `function_dims_from_params`. Once per call; nothing
+    when the layout lends none."""
+    ref lay = plan.layout
+    for k in range(len(packed.aux_index)):  # small-loop(the values lent by address)
+        for c in range(len(lay.aux_count_index)):  # small-loop(the lent values' count words)
+            if lay.aux_count_index[c] == packed.aux_index[k]:
+                var count = len(packed.aux[k].exact) if len(packed.aux[k].exact) > 0 else len(packed.aux[k].numbers)
+                _put_int(packed.words, lay.aux_count_slot[c], count)
+
+
+def function_size_call(plan: FunctionPlan, mut dims: List[Int], words: List[Float64]) raises:
+    """THE ENTRY'S SIZE CALL (audit-p3-f6b SN-SIZE; lane P3-F6B's text): the bound dims (-1 unbound) as Int64 words at
+    address `sizes_slot`; the entry (its operation + FUNCTION_SIZE_OPERATION) overwrites the symbols only it can decide
+    (Sturges' bins, fp_size // 8, the descriptor columns, the MaxMin picks), reading the request's words as packed. One
+    extra entry call per call of such a function, ints only, no element read; nothing for any other (no "sizes").
+    W2-CAPI's `function_sizes` calls it right after its `function_dims_from_params` on a served route."""
+    ref lay = plan.layout
+    if lay.sizes_slot < 0:
+        return
+    var sized = List[Int64](length=max(len(dims), 1), fill=Int64(-1))
+    for d in range(len(dims)):  # small-loop(the shape symbols)
+        sized[d] = Int64(dims[d])
+    var addresses = Array[Int, FUNCTION_ADDRESSES_MAX](fill=0)
+    addresses[lay.sizes_slot] = Int(sized.unsafe_ptr())
+    var at = Int(words.unsafe_ptr())
+    _ = entry_ref_call(plan.route.entry, entry_ref_op(plan.route.entry, lay.operation + FUNCTION_SIZE_OPERATION),
+                       Int(addresses.unsafe_ptr()), lay.addresses, at, lay.ints, at + 8 * lay.ints, lay.floats)
+    _ = addresses
+    for d in range(len(dims)):  # small-loop(the shape symbols)
+        dims[d] = Int(sized[d])
 
 
 def function_output_active(plan: FunctionPlan, which: Int, words: List[Float64]) -> Bool:
@@ -1533,13 +1592,98 @@ def _read_once(mut read: SchemaGiven, mut done: Bool, e: SchemaEstimator, keys: 
     done = True
 
 
+def function_text_labels(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Some named value is a TEXT / TEXTS value given under the key of a "labels" ARRAY (audit-p3-f8 F0-F8f: Python's
+    str y / stratify / groups, the C caller's MOJOLEARN_VALUE_TEXTS under the array's name). One scan of the keys, only
+    for a function with a labels array (`plan.labels_arrays`); False for every other call."""
+    if not plan.labels_arrays:
+        return False
+    ref lay = plan.layout
+    for k in range(len(keys)):  # small-loop(the caller's named values)
+        if values[k].kind != SCHEMA_VALUE_TEXT:
+            continue
+        for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
+            if lay.arrays[i].name == keys[k] and (lay.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
+                return True
+    return False
+
+
+def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: List[SchemaValue],
+                               array_keys: List[String], arrays: List[FunctionView], mut rest_keys: List[String],
+                               mut rest_values: List[SchemaValue], mut all_keys: List[String],
+                               mut all_arrays: List[FunctionView], mut codes: List[List[Int32]]) raises:
+    """THE TEXT LABELS GIVEN AS A VALUE (audit-p3-f8 F0-F8f): each TEXT / TEXTS value named like a "labels" array is
+    coded ONCE by the core's str-label encoder (core/member_labels.mojo `member_labels_encode_text`: classes in
+    code-point order, Python's np.unique of str, over the host's cores) into int32 codes lent as that array (a
+    MEMBER_I32 vector, its dtype word I32 in the spec's dtype slot); the other values and arrays pass as they are.
+    W2-CAPI's `function_sizes` calls it first when `function_text_labels` answers True. Once per such call."""
+    ref lay = plan.layout
+    all_keys = array_keys.copy()
+    all_arrays = arrays.copy()
+    for k in range(len(keys)):  # small-loop(the caller's named values)
+        var labels_at = -1
+        if values[k].kind == SCHEMA_VALUE_TEXT:
+            for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
+                if lay.arrays[i].name == keys[k] and (lay.arrays[i].dtypes & FUNCTION_DTYPE_LABELS) != 0:
+                    labels_at = i
+        if labels_at < 0:
+            rest_keys.append(keys[k].copy())
+            rest_values.append(values[k].copy())
+            continue
+        # the items NUL-ended back to back (a TEXTS value's items, or one TEXT value's chr(31)-joined items)
+        var packed = List[UInt8]()
+        var n = 0
+        if len(values[k].texts) > 0:
+            for t in range(len(values[k].texts)):  # small-loop(the labels: their bytes, once per call)
+                var bytes = values[k].texts[t].as_bytes()
+                for b in range(len(bytes)):  # small-loop(one label's bytes)
+                    packed.append(bytes[b])
+                packed.append(UInt8(0))
+                n += 1
+        else:
+            var bytes = values[k].text.as_bytes()
+            for b in range(len(bytes)):  # small-loop(the joined labels' bytes, once per call)
+                packed.append(UInt8(0) if bytes[b] == 31 else bytes[b])
+            packed.append(UInt8(0))
+            n = 1
+            for b in range(len(bytes)):  # small-loop(the separators)
+                if bytes[b] == 31:
+                    n += 1
+        var one = List[Int32]()
+        if n > 0:
+            _ = member_labels_encode_text(MemberMatrix(Int(packed.unsafe_ptr()), n, 1, _FUNCTION_DTYPE_TEXT),
+                                          lay.name, one)
+        _ = len(packed)  # read through its address above
+        codes.append(one^)
+        all_keys.append(keys[k].copy())
+        all_arrays.append(FunctionView(Int(codes[len(codes) - 1].unsafe_ptr()), n, 0, MEMBER_I32))
+
+
 def function_call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                        arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
                        n_values: Int) raises -> Int:
     """ONE CALL of `plan`'s function (module note, THE CALL): `keys` / `values` its named values (the core's
     values: capi `_c_named`'s), `arrays` its arrays by `array_keys`, `dsts` one per visible output (an ARRAY
     output's, else not given), `values_out` `n_values` doubles for the visible scalars. Answers the RESULT handle
-    (0: nothing kept). A refusal raises the Python function's words."""
+    (0: nothing kept). A refusal raises the Python function's words. TEXT labels given as a value under a labels
+    array's key are coded first (`function_text_labels_split`); every other call goes straight to `_call_body`."""
+    if function_text_labels(plan, keys, values):
+        var rest_keys = List[String]()
+        var rest_values = List[SchemaValue]()
+        var all_keys = List[String]()
+        var all_arrays = List[FunctionView]()
+        var codes = List[List[Int32]]()
+        function_text_labels_split(plan, keys, values, array_keys, arrays, rest_keys, rest_values, all_keys,
+                                   all_arrays, codes)
+        var handle = _call_body(plan, rest_keys, rest_values, all_keys, all_arrays, dsts, values_out, n_values)
+        _ = len(codes)  # the coded labels are read through the views above: alive past the call
+        return handle
+    return _call_body(plan, keys, values, array_keys, arrays, dsts, values_out, n_values)
+
+
+def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+               arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int) raises -> Int:
+    """THE CALL (module note): `function_call_body`'s one body."""
     ref lay = plan.layout
     ref e = plan.params
     # 0. the C path's refusal of the function, and the route's (no kernel on this column)
@@ -1556,6 +1700,8 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     # 1. the keys, in Python's words (and each param's value index, read below with no second scan)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan, keys, array_keys, given_at)
+    # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays)
+    var items = function_admit_lists(plan, array_keys)
     # 2. the device, then the params read before any array. A stage no param is checked at is skipped (audit
     # P3-F0-AUDIT, Care: every `schema_check_at` re-matches every key and copies every value; the lane ran all five)
     var device_refusal = member_route_device_refusal(_device_of(plan, given_at, values))
@@ -1575,6 +1721,7 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         schema_check_given(e, read, SCHEMA_STAGE_FIT, True, at)
     # 3. the shapes
     var dims = function_bind_dims(plan, view_of, arrays)
+    function_bind_lists(plan, items, arrays, dims)
     for i in range(len(lay.arrays)):  # small-loop(the arrays: the first given one is the stages' X)
         if view_of[i] >= 0:
             at.n_samples = arrays[view_of[i]].rows
@@ -1587,7 +1734,7 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         _read_once(read, read_done, e, keys, values)
         schema_check_given(e, read, SCHEMA_STAGE_FIT_XY, True, at)
     # 4. the contents
-    var held = _admit_contents(plan, view_of, arrays)
+    var held = _admit_contents(plan, view_of, items, arrays)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_DATA)) != 0:
         _read_once(read, read_done, e, keys, values)
         schema_check_given(e, read, SCHEMA_STAGE_FIT_DATA, True, at)
@@ -1599,9 +1746,13 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             + " words, its request has " + String(spans))
     if len(packed.words) == 0:
         packed.words.append(0.0)  # a real address for an entry that checks its spans (counted as 0 below)
-    # the symbols a param gives (fft's n), then the dsts against the outputs that exist in this call
+    # the lent values' element counts BEFORE the symbols are read from the ints (audit-p3-f6a N1: conformal's level
+    # axis is confidence_level's length), the symbols a param gives (fft's n), the ones only the entry can decide (its
+    # size call: audit-p3-f6b SN-SIZE), then the dsts against the outputs that exist in this call
+    function_aux_counts(plan, packed)
     function_dims_from_params(plan, dims, packed.words)
-    _check_dsts(plan, dims, dsts, packed.words)
+    function_size_call(plan, dims, packed.words)
+    _check_dsts(plan, dims, dsts, packed.words, view_of, arrays)
     for d in range(len(lay.dim_slots)):  # small-loop(the shape symbols)
         if lay.dim_slots[d] >= 0:
             _put_int(packed.words, lay.dim_slots[d], max(dims[d], 0))
@@ -1619,28 +1770,69 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         else:
             _put_int(packed.words, plan.route.companion_slot[k], address)
     for i in range(len(lay.arrays)):  # small-loop(the arrays' addresses)
-        if held.address[i] == 0 and view_of[i] < 0:
+        ref spec = lay.arrays[i]
+        if spec.list:
+            continue  # an ARRAY LIST's table is lent below, after its per-item outputs' buffers
+        if view_of[i] < 0:
+            # not given (optional): the rank word says so (-1: a rank-0 array is a given scalar), no address
+            if spec.rank_slot >= 0:
+                _put_int(packed.words, spec.rank_slot, -1)
             continue
         if descriptor:
-            addresses[lay.arrays[i].slot] = held.address[i]
+            addresses[spec.slot] = held.address[i]
         else:
-            _put_int(packed.words, lay.arrays[i].slot, held.address[i])
-        if lay.arrays[i].dtype_slot >= 0:
-            _put_int(packed.words, lay.arrays[i].dtype_slot, held.dtype[i])
-        if lay.arrays[i].rank_slot >= 0 and view_of[i] >= 0:
+            _put_int(packed.words, spec.slot, held.address[i])
+        if spec.dtype_slot >= 0:
+            # the CALLER's dtype where the spec takes one dtype (the buffer's is implied: Python's route words read the
+            # caller's, audit-p3-f1b ONE LIST row 4), else the dtype of the buffer lent; a sparse descriptor's word
+            # keeps its layout bit (S-CSR)
+            var dtype_word = held.dtype[i]
+            if _single_dtype(spec.dtypes) and (held.dtype[i] & _FUNCTION_LAYOUT_SPARSE) == 0:
+                dtype_word = held.given[i]
+            _put_int(packed.words, spec.dtype_slot, dtype_word)
+        ref shaped = arrays[view_of[i]]
+        if spec.rank_slot >= 0:
             # the array's rank (lane P3-F9 SN7, "rank_pack": Python hashes (n,) and (n, 1) differently: digest)
-            _put_int(packed.words, lay.arrays[i].rank_slot, arrays[view_of[i]].rank)
+            _put_int(packed.words, spec.rank_slot, shaped.rank)
+        if spec.extents_slot >= 0:
+            # its extents, 0 past its rank (audit-p3-f3b SN1: an entry that plans by shape)
+            for axis in range(FUNCTION_RANK_MAX):  # small-loop(8 words, once per array per call)
+                _put_int(packed.words, spec.extents_slot + axis, shaped.extent(axis) if axis < shaped.rank else 0)
+    # the values lent by address ({"address": k} params): their float64 elements, or (audit-p3-f2a S-EXACT) the exact
+    # int64 elements of an INTEGERS value given to an `aux_exact` address with its flag 1; (audit-p3-f2b S-DICT) a DICT
+    # lent with its TEXT keys joined by "\x1f" at an `aux_keys` address and their byte count
+    var key_bytes = List[List[UInt8]]()
     for k in range(len(packed.aux_index)):  # small-loop(the values lent by address: {"address": k} params)
         var address = Int(packed.aux[k].numbers.unsafe_ptr())
+        for c in range(len(lay.aux_exact_index)):  # small-loop(the exact lent values: none or one)
+            if lay.aux_exact_index[c] == packed.aux_index[k] and len(packed.aux[k].exact) > 0:
+                address = Int(packed.aux[k].exact.unsafe_ptr())
+                _put_int(packed.words, lay.aux_exact_slot[c], 1)
         if descriptor:
             if packed.aux_index[k] < 0 or packed.aux_index[k] >= lay.addresses:
                 raise Error("RuntimeError: mojolearn core: " + lay.path + " lends a value outside its addresses")
             addresses[packed.aux_index[k]] = address
         else:
             _put_int(packed.words, packed.aux_index[k], address)
-        for c in range(len(lay.aux_count_index)):  # small-loop(the lent values' count words: none or one each)
-            if lay.aux_count_index[c] == packed.aux_index[k]:
-                _put_int(packed.words, lay.aux_count_slot[c], len(packed.aux[k].numbers))
+        for c in range(len(lay.aux_keys_index)):  # small-loop(the lent dicts' keys: none or one)
+            if lay.aux_keys_index[c] != packed.aux_index[k]:
+                continue
+            var joined = List[UInt8]()
+            for q in range(len(packed.aux[k].keys)):  # small-loop(the dict's keys, once per call)
+                if q > 0:
+                    joined.append(UInt8(31))
+                var bytes = packed.aux[k].keys[q].as_bytes()
+                for b in range(len(bytes)):  # small-loop(one key's bytes)
+                    joined.append(bytes[b])
+            var length = len(joined)
+            if length == 0:
+                joined.append(UInt8(0))  # a real address for an entry that reads a zero length
+            if descriptor:
+                addresses[lay.aux_keys_slot[c]] = Int(joined.unsafe_ptr())
+            else:
+                _put_int(packed.words, lay.aux_keys_slot[c], Int(joined.unsafe_ptr()))
+            _put_int(packed.words, lay.aux_keys_length[c], length)
+            key_bytes.append(joined^)
     for t in range(len(lay.texts)):  # small-loop(the TEXT params lent by address: a program's path)
         var j = plan.text_params[t]
         var k = given_at[j]
@@ -1660,6 +1852,11 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             _put_int(packed.words, lay.texts[t].slot, text_at)
         if lay.texts[t].length_slot >= 0:
             _put_int(packed.words, lay.texts[t].length_slot, text_length)
+        if lay.texts[t].count_slot >= 0:
+            # audit-p3-f2b SN5: the item count of a TEXTS value (a list of str: the entry splits the joined bytes); 0
+            # for a plain TEXT value or none given
+            _put_int(packed.words, lay.texts[t].count_slot,
+                     len(values[k].texts) if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT else 0)
     # the outputs' buffers: on this frame (scalars, hidden counts), the caller's dst, or a buffer the core keeps
     var frame = Array[UInt64, FUNCTION_SCRATCH_WORDS](fill=UInt64(0))
     var frame_at = Int(frame.unsafe_ptr())
@@ -1671,8 +1868,10 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             dst_of[plan.visible[k]] = k
     for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
         ref o = lay.outputs[i]
-        if o.from_result or not function_output_active(plan, i, packed.words):
-            continue  # an output that does not exist in this call gets no buffer and writes no slot
+        if o.from_result or o.by_entry or o.per_item >= 0 or not function_output_active(plan, i, packed.words):
+            # an output that does not exist in this call gets no buffer and writes no slot; an entry-minted field
+            # (audit-p3-f3b SN2) has none here; a list's per-item outputs get theirs in the list's table (below)
+            continue
         var address = 0
         var capacity = 0
         if plan.scratch_at[i] >= 0:
@@ -1681,6 +1880,10 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         else:
             var shape = function_output_shape(plan, i, dims)
             capacity = shape[0] * (shape[1] if shape[1] > 0 else 1)
+            if o.shape_of >= 0:
+                # audit-p3-f3a S-SHAPE-OF: the array's full element count
+                capacity = arrays[view_of[o.shape_of]].count() if view_of[o.shape_of] >= 0 else 0
+                shape = (capacity, 0)
             var k = dst_of[i]
             var direct = (k >= 0 and o.kind == FUNCTION_OUTPUT_ARRAY
                 and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == o.dtype
@@ -1697,6 +1900,74 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             _put_int(packed.words, o.slot, address)
         if o.capacity_slot >= 0:
             _put_int(packed.words, o.capacity_slot, capacity)
+    # THE ARRAY LISTs' tables (audit-p3-f3a L1 + audit-p3-f6a N6' + audit-p3-f8 R2-F8e', ONE layout): Int64 words, word
+    # 0 the item count, then per item in the caller's order [address, cols (the extents after the first multiplied; 0
+    # a vector), MEMBER dtype] + (named) [name address, name bytes: the rest of the key "<list>.<name>"; 0, 0 for the
+    # plain key] + (any_rank) [the address of its 9-word shape block: rank, extent 0 .. 7] + [the P per-item outputs'
+    # addresses] + [their P capacities, elements] + (not any_rank) [its rows]. Not given (an optional list): address 0.
+    # Once per call with a list; nothing for any other function.
+    var tables = List[List[Int64]]()
+    var blocks = List[List[Int64]]()
+    var item_buffers = List[List[UInt8]]()
+    var item_buffer_of = List[List[Int]](length=len(lay.outputs), fill=List[Int]())
+    for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
+        ref spec = lay.arrays[i]
+        if not spec.list:
+            continue
+        var n = len(items[i])
+        if n == 0:
+            if descriptor:
+                addresses[spec.slot] = 0
+            else:
+                _put_int(packed.words, spec.slot, 0)
+            continue
+        var outs = List[Int]()
+        for q in range(len(lay.outputs)):  # small-loop(the function's outputs: this list's per-item ones)
+            if lay.outputs[q].per_item == i and function_output_active(plan, q, packed.words):
+                outs.append(q)
+        var table = List[Int64](capacity=1 + n * (8 + 2 * len(outs)))
+        table.append(Int64(n))
+        for j in range(n):  # small-loop(the list's items, once per call)
+            var key = items[i][j]
+            var v = arrays[key]
+            var cols = v.cols if v.rank >= 2 else 0
+            table.append(Int64(held.item_address[i][j]))
+            table.append(Int64(cols))
+            table.append(Int64(held.item_dtype[i][j]))
+            if spec.named:
+                var bytes = array_keys[key].as_bytes()
+                var prefix = spec.name.byte_length() + 1
+                if len(bytes) > prefix - 1 and array_keys[key] != spec.name:
+                    table.append(Int64(Int(bytes.unsafe_ptr()) + prefix))  # the caller's key: alive for the call
+                    table.append(Int64(len(bytes) - prefix))
+                else:
+                    table.append(Int64(0))
+                    table.append(Int64(0))
+            if spec.any_rank:
+                var block = List[Int64](length=1 + FUNCTION_RANK_MAX, fill=Int64(0))
+                block[0] = Int64(v.rank)
+                for axis in range(v.rank):  # small-loop(the item's axes: at most 8)
+                    block[1 + axis] = Int64(v.extent(axis))
+                table.append(Int64(Int(block.unsafe_ptr())))
+                blocks.append(block^)
+            var capacities = List[Int](capacity=len(outs))
+            for q in range(len(outs)):  # small-loop(the list's per-item outputs: one or two)
+                ref o = lay.outputs[outs[q]]
+                var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[i][j]
+                var capacity = function_output_bound(plan, outs[q], dims) * (cols if cols > 0 else 1)
+                item_buffer_of[outs[q]].append(len(item_buffers))
+                item_buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * max(result_item_bytes(dtype), 1), 8)))
+                table.append(Int64(Int(item_buffers[len(item_buffers) - 1].unsafe_ptr())))
+                capacities.append(capacity)
+            for q in range(len(capacities)):  # small-loop(the per-item outputs' capacities)
+                table.append(Int64(capacities[q]))
+            if not spec.any_rank:
+                table.append(Int64(v.rows))
+        if descriptor:
+            addresses[spec.slot] = Int(table.unsafe_ptr())
+        else:
+            _put_int(packed.words, spec.slot, Int(table.unsafe_ptr()))
+        tables.append(table^)
     # THE ONE ENTRY CALL, under the device-work lock on a GPU column (core/device_work_lock.mojo: the entry runs no
     # Python and is GIL-free marked when it releases one, so the holder never changes its GIL state; a CPU column
     # pays one compare)
@@ -1717,14 +1988,31 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     _ = addresses
     _ = len(held.buffers)
     _ = len(packed.aux)
+    _ = len(key_bytes)
+    _ = len(tables)
+    _ = len(blocks)
     # 6. the outputs
     var kept = List[ResultArray]()
+    var notice_texts = List[String]()
+    var notice_categories = List[Int]()
     var scalar = 0
     for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
         ref o = lay.outputs[i]
-        if o.hidden:
-            continue
+        if len(o.notice_bits) > 0 and o.from_result:
+            # audit-p3-f1b ONE LIST row 2: each set bit of the entry's result word is a notice on the RESULT, in the
+            # schema's order (d2_* regression rows), the category Python warns with
+            for b in range(len(o.notice_bits)):  # small-loop(the output's notice bits: a handful)
+                if (word >> o.notice_bits[b]) & 1 != 0 and b < len(o.notice_texts) and b < len(o.notice_categories):
+                    notice_texts.append(o.notice_texts[b].copy())
+                    notice_categories.append(o.notice_categories[b])
+        if o.hidden or o.by_entry:
+            continue  # an entry-minted field is in the entry's own RESULT (audit-p3-f3b SN2)
         var active = function_output_active(plan, i, packed.words)
+        if o.per_item >= 0:
+            if active:
+                _per_item_fields(plan, i, items[o.per_item], array_keys, arrays, held, item_buffer_of[i], item_buffers,
+                                 frame, dims, kept)
+            continue
         if o.kind == FUNCTION_OUTPUT_SCALAR:
             if not active:
                 # a scalar that does not exist in this call keeps its place in `values` (static order), as NaN
@@ -1756,7 +2044,11 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         if not active:
             continue
         var shape = function_output_shape(plan, i, dims)
+        if o.shape_of >= 0:
+            shape = (arrays[view_of[o.shape_of]].count() if view_of[o.shape_of] >= 0 else 0, 0)
         var rows = shape[0]
+        var cols_out = shape[1]
+        var counted = -1
         if o.kind == FUNCTION_OUTPUT_DATA:
             var count: Int
             if o.count_output < 0:
@@ -1766,12 +2058,32 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
                 count = Int(bitcast[DType.int64](frame[plan.scratch_at[c] + o.count_at]))
             # an entry that reports more rows than the buffer it was given is a defect named here, never cut silently
             # (audit P3-F0-AUDIT: the lane clamped it to the bound)
-            if count - o.count_minus > shape[0]:
+            var bound = function_output_bound(plan, i, dims) if o.count_axis > 0 else shape[0]
+            if count - o.count_minus > bound:
                 raise Error("RuntimeError: mojolearn core: " + lay.path + " output '" + o.name + "' reports "
-                    + String(count - o.count_minus) + " rows, its buffer holds " + String(shape[0]))
-            rows = max(count - o.count_minus, 0)
+                    + String(count - o.count_minus) + " rows, its buffer holds " + String(bound))
+            counted = max(count - o.count_minus, 0)
+            if o.count_axis > 0:
+                # new-csp SN2: the counted axis past the first; rows stay, the flat cols scale to the count (the entry
+                # writes compactly at the counted extent)
+                cols_out = shape[1] // max(bound, 1) * counted
+            else:
+                rows = counted
         if buffer_of[i] < 0:
             continue  # written into the caller's dst by the entry
+        if o.kind == FUNCTION_OUTPUT_DATA and o.dtype == _FUNCTION_DTYPE_TEXT:
+            # a TEXT data output (audit-p3-f8 R2-F8d', decision (a)'s form): its bound is BYTES and its count the BYTES
+            # written; the field holds the values NUL-ended, rows = their count, cols 0, rank 1
+            var text_bytes = List[UInt8]()
+            swap(text_bytes, buffers[buffer_of[i]])
+            var used = min(counted if counted >= 0 else 0, len(text_bytes))
+            var values_in = 0
+            for b in range(used):  # small-loop(the text's bytes, once per call: its NULs)
+                if text_bytes[b] == 0:
+                    values_in += 1
+            text_bytes.resize(used, UInt8(0))
+            kept.append(ResultArray(o.name.copy(), _FUNCTION_DTYPE_TEXT, 1, values_in, 0, text_bytes^))
+            continue
         var k = dst_of[i]
         if k >= 0 and o.kind == FUNCTION_OUTPUT_ARRAY and not lay.result_object:
             # the caller's dst in its dtype and layout, written once from the core's buffer
@@ -1783,16 +2095,78 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
             continue
         var moved = List[UInt8]()
         swap(moved, buffers[buffer_of[i]])  # the buffer moves into the result: no copy
-        var field = ResultArray(o.name.copy(), o.dtype, o.rank, rows, shape[1], moved^)
+        if o.shape_of >= 0:
+            # audit-p3-f3a S-SHAPE-OF: the array's rank and every extent (its flat view rows x cols)
+            var full = function_output_shape_of(plan, i, view_of, arrays)
+            var r0 = full[1] if full[0] >= 1 else 1
+            var c0 = 0
+            if full[0] >= 2:
+                c0 = 1
+                for axis in range(1, full[0]):  # small-loop(the array's axes: at most 8)
+                    c0 *= full[1 + axis]
+            var shaped_field = ResultArray(o.name.copy(), o.dtype, full[0], r0, c0, moved^)
+            if full[0] > 2:
+                for axis in range(full[0]):  # small-loop(the array's axes: at most 8)
+                    shaped_field.shape.append(full[1 + axis])
+            kept.append(shaped_field^)
+            continue
+        var field = ResultArray(o.name.copy(), o.dtype, o.rank, rows, cols_out, moved^)
         if o.rank > 2:
-            # lane RECONCILE (ABI 9 ranks): the field keeps every extent (rows: the reported count for a DATA output);
-            # a rank 0-2 output allocates nothing here
+            # lane RECONCILE (ABI 9 ranks): the field keeps every extent (rows: the reported count for a DATA output; the
+            # counted axis its count: new-csp SN2); a rank 0-2 output allocates nothing here
             field.shape.append(rows)
             for axis in range(1, o.rank):  # small-loop(the output's axes: at most 8)
-                field.shape.append(function_output_extent(plan, i, dims, axis))
+                if o.kind == FUNCTION_OUTPUT_DATA and o.count_axis == axis:
+                    field.shape.append(counted)
+                else:
+                    field.shape.append(function_output_extent(plan, i, dims, axis))
         kept.append(field^)
     _ = len(buffers)
+    _ = len(item_buffers)
     _ = frame
+    if lay.entry_result:
+        # THE ENTRY MINTED ITS RESULT (audit-p3-f3b SN2): its result word is the handle (0: it kept none); what the call
+        # kept itself (its own outputs, a result word's notices) joins that RESULT, or is minted alone
+        if word != 0:
+            var minted = result_at(word)
+            for f in range(len(kept)):  # small-loop(the call's own kept fields: a handful)
+                minted[].arrays.append(kept[f].copy())
+            result_notices_append(minted[].arrays, notice_texts, notice_categories)
+            return word
+    result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
         return 0
     return result_mint(plan.id, kept^)
+
+
+def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], array_keys: List[String],
+                     arrays: List[FunctionView], held: _Held, buffer_at: List[Int], mut item_buffers: List[List[UInt8]],
+                     frame: Array[UInt64, FUNCTION_SCRATCH_WORDS], dims: List[Int],
+                     mut kept: List[ResultArray]) raises:
+    """A list's PER-ITEM output `which` (audit-p3-f8 R2-F8e', audit-p3-f6a N6'): one RESULT field per item, named
+    "<list>_<output>_<i>" (a named list: "<output>.<item name>"), in the item's dtype ("as_item") or the output's, the
+    item's rank (a vector item gives a vector), its rows the count the entry reported (the output's count word; else
+    the bound), its buffer moved into the field (no copy). Once per such output per call."""
+    ref lay = plan.layout
+    ref o = lay.outputs[which]
+    ref spec = lay.arrays[o.per_item]
+    var count = -1
+    if o.count_output >= 0:
+        count = Int(bitcast[DType.int64](frame[plan.scratch_at[o.count_output] + o.count_at]))
+    var bound = function_output_bound(plan, which, dims)
+    if count > bound:
+        raise Error("RuntimeError: mojolearn core: " + lay.path + " output '" + o.name + "' reports " + String(count)
+            + " rows, its buffers hold " + String(bound))
+    var rows = count if count >= 0 else bound
+    for j in range(len(item_views)):  # small-loop(the list's items, once per call)
+        var v = arrays[item_views[j]]
+        var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[o.per_item][j]
+        var name = spec.name + "_" + o.name + "_" + String(j)
+        if spec.named and array_keys[item_views[j]] != spec.name:
+            name = o.name + "." + String(array_keys[item_views[j]][byte=spec.name.byte_length() + 1:])
+        var moved = List[UInt8]()
+        swap(moved, item_buffers[buffer_at[j]])
+        if v.rank >= 2:
+            kept.append(ResultArray(name^, dtype, 2, rows, v.cols, moved^))
+        else:
+            kept.append(ResultArray(name^, dtype, 1, rows, 0, moved^))

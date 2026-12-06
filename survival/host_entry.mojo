@@ -85,7 +85,7 @@ from survival.door_run import (
 )
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from core.result_store import ResultArray
-from core.entry_result_fields import field_f64, field_i64, field_text, fields_mint
+from core.fn_entry_kit import field_f64, field_i64, field_text, fields_mint  # one set (lane W2-CORE)
 
 comptime SURV_FN_ABI = "mojolearn.survival.functions.v1"
 comptime SURV_FN_LOGRANK_TWO = 0

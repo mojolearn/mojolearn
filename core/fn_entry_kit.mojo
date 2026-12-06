@@ -25,6 +25,13 @@ the ONE request layout of core/function_call.mojo and add no second one.
                           call returns that handle. A field the entry does not allocate is absent from the RESULT (a
                           tuple member Python returns only for some values: lfilter's zf without zi).
   fn_shape_text           a shape as Python prints the tuple (core/tensor_view.mojo `shape_text`)
+  FnResult.notice         a notice on the RESULT the entry mints (audit-p3-f1b ONE LIST row 2: the reserved fields
+                          "notices" / "notice_categories", core/result_store.mojo `result_notices_append`; categories
+                          1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning), raised by the adapter as Python's
+  field_f64 / field_i64 / field_vector / field_matrix / field_text / field_bytes / fields_mint
+                          ONE FIELD AT A TIME, for an entry that builds its fields as whole values (survival's log-rank
+                          tests, the scorecard): the same RESULT, the same store (lane W2-CORE folded
+                          core/entry_result_fields.mojo, lane audit-p3-f2b's, into this kit: ONE set of helpers)
 
 TOMBSTONE-NOTE (audit P3-F4, 2026-12-06): core/function_output_alloc.mojo (the lane's call-lent output allocator,
 SHARED NEED X2 of p3-f4-RESULT.md) is deleted: a third output mechanism beside the sizing call and the entry-minted
@@ -40,7 +47,9 @@ from core.native_descriptor_call import native_descriptor_call
 from core.admitted_input import admitted_cast_f32_words, admitted_f64_overflow_refuse
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.tensor_view import shape_text
-from core.result_store import ResultArray, result_mint
+from core.result_store import ResultArray, result_mint, result_item_bytes, result_notices_append
+from core.member_abi import MEMBER_F64, MEMBER_I64, member_dtype_bytes
+from core.member_schema_types import SCHEMA_DTYPE_TEXT
 
 #: The MEMBER / MOJOLEARN dtype codes (core/member_abi.mojo; the ONE dtype table of audit-p3-f3a D1: U8 4, TEXT 5,
 #: U32 9, C64 11 complex64 as interleaved float32 pairs, extents the logical shape).
@@ -107,16 +116,11 @@ def fn_array(a: FnIntPtr, q: FnIntPtr, address_slot: Int, rank_slot: Int, dtype_
 
 
 def fn_item_bytes(dtype: Int) -> Int:
-    """The bytes of one element of a MEMBER dtype (0: not one an entry reads or writes)."""
-    if dtype == FN_U8 or dtype == FN_TEXT:
-        return 1
-    if dtype == FN_F32 or dtype == FN_I32 or dtype == FN_U32:
-        return 4
-    if dtype == FN_F64 or dtype == FN_I64 or dtype == FN_C64:
-        return 8
-    if dtype == FN_C128:
-        return 16
-    return 0
+    """The bytes of one element of a MEMBER dtype, THE ONE DTYPE TABLE (core/member_abi.mojo `member_dtype_bytes`: C128
+    16 included, audit-p3-f4 S-SIG-4); 0: not one an entry reads or writes."""
+    if dtype < 0:
+        return 0
+    return member_dtype_bytes(dtype)
 
 
 def fn_cast_kind(dtype: Int) -> Int:
@@ -222,6 +226,9 @@ struct FnResult(Movable):
     var dtypes: List[Int]
     var taken: List[Bool]
     var fields: List[ResultArray]
+    # the notices this call raised (THE ONE LIST row 2), in order: joined into the RESULT at `mint`
+    var notice_texts: List[String]
+    var notice_categories: List[Int]
 
     def __init__(out self, var names: List[String], var dtypes: List[Int]):
         var n = len(names)
@@ -229,6 +236,14 @@ struct FnResult(Movable):
         self.dtypes = dtypes^
         self.taken = List[Bool](length=n, fill=False)
         self.fields = List[ResultArray](capacity=n)
+        self.notice_texts = List[String]()
+        self.notice_categories = List[Int]()
+
+    def notice(mut self, category: Int, var text: String):
+        """A notice of this call (Python's warning: category 1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning),
+        kept on the RESULT the entry mints (the reserved fields "notices" / "notice_categories"). Once per notice."""
+        self.notice_texts.append(text^)
+        self.notice_categories.append(category)
 
     def named(mut self, var name: String, dtype: Int) -> Int:
         """One more field name (a list's per-item output, "<list>_<i>", whose count the call decides): its `which`."""
@@ -276,11 +291,13 @@ struct FnResult(Movable):
         return Int(self.fields[len(self.fields) - 1].data.unsafe_ptr())
 
     def mint(mut self) raises -> Int:
-        """The RESULT handle of the fields allocated (moved, never copied); 0 when none was (the call keeps none)."""
-        if len(self.fields) == 0:
+        """The RESULT handle of the fields allocated (moved, never copied) and the notices raised; 0 when there is
+        neither (the call keeps none)."""
+        if len(self.fields) == 0 and len(self.notice_texts) == 0:
             return 0
         var fields = List[ResultArray]()
         swap(fields, self.fields)
+        result_notices_append(fields, self.notice_texts, self.notice_categories)
         return result_mint(-1, fields^)
 
 
@@ -308,3 +325,54 @@ def fn_own_addresses(aa: Int, na: Int, slot: Int, fields_at: Int) -> List[Int]:
 def fn_shape_text(dims: List[Int]) -> String:
     """A shape as Python prints the tuple (core/tensor_view.mojo `shape_text`, the doors' own). Refusals only."""
     return shape_text(dims)
+
+
+# ---- ONE FIELD AT A TIME (moved unchanged from core/entry_result_fields.mojo, lane audit-p3-f2b; lane W2-CORE: one
+# set of entry helpers). Each builds ONE field: a scalar (rank 0), a vector (rank 1, cols 0) or a row-major matrix
+# (rank 2) of the bytes the entry wrote; a TEXT field is decision (a)'s (rows NUL-ended values, cols 0, rank 1). Once
+# per field per call; no loop over elements here but the TEXT bytes' copy. No state.
+
+
+def field_bytes(count: Int, dtype: Int) -> List[UInt8]:
+    """Zeroed bytes for `count` elements of `dtype` (at least one byte: an address the entry may hand out)."""
+    return List[UInt8](length=max(count * result_item_bytes(dtype), 1), fill=UInt8(0))
+
+
+def field_f64(name: String, value: Float64) -> ResultArray:
+    """A float64 scalar field (rank 0)."""
+    var data = field_bytes(1, MEMBER_F64)
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[0] = value
+    return ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^)
+
+
+def field_i64(name: String, value: Int) -> ResultArray:
+    """An int64 scalar field (rank 0)."""
+    var data = field_bytes(1, MEMBER_I64)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(value)
+    return ResultArray(name.copy(), MEMBER_I64, 0, 1, 0, data^)
+
+
+def field_vector(name: String, dtype: Int, rows: Int, var data: List[UInt8]) -> ResultArray:
+    """A vector field (rank 1) of `rows` elements the entry wrote into `data` (field_bytes(rows, dtype))."""
+    return ResultArray(name.copy(), dtype, 1, rows, 0, data^)
+
+
+def field_matrix(name: String, dtype: Int, rows: Int, cols: Int, var data: List[UInt8]) -> ResultArray:
+    """A row-major matrix field (rank 2, rows x cols) the entry wrote into `data` (field_bytes(rows * cols, dtype))."""
+    return ResultArray(name.copy(), dtype, 2, rows, cols, data^)
+
+
+def field_text(name: String, values: List[String]) -> ResultArray:
+    """A TEXT field (rank 1): the values NUL-ended back to back (none: zero values, one NUL-free empty buffer)."""
+    var data = List[UInt8]()
+    for i in range(len(values)):  # small-loop(the field's values: model-sized)
+        var bytes = values[i].as_bytes()
+        for k in range(len(bytes)):  # small-loop(one value's bytes)
+            data.append(bytes[k])
+        data.append(UInt8(0))
+    return ResultArray(name.copy(), SCHEMA_DTYPE_TEXT, 1, len(values), 0, data^)
+
+
+def fields_mint(var fields: List[ResultArray]) raises -> Int:
+    """The RESULT handle of the fields (the call body answers it as the call's RESULT: audit-p3-f3b SN2)."""
+    return result_mint(-1, fields^)
