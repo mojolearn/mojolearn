@@ -59,7 +59,7 @@ def k_init(plan: I64P, a: F32P, b: F32P, ws: F32P, init: F32P):
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
-    init_body(pl, plan_model_at(pl, Int(a), Int(b), Int(ws) + 4 * c * pl.stride), c, ws + c * pl.stride, init)
+    init_body(pl, plan_model_at(pl, a, b, ws + c * pl.stride), c, ws + c * pl.stride, init)
 
 
 def k_segment(plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei: I64P, it0: Int32, it1: Int32,
@@ -68,7 +68,7 @@ def k_segment(plan: I64P, a: F32P, b: F32P, ws: F32P, out_u: F32P, ef: F32P, ei:
     var pl = plan_read(plan)
     if c >= pl.chains:
         return
-    var m = plan_model_at(pl, Int(a), Int(b), Int(ws) + 4 * c * pl.stride)
+    var m = plan_model_at(pl, a, b, ws + c * pl.stride)
     var w = ws + c * pl.stride
     segment_body(pl, m, c, Int(it0), Int(it1), w, out_u, ef, ei)
     if Int(event) == EVENT_WINDOW_END:
@@ -85,7 +85,7 @@ def k_constrain(plan: I64P, a: F32P, b: F32P, out_u: F32P, sites: F32P, o1: Int3
     if t >= Int(draws):
         return
     var pl = plan_read(plan)
-    constrain_body(plan_model(pl, Int(a), Int(b)), out_u + t * pl.d, t, Int(draws), sites, sites + Int(o1),
+    constrain_body(plan_model(pl, a, b), out_u + t * pl.d, t, Int(draws), sites, sites + Int(o1),
                    sites + Int(o2), sites + Int(o3))
 
 
