@@ -147,6 +147,8 @@ struct CoxFitRequest(Copyable, Movable):
     var precision: Float64
     var r_precision: Float64
     var max_steps: Int
+    var soft_base: Float64          # survival/cox.mojo `CoxOptions` (CoxPHFitter 1.3; CoxTimeVaryingFitter 1.5)
+    var min_step: Float64           # survival/cox.mojo `CoxOptions` (CoxPHFitter 1e-5; CoxTimeVaryingFitter 1e-4)
     var out_mean: Int
     var out_std: Int
     var out_beta: Int
@@ -183,6 +185,8 @@ struct CoxFitRequest(Copyable, Movable):
         self.precision = 1.0e-7
         self.r_precision = 1.0e-9
         self.max_steps = 500
+        self.soft_base = 1.3
+        self.min_step = 0.00001
         self.out_mean = 0
         self.out_std = 0
         self.out_beta = 0
@@ -220,6 +224,8 @@ struct CoxFitRequest(Copyable, Movable):
         w.putf(self.precision)
         w.putf(self.r_precision)
         w.put(self.max_steps)
+        w.putf(self.soft_base)
+        w.putf(self.min_step)
         w.put(self.out_mean)
         w.put(self.out_std)
         w.put(self.out_beta)
@@ -259,6 +265,8 @@ struct CoxFitRequest(Copyable, Movable):
         q.precision = r.f64()
         q.r_precision = r.f64()
         q.max_steps = r.int()
+        q.soft_base = r.f64()
+        q.min_step = r.f64()
         q.out_mean = r.int()
         q.out_std = r.int()
         q.out_beta = r.int()
@@ -273,7 +281,8 @@ struct CoxFitRequest(Copyable, Movable):
         return q^
 
     def options(self) -> CoxOptions:
-        return CoxOptions(self.ties, self.l1_ratio, self.step_size, self.precision, self.r_precision, self.max_steps)
+        return CoxOptions(self.ties, self.l1_ratio, self.step_size, self.precision, self.r_precision, self.max_steps,
+                          self.soft_base, self.min_step)
 
 
 struct CoxPredictRequest(Copyable, Movable):

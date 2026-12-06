@@ -66,12 +66,21 @@ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 #: The estimator's name in its refusal texts.
 comptime COX_TV_NAME = "CoxTimeVaryingFitter"
-#: lifelines CoxTimeVaryingFitter's Newton defaults (`_newton_rhaphson(step_size=None -> 0.95, precision=10e-6,
-#: max_steps=50)`), as `fit_options` documents them; r_precision is the shared loop's relative rule.
+#: lifelines CoxTimeVaryingFitter's Newton defaults AS ITS CODE RUNS THEM (audit-new-biomed, 2026-12-06, from
+#: lifelines/fitters/cox_time_varying_fitter.py `_newton_raphson_for_efron_model(step_size=0.95, precision=1e-8,
+#: r_precision=1e-9, max_steps=50)`; its `fit` docstring's 1e-07 / 500 are not what runs). Its relative
+#: log-likelihood rule never fires (`previous_ll` stays 0 and the rule needs previous_ll > 0), so the C form's
+#: r_precision default is 0, which turns the shared loop's rule off. The softabs sharpness of its L1 term is
+#: 1.5^i (`penalizer(beta, 1.5**i)`), and it stops unconverged at a step size <= 1e-4. The penalty is CoxPHFitter's
+#: scale with n the table's ROWS (intervals): n * penalizer * (l1_ratio softabs(beta) + (1 - l1_ratio) beta^2 / 2).
+#: checks/native_tests/oracle_biomed_suite.mojo compares these words with the ones the fixture generator reads from
+#: the installed lifelines and fails loudly when they differ.
 comptime COX_TV_STEP_SIZE = 0.95
-comptime COX_TV_PRECISION = 1.0e-5
-comptime COX_TV_R_PRECISION = 1.0e-9
+comptime COX_TV_PRECISION = 1.0e-8
+comptime COX_TV_R_PRECISION = 0.0
 comptime COX_TV_MAX_STEPS = 50
+comptime COX_TV_SOFT_BASE = 1.5
+comptime COX_TV_MIN_STEP = 0.0001
 #: A role column given as "none".
 comptime COX_TV_NO_COLUMN = -1
 
@@ -79,7 +88,7 @@ comptime COX_TV_NO_COLUMN = -1
 # lifelines user knows; a column index outside the table is the C form's own words, lifelines names a missing key)
 comptime _NAN_TEXT = "TypeError: NaNs were detected in the dataset. Try using pd.isnull to find the problematic values."
 comptime _INF_TEXT = "TypeError: Infs were detected in the dataset."
-comptime _STOP_TEXT = "ValueError: There exist values in the `stop_col` column that are less than the `start_col` column (stop < start); each interval must end after it starts."
+comptime _STOP_TEXT = "ValueError: There exist values in the `stop_col` column that are less than `start_col`."
 comptime _DEATH_TEXT = "ValueError: The dataset provided has subjects that die on the day of entry. (start == stop). This is not allowed."
 comptime _WEIGHT_TEXT = "ValueError: values in weights_col must be positive."
 comptime _EMPTY_TEXT = "ValueError: CoxTimeVaryingFitter: the table has no rows"
@@ -507,6 +516,8 @@ struct CoxTvPlan(Movable):
         r.precision = options.precision
         r.r_precision = options.r_precision
         r.max_steps = options.max_steps
+        r.soft_base = COX_TV_SOFT_BASE
+        r.min_step = COX_TV_MIN_STEP
         r.out_mean = Int(self.mean.unsafe_ptr())
         r.out_std = Int(self.std.unsafe_ptr())
         r.out_beta = Int(self.beta.unsafe_ptr())

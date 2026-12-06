@@ -130,8 +130,9 @@ static void biomed_cox_tv(void) {
     memcpy(bad, biomed_tv_table, sizeof bad);
     bad[3 * BIOMED_TV_COLS + 0] = 7.0f; /* start 7 > stop 6 */
     CHECK(biomed_tv_fit(family, state, bad) != 0, "%s: a stop before its start was not refused", est);
-    CHECK(strcmp(last_error(), "ValueError: There exist values in the `stop_col` column that are less than the "
-                               "`start_col` column (stop < start); each interval must end after it starts.") == 0,
+    /* lifelines utils.check_for_nonnegative_intervals' words */
+    CHECK(strcmp(last_error(), "ValueError: There exist values in the `stop_col` column that are less than "
+                               "`start_col`.") == 0,
           "%s refusal text: %s", est, last_error());
     OK(mojolearn_member_free(family, state));
 }

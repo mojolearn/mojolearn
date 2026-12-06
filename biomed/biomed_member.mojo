@@ -350,11 +350,11 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: CoxTimeVaryingFitter has no prediction query " + String(call[].block))
         kind = COX_LOG_PARTIAL_HAZARD
     var x = _as_f64(call[].x)
+    # the partial hazards read params_ and norm_mean_ only (no baseline: the request's nb is 0), so only those two
+    # p-word blocks are copied per call (audit-new-biomed: the baseline blocks were copied on every prediction)
     var fit = CoxTvFit(p)
     fit.summary.params = slot[].blocks[1].copy()
     fit.mean = slot[].blocks[15].copy()
-    fit.times = slot[].blocks[11].copy()
-    fit.cumulative = slot[].blocks[12].copy()
     fit.k = Int(slot[].blocks[0][1])
     var request = cox_tv_predict_request(fit, Int(x.unsafe_ptr()), m, kind, call[].dst.data)
     var words = request.write()
