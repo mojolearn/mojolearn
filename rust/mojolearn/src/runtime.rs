@@ -417,6 +417,35 @@ pub fn column() -> Result<Column> {
     // SAFETY: three live i64 out-pointers (the header allows NULL for each; none is NULL).
     let rc = ffi(None, || unsafe { sys::mojolearn_core_column(&mut device, &mut vendor, &mut mode) });
     check("core_column", rc)?;
+    column_of(device, vendor, mode)
+}
+
+/// The package version this library was generated with (mojolearn_core_version, ABI 10): the Python package's version
+/// file, read by the core's generator.
+pub fn core_version() -> Result<String> {
+    ensure_loaded()?;
+    let mut len = 0i64;
+    // SAFETY: buf NULL asks the length (NULL RULES: "buf may be NULL (asks the length)"); len a live local.
+    let rc = ffi(None, || unsafe { sys::mojolearn_core_version(ptr::null_mut(), 0, &mut len) });
+    check("core_version", rc)?;
+    let size = text_size(len, "the core's version")?;
+    let mut buf = zeroed::<u8>(size, "the core's version")?;
+    let cap = word(size, "the version's buffer")?;
+    // SAFETY: buf is len + 1 writable bytes and cap says so ("a short buffer refused, nothing written").
+    let rc = ffi(None, || unsafe { sys::mojolearn_core_version(buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut()) });
+    check("core_version", rc)?;
+    text_until_nul(&buf, "mojolearn_core_version")
+}
+
+/// The bytes of a text of `len` bytes and its NUL (the text buffer protocol's second call).
+fn text_size(len: i64, what: &str) -> Result<usize> {
+    whole(len, what)?
+        .checked_add(1)
+        .ok_or_else(|| Error::adapter("RuntimeError", format!("mojolearn core answered {what} of {len} bytes")))
+}
+
+/// A column from the header's three words (mojolearn_core_column, mojolearn_member_used).
+fn column_of(device: i64, vendor: i64, mode: i64) -> Result<Column> {
     let unknown = |what: &str, v: i64| Error::adapter("RuntimeError", format!("mojolearn core answered {what} {v}"));
     Ok(Column {
         device: match device {
@@ -1138,6 +1167,10 @@ pub enum Attribute {
 pub struct StateRef {
     handle: i64,
     lock: StateLock,
+    /// The class it was made as and its family: what names a fitted clone of it the core hands back as a
+    /// handle-valued attribute ([`Estimator::attribute_estimators`]; the RESULT carries handles and families only).
+    name: Key,
+    family: i64,
 }
 
 impl PartialEq for StateRef {
@@ -1225,6 +1258,17 @@ pub enum Value {
         /// The items.
         items: Vec<Nested>,
     },
+    /// An EXACT int64 array (ABI 10, MOJOLEARN_VALUE_INTEGERS: naive Bayes classes above 2^53, index lists, an int list
+    /// Python checks by type; a partial_fit's integer `classes`), row-major: `cols` 0 is a vector.
+    Integers {
+        /// The elements, row-major.
+        data: Vec<i64>,
+        /// Its columns (0: a vector).
+        cols: usize,
+    },
+    /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`); a text
+    /// holding a NUL byte cannot be passed and is refused.
+    Texts(Vec<String>),
 }
 
 impl Value {
@@ -1237,6 +1281,16 @@ impl Value {
     /// A float64 vector value (copied once into the value).
     pub fn vector(data: &[f64]) -> Value {
         Value::Array { data: data.to_vec(), cols: 0 }
+    }
+
+    /// An exact int64 vector value (copied once into the value).
+    pub fn integers(data: &[i64]) -> Value {
+        Value::Integers { data: data.to_vec(), cols: 0 }
+    }
+
+    /// A list of texts (copied once into the value).
+    pub fn texts<S: AsRef<str>>(items: &[S]) -> Value {
+        Value::Texts(items.iter().map(|s| s.as_ref().to_owned()).collect())
     }
 
     /// A plain list of estimators.
@@ -1432,6 +1486,7 @@ struct Packed<'v> {
     owned_text: Vec<CString>,
     owned_f64: Vec<Vec<f64>>,
     owned_i64: Vec<Vec<i64>>,
+    owned_bytes: Vec<Vec<u8>>,
     /// The use locks of the nested states these values pass (held for the call that reads them: [`lock_states`]).
     nested: Vec<&'v StateLock>,
     _values: PhantomData<&'v Value>,
@@ -1473,6 +1528,7 @@ impl<'v> Packed<'v> {
             owned_text: Vec::new(),
             owned_f64: Vec::new(),
             owned_i64: Vec::new(),
+            owned_bytes: Vec::new(),
             nested: Vec::new(),
             _values: PhantomData,
         }
@@ -1564,6 +1620,19 @@ impl<'v> Packed<'v> {
                 let h = words.as_ptr();
                 self.owned_i64.push(words);
                 self.row(sys::MOJOLEARN_VALUE_ESTIMATOR_LIST, 0.0, items.len() as i64, names_ptr, ptr::null(), h);
+            }
+            Value::Integers { data, cols } => {
+                // "tuples[i] points at its int64 elements row-major" (header, MOJOLEARN_VALUE_INTEGERS): the tuple
+                // slot is typed `const double *` in the C prototype, so the int64 words travel through it as bytes
+                let p = data.as_ptr().cast::<f64>();
+                self.row(sys::MOJOLEARN_VALUE_INTEGERS, *cols as f64, data.len() as i64, none, p, ptr::null());
+            }
+            Value::Texts(items) => {
+                // "texts[i] points at that many NUL-ended UTF-8 values back to back": packed once (one copy)
+                let packed = PackedText::new(items)?;
+                let p = packed.bytes.as_ptr().cast::<c_char>();
+                self.owned_bytes.push(packed.bytes);
+                self.row(sys::MOJOLEARN_VALUE_TEXTS, 0.0, items.len() as i64, p, ptr::null(), ptr::null());
             }
         }
         Ok(())
@@ -1797,9 +1866,35 @@ pub enum ParamValue {
     Text(String),
     /// A nested estimator's handle, as given.
     Estimator(StateRef),
-    /// A value of several elements (tuple, array, dict, list of estimators): its `MOJOLEARN_VALUE_*` kind and
-    /// element count (the C call answers no elements).
-    Elements {
+    /// A tuple or list of numbers.
+    Numbers(Vec<f64>),
+    /// A float64 array, row-major (`cols` 0: a vector), as [`Value::Array`].
+    Array {
+        /// The elements, row-major.
+        data: Vec<f64>,
+        /// Its columns (0: a vector).
+        cols: usize,
+    },
+    /// A dict.
+    Dict(Dict),
+    /// A list of estimators (named or plain), each as given.
+    EstimatorList {
+        /// The names (None: a plain list).
+        names: Option<Vec<String>>,
+        /// The items (a [`Nested::State`] as given, or 'drop' / 'passthrough').
+        items: Vec<Nested>,
+    },
+    /// An exact int64 array (ABI 10, MOJOLEARN_VALUE_INTEGERS), row-major (`cols` 0: a vector).
+    Integers {
+        /// The elements, row-major.
+        data: Vec<i64>,
+        /// Its columns (0: a vector).
+        cols: usize,
+    },
+    /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS).
+    Texts(Vec<String>),
+    /// A value of a kind this crate does not name (its `MOJOLEARN_VALUE_*` word and element count).
+    Other {
         /// Its `MOJOLEARN_VALUE_*` kind.
         kind: i64,
         /// Its element count.
@@ -1844,6 +1939,9 @@ pub struct Estimator {
     mask: i64,
     /// The named values it was made with (and set_params' since): what [`Estimator::save_state`] keeps to make it again.
     params: Params,
+    /// False for a state the core made from data this adapter did not give (a model file, a handle-valued attribute):
+    /// its values are the core's, so [`Estimator::save_state`] (which needs them) refuses; [`Estimator::save`] serves it.
+    params_known: bool,
     /// The lock its calls take (the process lock; None for a `GIL_FREE` kind), resolved once at construction.
     lock: Option<&'static Lock>,
     /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
@@ -1976,12 +2074,20 @@ impl Estimator {
         drop(nested);
         check("estimator_new", rc)?;
         drop(packed); // its pointers into `params` end here; the values move into the estimator
+        Estimator::adopt(name, family, state, params, true)
+    }
+
+    /// Takes ownership of a state the core minted (by name, by a model load, by a clone, or a handle-valued
+    /// attribute's new state): from here on Drop frees it exactly once, also when the capability read below refuses.
+    /// One capability read (its GIL_FREE bit decides the lock, once).
+    fn adopt(name: Key, family: i64, state: i64, params: Params, params_known: bool) -> Result<Estimator> {
         let mut est = Estimator {
             name,
             family,
             state,
             mask: 0,
             params,
+            params_known,
             lock: kind_lock(false),
             shared: OnceLock::new(),
             labels: LabelState::Unset,
@@ -2014,7 +2120,7 @@ impl Estimator {
     /// Its handle as a parameter value of another estimator (a nested estimator). From now on this state's calls hold
     /// its use lock ([`StateLock`]), as does every call that passes the [`StateRef`].
     pub fn state_ref(&self) -> StateRef {
-        StateRef { handle: self.state, lock: Arc::clone(self.use_lock()) }
+        StateRef { handle: self.state, lock: Arc::clone(self.use_lock()), name: self.name.clone(), family: self.family }
     }
 
     fn use_lock(&self) -> &StateLock {
@@ -2072,20 +2178,196 @@ impl Estimator {
         self.attribute_kind(attribute).is_ok()
     }
 
-    /// The fitted digest: 64 lowercase hex digits over the fitted state, the same string as Python's `digest_` for
-    /// the same fit. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs, so the same
-    /// fit gives the same digest on every column. Refused in words in `fast` mode and for an unfitted state.
+    /// The fitted digest: 64 lowercase hex digits over the fitted attributes that decide the answers and the settings
+    /// (the core's rule, core/member_digest.mojo). In `identical` mode, Mojolearn returns the same bits on Apple,
+    /// NVIDIA and AMD GPUs, so the same fit gives the same digest on every column. Refused in words in `fast` mode and
+    /// for an unfitted state.
     pub fn digest(&self) -> Result<String> {
+        self.digest_of(false)
+    }
+
+    /// The training digest (ABI 10): 64 lowercase hex digits over the fit's training records (iteration counts,
+    /// losses, convergence), the core's rule. Refused as [`Estimator::digest`] is.
+    pub fn training_digest(&self) -> Result<String> {
+        self.digest_of(true)
+    }
+
+    fn digest_of(&self, training: bool) -> Result<String> {
         let mut buf = [0u8; 65];
         let mut len = 0i64;
         let (family, state) = (self.family, self.state);
         let rc = self.locked(&[], || {
             // SAFETY: buf is 65 writable bytes and cap says so (the header asks cap >= 65); len a live local.
-            unsafe { sys::mojolearn_member_digest(family, state, buf.as_mut_ptr().cast::<c_char>(), 65, &mut len) }
+            unsafe {
+                if training {
+                    sys::mojolearn_member_training_digest(family, state, buf.as_mut_ptr().cast::<c_char>(), 65, &mut len)
+                } else {
+                    sys::mojolearn_member_digest(family, state, buf.as_mut_ptr().cast::<c_char>(), 65, &mut len)
+                }
+            }
         });
-        check("member_digest", rc)?;
+        check(if training { "member_training_digest" } else { "member_digest" }, rc)?;
         let n = usize::try_from(len).unwrap_or(0).min(64);
         Ok(String::from_utf8_lossy(buf.get(..n).unwrap_or_default()).into_owned())
+    }
+
+    /// The column this state runs on (mojolearn_member_used, ABI 10): its device, vendor and numeric mode, from its
+    /// route record. Needs no fit.
+    pub fn used(&self) -> Result<Column> {
+        let (family, state) = (self.family, self.state);
+        let (mut device, mut vendor, mut mode) = (0i64, 0i64, 0i64);
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; three live out-pointers (NULL RULES: "each may be NULL, not all three").
+            unsafe { sys::mojolearn_member_used(family, state, &mut device, &mut vendor, &mut mode) }
+        });
+        check("member_used", rc)?;
+        column_of(device, vendor, mode)
+    }
+
+    /// Python's `numeric_mode_used()`: the numeric mode this state runs in.
+    pub fn numeric_mode_used(&self) -> Result<Mode> {
+        self.used().map(|c| c.mode)
+    }
+
+    /// Python's `vendor_used()`: the vendor of the column this state runs on.
+    pub fn vendor_used(&self) -> Result<Vendor> {
+        self.used().map(|c| c.vendor)
+    }
+
+    // ---- model files, clone (ABI 10) -------------------------------------------------------------------------------
+
+    /// The MODEL FILE of the fitted state (mojolearn_model_save): the bytes the Python package's `save` writes, so a
+    /// file saved here loads in Python and one saved in Python loads here ([`Estimator::load`]). The core's refusals in
+    /// Python's words (an unfitted state; an estimator with no model format). The sizing call and the copy call are
+    /// one operation of the state (header "THREADS": the built file is kept on the state between them), made here under
+    /// one hold of its locks.
+    pub fn save(&self) -> Result<Vec<u8>> {
+        let (family, state) = (self.family, self.state);
+        let _states = lock_states(self.shared.get(), &[]);
+        let mut len = 0i64;
+        // SAFETY: buf NULL asks the length and keeps the built file for the copy call (NULL RULES: "buf NULL asks the
+        // length ...; not both NULL"); len a live local.
+        let rc = ffi(self.lock, || unsafe { sys::mojolearn_model_save(family, state, ptr::null_mut(), 0, &mut len) });
+        check("model_save", rc)?;
+        let mut bytes = zeroed::<u8>(whole(len, "a model file's length")?, "a model file")?;
+        if !bytes.is_empty() {
+            let cap = word(bytes.len(), "a model file's length")?;
+            let dst = bytes.as_mut_ptr().cast::<c_void>();
+            // SAFETY: dst is `cap` writable bytes, the length the first call answered ("call again with a buffer of
+            // that length, which takes the kept bytes"); length NULL with a buf (NULL RULES).
+            let rc = ffi(self.lock, || unsafe { sys::mojolearn_model_save(family, state, dst, cap, ptr::null_mut()) });
+            check("model_save", rc)?;
+        }
+        Ok(bytes)
+    }
+
+    /// [`Estimator::save`] written to `path` (the file is this language's; its content is the core's).
+    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+        let bytes = self.save()?;
+        let path = path.as_ref();
+        std::fs::write(path, bytes)
+            .map_err(|e| Error::adapter("OSError", format!("cannot write the model file {}: {e}", path.display())))
+    }
+
+    /// A FITTED estimator of class `name` from a model file's bytes (mojolearn_model_load; any format this library
+    /// serves, a file the Python package saved included), on `device` (None: the library's column). The C entry
+    /// answers the state and its family, not its class, so the class is the caller's (the generated
+    /// `<Estimator>::load` passes its own): a family other than the class's is refused in words here, and a call of
+    /// another class of the same family is refused by the core in words. The reader's refusals are the core's.
+    pub fn load(name: &str, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
+        Estimator::load_named(Cow::Owned(c_string(name, "an estimator name")?), bytes, device)
+    }
+
+    /// [`Estimator::load`] from a file.
+    pub fn load_from(name: &str, path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Estimator> {
+        let path = path.as_ref();
+        let bytes = std::fs::read(path)
+            .map_err(|e| Error::adapter("OSError", format!("cannot read the model file {}: {e}", path.display())))?;
+        Estimator::load(name, &bytes, device)
+    }
+
+    pub(crate) fn load_named(name: Key, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
+        ensure_loaded()?;
+        let mut expected = 0i64;
+        // SAFETY: a NUL-terminated name; three live out-pointers (NULL RULES: "name, family, kind, n_params may NOT be
+        // NULL"); a schema read, no lock.
+        let rc = ffi(None, || {
+            let (mut kind, mut n) = (0i64, 0i64);
+            unsafe { sys::mojolearn_estimator_describe(name.as_ptr(), &mut expected, &mut kind, &mut n) }
+        });
+        check("estimator_describe", rc)?;
+        let device = match device {
+            None => sys::MOJOLEARN_DEVICE_DEFAULT,
+            Some(Device::Cpu) => sys::MOJOLEARN_DEVICE_CPU,
+            Some(Device::Gpu) => sys::MOJOLEARN_DEVICE_GPU,
+        };
+        let length = word(bytes.len(), "a model file's length")?;
+        let (mut family, mut state) = (0i64, 0i64);
+        // the kind is not known before the load: the process lock ("mojolearn_model_load ... a kind without
+        // MOJOLEARN_GIL_FREE takes the process-wide lock")
+        let rc = ffi(kind_lock(false), || {
+            // SAFETY: `length` readable bytes, borrowed for the call ("bytes NULL only with length 0": a slice's
+            // pointer is never NULL); family and state live locals ("may NOT be NULL").
+            unsafe { sys::mojolearn_model_load(bytes.as_ptr().cast::<c_void>(), length, device, &mut family, &mut state) }
+        });
+        check("model_load", rc)?;
+        let mut est = Estimator::adopt(name, family, state, Params::new(), false)?; // owns the state from here
+        if family != expected {
+            return Err(Error::adapter(
+                "TypeError",
+                format!("the model file holds a state of family {family}, and {} is of family {expected}", est.name()),
+            ));
+        }
+        est.labels = est.labels_kept()?;
+        Ok(est)
+    }
+
+    /// The form of the labels a state the core made from data (a model file) keeps: a classifier's `classes_` as
+    /// stored (TEXT: read once, every prediction an index into it; numbers: the core's labels), else none. One
+    /// attribute sizing (and, for TEXT, one copy) per load.
+    fn labels_kept(&self) -> Result<LabelState> {
+        if self.mask & sys::MOJOLEARN_CAN_CLASSIFIER == 0 || !self.has_attribute("classes_") {
+            return Ok(LabelState::Unset);
+        }
+        let (_, _, dtype) = self.attr_size(c"classes_")?;
+        Ok(if dtype == sys::MOJOLEARN_DTYPE_TEXT { LabelState::Text(self.text_classes()?) } else { LabelState::Core })
+    }
+
+    /// The format tag of a model file's bytes (mojolearn_model_format: `"mojolearn-kmeans-1"`, ...), without loading
+    /// it.
+    pub fn model_format(bytes: &[u8]) -> Result<String> {
+        ensure_loaded()?;
+        let length = word(bytes.len(), "a model file's length")?;
+        let src = bytes.as_ptr().cast::<c_void>();
+        let mut len = 0i64;
+        // SAFETY: `length` readable bytes; buf NULL asks the length (NULL RULES); "it reads the caller's bytes only":
+        // no lock.
+        let rc = ffi(None, || unsafe { sys::mojolearn_model_format(src, length, ptr::null_mut(), 0, &mut len) });
+        check("model_format", rc)?;
+        let size = text_size(len, "a format tag")?;
+        let mut buf = zeroed::<u8>(size, "a format tag")?;
+        let cap = word(size, "a format tag's buffer")?;
+        // SAFETY: buf is len + 1 writable bytes and cap says so.
+        let rc = ffi(None, || unsafe {
+            sys::mojolearn_model_format(src, length, buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut())
+        });
+        check("model_format", rc)?;
+        text_until_nul(&buf, "mojolearn_model_format")
+    }
+
+    /// scikit-learn's `clone` (mojolearn_estimator_clone, ABI 10): a NEW UNFITTED estimator with this one's parameters
+    /// (nested estimators as the core cloned them at construction), made by the core.
+    pub fn clone_unfitted(&self) -> Result<Estimator> {
+        let state = self.state;
+        let (mut family, mut clone) = (0i64, 0i64);
+        // names this state: its locks ("mojolearn_estimator_clone ... a kind without MOJOLEARN_GIL_FREE takes the
+        // process-wide lock")
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; family and clone live locals (NULL RULES: "family, clone may NOT be NULL").
+            unsafe { sys::mojolearn_estimator_clone(state, &mut family, &mut clone) }
+        });
+        check("estimator_clone", rc)?;
+        Estimator::adopt(self.name.clone(), family, clone, self.params.clone(), self.params_known)
     }
 
     // ---- fit -----------------------------------------------------------------------------------------------------
@@ -2700,10 +2982,133 @@ impl Estimator {
         })
     }
 
+    /// The RUN-TIME SHAPE of attribute `attribute` of this state (mojolearn_estimator_attribute_shape, ABI 10): its
+    /// extents, rank 0 .. 3. An attribute whose rank a setting decides (GaussianMixture's `covariances_` by
+    /// `covariance_type`) answers the state's own.
+    pub fn attribute_shape(&self, attribute: &str) -> Result<Vec<usize>> {
+        let key = c_string(attribute, "an attribute name")?;
+        self.attr_shape(&key)
+    }
+
+    fn attr_shape(&self, attribute: &CStr) -> Result<Vec<usize>> {
+        let (mut rank, mut extents) = (0i64, [0i64; 3]);
+        let state = self.state;
+        let rc = self.locked(&[], || {
+            // SAFETY: NUL-terminated names; rank a live local and extents 3 writable words (header: "extents[0 .. 2]";
+            // NULL RULES: "estimator, attribute, rank, extents may NOT be NULL").
+            unsafe {
+                sys::mojolearn_estimator_attribute_shape(self.name.as_ptr(), state, attribute.as_ptr(), &mut rank, extents.as_mut_ptr())
+            }
+        });
+        check("estimator_attribute_shape", rc)?;
+        let rank = whole(rank, "an attribute's rank")?.min(3);
+        extents.iter().take(rank).map(|&e| whole(e, "an attribute's extent")).collect()
+    }
+
+    /// Attribute `attribute` as an array of the state's own shape (rank 0 .. 3, [`Estimator::attribute_shape`]) and its
+    /// stored dtype: the form of an attribute whose rank a setting decides. One shape read, one sizing, one copy.
+    pub fn attribute_array(&self, attribute: &str) -> Result<NdArray> {
+        let key = c_string(attribute, "an attribute name")?;
+        self.attr_array(&key)
+    }
+
+    pub(crate) fn attr_array(&self, attribute: &CStr) -> Result<NdArray> {
+        let shape = self.attr_shape(attribute)?;
+        let (rows, cols, dtype) = self.attr_size(attribute)?;
+        let count = product(rows, cols)?;
+        let (data, p) = alloc_output(dtype, count)?;
+        self.attr_copy(attribute, p, count, element_size(dtype), -1)?;
+        Ok(NdArray { shape, data })
+    }
+
+    /// A HANDLE-VALUED attribute (a search's `best_estimator_`, a meta-estimator's `estimators_`, a GP's `kernel_`) as
+    /// NEW fitted estimators this caller owns (mojolearn_estimator_result, ABI 10; each freed when dropped): one for a
+    /// rank-0 attribute, one per item of a list attribute. The RESULT carries each state's handle and family, not its
+    /// class: each is named by the nested estimator this one was given for it (the one of its family; for a list,
+    /// the given list's estimators in order, 'drop' / 'passthrough' left out), else refused in words (every state of
+    /// the result is freed then).
+    pub fn attribute_estimators(&self, attribute: &str) -> Result<Vec<Estimator>> {
+        let key = c_string(attribute, "an attribute name")?;
+        self.attr_estimators(&key)
+    }
+
+    pub(crate) fn attr_estimators(&self, attribute: &CStr) -> Result<Vec<Estimator>> {
+        let state = self.state;
+        let mut result = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; a NUL-terminated name; result a live local (NULL RULES: "name, result may NOT be
+            // NULL").
+            unsafe { sys::mojolearn_estimator_result(state, attribute.as_ptr(), &mut result) }
+        });
+        let result = ResultHandle(result); // freed at the end; its states are this caller's (freeing it does not)
+        check("estimator_result", rc)?;
+        let handles = read_result(result.0, attribute)?;
+        let families = read_result(result.0, c"family")?;
+        let (ArrayData::I64(handles), ArrayData::I64(families)) = (handles.data, families.data) else {
+            return Err(Error::adapter("RuntimeError", "mojolearn core answered a handle-valued attribute not as int64"));
+        };
+        if handles.len() != families.len() {
+            return Err(Error::adapter("RuntimeError", "mojolearn core answered handles and families of different counts"));
+        }
+        // own every state first (Drop frees each, also when a later step refuses), then name them
+        let mut out = Vec::with_capacity(handles.len());
+        for (&h, &f) in handles.iter().zip(&families) {
+            out.push(Estimator::adopt(Cow::Borrowed(c""), f, h, Params::new(), false)?);
+        }
+        let given = self.given_nested();
+        let in_order: Vec<&StateRef> = given.iter().copied().filter(|s| s.family >= 0).collect();
+        let positional = in_order.len() == out.len() && in_order.iter().zip(&out).all(|(s, e)| s.family == e.family);
+        for (i, est) in out.iter_mut().enumerate() {
+            let name = if positional {
+                in_order.get(i).map(|s| s.name.clone())
+            } else {
+                // the one class of this family among the given nested estimators (several classes: ambiguous)
+                let mut of_family = given.iter().filter(|s| s.family == est.family).map(|s| &s.name);
+                match of_family.next() {
+                    Some(first) if of_family.all(|n| n == first) => Some(first.clone()),
+                    _ => None,
+                }
+            };
+            let Some(name) = name else {
+                return Err(Error::adapter(
+                    "NotImplementedError",
+                    format!(
+                        "{}.{}: the core answers a state of family {} with no class, and no single nested estimator of \
+                         that family was given to name it (capi/mojolearn_core.h mojolearn_estimator_result carries \
+                         handles and families only)",
+                        self.name(),
+                        attribute.to_string_lossy(),
+                        est.family
+                    ),
+                ));
+            };
+            est.name = name;
+            est.labels = est.labels_kept()?;
+        }
+        Ok(out)
+    }
+
+    /// The nested estimators this one was given (its values: an estimator, the items of a list), in order.
+    fn given_nested(&self) -> Vec<&StateRef> {
+        let mut out = Vec::new();
+        for (_, v) in &self.params.entries {
+            match v {
+                Value::Estimator(Nested::State(s)) => out.push(s),
+                Value::EstimatorList { items, .. } => {
+                    out.extend(items.iter().filter_map(|n| if let Nested::State(s) = n { Some(s) } else { None }))
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
     // ---- scikit-learn's parameter calls (ABI 9) --------------------------------------------------------------------
 
-    /// scikit-learn's `set_params`, before the fit: the values replace or join the state's own and the state is made
-    /// again from them (its constructor checks run again; the handle stays the same).
+    /// scikit-learn's `set_params`: the values replace or join the state's own and the state is made again from them
+    /// (its constructor checks run again; the handle stays the same). ABI 10: a FITTED state keeps its fit (blocks,
+    /// labels, fitted shape carried by the core, so this estimator's label form and `classes_` stay as they are);
+    /// where the member refuses the carry it is refused in words and the state is left as it was.
     pub fn set_params(&mut self, params: &Params) -> Result<()> {
         let packed = Packed::params(params)?;
         let state = self.state;
@@ -2770,7 +3175,87 @@ impl Estimator {
                 check("estimator_get_param", rc)?;
                 ParamValue::Text(text_until_nul(&buf, "mojolearn_estimator_get_param")?)
             }
-            other => ParamValue::Elements { kind: other, count: integer },
+            sys::MOJOLEARN_VALUE_NUMBERS
+            | sys::MOJOLEARN_VALUE_ARRAY
+            | sys::MOJOLEARN_VALUE_DICT
+            | sys::MOJOLEARN_VALUE_ESTIMATOR_LIST
+            | sys::MOJOLEARN_VALUE_INTEGERS
+            | sys::MOJOLEARN_VALUE_TEXTS => self.param_items(&k, kind, number)?,
+            other => ParamValue::Other { kind: other, count: integer },
+        })
+    }
+
+    /// The elements of a get_param value of several (mojolearn_estimator_get_param_items, ABI 10): one call for the
+    /// counts, one for the parts this kind has (the others NULL: "that part not written"). `number` is get_param's
+    /// *number: an ARRAY's / INTEGERS' columns (its encoding as a value, header MOJOLEARN_VALUE_ARRAY).
+    fn param_items(&self, key: &CStr, kind: i64, number: f64) -> Result<ParamValue> {
+        let state = self.state;
+        let (mut count, mut texts_len) = (0i64, 0i64);
+        let rc = self.locked(&[], || {
+            // SAFETY: NUL-terminated key; every buffer NULL (NULL RULES: "every pointer but key may be NULL (that part
+            // not written)"); count and texts_len live locals, "written first".
+            unsafe {
+                sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), ptr::null_mut(), 0, ptr::null_mut(), 0, ptr::null_mut(), 0, &mut count, &mut texts_len)
+            }
+        });
+        check("estimator_get_param_items", rc)?;
+        let n = whole(count, "a value's item count")?;
+        let text_keys = kind == sys::MOJOLEARN_VALUE_DICT && texts_len > 0;
+        // the parts each kind has (header, mojolearn_estimator_get_param_items)
+        let n_numbers = match kind {
+            sys::MOJOLEARN_VALUE_NUMBERS | sys::MOJOLEARN_VALUE_ARRAY => n,
+            sys::MOJOLEARN_VALUE_DICT if text_keys => n,
+            sys::MOJOLEARN_VALUE_DICT => product(n, 2)?,
+            _ => 0,
+        };
+        let n_integers =
+            if kind == sys::MOJOLEARN_VALUE_ESTIMATOR_LIST || kind == sys::MOJOLEARN_VALUE_INTEGERS { n } else { 0 };
+        let wants_text = text_keys || kind == sys::MOJOLEARN_VALUE_TEXTS || kind == sys::MOJOLEARN_VALUE_ESTIMATOR_LIST;
+        let mut numbers = zeroed::<f64>(n_numbers, "a value's numbers")?;
+        let mut integers = zeroed::<i64>(n_integers, "a value's integers")?;
+        let mut texts = zeroed::<u8>(if wants_text { text_size(texts_len, "a value's texts")? } else { 0 }, "a value's texts")?;
+        let (nw, iw, tw) = (word(numbers.len(), "numbers")?, word(integers.len(), "integers")?, word(texts.len(), "texts")?);
+        let np = if numbers.is_empty() { ptr::null_mut() } else { numbers.as_mut_ptr() };
+        let ip = if integers.is_empty() { ptr::null_mut() } else { integers.as_mut_ptr() };
+        let tp = if texts.is_empty() { ptr::null_mut() } else { texts.as_mut_ptr().cast::<c_char>() };
+        if !(numbers.is_empty() && integers.is_empty() && texts.is_empty()) {
+            let rc = self.locked(&[], || {
+                // SAFETY: each buffer holds the cap passed beside it (NULL with cap 0 where the kind has no such part);
+                // "a buffer too short for its part is refused before anything is written into any".
+                unsafe {
+                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), np, nw, ip, iw, tp, tw, ptr::null_mut(), ptr::null_mut())
+                }
+            });
+            check("estimator_get_param_items", rc)?;
+        }
+        let split = |bytes: &[u8]| -> Result<Vec<String>> {
+            let text = text_until_nul(bytes, "mojolearn_estimator_get_param_items")?;
+            Ok(if text.is_empty() && n == 0 { Vec::new() } else { text.split('\u{1f}').map(str::to_owned).collect() })
+        };
+        let cols = if number.is_finite() && number >= 0.0 { number as usize } else { 0 };
+        Ok(match kind {
+            sys::MOJOLEARN_VALUE_NUMBERS => ParamValue::Numbers(numbers),
+            sys::MOJOLEARN_VALUE_ARRAY => ParamValue::Array { data: numbers, cols },
+            sys::MOJOLEARN_VALUE_INTEGERS => ParamValue::Integers { data: integers, cols },
+            sys::MOJOLEARN_VALUE_TEXTS => ParamValue::Texts(split(&texts)?),
+            sys::MOJOLEARN_VALUE_DICT if text_keys => ParamValue::Dict(Dict::Text(split(&texts)?.into_iter().zip(numbers).collect())),
+            sys::MOJOLEARN_VALUE_DICT => {
+                let (keys, values) = numbers.split_at(n.min(numbers.len()));
+                ParamValue::Dict(Dict::Numbers(keys.iter().copied().zip(values.iter().copied()).collect()))
+            }
+            _ => {
+                // ESTIMATOR_LIST: the handles as given (each mapped back to the StateRef this estimator was given)
+                let names = if texts_len > 0 { Some(split(&texts)?) } else { None };
+                let items = integers
+                    .iter()
+                    .map(|&h| match h {
+                        sys::MOJOLEARN_HANDLE_DROP => Nested::Drop,
+                        sys::MOJOLEARN_HANDLE_PASSTHROUGH => Nested::Passthrough,
+                        h => Nested::State(self.nested_ref(h)),
+                    })
+                    .collect();
+                ParamValue::EstimatorList { names, items }
+            }
         })
     }
 
@@ -2783,7 +3268,7 @@ impl Estimator {
             Value::Estimator(Nested::State(s)) if s.handle == handle => Some(s.clone()),
             _ => None,
         });
-        given.unwrap_or_else(|| StateRef { handle, lock: Arc::clone(self.use_lock()) })
+        given.unwrap_or_else(|| StateRef { handle, lock: Arc::clone(self.use_lock()), name: Cow::Borrowed(c""), family: -1 })
     }
 
     /// One entry of a search's `param_grid`: dict `grid` of a list of dicts (0 for one dict), parameter `key`, its
@@ -2835,6 +3320,16 @@ impl Estimator {
     /// mojolearn_member_labels_restore). [`Estimator::restore_state`] makes a fitted estimator from it again;
     /// [`SavedState::to_bytes`] writes it for another process. Refused for an unfitted state, in the member's words.
     pub fn save_state(&self) -> Result<SavedState> {
+        if !self.params_known {
+            return Err(Error::adapter(
+                "ValueError",
+                format!(
+                    "{}: this state was made by the core from a model file or an attribute, so its values are the \
+                     core's and a saved state could not make it again: save it with save() (the model file)",
+                    self.name()
+                ),
+            ));
+        }
         let (family, state) = (self.family, self.state);
         let (mut features, mut outputs, mut classes) = (0i64, 0i64, 0i64);
         let rc = self.locked(&[], || {
@@ -3222,6 +3717,21 @@ fn put_value(w: &mut Vec<u8>, v: &Value) -> Result<()> {
                 put_nested(w, n)?;
             }
         }
+        Value::Integers { data, cols } => {
+            w.push(11);
+            put_len(w, *cols);
+            put_len(w, data.len());
+            for v in data {
+                put_i64(w, *v);
+            }
+        }
+        Value::Texts(items) => {
+            w.push(12);
+            put_len(w, items.len());
+            for s in items {
+                put_bytes(w, s.as_bytes());
+            }
+        }
     }
     Ok(())
 }
@@ -3345,6 +3855,23 @@ impl<'b> Reader<'b> {
                     items.push(self.nested()?);
                 }
                 Value::EstimatorList { names, items }
+            }
+            11 => {
+                let cols = usize::try_from(u64::from_le_bytes(self.word()?)).map_err(|_| saved_error("a column count overflows"))?;
+                let n = self.count(8)?;
+                let mut data = Vec::with_capacity(n);
+                for _ in 0..n {
+                    data.push(self.i64()?);
+                }
+                Value::Integers { data, cols }
+            }
+            12 => {
+                let n = self.count(8)?;
+                let mut items = Vec::with_capacity(n);
+                for _ in 0..n {
+                    items.push(self.text()?);
+                }
+                Value::Texts(items)
             }
             _ => return Err(saved_error("a value's kind is unknown")),
         })
