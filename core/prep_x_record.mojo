@@ -12,6 +12,7 @@ the fold-row words an operation owns (`PrepXHeld`), the fold's row check / widen
 the program's host arena size (`_enc_arena_words`) and one program run through the route's transport
 (`_execute`, `_execute_ranges`, `_execute_at`)."""
 from std.memory import unsafe_memcpy
+from core.admitted_rows_plan import admitted_rows_range_refusal
 from core.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
 from core.prep_encode_prog_run import EncProgram
 from core.host_zero_arena import HostZeroArena
@@ -100,7 +101,7 @@ def _fold_rows_of(source_view: MemberMatrix, row_index: MemberMatrix, mut held: 
     host_parallelize(task, tasks)
     for w in range(tasks):  # driver-loop: over the workers' range flags
         if bad[w] != 0:
-            raise Error("IndexError: a row index is out of range for X's " + String(base) + " rows")
+            raise Error(admitted_rows_range_refusal(base))
     if gather:
         return 0
     return Int(held.indices.unsafe_ptr()) if widen else source

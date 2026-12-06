@@ -267,6 +267,7 @@ bookkeeping; the programs are the family's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
+from core.admitted_rows_plan import admitted_rows_range_refusal
 from core.x_prep_native_owner_run import XprepRunInput
 from core.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_MAXABS_DIRECT, _PUT_WORDS, PrepXHeld, _resident_pinned, _x_record, _gathered_record,
@@ -2444,7 +2445,7 @@ def _fold_weights(call: _Call) raises -> List[Float32]:
     host_parallelize(task, tasks)
     for w in range(tasks):  # driver-loop: over the workers' range flags
         if bad[w] != 0:
-            raise Error("IndexError: a row index is out of range for X's " + String(base) + " rows")
+            raise Error(admitted_rows_range_refusal(base))
     return out^
 
 
