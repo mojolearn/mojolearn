@@ -30,7 +30,8 @@
 //   - A refusal becomes mojolearn::Error (a std::runtime_error): what() is the core's full text, kind() its Python class
 //     word ("ValueError", "TypeError", ...), code() the C return (1 the core refused, 2 the library refused the arguments).
 //   - The warnings a fit leaves (mojolearn_estimator_notice) are kept on the model (warnings()) and passed to the warning
-//     handler (set_warning_handler; by default printed to stderr as Python prints them).
+//     handler (set_warning_handler; by default written to std::cerr as Python prints them, once, at the fit that left
+//     them). A warning is never thrown, and a notice read never fails a fit that succeeded.
 //   - The identity digest (fitted_digest()) and the library's column (column()).
 //
 // THREADS: what the C library guarantees, and no more. A model may be used from ONE thread at a time (the core's rule
@@ -59,8 +60,8 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <initializer_list>
+#include <iostream>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -874,12 +875,14 @@ struct Warning {
     }
 };
 
-/// Called once per warning, right after the fit that left it; nullptr: none is reported (warnings() still has them).
+/// Called once per warning, right after the fit that left it (each warning is reported once, at its fit); nullptr:
+/// none is reported (warnings() still has them). A warning never fails the fit; a handler that throws makes the fit
+/// throw its exception (Python's warnings-as-errors), after warnings() was filled.
 using WarningHandler = void (*)(const Warning &);
 
 namespace detail {
 
-inline void print_warning(const Warning &w) { std::fprintf(stderr, "%s: %s\n", w.category_name(), w.text.c_str()); }
+inline void print_warning(const Warning &w) { std::cerr << w.category_name() << ": " << w.text << '\n'; }
 
 inline std::atomic<WarningHandler> &warning_handler() {
     static std::atomic<WarningHandler> handler{&print_warning};
@@ -1204,23 +1207,30 @@ private:
         detail::check(rc, "call");
     }
 
+    /// The fit's warnings (capi/mojolearn_core.h mojolearn_estimator_notice), read after a SUCCESSFUL fit. A notice read
+    /// never fails that fit: a state that keeps no notices answers count 0 (capi/mojolearn_core_capi.mojo
+    /// mojolearn_estimator_notice: no MOJOLEARN_CAN_NOTICES, index -1 answers 0 and no member is called), and any refusal
+    /// of a read is taken as "no more warnings" (the warnings read before it are kept), never thrown.
     void read_warnings() {
         warnings_.clear();
         std::int64_t count = 0;
-        detail::check(mojolearn_estimator_notice(family_, state_, -1, nullptr, 0, nullptr, nullptr, &count),
-                      "estimator_notice");
-        if (count <= 0) return;
+        if (mojolearn_estimator_notice(family_, state_, -1, nullptr, 0, nullptr, nullptr, &count) != 0 || count <= 0) {
+            return;
+        }
         warnings_.reserve(static_cast<std::size_t>(count));
         for (std::int64_t i = 0; i < count; ++i) {
             std::int64_t length = 0, category = 0;
-            detail::check(mojolearn_estimator_notice(family_, state_, i, nullptr, 0, &length, &category, nullptr),
-                          "estimator_notice");
+            if (mojolearn_estimator_notice(family_, state_, i, nullptr, 0, &length, &category, nullptr) != 0 ||
+                length < 0) {
+                break;
+            }
             Warning w;
             w.category = category;
             w.text.assign(static_cast<std::size_t>(length) + 1, '\0');
-            detail::check(mojolearn_estimator_notice(family_, state_, i, &w.text[0], length + 1, &length, &category,
-                                                     nullptr),
-                          "estimator_notice");
+            if (mojolearn_estimator_notice(family_, state_, i, &w.text[0], length + 1, &length, &category, nullptr) !=
+                0) {
+                break;
+            }
             w.text.resize(static_cast<std::size_t>(length));
             warnings_.push_back(std::move(w));
         }
