@@ -283,4 +283,19 @@ def render(manifest, conformance):
         for a in e["attributes"]:
             out.append("")
             out += attribute_text(a)
+        # ABI 7 (lane CAPI-DEVICES): the identity digest, and the columns and modes the family has kernels for
+        out += ["", "    def digest(self) raises -> String:",
+                '        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the '
+                'same digest on every column."""',
+                "        return self.member.digest()",
+                "", "    @staticmethod", "    def devices() -> List[String]:",
+                '        """The devices this estimator\'s family has kernels for (the manifest\'s); a binary runs one '
+                'column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target\'s GPU."""',
+                "        var names: List[String] = [%s]" % ", ".join(json.dumps(d) for d in e["devices"]),
+                "        return names^",
+                "", "    @staticmethod", "    def modes() -> List[String]:",
+                '        """The numeric modes its family has kernels for (the manifest\'s); a binary runs its compiled '
+                'mode."""',
+                "        var names: List[String] = [%s]" % ", ".join(json.dumps(m) for m in e["modes"]),
+                "        return names^"]
     return {OUT: "\n".join(out) + "\n"}
