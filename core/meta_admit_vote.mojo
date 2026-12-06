@@ -53,7 +53,10 @@ False and its caller keeps the meta door's own path), and what the C admission d
   8. a nested classifier whose class_weight is a dict (`_admit_nested` :476-481, `member_cw_fill` over the labels the
      META's fit hands it; served by the Python admission) -> refused in words (`_cw_dict_refusal`, c_pending: the C
      nested state keeps the dict keyed by the user's labels, which the host fit matches and the META's member set
-     does not); None and 'balanced' are served (their words travel in the clone).
+     does not); None is served, and 'balanced' where the nested kind packs it into its NEW words (they travel in the
+     clone); a kind that packs 'balanced' as a FIT OPTION word (lane M-TREES: the forests' and extra-trees'
+     FM_OPTION_CLASS_WEIGHT) is refused at construction by core/meta_admit.mojo META_NESTED_OPTIONS until the member
+     set hands nested fit options on (RESULT audit-p3-e1a, fallback table row 8b).
 PREFIT: no kind here reads a fitted nested state (CalibratedClassifierCV cv='prefit' is a str, which the door refuses
 with its TypeError: the schema's kind text), as lane E0's DEVIATION 2 records.
 
