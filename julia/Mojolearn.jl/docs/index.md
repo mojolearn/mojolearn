@@ -78,6 +78,8 @@ digest of a fitted model, the same string the Python package gives for the same 
 ## Resources and threads
 
 A model's native state is freed when the model is garbage collected, or at once with `close(model)`; a closed model
-refuses every call. Use one model from one task at a time, and do not close a model another task is using. Different
-models may be used from different threads at once: models are made and freed concurrently, and the package itself
-runs one call at a time for the estimators (and the functions) whose native code is not safe to run concurrently.
+refuses every call. Calls of one model from several tasks run one after the other, and `close(model)` waits for a
+call in flight. Different models may be used from different threads at once: models are made and freed concurrently,
+and the package itself runs one call at a time for the estimators (and the functions) whose native code is not safe to
+run concurrently. While a model is being made from a nested model, do not close or fit that nested model from another
+task; once it is made, the nested model may be closed (its settings were copied).

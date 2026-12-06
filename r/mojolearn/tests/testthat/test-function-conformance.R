@@ -22,10 +22,13 @@ fc_call <- function(path, arrays, values, extra = list()) {
   mojolearn:::.ml_function_outputs(path, arrays, values, extra)
 }
 
-# within `tolerance` (absolute; an infinite expectation must be met exactly), or the same bits for tolerance 0
+# within `tolerance` (absolute; an infinite expectation must be met exactly, a NaN one by a NaN), or the same bits for
+# tolerance 0
 fc_close <- function(got, want, tolerance) {
   if (tolerance == 0) return(identical(got, want))
-  length(got) == length(want) && all(ifelse(is.infinite(want), got == want, abs(got - want) <= tolerance))
+  if (length(got) != length(want)) return(FALSE)
+  ok <- ifelse(is.nan(want), is.nan(got), ifelse(is.infinite(want), got == want, abs(got - want) <= tolerance))
+  all(!is.na(ok) & ok)
 }
 
 for (fc in function_conformance$functions) local({
