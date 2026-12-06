@@ -485,6 +485,7 @@
       "name": "AdditiveChi2Sampler",
       "kind": 5,
       "role": "transformer",
+      "fixture": "counts",
       "python": "bindings/mojolearn/_neighbors_chi2_samplers.py",
       "doc": "Approximate feature map for the additive chi2 kernel.",
       "signature": ["*", "sample_steps", "sample_interval", "numeric_mode", "device"],
