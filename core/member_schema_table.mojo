@@ -49,7 +49,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 160
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 828496625461470130
+comptime SCHEMA_HASH = 977659718731499254
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE = 4503599627370496
@@ -4243,8 +4243,8 @@ comptime SCHEMA_TEXT_GAUSSIANMIXTURE_DEVICE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_GAUSSIANMIXTURE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_GAUSSIANMIXTURE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_GAUSSIANMIXTURE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_BIC_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: GaussianMixture.bic is not served yet (score word 1 of the member's SCORE: 4.2)"
-comptime SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_AIC_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: GaussianMixture.aic is not served yet (score word 2 of the member's SCORE: 4.2)"
+comptime SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_BIC_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)"
+comptime SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_AIC_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)"
 comptime SCHEMA_TEXT_GAUSSIANMIXTURE_METHOD_SAMPLE_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)"
 comptime SCHEMA_TEXT_MLPREGRESSOR_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_MLPREGRESSOR_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -31373,6 +31373,7 @@ def _estimator_91() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
     e.devices = 3
     e.modes = 3
+    e.fixture = 6
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)

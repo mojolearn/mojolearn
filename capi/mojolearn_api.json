@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 8,
-  "schema_hash": 828496625461470130,
+  "schema_hash": 977659718731499254,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -13337,7 +13337,7 @@
             "role": "values"
           },
           "query": 69,
-          "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic is not served yet (score word 1 of the member's SCORE: 4.2)"
+          "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)"
         },
         {
           "name": "aic",
@@ -13360,7 +13360,7 @@
             "role": "values"
           },
           "query": 69,
-          "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.aic is not served yet (score word 2 of the member's SCORE: 4.2)"
+          "c_pending": "NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)"
         },
         {
           "name": "sample",
@@ -22920,6 +22920,7 @@
           "doc": "p-value of each column, when ``score_func`` returns them."
         }
       ],
+      "fixture": "class_y",
       "y_by_param": {
         "score_func": {
           "f_classif": "labels",

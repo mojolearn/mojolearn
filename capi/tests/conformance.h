@@ -53,13 +53,13 @@ typedef struct {             /* C29: one fixture (row-major float32 X, float32 y
     int64_t classes;
 } mojolearn_conformance_fixture;
 
-#define MOJOLEARN_CONFORMANCE_HASH 828496625461470130LL
+#define MOJOLEARN_CONFORMANCE_HASH 977659718731499254LL
 #define MOJOLEARN_CONFORMANCE_ROWS 12
 #define MOJOLEARN_CONFORMANCE_COLS 3
 #define MOJOLEARN_CONFORMANCE_CLASSES 2
 #define MOJOLEARN_CONFORMANCE_MAX_ROWS 12
 #define MOJOLEARN_CONFORMANCE_CONSTRUCT_MAX 8
-#define MOJOLEARN_CONFORMANCE_FIXTURE_COUNT 6
+#define MOJOLEARN_CONFORMANCE_FIXTURE_COUNT 7
 #define MOJOLEARN_CONFORMANCE_SKIP_C_PENDING 1
 #define MOJOLEARN_CONFORMANCE_SKIP_UNROUTED 2
 #define MOJOLEARN_CONFORMANCE_SKIP_NO_REFUSAL 3
@@ -73,6 +73,7 @@ static const float MOJOLEARN_CONFORMANCE_SQUARE_X[] = {4.0f, 2.0f, 0.4f, 2.0f, 5
 static const float MOJOLEARN_CONFORMANCE_SQUARE_Y[] = {1.0f, 2.0f, 3.0f};
 static const int32_t MOJOLEARN_CONFORMANCE_SQUARE_Y_CODES[] = {0, 0, 1};
 static const float MOJOLEARN_CONFORMANCE_SERIES_Y[] = {10.0f, 11.25f, 10.5f, 9.75f, 11.0f, 11.5f, 10.25f, 9.5f, 10.75f, 11.25f, 10.0f, 10.75f};
+static const float MOJOLEARN_CONFORMANCE_CLASS_Y_Y[] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {
     {"shared", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 0 */
     {"counts", 12, 3, MOJOLEARN_CONFORMANCE_COUNTS_X, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 1 */
@@ -80,6 +81,7 @@ static const mojolearn_conformance_fixture MOJOLEARN_CONFORMANCE_FIXTURES[] = {
     {"one_feature", 12, 1, MOJOLEARN_CONFORMANCE_ONE_FEATURE_X, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 3 */
     {"square", 3, 3, MOJOLEARN_CONFORMANCE_SQUARE_X, MOJOLEARN_CONFORMANCE_SQUARE_Y, MOJOLEARN_CONFORMANCE_SQUARE_Y_CODES, 2}, /* 4 */
     {"series", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_SERIES_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 5 */
+    {"class_y", 12, 3, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_CLASS_Y_Y, MOJOLEARN_CONFORMANCE_Y_CODES, 2}, /* 6 */
 };
 
 static const double MOJOLEARN_CC3_T0[] = {1.0, 1.0, 3.0};
@@ -243,7 +245,7 @@ static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
     {"HostStandardScaler", "copy", 3, 0.0, 0, "bogus", 1, "copy, with_mean and with_std must be bools", "TypeError: HostStandardScaler.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"HostMinMaxScaler", "copy", 3, 0.0, 0, "bogus", 1, "copy must be a bool", "TypeError: HostMinMaxScaler.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"VarianceThreshold", "device", 2, 1.0, 1, 0, 1, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: VarianceThreshold.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 1, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"SelectKBest", "device", 2, 1.0, 1, 0, 1, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: SelectKBest.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 1, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", 0, 0, 0, 0, 0, 0, 1, MOJOLEARN_CC91_KEYS, MOJOLEARN_CC91_KINDS, MOJOLEARN_CC91_NUMBERS, MOJOLEARN_CC91_INTEGERS, MOJOLEARN_CC91_TEXTS, MOJOLEARN_CC91_TUPLES},
+    {"SelectKBest", "device", 2, 1.0, 1, 0, 1, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: SelectKBest.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 1, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", 0, 0, 0, 6, 0, 0, 1, MOJOLEARN_CC91_KEYS, MOJOLEARN_CC91_KINDS, MOJOLEARN_CC91_NUMBERS, MOJOLEARN_CC91_INTEGERS, MOJOLEARN_CC91_TEXTS, MOJOLEARN_CC91_TUPLES},
     {"LSTMRegressor", "output", 4, 0.0, 0, 0, 1, "ValueError: output must be 'final' or 'sequence', got None", "TypeError: LSTMRegressor.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 1, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"LSTMClassifier", "output", 4, 0.0, 0, 0, 1, "ValueError: output must be 'final' or 'sequence', got None", "TypeError: LSTMClassifier.fit() got an unexpected keyword argument 'bogus'", 1, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 1, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"GRURegressor", "output", 4, 0.0, 0, 0, 1, "ValueError: output must be 'final' or 'sequence', got None", "TypeError: GRURegressor.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 1, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},

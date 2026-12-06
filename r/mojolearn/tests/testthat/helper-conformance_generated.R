@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as R data; test-conformance.R replays them (a case's fixture:
 # conformance_cases$fixtures[[case$fixture]]; its construct values: case$construct).
 conformance_cases <- list(
-  schema_hash = "828496625461470130",
+  schema_hash = "977659718731499254",
   fixture = list(rows = 12L, cols = 3L,
     x = c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0),
     y = c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0),
@@ -31,6 +31,10 @@ conformance_cases <- list(
   series = list(rows = 12L, cols = 3L,
     x = c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0),
     y = c(10.0, 11.25, 10.5, 9.75, 11.0, 11.5, 10.25, 9.5, 10.75, 11.25, 10.0, 10.75),
+    y_codes = c(0L, 0L, 0L, 0L, 0L, 0L, 1L, 1L, 1L, 1L, 1L, 1L)),
+  class_y = list(rows = 12L, cols = 3L,
+    x = c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0),
+    y = c(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
     y_codes = c(0L, 0L, 0L, 0L, 0L, 0L, 1L, 1L, 1L, 1L, 1L, 1L))),
   skipped = c("ARIMA" = "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", "AutoTheta" = "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", "Theta" = "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", "OptimizedTheta" = "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", "DynamicTheta" = "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", "DynamicOptimizedTheta" = "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", "ETS" = "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", "DampedETS" = "fit takes no X (a y-only call): not offered in this pass (spec 3.2)", "GradientBoosting" = "c_pending", "GradientBoostingClassifier" = "c_pending", "GradientBoostingRegressor" = "c_pending", "OrderedRMSE" = "c_pending", "ExperimentalTwoLevelFeatureFreq" = "c_pending", "HDBSCAN" = "c_pending", "RadiusNeighbors" = "c_pending", "RadiusNeighborsClassifier" = "c_pending", "RadiusNeighborsRegressor" = "c_pending", "IVFIndex" = "c_pending", "TargetEncoder" = "c_pending", "LabelEncoder" = "c_pending", "LabelBinarizer" = "c_pending", "HostStandardScaler" = "an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only", "HostMinMaxScaler" = "an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only", "LSTMRegressor" = "fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass", "LSTMClassifier" = "fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass", "GRURegressor" = "fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass", "GRUClassifier" = "fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass", "RNNRegressor" = "fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass", "RNNClassifier" = "fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass", "LabelPropagation" = "c_pending", "LabelSpreading" = "c_pending"),
   cases = list(
@@ -510,7 +514,7 @@ conformance_cases <- list(
          digest = TRUE,
          device = list(param = "device", stage = "fit", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
          mode = NULL),
-    list(estimator = "SelectKBest", fixture = "shared", param = "device", value = TRUE, stage = "fit",
+    list(estimator = "SelectKBest", fixture = "class_y", param = "device", value = TRUE, stage = "fit",
          text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
          construct = list(k = 2L),
          unknown_keyword = "TypeError: SelectKBest.fit() got an unexpected keyword argument 'bogus'", labels = FALSE, targets = 0L,
