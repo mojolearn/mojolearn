@@ -416,8 +416,10 @@ def _lock_for(family, mask):
 # array, a mojolearn_capi.Array, any array library that publishes it) or the buffer protocol, with a dtype the core
 # reads (float32, float64, int32, int64, native byte order) and dense memory: C order as it is, Fortran order with
 # MOJOLEARN_LAYOUT_COLUMN_MAJOR (the core casts both once into the float32 rows its members read: capi/mojolearn_core.h
-# "FLOAT64, INTEGER AND COLUMN-MAJOR X"). ANY OTHER X is copied ONCE, by numpy, when numpy is importable: a list, a
-# DataFrame, another dtype (bool, float16, uint8, ...: into float64), a strided view with gaps (into C order). Without
+# "FLOAT64, INTEGER AND COLUMN-MAJOR X"). ANY OTHER X goes through numpy.asarray when numpy is importable: by pointer
+# when that is already dense in such a dtype and layout (a DataFrame of one float dtype is a Fortran-order view of its
+# block), else copied ONCE: a list, another dtype (bool, float16, uint8, ...: into float64), a strided view with gaps
+# or negative strides (into C order). Without
 # numpy such an X is refused in words. A vector (y, weights, numeric labels) follows the same rule.
 
 
@@ -553,6 +555,13 @@ def _to_numpy(obj, accept, ndims, arg, integer_to):
     arr = _np.asarray(obj)
     if arr.ndim not in ndims:
         _shape_refusal(arg, arr.ndim, ndims)
+    if arr is not obj:
+        # np.asarray of an object without __array_interface__ (a pandas DataFrame of one float dtype is a Fortran-order
+        # VIEW of its block) may already be dense in an accepted dtype and layout: by pointer then, no copy
+        found = _interface_in(arr, arr.__array_interface__, accept, ndims, arg)
+        if found is not None:
+            found.copied = arr.base is None  # an array asarray made (from a list) owns its data: that was the copy
+            return found
     kind = arr.dtype.kind
     if kind not in "biuf":
         raise TypeError("%s holds %s values: the core takes real numbers" % (arg, arr.dtype))
