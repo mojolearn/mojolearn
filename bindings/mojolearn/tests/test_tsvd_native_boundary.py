@@ -199,8 +199,12 @@ def test_failed_finite_fit_preserves_existing_publication_stages(algorithm):
         model.fit(source)
     fields = vars(model)
     assert fields["input_copied_"] is False
-    assert ("components_" in fields) is (algorithm == "covariance_eigh")
-    assert ("explained_variance_" in fields) is (algorithm == "covariance_eigh")
+    # A refused fit publishes no part of the new fit on either solver (accepted
+    # difference, TESTS_TO_UPDATE part b: "TruncatedSVD (exact) ... a REFUSED
+    # fit no longer leaves part of a new fit published"; the former exact door
+    # had written components_ and explained_variance_ before its finite check).
+    assert "components_" not in fields
+    assert "explained_variance_" not in fields
     assert "n_components_" not in fields
 
 
