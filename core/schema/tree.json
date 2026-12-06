@@ -2,7 +2,7 @@
   "family": "TREE",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "bindings/mojolearn/_trees_decision_tree.py DecisionTreeClassifier / DecisionTreeRegressor.__init__ (the signatures; `forest_estimator` installs the native constructor, which checks only `device`: bindings/trees_constructor_native_pack.mojo:107 `trees_device_admit`); the fit's checks: bindings/member_tree_boundary_door.mojo:361 `forest_refresh` (bindings/trees_public_forest_door.mojo:515: `_check_mode` :244, `_check_engine` :269, then `_rf_derive` :444: `_rf_arguments` :410 (the splitter, max_leaf_nodes with splitter='best', the fixed single-tree arguments), `_criterion_code` :310, `_min_weight_fraction` :332, `_rf_base` :358 in its order), after X and y were admitted (bindings/trees_public_lifecycle_native_door.mojo:149-181); `_rf_config` :791 (the 16 RF slots, the DecisionTreeRegressor's image bin count) and `_rf_features` :741 (max_features, raised at fit_data, core/forest_config_run.mojo `forest_request`); core/forest_member_run.mojo (the 13 head words, FM_WORD_SLOTS); the Tree member is splitter='best' only (xtrees/tree_member.mojo)",
+  "source": "bindings/mojolearn/_trees_decision_tree.py DecisionTreeClassifier / DecisionTreeRegressor.__init__ (the signatures; `forest_estimator` installs the native constructor, which checks only `device`: bindings/trees_constructor_native_pack.mojo:107 `trees_device_admit`); the fit's checks: bindings/member_tree_boundary_door.mojo:361 `forest_refresh` (bindings/trees_public_forest_door.mojo:515: `_check_mode` :244, `_check_engine` :269, then `_rf_derive` :444: `_rf_arguments` :410 (the splitter, max_leaf_nodes with splitter='best', the fixed single-tree arguments), `_criterion_code` :310, `_min_weight_fraction` :332, `_rf_base` :358 in its order), after X and y were admitted (bindings/trees_public_lifecycle_native_door.mojo:149-181); `_rf_config` :791 (the 16 RF slots, the DecisionTreeRegressor's image bin count) and `_rf_features` :741 (max_features, raised at fit_data, core/forest_config_run.mojo `forest_request`); core/forest_member_run.mojo (the 13 head words, FM_WORD_SLOTS); splitter='random' (lane M-TREES): the inner one-tree ExtraTrees estimator of bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1087, its ET-layout words made by core/tree_schema.mojo `tree_schema_finish` and run on the Tree route's second entry (the ExtraTrees image's)",
   "estimators": [
     {
       "name": "DecisionTreeClassifier",
@@ -32,6 +32,9 @@
       ],
       "words": 13,
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
+      "finish": "core/tree_schema.mojo tree_schema_finish",
+      "fit_flag": "core/forest_member_run.mojo FM_FLAG_ONE_CLASS",
+      "note": "lane M-TREES: splitter='random' packs word 1 = 2 and the finish turns the RF-layout words into the inner one-tree ExtraTrees estimator's ET-layout words (core/tree_schema.mojo), fitted and predicted on the ExtraTrees entry of the Tree route (route.second); FM_FLAG_ONE_CLASS: the Python door's random-splitter fit has no class-count check (its inner ExtraTrees fit, bindings/member_tree_boundary_door.mojo:324-331, `et_fit` checks none), honored by the member on the ET layout only, so a best-splitter tree still refuses fewer than 2 classes.",
       "slots": {
         "head": 13,
         "count": 16,
@@ -124,9 +127,13 @@
           "name": "splitter",
           "type": "enum",
           "default": "best",
+          "pack": {
+            "word": 1
+          },
+          "note": "lane M-TREES: word 1 = 0 'best' (the RF layout), 2 'random' (core/tree_schema.mojo TREE_LAYOUT_RANDOM: the finish turns the words into the inner ExtraTrees estimator's ET layout).",
           "spellings": {
             "best": 0,
-            "random": 1
+            "random": 2
           },
           "enum_text": "splitter must be 'best' or 'random', got {repr}",
           "kind_texts": [
@@ -136,24 +143,28 @@
             "",
             "splitter must be 'best' or 'random', got {repr}"
           ],
-          "c_refused": {
-            "random": "NotImplementedError: mojolearn core C API: splitter='random' is not supported yet (a splitter='random' tree fits on the ExtraTrees member; the Tree member grows splitter='best' trees)"
-          },
           "stage": "fit_xy",
           "value": "str",
           "doc": "'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree."
         },
         {
           "name": "max_leaf_nodes",
-          "type": "ignored",
+          "type": "number",
+          "truncate": true,
           "read_when": {"param": "splitter", "in": ["random"]},
           "default": null,
+          "none": -1,
+          "pack": {
+            "slot": 5
+          },
+          "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); core/tree_schema.mojo moves it to ET slot 19.",
           "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
             "",
-            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
           "stage": "fit_xy",
@@ -285,6 +296,7 @@
           "pack": {
             "slot": 4
           },
+          "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "splitter", "in": ["random"]}]}, "words": {"27": 1.0}, "note": "lane M-TREES: with splitter='random' a None max_depth marks RF slot 4 'no reading' (word 27, its third word), which core/tree_schema.mojo turns into the ET slot's -1 (the inner ExtraTrees estimator's None, `_et_config` :877); the RF layout keeps None as 2**31 - 1, which the ExtraTrees fit would read as a depth."}],
           "text_read": "int",
           "kind_texts": [
             "",
@@ -512,6 +524,8 @@
       ],
       "words": 13,
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
+      "finish": "core/tree_schema.mojo tree_schema_finish",
+      "note": "lane M-TREES: splitter='random' packs word 1 = 2 and the finish turns the RF-layout words into the inner one-tree ExtraTrees estimator's ET-layout words (core/tree_schema.mojo), fitted and predicted on the ExtraTrees entry of the Tree route (route.second).",
       "slots": {
         "head": 13,
         "count": 16,
@@ -604,9 +618,13 @@
           "name": "splitter",
           "type": "enum",
           "default": "best",
+          "pack": {
+            "word": 1
+          },
+          "note": "lane M-TREES: word 1 = 0 'best' (the RF layout), 2 'random' (core/tree_schema.mojo TREE_LAYOUT_RANDOM: the finish turns the words into the inner ExtraTrees estimator's ET layout).",
           "spellings": {
             "best": 0,
-            "random": 1
+            "random": 2
           },
           "enum_text": "splitter must be 'best' or 'random', got {repr}",
           "kind_texts": [
@@ -616,24 +634,28 @@
             "",
             "splitter must be 'best' or 'random', got {repr}"
           ],
-          "c_refused": {
-            "random": "NotImplementedError: mojolearn core C API: splitter='random' is not supported yet (a splitter='random' tree fits on the ExtraTrees member; the Tree member grows splitter='best' trees)"
-          },
           "stage": "fit_xy",
           "value": "str",
           "doc": "'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree."
         },
         {
           "name": "max_leaf_nodes",
-          "type": "ignored",
+          "type": "number",
+          "truncate": true,
           "read_when": {"param": "splitter", "in": ["random"]},
           "default": null,
+          "none": -1,
+          "pack": {
+            "slot": 5
+          },
+          "note": "lane M-TREES: read only with splitter='random' (the inner ExtraTrees estimator's max_leaf_nodes, bindings/trees_public_forest_door.mojo `forest_dt_random_inner` :1104 and `_et_config` :929 `_slot_int`), packed into RF slot 5 (-1 for None, the RF layout's fixed max_leaves, so an unread one packs the same -1); core/tree_schema.mojo moves it to ET slot 19.",
           "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "text_read": "int",
           "kind_texts": [
             "",
             "",
             "",
-            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
             ""
           ],
           "stage": "fit_xy",
@@ -644,6 +666,7 @@
           "name": "criterion",
           "type": "enum",
           "default": "squared_error",
+          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["mse"]}, {"param": "splitter", "in": ["random"]}]}, "text": "NotImplementedError: criterion='mse' is not implemented; 'squared_error', 'poisson', 'gamma' and 'inverse_gaussian' are.", "note": "lane M-TREES: the random splitter's inner ExtraTreesRegressor refuses 'mse' (core/schema/extra_trees.json ExtraTreesRegressor criterion enum_text; Python raises it from the inner estimator's construction after the tree's own checks)."}],
           "pack": {
             "word": 2
           },
@@ -744,6 +767,7 @@
           "pack": {
             "slot": 4
           },
+          "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "splitter", "in": ["random"]}]}, "words": {"27": 1.0}, "note": "lane M-TREES: with splitter='random' a None max_depth marks RF slot 4 'no reading' (word 27, its third word), which core/tree_schema.mojo turns into the ET slot's -1 (the inner ExtraTrees estimator's None, `_et_config` :877); the RF layout keeps None as 2**31 - 1, which the ExtraTrees fit would read as a depth."}],
           "text_read": "int",
           "kind_texts": [
             "",

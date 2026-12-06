@@ -18,7 +18,9 @@ Every entry is named DIRECTLY, never resolved from a table a Python image publis
   TREE 13      rf_host_forest_entry_native                             rf_gpu_forest_entry_native
                (ensemble/mojolearn_rf_host_run.mojo:860)                (ensemble/mojolearn_rf_gpu_run.mojo:654)
                member tree_member_v2 (xtrees/tree_member.mojo:24): the RandomForest image's forest entry, as the
-               Python door routes it (bindings/forest_member_common_boundary_door.mojo:137, `rf_native_key`)
+               Python door routes it (bindings/forest_member_common_boundary_door.mojo:137, `rf_native_key`);
+               `second` the ExtraTrees image's forest entry (lane M-TREES: a splitter='random' tree's fit and
+               predicts, `tree_route_row`)
   EXTRA_TREES  et_host_forest_entry_native                             et_gpu_forest_entry_native
    15          (extratrees/mojolearn_et_host_run.mojo:432)              (extratrees/mojolearn_et_gpu_run.mojo:267, moved
                                                                         from bindings/_mojolearn_trees.mojo)
@@ -143,6 +145,20 @@ def fam2c_route_serves(family: Int) -> Bool:
 
 
 @always_inline
+def tree_route_row(mode: Int, vendor: Int, forest: EntryRef, extra_trees: EntryRef) -> DeviceRoute:
+    """The DecisionTree member route (lane M-TREES, pass 3): `forest_route_row` over the RandomForest image's forest
+    entry (a splitter='best' tree, as before) with `second` the ExtraTrees image's forest entry, on which a
+    splitter='random' tree (its NEW words the ET layout, core/tree_schema.mojo) fits and predicts, as the Python
+    door's inner one-tree ExtraTrees estimator does on its own route (core/forest_member_run.mojo `_route_entry`).
+    A best-splitter state never reads `second`. Both entries are already compiled into this library (the TREE and
+    EXTRA_TREES rows): no new name."""
+    var route = forest_route_row(mode, vendor, forest)
+    route.second = extra_trees
+    route.has_second = True
+    return route^
+
+
+@always_inline
 def gbdt_route_row(mode: Int, vendor: Int, entry: EntryRef) -> DeviceRoute:
     """The GradientBoosting member route (gbdt/gbdt_member.mojo reads `entry`, `mode`, `vendor`)."""
     var route = DeviceRoute(member_route_row_device(vendor))
@@ -220,7 +236,8 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     var route = DeviceRoute(member_route_row_device(v))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if family == MEMBER_FAMILY_TREE:
-            route = forest_route_row(m, v, EntryRef(rf_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
+            route = tree_route_row(m, v, EntryRef(rf_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
+                                   EntryRef(et_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         elif family == MEMBER_FAMILY_EXTRA_TREES:
             route = forest_route_row(m, v, EntryRef(et_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         elif family == MEMBER_FAMILY_GBDT:
@@ -234,7 +251,8 @@ def fam2c_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route = iforest_route_row(m, v, EntryRef(iforest_host_entry_native, entry_ref_word(m, v, IF_OP_COUNT)))
     else:
         if family == MEMBER_FAMILY_TREE:
-            route = forest_route_row(m, v, EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
+            route = tree_route_row(m, v, EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
+                                   EntryRef(et_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         elif family == MEMBER_FAMILY_EXTRA_TREES:
             route = forest_route_row(m, v, EntryRef(et_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)))
         elif family == MEMBER_FAMILY_DART:

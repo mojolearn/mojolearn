@@ -26,7 +26,9 @@ MEMBER_OP_NEW parameters (Float64 words):
       `route.fourth` with the host tree door's kernels (THE SAVED-MODEL
       HOST ROUTE: fh_vote, or the grove snapshot the slot owns)
   [1] layout: 0 the RF slots (RandomForest, DecisionTree splitter='best'),
-      1 the ET slots (ExtraTrees)
+      1 the ET slots (ExtraTrees; and a DecisionTree splitter='random' made by
+      name, its inner one-tree ExtraTrees estimator's words, core/tree_schema.mojo:
+      such a Tree state runs on the route's `second`, `_route_entry`)
   [2] criterion (the XF_W_CRITERION word; -1 for the ET layout)
   [3] max_features form (FOREST_FEATURES_*), [4] its count, [5] its fraction
   [6] 1: a DecisionTreeRegressor left at n_bins=None (the image's bin count)
@@ -958,13 +960,26 @@ def _dev_rows_route(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
         return False
 
 
+def _route_entry(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) -> EntryRef:
+    """THE RANDOM-SPLITTER TREE (lane M-TREES, pass 3): the forest entry this state fits, imports and predicts on.
+    A Tree state whose NEW words are the ET layout (a splitter='random' DecisionTree made by name: core/tree_schema.mojo)
+    runs on the route's `second`, the ExtraTrees image's forest entry (core/member_route_rows_fam2c.mojo
+    `tree_route_row`), as the Python door's inner one-tree ExtraTrees estimator runs on its own route. Every other
+    state (every route without a second: Forest, ExtraTrees, the Python doors' routes) runs on `route.entry`, as
+    before. Two compares, once per fit, import and admission (a predict reads the slot's kept key)."""
+    if slot[].et and call[].route.has_second:
+        return call[].route.second
+    return call[].route.entry
+
+
 def _admit_caps(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]):
     """The route image's XF_CAPS word, resolved ONCE per member state at its
     admission (MEMBER_OP_NEW; lane vdf-scope-trees3). Before, every predict,
     predict_proba and score under a row index asked the image again
-    (`_scope_rows_route`), and every fit once more for the device scan."""
+    (`_scope_rows_route`), and every fit once more for the device scan.
+    The state's own entry (`_route_entry`: a random-splitter tree's is the ExtraTrees image's)."""
     try:
-        slot[].caps = xf_caps(call[].route.entry)
+        slot[].caps = xf_caps(_route_entry(slot, call))
     except:
         slot[].caps = -1
 
@@ -981,7 +996,10 @@ def _slot_dev_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrig
     """`_dev_rows_route` from the slot's admitted word (no entry call)."""
     if slot[].caps >= 0:
         return (slot[].caps & XF_CAP_DEV_ROWS) != 0
-    return _dev_rows_route(call)
+    try:
+        return (xf_caps(_route_entry(slot, call)) & XF_CAP_DEV_ROWS) != 0
+    except:
+        return False
 
 
 def _index_bad(index: Int, n: Int, base_rows: Int) -> Int:
@@ -1215,8 +1233,9 @@ def _query_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
 def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
     # THE GIL RULE: the route entry is marked once per operation; the image
     # then runs its fit and walks with no release (ensemble/forest_entry.mojo).
-    # The marked ref is what the slot keeps for its predicts.
-    var key = entry_ref_gil_free(call[].route.entry)
+    # The marked ref is what the slot keeps for its predicts. A random-splitter tree's is the ExtraTrees image's
+    # (`_route_entry`).
+    var key = entry_ref_gil_free(_route_entry(slot, call))
     var cols = call[].x.cols
     if call[].column_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member reads every column (no column index)")
@@ -1866,7 +1885,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         raise Error("member ABI: a forest classifier's class count differs from its outputs")
     if len(slot[].imp) > 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the forest feature importances block holds one word per feature")
-    _unprepared(slot, entry_ref_gil_free(call[].route.entry))
+    _unprepared(slot, entry_ref_gil_free(_route_entry(slot, call)))
     # THE SAVED-MODEL HOST ROUTE (wave 4h): only a predict-only state imported by HostForest's own public plan
     # (`route.has_fourth`); every other import keeps the image route.
     slot[].has_host = slot[].predict_only and call[].route.has_fourth

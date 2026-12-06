@@ -38,6 +38,8 @@
       ],
       "words": 13,
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
+      "fit_flag": "core/forest_member_run.mojo FM_FLAG_ONE_CLASS",
+      "note": "lane M-TREES: FM_FLAG_ONE_CLASS, as the Python door sets it for every ExtraTreesClassifier fit (bindings/member_tree_boundary_door.mojo:384-388: `et_fit` checks no class count; the image fits the codes it is given); the C path refused a one-class y the Python path fits.",
       "slots": {
         "head": 13,
         "count": 22,
