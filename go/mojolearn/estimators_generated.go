@@ -419,7 +419,7 @@ func (e *Lasso) NFeaturesIn() (int64, error) {
 
 var lassoInfo = &estimatorInfo{name: "Lasso", fit: lassoFitMethod, methods: []*methodInfo{lassoFitMethod, lassoPredictMethod, lassoScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
-// Cholesky is Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves.
+// Cholesky is Cholesky factorization `A + jitter * I = L @ L.T` of a symmetric positive-definite matrix, then solves.
 //
 // Make it with NewCholesky; its options are the Cholesky* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
 type Cholesky struct{ *Model }
@@ -542,7 +542,7 @@ func NewCNNClassifier(inputShape []float64, opts ...Option) (*CNNClassifier, err
 	return &CNNClassifier{m}, nil
 }
 
-// CNNClassifierInputShape sets input_shape: ``(C, H, W)`` of each image. Required.
+// CNNClassifierInputShape sets input_shape: `(C, H, W)` of each image. Required.
 func CNNClassifierInputShape(v ...float64) Option {
 	return With("input_shape", Numbers(v...))
 }
@@ -567,7 +567,7 @@ func CNNClassifierLearningRate(v float64) Option {
 	return With("learning_rate", Float(v))
 }
 
-// CNNClassifierMomentum sets momentum: ``torch.optim.SGD``'s momentum, for ``optimizer='sgd'``. Default: 0.9.
+// CNNClassifierMomentum sets momentum: `torch.optim.SGD`'s momentum, for `optimizer='sgd'`. Default: 0.9.
 func CNNClassifierMomentum(v float64) Option {
 	return With("momentum", Float(v))
 }
@@ -617,22 +617,22 @@ func CNNClassifierOptimizer(v string) Option {
 	return With("optimizer", Str(v))
 }
 
-// CNNClassifierDampening sets dampening: ``torch.optim.SGD``'s dampening, for ``optimizer='sgd'``. Default: 0.0.
+// CNNClassifierDampening sets dampening: `torch.optim.SGD`'s dampening, for `optimizer='sgd'`. Default: 0.0.
 func CNNClassifierDampening(v float64) Option {
 	return With("dampening", Float(v))
 }
 
-// CNNClassifierNesterov sets nesterov: ``torch.optim.SGD``'s Nesterov momentum, for ``optimizer='sgd'``. Default: False.
+// CNNClassifierNesterov sets nesterov: `torch.optim.SGD`'s Nesterov momentum, for `optimizer='sgd'`. Default: False.
 func CNNClassifierNesterov(v bool) Option {
 	return With("nesterov", Bool(v))
 }
 
-// CNNClassifierBetas sets betas: ``torch.optim.Adam``'s betas, for ``optimizer='adam'`` or ``'adamw'``. Default: (0.9, 0.999).
+// CNNClassifierBetas sets betas: `torch.optim.Adam`'s betas, for `optimizer='adam'` or `'adamw'`. Default: (0.9, 0.999).
 func CNNClassifierBetas(v ...float64) Option {
 	return With("betas", Numbers(v...))
 }
 
-// CNNClassifierEps sets eps: ``torch.optim.Adam``'s eps, for ``optimizer='adam'`` or ``'adamw'``. Default: 1e-08.
+// CNNClassifierEps sets eps: `torch.optim.Adam`'s eps, for `optimizer='adam'` or `'adamw'`. Default: 1e-08.
 func CNNClassifierEps(v float64) Option {
 	return With("eps", Float(v))
 }
@@ -5802,7 +5802,7 @@ func MLPRegressorAlpha(v float64) Option {
 	return With("alpha", Float(v))
 }
 
-// MLPRegressorBatchSize sets batch_size (int|str: give a Value, such as Int, Float, Str, Dict or None): Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
+// MLPRegressorBatchSize sets batch_size (int|str: give a Value, such as Int, Float, Str, Dict or None): Minibatch size; 'auto' is `min(200, n_samples)`. One of 'auto'. Default: 'auto'.
 func MLPRegressorBatchSize(v Value) Option {
 	return With("batch_size", v)
 }
@@ -6039,7 +6039,7 @@ func MLPClassifierAlpha(v float64) Option {
 	return With("alpha", Float(v))
 }
 
-// MLPClassifierBatchSize sets batch_size (int|str: give a Value, such as Int, Float, Str, Dict or None): Minibatch size; 'auto' is ``min(200, n_samples)``. One of 'auto'. Default: 'auto'.
+// MLPClassifierBatchSize sets batch_size (int|str: give a Value, such as Int, Float, Str, Dict or None): Minibatch size; 'auto' is `min(200, n_samples)`. One of 'auto'. Default: 'auto'.
 func MLPClassifierBatchSize(v Value) Option {
 	return With("batch_size", v)
 }
@@ -7864,7 +7864,7 @@ func RobustScalerWithScaling(v bool) Option {
 	return With("with_scaling", Bool(v))
 }
 
-// RobustScalerQuantileRange sets quantile_range: ``(q_min, q_max)`` percentiles, with ``0 <= q_min <= q_max <= 100``; otherwise fit raises ``ValueError``. Default: (25.0, 75.0).
+// RobustScalerQuantileRange sets quantile_range: `(q_min, q_max)` percentiles, with `0 <= q_min <= q_max <= 100`; otherwise fit raises `ValueError`. Default: (25.0, 75.0).
 func RobustScalerQuantileRange(v ...float64) Option {
 	return With("quantile_range", Numbers(v...))
 }
@@ -7874,7 +7874,7 @@ func RobustScalerCopy(v bool) Option {
 	return With("copy", Bool(v))
 }
 
-// RobustScalerUnitVariance sets unit_variance: Also divide the scale by ``norm.ppf(q_max) - norm.ppf(q_min)``, so that normally distributed data ends with unit variance. Default: False.
+// RobustScalerUnitVariance sets unit_variance: Also divide the scale by `norm.ppf(q_max) - norm.ppf(q_min)`, so that normally distributed data ends with unit variance. Default: False.
 func RobustScalerUnitVariance(v bool) Option {
 	return With("unit_variance", Bool(v))
 }
@@ -7934,12 +7934,12 @@ func (e *RobustScaler) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Center returns the fitted attribute center_: Per-column median, or None when ``with_centering=False``.
+// Center returns the fitted attribute center_: Per-column median, or None when `with_centering=False`.
 func (e *RobustScaler) Center() ([]float32, error) {
 	return attributeVector[float32](e.base(), "center_")
 }
 
-// Scale returns the fitted attribute scale_: Per-column scale, or None when ``with_scaling=False``.
+// Scale returns the fitted attribute scale_: Per-column scale, or None when `with_scaling=False`.
 func (e *RobustScaler) Scale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "scale_")
 }
@@ -8037,7 +8037,7 @@ func (e *MaxAbsScaler) MaxAbs() ([]float32, error) {
 	return attributeVector[float32](e.base(), "max_abs_")
 }
 
-// Scale returns the fitted attribute scale_: Per-column divisor (``max_abs_``, with zeros replaced by one).
+// Scale returns the fitted attribute scale_: Per-column divisor (`max_abs_`, with zeros replaced by one).
 func (e *MaxAbsScaler) Scale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "scale_")
 }
@@ -8241,7 +8241,7 @@ func NewPolynomialFeatures(opts ...Option) (*PolynomialFeatures, error) {
 	return &PolynomialFeatures{m}, nil
 }
 
-// PolynomialFeaturesDegree sets degree (int|tuple: give a Value, such as Int, Float, Str, Dict or None): Largest degree, or ``(min_degree, max_degree)``. Default: 2.
+// PolynomialFeaturesDegree sets degree (int|tuple: give a Value, such as Int, Float, Str, Dict or None): Largest degree, or `(min_degree, max_degree)`. Default: 2.
 func PolynomialFeaturesDegree(v Value) Option {
 	return With("degree", v)
 }
@@ -8256,7 +8256,7 @@ func PolynomialFeaturesIncludeBias(v bool) Option {
 	return With("include_bias", Bool(v))
 }
 
-// PolynomialFeaturesOrder sets order: Memory order of the output array; ``'F'`` returns the same values column-major. One of 'C', 'F'. Default: 'C'.
+// PolynomialFeaturesOrder sets order: Memory order of the output array; `'F'` returns the same values column-major. One of 'C', 'F'. Default: 'C'.
 func PolynomialFeaturesOrder(v string) Option {
 	return With("order", Str(v))
 }
@@ -8338,7 +8338,7 @@ func QuantileTransformerIgnoreImplicitZeros(v bool) Option {
 	return With("ignore_implicit_zeros", Bool(v))
 }
 
-// QuantileTransformerSubsample sets subsample: Above this many rows, fit uses ``subsample`` rows drawn without replacement. Default: 10000.
+// QuantileTransformerSubsample sets subsample: Above this many rows, fit uses `subsample` rows drawn without replacement. Default: 10000.
 func QuantileTransformerSubsample(v int64) Option {
 	return With("subsample", Int(v))
 }
@@ -8429,7 +8429,7 @@ func (e *QuantileTransformer) Quantiles() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "quantiles_")
 }
 
-// References returns the fitted attribute references_: Quantile levels in ``[0, 1]``.
+// References returns the fitted attribute references_: Quantile levels in `[0, 1]`.
 func (e *QuantileTransformer) References() ([]float32, error) {
 	return attributeVector[float32](e.base(), "references_")
 }
@@ -8457,7 +8457,7 @@ func NewPowerTransformer(opts ...Option) (*PowerTransformer, error) {
 	return &PowerTransformer{m}, nil
 }
 
-// PowerTransformerMethod sets method: ``'box-cox'`` requires strictly positive data (``ValueError`` otherwise). One of 'yeo-johnson', 'box-cox'. Default: 'yeo-johnson'.
+// PowerTransformerMethod sets method: `'box-cox'` requires strictly positive data (`ValueError` otherwise). One of 'yeo-johnson', 'box-cox'. Default: 'yeo-johnson'.
 func PowerTransformerMethod(v string) Option {
 	return With("method", Str(v))
 }
@@ -8566,12 +8566,12 @@ func SimpleImputerMissingValuesNone() Option {
 	return With("missing_values", None())
 }
 
-// SimpleImputerStrategy sets strategy: ``'median'`` uses numpy's linear percentile of the non-missing entries; ``'most_frequent'`` picks the smallest value on a tie. One of 'mean', 'median', 'most_frequent', 'constant'. Default: 'mean'.
+// SimpleImputerStrategy sets strategy: `'median'` uses numpy's linear percentile of the non-missing entries; `'most_frequent'` picks the smallest value on a tie. One of 'mean', 'median', 'most_frequent', 'constant'. Default: 'mean'.
 func SimpleImputerStrategy(v string) Option {
 	return With("strategy", Str(v))
 }
 
-// SimpleImputerFillValue sets fill_value: Value used by ``strategy='constant'``; None means 0. Default: None.
+// SimpleImputerFillValue sets fill_value: Value used by `strategy='constant'`; None means 0. Default: None.
 func SimpleImputerFillValue(v float64) Option {
 	return With("fill_value", Float(v))
 }
@@ -8586,7 +8586,7 @@ func SimpleImputerCopy(v bool) Option {
 	return With("copy", Bool(v))
 }
 
-// SimpleImputerAddIndicator sets add_indicator: Append missing-indicator columns (1.0 where missing) for the features that had a missing value in fit, as scikit-learn's ``MissingIndicator``. Default: False.
+// SimpleImputerAddIndicator sets add_indicator: Append missing-indicator columns (1.0 where missing) for the features that had a missing value in fit, as scikit-learn's `MissingIndicator`. Default: False.
 func SimpleImputerAddIndicator(v bool) Option {
 	return With("add_indicator", Bool(v))
 }
@@ -8630,7 +8630,7 @@ func (e *SimpleImputer) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Statistics returns the fitted attribute statistics_: Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``).
+// Statistics returns the fitted attribute statistics_: Fill value of each column (NaN for an all-missing column unless `keep_empty_features`).
 func (e *SimpleImputer) Statistics() ([]float32, error) {
 	return attributeVector[float32](e.base(), "statistics_")
 }
@@ -8658,7 +8658,7 @@ func NewKBinsDiscretizer(opts ...Option) (*KBinsDiscretizer, error) {
 	return &KBinsDiscretizer{m}, nil
 }
 
-// KBinsDiscretizerNBins sets n_bins (int|array: give a Value, such as Int, Float, Str, Dict or None): Number of bins, one value for all columns or one per column; each must be ``>= 2``. Default: 5.
+// KBinsDiscretizerNBins sets n_bins (int|array: give a Value, such as Int, Float, Str, Dict or None): Number of bins, one value for all columns or one per column; each must be `>= 2`. Default: 5.
 func KBinsDiscretizerNBins(v Value) Option {
 	return With("n_bins", v)
 }
@@ -8668,12 +8668,12 @@ func KBinsDiscretizerEncode(v string) Option {
 	return With("encode", Str(v))
 }
 
-// KBinsDiscretizerStrategy sets strategy: ``'uniform'``: equal-width bins. One of 'uniform', 'kmeans', 'quantile'. Default: 'quantile'.
+// KBinsDiscretizerStrategy sets strategy: `'uniform'`: equal-width bins. One of 'uniform', 'kmeans', 'quantile'. Default: 'quantile'.
 func KBinsDiscretizerStrategy(v string) Option {
 	return With("strategy", Str(v))
 }
 
-// KBinsDiscretizerQuantileMethod sets quantile_method: numpy quantile method for ``strategy='quantile'``. One of 'averaged_inverted_cdf', 'linear', 'inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased'. Default: 'averaged_inverted_cdf'.
+// KBinsDiscretizerQuantileMethod sets quantile_method: numpy quantile method for `strategy='quantile'`. One of 'averaged_inverted_cdf', 'linear', 'inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased'. Default: 'averaged_inverted_cdf'.
 func KBinsDiscretizerQuantileMethod(v string) Option {
 	return With("quantile_method", Str(v))
 }
@@ -8688,7 +8688,7 @@ func KBinsDiscretizerDtypeNone() Option {
 	return With("dtype", None())
 }
 
-// KBinsDiscretizerSubsample sets subsample: Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement. Default: 200000.
+// KBinsDiscretizerSubsample sets subsample: Above this many rows, fit uses a resample of `subsample` rows drawn with replacement. Default: 200000.
 func KBinsDiscretizerSubsample(v int64) Option {
 	return With("subsample", Int(v))
 }
@@ -8776,17 +8776,17 @@ func NewSplineTransformer(opts ...Option) (*SplineTransformer, error) {
 	return &SplineTransformer{m}, nil
 }
 
-// SplineTransformerNKnots sets n_knots: Number of base knots, at least 2 (``ValueError`` otherwise). Default: 5.
+// SplineTransformerNKnots sets n_knots: Number of base knots, at least 2 (`ValueError` otherwise). Default: 5.
 func SplineTransformerNKnots(v int64) Option {
 	return With("n_knots", Int(v))
 }
 
-// SplineTransformerDegree sets degree: Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise). Default: 3.
+// SplineTransformerDegree sets degree: Polynomial degree of the splines, from 0 to 7 (`ValueError` otherwise). Default: 3.
 func SplineTransformerDegree(v int64) Option {
 	return With("degree", Int(v))
 }
 
-// SplineTransformerKnots sets knots (str|array: give a Value, such as Int, Float, Str, Dict or None): ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). One of 'uniform', 'quantile'. Default: 'uniform'.
+// SplineTransformerKnots sets knots (str|array: give a Value, such as Int, Float, Str, Dict or None): `'uniform'` spaces the knots evenly over the training range, `'quantile'` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). One of 'uniform', 'quantile'. Default: 'uniform'.
 func SplineTransformerKnots(v Value) Option {
 	return With("knots", v)
 }
@@ -8806,12 +8806,12 @@ func SplineTransformerOrder(v string) Option {
 	return With("order", Str(v))
 }
 
-// SplineTransformerHandleMissing sets handle_missing: ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros. One of 'error', 'zeros'. Default: 'error'.
+// SplineTransformerHandleMissing sets handle_missing: `'error'` raises `ValueError` on NaN; `'zeros'` leaves NaN out of the knots and encodes it as a block of zeros. One of 'error', 'zeros'. Default: 'error'.
 func SplineTransformerHandleMissing(v string) Option {
 	return With("handle_missing", Str(v))
 }
 
-// SplineTransformerSparseOutput sets sparse_output: Must be False; True raises ``NotImplementedError``. Default: False.
+// SplineTransformerSparseOutput sets sparse_output: Must be False; True raises `NotImplementedError`. Default: False.
 func SplineTransformerSparseOutput(v bool) Option {
 	return With("sparse_output", Bool(v))
 }
@@ -8878,7 +8878,7 @@ func NewOrdinalEncoder(opts ...Option) (*OrdinalEncoder, error) {
 	return &OrdinalEncoder{m}, nil
 }
 
-// OrdinalEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): ``'auto'`` takes the categories from the training data. One of 'auto'. Default: 'auto'.
+// OrdinalEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): `'auto'` takes the categories from the training data. One of 'auto'. Default: 'auto'.
 func OrdinalEncoderCategories(v Value) Option {
 	return With("categories", v)
 }
@@ -8893,12 +8893,12 @@ func OrdinalEncoderDtypeNone() Option {
 	return With("dtype", None())
 }
 
-// OrdinalEncoderHandleUnknown sets handle_unknown: ``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories. One of 'error', 'use_encoded_value'. Default: 'error'.
+// OrdinalEncoderHandleUnknown sets handle_unknown: `'error'` raises `ValueError` when transform (or fit, with given `categories`) meets a value outside the categories. One of 'error', 'use_encoded_value'. Default: 'error'.
 func OrdinalEncoderHandleUnknown(v string) Option {
 	return With("handle_unknown", Str(v))
 }
 
-// OrdinalEncoderUnknownValue sets unknown_value: Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``). Default: None.
+// OrdinalEncoderUnknownValue sets unknown_value: Code for unknown values under `handle_unknown='use_encoded_value'`; must be a number (NaN is allowed) and must not equal a code already used by a category (`ValueError`). Default: None.
 func OrdinalEncoderUnknownValue(v float64) Option {
 	return With("unknown_value", Float(v))
 }
@@ -8913,12 +8913,12 @@ func OrdinalEncoderEncodedMissingValue(v float64) Option {
 	return With("encoded_missing_value", Float(v))
 }
 
-// OrdinalEncoderMinFrequency sets min_frequency (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent code placed after the frequent ones. Default: None.
+// OrdinalEncoderMinFrequency sets min_frequency (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories seen fewer times than this (an int `>= 1`, or a fraction of the rows in `(0, 1)`) are grouped into one infrequent code placed after the frequent ones. Default: None.
 func OrdinalEncoderMinFrequency(v Value) Option {
 	return With("min_frequency", v)
 }
 
-// OrdinalEncoderMaxCategories sets max_categories: Upper limit on output codes per column, counting the infrequent code; must be ``>= 1``. Default: None.
+// OrdinalEncoderMaxCategories sets max_categories: Upper limit on output codes per column, counting the infrequent code; must be `>= 1`. Default: None.
 func OrdinalEncoderMaxCategories(v int64) Option {
 	return With("max_categories", Int(v))
 }
@@ -9007,7 +9007,7 @@ func NewOneHotEncoder(opts ...Option) (*OneHotEncoder, error) {
 	return &OneHotEncoder{m}, nil
 }
 
-// OneHotEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): ``'auto'`` takes the categories from the training data. One of 'auto'. Default: 'auto'.
+// OneHotEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): `'auto'` takes the categories from the training data. One of 'auto'. Default: 'auto'.
 func OneHotEncoderCategories(v Value) Option {
 	return With("categories", v)
 }
@@ -9032,17 +9032,17 @@ func OneHotEncoderDtypeNone() Option {
 	return With("dtype", None())
 }
 
-// OneHotEncoderHandleUnknown sets handle_unknown: ``'error'`` raises ``ValueError`` on a value outside the categories. One of 'error', 'ignore', 'infrequent_if_exist', 'warn'. Default: 'error'.
+// OneHotEncoderHandleUnknown sets handle_unknown: `'error'` raises `ValueError` on a value outside the categories. One of 'error', 'ignore', 'infrequent_if_exist', 'warn'. Default: 'error'.
 func OneHotEncoderHandleUnknown(v string) Option {
 	return With("handle_unknown", Str(v))
 }
 
-// OneHotEncoderMinFrequency sets min_frequency (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block. Default: None.
+// OneHotEncoderMinFrequency sets min_frequency (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories seen fewer times than this (an int `>= 1`, or a fraction of the rows in `(0, 1)`) are grouped into one infrequent column, the last of the feature's block. Default: None.
 func OneHotEncoderMinFrequency(v Value) Option {
 	return With("min_frequency", v)
 }
 
-// OneHotEncoderMaxCategories sets max_categories: Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1``. Default: None.
+// OneHotEncoderMaxCategories sets max_categories: Upper limit on output columns per feature, counting the infrequent column; must be `>= 1`. Default: None.
 func OneHotEncoderMaxCategories(v int64) Option {
 	return With("max_categories", Int(v))
 }
@@ -9104,7 +9104,7 @@ func (e *OneHotEncoder) NFeaturesIn() (int64, error) {
 
 var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderInverseTransformMethod}, attributes: []string{"n_features_in_"}}
 
-// Log1pTransformer is Apply ``log(1 + x)`` to every value.
+// Log1pTransformer is Apply `log(1 + x)` to every value.
 //
 // Make it with NewLog1pTransformer; its options are the Log1pTransformer* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
 type Log1pTransformer struct{ *Model }
@@ -9135,7 +9135,7 @@ func Log1pTransformerBaseNone() Option {
 	return With("base", None())
 }
 
-// Log1pTransformerDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
+// Log1pTransformerDevice sets device: Where the transformer runs: `'cpu'`, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
 func Log1pTransformerDevice(v string) Option {
 	return With("device", Str(v))
 }
@@ -9182,7 +9182,7 @@ func (e *Log1pTransformer) NFeaturesIn() (int64, error) {
 
 var log1pTransformerInfo = &estimatorInfo{name: "Log1pTransformer", fit: log1pTransformerFitMethod, methods: []*methodInfo{log1pTransformerFitMethod, log1pTransformerTransformMethod, log1pTransformerFitTransformMethod}, attributes: []string{"n_features_in_"}}
 
-// ArcsinhTransformer is Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform.
+// ArcsinhTransformer is Apply `asinh(x / cofactor)` to every value, the standard cytometry transform.
 //
 // Make it with NewArcsinhTransformer; its options are the ArcsinhTransformer* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
 type ArcsinhTransformer struct{ *Model }
@@ -9203,12 +9203,12 @@ func NewArcsinhTransformer(opts ...Option) (*ArcsinhTransformer, error) {
 	return &ArcsinhTransformer{m}, nil
 }
 
-// ArcsinhTransformerCofactor sets cofactor: Every value is divided by ``cofactor`` before the arcsinh. Default: 5.0.
+// ArcsinhTransformerCofactor sets cofactor: Every value is divided by `cofactor` before the arcsinh. Default: 5.0.
 func ArcsinhTransformerCofactor(v float64) Option {
 	return With("cofactor", Float(v))
 }
 
-// ArcsinhTransformerDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
+// ArcsinhTransformerDevice sets device: Where the transformer runs: `'cpu'`, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
 func ArcsinhTransformerDevice(v string) Option {
 	return With("device", Str(v))
 }
@@ -9266,7 +9266,7 @@ func (e *ArcsinhTransformer) NFeaturesIn() (int64, error) {
 
 var arcsinhTransformerInfo = &estimatorInfo{name: "ArcsinhTransformer", fit: arcsinhTransformerFitMethod, methods: []*methodInfo{arcsinhTransformerFitMethod, arcsinhTransformerTransformMethod, arcsinhTransformerFitTransformMethod, arcsinhTransformerInverseTransformMethod}, attributes: []string{"n_features_in_"}}
 
-// TotalCountNormalizer is Scale each row so that its total equals ``target_sum``.
+// TotalCountNormalizer is Scale each row so that its total equals `target_sum`.
 //
 // Make it with NewTotalCountNormalizer; its options are the TotalCountNormalizer* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
 type TotalCountNormalizer struct{ *Model }
@@ -9297,7 +9297,7 @@ func TotalCountNormalizerTargetSumNone() Option {
 	return With("target_sum", None())
 }
 
-// TotalCountNormalizerColumns sets columns: The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``. Default: None.
+// TotalCountNormalizerColumns sets columns: The columns whose values make up each row's total, as column indices or a boolean mask of length `n_features`. Default: None.
 func TotalCountNormalizerColumns(v *Matrix[float64]) Option {
 	return With("columns", MatrixValue(v))
 }
@@ -9307,17 +9307,17 @@ func TotalCountNormalizerColumnsNone() Option {
 	return With("columns", None())
 }
 
-// TotalCountNormalizerExcludeHighlyExpressed sets exclude_highly_expressed: Leave out of the totals every column that holds more than ``max_fraction`` of some row's total in the data seen in fit (Scanpy's rule; with ``columns``, the fraction is of the subset total). Default: False.
+// TotalCountNormalizerExcludeHighlyExpressed sets exclude_highly_expressed: Leave out of the totals every column that holds more than `max_fraction` of some row's total in the data seen in fit (Scanpy's rule; with `columns`, the fraction is of the subset total). Default: False.
 func TotalCountNormalizerExcludeHighlyExpressed(v bool) Option {
 	return With("exclude_highly_expressed", Bool(v))
 }
 
-// TotalCountNormalizerMaxFraction sets max_fraction: The fraction used by ``exclude_highly_expressed``. Default: 0.05.
+// TotalCountNormalizerMaxFraction sets max_fraction: The fraction used by `exclude_highly_expressed`. Default: 0.05.
 func TotalCountNormalizerMaxFraction(v float64) Option {
 	return With("max_fraction", Float(v))
 }
 
-// TotalCountNormalizerDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
+// TotalCountNormalizerDevice sets device: Where the transformer runs: `'cpu'`, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
 func TotalCountNormalizerDevice(v string) Option {
 	return With("device", Str(v))
 }
@@ -9410,7 +9410,7 @@ func ClippedStandardScalerMaxValueNone() Option {
 	return With("max_value", None())
 }
 
-// ClippedStandardScalerDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
+// ClippedStandardScalerDevice sets device: Where the transformer runs: `'cpu'`, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
 func ClippedStandardScalerDevice(v string) Option {
 	return With("device", Str(v))
 }
@@ -9470,12 +9470,12 @@ func (e *ClippedStandardScaler) Scale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "scale_")
 }
 
-// Std returns the fitted attribute std_: The same values as ``scale_`` (Scanpy's ``var['std']``).
+// Std returns the fitted attribute std_: The same values as `scale_` (Scanpy's `var['std']`).
 func (e *ClippedStandardScaler) Std() ([]float32, error) {
 	return attributeVector[float32](e.base(), "std_")
 }
 
-// Var returns the fitted attribute var_: Each column's variance (``ddof=1``).
+// Var returns the fitted attribute var_: Each column's variance (`ddof=1`).
 func (e *ClippedStandardScaler) Var() ([]float32, error) {
 	return attributeVector[float32](e.base(), "var_")
 }
@@ -9503,7 +9503,7 @@ func NewRegressOut(opts ...Option) (*RegressOut, error) {
 	return &RegressOut{m}, nil
 }
 
-// RegressOutDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
+// RegressOutDevice sets device: Where the transformer runs: `'cpu'`, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
 func RegressOutDevice(v string) Option {
 	return With("device", Str(v))
 }
@@ -9585,7 +9585,7 @@ func NewHighlyVariableGenes(opts ...Option) (*HighlyVariableGenes, error) {
 	return &HighlyVariableGenes{m}, nil
 }
 
-// HighlyVariableGenesFlavor sets flavor: ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean. One of 'seurat', 'cell_ranger', 'seurat_v3'. Default: 'seurat'.
+// HighlyVariableGenesFlavor sets flavor: `'seurat'` and `'cell_ranger'` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; `'seurat_v3'` expects raw counts and ranks genes by their variance after a loess fit of variance on mean. One of 'seurat', 'cell_ranger', 'seurat_v3'. Default: 'seurat'.
 func HighlyVariableGenesFlavor(v string) Option {
 	return With("flavor", Str(v))
 }
@@ -9600,37 +9600,37 @@ func HighlyVariableGenesNTopGenesNone() Option {
 	return With("n_top_genes", None())
 }
 
-// HighlyVariableGenesMinMean sets min_mean: The cutoff on the mean when ``n_top_genes`` is None. Default: 0.0125.
+// HighlyVariableGenesMinMean sets min_mean: The cutoff on the mean when `n_top_genes` is None. Default: 0.0125.
 func HighlyVariableGenesMinMean(v float64) Option {
 	return With("min_mean", Float(v))
 }
 
-// HighlyVariableGenesMaxMean sets max_mean: The cutoff on the mean when ``n_top_genes`` is None. Default: 3.0.
+// HighlyVariableGenesMaxMean sets max_mean: The cutoff on the mean when `n_top_genes` is None. Default: 3.0.
 func HighlyVariableGenesMaxMean(v float64) Option {
 	return With("max_mean", Float(v))
 }
 
-// HighlyVariableGenesMinDisp sets min_disp: The cutoff on the normalized dispersion when ``n_top_genes`` is None. Default: 0.5.
+// HighlyVariableGenesMinDisp sets min_disp: The cutoff on the normalized dispersion when `n_top_genes` is None. Default: 0.5.
 func HighlyVariableGenesMinDisp(v float64) Option {
 	return With("min_disp", Float(v))
 }
 
-// HighlyVariableGenesMaxDisp sets max_disp: The cutoff on the normalized dispersion when ``n_top_genes`` is None. Default: 1.7976931348623157e+308.
+// HighlyVariableGenesMaxDisp sets max_disp: The cutoff on the normalized dispersion when `n_top_genes` is None. Default: 1.7976931348623157e+308.
 func HighlyVariableGenesMaxDisp(v float64) Option {
 	return With("max_disp", Float(v))
 }
 
-// HighlyVariableGenesSpan sets span: The fraction of genes in each local fit of ``'seurat_v3'``. Default: 0.3.
+// HighlyVariableGenesSpan sets span: The fraction of genes in each local fit of `'seurat_v3'`. Default: 0.3.
 func HighlyVariableGenesSpan(v float64) Option {
 	return With("span", Float(v))
 }
 
-// HighlyVariableGenesNBins sets n_bins: The number of mean bins of ``'seurat'``. Default: 20.
+// HighlyVariableGenesNBins sets n_bins: The number of mean bins of `'seurat'`. Default: 20.
 func HighlyVariableGenesNBins(v int64) Option {
 	return With("n_bins", Int(v))
 }
 
-// HighlyVariableGenesDevice sets device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
+// HighlyVariableGenesDevice sets device: Where the transformer runs: `'cpu'`, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
 func HighlyVariableGenesDevice(v string) Option {
 	return With("device", Str(v))
 }
@@ -9674,27 +9674,27 @@ func (e *HighlyVariableGenes) Means() ([]float32, error) {
 	return attributeVector[float32](e.base(), "means_")
 }
 
-// Dispersions returns the fitted attribute dispersions_: The dispersions (``'seurat'`` and ``'cell_ranger'``).
+// Dispersions returns the fitted attribute dispersions_: The dispersions (`'seurat'` and `'cell_ranger'`).
 func (e *HighlyVariableGenes) Dispersions() ([]float32, error) {
 	return attributeVector[float32](e.base(), "dispersions_")
 }
 
-// DispersionsNorm returns the fitted attribute dispersions_norm_: The normalized dispersions (``'seurat'`` and ``'cell_ranger'``).
+// DispersionsNorm returns the fitted attribute dispersions_norm_: The normalized dispersions (`'seurat'` and `'cell_ranger'`).
 func (e *HighlyVariableGenes) DispersionsNorm() ([]float32, error) {
 	return attributeVector[float32](e.base(), "dispersions_norm_")
 }
 
-// Variances returns the fitted attribute variances_: The variances (``'seurat_v3'``).
+// Variances returns the fitted attribute variances_: The variances (`'seurat_v3'`).
 func (e *HighlyVariableGenes) Variances() ([]float32, error) {
 	return attributeVector[float32](e.base(), "variances_")
 }
 
-// VariancesNorm returns the fitted attribute variances_norm_: The normalized variances (``'seurat_v3'``).
+// VariancesNorm returns the fitted attribute variances_norm_: The normalized variances (`'seurat_v3'`).
 func (e *HighlyVariableGenes) VariancesNorm() ([]float32, error) {
 	return attributeVector[float32](e.base(), "variances_norm_")
 }
 
-// HighlyVariableRank returns the fitted attribute highly_variable_rank_: The median rank over batches (``'seurat_v3'``).
+// HighlyVariableRank returns the fitted attribute highly_variable_rank_: The median rank over batches (`'seurat_v3'`).
 func (e *HighlyVariableGenes) HighlyVariableRank() ([]float32, error) {
 	return attributeVector[float32](e.base(), "highly_variable_rank_")
 }
@@ -9704,7 +9704,7 @@ func (e *HighlyVariableGenes) HighlyVariable() ([]int32, error) {
 	return attributeVector[int32](e.base(), "highly_variable_")
 }
 
-// HighlyVariableNbatches returns the fitted attribute highly_variable_nbatches_: The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none.
+// HighlyVariableNbatches returns the fitted attribute highly_variable_nbatches_: The number of batches that selected each gene (several batches, or `'seurat_v3'`); empty when there is none.
 func (e *HighlyVariableGenes) HighlyVariableNbatches() ([]int32, error) {
 	return attributeVector[int32](e.base(), "highly_variable_nbatches_")
 }
@@ -10067,7 +10067,7 @@ func (e *VarianceThreshold) Variances() ([]float32, error) {
 
 var varianceThresholdInfo = &estimatorInfo{name: "VarianceThreshold", fit: varianceThresholdFitMethod, methods: []*methodInfo{varianceThresholdFitMethod, varianceThresholdTransformMethod}, attributes: []string{"n_features_in_", "variances_"}}
 
-// SelectKBest is Select the features with the ``k`` highest scores.
+// SelectKBest is Select the features with the `k` highest scores.
 //
 // Make it with NewSelectKBest; its options are the SelectKBest* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
 type SelectKBest struct{ *Model }
@@ -10088,12 +10088,12 @@ func NewSelectKBest(opts ...Option) (*SelectKBest, error) {
 	return &SelectKBest{m}, nil
 }
 
-// SelectKBestScoreFunc sets score_func: One of the scoring functions above, called as ``score_func(X, y)`` with its defaults. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
+// SelectKBestScoreFunc sets score_func: One of the scoring functions above, called as `score_func(X, y)` with its defaults. One of 'f_classif', 'chi2', 'f_regression', 'r_regression', 'mutual_info_classif', 'mutual_info_regression'. Default: 'f_classif'.
 func SelectKBestScoreFunc(v string) Option {
 	return With("score_func", Str(v))
 }
 
-// SelectKBestK sets k (int|str: give a Value, such as Int, Float, Str, Dict or None): Number of columns to keep, ``0 <= k <= n_features`` (``ValueError`` otherwise), or ``'all'``. One of 'all'. Default: 10.
+// SelectKBestK sets k (int|str: give a Value, such as Int, Float, Str, Dict or None): Number of columns to keep, `0 <= k <= n_features` (`ValueError` otherwise), or `'all'`. One of 'all'. Default: 10.
 func SelectKBestK(v Value) Option {
 	return With("k", v)
 }
@@ -10137,7 +10137,7 @@ func (e *SelectKBest) Scores() ([]float32, error) {
 	return attributeVector[float32](e.base(), "scores_")
 }
 
-// Pvalues returns the fitted attribute pvalues_: p-value of each column, when ``score_func`` returns them.
+// Pvalues returns the fitted attribute pvalues_: p-value of each column, when `score_func` returns them.
 func (e *SelectKBest) Pvalues() ([]float32, error) {
 	return attributeVector[float32](e.base(), "pvalues_")
 }
@@ -13408,7 +13408,7 @@ func (e *IncrementalPCA) NFeaturesIn() (int64, error) {
 
 var incrementalPCAInfo = &estimatorInfo{name: "IncrementalPCA", fit: incrementalPCAFitMethod, methods: []*methodInfo{incrementalPCAFitMethod, incrementalPCAPartialFitMethod, incrementalPCATransformMethod, incrementalPCAInverseTransformMethod}, attributes: []string{"components_", "singular_values_", "mean_", "var_", "explained_variance_", "explained_variance_ratio_", "n_components_", "n_samples_seen_", "noise_variance_", "batch_size_", "n_features_in_"}}
 
-// NMF is Non-negative matrix factorization ``X ~ W @ H``.
+// NMF is Non-negative matrix factorization `X ~ W @ H`.
 //
 // Make it with NewNMF; its options are the NMF* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
 type NMF struct{ *Model }
