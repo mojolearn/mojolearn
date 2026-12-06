@@ -281,8 +281,15 @@ def _fit(slot: _Slot, call: _Call) raises:
         if slot[].kind() != SCALER_KIND_STANDARD:
             raise Error("TypeError: MinMaxScaler.fit takes no sample_weight")
         _dense(call[].weights, "sample_weight", estimator)
-        if call[].weights.rows != call[].x.rows or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        # The public door's words and order (bindings/scaler_door_unpack.mojo `scaler_fit_input`: the rank, then the
+        # length), so a C / R / Mojo caller is refused as a Python caller (lane fam1-f). The `ValueError: ` class word
+        # is kept (lane afam1-f): the door raises these words as ValueError (bindings/py_error_raise.mojo fallthrough,
+        # prefix stripped), and a Python caller that reaches the member itself (a meta / model-selection unit) is
+        # mapped by its own ladder, which keys on the prefix; the old member text carried it, so the class is unchanged.
+        if call[].weights.cols != 1:
+            raise Error("ValueError: sample_weight must be one-dimensional")
+        if call[].weights.rows != call[].x.rows:
+            raise Error("ValueError: sample_weight length differs from X")
         # Under a row index the fold's weights (host row tasks), else as given.
         w_fold = seq_rows_target(call, call[].weights, 1)
         weight = Int(w_fold.unsafe_ptr()) if call[].row_index.rows > 0 else call[].weights.data
@@ -551,8 +558,12 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
     var weight = 0
     if call[].weights.rows > 0:
         _dense(call[].weights, "sample_weight", "StandardScaler")
-        if call[].weights.rows != n or call[].weights.cols != 1:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+        # The public door's words and order (`scaler_fit_input`, as the fit above; lane fam1-f), with the
+        # `ValueError: ` class word kept as the fit's (lane afam1-f).
+        if call[].weights.cols != 1:
+            raise Error("ValueError: sample_weight must be one-dimensional")
+        if call[].weights.rows != n:
+            raise Error("ValueError: sample_weight length differs from X")
         weight = call[].weights.data
     var old = _seen_given(call[].y, d) if (call[].flags & MEMBER_SEEN_GIVEN) != 0 else _seen_held(slot)
     var stats = Int(slot[].stats.unsafe_ptr())

@@ -127,7 +127,16 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,d]"
+          "output": "F32[n,d]",
+          "call_params": [
+            {
+              "name": "copy",
+              "default": null,
+              "value": "bool|None",
+              "read": "None: the constructor's copy; else checked as copy is (`_bool`: 'copy, with_mean and with_std must be bools'); False writes the result back into X when X is a writable C-contiguous float32 buffer (bindings/scaler_standard_public_door.mojo:515 -> bindings/scaler_lifecycle_unpack.mojo:103 `_write_back`)",
+              "in_place": "the C path: the member ALWAYS writes a separate dst and, for copy=False, the result is copied into X after the member returned (the door's order: output buffer, member TRANSFORM, then `_write_back`; nothing is written into X on a refusal). dst must NEVER alias X: core/scaler_core.mojo:544-566 `scaler_transform_core` writes dst, then on a NaN / infinity re-reads X for `scaler_nan_fill` and `_transform_restore`, so an aliased X would be filled from already-transformed words (lane afam1-f)"
+            }
+          ]
         },
         {
           "name": "fit_transform",
@@ -145,7 +154,15 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,d]"
+          "output": "F32[n,d]",
+          "call_params": [
+            {
+              "name": "copy",
+              "default": null,
+              "value": "bool|None",
+              "read": "as transform's copy (bindings/scaler_standard_public_door.mojo:466)"
+            }
+          ]
         },
         {
           "name": "partial_fit",
