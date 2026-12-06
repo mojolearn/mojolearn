@@ -169,7 +169,11 @@ def _mc_bs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     mods.released()
     _ = failed
     if scalar:
-        return PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0]))
+        # THE LAST-USE RULE (lane tfix2-misc): load the word, then name `dst` (the Array's only owner); with
+        # `dst.addr` as its last use the Array was released before the load (test_mcrisk_bs: 1.1e26).
+        var word = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0])
+        _ = dst^
+        return PythonObject(word)
     return dst.keep
 
 
@@ -237,7 +241,11 @@ def _mc_iv(args: PythonObject, context: PythonObject) raises -> PythonObject:
     mods.released()
     _ = failed
     if scalar:
-        return PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0]))
+        # THE LAST-USE RULE (lane tfix2-misc): load the word, then name `dst` (the Array's only owner); with
+        # `dst.addr` as its last use the Array was released before the load (test_mcrisk_bs: 1.1e26).
+        var word = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0])
+        _ = dst^
+        return PythonObject(word)
     return dst.keep
 
 
@@ -460,8 +468,13 @@ def _mc_var(args: PythonObject, context: PythonObject) raises -> PythonObject:
     mods.released()
     _ = failed
     if rank == 1:
+        # THE LAST-USE RULE (lane tfix2-misc): `var_buf.addr` must not be the buffers' last named use, or Mojo
+        # releases each Array (its only owner) before the word is loaded and the float is a freed word
+        # (test_mcrisk_risk: 7.47e20 for 3.0); both are named after the loads.
         var vw = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=var_buf.addr)[0]
         var ew = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=es_buf.addr)[0]
+        _ = var_buf^
+        _ = es_buf^
         return _risk_result(which, args[3], PythonObject(Float64(vw)), PythonObject(Float64(ew)), k)
     return _risk_result(which, args[3], var_buf.keep, es_buf.keep, k)
 
@@ -664,15 +677,23 @@ def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject
     mods.released()
     mcrisk_check_positive_definite(failed, "corr", where)
     if task == 4:
+        # THE LAST-USE RULE (lane tfix2-misc): the words are loaded while `dst` (the Array's only owner) is still
+        # named; a pointer kept past its last use read freed words (test_mcrisk_copula fit_recovers: theta 0).
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst.addr)
         var fit = mcrisk_copula_fit_result(elliptical, d)
         if fit == MCRISK_FIT_THETA:
-            return PythonObject(w[0])
+            var theta = w[0]
+            _ = dst^
+            return PythonObject(theta)
         if fit == MCRISK_FIT_CORR:
-            return PythonObject(w[1])
+            var corr = w[1]
+            _ = dst^
+            return PythonObject(corr)
         return dst.keep
     if single:
-        return PythonObject(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0]))
+        var word = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.addr)[0])
+        _ = dst^
+        return PythonObject(word)
     return dst.keep
 
 
