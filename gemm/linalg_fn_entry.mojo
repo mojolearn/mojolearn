@@ -1185,7 +1185,7 @@ def _svd(a: _IntP, q: _IntP) raises:
                 var ur = lin_svd_tall_run(kit, r_held, False, rtol, s, vt)
                 # `_lin_out(kit, ur)`: U_R's words on the host (cols x cols), the C the TSQR applies
                 var count = kit.r(ur) * kit.c(ur)
-                c_store = _f32_zeros(count)
+                c_store = List[Float32](unsafe_uninit_length=max(count, 1))  # unfilled, as `_lin_out`'s
                 if count > 0:
                     unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(c_store.unsafe_ptr())), src=kit.ptr(ur),
                                   count=count)
