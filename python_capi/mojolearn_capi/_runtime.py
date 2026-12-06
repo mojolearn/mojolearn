@@ -1580,10 +1580,13 @@ class _Estimator:
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, 0, None, None, None, None, None, n_dst, dsts, ranks, shapes, dtypes,
                                 slot.flags, value, byref(result))
+        # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
+        # mojolearn_core_last_error ... before that thread's next call that may refuse")
+        text = _text_of_error("call_named", rc) if rc else None
         if result.value:
             _result_free(result.value)  # an offered method writes its one output into dst; a RESULT kept is freed
-        if rc:
-            _raise("call_named", rc)
+        if text is not None:
+            raise _exception(text)
 
     # ---- attributes by name
 
@@ -1866,9 +1869,10 @@ def _function_call(f, arrays, values):
                             ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes, values_out, no,
                             byref(result))
         if rc:
+            text = _text_of_error("function_call", rc)  # read before any other call on this thread
             if result.value:
                 _result_free(result.value)
-            _raise("function_call", rc)
+            raise _exception(text)
         try:
             scalar = 0
             for k in range(no):
