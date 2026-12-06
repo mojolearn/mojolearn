@@ -8,7 +8,7 @@ Scanpy's `**kwds`, read only by method='logreg', which this door hands whole to 
 UNPACK: the method words, the group labels as int32 codes (`classical_encode_labels`, f_classif's encoder: the
 group labels sorted as `classes`), the reference group's code, X as dense float32 rows (`xprep_values`) or as CSR
 (any object holding CSR buffers `indptr`, `indices`, `data` and `shape`, read as attributes; nothing of SciPy is
-imported or called). RUN: ONE x_prep program (bindings/prep_markers_run.mojo `marker_stage`, the units of
+imported or called). RUN: ONE x_prep program (x_prep/prep_markers_run.mojo `marker_stage`, the units of
 x_prep/markers.mojo): X and the codes go to the device once, the blocks of genes are stages over one reused
 device block, and the stages over the whole result (the row-major results and the sorted layout) read the blocks'
 results on the device; then the float64 p-values and adjusted p-values on the host (`_marker_pvalues`, lane
@@ -184,7 +184,7 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject, base: Python
         raise Error("ValueError: rank_genes_groups: could not calculate statistics for group "
                     + String(py_call(b.str, classes[small])) + " since it holds fewer than two cells")
     var kept = len(keep)
-    # RUN: ONE program (bindings/prep_markers_run.mojo `marker_stage`). X and the codes go to the device once;
+    # RUN: ONE program (x_prep/prep_markers_run.mojo `marker_stage`). X and the codes go to the device once;
     # the gene blocks (a memory bound, `sp_chunk_width`) are its stages over one reused device block and their
     # results stay on the device until the sorted result below is read.
     var fin = EncProg()
@@ -248,7 +248,7 @@ def prep_rank_genes_call(args: PythonObject, context: PythonObject, base: Python
 
 
 # Lane L6g (pyout-w6-FW): `_compact_rows` and `_marker_pvalues` (with `_TAIL_CHUNK`) moved unchanged, parallel form
-# intact, to bindings/prep_markers_run.mojo (`marker_compact_rows`, `marker_pvalues`): RUN over the run's host words.
+# intact, to x_prep/prep_markers_run.mojo (`marker_compact_rows`, `marker_pvalues`): RUN over the run's host words.
 
 
 def _f64_rows(values: List[Float64], d: Int, keep: List[Int], width: Int, context: PythonObject,
