@@ -306,6 +306,10 @@ def _brier(c: OracleCase) raises -> List[List[Float64]]:
     _ = len(s)
     _ = len(tt)
     _ = len(te)
+    # the times the run read and the scores it wrote stay alive past it on the integrated branch too, where neither
+    # is named again (nfix 2026-12-06, AGENTS.md part 6 lifetimes)
+    _ = len(times)
+    _ = len(scores)
     var res = List[List[Float64]]()
     if c.word("INTEGRATED", 0) != 0:
         res.append(area^)
@@ -388,6 +392,17 @@ def _cox(c: OracleCase) raises -> List[List[Float64]]:
     _ = len(ent)
     _ = len(beta0)
     _ = len(pen)
+    # every output the fit writes through the request stays alive past it (nfix 2026-12-06, AGENTS.md part 6: Mojo
+    # frees a local at its last named use). out_mean, out_grad, out_hess, out_hazard and out_survival were never
+    # named again, so they were freed before cox_fit_host ran; the fit's own buffers (steps.d, the work rows) took
+    # their blocks and publish_fit / the baseline then wrote into them: log_likelihood_null_ (evaluated last) read a
+    # mixed state (-722.58 for lifelines' -733.82, above the maximum) while log_likelihood_ (before the writes) was
+    # right, and the heap broke (test_cox_ll_null_probe rc 139 in List._realloc, the Linux run of 77389f4a07).
+    _ = len(out_mean)
+    _ = len(out_grad)
+    _ = len(out_hess)
+    _ = len(out_hazard)
+    _ = len(out_survival)
     var params = List[Float64](length=p, fill=0.0)
     var se = List[Float64](length=p, fill=0.0)
     for j in range(p):  # small-loop(p: coefficients, the door's PACK)
