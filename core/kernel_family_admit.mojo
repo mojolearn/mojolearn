@@ -59,6 +59,21 @@ comptime KERNEL_WEIGHTS_NONFINITE: StaticString = "Input sample_weight contains 
 comptime KERNEL_WEIGHTS_NEGATIVE: StaticString = "Negative values in data passed to `sample_weight`"
 comptime KERNEL_WEIGHTS_ZERO: StaticString = "Sample weights must contain at least one non-zero number."
 
+#: `call.flags` of a KernelRidge MEMBER_OP_FIT, family-local (read only by kernel_methods/kernel_ridge_member.mojo
+#: `_fit`; core/member_abi.mojo's family-local note gives 2^57 as the next free bit): y was tested finite by
+#: `kernel_ridge_admit_fit` in the door's words, so the member does not scan y a second time (lane afam1-b: ONE
+#: pass over y on the C path). 0 (the default, every existing caller): the member tests y itself, in its own words.
+comptime KERNEL_RIDGE_Y_TESTED = 144115188075855872
+
+
+def kernel_family_fit_flags(family: Int) -> Int:
+    """The family-local FIT flags the C door ORs into the FIT call after `kernel_family_host_admit` ran for that
+    fit (core/member_host_door.mojo `_fit_steps`, the wiring lane's one line): KernelRidge's KERNEL_RIDGE_Y_TESTED
+    (its y was scanned here). 0 for every other family. One compare per fit."""
+    if family == MEMBER_FAMILY_KERNEL_RIDGE:
+        return KERNEL_RIDGE_Y_TESTED
+    return 0
+
 
 def kernel_family_estimator(family: Int, kind: Int) -> String:
     """The public class name of a KernelSvm / KernelRidge member kind ("" for another family or kind)."""
@@ -102,7 +117,8 @@ def kernel_svm_admit_fit(kind: Int, x: MemberMatrix, y: MemberMatrix, classes: I
 
 def kernel_ridge_admit_fit(x: MemberMatrix, y: MemberMatrix) raises:
     """A KernelRidge fit's y finite test in the door's words (`kernel_public_finite`), before the member's y rows
-    and X tests (the member makes those in the door's words)."""
+    and X tests (the member makes those in the door's words). The only scan of y on the C path: the wiring sets
+    `kernel_family_fit_flags` (KERNEL_RIDGE_Y_TESTED) on the FIT call, and the member then skips its own y scan."""
     if not _finite_f32(y):
         raise Error("ValueError: Input y contains NaN or infinity")
 
