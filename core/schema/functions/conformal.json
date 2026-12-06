@@ -71,7 +71,7 @@
       "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "bx": {"int": 10}},
       "arrays": [
         {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a] or [a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "y_intervals", "role": "intervals", "dtypes": ["F64"], "shape": "[b,bc,bx]", "pack": {"address": 1}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <f8 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='float64')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions (the C function call takes three: a two-dimensional block is given as (n_samples, 2, 1))"}
+        {"name": "y_intervals", "role": "intervals", "dtypes": ["F64"], "shape": "[b,bc] or [b,bc,bx]", "pack": {"address": 1}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <f8 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='float64')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -90,7 +90,7 @@
       "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 3, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
       "dims": {"a": {"int": 0}, "ac": {"int": 5}, "ax": {"int": 10}},
       "arrays": [
-        {"name": "y_intervals", "role": "intervals", "dtypes": ["F64"], "shape": "[a,ac,ax]", "pack": {"address": 0}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <f8 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='float64')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions (the C function call takes three: a two-dimensional block is given as (n_samples, 2, 1))"}
+        {"name": "y_intervals", "role": "intervals", "dtypes": ["F64"], "shape": "[a,ac] or [a,ac,ax]", "pack": {"address": 0}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <f8 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='float64')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -110,7 +110,7 @@
       "dims": {"a": {"int": 0}, "ac": {"int": 5}, "b": {"int": 1}, "bc": {"int": 6}, "bx": {"int": 10}},
       "arrays": [
         {"name": "y_true", "role": "labels", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[a] or [a,ac]", "pack": {"address": 0}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
-        {"name": "y_pred_set", "role": "sets", "dtypes": ["U8"], "shape": "[b,bc,bx]", "pack": {"address": 1}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <u1 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='uint8')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions (the C function call takes three: a two-dimensional block is given as (n_samples, n_classes, 1))"}
+        {"name": "y_pred_set", "role": "sets", "dtypes": ["U8"], "shape": "[b,bc] or [b,bc,bx]", "pack": {"address": 1}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <u1 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='uint8')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -129,7 +129,7 @@
       "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 5, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 24, "floats": 2},
       "dims": {"a": {"int": 0}, "ac": {"int": 5}, "ax": {"int": 10}},
       "arrays": [
-        {"name": "y_pred_set", "role": "sets", "dtypes": ["U8"], "shape": "[a,ac,ax]", "pack": {"address": 0}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <u1 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='uint8')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions (the C function call takes three: a two-dimensional block is given as (n_samples, n_classes, 1))"}
+        {"name": "y_pred_set", "role": "sets", "dtypes": ["U8"], "shape": "[a,ac] or [a,ac,ax]", "pack": {"address": 0}, "dtype_text": "TypeError: {fn}: {name} must be a C-contiguous <u1 array (as this module returns it); convert with numpy.ascontiguousarray({name}, dtype='uint8')", "shape_text": "ValueError: {fn}: {name} must have two or three dimensions"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
