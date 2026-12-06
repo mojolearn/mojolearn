@@ -18,7 +18,8 @@ U8; its byte count is the result word). One form for all ten, so an adapter deco
 ~/mojolearn-evidence/briefs-20261206/p3-f9-RESULT.md: the U8 output dtype and the "json" text marker).
 
 THE OPERATION WORD (RUNTIME_OP_*), THE REQUEST (borrowed until return):
-  addresses (RUNTIME_ADDRESSES): 0 the output bytes, 1 text a (a lent TEXT param), 2 text b (0: None), 3 digest's array
+  addresses (RUNTIME_ADDRESSES, 6): 0 the output bytes, 1 text a (a lent TEXT param), 2 text b (0: None), 3 digest's
+            array, 4 / 5 check_verdict's gpu / cpu ARRAY LIST tables (0 for every other op)
   ints (RUNTIME_INTS): 0 the output capacity in bytes, 1 text a's length, 2 text b's length, 3 `use` (0 inference,
             1 training: the schema's enum code), 4 the array's rows, 5 its columns, 6 its dtype (MEMBER_*), 7 its rank
             (1 or 2; the SHARED NEED `rank_pack`: (n,) and (n, 1) hash differently in Python)
@@ -83,15 +84,16 @@ comptime RUNTIME_OP_ACTIVITY_END = 14
 comptime RUNTIME_OP_CHECK_VERDICT = 15
 comptime RUNTIME_OPERATION_COUNT = 16
 #: check_verdict's two ARRAY LISTs (core/function_call.mojo's table: unnamed, any_rank items of 4 words: address, cols,
-#: dtype, shape block) at addresses 4 (the gpu side's outputs) and 5 (the cpu side's); the other ops keep 4 addresses
-comptime RUNTIME_ADDRESSES_CHECK = 6
+#: dtype, shape block) at addresses 4 (the gpu side's outputs) and 5 (the cpu side's). Lane GENFIX3: every op's request
+#: has the 6 addresses (RUNTIME_ADDRESSES; the other ops leave 4 and 5 zero), one layout for the table's rows
+#: (core/schema/functions/runtime.json, host.json); W2-CORE's second count RUNTIME_ADDRESSES_CHECK is gone
 #: The format word of the activity record (bindings/_mojolearn_core_host.mojo `activity_end_binding`, read by
 #: _check_both.py ACTIVITY_FORMAT)
 comptime RUNTIME_ACTIVITY_FORMAT = "mojolearn-activity-record/1"
 #: _check_both.py HEAD_VALUES: the first values a side's output is described by
 comptime RUNTIME_HEAD_VALUES = 4
 comptime RUNTIME_HOST_PENDING_TEXT = "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
-comptime RUNTIME_ADDRESSES = 4
+comptime RUNTIME_ADDRESSES = 6
 comptime RUNTIME_INTS = 8
 comptime RUNTIME_FLOATS = 0
 
@@ -478,10 +480,9 @@ def runtime_check_verdict(gpu_table: Int, cpu_table: Int) raises -> String:
 def runtime_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        # 4 addresses for every op, 6 for check_verdict (its two side tables at 4 and 5; lane W2-CORE)
-        var wanted = RUNTIME_ADDRESSES_CHECK if operation == RUNTIME_OP_CHECK_VERDICT else RUNTIME_ADDRESSES
-        if (na < wanted or na > RUNTIME_ADDRESSES_CHECK or np != RUNTIME_INTS or nf != RUNTIME_FLOATS or not aa
-                or not pp or not result):
+        # 6 addresses for every op (check_verdict's two side tables at 4 and 5; lane GENFIX3: one request layout)
+        if (na != RUNTIME_ADDRESSES or np != RUNTIME_INTS or nf != RUNTIME_FLOATS or not aa or not pp
+                or not result):
             raise Error("RuntimeError: runtime entry: the request layout differs")
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
