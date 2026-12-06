@@ -1,0 +1,531 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE NLME FAMILY (50) AS A MEMBER (lane N-NLME, pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.1 row
+N-NLME): `NonlinearMixedEffects` (bindings/mojolearn/_pmx_estimator.py) as a state of the C library made by name
+(core/schema/nlme.json), with no Python object and no table a Python image publishes.
+
+ONE BODY. The constructor values are read by nlme/settings_words.mojo (the door's `_parse` readings) into the NEW
+words; every operation runs nlme/fit_entry.mojo (the door's RUN and PACK as typed Mojo) over THIS LIBRARY'S COLUMN,
+chosen at compile time: the host column nlme/host_column.mojo `NlmeHostColumn` in a CPU library, the device column
+nlme/device_column.mojo `NlmeDeviceColumn` in a GPU library (the bodies the door's routes and units run: nlme/
+host_ops.mojo, nlme/device_ops.mojo). The subjects are the independent units: the host column runs them across the
+host's cores, the device column on the GPU.
+
+THE MEMBER ENTRY `nlme_member_v2` (core/member_abi.mojo), one kind (0):
+  NEW        the NEW words (core/schema/nlme.json: nlme/settings_words.mojo NW_*, 220 and the refusal texts) are kept;
+             nothing is refused (Python's constructor refuses nothing)
+  FIT        x: the record table (float32 rows x 2 or 10 + c: ID, TIME[, AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV
+             ...]), y: DV. In the door's order: the constructor values' packed refusal, `nlme_request`, SAEM's values
+             (method='saem'), the records, the column's fit; the fitted blocks below replace the state's
+  PREDICT    no query: predict (option word 0: kind, 0 'ipred', 1 'pred'); x the record table; dst n float32 values
+             (n x 1 or 1 x n). Not fitted: NotFittedError, after the constructor values' checks (the door's order)
+             query 0: simulate (option words 0 seed, 1 n_replicates, 0 None); dst r x n float32, r = n_replicates or 1
+             (the elements r * n in any rows x cols the caller sized); an unfitted state simulates from the initial
+             estimates (the door's `_fitted_phi(required=False)`)
+             queries 1 (to_nmtran) and 2 (from_nmtran): c_pending in the schema (refused before the member)
+  OUTPUTS    PREDICT: one float32 column
+  EXPORT     the fitted blocks MEMBER_BLOCK_FAMILY + 0 .. 28 and MEMBER_BLOCK_SCALARS (core/schema/nlme.json
+             attributes; + 28 the fitted phi, the door's `_nlme_phi`, which predict and simulate read): by name, or by
+             index 0 .. 29 (29 SCALARS). A fit of another method exports SAEM's five blocks empty (0 x 0)
+  IMPORT     the same blocks back, MEMBER_IMPORT_DONE on the last: the state is fitted (save / load, lane S1)
+
+WHAT IS NOT SERVED (refused in words, never different): the record columns as method keywords (the C form is X: the
+schema refuses AMT ... COV by name); to_nmtran, from_nmtran and the nm_* attributes (no C constructor from a control
+stream yet: core/schema/nlme.json c_pending); a seed above 2**53 (the reader's float64 option word).
+
+SECOND BINARY: compiled into the C library only. Its state store is a process slot by name,
+`MojolearnNlmeMemberStoreV1` (a handle of another library's store is refused by the generation check of its own
+store); the device column's DeviceContext is the family's one named slot (nlme/device_backend.mojo), shared safely
+with a Python image of the family in the same process, as every nlme GPU image shares it today. Nothing here
+publishes a member entry or a unit table (the unit tables are the Python images'; this library calls the columns'
+bodies directly: no table is published twice).
+
+Cost (AGENTS.md "Care"): NEW copies the words once. Each public call decodes the words (a few hundred, small loops
+over the model's parameters) and runs `nlme_request` once, as the door's `_parse` does per call; the record table is
+split once (one parallel pass over the rows); the fitted blocks are the door's PACK arrays, built once per fit.
+Nothing per record in a serial loop; nothing per subject on the host but what the columns do.
+"""
+from std.sys.info import size_of
+from std.memory import unsafe_memcpy
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HOST,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
+    MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+)
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from nlme.fit import NlmeColumn
+from nlme.host_column import NlmeHostColumn
+from nlme.device_column import NlmeDeviceColumn
+from nlme.saem_types import SaemSettings
+from nlme.settings_words import NW_WORDS, NW_MODEL, NW_NCOV_NEEDED
+from nlme.fit_entry import (
+    NlmeFitted, NlmeRecordTable, nlme_request_of_words, nlme_is_saem, nlme_saem_of_words,
+    nlme_record_table, nlme_fit_run, nlme_predict_run, nlme_simulate_run, NLME_F64_BLOCKS, NLME_F32_BLOCKS,
+    NLME_MESSAGE_TEXTS,
+)
+
+comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+comptime _CHUNK = 64
+comptime _INDEX_SPAN = 16777216
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+
+#: The query codes of PREDICT (core/schema/nlme.json "query")
+comptime NLME_QUERY_SIMULATE = 0
+comptime NLME_QUERY_TO_NMTRAN = 1
+comptime NLME_QUERY_FROM_NMTRAN = 2
+
+#: The export blocks (core/schema/nlme.json attributes): FAMILY + 0 .. 15 float64, + 16 .. 21 float32, + 22 / + 23 /
+#: + 26 SAEM's float64, + 24 / + 25 SAEM's float32, + 27 the covariance message's code, + 28 the fitted phi
+comptime NLME_BLOCK_SAEM_COV = 22
+comptime NLME_BLOCK_SAEM_SE = 23
+comptime NLME_BLOCK_SAEM_MEAN = 24
+comptime NLME_BLOCK_SAEM_VAR = 25
+comptime NLME_BLOCK_SAEM_HISTORY = 26
+comptime NLME_BLOCK_MESSAGE = 27
+comptime NLME_BLOCK_PHI = 28
+comptime NLME_FAMILY_BLOCKS = 29
+#: by index: 0 .. 28 the family blocks, 29 SCALARS
+comptime NLME_BLOCK_COUNT = 30
+
+comptime _NOT_FITTED = "NotFittedError: This NonlinearMixedEffects instance is not fitted yet. Call 'fit' first."
+
+
+# ---------------------------------------------------------------- the state store
+
+
+struct NlmeMemberSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var words: List[Float64]
+    var fitted: Bool
+    var imported: List[Bool]       # a restore's blocks seen (NLME_BLOCK_COUNT)
+    var f64: List[List[Float64]]   # FAMILY + 0 .. 15, then SAEM's cov / se / history
+    var f32: List[List[Float32]]   # FAMILY + 16 .. 21, then SAEM's cond mean / var
+    var rows64: List[Int]
+    var rows32: List[Int]
+    var scalars: List[Float64]
+    var message: List[Float64]
+    var phi: List[Float64]
+    var saem: Bool
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.words = List[Float64]()
+        self.fitted = False
+        self.imported = List[Bool]()
+        self.f64 = List[List[Float64]]()
+        self.f32 = List[List[Float32]]()
+        self.rows64 = List[Int]()
+        self.rows32 = List[Int]()
+        self.scalars = List[Float64]()
+        self.message = List[Float64]()
+        self.phi = List[Float64]()
+        self.saem = False
+
+
+struct NlmeMemberStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[NlmeMemberSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # Side-effect-free even when the process slot's initializers race.
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[NlmeMemberSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[NlmeMemberStore, "MojolearnNlmeMemberStoreV1", 2]
+comptime _SlotPtr = MutPointer[NlmeMemberSlot, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    # Under the store's lock; a chunk's buffer never grows.
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[NlmeMemberSlot]()
+
+
+def _mint(var words: List[Float64]) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live NLME member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[NlmeMemberSlot](length=_CHUNK, fill=NlmeMemberSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
+        slot[].generation += 1
+        slot[].live = True
+        slot[].words = words^
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _SlotPtr(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            var empty = NlmeMemberSlot()
+            empty.generation = slot[].generation
+            slot[] = empty^
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+# ---------------------------------------------------------------- the operations
+
+
+def _records(slot: _SlotPtr, call: _CallPtr, with_dv: Bool) raises -> NlmeRecordTable:
+    """The call's record table (x) and DV (y, fit) as the door's admitted columns (nlme/fit_entry.mojo)."""
+    ref x = call[].x
+    if not x.given() or x.home != MEMBER_HOME_HOST or x.dtype != MEMBER_F32:
+        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects takes X, the records, as a host float32 "
+                    "table (rows x 2 or 10 and more columns)")
+    var dv = 0
+    var dv_rows = 0
+    if with_dv and call[].y.given():
+        ref y = call[].y
+        if y.home != MEMBER_HOME_HOST or y.dtype != MEMBER_F32 or y.stride != y.cols or y.offset != 0:
+            raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects takes y, DV, as a host float32 vector")
+        dv = y.data
+        dv_rows = y.rows * y.cols
+    return nlme_record_table(x.data, x.rows, x.cols, x.stride, x.offset, dv, dv_rows, with_dv,
+                             Int(slot[].words[NW_MODEL]), Int(slot[].words[NW_NCOV_NEEDED]))
+
+
+def _option(call: _CallPtr, at: Int, default: Float64) -> Float64:
+    """Option word `at` of the call's method keywords (MEMBER_FIT_OPTIONS), else `default` (not given)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= at:
+        return default
+    return _F64P(unsafe_from_address=call[].params)[at]
+
+
+def _keep(slot: _SlotPtr, var fitted: NlmeFitted):
+    """The fit's blocks into the state (replacing the previous fit's), the SAEM blocks empty for another method."""
+    swap(slot[].f64, fitted.f64)
+    swap(slot[].f32, fitted.f32)
+    swap(slot[].rows64, fitted.rows64)
+    swap(slot[].rows32, fitted.rows32)
+    swap(slot[].scalars, fitted.scalars)
+    swap(slot[].message, fitted.message)
+    swap(slot[].phi, fitted.phi)
+    slot[].saem = fitted.saem
+    while len(slot[].f64) < NLME_F64_BLOCKS + 3:  # small-loop(SAEM's three float64 blocks of another method's fit)
+        slot[].f64.append(List[Float64]())
+        slot[].rows64.append(0)
+    while len(slot[].f32) < NLME_F32_BLOCKS + 2:  # small-loop(SAEM's two float32 blocks)
+        slot[].f32.append(List[Float32]())
+        slot[].rows32.append(0)
+    slot[].fitted = True
+
+
+def _run_fit[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
+    # the door's order (bindings/nlme_native_door.mojo `_nlme_fit`): the constructor values (packed refusal, then
+    # nlme_request), SAEM's values, the records, the column's fit
+    var req = nlme_request_of_words(slot[].words)
+    var saem = nlme_is_saem(slot[].words)
+    var sst = SaemSettings()
+    if saem:
+        sst = nlme_saem_of_words(slot[].words)
+    var table = _records(slot, call, True)
+    var fitted = nlme_fit_run[C](req, saem, sst, table)
+    _ = table^
+    _keep(slot, fitted^)
+
+
+def _write_dst(call: _CallPtr, values: List[Float32], what: String) raises:
+    """The float32 output into the caller's dst (its elements must be the output's: rows x cols any shape)."""
+    ref dst = call[].dst
+    if not dst.given() or dst.home != MEMBER_HOME_HOST or dst.dtype != MEMBER_F32:
+        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects." + what + " writes a host float32 dst")
+    var n = len(values)
+    if dst.rows * dst.cols != n or (dst.stride != dst.cols and dst.rows > 1) or dst.offset != 0:
+        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects." + what + " writes " + String(n)
+                    + " float32 values into a dense dst; got " + String(dst.rows) + " x " + String(dst.cols))
+    if n > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.data), src=values.unsafe_ptr(), count=n)
+
+
+def _run_predict[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
+    # the door's order (`_nlme_predict`): the constructor values, the fitted check, kind, the records
+    var req = nlme_request_of_words(slot[].words)
+    if not slot[].fitted:
+        raise Error(_NOT_FITTED)
+    var pred = _option(call, 0, 0.0) == 1.0
+    var table = _records(slot, call, False)
+    var fitted = NlmeFitted()
+    fitted.phi = slot[].phi.copy()
+    swap(fitted.f32, slot[].f32)  # the fitted ids and etas read in place (moved, never copied), given back below
+    try:
+        var out = nlme_predict_run[C](req^, table, fitted, pred)
+        swap(fitted.f32, slot[].f32)
+        _write_dst(call, out, "predict")
+    except error:
+        if len(fitted.f32) > 0:
+            swap(fitted.f32, slot[].f32)
+        raise error^
+    _ = table^
+
+
+def _run_simulate[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
+    # the door's order (`_nlme_simulate`): the constructor values, the fitted phi when fitted, seed, n_replicates
+    # (checked by the schema's call stage, its keywords' words), the records, the size
+    var req = nlme_request_of_words(slot[].words)
+    var phi = slot[].phi.copy() if slot[].fitted else List[Float64]()
+    var seed = Int(_option(call, 0, 0.0))
+    var reps = Int(_option(call, 1, 0.0))
+    var table = _records(slot, call, False)
+    var out = nlme_simulate_run[C](req^, table, phi, seed, reps if reps >= 1 else 1)
+    _ = table^
+    _write_dst(call, out, "simulate")
+
+
+def _column_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """This library's column (module note), chosen at compile time."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _run_fit[NlmeHostColumn](slot, call)
+    else:
+        _run_fit[NlmeDeviceColumn](slot, call)
+
+
+def _column_predict(slot: _SlotPtr, call: _CallPtr) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _run_predict[NlmeHostColumn](slot, call)
+    else:
+        _run_predict[NlmeDeviceColumn](slot, call)
+
+
+def _column_simulate(slot: _SlotPtr, call: _CallPtr) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _run_simulate[NlmeHostColumn](slot, call)
+    else:
+        _run_simulate[NlmeDeviceColumn](slot, call)
+
+
+# ---------------------------------------------------------------- export / import
+
+
+def _block_of(call: _CallPtr) raises -> Int:
+    """The block the call names (a name, or with MEMBER_BLOCK_BY_INDEX an index 0 .. NLME_BLOCK_COUNT - 1)."""
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= NLME_BLOCK_COUNT:
+            raise Error("member ABI: a NonlinearMixedEffects member has " + String(NLME_BLOCK_COUNT) + " blocks")
+        block = MEMBER_BLOCK_SCALARS if block == NLME_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
+    if block != MEMBER_BLOCK_SCALARS and (block < MEMBER_BLOCK_FAMILY
+                                          or block >= MEMBER_BLOCK_FAMILY + NLME_FAMILY_BLOCKS):
+        raise Error("member ABI: a NonlinearMixedEffects member has no block " + String(block))
+    return block
+
+
+def _f64_at(k: Int) -> Int:
+    """The f64 list of family block k (-1: not a float64 block)."""
+    if k < NLME_F64_BLOCKS:
+        return k
+    if k == NLME_BLOCK_SAEM_COV:
+        return NLME_F64_BLOCKS
+    if k == NLME_BLOCK_SAEM_SE:
+        return NLME_F64_BLOCKS + 1
+    if k == NLME_BLOCK_SAEM_HISTORY:
+        return NLME_F64_BLOCKS + 2
+    return -1
+
+
+def _f32_at(k: Int) -> Int:
+    """The f32 list of family block k (-1: not a float32 block)."""
+    if k >= NLME_F64_BLOCKS and k < NLME_F64_BLOCKS + NLME_F32_BLOCKS:
+        return k - NLME_F64_BLOCKS
+    if k == NLME_BLOCK_SAEM_MEAN:
+        return NLME_F32_BLOCKS
+    if k == NLME_BLOCK_SAEM_VAR:
+        return NLME_F32_BLOCKS + 1
+    return -1
+
+
+def _view64(values: List[Float64], rows: Int) -> MemberMatrix:
+    var n = len(values)
+    if n == 0 or rows <= 0:
+        return MemberMatrix(Int(values.unsafe_ptr()), 0, 0, MEMBER_F64)
+    return MemberMatrix(Int(values.unsafe_ptr()), rows, n // rows, MEMBER_F64)
+
+
+def _view32(values: List[Float32], rows: Int) -> MemberMatrix:
+    var n = len(values)
+    if n == 0 or rows <= 0:
+        return MemberMatrix(Int(values.unsafe_ptr()), 0, 0, MEMBER_F32)
+    return MemberMatrix(Int(values.unsafe_ptr()), rows, n // rows, MEMBER_F32)
+
+
+def _export(slot: _SlotPtr, call: _CallPtr) raises:
+    """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
+    if not slot[].fitted:
+        raise Error(_NOT_FITTED)
+    var block = _block_of(call)
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    else:
+        var k = block - MEMBER_BLOCK_FAMILY
+        var i64 = _f64_at(k)
+        var i32 = _f32_at(k)
+        if i64 >= 0:
+            call[].dst = _view64(slot[].f64[i64], slot[].rows64[i64])
+        elif i32 >= 0:
+            call[].dst = _view32(slot[].f32[i32], slot[].rows32[i32])
+        elif k == NLME_BLOCK_MESSAGE:
+            if Int(slot[].message[0]) < 0 or Int(slot[].message[0]) >= NLME_MESSAGE_TEXTS:
+                raise Error("RuntimeError: mojolearn core: the covariance step's message is not one the schema lists")
+            call[].dst = MemberMatrix(Int(slot[].message.unsafe_ptr()), 1, 1, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].phi.unsafe_ptr()), 1, len(slot[].phi), MEMBER_F64)
+    call[].block = block
+    call[].out_cols = NLME_BLOCK_COUNT
+
+
+def _import(slot: _SlotPtr, call: _CallPtr) raises:
+    """Copy one fitted block in; MEMBER_IMPORT_DONE (on the last) checks every block was given: the state is fitted."""
+    if len(slot[].imported) != NLME_BLOCK_COUNT:
+        # a restore starts: the previous fit goes
+        slot[].fitted = False
+        slot[].imported = List[Bool](length=NLME_BLOCK_COUNT, fill=False)
+        slot[].f64 = List[List[Float64]](length=NLME_F64_BLOCKS + 3, fill=List[Float64]())
+        slot[].f32 = List[List[Float32]](length=NLME_F32_BLOCKS + 2, fill=List[Float32]())
+        slot[].rows64 = List[Int](length=NLME_F64_BLOCKS + 3, fill=0)
+        slot[].rows32 = List[Int](length=NLME_F32_BLOCKS + 2, fill=0)
+        slot[].scalars = List[Float64](length=17, fill=0.0)
+        slot[].message = List[Float64](length=1, fill=0.0)
+        slot[].phi = List[Float64]()
+        slot[].saem = nlme_is_saem(slot[].words)
+    var block = call[].block
+    var empty = call[].x.rows == 0 or call[].x.cols == 0
+    var count = call[].x.rows * call[].x.cols
+    if block == MEMBER_BLOCK_SCALARS:
+        if not call[].x.dense_host(MEMBER_F64) or count != 17:
+            raise Error("member ABI: the NonlinearMixedEffects scalars block is 17 host float64 words")
+        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=17)
+        slot[].imported[NLME_BLOCK_COUNT - 1] = True
+    elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + NLME_FAMILY_BLOCKS:
+        var k = block - MEMBER_BLOCK_FAMILY
+        var i64 = _f64_at(k)
+        var i32 = _f32_at(k)
+        if i32 >= 0:
+            if not empty and not call[].x.dense_host(MEMBER_F32):
+                raise Error("member ABI: NonlinearMixedEffects block " + String(block) + " is host float32")
+            var values = List[Float32](length=count, fill=Float32(0.0))
+            if count > 0:
+                unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+            slot[].f32[i32] = values^
+            slot[].rows32[i32] = call[].x.rows
+        else:
+            if not empty and not call[].x.dense_host(MEMBER_F64):
+                raise Error("member ABI: NonlinearMixedEffects block " + String(block) + " is host float64")
+            var values = List[Float64](length=count, fill=0.0)
+            if count > 0:
+                unsafe_memcpy(dest=values.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
+            if i64 >= 0:
+                slot[].f64[i64] = values^
+                slot[].rows64[i64] = call[].x.rows
+            elif k == NLME_BLOCK_MESSAGE:
+                if count != 1:
+                    raise Error("member ABI: the NonlinearMixedEffects message block is one float64 code")
+                slot[].message = values^
+            else:
+                slot[].phi = values^
+        slot[].imported[k] = True
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a NonlinearMixedEffects member has no block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    for i in range(NLME_BLOCK_COUNT):  # small-loop(the blocks of a restore)
+        var saem_block = (i == NLME_BLOCK_SAEM_COV or i == NLME_BLOCK_SAEM_SE or i == NLME_BLOCK_SAEM_MEAN
+                          or i == NLME_BLOCK_SAEM_VAR or i == NLME_BLOCK_SAEM_HISTORY)
+        if not slot[].imported[i] and not (saem_block and not slot[].saem):
+            raise Error("member ABI: a fitted NonlinearMixedEffects state needs all " + String(NLME_BLOCK_COUNT)
+                        + " blocks (block index " + String(i) + " is missing)")
+    slot[].imported = List[Bool]()
+    slot[].fitted = True
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _nlme_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallPtr(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return _CAPABILITIES
+    if operation == MEMBER_OP_NEW:
+        if call[].param_count < NW_WORDS or not call[].params:
+            raise Error("member ABI: a NonlinearMixedEffects member takes at least " + String(NW_WORDS) + " words")
+        var given = _F64P(unsafe_from_address=call[].params)
+        var words = List[Float64](length=call[].param_count, fill=0.0)
+        for i in range(call[].param_count):  # small-loop(the NEW words: 220 and the refusal texts)
+            words[i] = given[i]
+        call[].state = _mint(words^)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        if call[].flags != MEMBER_OP_PREDICT:
+            member_unsupported("NonlinearMixedEffects", call[].flags)
+        call[].out_cols = 1
+        call[].classes = 0
+        call[].out_dtype = MEMBER_F32
+        return 0
+    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    if operation == MEMBER_OP_FIT:
+        _column_fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        _column_predict(slot, call)
+    elif operation == MEMBER_OP_PREDICT and call[].block == NLME_QUERY_SIMULATE:
+        _column_simulate(slot, call)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    elif operation == MEMBER_OP_IMPORT:
+        _import(slot, call)
+    else:
+        member_unsupported("NonlinearMixedEffects", operation)
+    return 0
+
+
+def nlme_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                   result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the NLME family (schema `MEMBER_ABI`)."""
+    try:
+        var word = _nlme_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
