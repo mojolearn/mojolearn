@@ -9,7 +9,8 @@ never raise).
                          constructor and set_params, so at construction): None packs p = 2.0; a dict's keys must be
                          strings ("TypeError: UMAP metric_kwds requires exact string keys"); with metric='minkowski'
                          its 'p' (default 2.0) must be a finite float32 value ("ValueError: UMAP metric_kwds['p'] must
-                         be a finite float32 value", `umap_scalar`) and positive ("ValueError: UMAP minkowski p must
+                         be a finite float32 value", `umap_scalar`), rounded to float32 as `umap_scalar` answers it,
+                         and positive ("ValueError: UMAP minkowski p must
                          be positive"); every other key (every key for another metric) is refused naming the sorted
                          keys and the metric ("ValueError: UMAP metric_kwds [...] are not used by metric=..."). The
                          p, as the door's float64 `extras[1]`, into the pack word (NEW word 13, the member's metric
@@ -64,6 +65,10 @@ def umap_metric_kwds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
         if not (power - power == 0.0) or power > _F32_MAX or power < -_F32_MAX:
             _ = schema_hook_refuse(validate, "ValueError: UMAP metric_kwds['p'] must be a finite float32 value")
             return
+        # `umap_scalar` answers the float32 value (`Float64(Float32(result))`, bindings/umap_parameters_native_door.mojo
+        # :128), and the door tests and packs that (audit-p3-m-mani: the lane packed the unrounded float64, so a p
+        # such as 3.3 gave the C fit other distances, and other bits, than the Python fit on the same column)
+        power = Float64(Float32(power))
         if not power > 0.0:
             _ = schema_hook_refuse(validate, "ValueError: UMAP minkowski p must be positive")
             return
