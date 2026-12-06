@@ -159,7 +159,8 @@ struct RPProjectRequest(Copyable, Movable):
     var rows: Int
     var width: Int
     var matrix_rows: Int
-    var tiled: Int         # 0 plain product, 1 tiled, 2 tiled and X not yet tested finite
+    var tiled: Int         # 0 plain product, 1 tiled, 2 tiled and X not yet tested finite, 3 no product: the
+                           # pseudo-inverse of the matrix (the components) into dst (core/rp_native_run.mojo RP_PROJECT_PINV)
     var matrix_pool: Int   # the matrix's resident pool id, -1: none
     var source_pool: Int   # X's resident pool id (`source` unread), -1: X is `source` (lane vdf-scope-neural3)
 

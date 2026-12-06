@@ -112,6 +112,14 @@ class _RandomProjection(_DeviceDoor, _Base):
     def inverse_transform(self, X):
         """Map projected data back with the pseudo-inverse of the components.
 
+        With ``compute_inverse_components=True`` the pseudo-inverse stored at
+        fit (``inverse_components_``) is used; otherwise it is computed from
+        ``components_`` at the first call and kept for later calls until the
+        next fit (it is not saved with the model and not exposed as
+        ``inverse_components_``). Both give the same values. After that first
+        call ``components_`` is read-only; assigning a new array to it is
+        allowed and the pseudo-inverse is computed again.
+
         Parameters
         ----------
         X : array-like of shape (n_samples, n_components)
@@ -119,11 +127,6 @@ class _RandomProjection(_DeviceDoor, _Base):
         Returns
         -------
         ndarray of shape (n_samples, n_features), float32
-
-        Raises
-        ------
-        ValueError
-            If the model was fitted without ``compute_inverse_components=True``.
         """
         return _DECOMP_CALL(self, "inverse_transform", (X,), _DECOMP_CONTEXT)
 
@@ -145,7 +148,8 @@ class GaussianRandomProjection(_RandomProjection):
         :func:`johnson_lindenstrauss_min_dim`.
     compute_inverse_components : bool, default False
         Compute ``inverse_components_`` (the pseudo-inverse of the
-        components) in ``fit``, needed by ``inverse_transform``. Raises
+        components) in ``fit`` and keep it for ``inverse_transform``;
+        without it ``inverse_transform`` computes it at its first call. Raises
         ValueError if the components are rank deficient.
     random_state : int or None, default None
         Seed of mojolearn's counter-based random generator; None means 0.
@@ -211,7 +215,8 @@ class SparseRandomProjection(_RandomProjection):
         :func:`johnson_lindenstrauss_min_dim`.
     compute_inverse_components : bool, default False
         Compute ``inverse_components_`` (the pseudo-inverse of the
-        components) in ``fit``, needed by ``inverse_transform``. Raises
+        components) in ``fit`` and keep it for ``inverse_transform``;
+        without it ``inverse_transform`` computes it at its first call. Raises
         ValueError if the components are rank deficient.
     random_state : int or None, default None
         Seed of mojolearn's counter-based random generator; None means 0.

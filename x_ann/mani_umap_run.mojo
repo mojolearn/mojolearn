@@ -37,8 +37,13 @@ def umap_check_input(address: Int, count: Int) raises:
 
 
 def umap_check_neighbors(n_neighbors: Int, n: Int) raises:
-    if n_neighbors > n:
-        raise Error("UMAP n_neighbors exceeds n_samples")
+    """A fit needs one row. An n_neighbors at or above the row count is not refused: it is truncated
+    (`umap_neighbors_kept`, Andrew 2026-12-06: do what umap-learn does; umap/spectral_init_notice.mojo, a leaf
+    the notices PACK also reads). One row is fitted as umap-learn fits it, a zero embedding with no graph
+    (core/manifold_member.mojo `_fit_one_row`; audit-decisions, 2026-12-06). Before 2026-12-06
+    `n_neighbors > n` was refused here ("UMAP n_neighbors exceeds n_samples")."""
+    if n < 1:
+        raise Error("UMAP requires at least one sample")
 
 
 def umap_check_spectral_samples(has_initial: Bool, n: Int, nc: Int) raises:

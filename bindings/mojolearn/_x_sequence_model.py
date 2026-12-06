@@ -3357,8 +3357,9 @@ class Sequential(_CheckMixin):
         return _SEQUENTIAL_ENTRY(self, "targets", (y, n, n_out, loss), _SEQUENTIAL_CONTEXT)
 
     # ------------------------------------------------------------ prediction
-    def _forward(self, X, transform, width=None):
-        return _SEQUENTIAL_ENTRY(self, "forward", (X, transform, width), _SEQUENTIAL_CONTEXT)
+    def _forward(self, X, transform, width=None, graph=None):
+        # graph: as predict's graph= (verify-model's probe ring for a model with graph layers)
+        return _SEQUENTIAL_ENTRY(self, "forward", (X, transform, width, graph), _SEQUENTIAL_CONTEXT)
 
     def _predict_labels(self, X, dtype="float32"):
         # medimage.predict_labels: a segmentation model's (n_samples, *spatial) int32 label map, the argmax over

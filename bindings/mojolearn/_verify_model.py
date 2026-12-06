@@ -101,6 +101,37 @@ def _sequential_id_range(model, exp_in):
     return 0
 
 
+# The probe graph of a model with graph layers (autograd/model_verify.mojo VERIFY_GRAPH_RING, verify_ring_graph)
+_GRAPH_RING = "ring"
+def _graph_words(model, expect):
+    """The probe graph's words: the expected report's ``graph`` (the save wrote it beside its input), else, for a
+    model with graph layers, the ring over its samples' nodes (what the save writes); None for any other model."""
+    words = (expect or {}).get("graph")
+    if words is not None:
+        if words.get("kind") != _GRAPH_RING:
+            raise ValueError(f"the expected report's probe graph {words.get('kind')!r} is not {_GRAPH_RING!r}")
+        return {"kind": _GRAPH_RING, "nodes": int(words["nodes"]), "edges": int(words["edges"])}
+    # Sequential's graph layers (autograd/nn_graph_kinds.mojo: gcn_conv .. gin_conv read the call's graph)
+    from ._verify_api_neural import SEQUENTIAL_GRAPH_LAYERS
+    if not any(layer[0] in SEQUENTIAL_GRAPH_LAYERS for layer in model.layers):  # glue: the model's layer names
+        return None
+    # the edge count is the native ring's (`_ring_graph` fills it in): 2N, or N for one or two nodes
+    return {"kind": _GRAPH_RING, "nodes": int(model._sample_shape[0]), "edges": None}
+
+
+def _ring_graph(b, words):
+    """The probe's ring graph as the edge index (2, edges) int32: Mojo writes it (verify_ring_graph) and says how
+    many edges it has (at most 2 * nodes); an expected report's edge count must agree. Fills ``words["edges"]``."""
+    np = _np()
+    nodes = int(words["nodes"])
+    flat = np.empty(4 * max(nodes, 1), dtype=np.int32)  # room for (2, 2 * nodes)
+    made = int(b.verify_ring_graph(flat.ctypes.data, nodes))  # verification: probe graph made before the run
+    if words["edges"] is not None and made != int(words["edges"]):
+        raise ValueError(f"the probe ring over {nodes} nodes has {made} edges; the report says {words['edges']}")
+    words["edges"] = made
+    return np.ascontiguousarray(flat[:2 * made].reshape(2, made))
+
+
 def _install(numeric_mode):
     from . import runtime_report
     from ._verify import describe_device
@@ -212,15 +243,20 @@ def verify(path, *, inputs=None, expect=None, numeric_mode=None, device=None):
             return _report(b, path, numeric_mode, names_in, arrays, source, seed, names_out, outs, device)
     if kind in _SEQUENTIAL:
         model = Sequential.load(path, numeric_mode=numeric_mode, device=device)
+        graph_words = _graph_words(model, expect)
         if inputs is None:
-            rows = int(exp_in[0]["shape"][0]) if exp_in else SEQUENTIAL_ROWS
+            rows = int(exp_in[0]["shape"][0]) if exp_in else (1 if graph_words else SEQUENTIAL_ROWS)
             id_range = _sequential_id_range(model, exp_in)
             arrays, names_in, source = _seeded(b, [(rows, model.n_features_in_)], seed, id_range=id_range), ["X"], "seeded"
         else:
             names_in, arrays = _load_inputs(inputs, exp_names_in, 1)
             source = "file"
-        out = model._forward(arrays[0], _OUT_RAW)
-        return _report(b, path, numeric_mode, names_in, arrays, source, seed, ["output"], [out], device)
+        graph = _ring_graph(b, graph_words) if graph_words else None
+        out = model._forward(arrays[0], _OUT_RAW, graph=graph)
+        rep = _report(b, path, numeric_mode, names_in, arrays, source, seed, ["output"], [out], device)
+        if graph_words:
+            rep["graph"] = dict(graph_words)
+        return rep
     raise ValueError(f"{os.fspath(path)} is not a saved model")
 
 
@@ -244,6 +280,8 @@ def compare(report, expect):
     for k, (a, e) in enumerate(zip(ins, eins)):  # glue: one check per model input
         if a["shape"] != e.get("shape") or a["dtype"] != e.get("dtype") or a["digest"] != e.get("digest"):
             notes.append(f"input {a['name']!r} differs from the expected report's")
+    if report.get("graph") != expect.get("graph"):
+        notes.append("the probe graph differs from the expected report's")
     rows = []
     outs, eouts = report["outputs"], expect.get("outputs", [])
     if len(outs) != len(eouts):
@@ -268,6 +306,8 @@ def _lines(rep, result, expect, expect_from):
            f"install  mojolearn {inst['mojolearn_version']}  numeric_mode={inst['numeric_mode']}  "
            f"vendor={inst['vendor']}  device={inst['device']}  ran on={inst.get('execution_device', 'default')}"]
     src = f"seeded, seed {rep['seed']}" if rep["input_source"] == "seeded" else "from file"
+    if rep.get("graph"):
+        src += f", on the {rep['graph']['kind']} graph over {rep['graph']['nodes']} nodes"
     for a in rep["inputs"]:  # glue: one line per model input
         out.append(f"input    {a['name']}  shape={_shape_text(a['shape'])}  dtype={a['dtype']}  "
                    f"digest={a['digest']}  ({src})")

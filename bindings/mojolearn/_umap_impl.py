@@ -62,12 +62,19 @@ class UMAP(NumericModeMixin):
     ``n_epochs=None`` (200 epochs) and ``random_state=0``.
 
     At least ``2 * n_components + 4`` samples are needed for the spectral
-    initialization.
+    initialization. As in umap-learn, a fit of one row returns a zero
+    embedding of shape ``(1, n_components)`` without building a graph, and
+    ``transform`` of such a model raises ``ValueError``.
 
     Parameters
     ----------
     n_neighbors : int, default 15
-        Size of the local neighborhood; at least 2 and at most ``n_samples``.
+        Size of the local neighborhood; at least 2. When it is not smaller
+        than the number of training rows, ``fit`` uses ``n_samples - 1``
+        and raises a ``UserWarning``, as umap-learn does; the value used is
+        ``_n_neighbors``. One difference: the neighbor graph needs each row
+        and at least one other, so a fit of two rows uses 2 where umap-learn
+        uses 1 (and warns only when ``n_neighbors`` is above 2).
     n_components : int, default 2
         Dimension of the embedding, 1 to 32.
     min_dist : float, default 0.1
@@ -167,6 +174,10 @@ class UMAP(NumericModeMixin):
     a_, b_ : float
         Curve parameters the layout optimizer used: `a` and `b` when given,
         otherwise the values derived from `min_dist` and `spread`.
+    _n_neighbors : int
+        The ``n_neighbors`` the fit used (umap-learn's name): ``n_neighbors``,
+        or ``n_samples - 1`` (at least 2) when that is smaller; after a fit
+        of one row, ``n_neighbors``.
 
     Notes
     -----
@@ -274,9 +285,15 @@ class UMAP(NumericModeMixin):
         Raises
         ------
         ValueError
-            If ``X`` is not finite, ``n_neighbors`` exceeds ``n_samples``,
-            there are too few samples for spectral initialization, or a
-            parameter is out of range.
+            If ``X`` is not finite, has no rows, there are too few samples
+            for spectral initialization (one row needs no initialization),
+            or a parameter is out of range.
+
+        Warns
+        -----
+        UserWarning
+            If ``n_neighbors`` is not smaller than the number of rows: it is
+            truncated (see ``n_neighbors``).
         NotImplementedError
             For ``densmap=True``, a non-euclidean ``output_metric`` or an
             unsupported ``target_metric``.
@@ -328,8 +345,8 @@ class UMAP(NumericModeMixin):
         ------
         ValueError
             If the model is not fitted, the parameters or numeric mode changed
-            since ``fit`` (refit first), the feature count differs, or ``X``
-            is not finite.
+            since ``fit`` (refit first), the model was fitted on one row, the
+            feature count differs, or ``X`` is not finite.
         """
         return _NATIVE(self, "family_mani_umap_transform", (X,), _NATIVE_CONTEXT)
 

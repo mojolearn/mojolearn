@@ -2642,9 +2642,11 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
     var admitted = decomp_admit(source, est, context, defer_finite=device_tested)
     var mode = decomp_attr(model, fields, "numeric_mode_")
     var entries = decomp_entries_routed(model, fields, mode, context)
-    if inverse and not py_contains(fields, "inverse_components_"):
-        # the old door's refusal, before the hold (it also sizes the output below)
-        raise Error("inverse_transform needs compute_inverse_components=True")
+    # inverse_transform without inverse_components_ (Andrew 2026-12-06, scikit-learn's `inverse_transform`: the
+    # pseudo-inverse of components_): the member makes it from the components block at the state's first such call
+    # and keeps it (core/xdecomp_member.mojo `_rp_lazy_inverse`), so the hold reads what transform's reads.
+    # Before, this refused ("inverse_transform needs compute_inverse_components=True"). One field read per call.
+    var pinv = inverse and py_get(fields, "inverse_components_") is None
     if not inverse:
         # The old transform's per-call width check (f2ed0dbf1e bindings/rp_native_door.mojo :162-164), before the
         # components were read, as it ran: n_features_in_ is no key of the hold, so on a hit only this read sees a
@@ -2654,13 +2656,17 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
         if admitted.cols != fitted:
             rp_check_features(admitted.cols, fitted, est)
     var held = _rp_hold(model, fields, kind, entries, mode, context,
-                        _RP_READS_INVERSE if inverse else _RP_READS_TRANSFORM)
-    # The output's width: the held matrix's rows (the old door read the admitted matrix's first axis per call).
-    var matrix_key = String("inverse_components_") if inverse else String("_rp_components")
+                        _RP_READS_INVERSE if inverse and not pinv else _RP_READS_TRANSFORM)
+    # The output's width: the held matrix's rows (the old door read the admitted matrix's first axis per call);
+    # the pseudo-inverse's rows are components_'s columns (n_features_in_).
+    var matrix_key = String("inverse_components_") if inverse and not pinv else String("_rp_components")
     var matrix = py_get(fields, PythonObject(matrix_key))
-    if (held.plan.route.flags & XDECOMP_ROUTE_POOL) != 0:
-        _query_freeze(matrix)  # the member uploads it once and keeps the copy (`_rp_pool`)
-    var width = Int(py=matrix.shape[0])
+    if pinv or (held.plan.route.flags & XDECOMP_ROUTE_POOL) != 0:
+        # the member uploads it once and keeps the copy (`_rp_pool`); with `pinv` it also keeps the pseudo-inverse
+        # made from these words (`_rp_lazy_inverse`), so they are frozen on every route (THE READ-ONLY RULE: an
+        # in-place write would leave the kept inverse stale; assigning components_ is a hold miss and refills it)
+        _query_freeze(matrix)
+    var width = Int(py=matrix.shape[1]) if pinv else Int(py=matrix.shape[0])
     var m = admitted.rows
     var out = decomp_f32(Python.tuple(m, width), context)
     var call = MemberCall(held.plan.route, held.state)

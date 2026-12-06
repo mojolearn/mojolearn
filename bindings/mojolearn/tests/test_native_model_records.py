@@ -134,6 +134,53 @@ def test_recorded_model_matches_unrecorded_twin_after_edit(name, params, classif
         assert _outcome(lambda: model.predict(X)) == _outcome(lambda: twin.predict(X))
 
 
+FORESTS = [
+    ("RandomForestClassifier", {"n_estimators": 4, "random_state": 0}, True),
+    ("RandomForestRegressor", {"n_estimators": 4, "random_state": 0}, False),
+    ("ExtraTreesClassifier", {"n_estimators": 4, "random_state": 0}, True),
+    ("ExtraTreesRegressor", {"n_estimators": 4, "random_state": 0}, False),
+    ("DecisionTreeClassifier", {"random_state": 0}, True),
+    ("DecisionTreeRegressor", {"random_state": 0}, False),
+]
+
+
+@pytest.mark.parametrize("name,params,classifier", FORESTS, ids=[c[0] for c in FORESTS])
+def test_fitted_forest_predicts_after_a_parameter_is_deleted(name, params, classifier):
+    # Andrew 2026-12-06: as scikit-learn (whose predict reads no constructor parameter), a fitted forest whose
+    # parameter was deleted or reassigned by hand still predicts, and so does its deep copy (a hold miss builds
+    # the predict state from the stored fitted configuration, not from the constructor parameters). Same bits as
+    # before the edit.
+    model, X = _recorded(name, params, classifier)
+    expected = _outcome(lambda: model.predict(X))
+    assert expected[0] == "ok"
+    twin = _twin(model)
+    for edited in (model, twin):
+        del edited.max_depth
+        edited.min_samples_leaf = object()
+    late = copy.deepcopy(model)  # copied after the edits: no hold, no record
+    for _ in range(2):
+        assert _outcome(lambda: model.predict(X)) == expected
+        assert _outcome(lambda: twin.predict(X)) == expected
+        assert _outcome(lambda: late.predict(X)) == expected
+
+
+@pytest.mark.parametrize("name,params,classifier", FORESTS, ids=[c[0] for c in FORESTS])
+def test_fitted_forest_without_its_stored_configuration_is_refused_in_words(name, params, classifier):
+    # The stored fitted configuration `_cfg` deleted, replaced or edited by hand: a copy (a hold miss) is refused
+    # in words naming it, never with a bare KeyError, and never built from the constructor parameters.
+    model, X = _recorded(name, params, classifier)
+    edits = (
+        lambda m: vars(m).pop("_cfg"),
+        lambda m: vars(m).__setitem__("_cfg", "not a configuration"),
+        lambda m: vars(m)["_cfg"].pop("max_depth"),
+    )
+    for edit in edits:
+        edited = copy.deepcopy(model)  # a new object: its first predict is a hold miss
+        edit(edited)
+        outcome = _outcome(lambda: edited.predict(X))
+        assert outcome[0] == "raise" and outcome[1] == "RuntimeError" and "(_cfg" in outcome[2], outcome
+
+
 @pytest.mark.parametrize("name,params,classifier", CASES, ids=[c[0] for c in CASES])
 def test_set_params_after_record_matches_fresh_fit(name, params, classifier):
     model, X = _recorded(name, params, classifier)

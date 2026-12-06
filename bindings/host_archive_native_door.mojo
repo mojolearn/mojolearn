@@ -3,6 +3,7 @@
 # metadata, never Python loaders, constructors, or callbacks. The public
 # router is switched only after every existing format has a native builder.
 from core.mode_answer import MODE_FAMILY_GBDT, answer_mode_word
+from umap.spectral_init_notice import umap_neighbors_kept
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
@@ -1290,6 +1291,10 @@ def host_archive_umap(cls: PythonObject, members: List[NativeArchiveDecoded], pa
     py_setitem(fields, nk[].k__transform_embedding, embedding)
     py_setitem(fields, nk[].k__transform_config, config)
     py_setitem(fields, nk[].k__transform_mode, py_item(fields, nk[].k_numeric_mode))
+    # THE NEIGHBORS USED (audit-decisions, 2026-12-06): `_n_neighbors` as the fit set it, from the saved
+    # n_neighbors and training rows by core's one rule (umap/spectral_init_notice.mojo), once per load
+    py_setitem(fields, PythonObject("_n_neighbors"),
+               PythonObject(umap_neighbors_kept(neighbors, members[plan.blocks[ARCHIVE_UMAP_TRAINING]].layout.shape[0])))
     packed.finish = HOST_ARCHIVE_FINISH_UMAP
     packed.carry = Python.tuple(embedding, members[plan.blocks[ARCHIVE_UMAP_TRAINING]].layout.shape[1],
                                 plan.ints[6] != 0)
