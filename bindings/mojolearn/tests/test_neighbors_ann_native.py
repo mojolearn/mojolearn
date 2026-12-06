@@ -185,11 +185,16 @@ def test_refine_equals_former_path(metric, cands, k):
         pytest.skip(f"compiled binding unavailable: {error}")
     if c is not None and np.shape(c)[1] < k:
         # The refine kernel admits 1 <= k <= n_candidates only
-        # (bindings/_mojolearn_x_ann.mojo refine_binding); both paths refuse
-        # alike, with the same class and wording.
+        # (x_ann/ops_entry_host.mojo / ops_entry_device.mojo ann_refine_*_run);
+        # both paths refuse with the same wording. The class is the native
+        # boundary's ValueError for an unprefixed refusal
+        # (bindings/py_error_raise.mojo fallthrough) since refine calls the
+        # ANN operations table (7c3a48b88f); the former path called the
+        # image's by-name export, whose raw error surfaced as a bare Exception.
         got = _outcome(ml.refine, X, Q, c, k, None, metric)
         want = _outcome(legacy.refine, X, Q, c, k, None, metric)
-        assert got is not None and got == want
+        assert want is not None and want[0] == "Exception"
+        assert got == ("ValueError", want[1])
         return
     got = ml.refine(X, Q, c, k, metric=metric)
     want = legacy.refine(X, Q, c, k, metric=metric)
