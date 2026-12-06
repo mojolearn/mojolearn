@@ -70,7 +70,9 @@ def test_pcs_rebound_readonly_and_mutated_public_hashes_remain_live(monkeypatch)
     signs.flags.writeable = True
     signs *= -1
     np.testing.assert_array_equal(np.asarray(model.transform(_data())), before)
-    model.bitHash_ = signs.copy()
+    flipped = signs.copy()
+    flipped.flags.writeable = False
+    model.bitHash_ = flipped
     # The odd-degree map reverses sign when every public sign table does.
     np.testing.assert_allclose(np.asarray(model.transform(_data())), -before, rtol=1e-4, atol=1e-4)
 
