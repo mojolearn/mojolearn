@@ -1715,7 +1715,9 @@ LANES = {}
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
     # lane oracle-G1b (2026-12-04): ESS sd and MCSE sd in ArviZ 1.x's forms; a constant series has ESS its size
-    "bayes-diagnostics": "oracle-g1b-arviz1-sd-1",
+    # lane numfix (2026-12-05): ess's prob (tail default 0.89 / 1 - 0.89, ArviZ 1.3) and the methods quantile, local,
+    # mad, z_scale and folded; before: lane oracle-G1b, ESS sd and MCSE sd in ArviZ 1.x's forms
+    "bayes-diagnostics": "numfix-ess-prob-1",
     # lane oracle-G4c (2026-12-04): MolWt / HeavyAtomMolWt weigh an isotope-labelled atom by its isotope's mass
     "chem-descriptors": "oracle-g4c-isotope-mass-1",
     # lane fix-native-rest (2026-12-04): Leiden splits the moved communities into connected parts (every quality)
@@ -1743,7 +1745,9 @@ LANE_REVISIONS = {
     # lane native-triage (2026-12-04): the Kalman update's covariance is the Joseph form
     "fn-astro-geodesy": "native-triage-vincenty-coincident-1",
     "fn-survx-aft": "native-triage-aft-last-step-1",
-    "fn-survx-digest": "native-triage-aft-last-step-1",
+    # lane numfix (2026-12-05): CauseSpecificCoxFitter's incidence in the Aalen-Johansen product-limit form (the
+    # digest lane's AFT step change of native-triage is in its NON_SIZE_REVISIONS sentence)
+    "fn-survx-digest": "numfix-aalen-johansen-1",
     # lane fix-statespace-sqrt (2026-12-04): the linear filter and smoother in the square-root form
     "fn-statespace-kf": "statespace-sqrt-filter-1",
     "fn-statespace-nl": "statespace-sqrt-filter-1",
@@ -2073,6 +2077,14 @@ LANE_REVISIONS = {
     "generic-attrs-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
     "generic-pickle-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
     "generic-digest-seqmc": "bugfix-f-20261202-1",  # lane bugfix-f (NON_SIZE_REVISIONS)
+    # lane numfix (2026-12-05): CauseSpecificCoxFitter's incidence in the Aalen-Johansen product-limit form
+    "fn-survx-csh": "numfix-aalen-johansen-1",
+    "fn-survx-check": "numfix-aalen-johansen-1",
+    # lane numfix (2026-12-05): LinearDiscriminantAnalysis(solver="svd") takes both SVDs from the data, not the Gram
+    # (x-prep-da-solvers, -priors, -rfe, -score-edges and m-gridsearch-methods fit svd LDAs too; their revisions
+    # above already hold their shipped cells stale, and the release records them at the new bits)
+    "x-prep-lda": "numfix-lda-svd-refine-1",
+    "x-prep-score-edges-rfe-fit-transform": "numfix-lda-svd-refine-1",
 }
 
 
@@ -2149,7 +2161,7 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
-    "bayes-diagnostics": ("2026-12-04 (lane oracle-G1b): ess(method='sd') is the split ESS of (x - mean x)^2 and mcse(method='sd') ArviZ 1.x's sqrt(var(c^2) / ess / E2 / 4) (was ArviZ 0.12's min(ess(x), ess(x^2)) and the normal-theory factor), so the sd ESS, the sd MCSE and the summary's mcse_sd move; a constant series has ESS its size (was NaN); every R-hat of a one-chain array is NaN (was the split R-hat); fixture unchanged"),
+    "bayes-diagnostics": ("2026-12-05 (lane numfix): ess takes prob (ArviZ 1.3: tail with none reads the quantiles 1 - 0.89 and 0.89, was 0.05 and 0.95; one p reads sorted (p, 1 - p)) and the methods quantile, local, mad, z_scale and folded, each digested once; the default tail ESS moves. Before, 2026-12-04 (lane oracle-G1b): ess(method='sd') is the split ESS of (x - mean x)^2 and mcse(method='sd') ArviZ 1.x's sqrt(var(c^2) / ess / E2 / 4) (was ArviZ 0.12's min(ess(x), ess(x^2)) and the normal-theory factor), so the sd ESS, the sd MCSE and the summary's mcse_sd move; a constant series has ESS its size (was NaN); every R-hat of a one-chain array is NaN (was the split R-hat); fixture unchanged"),
     "chem-descriptors": ("2026-12-04 (lane oracle-G4c): MolWt and HeavyAtomMolWt weigh an isotope-labelled atom by its isotope's atomic mass and an H atom RDKit's RemoveHs keeps as a heavy-side atom, as RDKit's Atom.GetMass does ([13CH3] of the fixture moves); every other molecule unchanged"),
     "x-neighbors-leiden": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
     "x-neighbors-leiden-fit-predict": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
@@ -2179,8 +2191,10 @@ NON_SIZE_REVISIONS = {
     "fn-logistic-inference": ("2026-12-04 (lane native-triage): the normal quantile of the intervals is AS 241 "
                               "(x_prep/scorecard.mojo sc_ndtri -> identical_ndtri; Acklam's central denominator "
                               "cancelled in float32, 9e-5 off at 0.975); conf_int words move"),
-    "fn-survx-digest": ("2026-12-04 (lane native-triage): the digested AFT fits take the converged-size Newton step "
-                        "before stopping; their parameters and variances move"),
+    "fn-survx-digest": ("2026-12-05 (lane numfix): its CauseSpecificCoxFitter incidence is the Aalen-Johansen "
+                        "product-limit form (was exp(-cumulative hazard)). Before, 2026-12-04 (lane native-triage): "
+                        "the digested AFT fits take the converged-size Newton step before stopping; their parameters "
+                        "and variances move"),
     "fn-survx-aft": ("2026-12-04 (lane native-triage): the AFT Newton schedule takes the converged-size step before "
                      "stopping (lifelines' order), so the parameters, gradient and variance are at the post-step point"),
     "fn-astro-geodesy": ("2026-12-04 (lane native-triage): vincenty_inverse answers a coincident pair with distance "
@@ -2981,6 +2995,10 @@ NON_SIZE_REVISIONS = {
     "generic-attrs-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
     "generic-pickle-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
     "generic-digest-seqmc": ("2026-12-02 (lane bugfix-f): GaussianHMM runs at n_components=2, n_iter=5 (was the default one state, whose transition math is the constant 1.0); fixture sizes unchanged"),
+    "fn-survx-csh": ("2026-12-05 (lane numfix): CauseSpecificCoxFitter.predict_cumulative_incidence takes the survival before each baseline time as the product of one minus the all-cause hazard step (Aalen-Johansen), not exp(-cumulative hazard), so the causes' incidences sum to one minus that survival; every incidence word moves; fixture unchanged"),
+    "fn-survx-check": ("2026-12-05 (lane numfix): CauseSpecificCoxFitter.predict_cumulative_incidence takes the survival before each baseline time as the product of one minus the all-cause hazard step (Aalen-Johansen), not exp(-cumulative hazard), so the causes' incidences sum to one minus that survival; every incidence word moves; fixture unchanged"),
+    "x-prep-lda": ("2026-12-05 (lane numfix): LinearDiscriminantAnalysis(solver='svd') refines both SVDs on the matrix itself (the Gram of Z V, then its eigh) instead of taking them from the float32 Gram, so the rank by tol is resolvable; scalings_, coef_, intercept_, explained_variance_ratio_ and every read of an svd fit move; fixture unchanged"),
+    "x-prep-score-edges-rfe-fit-transform": ("2026-12-05 (lane numfix): LinearDiscriminantAnalysis(solver='svd') refines both SVDs on the matrix itself (the Gram of Z V, then its eigh) instead of taking them from the float32 Gram, so the rank by tol is resolvable; scalings_, coef_, intercept_, explained_variance_ratio_ and every read of an svd fit move; fixture unchanged"),
 }
 
 
