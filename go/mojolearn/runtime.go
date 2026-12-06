@@ -981,6 +981,8 @@ func lend(p *packed, keys []string, values []Value) map[string]*lentValue {
 		if !v.lendable() {
 			continue
 		}
+		// a pin of the value's own beside the call's (p.pin pins the same buffer for the call): the runtime COUNTS pins
+		// of one object (runtime/pinner.go, multiple pins), so the call's Unpin leaves this one holding it
 		pin := new(runtime.Pinner)
 		if v.kind == C.MOJOLEARN_VALUE_ARRAY {
 			pin.Pin(&v.tuple[0])
@@ -1004,6 +1006,48 @@ func lend(p *packed, keys []string, values []Value) map[string]*lentValue {
 func unpinAll(lent map[string]*lentValue) {
 	for _, l := range lent {
 		l.pin.Unpin()
+	}
+}
+
+// pinLent adds to dst (made when nil) every lent value of src under prefix + its key, each with a pin of ITS OWN on
+// the same buffer (the runtime counts pins: a buffer stays pinned until its last holder unpins it), and returns dst.
+// THE LENT RULE (capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): a state made from a state that borrows a buffer (a
+// clone, a meta-estimator's nested clone, a state a fitted meta-estimator hands out) borrows the same buffer, so its
+// life extends to the last such state: each holder keeps it pinned. Once per construction, never per call.
+func pinLent(dst, src map[string]*lentValue, prefix string) map[string]*lentValue {
+	for k, l := range src {
+		pin := new(runtime.Pinner)
+		if l.value.kind == C.MOJOLEARN_VALUE_ARRAY {
+			pin.Pin(&l.value.tuple[0])
+		} else {
+			pin.Pin(&l.value.ints[0])
+		}
+		if dst == nil {
+			dst = make(map[string]*lentValue, len(src))
+		}
+		if old, ok := dst[prefix+k]; ok {
+			old.pin.Unpin()
+		}
+		dst[prefix+k] = &lentValue{value: l.value, pin: pin, index: -1}
+	}
+	return dst
+}
+
+// inheritNested pins, for m's life, the lent buffers of every nested estimator the construction (or SetParams) just
+// passed (p.models): the meta-estimator's nested clones borrow them (THE LENT RULE). Kept under keys no parameter
+// has ("\x00nested\x00<n>\x00<key>"), so a SetParams never unpins them; they go when m is freed. The caller holds
+// m.mu (or m is new); a nested model's lent map is read under its own lock (it is not m: a model given as its own
+// nested value is skipped).
+func (m *Model) inheritNested(p *packed) {
+	for n, nm := range p.models {
+		if nm == nil || nm == m {
+			continue
+		}
+		nm.mu.Lock()
+		if len(nm.lent) > 0 {
+			m.lent = pinLent(m.lent, nm.lent, fmt.Sprintf("\x00nested\x00%d\x00%p\x00", n, nm))
+		}
+		nm.mu.Unlock()
 	}
 }
 
@@ -1419,6 +1463,8 @@ func newModel(name string, opts []Option) (*Model, error) {
 	}
 	m := wrapState(name, cname, int64(family), int64(state))
 	m.lent = lent
+	// a meta-estimator's nested clones borrow their lent buffers too: pinned for m's life (THE LENT RULE)
+	m.inheritNested(p)
 	m.opts = append([]Option(nil), opts...)
 	for _, g := range grids {
 		if err := m.grid(g); err != nil {
@@ -2612,19 +2658,9 @@ func (m *Model) clone() (*Model, error) {
 		return nil, err
 	}
 	c.opts = append([]Option(nil), m.opts...)
-	// the clone's parameters are the source's: its lent arrays stay pinned for the clone's life too
-	if len(m.lent) > 0 {
-		c.lent = make(map[string]*lentValue, len(m.lent))
-		for k, l := range m.lent {
-			pin := new(runtime.Pinner)
-			if l.value.kind == C.MOJOLEARN_VALUE_ARRAY {
-				pin.Pin(&l.value.tuple[0])
-			} else {
-				pin.Pin(&l.value.ints[0])
-			}
-			c.lent[k] = &lentValue{value: l.value, pin: pin, index: l.index}
-		}
-	}
+	// the clone's parameters are the source's: its lent arrays (its nested estimators' too) stay pinned for the
+	// clone's life
+	c.lent = pinLent(c.lent, m.lent, "")
 	return c, nil
 }
 
@@ -2769,6 +2805,9 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 			}
 			return nil, err
 		}
+		// a handed-out state (a fitted estimators_ item, best_estimator_) is made from m's nested clones, which may
+		// borrow m's lent buffers: each holds them pinned for its own life (THE LENT RULE; nothing when m lends none)
+		out[i].lent = pinLent(out[i].lent, m.lent, "")
 	}
 	return out, nil
 }
@@ -2848,6 +2887,7 @@ func (m *Model) SetParams(opts ...Option) error {
 		}
 		m.lent[k] = l
 	}
+	m.inheritNested(p)
 	// the options a SavedState keeps: the new ones after the old (the core reads the last of a name)
 	m.opts = append(append([]Option(nil), m.opts...), opts...)
 	return nil
