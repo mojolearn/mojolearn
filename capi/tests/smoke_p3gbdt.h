@@ -370,8 +370,11 @@ static void p3gbdt_audit(const double *targets, const double *labels) {
             if (result != 0) {
                 OK(mojolearn_result_get(result, "leaf_counts", counts, (int64_t)sizeof counts, MOJOLEARN_DTYPE_I64,
                                         &rows, &cols, &dtype));
-                CHECK(rows * cols == 20, "get_tree_leaf_counts: %lld counts for 20 trees", (long long)(rows * cols));
-                for (int64_t t = 0; t < rows * cols && t < 64; t++) {
+                /* a result field's *cols is 0 for a vector, its *rows the element count (capi/mojolearn_core.h
+                 * mojolearn_result_get; core/member_result.mojo `member_result_array` rank 1): the count is rows */
+                int64_t n_counts = cols > 0 ? rows * cols : rows;
+                CHECK(n_counts == 20, "get_tree_leaf_counts: %lld counts for 20 trees", (long long)n_counts);
+                for (int64_t t = 0; t < n_counts && t < 64; t++) {
                     CHECK(counts[t] == 1 || counts[t] == 2 || counts[t] == 4 || counts[t] == 8,
                           "tree %lld has %lld leaves", (long long)t, (long long)counts[t]);
                     total += counts[t];
@@ -384,7 +387,8 @@ static void p3gbdt_audit(const double *targets, const double *labels) {
                                            NULL, 0, NULL, NULL, NULL, NULL, 3, NULL, &result));
             if (result != 0) {
                 OK(mojolearn_result_get(result, "leaf_values", NULL, 0, -1, &rows, &cols, &dtype));
-                CHECK(rows * cols == total, "get_leaf_values: %lld values for %lld leaves", (long long)(rows * cols),
+                int64_t n_values = cols > 0 ? rows * cols : rows;  /* a vector: *cols 0 (as leaf_counts above) */
+                CHECK(n_values == total, "get_leaf_values: %lld values for %lld leaves", (long long)n_values,
                       (long long)total);
                 OK(mojolearn_result_free(result));
             }
