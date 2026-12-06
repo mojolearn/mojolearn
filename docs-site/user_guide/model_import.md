@@ -9,6 +9,9 @@ device.
 | Neural networks exported to ONNX | `mojolearn.import_model` ([Build your own model](autograd.md#import-a-model)) |
 | PyTorch and MAX models | [Framework adapters](framework_adapters.md) |
 
+[What Mojolearn imports](import_formats.md) lists the ONNX operations, Hugging Face architectures, weight
+formats and tokenizers the importers accept.
+
 ## XGBoost and LightGBM models
 
 `ImportedTreeModel` reads an XGBoost JSON model (`Booster.save_model("model.json")`) or a LightGBM text

@@ -18,34 +18,40 @@ output.
 
 ## The option matrix (`config.FAMILIES`, `plan_for`)
 
-The block interface coded against (lane B1 is adding the second and later
-lines in parallel; today only the first line exists):
-
-    TransformerBlock(weights, *, n_heads, n_kv_heads=None, head_dim=None, window=0,
-        rope_theta=10000.0, rope_scaling=None, rope_dim=None, max_positions=8192,
-        qkv_bias=False, o_bias=False, norm="rmsnorm", norm_eps=1e-5, norm_bias=False,
-        mlp="swiglu", mlp_bias=False, qk_norm=False, attn_softcap=None)
+The matrix's rows are DATA, kept once: each `model_type` with its tokenizer
+family and note, the block interface's defaults (`INTERFACE_DEFAULTS`), what
+today's block fixes (`FIXED_TODAY`), the position ceiling and the checkpoint
+layer tables are core/schema/imports/hf_architectures.json, generated into
+`mojolearn._import_formats` (which `config.py` imports) and rendered on the
+page docs-site/user_guide/import_formats.md by
+tools/ops/gen_import_formats.py. Read them there; this note does not restate
+them.
 
 The loader reads the LIVE signature, passes a keyword only when the plan's
 value differs from the interface default, and refuses by name any option the
 live block does not accept at a value other than what today's block fixes
-(`FIXED_TODAY`: rope_theta 10000, norm_eps 1e-6, no biases, no rope
-scaling, no qk_norm, no softcap). So today a Llama 3 config is refused at
-`norm_eps=1e-5` and `rope_theta=500000.0`, and it is honored the day B1's
-signature lands, with no change here.
+(`FIXED_TODAY`).
 
-| model_type | kind | fields honored (config -> option) | fields refused BY NAME | tensor names | tokenizer |
-| --- | --- | --- | --- | --- | --- |
-| `llama` (Llama 2/3, TinyLlama, SmolLM/SmolLM2 which ship `model_type: llama`; alias `smollm`) | transformer | `hidden_size`, `num_attention_heads` -> `n_heads`, `num_key_value_heads` -> `n_kv_heads`, `head_dim`, `intermediate_size`, `num_hidden_layers`, `vocab_size`, `rms_norm_eps` -> `norm_eps`, `rope_theta`, `sliding_window` -> `window`, `attention_bias` -> `qkv_bias`, `mlp_bias`, `tie_word_embeddings`, `max_position_embeddings` (capped at 8192) | `rope_scaling` (any non-null: linear, dynamic, yarn, longrope, llama3), `hidden_act` other than silu, `num_local_experts`/`num_experts` (MoE), `attention_dropout` nonzero, `use_sliding_window`/`layer_types` alternation | `model.embed_tokens.weight`, `model.layers.N.input_layernorm.weight`, `.post_attention_layernorm.weight`, `.self_attn.{q,k,v,o}_proj.weight`, `.mlp.{gate,up,down}_proj.weight`, `model.norm.weight`, `lm_head.weight` (absent when tied) | Llama 3 / SmolLM2: byte-level BPE, pattern `llama3`, loads. Llama 2: SentencePiece, refused by name |
-| `mistral` | transformer | as llama; `sliding_window` -> `window` (null = full causal) | as llama | as llama | v1/v2 SentencePiece refused; v3 "tekken" is byte-level BPE with the Llama-3-style pattern if its regex matches a known spelling, else refused by name |
-| `qwen2` (Qwen 2, 2.5) | transformer | as llama; `qkv_bias` True by default (the family's q/k/v biases, `.self_attn.{q,k,v}_proj.bias` -> `q_proj.bias` etc.) | as llama; `use_sliding_window` True (alternating `max_window_layers`) | llama names plus the three biases | byte-level BPE, pattern `qwen2`, NFC normalizer, loads |
-| `qwen3` | transformer | as llama; `qk_norm` True (`.self_attn.{q,k}_norm.weight` -> `q_norm.weight`, `k_norm.weight`), `head_dim` explicit | as llama | llama names plus the two norms | as qwen2 |
-| `gemma` | transformer | (shapes are read) | REFUSED at `hidden_activation`/`hidden_act` (GeGLU gelu_pytorch_tanh), the (1 + weight) RMSNorm and the sqrt(hidden_size) embedding scale: no interface value names them | llama names | SentencePiece, refused |
-| `gemma2` | transformer | (shapes are read) | REFUSED at `attn_logit_softcapping`, `final_logit_softcapping`, `query_pre_attn_scalar`, then everything gemma refuses; also its pre/post feed-forward norms and alternating window | llama names plus `pre_feedforward_layernorm`, `post_feedforward_layernorm` | SentencePiece, refused |
-| `phi3` | transformer | as llama; the fused `self_attn.qkv_proj.weight` is SPLIT by rows into q (n_heads*head_dim), k, v (n_kv_heads*head_dim each) and `mlp.gate_up_proj.weight` into gate then up (intermediate rows each); a row slice copies bytes, no arithmetic | as llama; `rope_scaling` (longrope) and `original_max_position_embeddings` | `model.layers.N.self_attn.qkv_proj.weight`, `.self_attn.o_proj.weight`, `.mlp.gate_up_proj.weight`, `.mlp.down_proj.weight`, the two norms, `model.embed_tokens.weight`, `model.norm.weight`, `lm_head.weight` | SentencePiece, refused |
-| `mamba` (state-spaces/mamba-*-hf) | mamba1 | `hidden_size`, `num_hidden_layers`, `vocab_size`, `tie_word_embeddings`, `layer_norm_epsilon` (must be 1e-5, the profile's) | `state_size` != 16, `conv_kernel` != 4, `expand` != 2, `time_step_rank` != auto/ceil(d/16), `use_bias` True, `use_conv_bias` False, `layer_norm_epsilon` != 1e-5, `hidden_act` != silu (each a profile constant of `mamba/IDENTICAL_MAMBA_CONTRACT.md`) | `backbone.embeddings.weight`, `backbone.layers.N.norm.weight`, `.mixer.{in_proj,x_proj,dt_proj,out_proj}.weight`, `.mixer.conv1d.{weight,bias}`, `.mixer.dt_proj.bias`, `.mixer.A_log`, `.mixer.D`, `backbone.norm_f.weight`, `lm_head.weight` | GPT-NeoX byte-level BPE (GPT-2 pattern), loads through the compiled binding |
-| `mamba2` | mamba2 | `hidden_size` (multiple of 32), `num_hidden_layers`, `vocab_size`, `tie_word_embeddings`, `time_step_limit` -> `dt_limit`, `layer_norm_epsilon` (1e-5) | `state_size` != 128, `head_dim` != 64, `expand` != 2, `n_groups` != 1, `chunk_size` != 256, `conv_kernel` != 4, `use_bias`, not `use_conv_bias`, `rms_norm` False, `norm_before_gate` True, `num_heads` inconsistent | `backbone.layers.N.norm.weight` -> `block_norm.weight`, `.mixer.{in_proj,out_proj}.weight`, `.mixer.conv1d.{weight,bias}`, `.mixer.dt_bias`, `.mixer.A_log`, `.mixer.D`, `.mixer.norm.weight` -> `norm.weight`, plus the embedding/final-norm/head names above | as mamba |
-| anything else (`mixtral`, `gpt2`, `gpt_neox`, `falcon`, `bloom`, `opt`, ...) | | | REFUSED: not in the matrix (the message lists the known types) | | |
+What the planner reads per family is CODE (bindings/causal_model_config_run.mojo
+`_config_transformer`, `_config_mamba`, `_config_phi3`); the table describes it
+field by field:
+
+| model_type | kind | fields honored (config -> option) | fields refused BY NAME | tensor names |
+| --- | --- | --- | --- | --- |
+| `llama` (Llama 2/3, TinyLlama, SmolLM/SmolLM2 which ship `model_type: llama`; alias `smollm`) | transformer | `hidden_size`, `num_attention_heads` -> `n_heads`, `num_key_value_heads` -> `n_kv_heads`, `head_dim`, `intermediate_size`, `num_hidden_layers`, `vocab_size`, `rms_norm_eps` -> `norm_eps`, `rope_theta`, `sliding_window` -> `window`, `attention_bias` -> `qkv_bias`, `mlp_bias`, `tie_word_embeddings`, `max_position_embeddings` (capped at the position ceiling) | `rope_scaling` (any non-null: linear, dynamic, yarn, longrope, llama3), `hidden_act` other than silu, `num_local_experts`/`num_experts` (MoE), `attention_dropout` nonzero, `use_sliding_window`/`layer_types` alternation | `model.embed_tokens.weight`, `model.layers.N.input_layernorm.weight`, `.post_attention_layernorm.weight`, `.self_attn.{q,k,v,o}_proj.weight`, `.mlp.{gate,up,down}_proj.weight`, `model.norm.weight`, `lm_head.weight` (absent when tied) |
+| `mistral` | transformer | as llama; `sliding_window` -> `window` (null = full causal) | as llama | as llama |
+| `qwen2` (Qwen 2, 2.5) | transformer | as llama; `qkv_bias` True by default (the family's q/k/v biases, `.self_attn.{q,k,v}_proj.bias` -> `q_proj.bias` etc.) | as llama; `use_sliding_window` True (alternating `max_window_layers`) | llama names plus the three biases |
+| `qwen3` | transformer | as llama; `qk_norm` True (`.self_attn.{q,k}_norm.weight` -> `q_norm.weight`, `k_norm.weight`), `head_dim` explicit | as llama | llama names plus the two norms |
+| `gemma` | transformer | (shapes are read) | REFUSED at `hidden_activation`/`hidden_act` (GeGLU gelu_pytorch_tanh), the (1 + weight) RMSNorm and the sqrt(hidden_size) embedding scale: no interface value names them | llama names |
+| `gemma2` | transformer | (shapes are read) | REFUSED at `attn_logit_softcapping`, `final_logit_softcapping`, `query_pre_attn_scalar`, then everything gemma refuses; also its pre/post feed-forward norms and alternating window | llama names plus `pre_feedforward_layernorm`, `post_feedforward_layernorm` |
+| `phi3` | transformer | as llama; the fused `self_attn.qkv_proj.weight` is SPLIT by rows into q (n_heads*head_dim), k, v (n_kv_heads*head_dim each) and `mlp.gate_up_proj.weight` into gate then up (intermediate rows each); a row slice copies bytes, no arithmetic | as llama; `rope_scaling` (longrope) and `original_max_position_embeddings` | `model.layers.N.self_attn.qkv_proj.weight`, `.self_attn.o_proj.weight`, `.mlp.gate_up_proj.weight`, `.mlp.down_proj.weight`, the two norms, `model.embed_tokens.weight`, `model.norm.weight`, `lm_head.weight` |
+| `mamba` (state-spaces/mamba-*-hf) | mamba1 | `hidden_size`, `num_hidden_layers`, `vocab_size`, `tie_word_embeddings`, `layer_norm_epsilon` (must be 1e-5, the profile's) | `state_size` != 16, `conv_kernel` != 4, `expand` != 2, `time_step_rank` != auto/ceil(d/16), `use_bias` True, `use_conv_bias` False, `layer_norm_epsilon` != 1e-5, `hidden_act` != silu (each a profile constant of `mamba/IDENTICAL_MAMBA_CONTRACT.md`) | `backbone.embeddings.weight`, `backbone.layers.N.norm.weight`, `.mixer.{in_proj,x_proj,dt_proj,out_proj}.weight`, `.mixer.conv1d.{weight,bias}`, `.mixer.dt_proj.bias`, `.mixer.A_log`, `.mixer.D`, `backbone.norm_f.weight`, `lm_head.weight` |
+| `mamba2` | mamba2 | `hidden_size` (multiple of 32), `num_hidden_layers`, `vocab_size`, `tie_word_embeddings`, `time_step_limit` -> `dt_limit`, `layer_norm_epsilon` (1e-5) | `state_size` != 128, `head_dim` != 64, `expand` != 2, `n_groups` != 1, `chunk_size` != 256, `conv_kernel` != 4, `use_bias`, not `use_conv_bias`, `rms_norm` False, `norm_before_gate` True, `num_heads` inconsistent | `backbone.layers.N.norm.weight` -> `block_norm.weight`, `.mixer.{in_proj,out_proj}.weight`, `.mixer.conv1d.{weight,bias}`, `.mixer.dt_bias`, `.mixer.A_log`, `.mixer.D`, `.mixer.norm.weight` -> `norm.weight`, plus the embedding/final-norm/head names above |
+| anything else (`mixtral`, `gpt2`, `gpt_neox`, `falcon`, `bloom`, `opt`, ...) | | | REFUSED: not in the matrix (the message lists the known types) | |
+
+The tokenizer family of each row is in the same data (its `tokenizer`
+field); the tokenizer details per family are under "Tokenizer status per
+family" below.
 
 Common to every transformer row: `vocab_size` must equal the embedding
 table's rows and the head's rows (refused by name otherwise); ids must fit
@@ -96,7 +102,7 @@ DEVIATION 2960 records that the pattern is a parameter and that the
 
 | family | status |
 | --- | --- |
-| Llama 3, SmolLM2, Qwen 2/2.5/3, GPT-2, GPT-NeoX/Pythia, Mamba | loads (`tokenizer.json` byte-level BPE; NFC normalizer honored; template BOS/EOS added by `encode`) |
+| Llama 3, SmolLM2, Qwen 2/2.5/3, GPT-2, GPT-NeoX/Pythia, Mamba, Mistral v3 "tekken" (when its regex matches a known spelling; else refused by name) | loads (`tokenizer.json` byte-level BPE; NFC normalizer honored; template BOS/EOS added by `encode`) |
 | Llama 2, Mistral v1/v2, Gemma, Phi-3 | refused by name (SentencePiece: `tokenizer.model`, `model.type: Unigram`, `byte_fallback`, Metaspace, `▁` spellings) |
 | any other pre-tokenizer regex | refused by name with the regex in the message |
 

@@ -16,17 +16,12 @@ _NATIVE = _binding()._module
 
 __all__ = ["SafetensorsFile", "Checkpoint", "TensorInfo", "DTYPES", "INDEX_NAME", "SINGLE_NAME"]
 
-#: safetensors dtype name -> (Array typestr, memoryview cast code, itemsize)
-DTYPES = {
-    "F32": ("<f4", "f", 4),
-    "F16": ("<f2", "e", 2),
-    "BF16": ("<u2", "H", 2),
-    "I32": ("<i4", "i", 4),
-    "I64": ("<i8", "q", 8),
-}
-
-INDEX_NAME = "model.safetensors.index.json"
-SINGLE_NAME = "model.safetensors"
+#: safetensors dtype name -> (Array typestr, memoryview cast code, itemsize); INDEX_NAME, SINGLE_NAME: a sharded
+#: checkpoint's index file and a single file. GENERATED from core/schema/imports/weight_formats.json
+#: (tools/ops/gen_import_formats.py; lane FORMATS): the core reads the same rows, no hand-written copy here.
+from .._import_formats import (  # noqa: E402
+    SAFETENSORS_DTYPES as DTYPES, SAFETENSORS_INDEX_NAME as INDEX_NAME, SAFETENSORS_SINGLE_NAME as SINGLE_NAME,
+)
 
 
 class TensorInfo:

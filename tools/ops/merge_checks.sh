@@ -42,6 +42,10 @@
 #             capi/mojolearn_api.json, capi/tests/conformance.json / .h), an invalid JSON, or a Python signature
 #             that differs from the schema's; then tools/ops/gen_adapters.py --check (the R and Mojo wrappers
 #             generated from the manifest, lane ADAPTER-GEN)
+#   formats   tools/ops/gen_import_formats.py --check           count = generated files that differ from
+#             core/schema/imports/*.json (core/import_formats_table.mojo, capi/mojolearn_import_formats.json,
+#             bindings/mojolearn/_import_formats.py, the docs-site and R pages), with any rule-zero problem, DRIFT
+#             between the data and the code that decides support, or excluded name on the page (lane FORMATS)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -53,7 +57,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(admitted pyfree keys imports status names hand adapter core capi pypi schema)
+names=(admitted pyfree keys imports status names hand adapter core capi pypi schema formats)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -69,6 +73,7 @@ script_of() {
         capi) echo tools/ops/check_capi_header.py ;;
         pypi) echo tools/ops/check_pypi_in_adapter.py ;;
         schema) echo tools/ops/gen_member_schema.py ;;
+        formats) echo tools/ops/gen_import_formats.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -90,6 +95,7 @@ run_one() {
         capi) python3 tools/ops/check_capi_header.py ;;
         pypi) python3 tools/ops/check_pypi_in_adapter.py ;;
         schema) python3 tools/ops/gen_member_schema.py --check && python3 tools/ops/gen_adapters.py --check ;;
+        formats) python3 tools/ops/gen_import_formats.py --check ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -133,6 +139,7 @@ for name in "${names[@]}"; do
         hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         adapter) count=$(grep -c '^  ' "$log") ;;
         schema) count=$(sed -n 's/^gen_member_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
+        formats) count=$(sed -n 's/^gen_import_formats: \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
         capi) count=$(sed -n 's/^check_capi_header: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         pypi) count=$(grep -c '^  ' "$log") ;;
     esac

@@ -1711,6 +1711,23 @@ The 9 AO names (each row of 1.6 says why), the 53 modules, and the 49 constants 
 manifest (capi/mojolearn_api.json "constants": name, module, value) that each adapter's generator turns into its
 language's constant; `__version__` becomes `mojolearn_core_version(buf, cap, *length)` (W1).
 
+### 5.6 FORMATS: what Mojolearn imports, as data in core (lane FORMATS, 2026-12-06)
+
+The lists of what outside models Mojolearn imports (the ONNX operations, the Hugging Face architectures with their
+option matrix and layer tables, the safetensors storage types, the tokenizer patterns, the byte-LM checkpoint format)
+live ONCE, in core/schema/imports/*.json (grammar: SCHEMA_READER_SPEC.md section 6). tools/ops/gen_import_formats.py
+(`--check` in tools/ops/merge_checks.sh as `formats`) generates from them core/import_formats_table.mojo (the typed
+table), capi/mojolearn_import_formats.json (the manifest every adapter and its documentation read),
+bindings/mojolearn/_import_formats.py (the Python tables: `importers.supported_ops()`, `models.FAMILIES`, `DTYPES`,
+`PATTERNS`, ...), docs-site/user_guide/import_formats.md and r/mojolearn/man/import_formats.Rd. Where support is a
+table lookup the core reads the table (the safetensors reader's dtypes); where it is code (the ONNX lowering's gate,
+the HF planner's per-family branches, the tokenizer's pattern codes) the generator's DRIFT check and
+checks/native_tests/import_formats_drift.mojo hold code and table together. Through C: the function
+`supported_formats` (no arguments; one DATA output `manifest`, UTF-8 bytes, read through the RESULT handle) over the
+typed entry core/import_formats_entry.mojo (`mojolearn.import.formats.v1`), route row core/function_rows_formats.mojo;
+its schema and wiring lines, restated against section 9's contract by the audit, are in
+~/mojolearn-evidence/briefs-20261205/audit-formats-RESULT.md (SHARED NEEDS; they supersede p3-formats-RESULT.md's).
+
 ---------------------------------------------------------------------------------------------------------------------
 
 ## 6. SAVE / LOAD AND MODEL FILES ACROSS LANGUAGES
@@ -1855,11 +1872,11 @@ Audit: lanes that held several families' typed entries AND schemas AND cases wer
 | P1b MULTI-GPU-REST (audit: P1 split in three) | parallel_ensemble 6, parallel_forecasting 4, parallel_gaussian_process 2, parallel_graph 2, parallel_preprocessing 2, parallel_model_selection 1 (17 FN); DistributedIVFIndex, ParallelForestPredictor, ParallelQueries, ReferenceShardedNeighbors (4 NM) | new core/parallel_fn_entry.mojo, core/parallel_member.mojo, functions/parallel.json, core/function_rows_p1b.mojo | F0, W1, E2 (cross_val_score's units) | as P1a | L |
 | P1c CROSS-VENDOR | cross_vendor (Coordinator, Worker, ordered_fold, fold_pair, state_hash, BatchFeed, LearningRateTable; PROTOCOL is manifest data, R2's), ParallelByteLanguageModelTrainer (3 NM, 3 FN, 2 CU), per Q5 | new core/cross_vendor_*.mojo, functions/cross_vendor.json, schema, rows, smoke | F0, W1, Q5 | an NVIDIA and an AMD library in one process agree step by step (RUN OWED: the boxes Q5's answer names) | L |
 | NN1 PROGRAM | ops.Session / Program / BatchSource / gradcheck as PROGRAM handles; program values for 5.3 | per NN0 | NN0, W1 | program conformance: a captured fixture program runs and its gradient equals checks/oracle_fixtures/blocks | L |
-| NN2 LAYERS | Sequential, UNet, LanguageModel, the 22 layers, SCVI, the 10 optimizers and 6 schedulers (SPEC), training.Generator, the 20 functions of the NN rows other than ops.gradcheck (NN1's) plus importers.onnx.read (audit: "the 21 functions" counted gradcheck twice); the sequence estimators' lr_schedule (2.4: sequence/sequence_member.mojo and sequence.json are NN2's for that item in wave 2) | per NN0 | NN1 | blocks fixtures (runner and box named by NN0) | L |
+| NN2 LAYERS | Sequential, UNet, LanguageModel, the 22 layers, SCVI, the 10 optimizers and 6 schedulers (SPEC), training.Generator, the 20 functions of the NN rows other than ops.gradcheck (NN1's) plus importers.onnx.read (audit: "the 21 functions" counted gradcheck twice); the sequence estimators' lr_schedule (2.4: sequence/sequence_member.mojo and sequence.json are NN2's for that item in wave 2). NN2b: `importers.supported_ops` answers, and import_model refuses by, the ONNX rows of core/import_formats_table.mojo (5.6), never a list of its own | per NN0 | NN1 | blocks fixtures (runner and box named by NN0) | L |
 | NN3 BLOCKS | Mamba1/2/3 blocks and states and decode sessions, TransformerBlock / State / DecodeSession | per NN0 | NN1 | blocks fixtures | L |
 | LM1 TOKENIZE | BpeTokenizer (GPT2Tokenizer: Q15), BpeVocabularyTrainer, TrainedBpeVocabulary, lm_corpus (2 NM + 3 FN) | per NN0 | NN0 | tokenizer fixtures | M |
 | LM2 BYTE-LM | SmallByteLanguageModelTrainer, LanguageModelTrainer, LanguageModelInference, the two configs, checkpoints | per NN0 | NN1, LM1 | byte-LM fixtures | M |
-| LM3 HF-MODELS | models.* (CausalLM, CausalLMState, GenerationStream, Checkpoint, SafetensorsFile, Tokenizer, HFConfig, ModelPlan, catalog, plan_for, verify_catalog_entry), models.safetensors.TensorInfo, models.tokenizer.pattern_name / pretokenize, models.ParallelCausalLM (audit: unowned before; its worker processes become core's per Q5's answer) | per NN0 | NN3, LM1 | a catalog model's generation equals its stored tokens | L |
+| LM3 HF-MODELS | models.* (CausalLM, CausalLMState, GenerationStream, Checkpoint, SafetensorsFile, Tokenizer, HFConfig, ModelPlan, catalog, plan_for, verify_catalog_entry), models.safetensors.TensorInfo, models.tokenizer.pattern_name / pretokenize, models.ParallelCausalLM (audit: unowned before; its worker processes become core's per Q5's answer). LM3 reads the model types, option matrix, layer tables, safetensors dtypes, tokenizer patterns and byte-LM row from core/import_formats_table.mojo (5.6) and adds no copy of them (the 8 constants and FAMILIES are already generated rows) | per NN0 | NN3, LM1 | a catalog model's generation equals its stored tokens | L |
 | W2 WIRE-2 (audit: new) | the wiring of wave 2's own lanes: their family numbers (NN0's), member and function rows dispatch lines, smoke includes and runners, the manifest entries; nothing else | the W1 files of 7.0, after every other wave-2 lane is merged | every other wave-2 lane | as W1: `check_capi_header.py` rc 0; capi-build and capi-smoke PASS with every smoke file; function_smoke.c PASS; L40S builds and smokes; host and L40S digests equal | M |
 
 ### 7.3 Wave 3: the language adapters (after W1; each one lane: one generator template + a small runtime + the conformance runner)
