@@ -77,7 +77,13 @@ own public form, series x width, its scalars in the call's option words
   ONE predict body below (`_predict`): the same kernels and bits as the
   Python door's `arima_predict_fields`, whose argument refusals (steps,
   start < end) are made here in its words. The Python door and the meta
-  forms pass their flags as before and never reach the C form.
+  forms pass their flags as before and never reach the C form. An UNFITTED
+  state's PREDICT without MEMBER_SERIES_MAJOR is the C form's too (lane
+  AUDIT-P3-M-FCST: it fell to `_predict`'s member words), so its refusal is
+  Python's: predict's NotFittedError of the public door
+  (bindings/tsa_public_native_door.mojo `classical_require_fitted`, before
+  the arguments are read), forecast's "call fit() before forecast"
+  (bindings/tsa_arima_native_door.mojo `arima_predict`).
 
 NAMED BLOCKS (EXPORT by name only, never by index or IMPORT; lane P3-M-FCST:
 the Python class's named views into params_, bindings/arima_lifecycle_pyapi_door.mojo
@@ -668,7 +674,14 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
         # Python binds the arguments before the body runs (`ARIMA.forecast(self, steps, exog=None)`)
         raise Error("TypeError: ARIMA.forecast() missing 1 required positional argument: 'steps'")
     if not slot[].fitted:
-        raise Error("ValueError: " + String(_A_DOOR) + "call fit() before " + method)
+        if forecast:
+            # bindings/tsa_arima_native_door.mojo `arima_predict` (forecast has no fitted guard before it)
+            raise Error("ValueError: " + String(_A_DOOR) + "call fit() before forecast")
+        # predict: the public door's guard before the arguments are read (bindings/tsa_public_native_door.mojo
+        # TSA_OPN_ARIMA_PREDICT `classical_require_fitted`, bindings/classical_exceptions_door.mojo:82; lane
+        # AUDIT-P3-M-FCST: was the forecast's ValueError words)
+        raise Error("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments "
+            + "before using predict.")
     if not slot[].major:
         raise Error("member ABI: an ARIMA state fitted observations x series (the meta form) takes no predict "
             + "keywords; fit it series-major (MEMBER_SERIES_MAJOR)")
@@ -1006,12 +1019,12 @@ def _forecast_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
-        # THE C FORM (module note; lane P3-M-FCST): a PREDICT without MEMBER_SERIES_MAJOR of a series-major state, or
-        # one carrying the method's keywords or the forecast query; every other caller passes its flags as before
-        # (the Python door MEMBER_SERIES_MAJOR, the meta forms none on a state fitted observations x series). One
-        # flag test and one Bool read more per predict.
-        if (call[].flags & MEMBER_SERIES_MAJOR) == 0 and (
-                slot[].major or (call[].flags & (MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY)) != 0):
+        # THE C FORM (module note; lane P3-M-FCST): a PREDICT without MEMBER_SERIES_MAJOR of a series-major state or
+        # of an unfitted one (lane AUDIT-P3-M-FCST: its refusal is Python's), or one carrying the method's keywords or
+        # the forecast query; every other caller passes its flags as before (the Python door MEMBER_SERIES_MAJOR, the
+        # meta forms none on a state fitted observations x series). One flag test and two Bool reads more per predict.
+        if (call[].flags & MEMBER_SERIES_MAJOR) == 0 and (slot[].major or not slot[].fitted
+                or (call[].flags & (MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY)) != 0):
             _predict_named(slot, call)
         else:
             _predict(slot, call)
