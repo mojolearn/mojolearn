@@ -1069,6 +1069,11 @@ def check_estimator(e, file_doc):
                         % sorted(fit_words & own))
     for a in e["attributes"]:
         check_attribute(e, a, where)
+    for what, items in (("method", e["methods"]), ("attribute", e["attributes"])):
+        seen = [x.get("name") for x in items if isinstance(x, dict)]
+        twice = sorted({n for n in seen if seen.count(n) > 1})
+        if twice:
+            problem(where, "%s names appear twice: %s" % (what, twice))
 
 
 def check_method(e, m, where):

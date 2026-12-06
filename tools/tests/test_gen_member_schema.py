@@ -268,6 +268,14 @@ def test_query_must_be_a_code():
     assert any("query is the member's query code" in x for x in gen._PROBLEMS)
 
 
+def test_attribute_named_twice():
+    a = {"name": "x_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "X."}
+    e = est([param()], attributes=[a, dict(a)])
+    del gen._PROBLEMS[:]
+    gen.check_estimator(e, {"devices": ["cpu"]})
+    assert any("attribute names appear twice: ['x_']" in x for x in gen._PROBLEMS)
+
+
 def test_attribute_block_plus_k():
     a = {"name": "x_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "X."}
     words = gen.attribute_words(a, ABI)
