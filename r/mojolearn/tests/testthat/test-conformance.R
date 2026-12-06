@@ -88,7 +88,14 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
       p <- predict(fitted, X)
       expect_type(p, "double")
       expect_true(all(p %in% c(0, 10)))
-      expect_equal(score(fitted, X, labels), mean(p == labels))
+      # score where the class has one (the schema lists the Python class's methods: CNNClassifier has none, as
+      # bindings/mojolearn/_cnn_classifier.py has none); elsewhere the core's AttributeError, as Python raises it
+      if (mojolearn:::.ml_has(fitted, "score")) {
+        expect_equal(score(fitted, X, labels), mean(p == labels))
+      } else {
+        expect_error(score(fitted, X, labels), paste0("AttributeError: '", est, "' object has no attribute 'score'"),
+                     fixed = TRUE)
+      }
     }
     if (case$targets > 0L) {
       Y <- cbind(fx$y, 2 * fx$y)

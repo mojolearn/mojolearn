@@ -64,7 +64,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane CFIX-2 (spec Q5): Python's score (bindings/mojolearn/_decomp_pls.py _PLS.score -> bindings/pls_native_door.mojo PLS_OPN_SCORE: the member's predict, then `mcls_score_r2` with 'uniform_average' and force_finite, KernelRidge's program), which core's r2_weighted runs (one target: MR_R2 / MR_R2_WEIGHTED; several: REG_R2 uniform, force_finite)"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},
@@ -149,7 +150,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane CFIX-2 (spec Q5): Python's score (bindings/mojolearn/_decomp_pls.py _PLS.score -> bindings/pls_native_door.mojo PLS_OPN_SCORE: the member's predict, then `mcls_score_r2` with 'uniform_average' and force_finite, KernelRidge's program), which core's r2_weighted runs (one target: MR_R2 / MR_R2_WEIGHTED; several: REG_R2 uniform, force_finite)"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},
@@ -225,7 +227,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"}
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,c]"], "output": "F32[n,d]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane CFIX-2 (spec Q5): Python's score (bindings/mojolearn/_decomp_pls.py _PLS.score -> bindings/pls_native_door.mojo PLS_OPN_SCORE: the member's predict, then `mcls_score_r2` with 'uniform_average' and force_finite, KernelRidge's program), which core's r2_weighted runs (one target: MR_R2 / MR_R2_WEIGHTED; several: REG_R2 uniform, force_finite)"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},

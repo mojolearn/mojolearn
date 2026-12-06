@@ -42,7 +42,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n]"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F64[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "lane CFIX-2: Python's score (bindings/mojolearn/_trees_dart.py `score = _BoostRegressorScore.score` -> bindings/trees_public_mixin_score_pack.mojo `boost_score`: the float64 predict narrowed to float32, then `trees_r2`: MR_R2 / MR_R2_WEIGHTED), which core's r2_weighted runs on the member's float32 predict (gbdt/dart_member.mojo `_predict` narrows the same float64 values)"}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
