@@ -198,6 +198,11 @@ func caseFit(m *Model, info *estimatorInfo, c conformanceCase, x, y Array, extra
 		md = &methodInfo{name: md.name, op: md.op, fitOutput: md.fitOutput, query: md.query, takesY: md.takesY,
 			outDType: md.outDType, outDefault: md.outDefault, outVector: md.outVector, noX: md.noX}
 	}
+	if md.result {
+		// a fit whose outputs are a RESULT (call_named op FIT): the generated method's own path
+		_, err := m.callResult(md, x, y, opts)
+		return err
+	}
 	_, err := m.fit(md, x, y, opts)
 	return err
 }

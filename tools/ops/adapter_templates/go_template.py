@@ -323,11 +323,18 @@ def go_method_reason(m):
     if op not in RUNTIME_OPS:
         return "Go runtime: the operation %s has no call form in this runtime" % op
     if call == "result" and form != "result":
-        if op in ("FIT", "PARTIAL_FIT"):
-            # the header keeps a fit's outputs in a RESULT only for a fit of form "result" (W2-CAPI: call_named with
-            # n_dst 0 keeps a rows method's outputs, op not FIT); a fit of several or data-sized outputs has no form
-            return "Go runtime: a fit of several or data-sized outputs (%s) has no RESULT form in the header" % (
-                ", ".join(x["name"] for x in m.get("outputs") or []) or form)
+        if op == "PARTIAL_FIT":
+            # mojolearn_member_call_named refuses PARTIAL_FIT (capi/mojolearn_core.h): no RESULT form for it
+            return "Go runtime: a partial fit answering a RESULT (call_named refuses PARTIAL_FIT)"
+        if op == "FIT":
+            # audit-w2-gen: the header's RESULT fit (mojolearn_member_call_named op MOJOLEARN_OP_FIT, "a FIT METHOD
+            # WHOSE OUTPUTS ARE A RESULT", the flags' query field its *fit_output; ABI 11: n_dst 0 keeps every output)
+            # serves a fit of several or data-sized outputs too (Model.callResult -> callKeep), as rust_template.py
+            # offers it; it needs the fit_output operation that field carries
+            if m.get("fit_output") not in RUNTIME_OPS:
+                return "Go runtime: a RESULT fit (%s) without a fit_output operation for the flags' query field" % (
+                    ", ".join(x["name"] for x in m.get("outputs") or []) or form)
+            return None
         # ABI 11: several outputs, data-sized ones, or rows no X sizes, kept in the RESULT (callTuple / callResult)
         return None
     if form == "result":
