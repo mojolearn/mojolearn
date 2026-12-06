@@ -174,6 +174,11 @@ comptime SCHEMA_ATTR_CONSTANT = 10         # a fixed value (`constant`, or `text
 comptime SCHEMA_ATTR_CODES_AS_LABELS = 11  # the block's class codes printed as the fit's labels
 comptime SCHEMA_ATTR_PART = 12             # the `arg0`-th of `arg1` equal parts of a 1 x m block
 comptime SCHEMA_ATTR_PENDING = 13          # not served by the C library yet: refused with `text`
+comptime SCHEMA_ATTR_LIST_FROM = 14        # the words of the block from element `arg0` to its end, a vector (A6)
+#: SchemaAttribute.as_dtype: -1 none, MEMBER_I64 (a float64 word given as a Python int), or this (a float64 word, or a
+#: float32 0 / 1 word, given as a Python bool: one byte 0 / 1). The generator writes -2 for "as": "BOOL"
+#: (tools/ops/gen_member_schema.py AS_DTYPES); lane AUDIT-READER: the reader tested MEMBER_U8 and missed it.
+comptime SCHEMA_AS_BOOL = -2
 
 #: Fitted-shape queries (SchemaAttribute.index of SCHEMA_ATTR_SHAPE).
 comptime SCHEMA_SHAPE_FEATURES = 0
@@ -478,9 +483,10 @@ struct SchemaParam(Copyable, Movable):
 struct SchemaCheck(Copyable, Movable):
     """The CHECK-ONLY part of a parameter a union form (SchemaForm.check) or a "when" entry (SchemaGate.check)
     carries: its kind texts, None text (kind_texts[NONE]), range and number checks. Its fields have the NAMES of
-    SchemaParam's (`f.check.has_low = True` reads the same as on a param); a SchemaParam converts to it implicitly,
-    so a table that builds a SchemaParam and assigns it to `.check` keeps its meaning (the fields below are copied).
-    (Not a SchemaParam itself: a SchemaParam holds its forms and gates, and a struct may not hold itself.)"""
+    SchemaParam's (`f.check.has_low = True` reads the same as on a param); `SchemaCheck(p)` copies a SchemaParam's
+    check fields (an EXPLICIT constructor: lane AUDIT-READER removed the `@implicit` form, which nothing in the tree
+    compiled before, and the generator assigns the fields one by one). (Not a SchemaParam itself: a SchemaParam
+    holds its forms and gates, and a struct may not hold itself.)"""
     var kind_texts: List[String]
     var truncate: Bool
     var nan_refused: Bool
@@ -518,7 +524,6 @@ struct SchemaCheck(Copyable, Movable):
         self.excluded = List[Float64]()
         self.excluded_text = String("")
 
-    @implicit
     def __init__(out self, p: SchemaParam):
         self.kind_texts = p.kind_texts.copy()
         self.truncate = p.truncate
@@ -688,7 +693,7 @@ struct SchemaAttribute(Copyable, Movable):
     var index: Int
     var rank: Int
     var dtype: Int
-    var as_dtype: Int          # C26: -1, or MEMBER_I64 / the BOOL word (-2): a float64 word given as an int / a bool
+    var as_dtype: Int          # C26: -1, MEMBER_I64 or SCHEMA_AS_BOOL (-2): a float64 word given as an int / a bool
     var negate: Bool           # C26
     var arg0: Int              # C26: the column / offset / part i / SCALARS k / block_dim (0 rows, 1 cols)
     var arg1: Int              # C26: the step / part count n

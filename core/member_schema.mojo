@@ -1004,7 +1004,7 @@ def _number(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List
     if validate:
         var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
         var relaxed = p.relax_cond >= 0 and _cond(e, p.relax_cond, finals, at)
-        if _number_checks(e, p, value, x, finals, at, validate, range_on, relaxed and p.relax_inclusive):
+        if _number_checks(e, SchemaCheck(p), value, x, finals, at, validate, range_on, relaxed and p.relax_inclusive):
             return True
         if _f32_checks(e, p, value, x, finals, at, validate):
             return True
@@ -1095,7 +1095,7 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
         # value the kind phase read through `finals[j]`
         if validate and _is_number(value):
             var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
-            if _number_checks(e, p, value, value.number, finals, at, validate, range_on, False):
+            if _number_checks(e, SchemaCheck(p), value, value.number, finals, at, validate, range_on, False):
                 return True
         var seen = finals.copy()
         if j < len(seen):
