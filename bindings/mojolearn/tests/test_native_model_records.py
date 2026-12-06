@@ -134,6 +134,33 @@ def test_recorded_model_matches_unrecorded_twin_after_edit(name, params, classif
         assert _outcome(lambda: model.predict(X)) == _outcome(lambda: twin.predict(X))
 
 
+FORESTS = [
+    ("RandomForestClassifier", {"n_estimators": 4, "random_state": 0}, True),
+    ("RandomForestRegressor", {"n_estimators": 4, "random_state": 0}, False),
+    ("ExtraTreesClassifier", {"n_estimators": 4, "random_state": 0}, True),
+    ("ExtraTreesRegressor", {"n_estimators": 4, "random_state": 0}, False),
+]
+
+
+@pytest.mark.parametrize("name,params,classifier", FORESTS, ids=[c[0] for c in FORESTS])
+def test_fitted_forest_predicts_after_a_parameter_is_deleted(name, params, classifier):
+    # Andrew 2026-12-06: as scikit-learn (whose predict reads no constructor parameter), a fitted forest whose
+    # `bootstrap` was deleted by hand still predicts, and so does its deep copy (a hold miss builds the predict
+    # state from the stored fitted configuration, not from the constructor parameters). Same bits as before the
+    # deletion.
+    model, X = _recorded(name, params, classifier)
+    expected = _outcome(lambda: model.predict(X))
+    assert expected[0] == "ok"
+    twin = _twin(model)
+    del model.bootstrap
+    del twin.bootstrap
+    late = copy.deepcopy(model)  # copied after the deletion: no hold, no record
+    for _ in range(2):
+        assert _outcome(lambda: model.predict(X)) == expected
+        assert _outcome(lambda: twin.predict(X)) == expected
+        assert _outcome(lambda: late.predict(X)) == expected
+
+
 @pytest.mark.parametrize("name,params,classifier", CASES, ids=[c[0] for c in CASES])
 def test_set_params_after_record_matches_fresh_fit(name, params, classifier):
     model, X = _recorded(name, params, classifier)

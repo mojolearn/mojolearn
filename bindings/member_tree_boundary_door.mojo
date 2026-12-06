@@ -69,6 +69,7 @@ from bindings.member_owner_unpack import MemberOwner
 from core.member_abi import MemberPlan
 from bindings.forest_member_common_boundary_door import (
     forest_member_admit_common, forest_member_pack_common, forest_member_state_common, forest_member_state_lent,
+    forest_member_fitted_words,
 )
 
 
@@ -586,11 +587,22 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
         for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
             if py_type(py_item(fields, names[i])) is not array_class:
                 raise Error("forest model arrays must have their original flat dtypes")
+    # A FITTED forest (Andrew 2026-12-06): the words come from its stored fitted configuration (`_cfg`,
+    # `forest_member_fitted_words`), never from its constructor parameters, so a deep copy, an unpickle or a model
+    # with a parameter deleted or reassigned by hand predicts as the recorded model does, as scikit-learn's
+    # predict reads no constructor parameter. Before, this miss re-ran `forest_member_admit_common`
+    # (`forest_get_params`: a deleted parameter raised AttributeError on the copy only). Without `_cfg` the
+    # admission is kept.
     if forest_has_constructor_parameters(fields, py_type(model)):
-        var owner = MemberOwner()
-        if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner, caller_rows=True):
-            raise Error("RuntimeError: mojolearn: this forest has no member configuration")
-        plan.params = owner.plan.params.copy()
+        var fitted = forest_member_fitted_words(model, kind, mode, groves, context)
+        if fitted:
+            plan.params = fitted.take()
+        else:
+            var owner = MemberOwner()
+            if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner,
+                                              caller_rows=True):
+                raise Error("RuntimeError: mojolearn: this forest has no member configuration")
+            plan.params = owner.plan.params.copy()
     else:
         # An inference-only archive (a loaded model: no constructor parameters) predicts on an IMPORTED state,
         # which reads only the head words (kind, layout, tier, engine), as the old door's predict read only the

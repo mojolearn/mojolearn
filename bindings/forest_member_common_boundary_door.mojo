@@ -57,6 +57,7 @@ from bindings.admitted_input_unpack import admitted_vector, admitted_array, clas
 from bindings.classical_arrays_door import classical_address, classical_c_order
 from bindings.trees_public_inputs_door import trees_builtins, trees_table, trees_freeze, trees_address
 from bindings.trees_route_boundary_door import trees_route_context, trees_cpu_context, _process_cpu_only
+from bindings.trees_keys_unpack import trees_keys
 from core.member_families import MEMBER_FAMILY_EXTRA_TREES
 from bindings.trees_public_forest_door import (
     forest_kind, forest_get_params, forest_config, forest_capture_mode, forest_prediction_engine, forest_key,
@@ -140,6 +141,28 @@ def forest_member_admit_common(model: PythonObject, kind_word: Int, prefix: Stri
     owner.plan.params = words^
     owner.pins = Python.tuple(native, run)
     return True
+
+
+def forest_member_fitted_words(model: PythonObject, kind: String, mode: String, groves: Bool,
+    context: PythonObject) raises -> Optional[List[Float64]]:
+    """The MEMBER_OP_NEW words of a FITTED forest's predict state from its STORED FITTED CONFIGURATION (Andrew
+    2026-12-06: as scikit-learn, whose predict reads no constructor parameter): the `_cfg` (and an Extra Trees'
+    `_criterion_code`) the fit's refresh stored, through the same `forest_config` and `forest_member_words` the
+    admission uses, with the predict's mode and engine. A hold miss (`_tree_hold`: a deep copy, an unpickle, an
+    edited field) used `forest_member_admit_common`, which re-reads every constructor parameter
+    (`forest_get_params`): a parameter deleted (or reassigned) by hand after the fit made the copy refuse while the
+    recorded model (a hold hit) predicted. Empty when the model holds no `_cfg` (the caller keeps the admission).
+    Once per hold miss; nothing on a hit."""
+    var fields = py_fields(model)
+    var cfg = py_get(fields, trees_keys()[].k__cfg)
+    if cfg is None:
+        return Optional[List[Float64]]()
+    var run = trees_route_context(model, context)
+    var classifier = kind.endswith("_classifier")
+    var et = _family_of(kind) == "et"
+    var config = forest_config(fields, cfg, kind, not classifier, run)
+    var words = forest_member_words(config, classifier, et, mode, "parallel_groves" if groves else "sequential", kind)
+    return Optional(words^)
 
 
 def forest_member_route(native: PythonObject, et: Bool) raises -> DeviceRoute:
