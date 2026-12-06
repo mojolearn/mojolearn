@@ -81,7 +81,7 @@ from core.member_schema_types import (
 )
 from core.member_schema_text import (
     schema_repr_text, schema_text_repr, schema_text_str, schema_text_type, schema_text_fill, schema_text_format,
-    schema_infinity, schema_parse_int, schema_parse_float, schema_characters,
+    schema_infinity, schema_parse_int, schema_parse_float, schema_characters, schema_float_repr,
 )
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name, schema_finish, schema_hook,
@@ -196,9 +196,24 @@ def _fixed6(x: Float64) -> String:
 def _repr_float(value: SchemaValue) -> String:
     """repr(float(v)) of a number (the door's float() conversion; C4); another kind prints its repr."""
     if value.kind == SCHEMA_VALUE_INT:
-        return String(Float64(Int(value.integer)))
+        return schema_float_repr(Float64(Int(value.integer)))
     if value.kind == SCHEMA_VALUE_FLOAT or value.kind == SCHEMA_VALUE_BOOL:
-        return String(value.number)
+        return schema_float_repr(value.number)
+    return schema_repr(value)
+
+
+def _repr_repeated(value: SchemaValue, n: Int) -> String:
+    """repr(value * n) (afam1-e2 A8 {repr_repeated_n}: MinCovDet support_fraction * n_samples): a str repeated n
+    times, an int times n, a float (or a bool, an int) times n as Python multiplies it."""
+    if value.kind == SCHEMA_VALUE_TEXT:
+        var repeated = String("")
+        for _ in range(n if n > 0 else 0):  # small-loop(the copies of one str in one refusal text)
+            repeated += value.text
+        return schema_repr_text(repeated)
+    if value.kind == SCHEMA_VALUE_INT or value.kind == SCHEMA_VALUE_BOOL:
+        return String(Int(value.number) * n) if value.kind == SCHEMA_VALUE_BOOL else String(Int(value.integer) * n)
+    if value.kind == SCHEMA_VALUE_FLOAT:
+        return schema_float_repr(value.number * Float64(n))
     return schema_repr(value)
 
 
@@ -220,6 +235,10 @@ def schema_format_at(text: String, value: SchemaValue, e: SchemaEstimator, final
     if shown.find("{") < 0:
         return shown
     shown = shown.replace("{repr_float}", _repr_float(value)).replace("{repr_int}", _repr_int(value))
+    # {int} (afam1-e2 A3): str(int(v)), the same digits as {repr_int} (RandomProjection "got {int}")
+    shown = shown.replace("{int}", _repr_int(value))
+    if at.n_samples >= 0 and shown.find("{repr_repeated_n}") >= 0:
+        shown = shown.replace("{repr_repeated_n}", _repr_repeated(value, at.n_samples))
     if shown.find("{fixed6}") >= 0:
         shown = shown.replace("{fixed6}", _fixed6(value.number))
     if shown.find("{param_") >= 0:

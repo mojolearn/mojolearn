@@ -26,6 +26,89 @@ def schema_repr_text(text: String) -> String:
     return quote + body + quote
 
 
+def schema_float_repr(x: Float64) -> String:
+    """PYTHON'S repr(float) (afam1-e2 A1; spec C38): the shortest digits that read back as `x`, laid out as CPython's
+    `float_repr` lays them ('r' mode): exponent form when the decimal point position `decpt` (x = 0.DIGITS *
+    10**decpt) is <= -4 or > 16 ("1e-05", "1e+16", "1.5e+300"), else fixed with at least one fraction digit ("0.0001",
+    "100.0", "0.30000000000000004"); "inf", "-inf", "nan", "-0.0". The DIGITS are Mojo's own shortest round-trip
+    digits (`String(Float64)`, the stdlib's Dragonbox writer); only their layout is rewritten here, so the text does
+    not depend on how Mojo lays a float out. One body for every {repr} / {str} / {repr_float} of a float and every
+    core text that prints a float the Python door prints (spec Q1 is decided by core/tests/schema_reader_suite.mojo
+    `float_repr_case`). Once per refusal text; never per row."""
+    if x != x:
+        return String("nan")
+    if x - x != x - x:
+        return String("inf") if x > 0.0 else String("-inf")
+    if x == 0.0:
+        return String("-0.0") if (bitcast[DType.uint64](x) >> UInt64(63)) != 0 else String("0.0")
+    var negative = x < 0.0
+    var magnitude = -x if negative else x
+    var shown = String(magnitude)
+    var src = shown.as_bytes()
+    # the digits (no point), how many came before the point, and the written exponent
+    var digits = List[UInt8]()
+    var before = -1
+    var exponent = 0
+    var k = 0
+    while k < len(src):  # small-loop(the characters of one formatted float)
+        var b = src[k]
+        if _is_digit(b):
+            digits.append(b)
+        elif b == 46:  # "."
+            before = len(digits)
+        elif b == 101 or b == 69:  # e / E
+            var sign = 1
+            k += 1
+            if k < len(src) and (src[k] == 43 or src[k] == 45):
+                sign = -1 if src[k] == 45 else 1
+                k += 1
+            var value = 0
+            while k < len(src) and _is_digit(src[k]):  # small-loop(the exponent's digits)
+                value = value * 10 + Int(src[k]) - 48
+                k += 1
+            exponent = sign * value
+            break
+        k += 1
+    if before < 0:
+        before = len(digits)
+    var decpt = before + exponent
+    # leading zeros move the point; trailing zeros are no digits
+    var first = 0
+    while first < len(digits) and digits[first] == 48:  # small-loop(the leading zeros of one float)
+        first += 1
+        decpt -= 1
+    var last = len(digits)
+    while last > first and digits[last - 1] == 48:  # small-loop(the trailing zeros of one float)
+        last -= 1
+    var d = String("")
+    for i in range(first, last):  # small-loop(the significant digits of one float)
+        d += chr(Int(digits[i]))
+    var n = last - first
+    var text = String("-") if negative else String("")
+    if decpt <= -4 or decpt > 16:
+        var e10 = decpt - 1
+        text += String(d[byte=0:1])
+        if n > 1:
+            text += "." + String(d[byte=1:])
+        text += "e-" if e10 < 0 else "e+"
+        var a = -e10 if e10 < 0 else e10
+        if a < 10:
+            text += "0"
+        text += String(a)
+        return text
+    if decpt <= 0:
+        text += "0."
+        for _ in range(-decpt):  # small-loop(the zeros after the point of one float)
+            text += "0"
+        return text + d
+    if decpt >= n:
+        text += d
+        for _ in range(decpt - n):  # small-loop(the zeros before the point of one float)
+            text += "0"
+        return text + ".0"
+    return text + String(d[byte=0:decpt]) + "." + String(d[byte=decpt:])
+
+
 def schema_text_repr(value: SchemaValue) -> String:
     """Python's repr of the value (the {repr} of a refusal). A number with a nonempty `text` is a Python
     door's value whose own display the door gave (its str(), or the repr of an object of another type): it is
@@ -35,7 +118,7 @@ def schema_text_repr(value: SchemaValue) -> String:
     if value.kind == SCHEMA_VALUE_INT:
         return String(Int(value.integer))
     if value.kind == SCHEMA_VALUE_FLOAT:
-        return String(value.number)
+        return schema_float_repr(value.number)
     if value.kind == SCHEMA_VALUE_BOOL:
         return String("True") if value.number != 0.0 else String("False")
     if value.kind == SCHEMA_VALUE_TEXT:
@@ -46,7 +129,7 @@ def schema_text_repr(value: SchemaValue) -> String:
         for k in range(len(value.numbers)):  # small-loop(the elements of one tuple value, in a refusal text)
             if k > 0:
                 shown += ", "
-            shown += String(value.numbers[k])
+            shown += schema_float_repr(value.numbers[k])
         if len(value.numbers) == 1:
             shown += ","
         return shown + ")"
@@ -59,7 +142,7 @@ def schema_text_repr(value: SchemaValue) -> String:
                 shown += ", [" if k > 0 else "["
             elif k > 0:
                 shown += ", "
-            shown += String(value.numbers[k])
+            shown += schema_float_repr(value.numbers[k])
             if cols > 0 and k % cols == cols - 1:
                 shown += "]"
         return shown + "]"
@@ -70,9 +153,9 @@ def schema_text_repr(value: SchemaValue) -> String:
             if k > 0:
                 shown += ", "
             if len(value.keys) > 0:
-                shown += schema_repr_text(value.keys[k]) + ": " + String(value.numbers[k])
+                shown += schema_repr_text(value.keys[k]) + ": " + schema_float_repr(value.numbers[k])
             else:
-                shown += String(value.numbers[k]) + ": " + String(value.numbers[n + k])
+                shown += schema_float_repr(value.numbers[k]) + ": " + schema_float_repr(value.numbers[n + k])
         return shown + "}"
     return String("None")
 

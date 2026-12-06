@@ -16,7 +16,7 @@ pack only, never raise). Python-free; once per fit stage. Serial by nature.
 """
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT
 from core.member_schema_text import (
-    schema_param_index, schema_word_put, schema_hook_refuse, schema_text_format, schema_text_repr,
+    schema_param_index, schema_word_put, schema_hook_refuse, schema_text_format, schema_text_repr, schema_float_repr,
 )
 from core.cluster_member_words import member_words_append_text
 from neighbors.neighbors_kde_run import kde_check_metric_params_count, kde_minkowski_supported, kde_refuse_minkowski
@@ -74,7 +74,8 @@ def kde_metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
     var p = value.numbers[0] if len(value.keys) > 0 else value.numbers[1]
     if not kde_minkowski_supported(p):
         try:
-            kde_refuse_minkowski(schema_text_repr(value), String(p))
+            # Python's repr of p (bindings/kde_public_native_unpack.mojo:175 `family_repr(p)`; afam1-e2 A1)
+            kde_refuse_minkowski(schema_text_repr(value), schema_float_repr(p))
         except error:
             _ = schema_hook_refuse(validate, String(error))
     _ = len(words)

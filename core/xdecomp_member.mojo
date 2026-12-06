@@ -239,6 +239,7 @@ the family's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
+from core.member_schema_text import schema_float_repr
 from core.ipca_native_api import (
     IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds, IPCAPartialRequest, IPCAPrevious,
 )
@@ -2616,12 +2617,14 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
         # The door compares the published (truncated) integer.
         var too_large = not (bound < 9.0e18)
         var whole = 0 if too_large else Int(bound)
-        var shown = String(bound) if too_large else String(whole)
+        # Python's str of a float (core/member_schema_text.mojo `schema_float_repr`, afam1-e2 A1): the C path's
+        # text is the Python door's (bindings/member_xdecomp_boundary_door.mojo `_rp_fit_words` :2337-2345)
+        var shown = schema_float_repr(bound) if too_large else String(whole)
         if not too_large and whole <= 0:
-            raise Error("eps=" + String(eps) + " and n_samples=" + String(n) + " lead to a target dimension of "
-                        + shown + " which is invalid")
+            raise Error("eps=" + schema_float_repr(eps) + " and n_samples=" + String(n)
+                        + " lead to a target dimension of " + shown + " which is invalid")
         if too_large or d < whole:
-            raise Error("eps=" + String(eps) + " and n_samples=" + String(n) + " lead to a target dimension of "
+            raise Error("eps=" + schema_float_repr(eps) + " and n_samples=" + String(n) + " lead to a target dimension of "
                         + shown + " which is larger than the original space with n_features=" + String(d))
         kc = whole
     else:
@@ -2631,7 +2634,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
         # RUN (core/rp_native_run.mojo): the door's density decision and range (lane typed-core-L5).
         density = rp_density(d, slot[].words[3] < 0.0, slot[].words[3])
         if not rp_density_ok(density):
-            raise Error("Expected density in range ]0, 1], got: " + String(density))
+            raise Error("Expected density in range ]0, 1], got: " + schema_float_repr(density))
     var inverse = slot[].words[4] != 0.0
     _release(slot)
     slot[].clear()

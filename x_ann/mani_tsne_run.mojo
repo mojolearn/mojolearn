@@ -9,6 +9,7 @@ order and wording are unchanged. A refusal whose wording quotes the caller's
 value takes that text from the door. Nothing here imports Python.
 """
 from std.memory import bitcast
+from core.member_schema_text import schema_float_repr
 
 comptime TSNE_EXPLORATION_MAX_ITER = 250
 comptime TSNE_INIT_ARRAY = 0
@@ -116,7 +117,10 @@ def tsne_resolve_fit_words(mut words: List[Float64], n: Int, d: Int) raises:
     loop over data. `words` must be the eleven NEW words of x_ann/tsne_member.mojo's layout."""
     var perplexity = words[4]
     if not tsne_perplexity_below_samples(perplexity, n):
-        var refusal = tsne_perplexity_samples_refusal(String(perplexity), n)
+        # Python's str of the float word (afam1-e2 A1: one core float repr; the C path's perplexity is its float64
+        # word, so an int 30 prints "30.0" here where the Python door prints its caller's "30": a doubt in
+        # ~/mojolearn-evidence/briefs-20261205/audit-reader-RESULT.md)
+        var refusal = tsne_perplexity_samples_refusal(schema_float_repr(perplexity), n)
         raise refusal^
     var max_iter = Int(bitcast[DType.int64](words[2]))
     words[3] = bitcast[DType.float64](Int64(tsne_exploration_iterations(max_iter)))
