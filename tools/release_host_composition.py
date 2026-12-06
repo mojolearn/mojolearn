@@ -20,6 +20,8 @@ SCHEMA = 'mojolearn.retained-host-composition.v2'
 BUILD_SCHEMA = 'mojolearn.linux.build-provenance.v1'
 CAPTURE_SCHEMA = 'mojolearn.linux.release-compile-inputs.v1'
 INDEX = '_mojolearn_merged.json'
+#: The host groups' compiler threads: one thread per unit (Andrew 2026-12-06; bindings/compile_jobs.sh), was '2'.
+HOST_COMPILE_JOBS = '1'
 HOST_FORMAT_SOURCES = ('bindings/merged_build.sh', 'bindings/build_defines.sh')
 # The build's release modes (the proof's sorted release_modes). An identical+fast build (MOJOLEARN_RELEASE_MODES
 # "identical fast", the measurement builds since 0.9.1) carries ONE mode-independent host set: host/ holds the same
@@ -189,7 +191,7 @@ def _record(source, compiler):
         require(ident.get('closure', {}).get('digest') and ident.get('closure', {}).get('scope'), 'Missing host source closure')
         flags = ident.get('flags', {})
         require(flags.get('target_column') == 'cpu' and not flags.get('gpu_archs')
-                and flags.get('numeric_mode') == 'identical' and flags.get('compile_jobs') == '2'
+                and flags.get('numeric_mode') == 'identical' and flags.get('compile_jobs') == HOST_COMPILE_JOBS
                 and flags.get('linux_cpu') == 'x86-64-v3' and flags.get('package_byte_lm') == '1',
                 'Unsupported host compiler flags')
     inventory = proof.get('source_inventory')
@@ -250,7 +252,7 @@ def _record(source, compiler):
                 and one.get('numeric_mode') == 'identical' and one.get('device_arch') == 'none'
                 and one.get('gpu_archs') == '', 'Cache witness is not an identical CPU host invocation')
         env = one.get('build_env', {})
-        require(env.get('MOJOLEARN_TARGET_COLUMN') == 'cpu' and env.get('MOJOLEARN_COMPILE_JOBS') == '2'
+        require(env.get('MOJOLEARN_TARGET_COLUMN') == 'cpu' and env.get('MOJOLEARN_COMPILE_JOBS') == HOST_COMPILE_JOBS
                 and env.get('MOJOLEARN_LINUX_CPU') == 'x86-64-v3' and not env.get('MOJOLEARN_GPU_ARCHS'), 'Actual host invocation flags differ')
         normalized[f] = copy.deepcopy(one)
         formats.add(normalized[f]['build_env'].pop('MOJOLEARN_CUDA_CODE_FORMAT', None))

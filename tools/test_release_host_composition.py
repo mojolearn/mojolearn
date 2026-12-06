@@ -53,7 +53,7 @@ def build(root, vendor, arch, body, source, rootdir=None, linux_cpu='x86-64-v3',
     (setdir / 'readback.txt').write_text(''.join(f'host {name} cpu\n' for name in names))
     inventory = [[name, hc.file_sha(source / name)] for name in ['sample.mojo', *hc.HOST_FORMAT_SOURCES]]
     write(root / 'source-inventory.json', inventory)
-    flags = dict(compile_jobs='2', gpu_archs=None, linux_cpu='x86-64-v3', numeric_mode='identical', package_byte_lm='1', target_column='cpu')
+    flags = dict(compile_jobs='1', gpu_archs=None, linux_cpu='x86-64-v3', numeric_mode='identical', package_byte_lm='1', target_column='cpu')
     identities = {'linux-64/host/-/host/' + name: dict(schema='mojolearn.binding-identity.v2',
         name=name, target='linux-64', vendor='host', tier='host', arch='', flags=flags,
         toolchain={'packages': ['mojo-fixture']}, builders={'builder': 'c' * 64}, image={'cpu': 'fixture'},
@@ -72,7 +72,7 @@ def build(root, vendor, arch, body, source, rootdir=None, linux_cpu='x86-64-v3',
         key = dict(schema='mojolearn-bincache-v1', script='bindings/merged_build.sh',
             args=['host', '--group', f[:-3]] + (['--rootdir', rootdir] if rootdir else []),
             target_column='cpu', numeric_mode='identical', device_arch='none', gpu_archs='',
-            build_env={'MOJOLEARN_TARGET_COLUMN': 'cpu', 'MOJOLEARN_COMPILE_JOBS': '2',
+            build_env={'MOJOLEARN_TARGET_COLUMN': 'cpu', 'MOJOLEARN_COMPILE_JOBS': '1',
                        'MOJOLEARN_LINUX_CPU': linux_cpu})
         # code_format: the pre-closure-v2 per-leg value by default; None = the
         # key does not carry it (closure-v2); a callable picks per host file.

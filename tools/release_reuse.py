@@ -232,13 +232,23 @@ def digest_of(identity):
     return hashlib.sha256(canonical(identity).encode()).hexdigest()
 
 
+def linux_compile_jobs():
+    """The compiler threads of every Linux set's compile, as bindings/linux/build_sets.sh and
+    tools/release061_remote_build.sh pick them: MOJOLEARN_COMPILE_JOBS, else 1 (one compiler thread per unit,
+    Andrew 2026-12-06; it was 2 until then, so every Linux identity recorded at 2 is a new identity once and its
+    bindings rebuild at 1 instead of reusing bytes built with two threads)."""
+    return os.environ.get("MOJOLEARN_COMPILE_JOBS", "").strip() or "1"
+
+
 def amd_compile_jobs(root=ROOT):
-    """The gfx sets' compiler workers, as bindings/linux/build_sets.sh picks
-    them: MOJOLEARN_AMD_COMPILE_JOBS, else its AMD_COMPILE_JOBS_DEFAULT line
-    (lane/amd-compile-speed, 2026-10-20). At the old value 1 every recorded
-    identity is unchanged; another value is a new identity, so a release
-    rebuilds its AMD bindings once instead of reusing bytes built at -j 1."""
-    env = os.environ.get("MOJOLEARN_AMD_COMPILE_JOBS", "").strip()
+    """The gfx sets' compiler threads, as bindings/linux/build_sets.sh picks
+    them: MOJOLEARN_AMD_COMPILE_JOBS, else the general MOJOLEARN_COMPILE_JOBS,
+    else its AMD_COMPILE_JOBS_DEFAULT line (1 since 2026-12-06; 8 from
+    lane/amd-compile-speed, 2026-10-20). Another value is a new identity, so a
+    release rebuilds its AMD bindings once instead of reusing bytes built with
+    another thread count."""
+    env = os.environ.get("MOJOLEARN_AMD_COMPILE_JOBS", "").strip() or os.environ.get(
+        "MOJOLEARN_COMPILE_JOBS", "").strip()
     if env:
         return env
     try:
@@ -588,10 +598,11 @@ class Binding:
         if self.target == LINUX:
             if self.host:
                 return dict(numeric_mode="identical", target_column="cpu", gpu_archs=None,
-                            linux_cpu="x86-64-v3", compile_jobs="2", package_byte_lm="1")
+                            linux_cpu="x86-64-v3", compile_jobs=linux_compile_jobs(), package_byte_lm="1")
             return dict(numeric_mode=self.tier, target_column="nvidia" if self.vendor == "cuda" else "amd",
                         gpu_archs=self.arch, linux_cpu="x86-64-v3",
-                        compile_jobs=amd_compile_jobs() if self.arch.startswith("gfx") else "2", package_byte_lm="1")
+                        compile_jobs=amd_compile_jobs() if self.arch.startswith("gfx") else linux_compile_jobs(),
+                        package_byte_lm="1")
         if self.host:
             return dict(numeric_mode="identical", target_column="cpu", gpu_archs=None, compile_jobs="1",
                         package_byte_lm="1")

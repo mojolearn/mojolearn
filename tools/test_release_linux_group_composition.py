@@ -23,7 +23,7 @@ def recipe():
         declared=dict(inputs=['source.mojo'], outputs=['bindings/mojolearn/identical/_mojolearn_native.so'], shell='bash'),
         build_env=dict(MODULAR_HOME='/root/mojolearn/.pixi/envs/default/share/max',
             MOJOLEARN_BUILD_PIXI_ENV='default', MOJOLEARN_BUILD_TIERS='identical',
-            MOJOLEARN_COMPILE_JOBS='8', MOJOLEARN_CUDA_CODE_FORMAT='native', MOJOLEARN_GPU_ARCHS='gfx942',
+            MOJOLEARN_COMPILE_JOBS='1', MOJOLEARN_CUDA_CODE_FORMAT='native', MOJOLEARN_GPU_ARCHS='gfx942',
             MOJOLEARN_LINUX_CPU='x86-64-v3', MOJOLEARN_MERGED_KEY='merged-plan',
             MOJOLEARN_NUMERIC_MODE='identical', MOJOLEARN_PACKAGE_BYTE_LM='1', MOJOLEARN_TARGET_COLUMN='amd'))
     return fields, source
@@ -46,7 +46,7 @@ def test_changed_native_recipe_refused(recipe, field, value):
 
 
 @pytest.mark.parametrize('field,value', [
-    ('MOJOLEARN_COMPILE_JOBS', '1'), ('MOJOLEARN_CUDA_CODE_FORMAT', 'ptx'),
+    ('MOJOLEARN_COMPILE_JOBS', '8'), ('MOJOLEARN_COMPILE_JOBS', '2'), ('MOJOLEARN_CUDA_CODE_FORMAT', 'ptx'),
     ('MOJOLEARN_LINUX_CPU', 'native'), ('MOJOLEARN_NUMERIC_MODE', 'fast'),
     ('MOJOLEARN_GPU_ARCHS', 'gfx950'), ('MOJOLEARN_MERGED_KEY', 'other'),
     ('MOJOLEARN_EXTRA_FLAGS', '-O0')])

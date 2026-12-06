@@ -34,7 +34,8 @@ PREFIX = 'mojolearn/cpu/'  # Proof namespace only; the wheel uses mojolearn/host
 HOST_INDEX = 'host/' + hc.INDEX
 RUNPATH = '$ORIGIN/../.libs:$ORIGIN/../cuda/.libs:$ORIGIN/../hip/.libs:$ORIGIN/.libs'
 FLAGS = dict(MOJOLEARN_TARGET_COLUMN='cpu', MOJOLEARN_NUMERIC_MODE='identical',
-             MOJOLEARN_COMPILE_JOBS='2', MOJOLEARN_PACKAGE_BYTE_LM='1',
+             # One compiler thread per unit (Andrew 2026-12-06; bindings/compile_jobs.sh), was '2'.
+             MOJOLEARN_COMPILE_JOBS='1', MOJOLEARN_PACKAGE_BYTE_LM='1',
              MOJOLEARN_LINUX_CPU='x86-64-v3', MOJOLEARN_MERGED_BINDINGS='1')
 
 
@@ -179,7 +180,7 @@ def record(source, compiler):
     require(set(identities) == {'linux-64/host/-/host/' + n for n in names}, 'host closure coverage differs')
     import release_reuse as rr
     wanted_flags = dict(numeric_mode='identical', target_column='cpu', gpu_archs=None,
-                        linux_cpu='x86-64-v3', compile_jobs='2', package_byte_lm='1')
+                        linux_cpu='x86-64-v3', compile_jobs=FLAGS['MOJOLEARN_COMPILE_JOBS'], package_byte_lm='1')
     for ident in identities.values():
         require(ident.get('schema') == rr.SCHEMA and ident.get('target') == rr.LINUX
                 and ident.get('vendor') == ident.get('tier') == 'host' and ident.get('arch') == ''

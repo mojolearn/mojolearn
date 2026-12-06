@@ -10,7 +10,7 @@
      "build_env": {
       "MODULAR_HOME": "/root/mojolearn/.pixi/envs/default/share/max",
       "MOJOLEARN_BUILD_PIXI_ENV": "default",
-      "MOJOLEARN_COMPILE_JOBS": "2",
+      "MOJOLEARN_COMPILE_JOBS": "1",
       "MOJOLEARN_GPU_ARCHS": "sm_89",
       "MOJOLEARN_LINUX_CPU": "x86-64-v3",
       "MOJOLEARN_NUMERIC_MODE": "fast",
@@ -40,7 +40,7 @@
      "build_env": {
       "MODULAR_HOME": "/root/mojolearn/.pixi/envs/default/share/max",
       "MOJOLEARN_BUILD_PIXI_ENV": "default",
-      "MOJOLEARN_COMPILE_JOBS": "2",
+      "MOJOLEARN_COMPILE_JOBS": "1",
       "MOJOLEARN_GPU_ARCHS": "sm_89",
       "MOJOLEARN_LINUX_CPU": "x86-64-v3",
       "MOJOLEARN_NUMERIC_MODE": "identical",
@@ -70,7 +70,7 @@
      "build_env": {
       "MODULAR_HOME": "/root/mojolearn/.pixi/envs/default/share/max",
       "MOJOLEARN_BUILD_PIXI_ENV": "default",
-      "MOJOLEARN_COMPILE_JOBS": "2",
+      "MOJOLEARN_COMPILE_JOBS": "1",
       "MOJOLEARN_LINUX_CPU": "x86-64-v3",
       "MOJOLEARN_NUMERIC_MODE": "identical",
       "MOJOLEARN_PACKAGE_BYTE_LM": "1",
@@ -106,7 +106,7 @@
      "build_env": {
       "MODULAR_HOME": "/root/mojolearn/.pixi/envs/default/share/max",
       "MOJOLEARN_BUILD_PIXI_ENV": "default",
-      "MOJOLEARN_COMPILE_JOBS": "2",
+      "MOJOLEARN_COMPILE_JOBS": "1",
       "MOJOLEARN_GPU_ARCHS": "sm_90a",
       "MOJOLEARN_LINUX_CPU": "x86-64-v3",
       "MOJOLEARN_NUMERIC_MODE": "fast",
@@ -136,7 +136,7 @@
      "build_env": {
       "MODULAR_HOME": "/root/mojolearn/.pixi/envs/default/share/max",
       "MOJOLEARN_BUILD_PIXI_ENV": "default",
-      "MOJOLEARN_COMPILE_JOBS": "2",
+      "MOJOLEARN_COMPILE_JOBS": "1",
       "MOJOLEARN_GPU_ARCHS": "sm_90a",
       "MOJOLEARN_LINUX_CPU": "x86-64-v3",
       "MOJOLEARN_NUMERIC_MODE": "identical",
@@ -166,7 +166,7 @@
      "build_env": {
       "MODULAR_HOME": "/root/mojolearn/.pixi/envs/default/share/max",
       "MOJOLEARN_BUILD_PIXI_ENV": "default",
-      "MOJOLEARN_COMPILE_JOBS": "2",
+      "MOJOLEARN_COMPILE_JOBS": "1",
       "MOJOLEARN_LINUX_CPU": "x86-64-v3",
       "MOJOLEARN_NUMERIC_MODE": "identical",
       "MOJOLEARN_PACKAGE_BYTE_LM": "1",
@@ -262,7 +262,7 @@
      "build_env": {
       "MODULAR_HOME": "/root/mojolearn/.pixi/envs/default/share/max",
       "MOJOLEARN_BUILD_PIXI_ENV": "default",
-      "MOJOLEARN_COMPILE_JOBS": "2",
+      "MOJOLEARN_COMPILE_JOBS": "1",
       "MOJOLEARN_LINUX_CPU": "x86-64-v3",
       "MOJOLEARN_NUMERIC_MODE": "identical",
       "MOJOLEARN_PACKAGE_BYTE_LM": "1",
