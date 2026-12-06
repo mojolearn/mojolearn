@@ -192,7 +192,10 @@ typed-core-L4 wave 5b: SV_Z_LENT, the state BORROWS the caller-given
 inducing points as Z, no copy: the public adapter, whose Z_ is that array as
 the door's was; was the old-items switch), [7] the address of caller-given inducing points
 (float32 C order, admitted and pinned with the plan at UNPACK; 0: the rows
-are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Views: X float32 rows x features, y float32
+are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Under `call.flags` MEMBER_SEEDS_LENT
+(lane M-XNB, the C library's aux lending) the given inducing points are `call.eval_x` instead (float32 m x
+features, lent for that fit only, copied into Z), and a PREDICT with SV_QUERY_NOISY given no word reads the
+state's own noise_variance (word [4]). Views: X float32 rows x features, y float32
 rows x 1 (host, dense; no weights, index or device view). PREDICT writes the
 mean, float32 rows x 1; with `call.block` SV_QUERY_LATENT / SV_QUERY_NOISY
 (family-local, lane typed-core-L4 wave 5b: predict_f / predict_y) also the
@@ -276,6 +279,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_DST_NONZEROS
+from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.device_route import DEVICE_GPU
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
@@ -2867,27 +2871,46 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     xn_rows_match_check(call[].y.rows, rows)
     # Caller-given inducing points (lane mf-nbr6): the rows the plan pinned at
     # UNPACK, copied into the slot's Z (the door's fit reads them as given).
-    var pick_rows = slot[].sv_given == 0
+    var given = slot[].sv_given
+    var given_rows = slot[].sv_given_rows
+    var given_cols = slot[].sv_given_cols
+    if (call[].flags & MEMBER_SEEDS_LENT) != 0:
+        # THE AUX LENDING (C_LIBRARY_PASS3_SPEC.md 2.5, lane M-XNB): the C library's state lends its own float32 copy
+        # of inducing_points (made once at construction, core/member_host_door.mojo `_aux_copy` / `_aux_lend`) in
+        # `call.eval_x` (SVGP is a regressor: its y is its targets) for this fit only; its NEW words [7 .. 9] are 0.
+        # Copied into the slot's Z below (never borrowed: the lending lives for the call). The door's admission of an
+        # empty array (bindings/xneighbors_public_door.mojo `_svgp_public_fit`: `admit_family`, its words
+        # bindings/admitted_family_door.mojo `admit_family_refuse_empty`) before the width check, as the door orders them.
+        _dense(call[].eval_x, MEMBER_F32, "inducing_points", estimator)
+        given = call[].eval_x.data
+        given_rows = call[].eval_x.rows
+        given_cols = call[].eval_x.cols
+        if given_rows <= 0:
+            var shown = String("(0, ") + String(given_cols) + ")"
+            raise Error("mojolearn: inducing_points is empty, shape " + shown + ": Found array with 0 sample(s) "
+                + "(shape=" + shown + ") while a minimum of 1 is required.")
+    var pick_rows = given == 0
     var m = min(slot[].sv_inducing, rows)
     if not pick_rows:
-        m = slot[].sv_given_rows
-        if slot[].sv_given_cols != features:
-            raise Error("ValueError: inducing_points has " + String(slot[].sv_given_cols) + " features, but X has "
+        m = given_rows
+        if given_cols != features:
+            raise Error("ValueError: inducing_points has " + String(given_cols) + " features, but X has "
                 + String(features) + " features")
     elif m <= 0:
         raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) "
             + "while a minimum of 1 is required.")
     slot[].fitted = False
     slot[].sv_z_lent = 0
-    if not pick_rows and (slot[].sv_flags & SV_Z_LENT) != 0:
+    if not pick_rows and (slot[].sv_flags & SV_Z_LENT) != 0 and given == slot[].sv_given:
         # The caller's given inducing rows, BORROWED as Z (lane typed-core-L4 wave 5b: the public adapter keeps
-        # them as Z_ and pins them in its held owner, as the door read them in place): no copy.
+        # them as Z_ and pins them in its held owner, as the door read them in place): no copy. (Never the C
+        # library's lent copy: that view lives for the call.)
         slot[].sv_z = List[Float32]()
-        slot[].sv_z_lent = slot[].sv_given
+        slot[].sv_z_lent = given
     else:
         slot[].sv_z = List[Float32](length=max(m * features, 1), fill=Float32(0.0))
         if not pick_rows and m * features > 0:
-            unsafe_memcpy(dest=slot[].sv_z.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].sv_given),
+            unsafe_memcpy(dest=slot[].sv_z.unsafe_ptr(), src=_F32P(unsafe_from_address=given),
                 count=m * features)
     slot[].sv_alpha = List[Float32](length=m, fill=Float32(0.0))
     slot[].sv_c = List[Float32](length=m * m, fill=Float32(0.0))
@@ -2942,9 +2965,15 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: the variance buffer holds one column per row of X")
         variance = call[].y.data
         if kind == SVGP_VARIANCE_NOISY:
-            if call[].param_count != 1 or not call[].params:
+            if call[].param_count == 0:
+                # THE SCHEMA FORM (lane M-XNB: the C library's predict_y carries no word): the state's own
+                # noise_variance, NEW word [4] (the door reads the estimator's noise_variance at each query; the C
+                # path's set_params makes the state again, so the two agree)
+                noise = slot[].sv_noise_variance
+            elif call[].param_count != 1 or not call[].params:
                 raise Error("member ABI: an SVGP predict_y reads noise_variance as one word at call.params")
-            noise = _F64P(unsafe_from_address=call[].params)[0]
+            else:
+                noise = _F64P(unsafe_from_address=call[].params)[0]
     svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, _sv_z_address(slot),
         Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, variance, rows,
         slot[].sv_m, slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, noise, kind))
