@@ -422,7 +422,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: MLPRegressor.partial_fit is not served yet (mojolearn_member_fit runs the member's FIT only and mojolearn_member_call refuses PARTIAL_FIT: no C entry sends MEMBER_OP_PARTIAL_FIT)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
@@ -859,7 +859,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (mojolearn_member_fit runs the member's FIT only and mojolearn_member_call refuses PARTIAL_FIT: no C entry sends MEMBER_OP_PARTIAL_FIT)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
