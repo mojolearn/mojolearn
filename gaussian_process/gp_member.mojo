@@ -1849,7 +1849,8 @@ def _spec_export(slot: _Slot, call: _Call) raises:
                 for j in range(length):  # driver-loop: over one node's length scales
                     slot[].theta.append(_kernel_log(slot[].params[scales + offset + j]))
             offset += length
-        call[].dst = MemberMatrix(Int(slot[].theta.unsafe_ptr()), 1 if f > 0 else 0, f, MEMBER_F64)
+        # one row always (a fixed kernel's theta is the empty row: Python's [], read as row 0 of 1 x 0)
+        call[].dst = MemberMatrix(Int(slot[].theta.unsafe_ptr()), 1, f, MEMBER_F64)
     elif block == _B_SPEC_BOUNDS:
         var first = GP_SPEC_HEAD + 4 * n + s
         slot[].values = List[Float64](capacity=b)
