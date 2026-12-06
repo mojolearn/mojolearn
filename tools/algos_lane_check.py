@@ -438,7 +438,9 @@ def driver_steps(path, workdir):
     Python driver is byte-compiled first, a shell driver syntax-checked."""
     if path.endswith(".mojo"):
         exe = str(Path(workdir) / (Path(path).stem + ".bin"))
-        return (["sh", "tools/with_identical_mode.sh", "pixi", "run", "mojo", "build", "-I", ".", path, "-o", exe],
+        # one compiler thread per unit (AGENTS.md "Compiles", Andrew 2026-12-06)
+        return (["sh", "tools/with_identical_mode.sh", "pixi", "run", "mojo", "build",
+                 "-j", os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1", "-I", ".", path, "-o", exe],
                 [exe])
     if path.endswith(".py"):
         return ([sys.executable, "-m", "py_compile", path],

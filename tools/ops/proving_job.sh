@@ -59,7 +59,7 @@ keep_shards proving
 step proving_gpu "$VENV/bin/python" -m pytest tests/proving -q -m gpu -n "$W" -p no:cacheprovider --basetemp "$BT/proving_gpu"
 keep_shards proving_gpu
 step feature_proof env FP_VENV="$VENV" MOJOLEARN_RESULTS_DIR="$RES/feature-proof" bash tools/ops/feature_proof_job.sh
-step concurrent_repro bash -c "export PATH=\$PATH:/root/.pixi/bin; pixi run -q mojo run -I . checks/device_context_concurrent_repro.mojo"
+step concurrent_repro bash -c "export PATH=\$PATH:/root/.pixi/bin; pixi run -q mojo run -j \${MOJOLEARN_COMPILE_JOBS:-1} -I . checks/device_context_concurrent_repro.mojo"
 # The in-repo evidence (verify-complete, Andrew 2026-11-26): pass/fail counts and failed test names per pytest step,
 # staged under evidence/<column>/proving; the Mac's fetch (`tools/box_persist.py fetch --tag <tag> --extract
 # --evidence`) writes it into verification/latest/<column>/proving/. PV_COLUMN: nvidia (default) or amd.

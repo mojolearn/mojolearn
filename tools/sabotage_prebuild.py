@@ -119,7 +119,9 @@ def retire_consumed(directory, staged_receipt):
 
 
 def build_binding(build, tree, prefix, cores, directory, timeout=None):
-    env = dict(os.environ, MOJOLEARN_COMPILE_JOBS=str(cores))
+    # ONE compiler thread per unit (AGENTS.md "Compiles", Andrew 2026-12-06; MOJOLEARN_COMPILE_JOBS overrides): the
+    # scheduler already runs up to `cores` units at once. Until then each unit took every core (-j cores).
+    env = dict(os.environ, MOJOLEARN_COMPILE_JOBS=os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1")
     if build.endswith("_host"):
         env.pop("MOJOLEARN_GPU_ARCHS", None)
         env["MOJOLEARN_TARGET_COLUMN"] = "cpu"

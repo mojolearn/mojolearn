@@ -45,7 +45,7 @@ for arm in "${arms[@]}"; do
         *) flags+=(-D MOJOLEARN_KNN_IDENTICAL_LEGACY_LAYOUT=1);;
     esac
     for driver in "${drivers[@]}"; do
-        run "build-$driver-$arm" pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-4}" -I . \
+        run "build-$driver-$arm" pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . \
             "${flags[@]}" "bench/knn_layout_dispatch_$driver.mojo" -o "$OUT/$driver-$arm"
     done
     run "check-$arm" "$OUT/check-$arm"

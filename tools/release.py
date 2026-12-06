@@ -828,7 +828,9 @@ CPU_BOX_FLAVORS = "cpu5g,cpu3g,cpu5m,cpu3m"
 #: tools/release_linux_build.sh has the same defaults (a test holds them equal).
 CPU_BOX_MERGED_FLAVORS = "cpu5m,cpu3m"
 CPU_BOX_MERGED_VCPU = 32
-CPU_BOX_MERGED_JOBS = 8
+#: Units at once on the pod: `auto` = tools/build_sizing.py there (every usable core at ONE compiler thread per
+#: unit, bounded by the merged group's recorded 13 GiB peak; Andrew 2026-12-06). Was 8 units of two threads.
+CPU_BOX_MERGED_JOBS = "auto"
 
 
 def source_layout_env():
@@ -853,8 +855,9 @@ def cpu_box_pod(ctx, amd_small=False):
     gpu-legs route's 16-vCPU gfx942 pod, compute flavors allowed)."""
     if linux_merged(ctx):
         # ALL CORES (HARD RULE 2026-11-05; 2026-12-03): 32 vCPU memory pods (256 GiB on cpu5m) run
-        # CPU_BOX_MERGED_JOBS merged compiles at once (a merged compile peaks near 13 GiB, so 8 fit the 128 GiB cpu3m too: tools/release_github_build.py
-        # UNIT_PEAK_GIB), the longest lease runpod_cpu_leg allows; the binding cache resumes a leg the lease cuts.
+        # CPU_BOX_MERGED_JOBS merged compiles at once (auto: sized on the pod from its cores and the 13 GiB recorded
+        # merged peak, tools/build_sizing.py --layout merged; tools/release_github_build.py UNIT_PEAK_GIB), the longest
+        # lease runpod_cpu_leg allows; the binding cache resumes a leg the lease cuts.
         return ["--vcpu", str(CPU_BOX_MERGED_VCPU), "--flavors", CPU_BOX_MERGED_FLAVORS,
                 "--jobs", str(CPU_BOX_MERGED_JOBS), "--lease", "180"]
     if amd_small:

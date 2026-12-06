@@ -46,7 +46,7 @@
 #   is <name>                          exit 0 when <name> is a TestSuite check file
 #
 # Parallel plan (AGENTS.md hard rules): stable groups are compiled concurrently up to the allocation's core and memory limits.
-# Each group is a multi-threaded `mojo build`; the runs are
+# Each group is a one-thread `mojo build` (`-j 1`, Andrew 2026-12-06); the runs are
 # one process per file, dealt across the cores by the caller (cpu_box_checks_job.sh slices, native-checks.yml shards,
 # native_checks_gpu_job.sh xargs). Inside a file TestSuite runs its tests in order (the library's loop); a case table
 # inside one test runs across the cores (checks/native_tests/testsuite_cases.mojo check_cases).
@@ -162,7 +162,13 @@ build)
         > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
     ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt")
     echo "testsuite: building $n files on the $column column as $ng group programs and $ns single files, $jobs compiles at once ($cores cores; $gpeak MB budget per group)"
-    export TS_BIN="$bindir" TS_OUT="$out" TS_PY="$PY" TS_FLAGS="$TS_DEFINES $TS_TARGET" TS_GEN="$gen"
+    # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06; bindings/compile_jobs.sh): every group's
+    # `mojo build` runs `-j 1` (MOJOLEARN_COMPILE_JOBS overrides; mojo's default is every thread) and `$jobs` groups
+    # compile at once. The `-j` is in TS_FLAGS, so it is in every reuse key (native_testsuite_cache.py `args`): a
+    # program built at another thread count is never reused.
+    TS_CJ=${MOJOLEARN_COMPILE_JOBS:-1}
+    echo "testsuite: $jobs unit(s) at once x $TS_CJ compiler thread(s) per unit"
+    export TS_BIN="$bindir" TS_OUT="$out" TS_PY="$PY" TS_FLAGS="-j $TS_CJ $TS_DEFINES $TS_TARGET" TS_GEN="$gen"
     # NC_TS_CACHE (a directory on the box; unset = every program compiles): one key per planned unit. A failure to
     # key is not a build failure: the units compile.
     export TS_KEYS=""
@@ -228,7 +234,7 @@ one)
         src=""
         for f in "checks/native_tests/$name.mojo" "checks/$name.mojo" "tests/native/$name.mojo"; do [ -f "$f" ] && src=$f && break; done
         [ -n "$src" ] || { echo "no TestSuite file named $name"; worst=2; continue; }
-        if ! pixi run mojo build $TS_DEFINES $extra $TS_TARGET -I . -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
+        if ! pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $TS_DEFINES $extra $TS_TARGET -I . -o "$work/$name" "$src" > "$work/build-$name.log" 2>&1; then
             echo "$name: compile failed ($work/build-$name.log)"; grep -m 5 -A 6 'error' "$work/build-$name.log"; worst=1; continue
         fi
         pixi run "$work/$name" || worst=1

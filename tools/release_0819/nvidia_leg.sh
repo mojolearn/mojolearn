@@ -40,7 +40,7 @@ MOJOLEARN_SKIP_BUILD_GATE=1 sh bindings/build.sh > "$OUT/builds/base.log" 2>&1
 say "build base exit=$? secs=$(( $(date +%s) - t0 ))"
 n=0
 for f in estimators linalg training transformer embedding kernel_methods gp svm mixture metrics preprocessing resample solver rf gbdt trees hdbscan ivf mamba arima tsa; do
-    ( t0=$(date +%s); MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=4 sh bindings/build_$f.sh > "$OUT/builds/$f.log" 2>&1
+    ( t0=$(date +%s); MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1} sh bindings/build_$f.sh > "$OUT/builds/$f.log" 2>&1
       say "build $f exit=$? secs=$(( $(date +%s) - t0 ))" ) &
     n=$((n + 1))
     if [ $((n % 8)) -eq 0 ]; then wait; fi
@@ -56,11 +56,11 @@ say "sabotage lines differing from ref: $(diff "$OUT/ab/ref.hashes" "$OUT/ab/sab
 AB_KINDS=skew,border,sparse AB_REF=ref3 $S ab ref3 MOJOLEARN_GEMM_NO_WINDOW_ADMIT=1 MOJOLEARN_GEMM_NO_KPACK_NARROW=1
 AB_KINDS=skew,border,sparse AB_REF=ref3 $S ab merged3
 t0=$(date +%s)
-pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
+pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
     -I . gemm/checks/gemm_backward_check.mojo > "$OUT/gemm_backward_check.log" 2>&1
 say "gemm_backward_check exit=$? secs=$(( $(date +%s) - t0 )): $(tail -1 "$OUT/gemm_backward_check.log" | cut -c1-200)"
 t0=$(date +%s)
-pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA -D MOJOLEARN_STEP_PHASE_TIMERS=1 --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
+pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA -D MOJOLEARN_STEP_PHASE_TIMERS=1 --target-accelerator "$MOJOLEARN_GPU_ARCHS" \
     -I . gemm/checks/gemm_workspace_check.mojo > "$OUT/gemm_workspace_check.log" 2>&1
 say "gemm_workspace_check exit=$? secs=$(( $(date +%s) - t0 )): $(tail -1 "$OUT/gemm_workspace_check.log" | cut -c1-200)"
 

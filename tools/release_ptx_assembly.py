@@ -125,7 +125,7 @@ def validate_compilation(compilation, source_root=None):
                 and fields.get('target_column') == 'nvidia' and fields.get('device_arch') == 'none'
                 and 'variant' not in fields, 'wrong source, compiler, target, flags or shard command')
         wanted_env=dict(MODULAR_HOME='/root/mojolearn/.pixi/envs/default/share/max', MOJOLEARN_BUILD_PIXI_ENV='default',
-            MOJOLEARN_BUILD_TIERS='identical', MOJOLEARN_COMPILE_JOBS='2', MOJOLEARN_CUDA_CODE_FORMAT='ptx',
+            MOJOLEARN_BUILD_TIERS='identical', MOJOLEARN_COMPILE_JOBS='1', MOJOLEARN_CUDA_CODE_FORMAT='ptx',
             MOJOLEARN_GPU_ARCHS='sm_80', MOJOLEARN_LINUX_CPU='x86-64-v3', MOJOLEARN_MERGED_KEY=recipes['merged'],
             MOJOLEARN_NUMERIC_MODE='identical', MOJOLEARN_PACKAGE_BYTE_LM='1', MOJOLEARN_TARGET_COLUMN='nvidia')
         rel='bindings/mojolearn/identical/'+filename

@@ -45,7 +45,7 @@ shift || true
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 mojo_bin=${MOJO:-mojo}
-jobs=${MOJOLEARN_COMPILE_JOBS:-2}
+jobs=${MOJOLEARN_COMPILE_JOBS:-1}  # one compiler thread per unit (AGENTS.md "Compiles", 2026-12-06)
 
 # One line, on purpose: bindings/mojolearn/tests/test_expose_d_manifest.py
 # reads this string and holds it equal to the is_defined names in

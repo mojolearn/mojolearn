@@ -1,6 +1,6 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
+. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or 1 -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j; one thread per unit)
 # The portfolio family's GPU binding (lane nf-portfolio-rsf, 2026-12-01): mojolearn.portfolio (portfolio/).
 # The flags are bindings/build_x_image.sh's. REGISTRATION: the integrator renames this file to
 # bindings/build_x_portfolio.sh (portfolio/REGISTRATION.md); the lock re-exec below names that path.

@@ -17,7 +17,7 @@ for mode in fast identical; do
     set --
     if [ "$mode" = identical ]; then set -- -D MOJOLEARN_NUMERIC_IDENTICAL=1; fi
     echo "BUILD native $mode"
-    pixi run mojo build -I . "$@" checks/min_child_hessian_check.mojo \
+    pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "$@" checks/min_child_hessian_check.mojo \
         -o "build/min_child_hessian/$mode" > "$out/$mode.build.log" 2>&1
     "build/min_child_hessian/$mode" > "$out/$mode.run.log" 2>&1
     echo "PASS native $mode"

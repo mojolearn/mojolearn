@@ -49,7 +49,7 @@ ab)
     tag=$1; shift
     mkdir -p "$OUT/ab"
     t0=$(date +%s)
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA --target-accelerator "$MOJOLEARN_GPU_ARCHS" $(defs "$@") \
+    pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA --target-accelerator "$MOJOLEARN_GPU_ARCHS" $(defs "$@") \
         -I . bench/gemm_excp_ab_main.mojo -o "$BIN/ab_$tag" > "$OUT/ab/$tag.build.log" 2>&1 || { say "ab $tag build FAILED"; tail -30 "$OUT/ab/$tag.build.log"; exit 1; }
     MOJOLEARN_EXCP_AB_KINDS="${AB_KINDS:-ordinary,tiny,mixed}" MOJOLEARN_EXCP_AB_ROUNDS="${AB_ROUNDS:-3}" \
         "$BIN/ab_$tag" > "$OUT/ab/$tag.log" 2>&1; rc=$?
@@ -59,7 +59,7 @@ ab)
 ptx)
     tag=$1; shift
     mkdir -p "$OUT/ptx/$tag"
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA $(defs "$@") \
+    pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_NVIDIA $(defs "$@") \
         -I . tools/nvidia_step_time/probe_gemm_ptx.mojo -o "$BIN/ptx_$tag" > "$OUT/ptx/$tag/build.log" 2>&1 || { say "ptx $tag build FAILED"; exit 1; }
     "$BIN/ptx_$tag" > "$BIN/ptx_$tag.all" 2>&1
     head -1 "$BIN/ptx_$tag.all" > "$OUT/ptx/$tag/config.txt"

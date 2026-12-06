@@ -57,7 +57,7 @@ for mode in identical fast; do
                 run "mamba-api-$mode" 240 "$PY" bindings/mojolearn/tests/test_mamba_surface.py
                 if [[ "$mode" == identical ]]; then
                     for generation in 2 3; do
-                        run "mamba$generation-native-dump" 240 env MOJOLEARN_MAMBA_GRAD_DUMP="$OUT/mamba$generation-native" pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "mamba/checks/mamba${generation}_backward_tail_dump.mojo"
+                        run "mamba$generation-native-dump" 240 env MOJOLEARN_MAMBA_GRAD_DUMP="$OUT/mamba$generation-native" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "mamba/checks/mamba${generation}_backward_tail_dump.mojo"
                     done
                     run mamba23-backward 240 env MOJOLEARN_MAMBA23_BACKWARD_NVIDIA=1 MOJOLEARN_MAMBA2_BACKWARD_NATIVE_DUMP="$OUT/mamba2-native" MOJOLEARN_MAMBA3_BACKWARD_NATIVE_DUMP="$OUT/mamba3-native" "$PY" -m unittest mojolearn.tests.test_mamba23_backward_surface
                 fi
@@ -65,10 +65,10 @@ for mode in identical fast; do
         esac
     done
 done
-run nan-forbidden 180 pixi run mojo run -I . checks/nan_forbidden_host_check.mojo
+run nan-forbidden 180 pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . checks/nan_forbidden_host_check.mojo
 run umap-finite-params 180 pixi run check-umap-finite-params
-run umap-controls-fast 180 pixi run mojo run -I . umap/checks/optimizer_controls_check.mojo
-run umap-controls-identical 180 pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/optimizer_controls_check.mojo
+run umap-controls-fast 180 pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . umap/checks/optimizer_controls_check.mojo
+run umap-controls-identical 180 pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/optimizer_controls_check.mojo
 run umap-identity 240 pixi run check-umap-stage-identity
 # Exactly one external for each case: CatBoost CUDA, cuML CUDA. All three
 # arms rotate across seven rounds on this same GPU, including host transfers.

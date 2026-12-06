@@ -175,7 +175,7 @@ def _flags(captured, wanted, binding):
         "MOJOLEARN_CUDA_CODE_FORMAT": "ptx" if binding.get("arch") == "sm_80" else "native",
         "MOJOLEARN_MERGED_BINDINGS": "1",
         "MOJOLEARN_BUILD_PIXI_ENV": "default",
-        "MOJOLEARN_COMPILE_JOBS": "2",
+        "MOJOLEARN_COMPILE_JOBS": "1",   # one compiler thread per unit (Andrew 2026-12-06), was "2"
     }
     for key, default in routing.items():
         if key in actual and key not in wanted:

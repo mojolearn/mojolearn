@@ -35,7 +35,7 @@ asm)
     tag=$1; shift
     mkdir -p "$OUT/asm/$tag"
     t0=$(date +%s)
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD $(defs "$@") \
+    pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD $(defs "$@") \
         -I . tools/amd_codegen/probe_step_gemm.mojo -o "$BIN/asm_$tag" > "$OUT/asm/$tag/build.log" 2>&1 || { say "asm $tag build FAILED"; exit 1; }
     "$BIN/asm_$tag" > "$BIN/asm_$tag.s" 2>&1
     head -1 "$BIN/asm_$tag.s" > "$OUT/asm/$tag/config.txt"
@@ -64,7 +64,7 @@ ab)
     tag=$1; shift
     mkdir -p "$OUT/ab"
     t0=$(date +%s)
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD --target-accelerator "$MOJOLEARN_GPU_ARCHS" $(defs "$@") \
+    pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_AMD --target-accelerator "$MOJOLEARN_GPU_ARCHS" $(defs "$@") \
         -I . bench/gemm_excp_ab_main.mojo -o "$BIN/ab_$tag" > "$OUT/ab/$tag.build.log" 2>&1 || { say "ab $tag build FAILED"; tail -30 "$OUT/ab/$tag.build.log"; exit 1; }
     say "ab $tag built in $(( $(date +%s) - t0 )) s"
     "$BIN/ab_$tag" > "$OUT/ab/$tag.log" 2>&1; say "ab $tag exit=$? in $(( $(date +%s) - t0 )) s"

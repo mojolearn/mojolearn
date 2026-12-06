@@ -99,7 +99,7 @@ for p in paths:
 print("capi_build: staged %d files; no adapter and no Python import in the closure" % len(paths))
 PY
 mkdir -p build/capi
-echo "capi_build: $target $mode -> $out (flags: $flags)"
+echo "capi_build: $target $mode -> $out (flags: $flags; 1 unit, ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s))"
 # ONE COMPILER THREAD (-j 1) BY DEFAULT (2026-12-06). Built with all threads (mojo build's default), this library
 # came out with WRONG CONSTANTS in if-chains: x_decomp `xd_schema` answered other operations' rows, core
 # `linear_fit_check_spans` exchanged its counts, four naive Bayes classes and AffinityPropagation crashed; the same

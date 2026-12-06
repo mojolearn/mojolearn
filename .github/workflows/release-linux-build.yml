@@ -23,7 +23,9 @@ name: Release Linux build
 #             sized to fit a runner), each with the swap its planning peak
 #             needs over the runner's 15 GiB
 #   shard     one slice of one set per ubuntu-24.04 runner (4 vCPU, 16 GB),
-#             `jobs` builds at a time; its compiled archives are its artifact
+#             `jobs` units at a time, ONE compiler thread each (AGENTS.md
+#             "Compiles", 2026-12-06; default auto: the runner's cores);
+#             its compiled archives are its artifact
 #   assemble  one per set: every shard's archives in the hot directory, then
 #             the unchanged route for the whole set (each build a verified
 #             cache hit); artifact release-<vendor>-<arch> is the build leg's
@@ -72,9 +74,9 @@ on:
         required: true
         default: "6"
       jobs:
-        description: "builds at once per runner (MOJOLEARN_BUILD_JOBS, 1..4)"
+        description: "units compiled at once per runner, one compiler thread each (MOJOLEARN_BUILD_JOBS: auto = the runner's cores, or 1..16)"
         required: true
-        default: "2"
+        default: "auto"
       modes:
         description: "release modes (MOJOLEARN_RELEASE_MODES): identical, fast identical"
         required: true
@@ -161,7 +163,7 @@ jobs:
           [ -z "$IN_DEFINES" ] || printf '%s' "$IN_DEFINES" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.+-]*)?(,[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.+-]*)?)*$' || { echo "defines must be NAME[=VALUE],... (MOJOLEARN_BUILD_DEFINES)"; exit 2; }
           printf '%s' "$IN_COMMIT" | grep -Eq '^[0-9a-f]{40}$' || { echo "commit must be 40 hex"; exit 2; }
           printf '%s' "$IN_SHARDS" | grep -Eq '^([1-9]|1[0-6])$' || { echo "shards must be 1..16"; exit 2; }
-          printf '%s' "$IN_JOBS" | grep -Eq '^[1-4]$' || { echo "jobs must be 1..4"; exit 2; }
+          printf '%s' "$IN_JOBS" | grep -Eq '^(auto|[1-9]|1[0-6])$' || { echo "jobs must be auto or 1..16"; exit 2; }
           printf '%s' "$IN_MODES" | grep -Eq '^(identical|fast|fast identical|identical fast)$' || { echo "modes must be identical and/or fast"; exit 2; }
           [ -z "$IN_REUSE_RUN" ] || printf '%s' "$IN_REUSE_RUN" | grep -Eq '^[1-9][0-9]*$' || { echo "reuse_shards_run must be a run ID"; exit 2; }
           [ -z "$IN_HOST_RUN" ] || printf '%s' "$IN_HOST_RUN" | grep -Eq '^[1-9][0-9]*:(sm_[0-9]+a?|gfx[0-9a-f]+)$' || { echo "host_groups_run must be <run id>:<arch>"; exit 2; }

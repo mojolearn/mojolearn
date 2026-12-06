@@ -639,10 +639,10 @@ if [ -n "${E2_EXTRA_CHECKS:-}" ]; then
       # with a five-minute sub-budget inside the existing lease/fetch bound.
       # These gates do not certify an end-to-end ordered CatBoost booster.
       tree-ctr-slice)
-        CMD='env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout -k 10 300 pixi run mojo run -j 2 -I . checks/tree_ctr_slice_check.mojo' ;;
+        CMD='env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout -k 10 300 pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . checks/tree_ctr_slice_check.mojo' ;;
       ordered-boosting)
-        CMD='env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout -k 10 300 pixi run mojo run -j 2 -I . checks/ordered_boosting_check.mojo' ;;
-      gemm-backward) CMD='pixi run mojo run -I . gemm/checks/gemm_backward_check.mojo' ;;
+        CMD='env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 timeout -k 10 300 pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . checks/ordered_boosting_check.mojo' ;;
+      gemm-backward) CMD='pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . gemm/checks/gemm_backward_check.mojo' ;;
       # THE SPEED LANE. Both sides run under ONE MAC cap so a row is either
       # measured on both arms or skipped on both; a full-shape vendor number
       # beside a capped one of ours would be a ratio between two different
@@ -660,14 +660,14 @@ if [ -n "${E2_EXTRA_CHECKS:-}" ]; then
       # and is the 3.5x Apple's or the kernel's. Both arms in ONE binary,
       # output poisoned before each, poison counted, so a kernel that never
       # wrote cannot agree by accident.
-      tuned-probe)   CMD='pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_GEMM_TUNED_ARM=1 gemm/checks/gemm_tuned_probe.mojo'; WRAP=0 ;;
+      tuned-probe)   CMD='pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_GEMM_TUNED_ARM=1 gemm/checks/gemm_tuned_probe.mojo'; WRAP=0 ;;
       # THE ONE-VARIABLE PRICE OF THE FOLD PIN. Three arms in ONE binary
       # alternating call by call, so the governor drift cancels at the arm
       # level instead of being averaged over rounds. Measured 1.52x-1.55x on
       # an M4; this is the leg that asks whether that number is Apple's or
       # the profile's. WRAP=0: the driver builds its own arms and forcing it
       # under one mode would make both of them the same binary.
-      unpinned-price) CMD='pixi run mojo run -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_GEMM_UNPINNED_ARM=1 gemm/checks/gemm_unpinned_price.mojo'; WRAP=0 ;;
+      unpinned-price) CMD='pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_GEMM_UNPINNED_ARM=1 gemm/checks/gemm_unpinned_price.mojo'; WRAP=0 ;;
       # The vendor LIBRARY (cuBLAS / hipBLASLt), not MAX's linalg.matmul.
       # torch goes into a THROWAWAY VENV, never into the pinned pixi
       # environment every recorded timing in this repository was taken under.
@@ -766,9 +766,9 @@ if [ -n "${E2_EXTRA_CHECKS:-}" ]; then
       # droplet, because a comparison run on one of the two boxes that made
       # the files is a weaker arrangement than one run on neither.
       train-checkpoint)
-        CMD="env MOJOLEARN_TRAIN_STEPS=${TRAIN_STEPS:-8} MOJOLEARN_TRAIN_CKPT_FILE=\"\$OUT/lanes/checkpoint.ckptbin\" pixi run mojo run -I . training/checks/checkpoint_check.mojo" ;;
-      column)        CMD='pixi run mojo run -I . checks/matrix_main.mojo' ;;
-      gpu-probe)     CMD='pixi run mojo run -I . checks/probe_main.mojo' ;;
+        CMD="env MOJOLEARN_TRAIN_STEPS=${TRAIN_STEPS:-8} MOJOLEARN_TRAIN_CKPT_FILE=\"\$OUT/lanes/checkpoint.ckptbin\" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . training/checks/checkpoint_check.mojo" ;;
+      column)        CMD='pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . checks/matrix_main.mojo' ;;
+      gpu-probe)     CMD='pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . checks/probe_main.mojo' ;;
       # THE TRANSFORMER BACKWARD. The comment here said "no check driver
       # yet, so there is nothing to run" -- that was true until 2026-09-03,
       # when the driver compiled for the first time and passed all six
@@ -782,7 +782,7 @@ if [ -n "${E2_EXTRA_CHECKS:-}" ]; then
       # ALL SIX CLAUSES, because the default run skips (b) through (f) and a
       # column that ran only (a) would be a weaker column than Apple's.
       transformer-backward)
-        CMD='env MOJOLEARN_TFB_CHECK_CLAUSE_B=1 MOJOLEARN_TFB_CHECK_CLAUSE_C=1 MOJOLEARN_TFB_CHECK_CLAUSE_D=1 MOJOLEARN_TFB_CHECK_CLAUSE_E=1 MOJOLEARN_TFB_CHECK_CLAUSE_F=1 pixi run mojo run -I . transformer/checks/transformer_backward_check.mojo' ;;
+        CMD='env MOJOLEARN_TFB_CHECK_CLAUSE_B=1 MOJOLEARN_TFB_CHECK_CLAUSE_C=1 MOJOLEARN_TFB_CHECK_CLAUSE_D=1 MOJOLEARN_TFB_CHECK_CLAUSE_E=1 MOJOLEARN_TFB_CHECK_CLAUSE_F=1 pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . transformer/checks/transformer_backward_check.mojo' ;;
       # THE LOSSGUIDE RUNG DEVIATION 1902 ASKED FOR. `fast_replication_ab`
       # runs lanes gbdt/rf/et out of lanes_price_main, which has no
       # lossguide and no depthwise lane -- so the half of 1902's own stated

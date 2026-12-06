@@ -60,7 +60,7 @@ class BuildLimitsTests(unittest.TestCase):
                     capture_output=True, text=True, timeout=5)
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertIn('must be 1..128', result.stderr)
-            for jobs in ('1', '4', '16', '17', '64', '128'):
+            for jobs in ('1', '4', '16', '17', '64', '128', 'auto', ''):
                 result = subprocess.run(['bash', str(script), tmp + '/out'],
                     env=dict(os.environ, MOJOLEARN_BUILD_JOBS=jobs),
                     capture_output=True, text=True, timeout=5)

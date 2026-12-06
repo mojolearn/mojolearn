@@ -470,6 +470,30 @@ def host_info(emulate_linux, force_usable=False):
                 box_usable=(system == 'Linux' and machine == 'x86_64') or bool(force_usable), box_usable_forced=bool(force_usable))
 
 
+def units_at_once(jobs, compile_jobs):
+    """--jobs: a count, or `auto` = 1 on macOS (the laptop compiles one unit at a time, tools/compile_slot.sh), else
+    tools/build_sizing.py on this box (usable cores at `compile_jobs` threads a unit, bounded by memory per unit;
+    1 when it refuses). One compiler thread per unit since 2026-12-06 (AGENTS.md "Compiles")."""
+    if str(jobs) != 'auto':
+        if not str(jobs).isdigit() or int(jobs) < 1:
+            raise SystemExit('--jobs must be auto or a positive count')
+        return int(jobs)
+    if sys.platform == 'darwin':
+        n = 1
+    else:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import build_sizing
+        try:
+            cores, available = build_sizing.box_resources()
+            n = build_sizing.size_build(cores, available, threads=max(1, int(compile_jobs)))['jobs']
+        except (build_sizing.TooSmall, ValueError) as exc:
+            print('six_lane_grid_prebuild: build sizing refused (%s): one compile at a time' % exc, file=sys.stderr)
+            n = 1
+    print('six_lane_grid_prebuild: %d compile(s) at once x %s compiler thread(s) each' % (n, compile_jobs),
+          file=sys.stderr, flush=True)
+    return n
+
+
 def cmd_build(args):
     out = Path(args.out) / args.vendor
     plan_path = out / 'plan.json'
@@ -526,7 +550,7 @@ def cmd_build(args):
                 write_manifest(out, args.vendor, receipts, info)
         return r
 
-    with ThreadPoolExecutor(max_workers=args.jobs) as ex:
+    with ThreadPoolExecutor(max_workers=units_at_once(args.jobs, args.compile_jobs)) as ex:
         list(ex.map(run, arts))
     man = write_manifest(out, args.vendor, receipts, info)
     print(json.dumps(dict(vendor=args.vendor, **man['counts'], manifest=str(out / 'manifest.json'), host=host)))
@@ -675,7 +699,10 @@ def main(argv=None):
     b = s.add_parser('build', help='cross-compile the planned artifacts in parallel')
     b.add_argument('--vendor', choices=sorted(ARCH), required=True)
     b.add_argument('--out', type=Path, required=True)
-    b.add_argument('--jobs', type=int, default=4, help='parallel compiles')
+    b.add_argument('--jobs', default='auto',
+                   help='compiles at once: auto (default) = this box\'s usable cores bounded by memory per unit '
+                        '(tools/build_sizing.py; one compiler thread each since 2026-12-06), 1 on macOS (the laptop '
+                        'compiles one unit at a time, tools/compile_slot.sh); or a count. It was a fixed 4.')
     b.add_argument('--compiler', default='pixi run mojo', help='compiler command (the tree\'s pixi mojo by default)')
     b.add_argument('--compile-jobs', type=int, default=1, help='MOJOLEARN_COMPILE_JOBS (-j) per compile')
     b.add_argument('--limit', type=int)

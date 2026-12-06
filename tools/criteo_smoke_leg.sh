@@ -101,7 +101,7 @@ export MOJOLEARN_GPU_ARCHS
 build() {  # <script> <so>
     _t0=$(date +%s)
     MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
-        MOJOLEARN_COMPILE_JOBS="$JOBS" \
+        MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}" \
         timeout -k 30 2700 bash "bindings/$1" > "$OUT/logs/$1.log" 2>&1
     _rc=$?
     status "build.$1" "$_rc s=$(( $(date +%s) - _t0 ))"
@@ -110,8 +110,13 @@ build() {  # <script> <so>
     fi
     return $_rc
 }
-build build.sh _mojolearn.so
-build build_gbdt.sh _mojolearn_gbdt.so
+# One compiler thread per unit (2026-12-06): the two builds run side by side (tools/units_side_by_side.sh), each
+# with its own log and status line; they were one after another.
+. tools/units_side_by_side.sh
+units_resolve "$ROOT" || exit 2
+unit_start build build.sh _mojolearn.so
+unit_start build build_gbdt.sh _mojolearn_gbdt.so
+units_wait
 ls -la bindings/mojolearn/identical/ > "$OUT/builds.txt" 2>&1
 
 # The mode/vendor readback the harness itself refuses without, checked here so
@@ -129,7 +134,8 @@ _ri=$?
 if [ "$_ri" != 0 ]; then
     # A fresh box builds one binding at a time, so the package import can fail
     # on a sibling .so that does not exist yet.
-    for b in build_rf.sh build_trees.sh; do build "$b" sibling; done
+    for b in build_rf.sh build_trees.sh; do unit_start build "$b" sibling; done
+    units_wait
     imp
     _ri=$?
 fi

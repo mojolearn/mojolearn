@@ -152,7 +152,8 @@ if [ "$tests" = 1 ]; then
         [ -f "$f" ] || continue
         [ "${XMAB_SKIP_WORDS:-0}" = 1 ] && break
         b=$tmp/$(basename "$f" .mojo)
-        if $B pixi run mojo build -j 2 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "$f" -o "$b" >"$tmp/wb.log" 2>&1; then
+        # one compiler thread per unit (AGENTS.md "Compiles", Andrew 2026-12-06; was -j 2)
+        if $B pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . "$f" -o "$b" >"$tmp/wb.log" 2>&1; then
             $G "$b" 2>&1 | grep -v "^mac_slot:" | tail -60 | sed "s/^/WORDS /"
         else
             echo "WORDS BUILD_FAIL $f"; tail -30 "$tmp/wb.log"

@@ -21,14 +21,27 @@ command -v taskset >/dev/null || { echo 'taskset required for CPU cap' >&2; exit
 # affinity; build_sets.sh selects a subset of it and cannot expand it itself.
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 export OMP_THREAD_LIMIT=1 OMP_MAX_ACTIVE_LEVELS=1 BLIS_NUM_THREADS=1 NUMEXPR_MAX_THREADS=1
-export MOJOLEARN_COMPILE_JOBS=2 MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2 MOJOLEARN_CPU_THREADS=2
+export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1} MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2 MOJOLEARN_CPU_THREADS=2
 # DEVIATION 2501: the build action runs MOJOLEARN_BUILD_JOBS extension
-# builds at a time (default 4) on 2 x jobs cores; each build keeps the
-# two-worker, one-BLAS-thread caps above. Qualification stays serial on two.
+# builds at a time on threads x jobs cores; each build keeps ONE compiler thread
+# (Andrew 2026-12-06, bindings/compile_jobs.sh) and one BLAS thread. Unset, the
+# unit count is sized from this box (tools/build_sizing.py: every usable core,
+# bounded by memory per unit). Qualification stays serial on two.
 BUILD_JOBS=1
-if [[ "$ACTION" = build ]]; then BUILD_JOBS=${MOJOLEARN_BUILD_JOBS:-4}; fi
+if [[ "$ACTION" = build ]]; then
+    BUILD_JOBS=${MOJOLEARN_BUILD_JOBS:-auto}
+    if [[ "$BUILD_JOBS" = auto ]]; then
+        sizing_layout=per-binding
+        [[ "$(cd "$ROOT" && "$PY" bindings/linux/merged_layout.py enabled 2>/dev/null)" = 1 ]] && sizing_layout=merged
+        sizing=$("$PY" "$ROOT/tools/build_sizing.py" --jobs auto --layout "$sizing_layout" --shell) \
+            || { echo 'Build sizing refused (tools/build_sizing.py); nothing was built' >&2; exit 2; }
+        BUILD_RSS_GIB=
+        eval "$sizing"
+    fi
+fi
 [[ "$BUILD_JOBS" =~ ^[1-9][0-9]{0,2}$ && "$BUILD_JOBS" -le 128 ]] || { echo 'MOJOLEARN_BUILD_JOBS must be 1..128' >&2; exit 2; }
-BUILD_CORES=$((2 * BUILD_JOBS))
+BUILD_CORES=$((MOJOLEARN_COMPILE_JOBS * BUILD_JOBS))
+echo "build units at once: $BUILD_JOBS, compiler threads per unit: $MOJOLEARN_COMPILE_JOBS"
 export MOJOLEARN_BUILD_JOBS=$BUILD_JOBS CARGO_BUILD_JOBS=2 RAYON_NUM_THREADS=2
 export MAKEFLAGS=-j2 MFLAGS=-j2 GNUMAKEFLAGS=
 cores=$("$PY" -c 'import os, sys; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:int(sys.argv[1])])))' "$BUILD_CORES")
@@ -81,7 +94,7 @@ print(f'binding_layout_requested={layout} ' + ' '.join(
     f'expected_files_{m}={len(expected_set_files(m, byte_lm, layout))}' for m in modes))
 PYCOUNTS
         echo "expected_tiers=${MOJOLEARN_BUILD_TIERS:-fast identical}"
-        echo "build_jobs=$BUILD_JOBS cpu_affinity_max=$BUILD_CORES compiler_jobs=2 blas_threads=1"
+        echo "build_jobs=$BUILD_JOBS cpu_affinity_max=$BUILD_CORES compiler_jobs=$MOJOLEARN_COMPILE_JOBS blas_threads=1"
         echo "cpu_affinity=$cores"
         echo "artifact=$ACTION vendor set; not a wheel or publication"
     } > "$DEST/source-provenance.txt"

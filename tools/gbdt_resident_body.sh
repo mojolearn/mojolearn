@@ -31,7 +31,7 @@ AB=/root/ab
 mkdir -p "$OUT" "$AB"
 export PATH="$HOME/.pixi/bin:$PATH"
 export MOJOLEARN_NUMERIC_MODE=identical
-export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-16}
+export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1}  # one compiler thread per unit (AGENTS.md "Compiles", 2026-12-06)
 export MOJOLEARN_BUILD_JOBS=${MOJOLEARN_BUILD_JOBS:-16}
 export GBM_BENCH_DATA=/root/datasets/gbm-bench
 export PYTHONUNBUFFERED=1

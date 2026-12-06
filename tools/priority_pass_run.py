@@ -14,7 +14,7 @@ root = P.cwd(); out = P('/root/priority-pass'); out.mkdir(exist_ok=True)
 backend, arch = ('cuda', 'sm_89') if a.vendor == 'nvidia' else ('hip', 'gfx942')
 env = dict(os.environ, PATH='/root/.pixi/bin:/opt/rocm/bin:' + os.environ['PATH'],
            MOJOLEARN_TARGET_COLUMN=a.vendor, MOJOLEARN_GPU_ARCHS=arch, MOJOLEARN_NUMERIC_MODE='identical',
-           MOJOLEARN_COMPILE_JOBS='2', MOJOLEARN_BENCH_INSTALLED='1', PYTHONUNBUFFERED='1')
+           MOJOLEARN_COMPILE_JOBS=os.environ.get('MOJOLEARN_COMPILE_JOBS') or '1', MOJOLEARN_BENCH_INSTALLED='1', PYTHONUNBUFFERED='1')
 env.pop('PYTHONPATH', None)
 MODULES = ['transformer', 'mamba', 'byte_lm', 'x_decomp', 'x_sequence', 'training', 'linalg']
 # (lane, restore env) for the board's algos races; each runs ours with and without it

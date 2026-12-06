@@ -93,7 +93,7 @@ export MOJOLEARN_NUMERIC_MODE=identical
 # does not fit in one lease at all. That is structural rather than a tuning
 # problem: phases 0-4 alone took fifteen minutes and 5-7 took the rest.
 #
-# Phase 8 is self-contained. Its lane arms are `pixi run mojo run -I . <driver>`
+# Phase 8 is self-contained. Its lane arms are `pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . <driver>`
 # which compile from source, so it needs nothing phase 3 builds.
 #
 #   MOJOLEARN_E1_PHASES=8 bash tools/e1_bootstrap.sh
@@ -365,15 +365,15 @@ run_lane_check() {  # <lane> <mode> <cmd...>
 # The leg-11 artifacts are unaffected and stay comparable.
 for mode in identical fast; do
   echo "-- lanes, $mode --"
-  MOJOLEARN_GEMM_CARD_ARM=device MOJOLEARN_GEMM_CARD_HOST_CAP=1 run_lane_arm gemm "$mode" pixi run mojo run -I . bench/gemm_card_main.mojo
-  run_lane_check gemm "$mode" pixi run mojo run -I . gemm/checks/gemm_device_check.mojo
-  run_lane_arm cd "$mode" pixi run mojo run -I . solver/cd_main.mojo
+  MOJOLEARN_GEMM_CARD_ARM=device MOJOLEARN_GEMM_CARD_HOST_CAP=1 run_lane_arm gemm "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . bench/gemm_card_main.mojo
+  run_lane_check gemm "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . gemm/checks/gemm_device_check.mojo
+  run_lane_arm cd "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . solver/cd_main.mojo
   run_lane_check cd "$mode" pixi run check-cd
-  run_lane_arm kde "$mode" pixi run mojo run -I . kde/kde_main.mojo
+  run_lane_arm kde "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . kde/kde_main.mojo
   run_lane_check kde "$mode" pixi run check-kde
-  run_lane_arm linkage "$mode" pixi run mojo run -I . hierarchy/linkage_main.mojo
+  run_lane_arm linkage "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . hierarchy/linkage_main.mojo
   run_lane_check linkage "$mode" pixi run check-linkage
-  run_lane_arm svm "$mode" pixi run mojo run -I . svm/svc_main.mojo -- card
+  run_lane_arm svm "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . svm/svc_main.mojo -- card
   run_lane_check svm "$mode" pixi run check-svm
   # mamba, added 2026-08-23 once contract section 8 clauses (a)-(f) were all
   # gated on Apple. The gate is its own card driver, so the arm and the check
@@ -389,7 +389,7 @@ for mode in identical fast; do
   # BUILT FOR THIS LANE, so a PHASE8-FINDING on the fast arm is EXPECTED here
   # and is information, not an alarm. The IDENTICAL arm is the one the leg is
   # for. Shape defaults to the tiny one; do not widen it on a rented box.
-  run_lane_arm mamba "$mode" pixi run mojo run -I . mamba/checks/mamba_check.mojo
+  run_lane_arm mamba "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . mamba/checks/mamba_check.mojo
   run_lane_check mamba "$mode" pixi run check-mamba-block
   # mamba2, added 2026-09-01: contract section 8 gates (a)-(e)+(g) closed on
   # Apple that same day (IDENTICAL_MAMBA2_CONTRACT.md run record); PHASE 6's
@@ -399,7 +399,7 @@ for mode in identical fast; do
   # captures the card and the check asserts. FAST HAS NEVER BEEN RECORDED
   # FOR THIS LANE EITHER; a finding on the fast arm is information, not an
   # alarm — the IDENTICAL arm is the one the leg is for.
-  run_lane_arm mamba2 "$mode" pixi run mojo run -I . mamba/checks/mamba2_check.mojo
+  run_lane_arm mamba2 "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . mamba/checks/mamba2_check.mojo
   run_lane_check mamba2 "$mode" pixi run check-mamba2-block
   # mamba3, added 2026-09-01: contract section 8 gates (a)-(f) closed on
   # Apple the day the lane landed (IDENTICAL_MAMBA3_CONTRACT.md run record,
@@ -409,7 +409,7 @@ for mode in identical fast; do
   # FAST HAS NEVER BEEN RECORDED FOR THIS LANE; a PHASE8-FINDING on the fast
   # arm is EXPECTED here and is information, not an alarm -- the IDENTICAL
   # arm is the one the leg is for.
-  run_lane_arm mamba3 "$mode" pixi run mojo run -I . mamba/checks/mamba3_check.mojo
+  run_lane_arm mamba3 "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . mamba/checks/mamba3_check.mojo
   run_lane_check mamba3 "$mode" pixi run check-mamba3-block
   # iforest and transformer, added 2026-08-28 (DEVIATION 1932). BOTH LANES
   # ALREADY HAD EVERYTHING EXCEPT A LINE HERE, and that is the finding:
@@ -468,9 +468,9 @@ for mode in identical fast; do
   # tree, and it belongs in the paper beside the GEMM oracle counts.
   _tfx_clause_d=""
   [ "$mode" = identical ] && _tfx_clause_d=1
-  run_lane_arm iforest "$mode" pixi run mojo run -I . isolation_forest/checks/if_check.mojo
+  run_lane_arm iforest "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . isolation_forest/checks/if_check.mojo
   MOJOLEARN_TRANSFORMER_CHECK_CLAUSE_D="$_tfx_clause_d" \
-    run_lane_arm transformer "$mode" pixi run mojo run -I . transformer/checks/transformer_check.mojo
+    run_lane_arm transformer "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . transformer/checks/transformer_check.mojo
   # THE THIRTEEN LANES THAT WERE BUILT FOR THIS AND NEVER LISTED.
   # DEVIATION 1937, 2026-08-28. The obvious question -- is EVERYTHING
   # identical -- had the answer was that sixteen of the
@@ -500,22 +500,22 @@ for mode in identical fast; do
   # env constructor does NOT truncate, so listing both tsa_main.mojo and a
   # carded stationarity_check.mojo under the name `tsa` would have the second
   # run APPEND into the first's card and produce duplicate tags.
-  run_lane_arm arima "$mode" pixi run mojo run -I . arima/checks/arima_check.mojo
-  run_lane_arm cholesky "$mode" pixi run mojo run -I . cholesky/checks/cholesky_check.mojo
-  run_lane_arm embedding "$mode" pixi run mojo run -I . embedding/checks/embedding_check.mojo
-  run_lane_arm gp "$mode" pixi run mojo run -I . gaussian_process/checks/gp_check.mojo
-  run_lane_arm hdbscan "$mode" pixi run mojo run -I . hdbscan/checks/hdbscan_check.mojo
-  run_lane_arm holtwinters "$mode" pixi run mojo run -I . holtwinters/checks/hw_check.mojo
-  run_lane_arm ivf "$mode" pixi run mojo run -I . ivf/checks/ivf_check.mojo
-  run_lane_arm kernelmethods "$mode" pixi run mojo run -I . kernel_methods/checks/km_check.mojo
-  run_lane_arm gmm "$mode" pixi run mojo run -I . mixture/checks/gmm_check.mojo
-  run_lane_arm resample "$mode" pixi run mojo run -I . resample/checks/resample_check.mojo
-  run_lane_arm spectral "$mode" pixi run mojo run -I . spectral/checks/spectral_check.mojo
-  run_lane_arm training-loss "$mode" pixi run mojo run -I . training/checks/loss_check.mojo
-  run_lane_arm training-optimizer "$mode" pixi run mojo run -I . training/checks/optimizer_check.mojo
-  run_lane_arm training-step "$mode" pixi run mojo run -I . training/checks/train_step_check.mojo
-  run_lane_arm tsa "$mode" pixi run mojo run -I . tsa/tsa_main.mojo
-  run_lane_arm metrics "$mode" pixi run mojo run -I . metrics/metrics_main.mojo
+  run_lane_arm arima "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . arima/checks/arima_check.mojo
+  run_lane_arm cholesky "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . cholesky/checks/cholesky_check.mojo
+  run_lane_arm embedding "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . embedding/checks/embedding_check.mojo
+  run_lane_arm gp "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . gaussian_process/checks/gp_check.mojo
+  run_lane_arm hdbscan "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . hdbscan/checks/hdbscan_check.mojo
+  run_lane_arm holtwinters "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . holtwinters/checks/hw_check.mojo
+  run_lane_arm ivf "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . ivf/checks/ivf_check.mojo
+  run_lane_arm kernelmethods "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . kernel_methods/checks/km_check.mojo
+  run_lane_arm gmm "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . mixture/checks/gmm_check.mojo
+  run_lane_arm resample "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . resample/checks/resample_check.mojo
+  run_lane_arm spectral "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . spectral/checks/spectral_check.mojo
+  run_lane_arm training-loss "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . training/checks/loss_check.mojo
+  run_lane_arm training-optimizer "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . training/checks/optimizer_check.mojo
+  run_lane_arm training-step "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . training/checks/train_step_check.mojo
+  run_lane_arm tsa "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . tsa/tsa_main.mojo
+  run_lane_arm metrics "$mode" pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . metrics/metrics_main.mojo
   for t in check-metrics-labels check-metrics-regression check-metrics-silhouette check-metrics-trust; do
     run_lane_check "metrics-${t#check-metrics-}" "$mode" pixi run "$t"
   done

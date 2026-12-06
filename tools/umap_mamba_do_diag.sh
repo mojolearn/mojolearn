@@ -9,7 +9,7 @@ taskset -pc "$cores" $$
 export MOJOLEARN_MAMBA_CERT_VENDOR=amd
 export MOJOLEARN_MAMBA_CERT_OUT="$OUT/diag/mamba-cert"
 export MOJOLEARN_FOLLOWUP_OUT="$OUT/diag/followup"
-pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/identity_check.mojo > "$OUT/diag/umap.identity.log" 2>&1
+pixi run mojo run -j ${MOJOLEARN_COMPILE_JOBS:-1} -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . umap/checks/identity_check.mojo > "$OUT/diag/umap.identity.log" 2>&1
 u=$?
 pixi run mamba-backward-cert-amd > "$OUT/diag/mamba-console.log" 2>&1
 m=$?

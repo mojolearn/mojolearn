@@ -23,10 +23,10 @@ run() {
     if (( code != 0 )); then rc=1; fi
     return "$code"
 }
-if run ordered-build pixi run mojo build -j 2 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 checks/ordered_rmse_check.mojo -o "$out/ordered-check"; then
+if run ordered-build pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 checks/ordered_rmse_check.mojo -o "$out/ordered-check"; then
     run ordered-check env MOJOLEARN_IDENTITY_TRACE="$out/ordered.card" "$out/ordered-check"
 fi
-if run ctr-build pixi run mojo build -j 2 -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 checks/tree_ctr_slice_check.mojo -o "$out/ctr-check"; then
+if run ctr-build pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . -D MOJOLEARN_NUMERIC_IDENTICAL=1 checks/tree_ctr_slice_check.mojo -o "$out/ctr-check"; then
     run ctr-check "$out/ctr-check"
 fi
 for arm in baseline selector transpose both; do
@@ -42,7 +42,7 @@ for arm in baseline selector transpose both; do
         transpose|both) flags+=(-D MOJOLEARN_EXPERIMENTAL_KNN_TRANSPOSE_IDENTICAL=1);;
         *) flags+=(-D MOJOLEARN_KNN_IDENTICAL_LEGACY_LAYOUT=1);;
     esac
-    if run "knn-build-$arm" pixi run mojo build -j 2 -I . "${flags[@]}" bench/knn_layout_adversarial_check.mojo -o "$out/knn-$arm"; then
+    if run "knn-build-$arm" pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" -I . "${flags[@]}" bench/knn_layout_adversarial_check.mojo -o "$out/knn-$arm"; then
         run "knn-$arm" "$out/knn-$arm"
     fi
 done

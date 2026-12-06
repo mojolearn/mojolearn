@@ -26,7 +26,8 @@ for variant in variants:
     if a.skip_build:
         assert binary.exists(), binary
         continue
-    cmd = ["pixi", "run", "mojo", "build", "-I", ".", "-D", "MOJOLEARN_RF_BENCH_BINARY=1"]
+    cmd = ["pixi", "run", "mojo", "build", "-j", os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1", "-I", ".",
+           "-D", "MOJOLEARN_RF_BENCH_BINARY=1"]
     if a.mode == "identical": cmd += ["-D", "MOJOLEARN_NUMERIC_IDENTICAL=1"]
     if variant != "reference": cmd += ["-D", "MOJOLEARN_RF_HIST_" + variant.upper() + "=1"]
     cmd += ["ensemble/bench/rf_bench.mojo", "-o", str(binary)]

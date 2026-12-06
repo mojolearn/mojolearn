@@ -1,6 +1,6 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
+. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or 1 -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j; one thread per unit)
 # Build the MERGED bindings of one installed directory set: one native file per
 # group of bindings/merged_groups.json, exporting every member's PyInit, so the
 # code the members share (sequence ops, linalg, common kernels, the Mojo stdlib)
@@ -234,9 +234,12 @@ while read -r stem cls members; do
         set -- pixi run mojo
     fi
     # Compile jobs: bindings/compile_jobs.sh (sourced at the top), the one
-    # rule every build script uses: MOJOLEARN_COMPILE_JOBS when set (the
-    # laptop's compile slot exports 1), else every core this Linux host may
-    # use (rented cores are paid for whole; cgroup quota respected), 2 on macOS.
+    # rule every build script uses: ONE compiler thread (Andrew 2026-12-06: a
+    # build at the compiler's default thread count came out with wrong
+    # constants; MOJOLEARN_COMPILE_JOBS above one is refused there unless
+    # MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1). The cores are filled by the
+    # caller running several groups at once (bindings/linux/build_sets.sh,
+    # tools/build_sizing.py); the groups of one call here run one after another.
     jobs="$MOJOLEARN_COMPILE_JOBS_RESOLVED"
     # shellcheck disable=SC2086  # the flag strings are deliberately word-split
     "$@" build -j "$jobs" --emit shared-lib ${MOJOLEARN_MOJO_BUILD_FLAGS:-} ${MOJOLEARN_BUILD_DEFINE_FLAGS:-} \

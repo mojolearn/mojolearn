@@ -444,11 +444,13 @@ def test_a_miss_names_the_nearest_stored_key_and_the_first_differing_field(tmp_p
 
 def _column_flags(column: str, env: dict) -> list[str]:
     """TS_FLAGS exactly as tools/ops/native_testsuite.sh composes them (its column_flags, then
-    TS_FLAGS="$TS_DEFINES $TS_TARGET", the string `keys --flags` receives), under ENV."""
+    TS_FLAGS="-j $TS_CJ $TS_DEFINES $TS_TARGET" at the default one compiler thread, the string `keys --flags`
+    receives), under ENV."""
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     body = text[text.index("column_flags() {"):]
     body = body[:body.index("\n}\n") + 3]
-    script = body + f'column_flags {column}\nprintf "%s" "$TS_DEFINES $TS_TARGET"\n'
+    script = body + f'column_flags {column}\nprintf "%s" "-j 1 $TS_DEFINES $TS_TARGET"\n'
+    assert 'TS_FLAGS="-j $TS_CJ $TS_DEFINES $TS_TARGET"' in text and "TS_CJ=${MOJOLEARN_COMPILE_JOBS:-1}" in text
     run_env = {k: v for k, v in os.environ.items() if k not in ("NC_DEFINES", "NC_TARGET")}
     run_env.update(env)
     out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=run_env, check=True).stdout
@@ -473,6 +475,18 @@ def test_every_nc_defines_define_changes_the_key_through_the_shell_flags(tmp_pat
     before = _keys(tmp_path, flags=clean, env=_persist_env("t1", "/r1"))
     after = _keys(tmp_path, flags=armed, env=dict(_persist_env("t2", "/r2"), NC_DEFINES=defines))
     assert before and all(after[u] != before[u] for u in before), why
+
+
+def test_the_compiler_thread_count_changes_the_key(tmp_path):
+    """One compiler thread per unit (Andrew 2026-12-06): a program built at another `-j` (the old default of every
+    thread came out with wrong constants in the core C library) is never reused for a `-j 1` build."""
+    _tree(tmp_path)
+    one = _column_flags("cpu", {})
+    assert one[:2] == ["-j", "1"]
+    many = ["-j", "8"] + one[2:]
+    before = _keys(tmp_path, flags=one, env=_persist_env("t1", "/r1"))
+    after = _keys(tmp_path, flags=many, env=_persist_env("t1", "/r1"))
+    assert before and all(after[u] != before[u] for u in before)
 
 
 @pytest.mark.parametrize("defines", ["-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_SABOTAGE_KMEANS=1",

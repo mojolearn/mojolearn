@@ -20,18 +20,18 @@ run() {
 : > "$OUT/diag/optimization-status.tsv"
 # Run the highest-value optimization gate first; all work remains serial.
 run smallk-specialized 360 env MOJOLEARN_SMALLK_LARGE=1 \
-    pixi run mojo run -j 4 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/knn_smallk_selection_main.mojo
+    pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/knn_smallk_selection_main.mojo
 run umap-mamba 1500 bash tools/umap_mamba_do_diag.sh
 run transformer-forward 300 env MOJOLEARN_IDENTITY_TRACE="$OUT/diag/transformer.forward.card" \
-    pixi run mojo run -j 4 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo
+    pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_check.mojo
 run transformer-backward 300 env MOJOLEARN_IDENTITY_TRACE="$OUT/diag/transformer.backward.card" \
-    pixi run mojo run -j 4 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_backward_check.mojo
+    pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . transformer/checks/transformer_backward_check.mojo
 if run build-transformer 240 bash bindings/build_transformer.sh; then
     run transformer-api 180 pixi run -e skgpu python bindings/mojolearn/tests/test_transformer_surface.py
 fi
 run gemv-candidate 300 env MOJOLEARN_GEMV_LAYOUT_LARGE=1 \
-    pixi run mojo run -j 4 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/gemv_serial_layout_main.mojo
+    pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/gemv_serial_layout_main.mojo
 run knn-candidate 300 env MOJOLEARN_KNN_LAYOUT_LARGE=1 \
-    pixi run mojo run -j 4 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/knn_index_layout_main.mojo
+    pixi run mojo run -j "${MOJOLEARN_COMPILE_JOBS:-1}" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . bench/knn_index_layout_main.mojo
 printf '%s\n' "$rc" > "$OUT/diag/optimization-exit-code"
 exit "$rc"

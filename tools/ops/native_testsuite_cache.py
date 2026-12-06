@@ -73,7 +73,8 @@ sha256_file = bincache.sha256_file
 #: one command, `pixi run mojo build $TS_FLAGS -I . -I <gen> -o <dst> <src>` (tools/ops/native_testsuite.sh
 #: compile_unit). Mojo reads no environment variable of ours while it compiles: a value reaches the program only as a
 #: -D define, and every define is in `args`; that command reads no MOJOLEARN_ variable to compose itself (TS_FLAGS
-#: come from NC_DEFINES / NC_TARGET, again in `args`). So no MOJOLEARN_ variable is a key field; the MOJO_ and MODULAR_
+#: come from NC_DEFINES / NC_TARGET, again in `args`), except the compiler thread count `-j N` (MOJOLEARN_COMPILE_JOBS,
+#: default 1 since 2026-12-06), which is the first word of TS_FLAGS and so in `args` as well. So no MOJOLEARN_ variable is a key field; the MOJO_ and MODULAR_
 #: variables, which the compiler and its runtime do read, are, except one path whose tool is keyed by its version
 #: (MODULAR_NVPTX_COMPILER_PATH: `device.ptxas`).
 #: Why not a list of job variables to drop (the first fix, f34c875417): every new job-level export broke it again. Job A

@@ -36,7 +36,7 @@ AB=${FG_AB:-/root/ab}
 mkdir -p "$OUT" "$AB"
 export PATH="$HOME/.pixi/bin:$PATH"
 export MOJOLEARN_NUMERIC_MODE=identical
-export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-16}
+export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1}  # one compiler thread per unit (AGENTS.md "Compiles", 2026-12-06)
 export MOJOLEARN_BUILD_JOBS=${MOJOLEARN_BUILD_JOBS:-16}
 export GBM_BENCH_DATA=/root/datasets/gbm-bench
 export PYTHONUNBUFFERED=1
@@ -303,7 +303,7 @@ phase_final() {
         defs="-D MOJOLEARN_NUMERIC_IDENTICAL=1"
         stem="$OUT/layouts/$layout"
         # shellcheck disable=SC2086
-        step "layout_build_$layout" pixi run mojo build -I . $defs checks/forest_inference_model.mojo -o "$stem"
+        step "layout_build_$layout" pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . $defs checks/forest_inference_model.mojo -o "$stem"
         step "layout_run_$layout" "$stem"
         tail -2 "$OUT/layout_run_$layout.log"
     done

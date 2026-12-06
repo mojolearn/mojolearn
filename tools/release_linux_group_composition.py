@@ -28,6 +28,9 @@ LEG = 'hip/gfx942'
 PREFIX = 'mojolearn/' + LEG + '/'
 HOST_RUNPATH = '$ORIGIN/../.libs:$ORIGIN/../cuda/.libs:$ORIGIN/../hip/.libs:$ORIGIN/.libs'
 DEVICE_RUNPATH = '$ORIGIN/../.libs:$ORIGIN/../../.libs:$ORIGIN/../../../.libs'
+#: The gfx942 groups' compiler threads: one thread per unit (Andrew 2026-12-06; bindings/linux/build_sets.sh
+#: GPU_COMPILE_JOBS, tools/release_reuse.py amd_compile_jobs), was '8'.
+AMD_COMPILE_JOBS = '1'
 RUNTIME = {'libAsyncRTMojoBindings.so', 'libAsyncRTRuntimeGlobals.so',
            'libKGENCompilerRTShared.so', 'libMSupportGlobals.so', 'libMojolearnMath.so'}
 
@@ -135,7 +138,7 @@ def device_recipe(fields, recipe, stem, root=None, revision=None):
                 'original device recipe differs')
         environ = dict(MODULAR_HOME='/root/mojolearn/.pixi/envs/default/share/max',
             MOJOLEARN_BUILD_PIXI_ENV='default', MOJOLEARN_BUILD_TIERS='identical',
-            MOJOLEARN_COMPILE_JOBS='8', MOJOLEARN_CUDA_CODE_FORMAT='native',
+            MOJOLEARN_COMPILE_JOBS=AMD_COMPILE_JOBS, MOJOLEARN_CUDA_CODE_FORMAT='native',
             MOJOLEARN_GPU_ARCHS='gfx942', MOJOLEARN_LINUX_CPU='x86-64-v3',
             MOJOLEARN_NUMERIC_MODE='identical', MOJOLEARN_PACKAGE_BYTE_LM='1', MOJOLEARN_TARGET_COLUMN='amd')
         require(root is not None and bincache.merged_fields_reproduce(fields, root, revision, environ, [rel]),
@@ -150,7 +153,7 @@ def device_recipe(fields, recipe, stem, root=None, revision=None):
             and 'variant' not in fields, 'device numeric mode/target/variant differs')
     expected_env = dict(MODULAR_HOME='/root/mojolearn/.pixi/envs/default/share/max',
         MOJOLEARN_BUILD_PIXI_ENV='default', MOJOLEARN_BUILD_TIERS='identical',
-        MOJOLEARN_COMPILE_JOBS='8', MOJOLEARN_CUDA_CODE_FORMAT='native',
+        MOJOLEARN_COMPILE_JOBS=AMD_COMPILE_JOBS, MOJOLEARN_CUDA_CODE_FORMAT='native',
         MOJOLEARN_GPU_ARCHS='gfx942', MOJOLEARN_LINUX_CPU='x86-64-v3',
         MOJOLEARN_MERGED_KEY=recipe['merged'], MOJOLEARN_NUMERIC_MODE='identical',
         MOJOLEARN_PACKAGE_BYTE_LM='1', MOJOLEARN_TARGET_COLUMN='amd')

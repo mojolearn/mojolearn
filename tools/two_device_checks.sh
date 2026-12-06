@@ -24,7 +24,18 @@ mkdir -p "$OUT"
 export PATH="$HOME/.pixi/bin:$PATH"
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=nvidia PYTHONUNBUFFERED=1
 export MOJOLEARN_SKIP_BUILD_GATE=1 PYTHONPATH="$ROOT/python${PYTHONPATH:+:$PYTHONPATH}"
-export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-2}
+# ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew 2026-12-06): every binding build
+# below compiles with one thread and the builds run BUILD_UNITS at a time (MOJOLEARN_BUILD_JOBS, else
+# tools/build_sizing.py: the allocation's cores bounded by memory per unit).
+export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1}
+BUILD_UNITS=${MOJOLEARN_BUILD_JOBS:-auto}
+if [ "$BUILD_UNITS" = auto ]; then
+    # A refusal (too little memory for two units, or a refused thread count: its reason is printed above) builds
+    # one unit at a time, never every core at once.
+    BUILD_UNITS=$(python3 tools/build_sizing.py --jobs auto --shell | sed -n 's/^BUILD_JOBS=//p')
+    [ -n "$BUILD_UNITS" ] || { echo "build sizing refused or failed: one unit at a time" >&2; BUILD_UNITS=1; }
+fi
+echo "two-device builds: $BUILD_UNITS unit(s) at once x $MOJOLEARN_COMPILE_JOBS compiler thread(s) per unit"
 # The checks refuse to run off a RunPod box (`RUNPOD_POD_ID` empty); the queue
 # job's environment does not carry the pod's variable, so name the pod here.
 export RUNPOD_POD_ID=${RUNPOD_POD_ID:-$(hostname)}
@@ -61,15 +72,21 @@ done
 # GPU bindings the drivers call, then THE COMPLETE HOST LAYOUT (`import
 # mojolearn` and the classical constructors refuse a partial one), i.e.
 # every bindings/build_*_host.sh.
+# The builds are independent units (each its own output file and scratch, as bindings/linux/build_sets.sh runs
+# them): BUILD_UNITS at a time.
+running=0
 for b in main kernel_methods gp x_neighbors ivf tsa arima x_sequence estimators \
          $(ls bindings/build_*_host.sh | sed 's#bindings/build_##; s#\.sh$##'); do
     s=bindings/build_$b.sh; [ "$b" = main ] && s=bindings/build.sh
     [ -f "$s" ] || continue
     case "$b" in
-        *_host) phase "build-$b" env -u MOJOLEARN_TARGET_COLUMN -u MOJOLEARN_GPU_ARCHS sh "$s" ;;  # host bindings compile the CPU column only, no GPU arch
-        *) phase "build-$b" sh "$s" ;;
+        *_host) phase "build-$b" env -u MOJOLEARN_TARGET_COLUMN -u MOJOLEARN_GPU_ARCHS sh "$s" & ;;  # host bindings compile the CPU column only, no GPU arch
+        *) phase "build-$b" sh "$s" & ;;
     esac
+    running=$((running + 1))
+    if [ "$running" -ge "$BUILD_UNITS" ]; then wait -n; running=$((running - 1)); fi
 done
+wait
 rm -f "$OUT/distributed.json"
 phase verify-distributed pixi run python tools/multi_gpu/verify_distributed.py --devices 0,1 --out "$OUT/distributed.json"
 

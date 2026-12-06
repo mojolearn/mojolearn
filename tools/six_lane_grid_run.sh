@@ -25,7 +25,10 @@ usage() { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -ge 2 ] || usage
 VENDOR=$1; RUN=$2; shift 2
 case $VENDOR in nvidia|amd) ;; *) usage;; esac
-PHASE=all; DRY=0; KIT=; BUILDS=; COMPILE_JOBS=${GRID_COMPILE_JOBS:-4}; SHARDS=${GRID_COMPILE_SHARDS:-3}
+# ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew 2026-12-06): each build runs -j 1
+# (GRID_COMPILE_JOBS / MOJOLEARN_COMPILE_JOBS override; it was 4) and the binding shards run the box's cores at once
+# (GRID_COMPILE_SHARDS overrides; it was 3).
+PHASE=all; DRY=0; KIT=; BUILDS=; COMPILE_JOBS=${GRID_COMPILE_JOBS:-${MOJOLEARN_COMPILE_JOBS:-1}}; SHARDS=${GRID_COMPILE_SHARDS:-$(nproc 2>/dev/null || echo 3)}
 RETRY=; LIMIT=; MAXH=; DATA_DIRS=()
 while [ $# -gt 0 ]; do
   case $1 in

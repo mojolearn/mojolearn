@@ -22,7 +22,8 @@ Exit: 0 every arm detected; 1 any arm not detected; 2 the self-test detected but
 toolchain on the box: recorded, never a pass). The first line of --summary is the job's one line.
 
 PARALLEL PLAN. The builds are CPU work and run at once across the box (workers = arms, lowered only by MemAvailable /
---build-gib; each `mojo build` is itself multi-threaded, so together they hold every core). The runs are GPU work on
+--build-gib; each `mojo build` runs ONE compiler thread since 2026-12-06, so the arms' builds side by side are the
+whole parallelism: as many busy cores as arms). The runs are GPU work on
 the one GPU, seconds each, so they run one after another (a GPU check shares nothing with another but the device, and
 two at once would only time-slice it). The self-test runs alongside the builds (it is GPU work, the builds are CPU).
 Cost (ESTIMATE, not measured): first submit of a commit ~6-9 pod minutes (four check builds in parallel ~4-6 min,
@@ -72,8 +73,9 @@ def sabotage_tasks(pixi: Path) -> dict[str, str]:
 
 
 def build_argv(command: str, binary: str) -> tuple[list[str], list[str]]:
-    """(the `mojo build` argv, the binary's run args) of a task `mojo run <flags> FILE [args]`. `-j N` (mojo run's
-    thread count) is dropped: the build takes every thread it is given."""
+    """(the `mojo build` argv, the binary's run args) of a task `mojo run <flags> FILE [args]`. The task's `-j N` is
+    replaced by ONE compiler thread (MOJOLEARN_COMPILE_JOBS overrides): AGENTS.md "Compiles", Andrew 2026-12-06, a
+    build at the compiler's default thread count came out with wrong constants; the arms' builds run side by side."""
     words = shlex.split(command)
     if words[:2] != ["mojo", "run"]:
         raise ValueError(f"not a `mojo run` task: {command[:120]}")
@@ -86,7 +88,8 @@ def build_argv(command: str, binary: str) -> tuple[list[str], list[str]]:
         flags.append(w)
     if not rest:
         raise ValueError(f"no .mojo file in: {command[:120]}")
-    return ["mojo", "build", *flags, "-o", binary, rest[0]], rest[1:]
+    threads = os.environ.get("MOJOLEARN_COMPILE_JOBS", "").strip() or "1"
+    return ["mojo", "build", "-j", threads, *flags, "-o", binary, rest[0]], rest[1:]
 
 
 def verdict(rc: int | None, timed_out: bool, log: str) -> str:

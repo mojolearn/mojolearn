@@ -1,6 +1,6 @@
 #!/bin/sh
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/build_defines.sh"  # MOJOLEARN_BUILD_DEFINES -> $MOJOLEARN_BUILD_DEFINE_FLAGS (compile line)
-. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or the host's cores -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j)
+. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"  # MOJOLEARN_COMPILE_JOBS or 1 -> $MOJOLEARN_COMPILE_JOBS_RESOLVED (compile line -j; one thread per unit)
 # THE ONE CPU-ONLY BUILDER for every host binding (the CPU training lane,
 # 2026-09-13; folded 2026-09-14 when the seventh family, trees, would have
 # been the seventh copy of one script; the byte LM, forest and estimators
@@ -20,7 +20,7 @@
 #   MOJOLEARN_NUMERIC_MODE          identical only (the default); anything else is refused
 #   MOJOLEARN_TARGET_COLUMN         cpu only (the default); anything else is refused
 #   MOJOLEARN_GPU_ARCHS             refused on Linux: a CPU build takes no GPU arch
-#   MOJOLEARN_COMPILE_JOBS          compile jobs; unset: the host's cores on Linux, 2 elsewhere (bindings/compile_jobs.sh)
+#   MOJOLEARN_COMPILE_JOBS          compiler threads; unset: 1 everywhere, above 1 refused (bindings/compile_jobs.sh)
 #   MOJOLEARN_BUILD_EXTRA_DEFINES   trial defines, e.g. "-D MOJOLEARN_HOST_SABOTAGE=1"
 #                                   (the gate's negative control for the routed
 #                                   set; the byte LM's is

@@ -19,7 +19,7 @@ for mode in fast identical; do
         if [[ "$arm" == baseline ]]; then
             arm_defines+=(-D MOJOLEARN_ET_MAX_ACC_32=1)
         fi
-        pixi run mojo build -I . "${defines[@]}" "${arm_defines[@]}" \
+        pixi run mojo build -j ${MOJOLEARN_COMPILE_JOBS:-1} -I . "${defines[@]}" "${arm_defines[@]}" \
             extratrees/checks/accumulator_dispatch_fingerprint.mojo \
             -o "$out/$mode-$arm"
         "$out/$mode-$arm" > "$out/$mode-$arm.txt"

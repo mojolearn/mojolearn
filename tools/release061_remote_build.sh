@@ -63,24 +63,32 @@ export MOJOLEARN_TARGET_COLUMN="$column" MOJOLEARN_LINUX_CPU=x86-64-v3
 unset MOJOLEARN_GPU_ARCH MOJOLEARN_VENDOR PYTHONHOME PYTHONPATH
 export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1
 # DEVIATION 2501: the extension builds run MOJOLEARN_BUILD_JOBS at a time,
-# each still capped at two compiler workers and one BLAS thread; the
-# campaign's affinity is 2 x jobs cores and only the build step's guard is
-# widened to it. Every other step keeps the serial two-core, 12 GiB cap.
+# each with ONE compiler thread (MOJOLEARN_COMPILE_JOBS, default 1: AGENTS.md
+# "Compiles", Andrew 2026-12-06, a build at the compiler's default thread count
+# came out with wrong constants) and one BLAS thread; the campaign's affinity is
+# threads x jobs cores and only the build step's guard is widened to it. Every
+# other step keeps the serial two-core, 12 GiB cap.
 # THE BOX SIZES THE BUILD (tools/build_sizing.py, 2026-09-25): unset or
-# `auto`, jobs = min(ceil(usable cores / 2), (available GiB - 4) / per-job GiB)
-# (every core works; two compiler workers per job; Andrew 2026-11-05) and the build step's RSS cap is per-job GiB x jobs + 2; a box too small for
-# one job is refused here, before anything compiles. MOJOLEARN_BUILD_JOBS=N
-# stays an explicit override (the cap still follows N). The CPU build box
-# (NO_DEVICE=1) keeps its 16 GiB per job.
-sizing=$("$PY" "$ROOT/tools/build_sizing.py" --jobs "${MOJOLEARN_BUILD_JOBS:-auto}" --shell) || {
+# `auto`, jobs = min(usable cores / threads per unit, (available GiB - 4) / per-unit GiB)
+# (every core works; Andrew 2026-11-05) and the build step's RSS cap is per-unit GiB x jobs + 2; a box too small
+# for one unit is refused here, before anything compiles. Per-unit GiB follows the layout: a merged group's recorded
+# peak (--layout merged), else 3 GiB a binding (16 on the CPU build box, NO_DEVICE=1, as before).
+# MOJOLEARN_BUILD_JOBS=N stays an explicit override (the cap still follows N).
+COMPILE_THREADS=${MOJOLEARN_COMPILE_JOBS:-1}
+[[ "$COMPILE_THREADS" =~ ^[1-9][0-9]?$ ]] || { echo 'MOJOLEARN_COMPILE_JOBS must be 1..99' >&2; exit 2; }
+sizing_args=(--layout per-binding)
+[[ "$("$PY" "$ROOT/bindings/linux/merged_layout.py" enabled 2>/dev/null)" = 1 ]] && sizing_args=(--layout merged)
+[[ "$NO_DEVICE" = 1 && "${sizing_args[1]}" = per-binding ]] && sizing_args+=(--per-job-gib 16)
+sizing=$(MOJOLEARN_COMPILE_JOBS=$COMPILE_THREADS "$PY" "$ROOT/tools/build_sizing.py" --jobs "${MOJOLEARN_BUILD_JOBS:-auto}" "${sizing_args[@]}" --shell) || {
     echo 'Build sizing refused (tools/build_sizing.py); nothing was built' >&2; exit 2;
 }
-BUILD_JOBS= BUILD_RSS_GIB= BOX_CORES= BOX_MEM_GIB= BUILD_PER_JOB_GIB= BUILD_SIZING=
+BUILD_JOBS= BUILD_RSS_GIB= BOX_CORES= BOX_MEM_GIB= BUILD_PER_JOB_GIB= BUILD_SIZING= BUILD_COMPILE_THREADS=
 eval "$sizing"
 [[ "$BUILD_JOBS" =~ ^[1-9][0-9]{0,2}$ && "$BUILD_JOBS" -le 128 && "$BUILD_RSS_GIB" =~ ^[1-9][0-9]*$ ]] || { echo 'MOJOLEARN_BUILD_JOBS must be auto or 1..128' >&2; exit 2; }
 # A leg that sized the build before a container narrowed the box says so.
 [[ -n "${RELEASE_BUILD_SIZED_BY:-}" ]] && BUILD_SIZING="$BUILD_SIZING ($RELEASE_BUILD_SIZED_BY)"
-BUILD_CORES=$((2 * BUILD_JOBS))
+BUILD_CORES=$((COMPILE_THREADS * BUILD_JOBS))
+echo "release build: $BUILD_JOBS unit(s) at once x $COMPILE_THREADS compiler thread(s) per unit ($BUILD_SIZING, layout ${sizing_args[1]})"
 [[ "$NO_DEVICE" = 1 ]] && BUILD_RSS_GIB=$((16 * BUILD_JOBS))
 # THE MERGED LAYOUT ON THE CPU BUILD BOX (2026-10-21): one merged compile per
 # tier peaks far above 16 GiB (46.4 GB for identical + byte LM, measured on the
@@ -98,7 +106,7 @@ if [[ "$NO_DEVICE" = 1 && -n "${MOJOLEARN_RELEASE_BUILD_CORES:-}" ]]; then
         || { echo 'MOJOLEARN_RELEASE_BUILD_CORES must be 1..128' >&2; exit 2; }
     ((MOJOLEARN_RELEASE_BUILD_CORES >= BUILD_CORES)) && BUILD_CORES=$MOJOLEARN_RELEASE_BUILD_CORES
 fi
-export MOJOLEARN_BUILD_JOBS=$BUILD_JOBS MOJOLEARN_COMPILE_JOBS=2 MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
+export MOJOLEARN_BUILD_JOBS=$BUILD_JOBS MOJOLEARN_COMPILE_JOBS=$COMPILE_THREADS MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
 export MOJOLEARN_CPU_THREADS=2 CARGO_BUILD_JOBS=2 RAYON_NUM_THREADS=2
 export OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1 OMP_MAX_ACTIVE_LEVELS=1
 export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1
