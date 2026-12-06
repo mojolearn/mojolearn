@@ -17,7 +17,9 @@ Per kind, what the door derives (bindings/member_xlinear_boundary_door.mojo) and
     which is what None means) and [3] / [5] their values, 0 when not given (`_xl_or(value, 0.0)`).
 Every other kind's words are packed directly. Once per construction; never on a fit or a predict.
 """
-from std.math import isinf
+from std.math import isinf, fma, floor
+from std.memory import bitcast
+from checks.numerics import pinned_mul_f64
 from core.member_class_weight import member_cw_balanced_words
 
 comptime _TWEEDIE = 2
@@ -29,20 +31,122 @@ comptime _ISOTONIC = 14
 comptime _NO_LOW = -1.7976931348623157e308    # IsotonicRegression y_min=None (the JSON's "none")
 comptime _NO_HIGH = 1.7976931348623157e308    # IsotonicRegression y_max=None
 
+# ln(10) and ln(2) as double-double pairs (hi = the binary64 nearest, lo = the binary64 nearest the remainder; the QD
+# library's dd_real::_log10 / _log2, 19 significant digits each so the literals round-trip to those words).
+comptime _LN10_HI = 2.302585092994045901e+00
+comptime _LN10_LO = -2.170756223382249351e-16
+comptime _LN2_HI = 6.931471805599452862e-01
+comptime _LN2_LO = 2.319046813846299558e-17
+comptime _EXPM1_TERMS = 10        # Taylor terms of expm1 on |s| <= 0.347 / 1024: the 11th is below 1e-38
+comptime _HALVINGS = 10           # s = r / 2**10, then ten doublings expm1(2x) = 2 expm1(x) + expm1(x)**2
+
+
+# THE DOUBLE-DOUBLE STEPS of `xlinear_exp10` (Dekker / Knuth; Hida, Li and Bailey's QD library). Every product is
+# `pinned_mul_f64` (checks/numerics.mojo: correctly rounded and never fused into a neighbouring add, whatever the
+# build's contraction mode) and every error product an explicit `fma` (exact on every host): the same IEEE binary64
+# operations in the same order on arm64 and x86-64, so the Apple, Linux and every vendor's host column compute the
+# same grid words. A pair (hi, lo) is a Tuple: hi + lo is the value, |lo| <= ulp(hi) / 2.
+@always_inline
+def _two_sum(a: Float64, b: Float64) -> Tuple[Float64, Float64]:
+    var s = a + b
+    var v = s - a
+    return (s, (a - (s - v)) + (b - v))
+
+
+@always_inline
+def _fast_two_sum(a: Float64, b: Float64) -> Tuple[Float64, Float64]:
+    var s = a + b
+    return (s, b - (s - a))
+
+
+@always_inline
+def _two_prod(a: Float64, b: Float64) -> Tuple[Float64, Float64]:
+    var p = pinned_mul_f64(a, b)
+    return (p, fma(a, b, -p))
+
+
+@always_inline
+def _dd_add(ah: Float64, al: Float64, bh: Float64, bl: Float64) -> Tuple[Float64, Float64]:
+    var s = _two_sum(ah, bh)
+    var t = _two_sum(al, bl)
+    var u = _fast_two_sum(s[0], s[1] + t[0])
+    return _fast_two_sum(u[0], u[1] + t[1])
+
+
+@always_inline
+def _dd_mul(ah: Float64, al: Float64, bh: Float64, bl: Float64) -> Tuple[Float64, Float64]:
+    var p = _two_prod(ah, bh)
+    return _fast_two_sum(p[0], p[1] + (pinned_mul_f64(ah, bl) + pinned_mul_f64(al, bh)))
+
+
+@always_inline
+def _dd_mul_d(ah: Float64, al: Float64, b: Float64) -> Tuple[Float64, Float64]:
+    var p = _two_prod(ah, b)
+    return _fast_two_sum(p[0], p[1] + pinned_mul_f64(al, b))
+
+
+@always_inline
+def _dd_div_d(ah: Float64, al: Float64, b: Float64) -> Tuple[Float64, Float64]:
+    var q1 = ah / b
+    var p = _two_prod(q1, b)
+    var s = _two_sum(ah, -p[0])
+    var q2 = (s[0] + ((s[1] - p[1]) + al)) / b
+    return _fast_two_sum(q1, q2)
+
+
+def xlinear_exp10(e: Float64) -> Float64:
+    """10 ** e for a binary64 `e` in [-4, 4] (the Cs grid's exponents), rounded ONCE to binary64 from a double-double
+    value within about 2**-100 of the exact power: the correctly rounded power except when the exact value lies
+    within 2**-100 (relative) of a rounding midpoint. That is what the Python door computes (the decimal module's
+    power at 50 digits, then one conversion to binary64: correctly rounded except within 1e-50 of a midpoint), so
+    the two agree bit for bit outside those two vanishing bands (RUN OWED: m = 2 .. 1000 against the door's words).
+    Not the platform's `pow`: libm's power is not correctly rounded and differs between hosts (Apple, glibc).
+    exp(e ln 10) = 2**k exp(r), r = e ln 10 - k ln 2 in [-0.35, 0.35], exp(r) - 1 by its Taylor series on r / 1024
+    and ten doublings, then 1 added and the exact power of two applied."""
+    var t = _dd_mul_d(_LN10_HI, _LN10_LO, e)
+    var k = floor(t[0] / _LN2_HI + 0.5)
+    var kl = _dd_mul_d(_LN2_HI, _LN2_LO, k)
+    var r = _dd_add(t[0], t[1], -kl[0], -kl[1])
+    var sh = pinned_mul_f64(r[0], 0.0009765625)  # / 2**10: exact
+    var sl = pinned_mul_f64(r[1], 0.0009765625)
+    var ph = sh
+    var pl = sl
+    var th = sh
+    var tl = sl
+    for n in range(2, _EXPM1_TERMS + 1):  # small-loop(the Taylor terms of expm1: a fixed nine, once per grid value)
+        var m = _dd_mul(th, tl, sh, sl)
+        var q = _dd_div_d(m[0], m[1], Float64(n))
+        th = q[0]
+        tl = q[1]
+        var a = _dd_add(ph, pl, th, tl)
+        ph = a[0]
+        pl = a[1]
+    for _ in range(_HALVINGS):  # small-loop(the ten doublings, once per grid value)
+        var sq = _dd_mul(ph, pl, ph, pl)
+        var a = _dd_add(pinned_mul_f64(ph, 2.0), pinned_mul_f64(pl, 2.0), sq[0], sq[1])
+        ph = a[0]
+        pl = a[1]
+    var one = _dd_add(ph, pl, 1.0, 0.0)
+    # 2**k exactly (k in [-14, 14] for e in [-4, 4]: a normal power of two, so both products are exact)
+    var scale = bitcast[DType.float64](UInt64(1023 + Int(k)) << UInt64(52))
+    return pinned_mul_f64(one[0], scale) + pinned_mul_f64(one[1], scale)
+
 
 def xlinear_cs_grid(m: Int) raises -> List[Float64]:
-    """LogisticRegressionCV's grid of an int Cs `m` (the door's `_xl_cs_grid`): [1e-4] for m <= 1, else m values
-    10 ** (-4 + 8 i / (m - 1)), the exponent formed as the door forms it. The door's power is the decimal module's
-    at 50 digits, one correctly rounded conversion; this is the float64 power. RUN OWED (fam1-a-RESULT.md): the bits
-    of both for m = 2 .. 1000 decide whether a correctly rounded power is needed here. Serial by nature: a few dozen
-    scalars, once per construction."""
+    """LogisticRegressionCV's grid of an int Cs `m` (the door's bindings/x_linear_cv_unpack.mojo:268 `_xl_cs_grid`,
+    which is NOT NumPy's logspace): [1e-4] for m <= 1, else m values 10 ** e, e = -4 + 8 i / (m - 1) formed as the
+    door forms it (binary64: the product 8 i as an integer, one division, one addition), the power by
+    `xlinear_exp10` (the door's decimal power, module note there). ONE BODY: the door's int branch is to call this
+    function in the Python pass (fam1-a-RESULT.md / afam1-a-RESULT.md SCHEMA READER NEEDS), so both paths compute the
+    grid the same way by construction. Serial by nature: m scalars (10 by default), once per construction; a parallel
+    split would cost more than the grid. The door's isinf refusal is kept for its words; no e in [-4, 4] reaches it."""
     var grid = List[Float64]()
     if m <= 1:
         grid.append(1e-4)
         return grid^
     for i in range(m):  # small-loop(the Cs grid, once per construction)
         var exponent = -4.0 + Float64(8 * i) / Float64(m - 1)
-        var value = Float64(10.0) ** exponent
+        var value = xlinear_exp10(exponent)
         if isinf(value):
             raise Error("OverflowError: math range error")
         grid.append(value)
