@@ -537,6 +537,21 @@ def accepts(p, what):
     return t == "hook" and what in parts
 
 
+FORM_KINDS = {"none": {4}, "bool": {2}, "int": {0}, "float": {1}, "number": {0, 1}, "text": {3}, "spelling": {3},
+              "array": {6}, "dict": {7}}
+
+
+def union_kinds(p):
+    """The value kinds (SCHEMA_VALUE_* order) a union's forms take (C15): those kinds are the forms', not the kind
+    texts'."""
+    out = set()
+    if p.get("type") == "union" and isinstance(p.get("forms"), list):
+        for f in p["forms"]:
+            if isinstance(f, dict):
+                out |= FORM_KINDS.get(f.get("accept"), set())
+    return out
+
+
 def kind_texts(p):
     """The eight kind texts of a param (SCHEMA_VALUE_* order): the JSON's (five to eight; mode / device params may
     omit them: C28's), with the missing ones derived."""
@@ -701,7 +716,9 @@ def check_param(e, p, j, where, ctx):
     except SchemaError as err:
         problem(where, str(err))
         dkind = None
-    if dkind is not None and not p.get("required") and "default_number" not in p and kind_texts(p)[dkind]:
+    if dkind is not None and not p.get("required") and "default_number" not in p and kind_texts(p)[dkind] \
+            and dkind not in union_kinds(p):
+        # (a union's form that takes the default's kind decides it before the kind texts: C15)
         problem(where, "the default's own kind is refused")
     if isinstance(default, list) and t not in ("numbers", "number_list", "int_list", "hook", "union"):
         problem(where, "a list default is a numbers / number_list / int_list param's")
@@ -2168,10 +2185,7 @@ def refusal_case(e):
         texts = kind_texts(p)
         # a union's form that accepts a kind decides it (its own enum_text / text): only the kinds no form takes
         # fall to the kind texts (C15)
-        taken = set()
-        for f in p.get("forms", []):
-            taken |= {"none": {4}, "bool": {2}, "int": {0}, "float": {1}, "number": {0, 1}, "text": {3},
-                      "spelling": {3}}.get(f["accept"], set())
+        taken = union_kinds(p)
         for k in (3, 4, 2, 1, 0):
             if k in taken:
                 continue
