@@ -7,7 +7,7 @@
     {
       "name": "IsolationForest",
       "kind": 0,
-      "role": "transformer",
+      "role": "outlier_detector",
       "python": "bindings/mojolearn/_iforest_impl.py",
       "doc": "Isolation Forest anomaly detector with scikit-learn's interface.",
       "signature": [
@@ -26,7 +26,7 @@
         "numeric_mode",
         "device"
       ],
-      "signature_wrapper": ["numeric_mode", "device"],
+      "added_at_import": ["numeric_mode", "device"],
       "words": 13,
       "fixed": {
         "0": 0.0
@@ -67,7 +67,7 @@
           "min": {
             "value": 1.0,
             "inclusive": true,
-            "text": "mojolearn IsolationForest: n_estimators must be at least 1, got {int_repr}"
+            "text": "mojolearn IsolationForest: n_estimators must be at least 1, got {repr_int}"
           },
           "stage": "fit",
           "value": "int",
@@ -75,20 +75,21 @@
         },
         {
           "name": "max_samples",
-          "type": "auto_count_fraction",
+          "type": "union",
           "default": "auto",
-          "pack": {
-            "word": 2
-          },
-          "auto": {"mode": 0, "count": 256, "fraction": 1.0},
-          "auto_spelling_casefold": true,
-          "name_text": "mojolearn IsolationForest: max_samples={repr} is not a name; it is 'auto', a positive int, or a float in (0.0, 1.0]",
-          "count_mode": 1,
-          "count_low_text": "mojolearn IsolationForest: max_samples must be a positive integer, got {repr}",
-          "fraction_mode": 2,
-          "fraction_count": 256,
-          "fraction_range": {"low": 0.0, "low_inclusive": false, "high": 1.0, "high_inclusive": true},
-          "fraction_text": "mojolearn IsolationForest: float max_samples must be in (0.0, 1.0], got {repr}",
+          "fold": "lower",
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": 0},
+             "enum_text": "mojolearn IsolationForest: max_samples={repr} is not a name; it is 'auto', a positive int, or a float in (0.0, 1.0]",
+             "words": {"2": 0, "3": 256, "4": 1.0}},
+            {"accept": "int", "min": {"value": 1.0, "inclusive": true, "text": "mojolearn IsolationForest: max_samples must be a positive integer, got {repr}"},
+             "words": {"2": 1, "3": "value"}},
+            {"accept": "float", "min": {"value": 0.0, "inclusive": false, "text": "mojolearn IsolationForest: float max_samples must be in (0.0, 1.0], got {repr}"},
+             "max": {"value": 1.0, "inclusive": true, "text": "mojolearn IsolationForest: float max_samples must be in (0.0, 1.0], got {repr}"},
+             "nan_refused": true,
+             "words": {"2": 2, "3": 256, "4": "value"}}
+          ],
+          "note": "FILE FIX auto_count_fraction (words 2 mode, 3 count, 4 fraction; auto_spelling_casefold -> fold lower): 'auto' (0, 256, 1.0); an int (count_mode 1, the count); a float in (0, 1] (fraction_mode 2, fraction_count 256, the fraction); a bool is the kind text. nan_refused: the door's test is 'inside (0, 1]'.",
           "kind_texts": [
             "",
             "",
@@ -128,17 +129,18 @@
         },
         {
           "name": "max_features",
-          "type": "auto_count_fraction",
+          "type": "union",
           "default": 1.0,
-          "pack": {
-            "word": 6
-          },
-          "count_mode": 1,
-          "count_low_text": "mojolearn IsolationForest: max_features must be an int in [1, n_features] or a float in (0.0, 1.0], got {repr}",
-          "fraction_mode": 0,
-          "fraction_count": 0,
-          "fraction_range": {"low": 0.0, "low_inclusive": false, "high": 1.0, "high_inclusive": true},
-          "fraction_text": "mojolearn IsolationForest: max_features must be an int in [1, n_features] or a float in (0.0, 1.0], got {repr}",
+          "forms": [
+            {"accept": "int", "min": {"value": 1.0, "inclusive": true, "text": "mojolearn IsolationForest: max_features must be an int in [1, n_features] or a float in (0.0, 1.0], got {repr}"},
+             "words": {"6": 1, "7": "value"}},
+            {"accept": "float", "min": {"value": 0.0, "inclusive": false, "text": "mojolearn IsolationForest: max_features must be an int in [1, n_features] or a float in (0.0, 1.0], got {repr}"},
+             "max": {"value": 1.0, "inclusive": true, "text": "mojolearn IsolationForest: max_features must be an int in [1, n_features] or a float in (0.0, 1.0], got {repr}"},
+             "nan_refused": true,
+             "words": {"6": 0, "7": 0, "8": "value"}}
+          ],
+          "note": "FILE FIX auto_count_fraction (words 6 mode, 7 count, 8 fraction): an int (count_mode 1, the count; the upper bound n_features is the member's); a float in (0, 1] (fraction_mode 0, fraction_count 0, the fraction); a str is float()'d (text_read) then read as a float; a bool is the kind text.",
+          "text_read": "float",
           "kind_texts": [
             "",
             "",
@@ -152,15 +154,22 @@
         },
         {
           "name": "contamination",
-          "type": "auto_or_fraction",
+          "type": "union",
           "default": "auto",
-          "pack": {
-            "word": 11
-          },
-          "auto_spelling_casefold": true,
-          "name_text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}",
-          "fraction_range": {"low": 0.0, "low_inclusive": false, "high": 0.5, "high_inclusive": true},
-          "fraction_text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}",
+          "fold": "lower",
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": 1},
+             "enum_text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}",
+             "words": {"11": "code", "12": 0.0}},
+            {"accept": "number", "min": {"value": 0.0, "inclusive": false, "text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}"},
+             "max": {"value": 0.5, "inclusive": true, "text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}"},
+             "nan_refused": true,
+             "words": {"11": 0, "12": "value"}},
+            {"accept": "bool", "min": {"value": 0.0, "inclusive": false, "text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}"},
+             "max": {"value": 0.5, "inclusive": true, "text": "mojolearn IsolationForest: contamination must be 'auto' or a float in the range (0.0, 0.5], got {repr}"},
+             "words": {"11": 0, "12": "value"}}
+          ],
+          "note": "FILE FIX auto_or_fraction (words 11 auto flag, 12 fraction; auto_spelling_casefold -> fold lower): 'auto' (1, 0.0); another str name_text; a number (a bool as Python's float() of it) in (0, 0.5] (0, value), else the fraction text.",
           "kind_texts": [
             "",
             "",

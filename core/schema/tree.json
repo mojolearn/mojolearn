@@ -145,11 +145,10 @@
         },
         {
           "name": "max_leaf_nodes",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
-          "refuse_unless": {"param": "splitter", "spelling": "random"},
+          "type": "ignored",
+          "read_when": {"param": "splitter", "in": ["random"]},
           "default": null,
-          "refuse_text": "NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -193,7 +192,7 @@
         {
           "name": "min_weight_fraction_leaf",
           "type": "number",
-          "parse_text": "float",
+          "text_read": "float",
           "default": 0.0,
           "pack": {
             "append_slot": true
@@ -625,11 +624,10 @@
         },
         {
           "name": "max_leaf_nodes",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
-          "refuse_unless": {"param": "splitter", "spelling": "random"},
+          "type": "ignored",
+          "read_when": {"param": "splitter", "in": ["random"]},
           "default": null,
-          "refuse_text": "NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "unread_text":"NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -675,7 +673,7 @@
         {
           "name": "min_weight_fraction_leaf",
           "type": "number",
-          "parse_text": "float",
+          "text_read": "float",
           "default": 0.0,
           "pack": {
             "append_slot": true
@@ -787,8 +785,9 @@
           "type": "number",
           "truncate": true,
           "default": null,
-          "none": 128,
-          "none_word": {"word": 6, "value": 1.0},
+          "none": 0,
+          "when": [{"if": {"param": "@self", "none": true}, "words": {"6": 1.0}}],
+          "note": "FILE FIX none_word {word 6, value 1}: None packs the slot's 0 and word 6 = 1 (the image's bin count), as bindings/trees_public_forest_door.mojo:811-819 `_rf_config` (dt_regressor: `_word(0)` and bins_image); was none 128 (right for an identical library only).",
           "pack": {
             "slot": 7
           },
