@@ -13,8 +13,9 @@ ONE UPLOAD OF THE SIGNALS, THE STAGES IN STREAM ORDER, ONE DOWNLOAD OF EACH RESU
   mt_row_kernel        one thread per (signal, taper, sample) word (`welch_seg_point`)
   the spectra          the FFT family's device pass over every row at once (`fft_device_pass`)
   mt_power_kernel      one thread per (signal, frequency); mt_complex_kernel one per output pair; mt_ftest_kernel
-                       one per (signal, frequency); mt_adaptive_kernel one thread per signal (serial by nature over
-                       its iterations), its weights in a device workspace the launch sizes, never the thread's frame
+                       one per (signal, frequency); mt_adaptive_kernel one BLOCK per signal, its threads over the
+                       frequencies, the iterations in step (a block max per iteration), its weights in a device
+                       workspace the launch sizes, never the thread's frame
 No module state beyond the signal binding's context."""
 from std.math import sqrt
 from max.gpu import block_dim, block_idx, thread_idx
@@ -29,14 +30,21 @@ from signal.device.dpss_device import dpss_device_into
 from signal.sig_body import SigPtr, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, welch_stat_point, welch_seg_point
 from signal.sig_plan import welch_centre, welch_sxx
 from signal.multitaper import (
-    MT_OUTPUT_COMPLEX, MT_WARN_NOT_CONVERGED, mt_adaptive_ws_words, mt_power_point, mt_complex_point,
-    mt_adaptive_line, mt_ftest_point,
+    MT_OUTPUT_COMPLEX, MT_WARN_NOT_CONVERGED, MT_ADAPTIVE_TOL, mt_adaptive_ws_words, mt_power_point, mt_complex_point,
+    mt_start_scale, mt_adaptive_grid_point, mt_adaptive_sigma, mt_adaptive_start_point, mt_adaptive_weights_point,
+    mt_adaptive_update_point, mt_adaptive_out_point, mt_ftest_point,
 )
+from std.memory import stack_allocation
+from max.gpu.memory import AddressSpace
+from max.gpu.sync import barrier
+from core.pinned_reduce import pinned_block_max
 from signal.host.mt_host import MtRequest, MT_OUTPUT_FTEST, mt_select
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
 
 comptime _TPB = 256
+#: the adaptive kernel's block (a power of two: `pinned_block_max`); one block per signal
+comptime _ADAPT_TPB = 256
 comptime _IP = MutPointer[Int32, MutAnyOrigin]
 comptime _POOL = "MojolearnXSignalDownloadV1"
 
@@ -115,20 +123,76 @@ def mt_ftest_kernel(spec: SigPtr, y: SigPtr, amp: SigPtr, outs: Int32, nf: Int32
 
 
 def mt_adaptive_kernel(spec: SigPtr, y: SigPtr, S: Int32, nf: Int32, f_lo: Int32, kk: Int32, keep: Int32, T: Int32,
-                       lam: SigPtr, rt: SigPtr, two_over: Float32, max_iter: Int32, ws: SigPtr, per: Int32, sd: Float32,
-                       flags: _IP):
-    var s = _tid()
-    if s < Int(S):
-        var late = mt_adaptive_line(spec, y, s, Int(nf), Int(f_lo), Int(kk), Int(keep), Int(T), lam, rt, two_over,
-                                    Int(max_iter), ws + s * Int(per), sd)
+                       lam: SigPtr, rt: SigPtr, two_over: Float32, two_over2: Float32, max_iter: Int32, ws: SigPtr,
+                       per: Int32, sd: Float32, flags: _IP):
+    """One BLOCK per signal (signal/multitaper.mojo THE ADAPTIVE UNITS; AUDIT FIX, audit-new-signal: was one thread
+    per signal over every frequency of every iteration): the block's threads stride over the grid and the kept
+    frequencies, sigma^2 is thread 0's ascending sum, an iteration's convergence test the block max
+    (core/pinned_reduce.mojo `pinned_block_max`, exact) broadcast through threadgroup memory, so every thread of the
+    block leaves the iterations together. A thread reads and writes only its own frequencies' words between the
+    joins."""
+    var s = Int(block_idx.x)
+    if s >= Int(S):
+        return
+    var tid = Int(thread_idx.x)
+    var n_f = Int(nf)
+    var k2 = Int(kk)
+    var kp = Int(keep)
+    var tt = Int(T)
+    var lo = Int(f_lo)
+    var iters = Int(max_iter)
+    var w = ws + s * Int(per)
+    var f = tid
+    while f < kp:  # this thread's grid frequencies (sigma^2's terms)
+        mt_adaptive_grid_point(spec, w, s, f, k2, n_f, kp, tt, lam, two_over)
+        f += _ADAPT_TPB
+    var fo = tid
+    while fo < n_f:  # this thread's kept frequencies: the start P, err = 0
+        mt_adaptive_start_point(spec, w, s, fo, lo, k2, n_f, kp, tt, lam, two_over2)
+        fo += _ADAPT_TPB
+    # slab[0] sigma^2, slab[1] the iteration's max: written by thread 0, read by the block after a barrier (the next
+    # write of slab[1] follows the next block max, whose barriers every thread passes after its read)
+    var slab = stack_allocation[2, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
+    barrier()
+    if tid == 0:
+        slab[0] = mt_adaptive_sigma(w, k2, n_f, kp)
+    barrier()
+    var var2 = slab[0]
+    var late = False
+    for n in range(iters):  # the iterations (serial by nature), the block in step
+        late = n == iters - 1
+        var mine = Float32(0)
+        fo = tid
+        while fo < n_f:  # this thread's kept frequencies: d_k and the convergence terms
+            var v = mt_adaptive_weights_point(w, fo, k2, n_f, lam, rt, var2)
+            if v > mine:
+                mine = v
+            fo += _ADAPT_TPB
+        var top = pinned_block_max[_ADAPT_TPB](mine)
+        if tid == 0:
+            slab[1] = top
+        barrier()
+        var worst = slab[1]
+        if worst < MT_ADAPTIVE_TOL:
+            break
+        fo = tid
+        while fo < n_f:  # this thread's kept frequencies: P from the weights, err = d
+            mt_adaptive_update_point(spec, w, s, fo, lo, k2, n_f, kp, tt)
+            fo += _ADAPT_TPB
+    fo = tid
+    while fo < n_f:  # the estimate
+        mt_adaptive_out_point(w, y, s, fo, k2, n_f, sd)
+        fo += _ADAPT_TPB
+    if tid == 0:
         flags[s] = Int32(1 if late else 0)
 
 
-def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]
-          ) raises:
-    """`n` words down into the caller's words (waits inside); nothing for an empty output (no kept frequency)."""
+def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, dst_addr: Int) raises:
+    """`n` words down into the caller's words at `dst_addr` (waits inside); nothing for an empty output (no kept
+    frequency), whose address may be NULL (AUDIT FIX, audit-new-signal: the address was turned into a pointer by
+    f32_ptr, which refuses NULL, before the count was read)."""
     if n > 0:
-        transfer_download_f32_into[_POOL](ctx, buf, n, dst)
+        transfer_download_f32_into[_POOL](ctx, buf, n, f32_ptr(dst_addr))
     else:
         ctx.synchronize()
 
@@ -204,7 +268,7 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
         ctx.enqueue_function[mt_complex_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(pairs), Int32(nf),
                                                 Int32(kk), Int32(req.f_lo), Int32(keep), Int32(T),
                                                 Float32(1.0 / sqrt(2.0)), sd, grid_dim=_grid(pairs), block_dim=_TPB)
-        _down(ctx, y, 2 * pairs, f32_ptr(req.y))
+        _down(ctx, y, 2 * pairs, req.y)
         _ = y^
     elif req.output == MT_OUTPUT_FTEST:
         var outs = S * nf
@@ -216,24 +280,25 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
         ctx.enqueue_function[mt_ftest_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), amp.unsafe_ptr(), Int32(outs),
                                               Int32(nf), Int32(req.f_lo), Int32(kk), Int32(keep), u0.unsafe_ptr(),
                                               grid_dim=_grid(outs), block_dim=_TPB)
-        _down(ctx, y, outs, f32_ptr(req.y))
-        _down(ctx, amp, 2 * outs, f32_ptr(req.amp))
+        _down(ctx, y, outs, req.y)
+        _down(ctx, amp, 2 * outs, req.amp)
         _ = u0^
         _ = y^
         _ = amp^
     elif req.adaptive:
-        var per = mt_adaptive_ws_words(kk, nf)
+        var per = mt_adaptive_ws_words(kk, nf, keep)
         var ws = ctx.enqueue_create_buffer[DType.float32](max(S * per, 1))
         var flags = ctx.enqueue_create_buffer[DType.int32](max(S, 1))
         var y = ctx.enqueue_create_buffer[DType.float32](max(S * nf, 1))
         ctx.enqueue_function[mt_adaptive_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(S), Int32(nf),
                                                  Int32(req.f_lo), Int32(kk), Int32(keep), Int32(T), lam.unsafe_ptr(),
-                                                 rt.unsafe_ptr(), two_over, Int32(req.max_iter), ws.unsafe_ptr(),
-                                                 Int32(per), sd, flags.unsafe_ptr(), grid_dim=_grid(S),
-                                                 block_dim=_TPB)
+                                                 rt.unsafe_ptr(), two_over,
+                                                 mt_start_scale(lam32.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()),
+                                                 Int32(req.max_iter), ws.unsafe_ptr(), Int32(per), sd,
+                                                 flags.unsafe_ptr(), grid_dim=max(S, 1), block_dim=_ADAPT_TPB)
         var fl = List[Int32](length=max(S, 1), fill=Int32(0))
         ctx.enqueue_copy(dst_ptr=fl.unsafe_ptr(), src_buf=flags)
-        _down(ctx, y, S * nf, f32_ptr(req.y))
+        _down(ctx, y, S * nf, req.y)
         ctx.synchronize()
         for s in range(S):  # the signals' warning flags (one pass, after the wait)
             if fl[s] != 0:
@@ -248,7 +313,7 @@ def mt_run_device(ctx: DeviceContext, mut req: MtRequest) raises:
         ctx.enqueue_function[mt_power_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(outs), Int32(nf),
                                               Int32(req.f_lo), Int32(kk), Int32(keep), Int32(T), lam.unsafe_ptr(),
                                               two_over, sd, grid_dim=_grid(outs), block_dim=_TPB)
-        _down(ctx, y, outs, f32_ptr(req.y))
+        _down(ctx, y, outs, req.y)
         _ = y^
     # every buffer below was read by launches the downloads' waits drained
     _ = hold^

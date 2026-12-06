@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""The oracle fixtures of the spectral estimators (lane new-signal, 2026-12-06): checks/oracle_fixtures/
+"""The oracle fixtures of the spectral estimators (lane new-signal, 2026-12-06; audit-new-signal): checks/oracle_fixtures/
 signal_spectral/, one file per public function, written ONCE, offline, from the reference libraries; the Mojo check
 checks/native_tests/oracle_signal_spectral.mojo compares the entry's outputs to them. A TESTING TOOL: never product
 code, never run by a test or the product.
 
 References (each file's `reference` line carries the version): scipy.signal.windows.dpss and scipy.signal.lombscargle
 (SciPy >= 1.15: weights, floating_mean, normalize='amplitude'); mne.time_frequency.psd_array_multitaper (MNE);
-astropy.timeseries.LombScargle (.model, .false_alarm_probability). The multitaper F-test has no library reference
-here (nitime's is not installed): its check is the analytic one of signal/checks/spectral_suite.mojo.
+astropy.timeseries.LombScargle (.model, .false_alarm_probability). The multitaper F-test has no library in this venv
+(nitime is not installed): its fixture is Thomson's statistic (Percival and Walden 1993, eq. 499c) written out in
+numpy float64 over SciPy's tapers with MNE's low_bias rule, an independent computation, never our output. Every
+refusal text is the library's own message, captured by calling it (`refusal`), never typed.
 
 The words (the check maps them onto the entry's request, signal/spectral_entry.mojo):
-  dpss            M, KMAX (-1 None), SYM, NORM (-1 None, 0 approximate, 1 subsample, 2), RATIOS; float NW;
-                  outputs slot 0 the windows, slot 1 the ratios
+  dpss            M, KMAX (NONE for None), SYM, NORM (NONE None, APPROXIMATE, SUBSAMPLE: the entry's words, else
+                  the int given), RATIOS; float NW; outputs slot 0 the windows, slot 1 the ratios
   multitaper      S, T (input 0: the signals, float32 words, S x T), ADAPTIVE, LOW_BIAS, NORMALIZATION (0 length,
-                  1 full), OUTPUT (0 power, 1 complex: (re, im) pairs), REMOVE_DC, MAX_ITER, HAS_BW; floats SFREQ,
-                  FMIN, FMAX, BW; outputs slot 0 the estimate, slot 1 the freqs, slot 2 the weights
+                  1 full), OUTPUT (0 power, 1 complex: (re, im) pairs), REMOVE_DC, MAX_ITER; floats SFREQ, FMIN, FMAX,
+                  BW (NaN: None); outputs slot 0 the estimate, slot 1 the freqs
+  ftest           S, T (input 0), LOW_BIAS, REMOVE_DC; floats SFREQ, FMIN, FMAX, BW; outputs slot 0 the F
+                  statistics (S x F), slot 1 the amplitudes ((re, im) pairs, S x F x 2), slot 2 the freqs
   lombscargle     N, F, PRECENTER, NORMALIZE (0 power, 1 normalize, 2 amplitude: (re, im) pairs), FLOATING, UNIT
                   (0 angular, 1 cycles), HAS_W; in64 0 x, 1 y, 2 freqs, 3 weights; output slot 0
   model           N, M, PRECENTER, FLOATING, UNIT, HAS_W; float FREQ; in64 0 x, 1 y, 2 x_fit, 3 weights
@@ -46,7 +50,9 @@ REGEN = "~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_signal_
 SCIPY = f"scipy {scipy.__version__}"
 MNE = f"mne {mne.__version__}"
 ASTROPY = f"astropy {astropy.__version__}"
-NORM = {None: -1, "approximate": 0, "subsample": 1, 2: 2}
+#: signal/spectral_entry.mojo DPSS_WORD_NONE, DPSS_NORM_WORD_APPROXIMATE, DPSS_NORM_WORD_SUBSAMPLE
+NONE = -(2 ** 63)
+NORM = {None: NONE, "approximate": -(2 ** 62), "subsample": -6917529027641081856, 2: 2}
 LSNORM = {"power": 0, "normalize": 1, "amplitude": 2}
 FAP = {"baluev": 0, "davies": 1, "naive": 2, "single": 3}
 
@@ -59,6 +65,15 @@ def rng(tag):
     return np.random.default_rng([SEED, sum(map(ord, tag))])
 
 
+def refusal(fn, *args, **kwargs):
+    """The library's own refusal of a call: 'ValueError: <message>' (raises if the call is accepted)."""
+    try:
+        fn(*args, **kwargs)
+    except ValueError as err:
+        return "ValueError: " + str(err)
+    raise AssertionError(f"{fn.__name__}{args} {kwargs} was accepted; the fixture expects a refusal")
+
+
 def gen_dpss():
     fix = fx("dpss", f"{SCIPY} scipy.signal.windows.dpss(M, NW, Kmax, sym, norm, return_ratios)",
              "mojolearn.signal.dpss(M, NW, Kmax=..., sym=..., norm=..., return_ratios=...)")
@@ -68,20 +83,26 @@ def gen_dpss():
             ("approximate_kmax", 64, 2.0, 3, True, "approximate"),
             ("subsample_even", 64, 2.0, 2, True, "subsample"),
             ("subsample_odd_ignored", 63, 2.0, 2, True, "subsample"),
+            ("subsample_periodic_odd", 63, 2.0, 2, False, "subsample"),
             ("l2_single", 50, 1.5, None, False, 2),
             ("long", 1000, 4.0, 7, False, None)]
     for name, m, nw, kmax, sym, norm in rows:
         w, r = ss.windows.dpss(m, nw, Kmax=kmax, sym=sym, norm=norm, return_ratios=True)
         c = fix.case(name).op("DPSS")
-        c.word("M", m).word("KMAX", -1 if kmax is None else kmax).word("SYM", int(sym)).word("NORM", NORM[norm])
+        c.word("M", m).word("KMAX", NONE if kmax is None else kmax).word("SYM", int(sym)).word("NORM", NORM[norm])
         c.word("RATIOS", 1).float("NW", nw)
         c.output(np.atleast_2d(w), 1, 1e-9, 1e-11).output(np.atleast_1d(r), 1, 1e-9, 1e-12)
         c.why("float64 on both sides; LAPACK's stebz/stein and the ratios' FFT round differently from the bisection, "
               "inverse iteration and direct lag sums (signal/dpss.mojo), well inside 1e-9")
-    c = fix.case("nw_too_large").op("DPSS").word("M", 16).word("KMAX", 2).word("SYM", 1).word("NORM", -1)
-    c.word("RATIOS", 0).float("NW", 8.0).refuse("ValueError: NW must be less than M/2.")
-    c = fix.case("kmax_too_large").op("DPSS").word("M", 16).word("KMAX", 17).word("SYM", 1).word("NORM", -1)
-    c.word("RATIOS", 0).float("NW", 2.0).refuse("ValueError: Kmax must be greater than 0 and less than M")
+    # SciPy's refusals, in its order (norm after the length guard, then Kmax, then NW); the texts are SciPy's own
+    for name, m, nw, kmax, norm in (("nw_too_large", 16, 8.0, 2, None), ("kmax_too_large", 16, 2.0, 17, None),
+                                    ("kmax_negative", 16, 2.0, -1, None), ("norm_int_zero", 16, 2.0, 2, 0),
+                                    ("norm_int_one", 16, 2.0, 2, 1)):
+        text = refusal(ss.windows.dpss, m, nw, Kmax=kmax, norm=norm)
+        c = fix.case(name).op("DPSS").word("M", m).word("KMAX", kmax).word("SYM", 1)
+        # an int norm reaches the entry as itself (int_code); None and the spellings as the entry's words
+        c.word("NORM", NORM.get(norm, norm)).word("RATIOS", 0).float("NW", nw)
+        c.refuse(text)
     return fix
 
 
@@ -90,8 +111,8 @@ def mt_case(fix, name, x, sfreq, fmin, fmax, bw, adaptive, low_bias, normalizati
     s, t = x.shape
     c.word("S", s).word("T", t).word("ADAPTIVE", int(adaptive)).word("LOW_BIAS", int(low_bias))
     c.word("NORMALIZATION", 0 if normalization == "length" else 1).word("OUTPUT", 0 if output == "power" else 1)
-    c.word("REMOVE_DC", 1).word("MAX_ITER", 150).word("HAS_BW", int(bw is not None))
-    c.float("SFREQ", sfreq).float("FMIN", fmin).float("FMAX", fmax).float("BW", bw if bw is not None else -1.0)
+    c.word("REMOVE_DC", 1).word("MAX_ITER", 150)
+    c.float("SFREQ", sfreq).float("FMIN", fmin).float("FMAX", fmax).float("BW", bw if bw is not None else np.nan)
     c.input(x, 0)
     res = psd_array_multitaper(x.astype(np.float64), sfreq, fmin=fmin, fmax=fmax, bandwidth=bw, adaptive=adaptive,
                                low_bias=low_bias, normalization=normalization, output=output, verbose=False)
@@ -116,16 +137,66 @@ def gen_multitaper():
     mt_case(fix, "defaults", f32(eeg).astype(np.float32), 250.0, 0.0, np.inf, None, False, True, "length", "power")
     mt_case(fix, "band_bw", f32(eeg).astype(np.float32), 250.0, 1.0, 40.0, 2.0, False, True, "full", "power")
     mt_case(fix, "adaptive", f32(eeg[:3]).astype(np.float32), 250.0, 0.0, 100.0, 4.0, True, True, "length", "power")
+    mt_case(fix, "adaptive_one_signal_full", f32(eeg[:1]).astype(np.float32), 250.0, 2.0, 60.0, 6.0, True, True,
+            "full", "power")
     mt_case(fix, "complex", f32(eeg[:2, :256]).astype(np.float32), 250.0, 5.0, 30.0, 3.0, False, True, "length",
             "complex")
     mt_case(fix, "odd_no_low_bias", f32(r.normal(size=(2, 301))).astype(np.float32), 100.0, 0.0, np.inf, 6.0, False,
             False, "length", "power")
+    text = refusal(psd_array_multitaper, np.zeros((1, 100)), 100.0, bandwidth=0.5, verbose=False)
     c = fix.case("half_bandwidth_too_small").op("MULTITAPER").word("S", 1).word("T", 100).word("ADAPTIVE", 0)
     c.word("LOW_BIAS", 1).word("NORMALIZATION", 0).word("OUTPUT", 0).word("REMOVE_DC", 1).word("MAX_ITER", 150)
-    c.word("HAS_BW", 1).float("SFREQ", 100.0).float("FMIN", 0.0).float("FMAX", np.inf).float("BW", 0.5)
+    c.float("SFREQ", 100.0).float("FMIN", 0.0).float("FMAX", np.inf).float("BW", 0.5)
     c.input(np.zeros((1, 100), dtype=np.float32), 0)
-    c.refuse("ValueError: bandwidth value 0.5 yields a normalized half-bandwidth of 0.25 < 0.5, use a value of at "
-             "least 1.0")
+    c.refuse(text)
+    return fix
+
+
+def thomson_ftest(x, sfreq, bw, low_bias=True):
+    """Thomson's harmonic F-test in numpy float64 (Percival and Walden 1993, eq. 499c): SciPy's periodic tapers of
+    half-bandwidth bw T / (2 sfreq), int(2 NW) of them, MNE's low_bias (ratio > 0.9, else the most concentrated), the
+    demeaned signals' tapered rfft X_k, U_k = sum_t w_k(t); mu = sum_k U_k X_k / sum_k U_k^2 and
+    F = (K - 1) |mu|^2 sum_k U_k^2 / sum_k |X_k - mu U_k|^2. Returns F (S x F), mu (S x F), the frequencies."""
+    s, t = x.shape
+    half = bw * t / (2.0 * sfreq)
+    tap, ratios = ss.windows.dpss(t, half, int(2 * half), sym=False, norm=2, return_ratios=True)
+    keep = ratios > 0.9 if low_bias else np.ones(ratios.size, dtype=bool)
+    if not keep.any():
+        keep = np.zeros(ratios.size, dtype=bool)
+        keep[np.argmax(ratios)] = True
+    tap = tap[keep]
+    xd = x.astype(np.float64)
+    xd = xd - xd.mean(axis=-1, keepdims=True)
+    spec = np.fft.rfft(xd[:, None, :] * tap[None, :, :], axis=-1)
+    u = tap.sum(axis=-1)
+    u2 = float((u * u).sum())
+    mu = (u[None, :, None] * spec).sum(axis=1) / u2
+    resid = (np.abs(spec - mu[:, None, :] * u[None, :, None]) ** 2).sum(axis=1)
+    stat = (u.size - 1) * np.abs(mu) ** 2 * u2 / resid
+    return stat, mu, np.fft.rfftfreq(t, 1.0 / sfreq)
+
+
+def gen_ftest():
+    fix = fx("multitaper_ftest", f"{SCIPY} scipy.signal.windows.dpss + numpy {np.__version__} rfft: Thomson's harmonic"
+             " F-test (Percival and Walden 1993 eq. 499c) on MNE's tapers (low_bias ratio > 0.9), written out in numpy"
+             " float64", "mojolearn.signal.multitaper_ftest(x, sfreq, fmin, fmax, bandwidth, low_bias, remove_dc)")
+    r = rng("ftest")
+    for name, s, t, sfreq, bw, fmin, fmax in (("line_in_noise", 2, 512, 256.0, 4.0, 0.0, np.inf),
+                                              ("odd_band", 3, 301, 100.0, 3.0, 5.0, 30.0)):
+        tt = np.arange(t) / sfreq
+        x = np.stack([np.cos(2 * np.pi * 20.0 * tt + 0.3 * i) + 0.5 * r.normal(size=t) for i in range(s)])
+        x = f32(x).astype(np.float32)
+        stat, mu, freqs = thomson_ftest(x, sfreq, bw)
+        mask = (freqs >= fmin) & (freqs <= fmax)
+        amp = np.stack([mu.real, mu.imag], axis=-1)[:, mask]
+        c = fix.case(name).op("FTEST").word("S", s).word("T", t).word("LOW_BIAS", 1).word("REMOVE_DC", 1)
+        c.float("SFREQ", sfreq).float("FMIN", fmin).float("FMAX", fmax).float("BW", bw)
+        c.input(x, 0)
+        c.output(stat[:, mask], 1, 1e-3, 1e-4 * float(np.max(stat[:, mask])))
+        c.output(amp, 1, 1e-3, 1e-4 * float(np.max(np.abs(amp))))
+        c.output(freqs[mask], 1, 1e-15, 0.0)
+        c.why("float32 tapered spectra (the signal family's words) against numpy float64; F is a ratio of sums of "
+              "squares, so a bin far below the line carries the spectra's error relative to the largest bin")
     return fix
 
 
@@ -156,10 +227,16 @@ def gen_lombscargle():
     ls_case(fix, "power_angular", x, y, f_ang, None, False, "power", False, 0)
     ls_case(fix, "normalize_floating_weights", x, y, f_ang, w, False, "normalize", True, 0)
     ls_case(fix, "amplitude_precenter", x, y, f_ang[:50], None, True, "amplitude", False, 0)
+    ls_case(fix, "amplitude_floating_weights", x, y, f_ang[::3], w, False, "amplitude", True, 0)
     ls_case(fix, "cycles_unit", x, y, np.linspace(0.01, 0.6, 200), w, False, "normalize", True, 1)
     xl = 59000.0 + np.sort(r.uniform(0.0, 300.0, 80))
     yl = np.cos(2 * np.pi * 0.11 * xl) + 0.1 * r.normal(size=xl.size)
     ls_case(fix, "large_times_cycles", xl, yl, np.linspace(0.02, 0.5, 400), None, False, "normalize", True, 1)
+    # an evenly sampled series: CC - SS and CS vanish together at multiples of the Nyquist rate, 2 tau near +-pi
+    xe = np.arange(64) * 0.5
+    ye = np.cos(1.7 * xe) + 0.2 * r.normal(size=xe.size)
+    ls_case(fix, "even_sampling_tau_edges", xe, ye, np.linspace(0.1, 2 * np.pi - 0.1, 250), None, False, "normalize",
+            True, 0)
     return fix
 
 
@@ -189,7 +266,8 @@ def gen_fap():
     x = np.sort(r.uniform(0.0, 100.0, 60))
     y = r.normal(size=x.size)
     dy = r.uniform(0.5, 1.5, x.size)
-    power = np.array([0.05, 0.1, 0.2, 0.3, 0.45, 0.6])
+    # the high powers reach false-alarm probabilities near 1e-12, where the log1p / expm1 forms decide the digits
+    power = np.array([0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.7, 0.8])
     for method in ("baluev", "davies", "naive", "single"):
         for name, err in (("", None), ("_dy", dy)):
             ls = LombScargle(x, y, err, normalization="standard")
@@ -197,11 +275,12 @@ def gen_fap():
             c = fix.case(method + name).op("FAP").word("N", x.size).word("P", power.size).word("UNIT", 1)
             c.word("METHOD", FAP[method]).word("HAS_DY", int(err is not None)).float("FMAX", 2.0)
             c.input64(x, 0).input64(power, 0).input64(err if err is not None else [1.0], 0)
-            c.output(want, 1, 1e-8, 1e-14).why("float64; lgamma, exp and pow through the portable float64 seams")
+            c.output(want, 1, 1e-8, 1e-300).why("float64; lgamma, exp, log and pow through the portable float64 seams, "
+                                                "log1p / expm1 in astropy's forms (relative tolerance only)")
     return fix
 
 
-BUILDERS = [gen_dpss, gen_multitaper, gen_lombscargle, gen_model, gen_fap]
+BUILDERS = [gen_dpss, gen_multitaper, gen_ftest, gen_lombscargle, gen_model, gen_fap]
 
 
 def build(unit):

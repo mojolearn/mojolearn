@@ -15,7 +15,7 @@ T samples (the leading axes of the caller's array flattened; epochs x channels i
                   the FFT family's real pass over every (signal, taper) row at once; the DC word and, for even T, the
                   Nyquist word divided by sqrt(2) (MNE), which in |X|^2 is the halving below;
   power           P(f) = 2 sum_k lambda_k |X_k(f)|^2 / sum_k lambda_k   (k ascending; `mt_power_point`)
-                  adaptive=True: Thomson's iterative weights per signal (`mt_adaptive_line`, below);
+                  adaptive=True: Thomson's iterative weights per signal (THE ADAPTIVE UNITS, below);
   normalization   'length' as above, 'full' divided by sfreq;
   frequencies     numpy's rfftfreq(T, 1 / sfreq) = i x (1 / (T x (1 / sfreq))), kept where fmin <= f <= fmax (a
                   contiguous range of the one-sided grid; decided on the host in float64, once per call).
@@ -26,10 +26,11 @@ ADAPTIVE (MNE `_psd_from_mt_adaptive`, max_iter 150 by default): per signal, sig
 weight estimate over the WHOLE one-sided grid (dx = pi / F, divided by 2 pi: (sum - (first + last) / 2) / (2 F));
 the start is the estimate of the first two tapers; then, until max_f mean_k (d_k - d_k')^2 < 1e-10 or max_iter:
   d_k(f) = sqrt(lambda_k) P(f) / (lambda_k P(f) + (1 - lambda_k) sigma^2),  P(f) = 2 sum_k d_k^2 |X_k|^2 / sum_k d_k^2.
-The convergence test of an iteration reads every kept frequency of the signal, so a signal is SERIAL BY NATURE over
-its iterations (one unit per signal; the signals run across the cores / one thread each on the device, the weights
-in a workspace the launch sizes). A signal that ran all max_iter iterations raises MNE's RuntimeWarning (the result
-word's bit).
+The iterations of a signal are serial by nature (each reads the last one's P); within one, the frequencies are
+independent units and the convergence test is a max over them (exact in any order), so the stages run one unit per
+(signal, kept frequency): the host column joins the units per iteration, the device runs one block per signal with
+its threads over the frequencies and a block max (THE ADAPTIVE UNITS below). A signal that ran all max_iter
+iterations raises MNE's RuntimeWarning (the result word's bit).
 
 EVERY OPERATION IN ONE ORDER (signal/sig_body.mojo's rules): every product the pinned product `sig_mul`, every sum
 flushed (`ftz`), sums over tapers ascending, divisions `identical_div`. Float32 words: MNE computes in float64; the
@@ -45,14 +46,14 @@ comptime MT_ADAPTIVE_TOL = Float32(1e-10)
 comptime MT_WARN_ADAPTIVE_FEW_TAPERS = 1
 comptime MT_WARN_LOW_BIAS_NONE = 2
 comptime MT_WARN_NOT_CONVERGED = 4
-#: per-signal workspace words of the adaptive estimate: d (K' x F), err (K' x F), P (F)
 comptime MT_OUTPUT_POWER = 0
 comptime MT_OUTPUT_COMPLEX = 1
 
 
 @always_inline
-def mt_adaptive_ws_words(kk: Int, nf: Int) -> Int:
-    return 2 * kk * nf + nf
+def mt_adaptive_ws_words(kk: Int, nf: Int, keep: Int) -> Int:
+    """Per-signal workspace words of the adaptive estimate: d (K' x F), err (K' x F), P (F), the grid terms (keep)."""
+    return 2 * kk * nf + nf + keep
 
 
 @always_inline
@@ -115,72 +116,118 @@ def mt_complex_point(spec: SigPtr, y: SigPtr, e: Int, nf: Int, kk: Int, f_lo: In
     y.unsafe_store(2 * e + 1, im)
 
 
-def mt_adaptive_line(spec: SigPtr, y: SigPtr, s: Int, nf: Int, f_lo: Int, kk: Int, keep: Int, nfft: Int, lam: SigPtr,
-                     rt: SigPtr, two_over: Float32, max_iter: Int, ws: SigPtr, sfreq_div: Float32) -> Bool:
-    """Signal s of output='power', adaptive=True (module note: ADAPTIVE); its P(f) into y[s nf ..]. `ws` is this
-    signal's `mt_adaptive_ws_words(kk, nf)` words. True when it ran all max_iter iterations (MNE's warning)."""
-    var d = ws
-    var err = ws + kk * nf
-    var pit = ws + 2 * kk * nf
-    # sigma^2: the trapezoid of the fixed-weight estimate over the whole grid
+# THE ADAPTIVE UNITS (AUDIT FIX, audit-new-signal 2026-12-06: was one serial unit per signal, `mt_adaptive_line`, so
+# a call with few signals ran every frequency of every iteration on one core / one GPU thread). An iteration's
+# frequencies are independent except for the convergence test, a MAX over them (exact in any order); so each stage
+# below is one unit per (signal, kept frequency), the max is the only join, and the words are the serial form's
+# words (the same statements per frequency; `mean > worst` from worst = 0, so a NaN mean never wins, as before).
+# Per signal workspace (`mt_adaptive_ws_words`): d (K' x F), err (K' x F), P (F), the grid's fixed-weight terms
+# (keep words: sigma^2's).
+
+
+@always_inline
+def mt_adaptive_ws_d(ws: SigPtr) -> SigPtr:
+    return ws
+
+
+@always_inline
+def mt_adaptive_ws_err(ws: SigPtr, kk: Int, nf: Int) -> SigPtr:
+    return ws + kk * nf
+
+
+@always_inline
+def mt_adaptive_ws_p(ws: SigPtr, kk: Int, nf: Int) -> SigPtr:
+    return ws + 2 * kk * nf
+
+
+@always_inline
+def mt_adaptive_ws_grid(ws: SigPtr, kk: Int, nf: Int) -> SigPtr:
+    return ws + 2 * kk * nf + nf
+
+
+def mt_start_scale(lam: SigPtr) -> Float32:
+    """2 / (lambda_0 + lambda_1): MNE's start estimate's scale (the first two tapers), once per call."""
+    return ftz(identical_div(Float32(2), ftz(lam.unsafe_load(0) + lam.unsafe_load(1))))
+
+
+@always_inline
+def mt_adaptive_grid_point(spec: SigPtr, ws: SigPtr, s: Int, f: Int, kk: Int, nf: Int, keep: Int, nfft: Int,
+                           lam: SigPtr, two_over: Float32):
+    """Signal s's fixed-weight estimate at grid frequency f (0 <= f < keep: the WHOLE one-sided grid) into its
+    workspace: sigma^2's terms."""
+    mt_adaptive_ws_grid(ws, kk, nf).unsafe_store(f, mt_fixed_power(spec, s, f, kk, keep, nfft, lam, two_over))
+
+
+def mt_adaptive_sigma(ws: SigPtr, kk: Int, nf: Int, keep: Int) -> Float32:
+    """sigma^2 of one signal: the trapezoid of its grid terms, (sum - (first + last) / 2) / (2 keep), the sum
+    ascending. Serial by nature (one fixed-order sum of `keep` words, against the iterations' O(K' F) per step)."""
+    var grid = mt_adaptive_ws_grid(ws, kk, nf)
     var total = Float32(0)
-    var first = Float32(0)
-    var last = Float32(0)
     for f in range(keep):  # the grid, ascending
-        var p = mt_fixed_power(spec, s, f, kk, keep, nfft, lam, two_over)
-        total = ftz(total + p)
-        if f == 0:
-            first = p
-        if f == keep - 1:
-            last = p
-    var trap = ftz(total - sig_mul(ftz(first + last), Float32(0.5)))
-    var var2 = ftz(identical_div(trap, Float32(2 * keep)))
-    # the start: the first two tapers' fixed-weight estimate
-    var l2 = ftz(lam.unsafe_load(0) + lam.unsafe_load(1))
-    var two_over2 = ftz(identical_div(Float32(2), l2))
-    for fo in range(nf):  # the kept frequencies
-        var f = f_lo + fo
-        var acc = ftz(sig_mul(lam.unsafe_load(0), mt_abs2(spec, s * kk, f, keep, nfft))
-                      + sig_mul(lam.unsafe_load(1), mt_abs2(spec, s * kk + 1, f, keep, nfft)))
-        pit.unsafe_store(fo, sig_mul(acc, two_over2))
-    for i in range(kk * nf):  # err starts at zero (MNE's zeros_like)
-        err.unsafe_store(i, Float32(0))
-    var it = 0
-    for n in range(max_iter):  # the iterations (serial by nature: each reads the last one's P)
-        it = n
-        var worst = Float32(0)
-        for fo in range(nf):  # the frequencies
-            var p = pit.unsafe_load(fo)
-            var msum = Float32(0)
-            for k in range(kk):  # the tapers, ascending
-                var lk = lam.unsafe_load(k)
-                var den = ftz(sig_mul(lk, p) + sig_mul(ftz(Float32(1) - lk), var2))
-                var dk = sig_mul(ftz(identical_div(p, den)), rt.unsafe_load(k))
-                var e = ftz(err.unsafe_load(k * nf + fo) - dk)
-                msum = ftz(msum + sig_mul(e, e))
-                d.unsafe_store(k * nf + fo, dk)
-            var mean = ftz(identical_div(msum, Float32(kk)))
-            if mean > worst:
-                worst = mean
-        if worst < MT_ADAPTIVE_TOL:
-            break
-        for fo in range(nf):  # P from these weights; err = d
-            var f = f_lo + fo
-            var num = Float32(0)
-            var den = Float32(0)
-            for k in range(kk):  # the tapers, ascending
-                var dk = d.unsafe_load(k * nf + fo)
-                var d2 = sig_mul(dk, dk)
-                num = ftz(num + sig_mul(d2, mt_abs2(spec, s * kk + k, f, keep, nfft)))
-                den = ftz(den + d2)
-                err.unsafe_store(k * nf + fo, dk)
-            pit.unsafe_store(fo, sig_mul(ftz(identical_div(num, den)), Float32(2)))
-    for fo in range(nf):  # the estimate
-        var p = pit.unsafe_load(fo)
-        if sfreq_div != Float32(0):
-            p = ftz(identical_div(p, sfreq_div))
-        y.unsafe_store(s * nf + fo, p)
-    return it == max_iter - 1
+        total = ftz(total + grid.unsafe_load(f))
+    var trap = ftz(total - sig_mul(ftz(grid.unsafe_load(0) + grid.unsafe_load(keep - 1)), Float32(0.5)))
+    return ftz(identical_div(trap, Float32(2 * keep)))
+
+
+@always_inline
+def mt_adaptive_start_point(spec: SigPtr, ws: SigPtr, s: Int, fo: Int, f_lo: Int, kk: Int, nf: Int, keep: Int,
+                            nfft: Int, lam: SigPtr, two_over2: Float32):
+    """Kept frequency fo of signal s: the start P (the first two tapers' fixed-weight estimate) and err = 0 (MNE's
+    zeros_like)."""
+    var f = f_lo + fo
+    var acc = ftz(sig_mul(lam.unsafe_load(0), mt_abs2(spec, s * kk, f, keep, nfft))
+                  + sig_mul(lam.unsafe_load(1), mt_abs2(spec, s * kk + 1, f, keep, nfft)))
+    mt_adaptive_ws_p(ws, kk, nf).unsafe_store(fo, sig_mul(acc, two_over2))
+    var err = mt_adaptive_ws_err(ws, kk, nf)
+    for k in range(kk):  # the tapers
+        err.unsafe_store(k * nf + fo, Float32(0))
+
+
+@always_inline
+def mt_adaptive_weights_point(ws: SigPtr, fo: Int, kk: Int, nf: Int, lam: SigPtr, rt: SigPtr, var2: Float32
+                              ) -> Float32:
+    """An iteration's first stage at kept frequency fo: d_k from P, and the mean over the tapers of (err - d_k)^2
+    (the convergence test's term; the caller takes the max over the frequencies)."""
+    var d = mt_adaptive_ws_d(ws)
+    var err = mt_adaptive_ws_err(ws, kk, nf)
+    var p = mt_adaptive_ws_p(ws, kk, nf).unsafe_load(fo)
+    var msum = Float32(0)
+    for k in range(kk):  # the tapers, ascending
+        var lk = lam.unsafe_load(k)
+        var den = ftz(sig_mul(lk, p) + sig_mul(ftz(Float32(1) - lk), var2))
+        var dk = sig_mul(ftz(identical_div(p, den)), rt.unsafe_load(k))
+        var e = ftz(err.unsafe_load(k * nf + fo) - dk)
+        msum = ftz(msum + sig_mul(e, e))
+        d.unsafe_store(k * nf + fo, dk)
+    return ftz(identical_div(msum, Float32(kk)))
+
+
+@always_inline
+def mt_adaptive_update_point(spec: SigPtr, ws: SigPtr, s: Int, fo: Int, f_lo: Int, kk: Int, nf: Int, keep: Int,
+                             nfft: Int):
+    """An iteration's second stage at kept frequency fo (the signal did not converge): P from these weights,
+    err = d."""
+    var d = mt_adaptive_ws_d(ws)
+    var err = mt_adaptive_ws_err(ws, kk, nf)
+    var f = f_lo + fo
+    var num = Float32(0)
+    var den = Float32(0)
+    for k in range(kk):  # the tapers, ascending
+        var dk = d.unsafe_load(k * nf + fo)
+        var d2 = sig_mul(dk, dk)
+        num = ftz(num + sig_mul(d2, mt_abs2(spec, s * kk + k, f, keep, nfft)))
+        den = ftz(den + d2)
+        err.unsafe_store(k * nf + fo, dk)
+    mt_adaptive_ws_p(ws, kk, nf).unsafe_store(fo, sig_mul(ftz(identical_div(num, den)), Float32(2)))
+
+
+@always_inline
+def mt_adaptive_out_point(ws: SigPtr, y: SigPtr, s: Int, fo: Int, kk: Int, nf: Int, sfreq_div: Float32):
+    """Output word (s, fo) of the adaptive estimate, divided by sfreq for 'full'."""
+    var p = mt_adaptive_ws_p(ws, kk, nf).unsafe_load(fo)
+    if sfreq_div != Float32(0):
+        p = ftz(identical_div(p, sfreq_div))
+    y.unsafe_store(s * nf + fo, p)
 
 
 # ---------------------------------------------------------------- the Thomson F-test for line components
@@ -260,12 +307,17 @@ def mt_plan(n_times: Int, sfreq: Float64, has_bandwidth: Bool, bandwidth: Float6
     if p.half_nbw < 0.5:
         raise Error("ValueError: bandwidth value " + _py_float(bandwidth) + " yields a normalized half-bandwidth of "
                     + _py_float(p.half_nbw) + " < 0.5, use a value of at least " + _py_float(sfreq / Float64(n_times)))
-    p.kmax = Int(2.0 * p.half_nbw)
-    # scipy's dpss refusals (MNE passes them through): Kmax <= M, NW < M / 2
-    if not (0 < p.kmax and p.kmax <= n_times):
-        raise Error("ValueError: Kmax must be greater than 0 and less than M")
-    if p.half_nbw >= Float64(n_times) / 2.0:
-        raise Error("ValueError: NW must be less than M/2.")
+    if n_times <= 1:
+        # MNE's dpss_windows: N <= 1 is ONE taper of ones with ratio 1, before scipy's checks (AUDIT FIX,
+        # audit-new-signal: was scipy's Kmax refusal, and with it int(2 NW) tapers of ones)
+        p.kmax = 1
+    else:
+        p.kmax = Int(2.0 * p.half_nbw)
+        # scipy's dpss refusals (MNE passes them through): Kmax <= M, NW < M / 2
+        if not (0 < p.kmax and p.kmax <= n_times):
+            raise Error("ValueError: Kmax must be greater than 0 and less than M")
+        if p.half_nbw >= Float64(n_times) / 2.0:
+            raise Error("ValueError: NW must be less than M/2.")
     p.nfft = n_times
     p.keep = n_times // 2 + 1
     # numpy rfftfreq(n, d): val = 1.0 / (n * d); results = arange(N) * val

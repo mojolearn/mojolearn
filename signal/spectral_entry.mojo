@@ -13,14 +13,15 @@ THE OPERATION WORD: SPECTRAL_OP_* below (the C path never sets an ADMITTED bit; 
 THE REQUEST (all words borrowed until return): SPECTRAL_ADDRESSES addresses, SPECTRAL_INTS ints, SPECTRAL_FLOATS
 floats (binary64), per operation:
   DPSS          a0 windows out (F64, k x M; k = Kmax, or 1 for Kmax None), a1 ratios out (F64, k)
-                i0 M, i1 Kmax (-1: None), i2 sym, i3 norm (-1 None, 0 'approximate', 1 'subsample', 2 the l2 norm),
-                i4 return_ratios, i5 windows capacity, i6 ratios capacity;  f0 NW
+                i0 M, i1 Kmax (DPSS_WORD_NONE: None), i2 sym, i3 norm (DPSS_WORD_NONE None, DPSS_NORM_WORD_* the
+                spellings, else the int given: 2 the l2 norm, any other refused), i4 return_ratios, i5 windows
+                capacity, i6 ratios capacity;  f0 NW
   MULTITAPER,   a0 x (F32, S x T), a1 the estimate out (F32: power S x F; complex S x K' x F x 2; F-test S x F),
   FTEST         a2 freqs out (F64, F), a3 weights out (F64, K'; F-test: the amplitudes F32 S x F x 2), a4 sizes out
                 (I64: [F, K'])
                 i0 S, i1 T, i2 adaptive, i3 low_bias, i4 normalization (0 'length', 1 'full'), i5 output (0 'power',
-                1 'complex'), i6 remove_dc, i7 max_iter, i8 bandwidth given, i9 estimate capacity, i10 freqs
-                capacity, i11 weights (amplitudes) capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth
+                1 'complex'), i6 remove_dc, i7 max_iter, i8 unused (0), i9 estimate capacity, i10 freqs
+                capacity, i11 weights (amplitudes) capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth (NaN: None)
   LOMBSCARGLE   a0 x, a1 y, a2 freqs, a3 weights (0: None), a4 out (F64: F, or F x 2 for 'amplitude')
                 i0 N, i1 F, i2 precenter, i3 normalize (0 'power', 1 'normalize', 2 'amplitude'), i4 floating_mean,
                 i5 frequency_unit (0 'angular', 1 'cycles'), i6 out capacity
@@ -33,7 +34,8 @@ texts in SPECTRAL_WARNING_TEXTS); 0 otherwise.
 Cost: the decode is a handful of word reads once per call; nothing here is in a loop over data."""
 from std.memory import bitcast
 from core.d64_words import dw, dv
-from signal.dpss import DPSS_NORM_L2, DPSS_NORM_APPROXIMATE
+from std.math import isnan
+from signal.dpss import DPSS_NORM_L2, DPSS_NORM_APPROXIMATE, DPSS_NORM_SUBSAMPLE
 from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, mt_plan
 from signal.host.mt_host import MtRequest, MT_OUTPUT_FTEST
 from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
@@ -59,6 +61,13 @@ comptime SIGNAL_SPECTRAL_OPERATIONS = "0 dpss NW;1 psd_array_multitaper sfreq;2 
 
 #: The warning texts of the result word's bits (MNE's own; bit 1, 2, 4)
 comptime SPECTRAL_WARNING_TEXTS = "1 RuntimeWarning: Not adaptively combining the spectral estimators due to a low number of tapers (< 3).;2 RuntimeWarning: Could not properly use low_bias, keeping lowest-bias taper;4 RuntimeWarning: Iterative multi-taper PSD computation did not converge."
+
+#: dpss's None (Kmax, norm) and norm's two spellings in the request (core/schema/functions/signal_spectral.json
+#: `none` / `spellings`): words an int argument is not expected to take, so an int Kmax or norm reaches the decode as
+#: itself and gets SciPy's refusal (-2^63, -2^62, -1.5 x 2^62: exact in the reader's float64 codes)
+comptime DPSS_WORD_NONE = Int.MIN
+comptime DPSS_NORM_WORD_APPROXIMATE = -4611686018427387904
+comptime DPSS_NORM_WORD_SUBSAMPLE = -6917529027641081856
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -114,22 +123,30 @@ struct DpssCall(Movable):
 
 def spectral_dpss_decode(w: SpectralWords) raises -> DpssCall:
     """scipy.signal.windows.dpss(M, NW, Kmax=None, sym=True, norm=None, return_ratios=False): norm None is
-    'approximate' with Kmax None and 2 with Kmax given (SciPy's rule)."""
+    'approximate' with Kmax None and 2 with Kmax given (SciPy's rule). The words: Kmax DPSS_WORD_NONE for None,
+    else the int; norm DPSS_WORD_NONE, DPSS_NORM_WORD_APPROXIMATE, DPSS_NORM_WORD_SUBSAMPLE, else the int as given
+    (int_code), refused unless 2 (AUDIT FIX, audit-new-signal: None was -1 and the spellings 0 / 1, so Kmax=-1 read as
+    None and norm=-1 / 0 / 1 as None / 'approximate' / 'subsample', where SciPy refuses all of them)."""
     var c = DpssCall()
     c.m = w.q[0]
-    var has_kmax = w.q[1] >= 0
+    var has_kmax = w.q[1] != DPSS_WORD_NONE
     var nw = w.f[0]
-    if c.m > 1 and (w.q[3] < -1 or w.q[3] > DPSS_NORM_L2):
-        # SciPy's order: after `_len_guards`, before Kmax and NW; an int other than 2 (the schema reads an int as
-        # the raw code: int_code)
-        raise Error("ValueError: norm must be one of (2, 'approximate', 'subsample'), got " + String(w.q[3]))
+    var word = w.q[3]
+    var norm = DPSS_NORM_L2
+    if word == DPSS_WORD_NONE:
+        norm = DPSS_NORM_APPROXIMATE if not has_kmax else DPSS_NORM_L2
+    elif word == DPSS_NORM_WORD_APPROXIMATE:
+        norm = DPSS_NORM_APPROXIMATE
+    elif word == DPSS_NORM_WORD_SUBSAMPLE:
+        norm = DPSS_NORM_SUBSAMPLE
+    elif word != 2 and c.m > 1:
+        # SciPy's order: after `_len_guards` (M <= 1 returns ones before it), before Kmax and NW; its f-string
+        # prints str(norm)
+        raise Error("ValueError: norm must be one of (2, 'approximate', 'subsample'), got " + String(word))
     dpss_admit(c.m, nw, w.q[1], has_kmax)
     c.kmax = w.q[1] if has_kmax else 1
     c.nw = dw(nw)
     c.sym = w.q[2] != 0
-    var norm = w.q[3]
-    if norm < 0:
-        norm = DPSS_NORM_APPROXIMATE if not has_kmax else DPSS_NORM_L2
     c.norm = norm
     c.ratios = w.q[4] != 0
     var words = c.kmax * max(c.m, 0)
@@ -152,7 +169,9 @@ def spectral_mt_decode(operation: Int, w: SpectralWords) raises -> MtRequest:
     var sfreq = w.f[0]
     r.max_iter = w.q[7]
     mt_admit(r.signals, r.n_times, sfreq, r.max_iter)
-    var plan = mt_plan(r.n_times, sfreq, w.q[8] != 0, w.f[3], w.f[1], w.f[2])
+    # bandwidth None is NaN (the schema's `none`; AUDIT FIX, audit-new-signal: "bandwidth given" was int 8, which no
+    # schema word set, so every C call took the default half-bandwidth 4)
+    var plan = mt_plan(r.n_times, sfreq, not isnan(w.f[3]), w.f[3], w.f[1], w.f[2])
     r.x = w.a[0]
     r.half_nbw = plan.half_nbw
     r.kmax = plan.kmax
