@@ -296,6 +296,7 @@ from core.member_abi import MEMBER_I64
 from core.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
 from core.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
+from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 from core.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
     LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
@@ -951,13 +952,27 @@ def _partial_ipca(slot: _Slot, call: _Call) raises:
     _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
-    if call[].param_count != XDECOMP_IPCA_PARTIAL_WORDS or not call[].params:
+    var requested = -1
+    var seen = 0
+    var previous_state = 0
+    if call[].param_count == 0:
+        # THE STATE'S OWN PARTIAL FIT (lane fam2-e, 2026-12-06: the C library and the Mojo API, whose state is the
+        # estimator): the three words are this state's own, as the Python door reads them from the estimator
+        # (n_components from NEW word [1], n_samples_seen_ from the fitted scalars, 0 before the first batch) and the
+        # previous state is THIS one. Its blocks and device copies are read by the driver call below and replaced
+        # only after it (`_release`, `clear` and the new rooms come after the call), so reading itself is reading
+        # the previous fit, as the door reads the estimator's published arrays.
+        requested = -1 if slot[].words[1] < 0.0 else Int(slot[].words[1])
+        seen = Int(slot[].scalars[2]) if slot[].fitted else 0
+        previous_state = call[].state
+    elif call[].param_count != XDECOMP_IPCA_PARTIAL_WORDS or not call[].params:
         raise Error("member ABI: an IncrementalPCA partial_fit takes three words (n_components, n_samples_seen, "
             + "the previous state)")
-    var w = _F64P(unsafe_from_address=call[].params)
-    var requested = -1 if w[0] < 0.0 else Int(w[0])
-    var seen = Int(w[1])
-    var previous_state = Int(w[2])
+    else:
+        var w = _F64P(unsafe_from_address=call[].params)
+        requested = -1 if w[0] < 0.0 else Int(w[0])
+        seen = Int(w[1])
+        previous_state = Int(w[2])
     var held = _rows(call, estimator)
     try:
         var rows = held.n
@@ -1852,6 +1867,17 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
         seq_rows_close(call, held)
 
 
+def _coder_inline(count: Int, given: Float64, rows: Float64, cols: Float64) -> Bool:
+    """SparseCoder's dictionary packed INLINE (lane fam2-e, 2026-12-06): the schema's `matrix_words` pack of a
+    construction by name (core/member_schema.mojo `_array_pack`: the C library and the Mojo API), word [8] 1 (given),
+    [9] rows, [10] cols, then the rows x cols float32 elements two per word from word 11 (core/cluster_member_words.mojo
+    `member_words_append_f32`). The Python door's form holds the admitted matrix's ADDRESS in [8] and exactly eleven
+    words, so the two never meet. Once per construction."""
+    if given != 1.0 or rows < 1.0 or cols < 1.0:
+        return False
+    return count == XDECOMP_CODER_PARAM_COUNT + member_words_f32_slots(Int(rows) * Int(cols))
+
+
 def _fit_coder(slot: _Slot, call: _Call) raises:
     """bindings/dict_learning_native_pack.mojo `sparse_coder` fit: the
     dictionary (the admitted float32 parameter the plan pins, words [8 ..
@@ -1875,7 +1901,12 @@ def _fit_coder(slot: _Slot, call: _Call) raises:
     dl_coder_check_width(rows, cols, call[].x.rows, call[].x.cols)
     var words = List[Float32](length=rows * cols, fill=Float32(0))
     if rows * cols > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(slot[].words[8])), count=rows * cols)
+        if len(slot[].words) > XDECOMP_CODER_PARAM_COUNT:
+            # the dictionary packed INLINE after the eleven words (`_coder_inline`: a construction by name)
+            words = member_words_take_f32(Int(slot[].words.unsafe_ptr()), XDECOMP_CODER_PARAM_COUNT, rows * cols)
+        else:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(slot[].words[8])),
+                          count=rows * cols)
     slot[].blocks.append(words^)
     slot[].count = rows
     slot[].features = cols
@@ -4010,7 +4041,8 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 wanted = XDECOMP_SPCA_PARAM_COUNT
             elif kind == XDECOMP_KIND_MBSPCA:
                 wanted = XDECOMP_MBSPCA_PARAM_COUNT
-            if call[].param_count != wanted:
+            if call[].param_count != wanted and not (kind == XDECOMP_KIND_CODER and call[].param_count > wanted
+                    and _coder_inline(call[].param_count, source[8], source[9], source[10])):
                 raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(wanted) + " parameters")
         elif source[0] == Float64(XDECOMP_KIND_LDA):
             if call[].param_count != XDECOMP_LDA_PARAM_COUNT:
