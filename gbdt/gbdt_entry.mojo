@@ -14,6 +14,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.entry_table import entry_op_plain, entry_op_gil_free
 from core.native_descriptor_call import native_descriptor_report
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.shared_slot import SharedSlot
 from core.trees_entry_table import TreesEntryKey
 from core.gbdt_entry_table import gbdt_table_publish, gbdt_vendor_word
@@ -283,7 +284,11 @@ def gbdt_entry_dispatch[I: GbdtImage](operation: Int, aa: Int, na: Int, pp: Int,
             raise Error("gbdt entry: invalid request spans")
         if (na > 0 and not aa) or (np > 0 and (not pp or not ff)):
             raise Error("gbdt entry: null request span")
+        # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): as forest_entry_dispatch; 0 in a host
+        # binary
+        var hold = DeviceWorkHold(device_work_entry())
         var value = _run[I](op, aa, na, pp, np, ff)
+        hold.give()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
         return 0
     except problem:
