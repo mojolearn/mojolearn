@@ -18,8 +18,13 @@ public surface has that the manifest (as the adapter offers it) lacks.
 Serial by nature: it reads a few hundred small text files once and writes one (well under a second); there is no
 independent unit worth a process.
 
-Limits (stated in the generated file too): an attribute the old class sets without documenting it in its docstring's
-"Attributes" section is not seen; a base class defined outside bindings/mojolearn is not read (named in the row); a
+Compared per class (lane AUDIT-A-PYTHON added the last four, so that a "yes" with an empty last column is never
+optimistic): parameters, methods, attributes (docstring "Attributes", properties, and every `self.<name>_` its methods
+set), defaults, positional / keyword-only form, each offered method's arguments; a served name whose definition is
+not located says so in its last column.
+
+Limits (stated in the generated file too): an attribute set only by native code or a helper outside the class and not
+documented in its docstring's "Attributes" section is not seen; a base class defined outside bindings/mojolearn is not read (named in the row); a
 name whose definition line is not a `class` or `def` statement (a door name made at import) gets its served status
 only.
 """
@@ -45,8 +50,10 @@ KINDS = ("MS", "MP", "META", "FN", "NM", "CU", "CONST", "AO", "MOD")
 CLASS_KINDS = ("MS", "MP", "META", "NM", "CU")
 # what the generated adapter's runtime gives every estimator (python_capi/mojolearn_capi/_runtime.py `_Estimator`):
 # the old class's method of that name is not a lack
-RUNTIME_METHODS = {"get_params", "set_params", "close", "fitted_digest", "digest_"}
-RUNTIME_ATTRIBUTES = {"digest_"}
+RUNTIME_METHODS = {"get_params", "set_params", "close", "fitted_digest", "digest_", "fitted_training_digest",
+                   "training_digest_"}
+# lane M-DIGEST: training_digest_ is the core's training digest (mojolearn_member_training_digest)
+RUNTIME_ATTRIBUTES = {"digest_", "training_digest_"}
 
 
 # ---- the inventory (spec 1.4 - 1.6)
@@ -181,7 +188,7 @@ class Source:
         if tree is None or depth > 8:
             return None
         for node in tree.body:
-            if isinstance(node, ast.ClassDef) and node.name == name:
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name == name:
                 return rel, node
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level >= 1 and node.module:
@@ -192,7 +199,13 @@ class Source:
                             base_dir = base_dir.parent
                         target = (base_dir / (node.module.replace(".", "/") + ".py")).as_posix()
                         if target != rel:
-                            return self.resolve(target, alias.name, depth + 1)
+                            found = self.resolve(target, alias.name, depth + 1)
+                            if found is None and (PKG / base_dir / node.module.replace(".", "/") /
+                                                  "__init__.py").is_file():
+                                # `from .sub import Y` where sub is a package
+                                found = self.resolve((base_dir / node.module.replace(".", "/") /
+                                                      "__init__.py").as_posix(), alias.name, depth + 1)
+                            return found
         return None
 
 
@@ -227,13 +240,76 @@ def docstring_attributes(node):
     return out
 
 
+def self_attributes(fn):
+    """The public fitted-attribute names (ending in "_") a method sets on `self` (`self.x_ = ...`, augmented and
+    annotated assignments, tuple targets, `setattr(self, "x_", ...)`): an attribute the docstring does not list is still
+    seen, so a row is never "nothing lacking" because a docstring was short (lane AUDIT-A-PYTHON)."""
+    out = set()
+
+    def target(t):
+        if isinstance(t, (ast.Tuple, ast.List)):
+            for e in t.elts:
+                target(e)
+        elif (isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
+              and t.attr.endswith("_") and not t.attr.startswith("_")):
+            out.add(t.attr)
+
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                target(t)
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+            target(node.target)
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "setattr"
+              and len(node.args) >= 2 and isinstance(node.args[0], ast.Name) and node.args[0].id == "self"
+              and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str)):
+            name = node.args[1].value
+            if name.endswith("_") and not name.startswith("_"):
+                out.add(name)
+    return out
+
+
+def call_arguments(fn):
+    """The named arguments of a def (no self / cls, no *args / **kwargs)."""
+    a = fn.args
+    return [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg not in ("self", "cls")]
+
+
+def init_defaults(fn):
+    """{parameter: (literal default or _NO_LITERAL, positional?)} of an __init__."""
+    a = fn.args
+    positional = [x for x in a.posonlyargs + a.args if x.arg != "self"]
+    out = {}
+    pos_defaults = [None] * (len(positional) - len(a.defaults)) + list(a.defaults)
+    for x, d in zip(positional, pos_defaults):
+        out[x.arg] = (_literal(d), True)
+    for x, d in zip(a.kwonlyargs, a.kw_defaults):
+        out[x.arg] = (_literal(d), False)
+    return out
+
+
+_NO_LITERAL = object()
+
+
+def _literal(node):
+    if node is None:
+        return _NO_LITERAL
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+        return _NO_LITERAL
+
+
 def class_surface(source, rel, node, depth=0, seen=None):
-    """(params, methods, attributes, bases not read) of an old class, through the bases the package defines."""
+    """(params, methods, attributes, bases not read, {method: its arguments}, {param: (default, positional?)}) of an
+    old class, through the bases the package defines."""
     seen = seen if seen is not None else set()
     params, methods, attrs, unread = [], set(), set(docstring_attributes(node)), set()
+    method_args, defaults = {}, {}
     init = None
     for item in node.body:
         if isinstance(item, ast.FunctionDef):
+            attrs |= self_attributes(item)
             if item.name == "__init__":
                 init = item
             elif not item.name.startswith("_"):
@@ -241,6 +317,7 @@ def class_surface(source, rel, node, depth=0, seen=None):
                     attrs.add(item.name)
                 else:
                     methods.add(item.name)
+                    method_args.setdefault(item.name, call_arguments(item))
         elif isinstance(item, ast.Assign):
             for t in item.targets:
                 if isinstance(t, ast.Name) and not t.id.startswith("_") and not isinstance(item.value, ast.Constant):
@@ -248,25 +325,54 @@ def class_surface(source, rel, node, depth=0, seen=None):
     if init is not None:
         a = init.args
         params = [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs if x.arg != "self"]
+        defaults = init_defaults(init)
     for base in node.bases:
         bname = base.id if isinstance(base, ast.Name) else (base.attr if isinstance(base, ast.Attribute) else None)
         if bname in (None, "object") or depth > 6:
             continue
         found = source.resolve(rel, bname)
-        if found is None:
+        if found is None or not isinstance(found[1], ast.ClassDef):
             unread.add(bname)
             continue
         key = (found[0], found[1].name)
         if key in seen:
             continue
         seen.add(key)
-        bp, bm, ba, bu = class_surface(source, found[0], found[1], depth + 1, seen)
+        bp, bm, ba, bu, bargs, bdefaults = class_surface(source, found[0], found[1], depth + 1, seen)
         if init is None and not params:
             params = bp
+            defaults = bdefaults
         methods |= bm
         attrs |= ba
         unread |= bu
-    return params, methods, attrs, unread
+        for m, args in bargs.items():
+            method_args.setdefault(m, args)  # the class's own definition wins over a base's
+    return params, methods, attrs, unread, method_args, defaults
+
+
+def _plain(v):
+    """A default as plain data for the comparison (tuples as lists)."""
+    if isinstance(v, (tuple, list)):
+        return [_plain(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items()}
+    return v
+
+
+def same_default(old, p):
+    """Whether the old class's literal default equals the manifest parameter's default."""
+    if "default_number" in p:
+        new = float(str(p["default_number"]))
+    else:
+        new = p.get("default")
+    old, new = _plain(old), _plain(new)
+    if isinstance(old, bool) != isinstance(new, bool):
+        return False
+    if isinstance(old, float) and isinstance(new, float) and old != old and new != new:
+        return True  # nan
+    if isinstance(old, (int, float)) and isinstance(new, (int, float)):
+        return float(old) == float(new)
+    return old == new
 
 
 def function_params(node):
@@ -335,8 +441,16 @@ def describe(rows, manifest, source, lanes):
                                            % group)
         # what the old surface has that the manifest lacks
         node = source.node_at(path, line, name) if path else None
-        if kind in CLASS_KINDS and isinstance(node, ast.ClassDef):
-            params, methods, attrs, unread = class_surface(source, path, node)
+        if node is None and kind in CLASS_KINDS + ("FN", "?"):
+            # a row with no definition line (a name of the static __all__ only), or whose line is not a class or def:
+            # found through the package's own imports (bindings/mojolearn/__init__.py), never left uncompared
+            located = source.resolve("__init__.py", name.rsplit(".", 1)[-1])
+            if located is not None:
+                path, node = located
+        is_class = isinstance(node, ast.ClassDef) and kind in CLASS_KINDS + ("?",)
+        is_function = isinstance(node, ast.FunctionDef) and kind in ("FN", "?")
+        if is_class:
+            params, methods, attrs, unread, method_args, defaults = class_surface(source, path, node)
             e = by_offered.get(est) or by_manifest.get(est)
             if e is not None:
                 offered_e = by_offered.get(est)
@@ -354,8 +468,38 @@ def describe(rows, manifest, source, lanes):
                 a_lack = [named(a) for a in sorted(attrs) if a not in new_attrs and a not in RUNTIME_ATTRIBUTES]
                 if p_lack:
                     lacks.append("parameters: %s" % ", ".join(p_lack))
+                # a parameter both have: a different default, or keyword-only here where the old class takes it by
+                # position (a caller of the old class would break)
+                by_param = {p["name"]: p for p in e["params"]}
+                d_lack, k_lack = [], []
+                for p, (old_default, positional) in defaults.items():
+                    q = by_param.get(p)
+                    if q is None:
+                        continue
+                    if old_default is not _NO_LITERAL and not q.get("required") and not same_default(old_default, q):
+                        d_lack.append("%s (old %r, here %s)" % (p, old_default, python_template.default_literal(q)))
+                    if positional and q.get("keyword_only"):
+                        k_lack.append(p)
+                if d_lack:
+                    lacks.append("defaults differ: %s" % ", ".join(d_lack))
+                if k_lack:
+                    lacks.append("keyword-only here, positional in the old class: %s" % ", ".join(k_lack))
                 if m_lack:
                     lacks.append("methods: %s" % ", ".join(m_lack))
+                # an offered method whose old form takes an argument the manifest's method does not (KMeans.score's
+                # sample_weight): the method is there, that capability is not
+                arg_lack = []
+                for m in (offered_e["offered_methods"] if offered_e else []):
+                    old_args = method_args.get(m["name"])
+                    if old_args is None:
+                        continue
+                    # what the generated method's signature takes (python_template.method_lines)
+                    new_args = set(m.get("positional", ())) | {p["name"] for p in m.get("params", ())}
+                    missing = [x for x in old_args if x not in new_args]
+                    if missing:
+                        arg_lack.append("%s(%s)" % (m["name"], ", ".join(missing)))
+                if arg_lack:
+                    lacks.append("method arguments: %s" % "; ".join(arg_lack))
                 if a_lack:
                     lacks.append("attributes: %s" % ", ".join(a_lack))
             elif served.startswith("not in C") or served.startswith("adapter"):
@@ -364,15 +508,21 @@ def describe(rows, manifest, source, lanes):
                         len(params), ", ".join(sorted(methods)) or "none", ", ".join(sorted(attrs)) or "none"))
             if unread:
                 lacks.append("bases not read (outside the package): %s" % ", ".join(sorted(unread)))
-        elif kind == "FN" and isinstance(node, ast.FunctionDef):
+        elif is_function:
             f = fn_manifest.get(name)
             if f is not None:
                 new = {s["name"] for s in f["signature"]}
                 missing = [p for p in function_params(node) if p not in new and p not in ("self",)]
                 if missing:
                     lacks.append("arguments: %s" % ", ".join(missing))
-        elif kind in CLASS_KINDS + ("FN",) and path and node is None:
+        elif kind in CLASS_KINDS + ("FN", "?") and node is not None:
+            lacks.append("definition not compared (%s:%s is a %s, not the %s this row names)" % (
+                path, line, type(node).__name__, "class" if kind in CLASS_KINDS else "function"))
+        elif kind in CLASS_KINDS + ("FN",) and path:
             lacks.append("definition not read (%s:%s is not a class or def of this name)" % (path, line))
+        if served.startswith("yes") and node is None and kind not in ("CONST", "MOD") and not lacks:
+            # NEVER OPTIMISTIC: a served name whose old definition was not read has not been compared
+            lacks.append("old definition not located in bindings/mojolearn: its surface was not compared")
         if not served.startswith("yes") and not served.startswith("adapter") and not lacks and kind != "MOD":
             lacks.append("all of it (not served)")
         out.append((name, kind, family, served, "; ".join(lacks)))
@@ -401,8 +551,12 @@ def render(rows):
            "The generated adapter is `mojolearn_capi` (python_capi/, tools/ops/adapter_templates/python_template.py); "
            "the existing package is `mojolearn` (bindings/). `python_capi/tests/test_against_existing.py` compares their "
            "bytes at run time; this file compares their public surfaces by reading.", "",
-           "Limits: an attribute the old class sets without listing it in its docstring's \"Attributes\" section is not "
-           "seen; a base class defined outside bindings/mojolearn is not read (named in the row); a name whose "
+           "Compared per class: parameters, their defaults and positional / keyword-only form, methods, each offered "
+           "method's arguments, and attributes (the docstring's \"Attributes\" section, properties, and every "
+           "`self.<name>_` a method of the class or its package bases sets). A served name whose old definition is not "
+           "located is never shown with an empty last column.", "",
+           "Limits: an attribute set only by native code or by a helper outside the class (not a `self.<name>_` "
+           "assignment in its methods) and not listed in its docstring is not seen; a base class defined outside bindings/mojolearn is not read (named in the row); a name whose "
            "definition line is not a class or def statement gets its served status only.", "",
            "## Counts", "",
            "%d public names; %d served with nothing lacking; %d served with something lacking." % (total, yes,
