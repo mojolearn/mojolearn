@@ -342,7 +342,14 @@ is_live <- function(model) {
   levels <- NULL
   core_labels <- FALSE
   if (.ml_bit(inputs, .ml_inputs[["y"]])) {
-    if (.ml_bit(inputs, .ml_inputs[["y_codes"]])) {
+    if (is.null(y) && .ml_bit(inputs, .ml_inputs[["y_codes"]]) &&
+        !identical(.ml_estimators[[model$estimator]]$role, "classifier")) {
+      # no labels given to an estimator that is not a classifier (HighlyVariableGenes' optional batches; lane R-SCE):
+      # no y reaches the core, which fits without it or refuses in its own words (core/member_labels.mojo "requires
+      # y to be passed"), as for Python's y=None. A classifier's missing labels keep R's refusal below. The method
+      # words carry no "optional" bit (capi/mojolearn_core.h MOJOLEARN_INPUT_*), so the role decides here.
+      y <- NULL
+    } else if (.ml_bit(inputs, .ml_inputs[["y_codes"]])) {
       if (.ml_bit(inputs, .ml_inputs[["y_labels"]]) && !is.null(y) && is.numeric(y) && !.ml_text_labels(y)) {
         y <- .check_vector(y, "y")             # numeric labels: the core encodes them (ABI 6)
         classes <- .ml_classes_labels
