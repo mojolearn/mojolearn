@@ -384,15 +384,24 @@ static void xnb_svgp(void) {
 }
 
 static void xnb_logistic_cv(void) {
-    /* Cs_: the grid the state's NEW words hold (core/xlinear_schema.mojo `xlinear_cs_grid`); refused in its
-     * c_pending words until the reader reads NEW words as an attribute (p3-m-xnb-RESULT.md SHARED NEED 1) */
+    /* Cs_: the grid the state's NEW words hold (core/xlinear_schema.mojo `xlinear_cs_grid`), served since M-XNB SN1
+     * (core/member_schema_run.mojo SCHEMA_ATTR_NEW_WORDS; core/schema/xlinear.json "new_words"). Python publishes it
+     * at fit: an unfitted state has no Cs_ (AttributeError, scikit-learn's absent attribute); after a fit the default
+     * Cs=10 is scikit-learn's np.logspace(-4, 4, 10): ten values from 1e-4 to 1e4 */
     int64_t family = -1, state = 0, r = -1, c = -1, t = -1;
-    double cs[3];
+    double cs[10];
     OK(mojolearn_estimator_new_named("LogisticRegressionCV", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     if (state == 0) return;
-    REFUSED(xnb_attr("LogisticRegressionCV", state, "Cs_", cs, (int64_t)sizeof cs, &r, &c, &t), "Cs_ (c_pending)");
-    EXPECT_TEXT("AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the "
-                "schema words 7..)");
+    REFUSED(xnb_attr("LogisticRegressionCV", state, "Cs_", cs, (int64_t)sizeof cs, &r, &c, &t), "Cs_ before fit");
+    EXPECT_TEXT("AttributeError: 'LogisticRegressionCV' object has no attribute 'Cs_'");
+    OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_ROWS,
+                            MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y_CODES, MOJOLEARN_CONFORMANCE_ROWS, 1,
+                            MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
+                            NULL, NULL, NULL, NULL));
+    OK(xnb_attr("LogisticRegressionCV", state, "Cs_", cs, (int64_t)sizeof cs, &r, &c, &t));
+    CHECK(r * c == 10 && t == MOJOLEARN_DTYPE_F64 && fabs(cs[0] - 1e-4) <= 1e-12 && fabs(cs[9] - 1e4) <= 1e-8,
+          "LogisticRegressionCV.Cs_ %lld x %lld dtype %lld, [0] %g [9] %g (want 10 values 1e-4 .. 1e4)", (long long)r,
+          (long long)c, (long long)t, cs[0], cs[9]);
     OK(mojolearn_member_free(family, state));
 }
 
