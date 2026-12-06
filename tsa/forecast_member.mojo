@@ -690,6 +690,29 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
         if forecast:
             raise Error("ValueError: " + String(_A_DOOR) + "steps must be >= 1")
         raise Error("ValueError: " + String(_A_DOOR) + "need start < end; end is excluded")
+    # the regressors' refusals in the door's words and order (`arima_predict_fields`; the member's own checks in
+    # `_predict` say the same with its shorter prefix and are not reached from here)
+    var exog = call[].x.rows > 0
+    if n_exog > 0 and end > n_obs and not exog:
+        raise Error("ValueError: " + String(_A_DOOR) + "the model was fit with a regression component, so future "
+            + "values must be provided via `exog`")
+    if n_exog == 0 and exog:
+        raise Error("ValueError: " + String(_A_DOOR) + "a value was given for `exog` but the model was fit without "
+            + "any regression component")
+    if end <= n_obs and exog:
+        raise Error("ValueError: " + String(_A_DOOR) + "a value was given for `exog` but only in-sample predictions "
+            + "were requested")
+    if exog:
+        var future_rows = end - n_obs
+        if call[].x.rows != batch * future_rows:
+            # the C form of the door's leading-shape refusal (`_exog_array`): the future regressors are
+            # (series * future rows) x n_exog, as the fit's regressors are (series * observations) x n_exog
+            raise Error("ValueError: " + String(_A_DOOR) + "dimensions mismatch, exog has " + String(call[].x.rows)
+                + " rows and must have batch_size * rows = " + String(batch * future_rows) + " (batch_size="
+                + String(batch) + ", rows=" + String(future_rows) + "), one row per series and future step")
+        if call[].x.cols != n_exog:
+            raise Error("ValueError: " + String(_A_DOOR) + "dimensions mismatch, `exog` has " + String(call[].x.cols)
+                + " regressor column(s) and the model was fit with " + String(n_exog))
     if (call[].dst.data == 0 or call[].dst.home != MEMBER_HOME_HOST or call[].dst.dtype != MEMBER_F32
             or call[].dst.stride != call[].dst.cols or call[].dst.offset != 0):
         raise Error("TypeError: an ARIMA member writes ARIMA." + method + " (series x width) into a dense host "
@@ -698,13 +721,6 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: ARIMA." + method + " writes series x " + (String("steps") if forecast else String(
             "(end - start)")) + " = " + String(batch) + " x " + String(width) + " values; the output buffer is "
             + String(call[].dst.rows) + " x " + String(call[].dst.cols))
-    var future_rows = end - n_obs if end > n_obs else 0
-    if n_exog > 0 and future_rows > 0 and call[].x.rows > 0 and call[].x.rows != batch * future_rows:
-        # the C form of the door's leading-shape refusal (`_exog_array`): the future regressors are
-        # (series * future rows) x n_exog, as the fit's regressors are (series * observations) x n_exog
-        raise Error("ValueError: " + String(_A_DOOR) + "dimensions mismatch, exog has " + String(call[].x.rows)
-            + " rows and must have batch_size * rows = " + String(batch * future_rows) + " (batch_size="
-            + String(batch) + ", rows=" + String(future_rows) + "), one row per series and future step")
     call[].flags |= MEMBER_SERIES_MAJOR
     if not forecast:
         call[].flags |= MEMBER_PREDICT_SPAN
