@@ -997,7 +997,11 @@ int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const voi
  * the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
  * HostForest reads loads here as its RandomForest* / ExtraTrees* state on the CPU library.
- * mojolearn_model_format: the format tag, without loading. */
+ * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
+ * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
+ * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
+ * settings, its nested estimators' settings and every nested fitted state; it loads through mojolearn_model_load like
+ * any other file (the C library's own format: the Python package's save does not write it). */
 int64_t mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 int64_t mojolearn_model_load(const void *bytes, int64_t length, int64_t device, int64_t *family, int64_t *state);
 int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len);

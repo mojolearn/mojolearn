@@ -98,6 +98,7 @@ from core.member_host_params import (
 )
 from core.member_host_door import member_host_call_result
 from core.archive_member_entry import archive_class_format
+from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
 from core.result_store import result_notice_at
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_route_resolve import (
@@ -1050,7 +1051,7 @@ def mojolearn_model_save(family: Int, state: Int, buf: Int, cap: Int, length: In
         return _arguments("mojolearn_model_save: buf and length are both NULL")
     try:
         var entry = _entry(family, state)
-        var n = archive_model_save_into(entry[].plan, entry[].record, entry[].state, buf, cap)
+        var n = meta_model_save_into(entry[].plan, entry[].record, entry[].state, buf, cap)
         if length != 0:
             _put(length, n)
         return CAPI_OK
@@ -1070,7 +1071,7 @@ def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, stat
     if length < 0 or (length > 0 and bytes == 0):
         return _arguments("mojolearn_model_load: bytes is NULL with length " + String(length))
     try:
-        var made = archive_model_load(bytes, length, device)
+        var made = meta_model_load(bytes, length, device)
         var made_family = made.plan.family
         # the one mint of a state the core made (`_mint`: a refused mint frees the member state and a META's plan store
         # entry; lane AUDIT-W2-CAPI: this copy freed no plan store entry, which a META file (lane META-SAVE) has)
@@ -1090,7 +1091,7 @@ def mojolearn_model_format(bytes: Int, length: Int, buf: Int, cap: Int, out_leng
     if length < 0 or (length > 0 and bytes == 0):
         return _arguments("mojolearn_model_format: bytes is NULL with length " + String(length))
     try:
-        var tag = archive_model_format(bytes, length)
+        var tag = meta_model_format(bytes, length)
         if out_length != 0:
             _put(out_length, tag.byte_length())  # first: a refused buffer still answers the length
         _copy_name(tag, buf, cap, "the format")
@@ -1998,7 +1999,7 @@ def mojolearn_estimator_model_format(estimator: Int, buf: Int, cap: Int, length:
         return _arguments("mojolearn_estimator_model_format: buf and length are both NULL")
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
-        var tag = archive_class_format(e.name)
+        var tag = meta_class_format(e.name)
         if length != 0:
             _put(length, tag.byte_length())  # first: a refused buffer still answers the length
         _copy_name(tag, buf, cap, "the model format")
