@@ -132,7 +132,8 @@ struct TokenizerPublicConnection(Defaultable, Movable):
 # V3 (lane FW-LM2 wave 6): the layout changed (bpe_gpu_entry / bpe_gpu_refusal added, k_fast removed).
 # Version 2 (audit XC, wave 6): the name moved V2 -> V3 with this wave's layout change; the version moves with it
 # (THE RULE, core/shared_slot.mojo).
-comptime TOKENIZER_PUBLIC_CONNECTION = SharedSlot[TokenizerPublicConnection, "MojolearnTokenizerPublicConnectionV3", 2]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime TOKENIZER_PUBLIC_CONNECTION = SharedSlot[TokenizerPublicConnection, "MojolearnTokenizerPublicConnectionV3", 3]
 
 
 comptime _K_HANDLE = 0

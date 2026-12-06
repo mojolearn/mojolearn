@@ -34,9 +34,10 @@ from core.fold_x_device import FOLD_X_STORE
 from x_prep.store_slot import x_prep_ctx
 
 #: preprocessing/prep_member_store.mojo `PREP_MEMBER_STORE` (same name, same layout word); keep the two in step.
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 comptime _PREP_STORE_NAME = (
-    "MojolearnPrepMemberStoreIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnPrepMemberStoreFastV2"
+    "MojolearnPrepMemberStoreIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnPrepMemberStoreFastV3"
 )
 comptime _PREP_STORE = SharedSlot[DeviceStore, _PREP_STORE_NAME, 3]
 #: preprocessing/estimator.mojo `_DEVCTX_SLOT` (the context the member store and the direct kernels use).

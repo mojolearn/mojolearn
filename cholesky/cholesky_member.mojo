@@ -108,7 +108,8 @@ struct CholeskyMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[CholeskyMemberStore, "MojolearnCholeskyMemberStoreV1", 2]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _STORE = SharedSlot[CholeskyMemberStore, "MojolearnCholeskyMemberStoreV2", 2]
 comptime _SlotPtr = MutPointer[CholeskyMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

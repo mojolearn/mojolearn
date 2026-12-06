@@ -51,7 +51,8 @@ from gbdt.gbdt_member import GbdtMemberImage, _member as gbdt_member
 from core.forest_member_run import fm_member, FM_HEAD
 
 comptime CASES = 5
-comptime _FOREST_STORE: StaticString = "MojolearnForestMemberStoreHostent5Test"
+# V7 (lane fix-slots): ForestMemberStore's layout moved (lanes M-TREES items 3 / 4, audit M-TREES; version 7)
+comptime _FOREST_STORE: StaticString = "MojolearnForestMemberStoreV7Hostent5Test"
 
 
 struct _NoImage(GbdtMemberImage):

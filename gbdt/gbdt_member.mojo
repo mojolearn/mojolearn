@@ -181,6 +181,7 @@ from std.atomic import Atomic, Ordering
 # V7 (audit lane AUDIT-P3-M-GBDT, 2026-12-06): the slot gained `x_query` (THE QUERY BLOCKS: the tree inspection and
 # boosting-type blocks a C caller's query methods export); a new layout is a new name, so a binary built before it
 # never shares this store with one built after (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
+# Version 7 (lane fix-slots, 2026-12-06): AUDIT-P3-M-GBDT moved the name from the recorded V6 and left the version at 6.
 comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV7"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
@@ -523,7 +524,7 @@ comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 6].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 7].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GbdtMemberSlot]()
 
 
@@ -767,7 +768,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if (kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 6].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 7].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -811,7 +812,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused. A released slot's fitted state is dropped by the
     caller (`_clear`) before the release."""
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 6].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 7].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -3214,5 +3215,5 @@ def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
     var word = gbdt_vendor_word(vendor)
     if word < 0:
         return
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 6].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 7].get_or_create_ptr()
     member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, Int(store), gbdt_member_v2[I])

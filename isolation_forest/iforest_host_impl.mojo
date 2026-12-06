@@ -301,7 +301,8 @@ struct _IForestHostStore(Defaultable, Movable):
         self.nonce = 0
 
 
-comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV1"
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV2"
 
 # Version 2: the lock word joined the layout.
 comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 2]

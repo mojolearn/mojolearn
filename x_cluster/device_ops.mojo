@@ -1482,7 +1482,8 @@ struct _ClusterContext(Defaultable, Movable):
 
 
 comptime _CTX_NAME = "MojolearnXClusterContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXClusterContextFastV4"
-comptime X_CLUSTER_CONTEXT = SharedSlot[_ClusterContext, _CTX_NAME, 2]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime X_CLUSTER_CONTEXT = SharedSlot[_ClusterContext, _CTX_NAME, 4]
 
 
 def x_cluster_ctx() raises -> DeviceContext:

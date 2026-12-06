@@ -210,7 +210,8 @@ struct _SeqContext(Defaultable, Movable):
 
 
 comptime _CTX_NAME = "MojolearnXSequenceContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceContextFastV4"
-comptime X_SEQUENCE_CONTEXT = SharedSlot[_SeqContext, _CTX_NAME, 2]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime X_SEQUENCE_CONTEXT = SharedSlot[_SeqContext, _CTX_NAME, 4]
 
 
 def sequence_ctx() raises -> DeviceContext:

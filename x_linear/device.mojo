@@ -122,7 +122,8 @@ struct _LinearContext(Defaultable, Movable):
 
 
 comptime _CTX_NAME = "MojolearnXLinearContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXLinearContextFastV4"
-comptime X_LINEAR_CONTEXT = SharedSlot[_LinearContext, _CTX_NAME, 2]
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime X_LINEAR_CONTEXT = SharedSlot[_LinearContext, _CTX_NAME, 4]
 
 
 def linear_ctx() raises -> DeviceContext:

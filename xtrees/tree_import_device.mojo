@@ -35,7 +35,8 @@ struct _ImportContext(Defaultable, Movable):
         self.ctx_lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime _CTX_NAME = "MojolearnXTreesImportContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXTreesImportContextFastV1"
+# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+comptime _CTX_NAME = "MojolearnXTreesImportContextIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXTreesImportContextFastV2"
 comptime X_TREES_IMPORT_CONTEXT = SharedSlot[_ImportContext, _CTX_NAME, 2]
 
 
