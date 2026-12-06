@@ -127,11 +127,13 @@ const _RUNTIME_LIBS = Ptr{Cvoid}[]
 # handle means nothing there) is refused in words instead of reaching the core's table
 const _SESSION = Ref{UInt64}(0)
 const _COLUMN = Ref((device = :cpu, vendor = :cpu, numeric_mode = :identical))
-# THREADS (capi/mojolearn_core.h "THREADS"): independent states may be used on different threads at once for the
-# families whose capability mask has MOJOLEARN_GIL_FREE; every other family is called one operation at a time per
-# process. The runtime takes this lock around every core call of such a family (and around every call that names
-# no state yet: a construction, a grid, a function call), once per public call. One model is used from one task at a
-# time (the C library's rule for a state); the runtime adds no lock per model.
+# THREADS (capi/mojolearn_core.h "THREADS", lines 87-89): independent states may be used on different threads at once
+# for the families whose capability mask has MOJOLEARN_GIL_FREE; "a family without it is called one operation at a
+# time per process". That rule is the header's and the core does not enforce it (the core's own device lock, lane
+# DEVICE-LOCK, protects a device context, not a family's host state), so the runtime takes this lock around every
+# core call of such a family, and around every call the header grants no concurrency to (a construction, a grid and a
+# function call name no GIL_FREE state), once per public call; a GIL_FREE family's calls take no lock. One model is
+# used from one task at a time (the C library's rule for a state, line 37); the runtime adds no lock per model.
 const _SERIAL = ReentrantLock()
 # Set by an atexit hook (__init__): Julia runs its atexit hooks, then every pending finalizer, then the C exit (the
 # libraries' own teardown). A finalizer at exit frees nothing: the process ends and takes the core's table with it, and
