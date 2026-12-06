@@ -1723,11 +1723,13 @@ func (m *Model) paramOnce(key string, capacity int) (kind int64, number float64,
 	return kind, number, integer, text, length, err
 }
 
-// SavedState is a fitted model's state as plain data (Model.Save): every fitted block the core exports, the options
-// the model was made with and, for a classifier fitted on labels, its classes_ as the core stores them (numbers, or
-// the text values each followed by a NUL byte). The generated Restore<Estimator> functions make the model again
-// from it, in this process or another one of the same library (an estimator given as an option value is kept as
-// that Go model: restore such a state while it is open, in this process).
+// SavedState is a fitted model's state (Model.Save): every fitted block the core exports and, for a classifier fitted
+// on labels, its classes_ as the core stores them (numbers, or the text values each followed by a NUL byte), as plain
+// data; and the options the model was made with, as Go values (Options). The generated Restore<Estimator> functions
+// make the model again from it with the same library (C API version and schema compared). In this process Options
+// are kept as Save took them; the plain fields may be written out and read back in another process, where Options
+// are given again (the same options the model was made with: a fitted block is imported into a model made with them)
+// before Restore. An estimator given as an option value is that Go model: restore while it is open.
 type SavedState struct {
 	// Estimator is the Python class name.
 	Estimator string
@@ -1743,8 +1745,9 @@ type SavedState struct {
 	Labels      []byte
 	LabelsDType DType
 	LabelsCount int64
-
-	opts []Option
+	// Options are the options the model was made with (Save copies them; set them again after reading the plain
+	// fields back in another process).
+	Options []Option
 }
 
 // SavedBlock is one fitted block of a SavedState: its name in the core, its shape and element type, its bytes (in
@@ -1789,7 +1792,8 @@ func (m *Model) Save() (*SavedState, error) {
 			int64(count)))
 	}
 	saved := &SavedState{Estimator: m.name, ABI: int64(C.mojolearn_core_abi_version()),
-		SchemaHash: int64(C.mojolearn_core_schema_hash()), Classes: int64(classes), opts: m.opts}
+		SchemaHash: int64(C.mojolearn_core_schema_hash()), Classes: int64(classes),
+		Options: append([]Option(nil), m.opts...)}
 	// driver-loop: over the state's fitted blocks (two calls each: size, then copy into its Go bytes)
 	for i := C.int64_t(0); i < count; i++ {
 		err = m.do("export", func() C.int64_t {
@@ -1880,7 +1884,7 @@ func restoreModel(estimator string, s *SavedState) (*Model, error) {
 	if len(s.Blocks) == 0 {
 		return nil, newError("ValueError", "mojolearn: the saved state has no blocks")
 	}
-	m, err := newModel(estimator, s.opts)
+	m, err := newModel(estimator, s.Options)
 	if err != nil {
 		return nil, err
 	}
