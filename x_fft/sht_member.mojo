@@ -52,6 +52,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_IGNORES_Y, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+    MEMBER_C64, MEMBER_C128,
 )
 from core.member_convert import member_convert
 from core.native_descriptor_abi import NativeDescriptorError
@@ -77,8 +78,9 @@ comptime _SCALARS = 5
 #: capi MOJOLEARN_DTYPE_C64 9 / _C128 10, core/member_abi.mojo MEMBER_C64 / MEMBER_C128; interleaved (re, im) pairs,
 #: a view's cols counting COMPLEX values). The wiring lane imports MEMBER_C64 / MEMBER_C128 in these constants' place
 #: (one line); x_fft/fn_entry.mojo FFT_FN_DTYPE_C64 is the same word.
-comptime _C64 = 9
-comptime _C128 = 10
+#: lane AUDIT-W2-CORE: the ONE dtype table's codes (MEMBER_C64 11 / MEMBER_C128 12; 9 / 10 are U32 / I8)
+comptime _C64 = MEMBER_C64
+comptime _C128 = MEMBER_C128
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
