@@ -7,7 +7,9 @@ adapter, so they are here, with the door's words unchanged. THE PYTHON PASS swit
 deletes their copies (p3-f5-RESULT.md "Python pass switches").
 
 THE BATCH (the door's rule): every array argument has its single-problem rank or one more, a leading batch axis;
-every batched argument must have the same leading length B, and an unbatched one is shared by all B problems.
+every batched argument must have the same leading length B, and an unbatched one is shared by all B problems. The
+rule reads the CALLER'S shape (audit-p3-f5): a (1, n, n) cov is a batch of one, answered (1, n), as Python does.
+`opt_admit_shape` is the door's `_opt_admit` shape refusals (bindings/optimize_door.mojo:151-174).
 
 No state; once per call over a handful of shapes."""
 
@@ -70,13 +72,23 @@ def opt_nonneg(x: Float64, what: String, where: String) raises:
         raise Error("ValueError: " + where + ": " + what + " must be nonnegative, got " + String(x))
 
 
-def opt_lead_shape(lead: Int, var rest: List[Int]) -> List[Int]:
-    """THE C FORM's shape of an array argument given WITH its leading batch axis (core/optimize_fn_entry.mojo,
-    core/portfolio_fn_entry.mojo): a leading extent of 1 is the unbatched argument (shared by the batch: the door's
-    shape without the axis), any other extent the batched one (the door's shape with it)."""
-    if lead == 1:
-        return rest^
-    var shape = List[Int](length=1, fill=lead)
-    for k in range(len(rest)):  # small-loop(at most two axes)
-        shape.append(rest[k])
-    return shape^
+#: The bodies index with 32-bit plan words (bindings/optimize_door.mojo OPT_MAX_WORD).
+comptime OPT_MAX_WORD = 2147483647
+
+
+def opt_admit_shape(shape: List[Int], what: String, where: String) raises:
+    """The shape checks of the door's `_opt_admit` (bindings/optimize_door.mojo:151-174), its words and order: rank 1
+    to 3, at least one element, no dimension above OPT_MAX_WORD. The shape is the CALLER'S (audit-p3-f5: the C form
+    passes every array at its own rank, "rank_pack" / "extents_pack"; the old `opt_lead_shape`, which rebuilt a
+    shape from a forced leading axis and read an explicit batch of one as unbatched, is deleted)."""
+    var rank = len(shape)
+    if rank < 1 or rank > 3:
+        raise Error("ValueError: " + where + ": " + what + " must have 1 to 3 dimensions, got " + String(rank))
+    var count = 1
+    for i in range(rank):  # small-loop(rank <= 3)
+        count *= shape[i]
+    if count == 0:
+        raise Error("ValueError: " + where + ": " + what + " is empty")
+    for i in range(rank):  # small-loop(rank <= 3)
+        if shape[i] > OPT_MAX_WORD:
+            raise Error("ValueError: " + where + ": " + what + " has a dimension above " + String(OPT_MAX_WORD))

@@ -49,10 +49,10 @@ comptime FN_F5_ROUTE_TABLES = "mojolearn.astro.functions.v1, mojolearn.pde.funct
 #: the companion slot of each typed entry (its request's address of the column's family table)
 comptime _ASTRO_TABLE_SLOT = 6  # audit-p3-f5: inputs 0..5, table 6, texts 7 8 (outputs are entry-minted)
 comptime _PDE_TABLE_SLOT = 3  # audit-p3-f5: fields 0..2, table 3 (outputs entry-minted)
-comptime _PORTFOLIO_TABLE_SLOT = 12
+comptime _PORTFOLIO_TABLE_SLOT = 5  # audit-p3-f5: outputs entry-minted
 comptime _PHARMADEV_TABLE_SLOT = 22
 comptime _MCRISK_TABLE_SLOT = 9  # audit-p3-f5: outputs entry-minted
-comptime _OPTIMIZE_TABLE_SLOT = 9
+comptime _OPTIMIZE_TABLE_SLOT = 11  # audit-p3-f5
 comptime _PMX_PKPD_SLOT = 26
 comptime _PMX_PMX_SLOT = 27
 
