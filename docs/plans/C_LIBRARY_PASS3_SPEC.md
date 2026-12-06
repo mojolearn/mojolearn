@@ -129,7 +129,7 @@ Python definition paths are under bindings/mojolearn/; schema paths under core/s
 | DARTClassifier | MS | _trees_dart.py:185 | dart.json:55 |
 | PCA | MS | decomposition.py:58 | decomposition.json:8 |
 | TruncatedSVD | MS | decomposition.py:378 | decomposition.json:127 |
-| KernelDensity | MS | density.py:356 | density.json:8 |
+| KernelDensity | MS | density.py:355 | density.json:8 |
 | DBSCAN | MS | density.py:62 | density.json:180 |
 | LinearDiscriminantAnalysis | MS | _prep_classify.py:437 | discriminant.json:8 |
 | QuadraticDiscriminantAnalysis | MS | _prep_classify.py:602 | discriminant.json:379 |
@@ -143,20 +143,20 @@ Python definition paths are under bindings/mojolearn/; schema paths under core/s
 | DynamicOptimizedTheta | MS | _x_sequence_theta.py:369 | forecast_seq.json:131 |
 | ETS | MS | _x_sequence_ets.py:26 | forecast_seq.json:162 |
 | DampedETS | MS | _x_sequence_ets.py:204 | forecast_seq.json:193 |
-| RandomForestClassifier | MS | randomforest.py:288 | forest.json:8 |
-| RandomForestRegressor | MS | randomforest.py:481 | forest.json:699 |
-| GradientBoosting | MP | ensemble.py:575 | gbdt.json:8 (c_pending :14) |
+| RandomForestClassifier | MS | randomforest.py:289 | forest.json:8 |
+| RandomForestRegressor | MS | randomforest.py:482 | forest.json:699 |
+| GradientBoosting | MP | ensemble.py:542 | gbdt.json:8 (c_pending :14) |
 | GradientBoostingClassifier | MP | _gbdt_adapters.py:155 | gbdt.json:90 (:97) |
 | GradientBoostingRegressor | MP | _gbdt_adapters.py:291 | gbdt.json:165 (:172) |
-| OrderedRMSE | MP | ensemble.py:1509 | gbdt.json:236 (:242) |
-| ExperimentalTwoLevelFeatureFreq | MP | ensemble.py:1450 | gbdt.json:264 (:270) |
+| OrderedRMSE | MP | ensemble.py:1475 | gbdt.json:236 (:242) |
+| ExperimentalTwoLevelFeatureFreq | MP | ensemble.py:1416 | gbdt.json:264 (:270) |
 | GaussianProcessRegressor | MS | _gp_impl.py:546 | gp.json:8 |
 | GaussianProcessClassifier | MS | _gpc_impl.py:150 | gp.json:126 |
 | HDBSCAN | MP | hdbscan.py:90 | hdbscan.json:8 (c_pending :9) |
 | AgglomerativeClustering | MS | _hierarchy_impl.py:116 | hierarchy.json:8 |
 | IsolationForest | MS | _iforest_impl.py:93 | isolation_forest.json:8 |
-| Nystroem | MS | kernel_methods.py:330 | kernel_approx.json:8 |
-| RBFSampler | MS | kernel_methods.py:514 | kernel_approx.json:93 |
+| Nystroem | MS | kernel_methods.py:328 | kernel_approx.json:8 |
+| RBFSampler | MS | kernel_methods.py:512 | kernel_approx.json:93 |
 | KernelRidge | MS | kernel_methods.py:126 | kernel_ridge.json:8 |
 | SVC | MS | _svm_impl.py:346 | kernel_svm.json:8 |
 | SVR | MS | _svm_impl.py:929 | kernel_svm.json:215 |
@@ -180,13 +180,13 @@ Python definition paths are under bindings/mojolearn/; schema paths under core/s
 | KNeighborsClassifier | MS | neighbors.py:508 | neighbors.json:166 |
 | KNeighborsRegressor | MS | neighbors.py:751 | neighbors.json:323 |
 | RadiusNeighbors | MP | neighbors.py:963 | neighbors.json:478 (c_pending :479) |
-| RadiusNeighborsClassifier | MP | neighbors.py:1302 | neighbors.json:601 (:602) |
-| RadiusNeighborsRegressor | MP | neighbors.py:1476 | neighbors.json:777 (:778) |
+| RadiusNeighborsClassifier | MP | neighbors.py:1303 | neighbors.json:601 (:602) |
+| RadiusNeighborsRegressor | MP | neighbors.py:1477 | neighbors.json:777 (:778) |
 | IVFIndex | MP | _ivf_impl.py:91 | neighbors.json:941 (:942) |
 | PLSRegression | MS | _decomp_pls.py:187 | pls.json:8 |
 | PLSCanonical | MS | _decomp_pls.py:257 | pls.json:86 |
 | CCA | MS | _decomp_pls.py:319 | pls.json:170 |
-| RobustScaler | MS | _prep_robust.py:18 | prep.json:8 |
+| RobustScaler | MS | _prep_robust.py:19 | prep.json:8 |
 | MaxAbsScaler | MS | _prep_maxabs.py:14 | prep.json:81 |
 | Binarizer | MS | _prep_stateless.py:420 | prep.json:125 |
 | Normalizer | MS | _prep_stateless.py:244 | prep.json:165 |
@@ -207,16 +207,16 @@ Python definition paths are under bindings/mojolearn/; schema paths under core/s
 | HighlyVariableGenes | MS | _prep_stateless.py:863 | prep.json:1135 |
 | LabelEncoder | MP | _prep_encode.py:780 | prep.json:1232 (:1241) |
 | LabelBinarizer | MP | _prep_encode.py:853 | prep.json:1262 (:1271) |
-| StandardScaler | MS | preprocessing.py:345 | scaler.json:8 |
-| MinMaxScaler | MS | preprocessing.py:68 | scaler.json:231 |
+| StandardScaler | MS | preprocessing.py:337 | scaler.json:8 |
+| MinMaxScaler | MS | preprocessing.py:60 | scaler.json:231 |
 | VarianceThreshold | MS | _prep_stateless.py:542 | select.json:8 |
 | SelectKBest | MS | _prep_encode.py:1484 | select.json:43 |
-| LSTMRegressor | MS | _x_sequence_rnn.py:478 | sequence.json:8 |
-| LSTMClassifier | MS | _x_sequence_rnn.py:616 | sequence.json:71 |
-| GRURegressor | MS | _x_sequence_rnn.py:758 | sequence.json:136 |
-| GRUClassifier | MS | _x_sequence_rnn.py:896 | sequence.json:199 |
-| RNNRegressor | MS | _x_sequence_rnn.py:1037 | sequence.json:264 |
-| RNNClassifier | MS | _x_sequence_rnn.py:1175 | sequence.json:327 |
+| LSTMRegressor | MS | _x_sequence_rnn.py:479 | sequence.json:8 |
+| LSTMClassifier | MS | _x_sequence_rnn.py:617 | sequence.json:71 |
+| GRURegressor | MS | _x_sequence_rnn.py:759 | sequence.json:136 |
+| GRUClassifier | MS | _x_sequence_rnn.py:897 | sequence.json:199 |
+| RNNRegressor | MS | _x_sequence_rnn.py:1038 | sequence.json:264 |
+| RNNClassifier | MS | _x_sequence_rnn.py:1176 | sequence.json:327 |
 | SGDClassifier | MS | _linear_sgd.py:19 | sgd.json:8 |
 | SGDRegressor | MS | _linear_sgd.py:194 | sgd.json:60 |
 | Perceptron | MS | _linear_sgd.py:333 | sgd.json:107 |
@@ -235,11 +235,11 @@ Python definition paths are under bindings/mojolearn/; schema paths under core/s
 | AffinityPropagation | MS | _cluster_affinity.py:15 | xcluster.json:659 |
 | BayesianGaussianMixture | MS | _cluster_bayesian_mixture.py:17 | xcluster.json:798 |
 | IncrementalPCA | MS | _decomp_ipca.py:23 | xdecomp.json:8 |
-| NMF | MS | _decomp_owner.py:265 | xdecomp.json:60 |
-| GaussianRandomProjection | MS | _decomp_owner.py:131 | xdecomp.json:153 |
-| SparseRandomProjection | MS | _decomp_owner.py:190 | xdecomp.json:204 |
-| FastICA | MS | _decomp_owner.py:447 | xdecomp.json:263 |
-| FactorAnalysis | MS | _decomp_owner.py:606 | xdecomp.json:343 |
+| NMF | MS | _decomp_owner.py:266 | xdecomp.json:60 |
+| GaussianRandomProjection | MS | _decomp_owner.py:132 | xdecomp.json:153 |
+| SparseRandomProjection | MS | _decomp_owner.py:191 | xdecomp.json:204 |
+| FastICA | MS | _decomp_owner.py:448 | xdecomp.json:263 |
+| FactorAnalysis | MS | _decomp_owner.py:607 | xdecomp.json:343 |
 | DictionaryLearning | MS | _decomp_dl.py:120 | xdecomp.json:407 |
 | MiniBatchDictionaryLearning | MS | _decomp_dl.py:253 | xdecomp.json:507 |
 | SparseCoder | MS | _decomp_dl.py:609 | xdecomp.json:611 |
@@ -247,7 +247,7 @@ Python definition paths are under bindings/mojolearn/; schema paths under core/s
 | MiniBatchSparsePCA | MS | _decomp_dl.py:537 | xdecomp.json:748 |
 | MinCovDet | MS | _decomp_mcd.py:21 | xdecomp.json:820 |
 | EllipticEnvelope | MS | _decomp_mcd.py:158 | xdecomp.json:866 |
-| LatentDirichletAllocation | MS | _decomp_owner.py:784 | xdecomp.json:924 |
+| LatentDirichletAllocation | MS | _decomp_owner.py:785 | xdecomp.json:924 |
 | Isomap | MS | _decomp_manifold.py:36 | xdecomp.json:1014 |
 | LocallyLinearEmbedding | MS | _decomp_manifold.py:472 | xdecomp.json:1098 |
 | MDS | MS | _decomp_manifold.py:318 | xdecomp.json:1172 |
@@ -447,4 +447,577 @@ Operation codes: reg = core/metrics_reg_entry.mojo:87, cls = core/metrics_cls_en
 core/metrics_cluster_entry.mojo:75, curve = core/metrics_curve_entry.mojo:98, rank = core/metrics_rank_entry.mojo:82,
 cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/cluster_entry_host.mojo:189).
 
-<!-- PART3 -->
+**MSEL** (30)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| cross_val_score | FN | model_selection.py:252 | takes an estimator (section 3.6) |
+| model_selection.split_descriptor | FN | model_selection.py:144 | |
+| model_selection.default_folds | FN | model_selection.py:212 | |
+| model_selection.KFold | CU | model_selection.py:423 | a splitter (a cv value, section 3.4) |
+| model_selection.StratifiedKFold | CU | model_selection.py:463 | splitter |
+| model_selection.GroupKFold | CU | model_selection.py:507 | splitter |
+| model_selection.StratifiedGroupKFold | CU | model_selection.py:548 | splitter |
+| model_selection.TimeSeriesSplit | CU | model_selection.py:590 | splitter |
+| model_selection.ShuffleSplit | CU | model_selection.py:888 | splitter |
+| model_selection.StratifiedShuffleSplit | CU | model_selection.py:987 | splitter |
+| model_selection.GroupShuffleSplit | CU | model_selection.py:942 | splitter |
+| model_selection.LeaveOneOut | CU | model_selection.py:638 | splitter |
+| model_selection.LeavePOut | CU | model_selection.py:674 | splitter |
+| model_selection.LeaveOneGroupOut | CU | model_selection.py:714 | splitter |
+| model_selection.LeavePGroupsOut | CU | model_selection.py:754 | splitter |
+| model_selection.RepeatedKFold | CU | model_selection.py:819 | splitter |
+| model_selection.RepeatedStratifiedKFold | CU | model_selection.py:852 | splitter |
+| model_selection.PredefinedSplit | CU | model_selection.py:1038 | splitter |
+| model_selection.train_test_split | FN | model_selection.py:1138 | |
+| model_selection.check_cv | FN | model_selection.py:1086 | returns a splitter |
+| model_selection.cross_validate | FN | model_selection.py:1378 | takes an estimator |
+| model_selection.cross_val_predict | FN | model_selection.py:1450 | takes an estimator |
+| model_selection.ParameterGrid | CU | model_selection.py:1508 | a candidate list (section 3.4 param_grid) |
+| model_selection.ParameterSampler | CU | model_selection.py:1543 | as ParameterGrid, seeded |
+| model_selection.validation_curve | FN | model_selection.py:1926 | takes an estimator |
+| model_selection.learning_curve | FN | model_selection.py:1986 | takes an estimator |
+| model_selection.permutation_test_score | FN | model_selection.py:2061 | takes an estimator |
+| model_selection.get_scorer | FN | model_selection.py:1344 | a scorer by name |
+| model_selection.make_scorer | AO | model_selection.py:1235 | wraps a Python metric function object; another language names a scorer (get_scorer_names) or passes a metric function name with its keywords (section 3.4 "scorer") |
+| model_selection.get_scorer_names | FN | model_selection.py:1328 | |
+
+**STATS** (10)
+
+| public name | kind | Python definition |
+|---|---|---|
+| mannwhitneyu | FN | _stats.py:287 |
+| ranksums | FN | _stats.py:339 |
+| wilcoxon | FN | _stats.py:377 |
+| ttest_ind | FN | _stats.py:435 |
+| ttest_rel | FN | _stats.py:484 |
+| ttest_1samp | FN | _stats.py:521 |
+| false_discovery_control | FN | _stats.py:561 |
+| multipletests | FN | _stats.py:600 |
+| PermutationMethod | CU | _stats.py:187 (a `method=` value of the tests) |
+| MonteCarloMethod | CU | _stats.py:239 (a `method=` value) |
+
+**SURV** (10)
+
+| public name | kind | Python definition |
+|---|---|---|
+| KaplanMeierFitter | NM | _survival.py:23 |
+| logrank_test | FN | _survival.py:244 |
+| multivariate_logrank_test | FN | _survival.py:290 |
+| CoxPHFitter | NM | _survival_cox.py:26 |
+| concordance_index | FN | _survival_metrics.py:18 |
+| concordance_index_censored | FN | _survival_metrics.py:51 |
+| concordance_index_ipcw | FN | _survival_metrics.py:81 |
+| cumulative_dynamic_auc | FN | _survival_metrics.py:117 |
+| brier_score | FN | _survival_metrics.py:155 |
+| integrated_brier_score | FN | _survival_metrics.py:186 |
+
+**SURVX** (8)
+
+| public name | kind | Python definition |
+|---|---|---|
+| AalenJohansenFitter | NM | survx.py:31 |
+| FineGrayFitter | NM | survx.py:179 |
+| CauseSpecificCoxFitter | NM | survx.py:339 |
+| WeibullAFTFitter | NM | survx.py:666 |
+| ExponentialAFTFitter | NM | survx.py:684 |
+| LogNormalAFTFitter | NM | survx.py:700 |
+| LogLogisticAFTFitter | NM | survx.py:717 |
+| RandomSurvivalForest | NM | _survx_rsf.py:40 |
+
+**CAUSAL** (17)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| LogisticRegressionPropensityModel | NM | causal.py:58 | |
+| compute_propensity_score | FN | causal.py:179 | takes `p_model` (an estimator) |
+| trim_propensity | FN | causal.py:224 | |
+| overlap_diagnostics | FN | causal.py:279 | |
+| OverlapResult | CU | causal.py:258 | result object |
+| IPWEstimator | META | causal.py:308 | `propensity_model` (causal.py:390) |
+| DRLearner | META | causal.py:445 | `model_propensity`, `model_regression`, `model_final` (causal.py:525) |
+| NearestNeighborMatch | NM | causal.py:611 | |
+| SLearner | META | causal.py:796 | `overall_model` (causal.py:832) |
+| TLearner | META | causal.py:839 | `models` (causal.py:872) |
+| XLearner | META | causal.py:879 | `models`, `cate_models`, `propensity_model` (causal.py:919) |
+| uplift_curve | FN | causal.py:929 | |
+| qini_curve | FN | causal.py:963 | |
+| perfect_uplift_curve | FN | causal.py:975 | |
+| perfect_qini_curve | FN | causal.py:986 | |
+| uplift_auc_score | FN | causal.py:997 | |
+| qini_auc_score | FN | causal.py:1014 | |
+
+**CONF** (14)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| conformal.split_conformal_interval | FN | conformal.py:41 | |
+| conformal.split_conformal_set | FN | conformal.py:91 | |
+| conformal.regression_coverage_score | FN | conformal.py:146 | |
+| conformal.regression_mean_width_score | FN | conformal.py:173 | |
+| conformal.classification_coverage_score | FN | conformal.py:198 | |
+| conformal.classification_mean_width_score | FN | conformal.py:227 | |
+| conformal.conformal_folds | FN | conformal.py:253 | |
+| conformal.cross_conformal_interval | FN | conformal.py:286 | |
+| conformal.conformalized_quantile_interval | FN | conformal.py:335 | |
+| conformal.adaptive_conformal_interval | FN | conformal.py:380 | |
+| conformal.SplitConformalRegressor | META | _conformal_estimators.py:68 | `estimator`, `prefit` (:112) |
+| conformal.SplitConformalClassifier | META | _conformal_estimators.py:188 | (:232) |
+| conformal.CrossConformalRegressor | META | _conformal_estimators.py:308 | (:352) |
+| conformal.ConformalizedQuantileRegressor | META | _conformal_estimators.py:421 | (:458) |
+
+**BAYES** (13)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| bayes.MultivariateNormalModel | CU | bayes.py:55 | a model specification (read by MCMC's door) |
+| bayes.LinearRegressionModel | CU | bayes.py:79 | model specification |
+| bayes.LogisticRegressionModel | CU | bayes.py:117 | model specification |
+| bayes.HierarchicalNormalModel | CU | bayes.py:150 | model specification |
+| bayes.UserModel | CU | _bayes_usermodel.py:13 | a captured ops program (section 5.3) |
+| bayes.RandomWalkMetropolis | CU | bayes.py:182 | sampler specification |
+| bayes.HMC | CU | bayes.py:200 | sampler specification |
+| bayes.NUTS | CU | bayes.py:237 | sampler specification |
+| bayes.MCMC | NM | bayes.py:274 | |
+| bayes.rhat | FN | bayes.py:381 | |
+| bayes.ess | FN | bayes.py:404 | |
+| bayes.mcse | FN | bayes.py:436 | |
+| bayes.summary | FN | bayes.py:458 | |
+
+**SEQMC** (9)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| CategoricalHMM | NM | _seqmc_hmm.py:174 | |
+| GaussianHMM | NM | _seqmc_hmm.py:254 | |
+| ParticleFilter | NM | _seqmc_pf.py:183 | |
+| LinearGauss | CU | _seqmc_pf.py:30 | model specification |
+| MVLinearGauss | CU | _seqmc_pf.py:55 | model specification |
+| StochVol | CU | _seqmc_pf.py:86 | model specification |
+| BearingsOnly | CU | _seqmc_pf.py:109 | model specification |
+| seqmc.ConvergenceMonitor | CU | _seqmc_hmm.py:27 | fit record |
+| seqmc.UserStateSpace | CU | _seqmc_pf.py:144 | a captured ops program (section 5.3) |
+
+**SS** (5)
+
+| public name | kind | Python definition |
+|---|---|---|
+| statespace.KalmanFilter | NM | statespace.py:77 |
+| statespace.ExtendedKalmanFilter | NM | statespace.py:269 |
+| statespace.UnscentedKalmanFilter | NM | statespace.py:368 |
+| statespace.UnobservedComponents | NM | statespace.py:484 |
+| statespace.UnobservedComponentsResults | CU | statespace.py:604 |
+
+**MIXED** (14)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| mixedmodels.GEE | NM | mixedmodels.py:178 | |
+| mixedmodels.GEEResults | CU | mixedmodels.py:139 | result object |
+| mixedmodels.MixedLM | NM | mixedmodels.py:326 | |
+| mixedmodels.MixedLMResults | CU | mixedmodels.py:280 | result object |
+| mixedmodels.MixedGLM | NM | mixedmodels.py:430 | |
+| mixedmodels.MixedGLMResults | CU | mixedmodels.py:409 | result object |
+| mixedmodels.families | CU | mixedmodels.py:81 | a namespace of family values (statsmodels' `families`) |
+| mixedmodels.cov_struct | CU | mixedmodels.py:88 | a namespace of covariance structures |
+| mixedmodels.Gaussian | CU | mixedmodels.py:18 | family value |
+| mixedmodels.Binomial | CU | mixedmodels.py:31 | family value |
+| mixedmodels.Poisson | CU | mixedmodels.py:44 | family value |
+| mixedmodels.Independence | CU | mixedmodels.py:57 | covariance structure value |
+| mixedmodels.Exchangeable | CU | mixedmodels.py:61 | covariance structure value |
+| mixedmodels.Autoregressive | CU | mixedmodels.py:65 | covariance structure value |
+
+**GEO** (7)
+
+| public name | kind | Python definition |
+|---|---|---|
+| vario_estimate | FN | geostat.py:33 |
+| standard_bins | FN | geostat.py:99 |
+| VariogramModel | NM | geostat.py:136 |
+| SimpleKriging | NM | geostat.py:375 |
+| OrdinaryKriging | NM | geostat.py:296 |
+| UniversalKriging | NM | geostat.py:424 |
+| OrdinaryKriging3D | NM | geostat.py:504 |
+
+**CHEM** (7)
+
+| public name | kind | Python definition |
+|---|---|---|
+| chem.DESCRIPTOR_NAMES | CONST | _chem_door.py:22 |
+| chem.read_smiles | FN | chem.py:27 |
+| chem.morgan_fingerprint | FN | chem.py:71 |
+| chem.path_fingerprint | FN | chem.py:119 |
+| chem.molecular_descriptors | FN | chem.py:159 |
+| chem.butina_clustering | FN | chem.py:192 |
+| chem.maxmin_pick | FN | chem.py:228 |
+
+**MCRISK** (25; all in mcrisk.py)
+
+| public name | kind | line | public name | kind | line |
+|---|---|---|---|---|---|
+| mcrisk.black_scholes | FN | 82 | mcrisk.mc_barrier | FN | 579 |
+| mcrisk.black_scholes_merton | FN | 119 | mcrisk.mc_american | FN | 629 |
+| mcrisk.delta | FN | 150 | mcrisk.var_es | FN | 676 |
+| mcrisk.gamma | FN | 182 | mcrisk.value_at_risk | FN | 712 |
+| mcrisk.vega | FN | 213 | mcrisk.expected_shortfall | FN | 730 |
+| mcrisk.theta | FN | 245 | mcrisk.monte_carlo_var | FN | 748 |
+| mcrisk.rho | FN | 277 | mcrisk.stress_test | FN | 805 |
+| mcrisk.implied_volatility | FN | 309 | mcrisk.GaussianCopula | NM | 950 |
+| mcrisk.simulate_gbm | FN | 354 | mcrisk.StudentTCopula | NM | 978 |
+| mcrisk.simulate_ou | FN | 397 | mcrisk.ClaytonCopula | NM | 1009 |
+| mcrisk.simulate_heston | FN | 441 | mcrisk.GumbelCopula | NM | 1034 |
+| mcrisk.mc_european | FN | 494 | mcrisk.FrankCopula | NM | 1060 |
+| mcrisk.mc_asian | FN | 535 | | | |
+
+**PORT** (5)
+
+| public name | kind | line |
+|---|---|---|
+| portfolio.min_variance | FN | portfolio.py:92 |
+| portfolio.mean_variance | FN | portfolio.py:135 |
+| portfolio.max_sharpe | FN | portfolio.py:188 |
+| portfolio.risk_parity | FN | portfolio.py:233 |
+| portfolio.PortfolioResult | CU | portfolio.py:63 |
+
+**OPT** (7)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| optimize.solve_qp | FN | optimize.py:163 | |
+| optimize.linprog | FN | optimize.py:239 | |
+| optimize.minimize | FN | optimize.py:302 | the objective is a captured ops program or a built-in (section 5.3) |
+| optimize.OptimizeResult | CU | optimize.py:71 | result object |
+| optimize.QPResult | CU | optimize.py:139 | result object |
+| optimize.QPInfo | CU | optimize.py:113 | result record |
+| optimize.UserObjective | CU | _optimize_usermodel.py:13 | a captured ops program |
+
+**PDE** (7)
+
+| public name | kind | line |
+|---|---|---|
+| pde.heat | FN | pde.py:67 |
+| pde.advection | FN | pde.py:116 |
+| pde.wave | FN | pde.py:159 |
+| pde.shallow_water | FN | pde.py:202 |
+| pde.spectral_poisson | FN | pde.py:248 |
+| pde.spectral_heat | FN | pde.py:278 |
+| pde.spectral_burgers | FN | pde.py:310 |
+
+**PHD** (4, FN; pharmadev.py)
+
+| public name | kind | line |
+|---|---|---|
+| pharmadev.nca | FN | pharmadev.py:43 |
+| pharmadev.bioequivalence | FN | pharmadev.py:127 |
+| pharmadev.drm | FN | pharmadev.py:190 |
+| pharmadev.pbpk_simulate | FN | pharmadev.py:262 |
+
+**PMX** (7)
+
+| public name | kind | Python definition |
+|---|---|---|
+| NonlinearMixedEffects | NM | _pmx_estimator.py:83 |
+| pharmacometrics.simulate | FN | _pmx_numerics.py:134 |
+| pharmacometrics.vpc | FN | _pmx_diagnostics.py:21 |
+| pharmacometrics.npde | FN | _pmx_diagnostics.py:98 |
+| pharmacometrics.expm | FN | _pmx_numerics.py:38 (the same object as linalg.expm: two public paths, two rows) |
+| pharmacometrics.expm_multiply | FN | _pmx_numerics.py:75 (same as linalg.expm_multiply) |
+| pharmacometrics.read_nmtran | FN | _pmx_estimator.py:573 |
+
+**ASTRO** (32; astro.py)
+
+| public name | kind | line | public name | kind | line |
+|---|---|---|---|---|---|
+| astro.quaternion_multiply | FN | 82 | astro.ecef_to_eci | FN | 573 |
+| astro.quaternion_rotate | FN | 111 | astro.earth_rotation_angle | FN | 600 |
+| astro.quaternion_slerp | FN | 144 | astro.haversine_distance | FN | 633 |
+| astro.quaternion_to_matrix | FN | 176 | astro.vincenty_inverse | FN | 662 |
+| astro.matrix_to_quaternion | FN | 203 | astro.vincenty_direct | FN | 698 |
+| astro.quaternion_to_euler | FN | 230 | astro.kepler_to_state | FN | 738 |
+| astro.euler_to_quaternion | FN | 265 | astro.state_to_kepler | FN | 772 |
+| astro.geodetic2ecef | FN | 298 | astro.kepler_propagate | FN | 804 |
+| astro.ecef2geodetic | FN | 329 | astro.propagate_orbits | FN | 841 |
+| astro.ecef2enu | FN | 358 | astro.ballistic_trajectory | FN | 912 |
+| astro.ecef2ned | FN | 389 | astro.GM_EARTH | CONST | 51 |
+| astro.geodetic2enu | FN | 407 | astro.J2_EARTH | CONST | 53 |
+| astro.geodetic2ned | FN | 438 | astro.R_EARTH | CONST | 55 |
+| astro.enu2ecef | FN | 456 | astro.OMEGA_EARTH | CONST | 57 |
+| astro.ned2ecef | FN | 487 | | | |
+| astro.enu2geodetic | FN | 505 | | | |
+| astro.ned2geodetic | FN | 523 | | | |
+| astro.eci_to_ecef | FN | 541 | | | |
+
+**IMG** (7)
+
+| public name | kind | line |
+|---|---|---|
+| image.resize | FN | image.py:67 |
+| image.rescale | FN | image.py:136 |
+| image.zoom | FN | image.py:174 |
+| image.map_coordinates | FN | image.py:218 |
+| image.spline_filter | FN | image.py:258 |
+| image.spline_filter1d | FN | image.py:291 |
+| image.resample_to_spacing | FN | image.py:324 |
+
+**MEDIMG** (21, FN; medimg.py)
+
+| public name | line | public name | line |
+|---|---|---|---|
+| medimg.compute_dice | 80 | medimg.binary_erosion | 476 |
+| medimg.compute_iou | 118 | medimg.binary_dilation | 517 |
+| medimg.get_confusion_matrix | 150 | medimg.binary_opening | 546 |
+| medimg.compute_confusion_matrix_metric | 181 | medimg.binary_closing | 574 |
+| medimg.compute_volume_similarity | 215 | medimg.register_rigid | 608 |
+| medimg.compute_hausdorff_distance | 246 | medimg.register_affine | 662 |
+| medimg.compute_average_surface_distance | 294 | medimg.demons_registration | 696 |
+| medimg.label | 337 | medimg.affine_transform | 738 |
+| medimg.region_sizes | 379 | medimg.warp | 785 |
+| medimg.get_largest_connected_component_mask | 405 | medimg.compose_displacement_fields | 826 |
+| medimg.binary_fill_holes | 438 | | |
+
+**SIGNAL** (28; `mojolearn.signal` is _signal_api.py, bindings/mojolearn/__init__.py:375)
+
+| public name | kind | line | public name | kind | line |
+|---|---|---|---|---|---|
+| signal.lfilter | FN | 74 | signal.stft | FN | 578 |
+| signal.sosfilt | FN | 114 | signal.istft | FN | 630 |
+| signal.filtfilt | FN | 148 | signal.spectrogram | FN | 668 |
+| signal.sosfiltfilt | FN | 190 | signal.csd | FN | 702 |
+| signal.upfirdn | FN | 223 | signal.dwt | FN | 735 |
+| signal.resample_poly | FN | 257 | signal.idwt | FN | 766 |
+| signal.get_window | FN | 294 | signal.wavedec | FN | 791 |
+| signal.firwin | FN | 327 | signal.waverec | FN | 815 |
+| signal.butter | FN | 364 | signal.WaveletPacket | NM | 851 |
+| signal.cheby1 | FN | 398 | signal.cwt | FN | 915 |
+| signal.cheby2 | FN | 422 | signal.cusum | FN | 953 |
+| signal.lfilter_zi | FN | 446 | signal.Pelt | NM | 987 |
+| signal.sosfilt_zi | FN | 470 | signal.online_changepoint_detection | FN | 1053 |
+| signal.welch | FN | 493 | | | |
+| signal.periodogram | FN | 545 | | | |
+
+**FFT** (22; fft.py)
+
+| public name | kind | line | public name | kind | line |
+|---|---|---|---|---|---|
+| fft.fft | FN | 69 (added in 1.1 d) | fft.irfftn | FN | 270 |
+| fft.ifft | FN | 107 | fft.fftfreq | FN | 338 |
+| fft.rfft | FN | 123 | fft.rfftfreq | FN | 363 |
+| fft.irfft | FN | 148 | fft.fftshift | FN | 376 |
+| fft.hfft | FN | 177 | fft.ifftshift | FN | 401 |
+| fft.ihfft | FN | 194 | fft.RealSHT | NM | 412 |
+| fft.fft2 | FN | 286 | fft.InverseRealSHT | NM | 470 |
+| fft.ifft2 | FN | 299 | fft.RealVectorSHT | NM | 509 |
+| fft.rfft2 | FN | 312 | fft.InverseRealVectorSHT | NM | 570 |
+| fft.irfft2 | FN | 325 | | | |
+| fft.fftn | FN | 210 | | | |
+| fft.ifftn | FN | 241 | | | |
+| fft.rfftn | FN | 254 | | | |
+
+**NOPS** (16, FN; neuralops.py)
+
+| public name | line | public name | line |
+|---|---|---|---|
+| neuralops.gcn_conv | 84 | neuralops.mpnn | 341 |
+| neuralops.gcn_conv_backward | 129 | neuralops.mpnn_backward | 395 |
+| neuralops.sage_conv | 160 | neuralops.spectral_conv1d | 418 |
+| neuralops.sage_conv_backward | 193 | neuralops.spectral_conv1d_backward | 448 |
+| neuralops.gat_conv | 214 | neuralops.spectral_conv2d | 467 |
+| neuralops.gat_conv_backward | 257 | neuralops.spectral_conv2d_backward | 499 |
+| neuralops.gin_conv | 281 | neuralops.deeponet | 518 |
+| neuralops.gin_conv_backward | 318 | neuralops.deeponet_backward | 558 |
+
+**RESAMPLE** (12; resample.py)
+
+| public name | kind | line |
+|---|---|---|
+| resample.bootstrap | FN | 151 |
+| resample.permutation_test | FN | 230 |
+| resample.monte_carlo_integrate | FN | 301 |
+| resample.resample | FN | 435 (added in 1.1 d) |
+| resample.resample_indices | FN | 349 |
+| resample.BootstrapResult | CU | 68 |
+| resample.PermutationTestResult | CU | 93 |
+| resample.MonteCarloResult | CU | 113 |
+| resample.STATISTICS | CONST | 50 |
+| resample.METHODS | CONST | 53 |
+| resample.ALTERNATIVES | CONST | 56 |
+| resample.INTEGRANDS | CONST | 59 |
+
+**RAND** (3)
+
+| public name | kind | line |
+|---|---|---|
+| RandomStream | NM | randstreams.py:15 |
+| Sobol | NM | randstreams.py:189 |
+| Halton | NM | randstreams.py:238 |
+
+**LINALG** (44)
+
+| public name | kind | Python definition | public name | kind | Python definition |
+|---|---|---|---|---|---|
+| matmul | FN | _linalg_impl.py:226 | linalg.PROFILE_INT15 | CONST | _linalg_impl.py:113 |
+| linalg.numeric_mode | FN | _linalg_impl.py:151 (added in 1.1 d) | linalg.INT15_MAX_K | CONST | _linalg_impl.py:115 |
+| linalg.profile | FN | _linalg_impl.py:171 | linalg.expm | FN | _pmx_numerics.py:38 |
+| linalg.require_identical | FN | _linalg_impl.py:190 | linalg.expm_multiply | FN | _pmx_numerics.py:75 |
+| linalg.qr | FN | _linalg_impl.py:644 | linalg_fast.matmul_fused | FN | linalg_fast.py:24 |
+| linalg.eigh | FN | _linalg_impl.py:680 | linalg_fast.has_fused | FN | linalg_fast.py:19 |
+| linalg.svdvals | FN | _linalg_impl.py:716 | linalg_fast.EPILOGUES | CONST | linalg_fast.py:16 |
+| linalg.svd | FN | _linalg_impl.py:762 | linalg_fast.has_bf16 | FN | linalg_fast.py:61 (`_ENTRIES`: the native `fast_bf16_available`) |
+| linalg.PROFILE | CONST | _linalg_impl.py:93 (the snapshot named _byte_lm_impl.py:96: wrong) | linalg_fast.to_bf16 | FN | linalg_fast.py:61 (`fast_to_bf16`; the snapshot resolved it to _linalg_impl.py:308: whether the two are one object was not established) |
+| linalg.PROFILE_FAMILY | CONST | _linalg_impl.py:91 | linalg_fast.from_bf16 | FN | linalg_fast.py:61-62 (`_ENTRIES`) |
+| linalg.PROFILE_VERSION | CONST | _linalg_impl.py:92 | linalg_fast.matmul_bf16 | FN | linalg_fast.py:61-62 (`_ENTRIES`) |
+| linalg.matmul_bf16 | FN | _linalg_impl.py:388 | lowbit.FORMATS | CONST | lowbit.py:30 |
+| linalg.matmul_int8 | FN | _linalg_impl.py:406 | lowbit.BF16Weight | CU | lowbit.py:38 |
+| linalg.to_bf16 | FN | _linalg_impl.py:308 | lowbit.Int8Weight | CU | lowbit.py:64 |
+| linalg.from_bf16 | FN | _linalg_impl.py:324 | lowbit.pack | FN | lowbit.py:163 |
+| linalg.quantize_int8 | FN | _linalg_impl.py:355 | lowbit.unpack | FN | lowbit.py:184 |
+| linalg.dequantize_int8 | FN | _linalg_impl.py:375 | lowbit.materialize | FN | lowbit.py:205 (an alias of a function) |
+| linalg.PROFILE_BF16 | CONST | _linalg_impl.py:106 | lowbit.format_of | FN | lowbit.py:96 |
+| linalg.PROFILE_INT8 | CONST | _linalg_impl.py:107 | lowbit.is_packed | FN | lowbit.py:91 |
+| linalg.matmul_int15 | FN | _linalg_impl.py:471 | lowbit.pack_one | FN | lowbit.py:124 |
+| linalg.quantize_int15 | FN | _linalg_impl.py:433 | lowbit.materialize_one | FN | lowbit.py:146 |
+| linalg.dequantize_int15 | FN | _linalg_impl.py:458 | lowbit.widen_bf16 | FN | lowbit.py:111 |
+
+**DECOMPFN** (7, FN)
+
+| public name | Python definition | public name | Python definition |
+|---|---|---|---|
+| johnson_lindenstrauss_min_dim | _decomp_jl.py:13 | lstsq | _decomp_linalg.py:268 |
+| lu_factor | _decomp_linalg.py:41 | randomized_svd | _decomp_linalg.py:199 |
+| lu_solve | _decomp_linalg.py:106 | sparse_encode | _decomp_dl.py:19 |
+| solve | _decomp_linalg.py:148 | | |
+
+**PREPFN** (8, FN; _prep_encode.py)
+
+| public name | line | public name | line |
+|---|---|---|---|
+| f_classif | 1196 | mutual_info_classif | 1574 |
+| f_regression | 1409 | rankdata | 1365 |
+| r_regression | 1449 | mutual_info_regression | 1625 |
+| chi2 | 1231 | rank_genes_groups | 1266 |
+
+**SCORECARD** (10, FN; _prep_scorecard.py)
+
+| public name | line | public name | line |
+|---|---|---|---|
+| woe_binning | 17 | population_stability_index | 290 |
+| woe_transform | 119 | characteristic_stability_index | 330 |
+| select_features_by_iv | 162 | ks_2samp | 358 |
+| scorecard_points | 198 | scorecard_ks | 403 |
+| scorecard_score | 258 | logistic_inference | 436 |
+
+**PREPX** (2)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| MultiLabelBinarizer | NM | _prep_encode.py:951 | Prep kind 18 with a ragged label-sets input (SCHEMA_READER_SPEC.md:1167) |
+| Scrublet | NM | _prep_stateless.py:1007 | a Prep kind 19 (SCHEMA_READER_SPEC.md:1167) |
+
+**GRAPH** (17)
+
+| public name | kind | Python definition | public name | kind | Python definition |
+|---|---|---|---|---|---|
+| PageRank | NM | _neighbors_pagerank.py:17 | fingerprint_kneighbors | FN | _neighbors_fingerprint.py:154 |
+| connected_components | FN | _neighbors_components.py:13 | fingerprint_radius_neighbors_graph | FN | _neighbors_fingerprint.py:205 |
+| Louvain | NM | _neighbors_community.py:21 | spatial_neighbors | FN | _neighbors_spatial.py:17 |
+| Leiden | NM | _neighbors_community.py:145 | PhenoGraph | NM | _neighbors_phenograph.py:21 |
+| shared_neighbors_graph | FN | _neighbors_snn.py:17 | spatial_autocorr | FN | _neighbors_spatial_stats.py:15 |
+| PAGA | NM | _neighbors_paga.py:16 | ripley | FN | _neighbors_spatial_stats.py:132 |
+| tanimoto_similarity | FN | _neighbors_fingerprint.py:21 | nhood_enrichment | FN | _neighbors_spatial_stats.py:239 |
+| minmax_similarity | FN | _neighbors_fingerprint.py:72 | co_occurrence | FN | _neighbors_spatial_stats.py:320 |
+| fingerprint_distances | FN | _neighbors_fingerprint.py:115 | | | |
+
+**ANN** (7)
+
+| public name | kind | Python definition |
+|---|---|---|
+| IVFPQIndex | NM | _ann_ivf_pq.py:13 |
+| CagraIndex | NM | _ann_cagra.py:13 |
+| IVFSQIndex | NM | _ann_ivf_sq.py:12 |
+| IVFRaBitQIndex | NM | _ann_ivf_rabitq.py:12 |
+| refine | FN | _ann_refine.py:13 |
+| knn_graph | FN | _ann_knn_graph.py:20 |
+| neighbors_graph | FN | _ann_knn_graph.py:99 |
+
+**XCL** (3)
+
+| public name | kind | Python definition |
+|---|---|---|
+| Harmony | NM | _cluster_harmony.py:11 |
+| SelfOrganizingMap | NM | _cluster_flowsom.py:11 |
+| FlowSOM | NM | _cluster_flowsom.py:173 |
+
+**SPEC** (3)
+
+| public name | kind | Python definition |
+|---|---|---|
+| DiffusionMap | NM | _spectral_impl.py:786 |
+| manifold.diffusion_pseudotime | FN | _spectral_impl.py:956 |
+| manifold.spectral_embedding | FN | _spectral_impl.py:727 |
+
+**TSA** (11)
+
+| public name | kind | Python definition | public name | kind | Python definition |
+|---|---|---|---|---|---|
+| ExponentialSmoothing | NM | _tsa_impl.py:429 | CrostonClassic | NM | _x_sequence_croston.py:123 |
+| kpss_test | FN | _tsa_impl.py:170 | CrostonOptimized | NM | _x_sequence_croston.py:162 |
+| select_d | FN | _tsa_impl.py:259 | CrostonSBA | NM | _x_sequence_croston.py:201 |
+| AutoARIMA | NM | _x_sequence_autoarima.py:37 | GARCH | NM | _x_sequence_garch.py:22 |
+| STL | NM | _x_sequence_stl.py:32 | ProphetForecaster | NM | _x_sequence_prophet.py:16 |
+| VAR | NM | _x_sequence_var.py:69 | | | |
+
+**TREEX** (5)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| RandomTreesEmbedding | NM | _trees_embedding.py:22 | |
+| ImportedTreeModel | NM | _trees_import.py:20 | an imported XGBoost / LightGBM model (predict-only) |
+| TreeExplainer | META | _trees_explainers.py:61 | takes a FITTED model (`model`, :160) |
+| KernelExplainer | META | _trees_explainers.py:247 | takes a fitted model and background data (:314) |
+| PermutationExplainer | META | _trees_explainers.py:342 | as KernelExplainer (:402) |
+
+**HOST** (5)
+
+| public name | kind | Python definition | note |
+|---|---|---|---|
+| HostForest | NM | _forest_host.py:99 | a predict-only forest loaded from a file |
+| HostGBDT | NM | _gbdt_host.py:44 | a predict-only GBDT loaded from a file |
+| host_model | FN | _host_common.py:447 | loads a saved file into a host model |
+| host_predict | FN | _host_common.py:478 | `host_predict(path, X)` |
+| host_predict_proba | FN | _host_common.py:496 | |
+
+**GPK** (6, CU: kernel values the GP estimators take as `kernel=`; c_refuse_unless_default today, gp.json:34, :152)
+
+| public name | Python definition | public name | Python definition |
+|---|---|---|---|
+| ConstantKernel | _gp_impl.py:170 | WhiteKernel | _gp_impl.py:206 |
+| Matern | _gp_impl.py:284 | TanimotoKernel | _gp_impl.py:329 |
+| RBF | _gp_impl.py:244 | MinMaxKernel | _gp_impl.py:388 |
+
+**GBDTX** (22; ensemble.py)
+
+| public name | kind | line | public name | kind | line |
+|---|---|---|---|---|---|
+| ensemble.catboost_auto_learning_rate | FN | 289 | ensemble.SCORE_FUNCTION_NEWTON_L2 | CONST | 346 |
+| ensemble.LOSSES | CONST | 144 | ensemble.SCORE_FUNCTION_NEWTON_COSINE | CONST | 347 |
+| ensemble.MULTI_OUTPUT_LOSSES | CONST | 170 | ensemble.SCORE_FUNCTION_LOO_L2 | CONST | 348 |
+| ensemble.MULTI_REGRESSION_LOSSES | CONST | 183 | ensemble.SCORE_FUNCTION_SAT_L2 | CONST | 349 |
+| ensemble.BORDER_TYPES | CONST | 218 | ensemble.SCORE_FUNCTION_L2 | CONST | 350 |
+| ensemble.BOOTSTRAP_TYPES | CONST | 224 | ensemble.SCORE_FUNCTIONS | CONST | 365 |
+| ensemble.BOOSTING_TYPES | CONST | 250 | ensemble.GROW_POLICIES | CONST | 422 |
+| ensemble.LEAF_ESTIMATION_GRADIENT | CONST | 330 | ensemble.NAN_MODES | CONST | 444 |
+| ensemble.LEAF_ESTIMATION_NEWTON | CONST | 331 | ensemble.OD_TYPES | CONST | 453 |
+| ensemble.LEAF_ESTIMATION_EXACT | CONST | 332 | | | |
+| ensemble.LEAF_ESTIMATION_SIMPLE | CONST | 333 | | | |
+| ensemble.SCORE_FUNCTION_SOLAR_L2 | CONST | 344 | | | |
+| ensemble.SCORE_FUNCTION_COSINE | CONST | 345 | | | |
+
+**HDBX** (3, FN; hdbscan.py): served in C as HDBSCAN member queries (section 2, M3)
+
+| public name | line |
+|---|---|
+| hdbscan.approximate_predict | hdbscan.py:314 |
+| hdbscan.membership_vector | hdbscan.py:366 |
+| hdbscan.all_points_membership_vectors | hdbscan.py:421 |
+
+<!-- PART5 -->
