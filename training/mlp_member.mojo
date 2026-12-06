@@ -598,11 +598,14 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].scalars[7] = Float64(d)
     slot[].scalars[8] = Float64(len(sizes) - 1)
     # `loss_curve_` (block `_BLOCK_HISTORY`): a continued call appends its loss to the state's own history, any other
-    # fit starts it from this call's curve (one copy of n_iter words per fit; one word per continued call)
+    # fit starts it from this call's curve (one copy of n_iter words per fit; one word per continued call). A state
+    # continued WITHOUT its own history (the door's per-call import, whose list is the history: `call.block`) keeps
+    # none (lane AUDIT-P3-M-MLPSEQ: it started a one-word history beside counters of n epochs, which the next
+    # continued call's counters check would refuse; the export of block +9 falls back to this call's curve).
     if continuing and len(slot[].history) > 0:
         for i in range(n_iter):  # small-loop(this call's epochs: one for a partial_fit)
             slot[].history.append(curve[i])
-    else:
+    elif not continuing:
         slot[].history = curve.copy()
     if keep:
         # n_iter_ and t_ are the checkpoint's counters, as the door wrote
