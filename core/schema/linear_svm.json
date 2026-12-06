@@ -1,0 +1,227 @@
+{
+  "family": "LINEAR_SVM",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/svm.py LinearSVC.__init__ (penalty='l2', loss='squared_hinge', *, C=1.0, fit_intercept=True, penalized_intercept=False, class_weight=None, tol=1e-4, max_iter=1000, linesearch_max_iter=100, lbfgs_memory=5, multi_class='ovr', verbose=0, numeric_mode=None) and LinearSVR.__init__ (*, epsilon=0.0, penalty='l1', loss='epsilon_insensitive', C=1.0, fit_intercept=True, penalized_intercept=False, tol=1e-4, max_iter=1000, linesearch_max_iter=100, lbfgs_memory=5, verbose=0, numeric_mode=None): stored verbatim, checked at fit; bindings/svc_linear_boundary_unpack.mojo:45 `_linear_check_common` (penalty, loss, C, penalized_intercept, tol, max_iter, linesearch_max_iter, lbfgs_memory), :79 `linear_svr_check_fields` (epsilon first), :93 `linear_svc_check_fields` (multi_class first); bindings/member_linear_svm_boundary_door.mojo:111 `linear_svm_member_words` (the 11 NEW words, then LinearSVC's class-weight tail), :436 `linear_svm_public_fit` (the checks before X; the sample weights, then class_weight's refusal `member_cw_invalid_message` / bindings/member_class_weight_unpack.mojo:154 `_class_weight_message`, then the route: numeric_mode, bindings/linear_svc_boundary_unpack.mojo:88 `linear_svc_route` -> bindings/estimator_binding_pyapi_door.mojo:207 `_selected_mode`); core/linear_svm_member.mojo (NEW words, blocks). Schema words 11..13 are raw values the family finish turns into the member's words (core/linear_svm_schema.mojo `linear_svm_schema_finish`: SCHEMA READER NEEDS in fam1-a-RESULT.md).",
+  "estimators": [
+    {
+      "name": "LinearSVC",
+      "kind": 0,
+      "role": "classifier",
+      "python": "bindings/mojolearn/svm.py",
+      "doc": "Linear support vector classification.",
+      "signature": ["penalty", "loss", "*", "C", "fit_intercept", "penalized_intercept", "class_weight", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "multi_class", "verbose", "numeric_mode"],
+      "words": 14,
+      "finish": "core/linear_svm_schema.mojo linear_svm_schema_finish",
+      "fixed": {"0": 0.0, "5": 1.0, "12": 2.0},
+      "params": [
+        {
+          "name": "multi_class", "type": "enum", "default": "ovr",
+          "spellings": {"ovr": 0},
+          "enum_text": "mojolearn LinearSVC: multi_class must be 'ovr', got {repr}",
+          "kind_texts": ["mojolearn LinearSVC: multi_class must be 'ovr', got {repr}", "mojolearn LinearSVC: multi_class must be 'ovr', got {repr}", "mojolearn LinearSVC: multi_class must be 'ovr', got {repr}", "", "mojolearn LinearSVC: multi_class must be 'ovr', got {repr}"],
+          "stage": "fit", "value": "str", "doc": "One-vs-rest, the only supported value."
+        },
+        {
+          "name": "penalty", "type": "enum", "default": "l2", "pack": {"word": 12},
+          "spellings": {"l1": 1, "l2": 2},
+          "enum_text": "Expected penalty to be one of ['l1', 'l2'], got {repr}",
+          "kind_texts": ["Expected penalty to be one of ['l1', 'l2'], got {repr}", "Expected penalty to be one of ['l1', 'l2'], got {repr}", "Expected penalty to be one of ['l1', 'l2'], got {repr}", "", "Expected penalty to be one of ['l1', 'l2'], got {repr}"],
+          "stage": "fit", "value": "str", "doc": "The regularization term; 'l1' uses OWL-QN and gives exact zeros."
+        },
+        {
+          "name": "loss", "type": "enum", "default": "squared_hinge", "pack": {"word": 6},
+          "spellings": {"hinge": 3, "squared_hinge": 4},
+          "enum_text": "Expected loss to be one of ['hinge', 'squared_hinge'], got {repr}",
+          "kind_texts": ["Expected loss to be one of ['hinge', 'squared_hinge'], got {repr}", "Expected loss to be one of ['hinge', 'squared_hinge'], got {repr}", "Expected loss to be one of ['hinge', 'squared_hinge'], got {repr}", "", "Expected loss to be one of ['hinge', 'squared_hinge'], got {repr}"],
+          "stage": "fit", "value": "str", "doc": "The data-fit loss."
+        },
+        {
+          "name": "C", "type": "number", "default": 1.0, "pack": {"word": 11},
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: C must be positive, got {str}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "", "TypeError: '>' not supported between instances of 'str' and 'int'", "TypeError: '>' not supported between instances of 'NoneType' and 'int'"],
+          "stage": "fit", "value": "float", "doc": "Inverse regularization strength, > 0."
+        },
+        {
+          "name": "penalized_intercept", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (the reference appends a column of ones to X and fits without a bias, linear.cu:150-163); the intercept is never penalized here",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool", "doc": "Only False is supported; True raises `NotImplementedError`."
+        },
+        {
+          "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 9},
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: tol must be positive, got {str}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "", "TypeError: '>' not supported between instances of 'str' and 'int'", "TypeError: '>' not supported between instances of 'NoneType' and 'int'"],
+          "stage": "fit", "value": "float", "doc": "Gradient tolerance, > 0."
+        },
+        {
+          "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: max_iter must be a positive integer, got {str}"},
+          "whole_text": "mojolearn {estimator}: max_iter must be a positive integer, got {str}",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int", "doc": "Maximum number of solver iterations per machine."
+        },
+        {
+          "name": "linesearch_max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 3},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: linesearch_max_iter must be a positive integer, got {str}"},
+          "whole_text": "mojolearn {estimator}: linesearch_max_iter must be a positive integer, got {str}",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int", "doc": "Maximum number of line-search steps per iteration."
+        },
+        {
+          "name": "lbfgs_memory", "type": "number", "truncate": true, "default": 5, "pack": {"word": 4},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}"},
+          "whole_text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int", "doc": "Number of past updates kept by L-BFGS."
+        },
+        {
+          "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
+        },
+        {
+          "name": "verbose", "type": "ignored", "default": 0,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|bool", "doc": "Accepted for scikit-learn compatibility; ignored."
+        },
+        {
+          "name": "class_weight", "type": "enum", "default": null, "pack": {"word": 13},
+          "spellings": {"balanced": 1},
+          "enum_text": "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.",
+          "kind_texts": ["The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got a {type} instead.", "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got a {type} instead.", "The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got a {type} instead.", "", ""],
+          "stage": "fit_data", "value": "dict|str|None", "doc": "Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c))."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_data", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts; zeros when `fit_intercept` is False."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The largest iteration count over the machines."},
+        {"name": "objective_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The final objective value (of the first machine when there are more than two classes)."},
+        {"name": "retcode_", "block": "FAMILY", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code (of the first machine when there are more than two classes)."},
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "LinearSVR",
+      "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/svm.py",
+      "doc": "Linear support vector regression.",
+      "signature": ["*", "epsilon", "penalty", "loss", "C", "fit_intercept", "penalized_intercept", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "verbose", "numeric_mode"],
+      "words": 13,
+      "finish": "core/linear_svm_schema.mojo linear_svm_schema_finish",
+      "fixed": {"0": 1.0, "5": 1.0, "12": 1.0},
+      "params": [
+        {
+          "name": "epsilon", "type": "number", "default": 0.0, "pack": {"word": 10},
+          "min": {"value": 0.0, "inclusive": true, "text": "mojolearn LinearSVR: epsilon must be finite and non-negative, got {str}"},
+          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "mojolearn LinearSVR: epsilon must be finite and non-negative, got {str}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "", "TypeError: '<=' not supported between instances of 'float' and 'str'", "TypeError: '<=' not supported between instances of 'float' and 'NoneType'"],
+          "stage": "fit", "value": "float", "doc": "Width of the insensitive zone, finite and >= 0."
+        },
+        {
+          "name": "penalty", "type": "enum", "default": "l1", "pack": {"word": 12},
+          "spellings": {"l1": 1, "l2": 2},
+          "enum_text": "Expected penalty to be one of ['l1', 'l2'], got {repr}",
+          "kind_texts": ["Expected penalty to be one of ['l1', 'l2'], got {repr}", "Expected penalty to be one of ['l1', 'l2'], got {repr}", "Expected penalty to be one of ['l1', 'l2'], got {repr}", "", "Expected penalty to be one of ['l1', 'l2'], got {repr}"],
+          "stage": "fit", "value": "str", "doc": "The regularization term."
+        },
+        {
+          "name": "loss", "type": "enum", "default": "epsilon_insensitive", "pack": {"word": 6},
+          "spellings": {"epsilon_insensitive": 5, "squared_epsilon_insensitive": 6},
+          "enum_text": "Expected loss to be one of ['epsilon_insensitive', 'squared_epsilon_insensitive'], got {repr}",
+          "kind_texts": ["Expected loss to be one of ['epsilon_insensitive', 'squared_epsilon_insensitive'], got {repr}", "Expected loss to be one of ['epsilon_insensitive', 'squared_epsilon_insensitive'], got {repr}", "Expected loss to be one of ['epsilon_insensitive', 'squared_epsilon_insensitive'], got {repr}", "", "Expected loss to be one of ['epsilon_insensitive', 'squared_epsilon_insensitive'], got {repr}"],
+          "stage": "fit", "value": "str", "doc": "The data-fit loss."
+        },
+        {
+          "name": "C", "type": "number", "default": 1.0, "pack": {"word": 11},
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: C must be positive, got {str}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "", "TypeError: '>' not supported between instances of 'str' and 'int'", "TypeError: '>' not supported between instances of 'NoneType' and 'int'"],
+          "stage": "fit", "value": "float", "doc": "Inverse regularization strength, > 0."
+        },
+        {
+          "name": "penalized_intercept", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+          "refuse_text": "NotImplementedError: mojolearn {estimator}: penalized_intercept=True is not implemented (the reference appends a column of ones to X and fits without a bias, linear.cu:150-163); the intercept is never penalized here",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool", "doc": "Only False is supported; True raises `NotImplementedError`."
+        },
+        {
+          "name": "tol", "type": "number", "default": 0.0001, "pack": {"word": 9},
+          "min": {"value": 0.0, "inclusive": false, "text": "mojolearn {estimator}: tol must be positive, got {str}"},
+          "nan_refused": true,
+          "kind_texts": ["", "", "", "TypeError: '>' not supported between instances of 'str' and 'int'", "TypeError: '>' not supported between instances of 'NoneType' and 'int'"],
+          "stage": "fit", "value": "float", "doc": "Gradient tolerance, > 0."
+        },
+        {
+          "name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: max_iter must be a positive integer, got {str}"},
+          "whole_text": "mojolearn {estimator}: max_iter must be a positive integer, got {str}",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int", "doc": "Maximum number of solver iterations."
+        },
+        {
+          "name": "linesearch_max_iter", "type": "number", "truncate": true, "default": 100, "pack": {"word": 3},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: linesearch_max_iter must be a positive integer, got {str}"},
+          "whole_text": "mojolearn {estimator}: linesearch_max_iter must be a positive integer, got {str}",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int", "doc": "Maximum number of line-search steps per iteration."
+        },
+        {
+          "name": "lbfgs_memory", "type": "number", "truncate": true, "default": 5, "pack": {"word": 4},
+          "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}"},
+          "whole_text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "int", "doc": "Number of past updates kept by L-BFGS."
+        },
+        {
+          "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool", "doc": "Whether to fit an (unpenalized) intercept."
+        },
+        {
+          "name": "verbose", "type": "ignored", "default": 0,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|bool", "doc": "Accepted for scikit-learn compatibility; ignored."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit_data", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
+        {"name": "intercept_", "block": "INTERCEPT", "at": 0, "shape": "scalar", "dtype": "F32", "doc": "The fitted intercept; 0.0 when `fit_intercept` is False."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "objective_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The final value of the minimized objective."},
+        {"name": "retcode_", "block": "FAMILY", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code, as on `LogisticRegression`."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
+      ]
+    }
+  ],
+  "stages": "LinearSVC / LinearSVR: every constructor value is stored verbatim and checked at fit, before X (`linear_svm_member_words`: multi_class or epsilon first, then `_linear_check_common`, then the words read fit_intercept); after X, y and the sample weights: LinearSVC's class_weight (fit_data), then the route (numeric_mode, fit_data)."
+}
