@@ -533,8 +533,11 @@ def _export_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatri
 
 
 def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int) raises -> List[Int]:
-    """`member_host_shape` of a state whose schema kind is not known (-1: a state not made by name)."""
-    return member_host_shape(plan, state, kind_mask, -1)
+    """`member_host_shape` with the kind the state's plan was resolved with (`plan.kind`: the schema estimator's kind
+    for a state made by name, NEW word 0 for a raw state of a kind-dependent family; lane AUDIT-WIRE: the -1 this
+    passed before read a PCA state's scalars in TruncatedSVD's layout through C's mojolearn_member_shape, now that
+    the route keeps the kind). One field read, once per shape read."""
+    return member_host_shape(plan, state, kind_mask, plan.kind)
 
 
 def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int) raises -> List[Int]:
