@@ -418,7 +418,8 @@ def ess(data, *, var_names=None, method="bulk", relative=False, prob=None, devic
     prob : float, tuple of two floats, or None, default None
         The probability read by the 'tail', 'quantile' and 'local' methods, as in ArviZ. 'tail': one value ``p``
         uses the quantiles ``p`` and ``1 - p``, a pair ``(low, high)`` uses those two, and None uses 0.89 and
-        1 - 0.89. 'quantile': one value, None meaning 0.89. 'local': a pair ``(low, high)``, the ESS of the draws
+        1 - 0.89. 'quantile': one value, None meaning 0.89. None takes ArviZ's default for a dict or Dataset
+        (``rcParams["stats.ci_prob"]``) for an array too, where ArviZ's array interface requires ``prob``. 'local': a pair ``(low, high)``, the ESS of the draws
         between those two quantiles. A probability must lie in (0, 1] (a pair's lower one in [0, 1]); the other
         methods take no ``prob``.
     device : {None, 'gpu', 'cpu'}, default None
