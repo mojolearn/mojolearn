@@ -4,13 +4,275 @@
 # placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 #
+# NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+#   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
 """The public functions of mojolearn_capi (generated from the Mojolearn core's function schema)."""
 
 from ._runtime import _REQUIRED, _Function, _function_call  # noqa: F401
 
+_F_ensemble_catboost_auto_learning_rate = _Function('ensemble.catboost_auto_learning_rate', {'table': 'dict|None'})
+_FD_F_ensemble_catboost_auto_learning_rate = (None,)
+
+
+def catboost_auto_learning_rate(loss, n_rows, iterations, use_best_model, boost_from_average, table=_FD_F_ensemble_catboost_auto_learning_rate[0]):
+    """The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its
+    GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals,
+    for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for
+    this loss and setting.
+
+    Parameters
+    ----------
+    loss : str
+        Loss name, for example 'Logloss'.
+    n_rows : int or float
+        Number of training rows.
+    iterations : int or float
+        Number of boosting iterations (n_estimators).
+    use_best_model : bool
+        Whether the fit keeps the best iteration on an evaluation set.
+    boost_from_average : bool
+        Whether the fit starts from the target average.
+    table : dict or None, default=None
+        Coefficient table to use instead of the GPU learner's.
+
+    Returns
+    -------
+    dict of its outputs by name (learning_rate, has_rate)
+    """
+    return _function_call(_F_ensemble_catboost_auto_learning_rate, (), (('loss', loss, _REQUIRED), ('n_rows', n_rows, _REQUIRED), ('iterations', iterations, _REQUIRED), ('use_best_model', use_best_model, _REQUIRED), ('boost_from_average', boost_from_average, _REQUIRED), ('table', table, _FD_F_ensemble_catboost_auto_learning_rate[0])))
+
+_F_numeric_mode = _Function('numeric_mode', {})
+
+
+def numeric_mode():
+    """The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one
+    mode, so this is also the mode every estimator of it runs in.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_numeric_mode, (), ())
+
+_F_vendor = _Function('vendor', {})
+
+
+def vendor():
+    """The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU
+    column), as JSON text.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_vendor, (), ())
+
+_F_gpu_arch = _Function('gpu_arch', {})
+
+
+def gpu_arch():
+    """The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and
+    for Apple GPUs. JSON text.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_gpu_arch, (), ())
+
+_F_gpu_arch_how = _Function('gpu_arch_how', {})
+
+
+def gpu_arch_how():
+    """How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_gpu_arch_how, (), ())
+
+_F_runtime_report = _Function('runtime_report', {})
+
+
+def runtime_report():
+    """What this core library is, as a JSON object with the keys of the Python package's runtime_report (version,
+    vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the
+    file keys, which a core library answers as null or empty), plus library and schema_hash.
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_runtime_report, (), ())
+
+_F_numeric_profile = _Function('numeric_profile', {})
+_FD_F_numeric_profile = ('inference',)
+
+
+def numeric_profile(use=_FD_F_numeric_profile[0]):
+    """The numeric profile used when a call names none: the number format the matrix products of the neural models
+    compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile
+    set) and the training default 'fp32_v1'. JSON text.
+
+    Parameters
+    ----------
+    use : str, default='inference'
+        Which default to return: 'inference' or 'training'.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_numeric_profile, (), (('use', use, _FD_F_numeric_profile[0]),))
+
+_F_set_numeric_profile = _Function('set_numeric_profile', {})
+_FD_F_set_numeric_profile = ('inference',)
+
+
+def set_numeric_profile(name, use=_FD_F_set_numeric_profile[0]):
+    """Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name
+    is checked at once: a profile that is not registered, or not available for that use, is refused here. Only
+    'fp32_v1' is available for training. JSON text.
+
+    Parameters
+    ----------
+    name : str
+        A registered profile name, such as 'fp32_v1' or 'fixed15_v1' (see numeric_profiles).
+    use : str, default='inference'
+        Which default to set: 'inference' or 'training'.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_set_numeric_profile, (), (('name', name, _REQUIRED), ('use', use, _FD_F_set_numeric_profile[0])))
+
+_F_numeric_profiles = _Function('numeric_profiles', {})
+
+
+def numeric_profiles():
+    """Every registered numeric profile, the baseline first: one record per profile with its name, default and
+    training_default flags, inference and training availability, products, computes, default_for, the measured
+    quality, a note and the measured speed rows per vendor. JSON text (an array of objects).
+
+    Parameters
+    ----------
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_numeric_profiles, (), ())
+
+_F_numeric_profile_measured = _Function('numeric_profile_measured', {})
+_FD_F_numeric_profile_measured = (None,)
+
+
+def numeric_profile_measured(profile, vendor=_FD_F_numeric_profile_measured[0]):
+    """Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row;
+    with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is
+    the range of the profile's time over fp32_v1's on the same shapes. JSON text.
+
+    Parameters
+    ----------
+    profile : str
+        A registered profile name (see numeric_profiles).
+    vendor : str or None, default=None
+        One vendor ('metal', 'cuda' or 'hip'), or None for every measured vendor.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_numeric_profile_measured, (), (('profile', profile, _REQUIRED), ('vendor', vendor, _FD_F_numeric_profile_measured[0])))
+
+_F_kpss_test = _Function('kpss_test', {})
+_FD_F_kpss_test = (0, 0, 0, 0.05, False, None)
+
+
+def kpss_test(y, d=_FD_F_kpss_test[0], D=_FD_F_kpss_test[1], s=_FD_F_kpss_test[2], pval_threshold=_FD_F_kpss_test[3], return_statistic=_FD_F_kpss_test[4], *, device=_FD_F_kpss_test[5]):
+    """KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D
+    seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags
+    (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
+
+    Parameters
+    ----------
+    y : array (F32)
+    d : int, default=0
+        Order of simple differencing.
+    D : int, default=0
+        Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2.
+    s : int, default=0
+        Seasonal period.
+    pval_threshold : float, default=0.05
+        Significance level.
+    return_statistic : bool, default=False
+        Also return the test statistic (cuML returns the flags only).
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another column's device is refused naming the
+        library that serves it.
+
+    Returns
+    -------
+    dict of its outputs by name (stationary, statistic)
+    """
+    return _function_call(_F_kpss_test, (('y', y),), (('d', d, _FD_F_kpss_test[0]), ('D', D, _FD_F_kpss_test[1]), ('s', s, _FD_F_kpss_test[2]), ('pval_threshold', pval_threshold, _FD_F_kpss_test[3]), ('return_statistic', return_statistic, _FD_F_kpss_test[4]), ('device', device, _FD_F_kpss_test[5])))
+
+_F_select_d = _Function('select_d', {})
+_FD_F_select_d = (0, 0, None, 0.05, None)
+
+
+def select_d(y, D=_FD_F_select_d[0], s=_FD_F_select_d[1], d_max=_FD_F_select_d[2], pval_threshold=_FD_F_select_d[3], *, device=_FD_F_select_d[4]):
+    """Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1
+    at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one
+    you want.
+
+    Parameters
+    ----------
+    y : array (F32)
+    D : int, default=0
+        Seasonal differencing applied before the test.
+    s : int, default=0
+        Seasonal period.
+    d_max : int or None, default=None
+        Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's
+        words).
+    pval_threshold : float, default=0.05
+        Significance level of the KPSS test.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another column's device is refused naming the
+        library that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_select_d, (('y', y),), (('D', D, _FD_F_select_d[0]), ('s', s, _FD_F_select_d[1]), ('d_max', d_max, _FD_F_select_d[2]), ('pval_threshold', pval_threshold, _FD_F_select_d[3]), ('device', device, _FD_F_select_d[4])))
+
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
+    'ensemble': {'catboost_auto_learning_rate': catboost_auto_learning_rate},
+    '': {'numeric_mode': numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'kpss_test': kpss_test, 'select_d': select_d},
 }
 #: every function slot, resolved once at import
-_FUNCTIONS = ()
+_FUNCTIONS = (_F_ensemble_catboost_auto_learning_rate, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_kpss_test, _F_select_d)

@@ -11,10 +11,10 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 478723978998431777
-ABI_VERSION = 9
-VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9}
-INPUTS = {'X': 1, 'y': 2, 'y_codes': 4, 'sample_weight': 8, 'y_labels': 16, 'classes': 32, 'exog': 64, 'lengths': 128, 'no_x': 256, 'x3': 512, 'scalars': 1024, 'y_optional': 2048}
+SCHEMA_HASH = 416756556006838937
+ABI_VERSION = 10
+VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12}
+INPUTS = {'X': 1, 'y': 2, 'y_codes': 4, 'sample_weight': 8, 'y_labels': 16, 'classes': 32, 'exog': 64, 'lengths': 128, 'no_x': 256, 'x3': 512, 'scalars': 1024, 'y_optional': 2048, 'sparse': 4096, 'y_raw': 8192}
 OUTPUTS = {'self': 0, 'rows': 1, 'scalar': 2, 'result': 3}
 ROLES = {'values': 0, 'class_codes': 1, 'cluster_labels': 2}
 LIST_WORDS = {'drop': -1, 'passthrough': -2}

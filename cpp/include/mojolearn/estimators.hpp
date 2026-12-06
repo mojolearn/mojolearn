@@ -4,7 +4,15 @@
 // python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.
 //
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-//   KernelDensity.sample: C path: NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)
+//   IVFPQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   IVFSQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   IVFRaBitQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   CagraIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   TruncatedSVD.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KernelDensity.sample: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   ExtraTreesClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ExtraTreesRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //   ARIMA: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 //   AutoTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 //   Theta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
@@ -13,37 +21,60 @@
 //   DynamicOptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 //   ETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 //   DampedETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-//   GradientBoosting: C path: NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-//   GradientBoostingClassifier: C path: NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-//   GradientBoostingRegressor: C path: NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-//   OrderedRMSE: C path: NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words and the fit's required row permutation are the GBDT validator pass's)
-//   ExperimentalTwoLevelFeatureFreq: C path: NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its validator and packer gbdt_config_words are the GBDT validator pass's)
-//   GaussianProcessRegressor.predict_cov: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.predict_cov is not served yet (the covariance query also writes the mean: a second output)
-//   GaussianProcessRegressor.sample_y: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.sample_y is not served yet (its n_samples and random_state keywords: a GP query keyword method)
-//   GaussianProcessRegressor.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
-//   GaussianProcessClassifier.latent_mean_and_variance: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.latent_mean_and_variance is not served yet (the query writes the mean into dst and the variance into y: a tuple, gaussian_process/gp_member.mojo:1327-1331)
-//   GaussianProcessClassifier.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
+//   RandomForestClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RandomForestRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GradientBoosting.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GradientBoosting.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   OrderedRMSE.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   OrderedRMSE.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ExperimentalTwoLevelFeatureFreq.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ExperimentalTwoLevelFeatureFreq.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   HostGBDT: no fit method
+//   GaussianProcessRegressor.predict_cov: gives cov, mean: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GaussianProcessRegressor.log_marginal_likelihood: gives log_likelihood, gradient: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GaussianProcessClassifier.latent_mean_and_variance: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GaussianProcessClassifier.log_marginal_likelihood: gives log_likelihood: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 //   HDBSCAN: C path: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)
-//   SVC.predict_log_proba: C path: NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)
-//   GaussianMixture.bic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)
-//   GaussianMixture.aic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)
-//   GaussianMixture.sample: C path: NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)
-//   MLPClassifier.partial_fit: C path: NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//   GaussianNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//   MultinomialNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//   BernoulliNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//   ComplementNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//   CategoricalNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-//   NearestNeighbors.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-//   KNeighborsClassifier.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-//   KNeighborsRegressor.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-//   RadiusNeighbors: C path: NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)
-//   RadiusNeighborsClassifier: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)
-//   RadiusNeighborsRegressor: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)
-//   IVFIndex: C path: NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)
-//   TargetEncoder: C path: NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)
-//   LabelEncoder: C path: NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)
-//   LabelBinarizer: C path: NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])
+//   Nystroem.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RBFSampler.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GaussianMixture.sample: gives x, y: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   MLPClassifier.partial_fit: takes classes: the runtime has no form for it in this pass
+//   GaussianNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//   MultinomialNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//   BernoulliNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//   ComplementNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//   CategoricalNB.partial_fit: takes classes: the runtime has no form for it in this pass
+//   NearestNeighbors.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   NearestNeighbors.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   NearestNeighbors.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KNeighborsClassifier.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KNeighborsClassifier.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KNeighborsClassifier.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KNeighborsRegressor.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KNeighborsRegressor.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KNeighborsRegressor.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RadiusNeighbors.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RadiusNeighborsClassifier.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RadiusNeighborsClassifier.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RadiusNeighborsRegressor.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RadiusNeighborsRegressor.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   IVFIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PLSRegression.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PLSRegression.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PLSRegression.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+//   PLSRegression.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PLSCanonical.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PLSCanonical.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PLSCanonical.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+//   PLSCanonical.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   CCA.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   CCA.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   CCA.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+//   CCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LabelEncoder: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   LabelBinarizer: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   MultiLabelBinarizer.inverse_transform: C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   LSTMRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
@@ -52,36 +83,103 @@
 //   GRUClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
 //   RNNRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
 //   RNNClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-//   MiniBatchKMeans.partial_fit: C path: NotImplementedError: mojolearn core C API: MiniBatchKMeans.partial_fit is not served yet (the member's step takes the stream state its public door keeps on the model, nine step words and the lent previous centres, counts and weights: x_cluster/xcluster_member.mojo MEMBER_OP_PARTIAL_FIT of kind 0; that state is not kept by the core)
-//   LatentDirichletAllocation.partial_fit: C path: NotImplementedError: mojolearn core C API: LatentDirichletAllocation.partial_fit is not served yet (its nineteen call words are read from the estimator per call: batch_size, which the NEW words carry only for learning_method='online', the fitted priors, the draw counter and n_batch_iter_, and the previous state: bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit`, core/xdecomp_member.mojo `_partial_lda`; a state's own partial fit needs those words kept in the state)
-//   LocalOutlierFactor.fit_predict: C path: AttributeError: fit_predict is not available when novelty=True; use predict on new data
-//   LocalOutlierFactor.predict: C path: AttributeError: predict is not available when novelty=False; use fit_predict
-//   LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-//   LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
+//   KFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   KFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   StratifiedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   StratifiedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GroupKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GroupKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   StratifiedGroupKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   StratifiedGroupKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   TimeSeriesSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   TimeSeriesSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LeaveOneOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LeaveOneOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LeavePOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LeavePOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LeaveOneGroupOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LeaveOneGroupOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LeavePGroupsOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LeavePGroupsOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PredefinedSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   PredefinedSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GroupShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GroupShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   StratifiedShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   StratifiedShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RepeatedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RepeatedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RepeatedStratifiedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   RepeatedStratifiedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ParameterGrid.__len__: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   ParameterGrid.__iter__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ParameterGrid.__getitem__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ParameterSampler.__len__: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   ParameterSampler.__iter__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   DecisionTreeClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   DecisionTreeClassifier.get_depth: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   DecisionTreeClassifier.get_n_leaves: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   DecisionTreeRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   DecisionTreeRegressor.get_depth: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   DecisionTreeRegressor.get_n_leaves: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   RandomTreesEmbedding.fit_transform: gives embedding: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
+//   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
+//   MiniBatchKMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   BisectingKMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   IncrementalPCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   NMF.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   GaussianRandomProjection.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   SparseRandomProjection.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   FastICA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   FactorAnalysis.get_covariance: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   FactorAnalysis.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   FactorAnalysis.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   DictionaryLearning.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   MiniBatchDictionaryLearning.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
+//   SparsePCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   MiniBatchSparsePCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   MinCovDet.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   EllipticEnvelope.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   LatentDirichletAllocation.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   Isomap.reconstruction_error: takes no X (a y-only call): not offered in this pass (spec 3.2)
+//   Isomap.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   LocallyLinearEmbedding.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   AlternatingLeastSquares.recommend: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+//   ElasticNet.fortran_copied_ (attribute): C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
+//   Lasso.fortran_copied_ (attribute): C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
 //   QuadraticDiscriminantAnalysis.rotations_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
 //   QuadraticDiscriminantAnalysis.covariance_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
-//   GaussianProcessClassifier.log_marginal_likelihood_value_ (attribute): C path: AttributeError: mojolearn core C API: log_marginal_likelihood_value_ is not served yet (the mean of column 0 of block FAMILY+11 over the binary fits: column_mean)
-//   UMAP.input_copied_ (attribute): C path: AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)
-//   UMAP.graph_ (attribute): C path: AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)
+//   GradientBoosting.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
+//   GradientBoosting.model_ (attribute): C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+//   GradientBoostingClassifier.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
+//   GradientBoostingClassifier.model_ (attribute): C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+//   GradientBoostingRegressor.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
+//   GradientBoostingRegressor.model_ (attribute): C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+//   GaussianProcessRegressor.kernel_ (attribute): C path: AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7
+//   GaussianProcessClassifier.kernel_ (attribute): C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)
+//   GaussianProcessClassifier.estimators_ (attribute): C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)
 //   GaussianMixture.covariances_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
 //   GaussianMixture.precisions_cholesky_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
-//   MLPRegressor.coefs_ (attribute): C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
-//   MLPRegressor.intercepts_ (attribute): C path: AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)
-//   MLPRegressor.n_layers_ (attribute): C path: AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)
-//   MLPRegressor.out_activation_ (attribute): C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
-//   MLPClassifier.coefs_ (attribute): C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
-//   MLPClassifier.intercepts_ (attribute): C path: AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)
-//   MLPClassifier.n_layers_ (attribute): C path: AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)
-//   MLPClassifier.out_activation_ (attribute): C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
-//   CategoricalNB.category_count_ (attribute): C path: AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)
-//   CategoricalNB.feature_log_prob_ (attribute): C path: AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)
+//   KNeighborsClassifier.outputs_2d_ (attribute): C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+//   KNeighborsRegressor.outputs_2d_ (attribute): C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+//   RadiusNeighborsClassifier.effective_metric_params_ (attribute): C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
+//   RadiusNeighborsClassifier.outputs_2d_ (attribute): C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+//   RadiusNeighborsClassifier.outlier_label_ (attribute): C path: AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)
+//   RadiusNeighborsRegressor.effective_metric_params_ (attribute): C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
+//   RadiusNeighborsRegressor.outputs_2d_ (attribute): C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
 //   RegressOut.transform: C++ runtime: takes y for a rows output (mojolearn_member_call reads y for SCORE only)
-//   NMF.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//   FastICA.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//   FactorAnalysis.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//   AlternatingLeastSquares.fit_loop_ (attribute): C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
+//   MultiLabelBinarizer.transform: C++ runtime: takes y for a rows output (mojolearn_member_call reads y for SCORE only)
+//   RandomTreesEmbedding.forest_ (attribute): C path: AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)
+//   BayesianGaussianMixture.covariances_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
+//   BayesianGaussianMixture.precisions_cholesky_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
 //   ElasticNetCV.mse_path_ (attribute): C++ runtime: an attribute of rank 3 has no C++ form in this pass
-//   LogisticRegressionCV.Cs_ (attribute): C path: AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)
 #ifndef MOJOLEARN_CPP_ESTIMATORS_HPP
 #define MOJOLEARN_CPP_ESTIMATORS_HPP
 
@@ -96,13 +194,350 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 478723978998431777LL;
-inline constexpr std::int64_t abi_version = 9;
+inline constexpr std::int64_t schema_hash = 416756556006838937LL;
+inline constexpr std::int64_t abi_version = 10;
 static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "estimators.hpp was generated from another estimator schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION,
               "estimators.hpp was generated for another C API version than capi/mojolearn_core.h");
 } // namespace generated
+
+/// Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class IVFPQIndex : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, required: Number of inverted lists (k-means clusters); in [1, n_samples], checked at `fit`.
+        std::optional<Value> n_lists;
+        /// int, required: Number of lists scanned per query; in [1, n_lists].
+        std::optional<Value> n_probes;
+        /// int, default 4: Number of sub-vectors a row is split into; in [1, n_features].
+        std::optional<Value> pq_dim;
+        /// int, default 8: Bits per sub-vector code; in [1, 8].
+        std::optional<Value> pq_bits;
+        /// int, default 8: Neighbors `search` returns per query.
+        std::optional<Value> n_neighbors;
+        /// int, default 20: k-means iterations of the coarse quantizer.
+        std::optional<Value> kmeans_n_iters;
+        /// int, default 20: k-means iterations of each sub-vector codebook.
+        std::optional<Value> pq_kmeans_n_iters;
+        /// int, default 0: Seed of the k-means initializations.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(9);
+            if (n_lists) pack_values.add("n_lists", *n_lists);
+            if (n_probes) pack_values.add("n_probes", *n_probes);
+            if (pq_dim) pack_values.add("pq_dim", *pq_dim);
+            if (pq_bits) pack_values.add("pq_bits", *pq_bits);
+            if (n_neighbors) pack_values.add("n_neighbors", *n_neighbors);
+            if (kmeans_n_iters) pack_values.add("kmeans_n_iters", *kmeans_n_iters);
+            if (pq_kmeans_n_iters) pack_values.add("pq_kmeans_n_iters", *pq_kmeans_n_iters);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit IVFPQIndex(const Params &params) : Model("IVFPQIndex", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    IVFPQIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// centers_: Coarse quantizer centers.
+    template <class T = float>
+    Matrix<T> centers_() { return attribute<T>("centers_"); }
+
+    /// list_offsets_: Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).
+    template <class T = std::int32_t>
+    Matrix<T> list_offsets_() { return attribute<T>("list_offsets_"); }
+
+    /// list_indices_: Original row ids, grouped by list.
+    template <class T = std::int32_t>
+    Matrix<T> list_indices_() { return attribute<T>("list_indices_"); }
+
+    /// codebooks_: The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len).
+    template <class T = float>
+    Matrix<T> codebooks_() { return attribute<T>("codebooks_"); }
+
+    /// codes_: Each row's sub-vector codes (copied from the device at the first read after a GPU fit).
+    template <class T = std::int32_t>
+    Matrix<T> codes_() { return attribute<T>("codes_"); }
+
+    /// n_candidates_: Set by `search`: how many indexed rows each query scanned.
+    template <class T = std::int32_t>
+    Matrix<T> n_candidates_() { return attribute<T>("n_candidates_"); }
+
+    /// n_rows_: Number of indexed rows.
+    std::int64_t n_rows_() { return integer_attribute("n_rows_"); }
+
+    /// n_lists_: The fitted value of `n_lists`.
+    std::int64_t n_lists_() { return integer_attribute("n_lists_"); }
+
+    /// pq_dim_: The fitted value of `pq_dim`.
+    std::int64_t pq_dim_() { return integer_attribute("pq_dim_"); }
+
+    /// pq_bits_: The fitted value of `pq_bits`.
+    std::int64_t pq_bits_() { return integer_attribute("pq_bits_"); }
+
+    /// pq_len_: Length of each sub-vector (the ceiling of n_features / pq_dim).
+    std::int64_t pq_len_() { return integer_attribute("pq_len_"); }
+};
+
+/// Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ).
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class IVFSQIndex : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, required: Number of inverted lists; in [1, n_samples], checked at `fit`.
+        std::optional<Value> n_lists;
+        /// int, required: Number of lists scanned per query; in [1, n_lists].
+        std::optional<Value> n_probes;
+        /// int, default 8: Neighbors `search` returns per query.
+        std::optional<Value> n_neighbors;
+        /// int, default 20: k-means iterations of the coarse quantizer.
+        std::optional<Value> kmeans_n_iters;
+        /// int, default 0: Seed of the k-means initialization.
+        std::optional<Value> random_state;
+        /// int or None, default None: Training rows per list for the quantizer; None uses the library's default. Must be positive.
+        std::optional<Value> max_train_points_per_cluster;
+        /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(7);
+            if (n_lists) pack_values.add("n_lists", *n_lists);
+            if (n_probes) pack_values.add("n_probes", *n_probes);
+            if (n_neighbors) pack_values.add("n_neighbors", *n_neighbors);
+            if (kmeans_n_iters) pack_values.add("kmeans_n_iters", *kmeans_n_iters);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (max_train_points_per_cluster) pack_values.add("max_train_points_per_cluster", *max_train_points_per_cluster);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit IVFSQIndex(const Params &params) : Model("IVFSQIndex", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    IVFSQIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// centers_: Coarse quantizer centers.
+    template <class T = float>
+    Matrix<T> centers_() { return attribute<T>("centers_"); }
+
+    /// list_offsets_: Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).
+    template <class T = std::int32_t>
+    Matrix<T> list_offsets_() { return attribute<T>("list_offsets_"); }
+
+    /// list_indices_: Original row ids, grouped by list.
+    template <class T = std::int32_t>
+    Matrix<T> list_indices_() { return attribute<T>("list_indices_"); }
+
+    /// codes_: Each row's quantized features.
+    template <class T = std::int32_t>
+    Matrix<T> codes_() { return attribute<T>("codes_"); }
+
+    /// sq_vmin_: Per-feature minimum of the quantizer.
+    template <class T = float>
+    Matrix<T> sq_vmin_() { return attribute<T>("sq_vmin_"); }
+
+    /// sq_delta_: Per-feature step of the quantizer.
+    template <class T = float>
+    Matrix<T> sq_delta_() { return attribute<T>("sq_delta_"); }
+
+    /// n_candidates_: Set by `search`: how many indexed rows each query scanned.
+    template <class T = std::int32_t>
+    Matrix<T> n_candidates_() { return attribute<T>("n_candidates_"); }
+
+    /// n_rows_: Number of indexed rows.
+    std::int64_t n_rows_() { return integer_attribute("n_rows_"); }
+
+    /// n_lists_: The fitted value of `n_lists`.
+    std::int64_t n_lists_() { return integer_attribute("n_lists_"); }
+};
+
+/// Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ).
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class IVFRaBitQIndex : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, required: Number of inverted lists; in [1, n_samples], checked at `fit`.
+        std::optional<Value> n_lists;
+        /// int, required: Number of lists scanned per query; in [1, n_lists].
+        std::optional<Value> n_probes;
+        /// int, default 8: Neighbors `search` returns per query.
+        std::optional<Value> n_neighbors;
+        /// int, default 20: k-means iterations of the coarse quantizer.
+        std::optional<Value> kmeans_n_iters;
+        /// int, default 0: Seed of the k-means initialization and the random rotation.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(6);
+            if (n_lists) pack_values.add("n_lists", *n_lists);
+            if (n_probes) pack_values.add("n_probes", *n_probes);
+            if (n_neighbors) pack_values.add("n_neighbors", *n_neighbors);
+            if (kmeans_n_iters) pack_values.add("kmeans_n_iters", *kmeans_n_iters);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit IVFRaBitQIndex(const Params &params) : Model("IVFRaBitQIndex", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    IVFRaBitQIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// centers_: Coarse quantizer centers.
+    template <class T = float>
+    Matrix<T> centers_() { return attribute<T>("centers_"); }
+
+    /// list_offsets_: Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).
+    template <class T = std::int32_t>
+    Matrix<T> list_offsets_() { return attribute<T>("list_offsets_"); }
+
+    /// list_indices_: Original row ids, grouped by list.
+    template <class T = std::int32_t>
+    Matrix<T> list_indices_() { return attribute<T>("list_indices_"); }
+
+    /// codes_: Each row's one-bit codes, packed 32 to a word.
+    template <class T = std::int32_t>
+    Matrix<T> codes_() { return attribute<T>("codes_"); }
+
+    /// norms_: Each row's residual norm.
+    template <class T = float>
+    Matrix<T> norms_() { return attribute<T>("norms_"); }
+
+    /// ip_factors_: Each row's inner-product correction factor.
+    template <class T = float>
+    Matrix<T> ip_factors_() { return attribute<T>("ip_factors_"); }
+
+    /// n_candidates_: Set by `search`: how many indexed rows each query scanned.
+    template <class T = std::int32_t>
+    Matrix<T> n_candidates_() { return attribute<T>("n_candidates_"); }
+
+    /// n_rows_: Number of indexed rows.
+    std::int64_t n_rows_() { return integer_attribute("n_rows_"); }
+
+    /// n_lists_: The fitted value of `n_lists`.
+    std::int64_t n_lists_() { return integer_attribute("n_lists_"); }
+
+    /// seed_: The seed of the fit's random rotation.
+    std::int64_t seed_() { return integer_attribute("seed_"); }
+};
+
+/// Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA).
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class CagraIndex : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 32: Degree of the pruned search graph (at most the intermediate degree).
+        std::optional<Value> graph_degree;
+        /// int, default 64: Degree of the k-nearest-neighbor graph before pruning (at most n_samples - 1).
+        std::optional<Value> intermediate_graph_degree;
+        /// int, default 8: Neighbors `search` returns per query.
+        std::optional<Value> n_neighbors;
+        /// int, default 64: Length of the search's internal candidate list.
+        std::optional<Value> itopk_size;
+        /// int, default 1: Graph nodes expanded per iteration.
+        std::optional<Value> search_width;
+        /// int, default 0: Search iterations; 0 uses itopk_size.
+        std::optional<Value> max_iterations;
+        /// int, default 0: Random entry points per query; 0 uses itopk_size + search_width * graph_degree.
+        std::optional<Value> n_seeds;
+        /// int or None, default None: Seed of the search's random entry points; None uses a fixed seed.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(9);
+            if (graph_degree) pack_values.add("graph_degree", *graph_degree);
+            if (intermediate_graph_degree) pack_values.add("intermediate_graph_degree", *intermediate_graph_degree);
+            if (n_neighbors) pack_values.add("n_neighbors", *n_neighbors);
+            if (itopk_size) pack_values.add("itopk_size", *itopk_size);
+            if (search_width) pack_values.add("search_width", *search_width);
+            if (max_iterations) pack_values.add("max_iterations", *max_iterations);
+            if (n_seeds) pack_values.add("n_seeds", *n_seeds);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit CagraIndex(const Params &params = Params()) : Model("CagraIndex", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    CagraIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// dataset_: The indexed rows (the index's own copy).
+    template <class T = float>
+    Matrix<T> dataset_() { return attribute<T>("dataset_"); }
+
+    /// graph_: The search graph: each row's graph_degree_ neighbor ids.
+    template <class T = std::int32_t>
+    Matrix<T> graph_() { return attribute<T>("graph_"); }
+
+    /// n_rows_: Number of indexed rows.
+    std::int64_t n_rows_() { return integer_attribute("n_rows_"); }
+
+    /// graph_degree_: The fitted graph degree (graph_degree capped by the intermediate degree).
+    std::int64_t graph_degree_() { return integer_attribute("graph_degree_"); }
+};
 
 /// Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 ///
@@ -195,6 +630,9 @@ public:
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether `fit` had to copy `X` to float32.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Linear regression with an l1 penalty, fitted by coordinate descent.
@@ -285,6 +723,9 @@ public:
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether `fit` had to copy `X` to float32.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves.
@@ -468,6 +909,9 @@ public:
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
     template <class T = double>
     Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
+    std::vector<Matrix<double>> weights() { return list_attribute("weights"); }
 
     /// n_features_in_: Number of input features (C * H * W).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -734,6 +1178,10 @@ public:
     template <class T = double>
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
+    /// init_score_: Starting score per boosted output (one value for two classes).
+    template <class T = double>
+    Matrix<T> init_score_() { return attribute<T>("init_score_"); }
+
     /// tree_weights_: Final weight of each tree after DART normalization.
     template <class T = double>
     Matrix<T> tree_weights_() { return attribute<T>("tree_weights_"); }
@@ -821,6 +1269,9 @@ public:
     void inverse_transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
+
+    /// input_copied_: Whether X had to be copied to C-order float32.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 
     /// components_: Principal axes, sorted by decreasing explained variance.
     template <class T = float>
@@ -931,6 +1382,9 @@ public:
     void inverse_transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
+
+    /// input_copied_: Whether X had to be copied to C-order float32.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 
     /// components_: Right singular vectors.
     template <class T = float>
@@ -1115,6 +1569,12 @@ public:
     template <class T = float>
     Matrix<T> components_() { return attribute<T>("components_"); }
 
+    /// n_iter_: Total label-propagation passes, summed over batches.
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// n_samples_fit_: Number of training rows.
+    std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
+
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -1276,6 +1736,9 @@ public:
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Quadratic discriminant analysis classifier.
@@ -1400,6 +1863,9 @@ public:
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Extra-trees classifier with scikit-learn's defaults.
@@ -1521,8 +1987,33 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
     }
 
+    /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void apply(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
+    std::string inference_engine_() { return text_attribute("inference_engine_"); }
 
     /// n_classes_: Number of classes.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
@@ -1635,8 +2126,33 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void apply(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
+    std::string inference_engine_() { return text_attribute("inference_engine_"); }
 };
 
 /// Random forest classifier with cuML's defaults.
@@ -1767,6 +2283,31 @@ public:
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
     }
+
+    /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void apply(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
+    std::string inference_engine_() { return text_attribute("inference_engine_"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -1903,6 +2444,31 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void apply(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
+    std::string inference_engine_() { return text_attribute("inference_engine_"); }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -1918,6 +2484,837 @@ public:
     Matrix<T> oob_prediction_() { return attribute<T>("oob_prediction_"); }
 };
 
+/// Gradient-boosted decision trees with CatBoost's GPU defaults.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GradientBoosting : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str, default 'RMSE': One of LOSSES.
+        std::optional<Value> loss;
+        /// int or None, default None: CatBoost's iterations; None is 1000 under SymmetricTree, else 100.
+        std::optional<Value> n_estimators;
+        /// int or None, default 6: CatBoost's depth.
+        std::optional<Value> max_depth;
+        /// float or None, default None: None under SymmetricTree is CatBoost's GPU auto-selection.
+        std::optional<Value> learning_rate;
+        /// float or None, default None: None takes the loss's CatBoost default: 3.0, and 0 for YetiRank.
+        std::optional<Value> l2_leaf_reg;
+        /// int, default 128: Quantization bins per numeric feature.
+        std::optional<Value> border_count;
+        /// int, default 0: Random seed.
+        std::optional<Value> random_state;
+        /// float or None, default None: Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha.
+        std::optional<Value> loss_alpha;
+        /// float or None, default None: Lq's q.
+        std::optional<Value> loss_q;
+        /// float or None, default None: Huber's delta.
+        std::optional<Value> loss_delta;
+        /// float or None, default None: Tweedie's variance power.
+        std::optional<Value> loss_variance_power;
+        /// float or None, default None: Logloss's target threshold, default 0.5.
+        std::optional<Value> loss_border;
+        /// str or None, default None: None lets the loss decide, as in CatBoost.
+        std::optional<Value> leaf_estimation_method;
+        /// int or None, default None: None lets the loss decide.
+        std::optional<Value> leaf_estimation_iterations;
+        /// str or None, default None: None under SymmetricTree is 'Bayesian' (CatBoost's GPU default).
+        std::optional<Value> bootstrap_type;
+        /// float, default 1.0: Read by bootstrap_type='Bayesian' only.
+        std::optional<Value> bagging_temperature;
+        /// float or None, default None: Read by Bernoulli and Poisson only (default 0.66).
+        std::optional<Value> subsample;
+        /// array or None, default None: Column indices of the categorical features.
+        std::optional<Value> cat_features;
+        /// array or None, default None: Column indices to one-hot encode.
+        std::optional<Value> one_hot_features;
+        /// str or None, default None: The overfitting detector.
+        std::optional<Value> od_type;
+        /// float or None, default None: IncToDec's threshold.
+        std::optional<Value> od_pvalue;
+        /// int or None, default None: Iterations without a new best before stopping, default 20.
+        std::optional<Value> od_wait;
+        /// bool or None, default None: Truncate the fitted ensemble to the best held-out iteration.
+        std::optional<Value> use_best_model;
+        /// int, default 1: The truncation never keeps fewer than this many trees.
+        std::optional<Value> best_model_min_trees;
+        /// str or None, default None: The split score.
+        std::optional<Value> score_function;
+        /// str, default 'Min': Where a NaN sorts against the borders.
+        std::optional<Value> nan_mode;
+        /// float or None, default None: CatBoost's score noise.
+        std::optional<Value> random_strength;
+        /// bool, default False: Grow with CatBoost's doc-parallel oblivious searcher.
+        std::optional<Value> use_pointwise_searcher;
+        /// bool or None, default None: Start every row at the loss's optimal constant, stored as bias_.
+        std::optional<Value> boost_from_average;
+        /// int, default 200000: Rows subsampled for the border search only.
+        std::optional<Value> border_build_max_samples;
+        /// array or tuple of numbers or None, default None: One weight per class, multiplied into each row's weight.
+        std::optional<Value> class_weights;
+        /// int or None, default None: CatBoost's permutation_count.
+        std::optional<Value> permutation_count;
+        /// int or None, default None: Which permutation estimates the CTRs.
+        std::optional<Value> ctr_estimation_permutation_id;
+        /// str or None, default None: None chooses SymmetricTree, or Depthwise when a split constraint is set.
+        std::optional<Value> grow_policy;
+        /// int or None, default None: The Lossguide leaf budget (CatBoost's default 31, cap 65536).
+        std::optional<Value> max_leaves;
+        /// int, default 1: A leaf with at most this many rows is terminal.
+        std::optional<Value> min_data_in_leaf;
+        /// float or None, default None: Strict lower bound on a split's improvement in the selected score.
+        std::optional<Value> min_split_gain;
+        /// float or None, default None: Minimum weighted Hessian sum in each candidate child.
+        std::optional<Value> min_child_hessian;
+        /// float, default 1.0: Per-tree numeric feature subsampling in (0, 1].
+        std::optional<Value> feature_fraction;
+        /// str, default 'GreedyLogSum': How numeric borders are chosen.
+        std::optional<Value> feature_border_type;
+        /// str or None, default None: None under SymmetricTree is CatBoost's data-dependent GPU default.
+        std::optional<Value> boosting_type;
+        /// float, default 2.0: Ordered only: the fold growth factor, greater than 1.
+        std::optional<Value> fold_len_multiplier;
+        /// int or None, default None: Ordered only: the permutation block size.
+        std::optional<Value> fold_permutation_block;
+        /// int or None, default None: The largest number of features one feature combination may hold.
+        std::optional<Value> max_ctr_complexity;
+        /// array or dict or str or None, default None: Force the prediction to move in one direction with a feature.
+        std::optional<Value> monotone_constraints;
+        /// array or str or None, default None: Groups of features that may interact.
+        std::optional<Value> interaction_constraints;
+        /// float or None, default None: L1 penalty on leaf values.
+        std::optional<Value> reg_alpha;
+        /// float or None, default None: Largest absolute value a leaf may take before the learning rate is applied.
+        std::optional<Value> max_delta_step;
+        /// float or None, default None: Weight of the positive class in a binary 'Logloss' fit.
+        std::optional<Value> scale_pos_weight;
+        /// str or None, default 'basic': How monotone constraints are enforced, by LightGBM's names.
+        std::optional<Value> monotone_constraints_method;
+        /// float, default 0.0: LightGBM's monotone_penalty.
+        std::optional<Value> monotone_penalty;
+        /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(53);
+            if (loss) pack_values.add("loss", *loss);
+            if (n_estimators) pack_values.add("n_estimators", *n_estimators);
+            if (max_depth) pack_values.add("max_depth", *max_depth);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (l2_leaf_reg) pack_values.add("l2_leaf_reg", *l2_leaf_reg);
+            if (border_count) pack_values.add("border_count", *border_count);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (loss_alpha) pack_values.add("loss_alpha", *loss_alpha);
+            if (loss_q) pack_values.add("loss_q", *loss_q);
+            if (loss_delta) pack_values.add("loss_delta", *loss_delta);
+            if (loss_variance_power) pack_values.add("loss_variance_power", *loss_variance_power);
+            if (loss_border) pack_values.add("loss_border", *loss_border);
+            if (leaf_estimation_method) pack_values.add("leaf_estimation_method", *leaf_estimation_method);
+            if (leaf_estimation_iterations) pack_values.add("leaf_estimation_iterations", *leaf_estimation_iterations);
+            if (bootstrap_type) pack_values.add("bootstrap_type", *bootstrap_type);
+            if (bagging_temperature) pack_values.add("bagging_temperature", *bagging_temperature);
+            if (subsample) pack_values.add("subsample", *subsample);
+            if (cat_features) pack_values.add("cat_features", *cat_features);
+            if (one_hot_features) pack_values.add("one_hot_features", *one_hot_features);
+            if (od_type) pack_values.add("od_type", *od_type);
+            if (od_pvalue) pack_values.add("od_pvalue", *od_pvalue);
+            if (od_wait) pack_values.add("od_wait", *od_wait);
+            if (use_best_model) pack_values.add("use_best_model", *use_best_model);
+            if (best_model_min_trees) pack_values.add("best_model_min_trees", *best_model_min_trees);
+            if (score_function) pack_values.add("score_function", *score_function);
+            if (nan_mode) pack_values.add("nan_mode", *nan_mode);
+            if (random_strength) pack_values.add("random_strength", *random_strength);
+            if (use_pointwise_searcher) pack_values.add("use_pointwise_searcher", *use_pointwise_searcher);
+            if (boost_from_average) pack_values.add("boost_from_average", *boost_from_average);
+            if (border_build_max_samples) pack_values.add("border_build_max_samples", *border_build_max_samples);
+            if (class_weights) pack_values.add("class_weights", *class_weights);
+            if (permutation_count) pack_values.add("permutation_count", *permutation_count);
+            if (ctr_estimation_permutation_id) pack_values.add("ctr_estimation_permutation_id", *ctr_estimation_permutation_id);
+            if (grow_policy) pack_values.add("grow_policy", *grow_policy);
+            if (max_leaves) pack_values.add("max_leaves", *max_leaves);
+            if (min_data_in_leaf) pack_values.add("min_data_in_leaf", *min_data_in_leaf);
+            if (min_split_gain) pack_values.add("min_split_gain", *min_split_gain);
+            if (min_child_hessian) pack_values.add("min_child_hessian", *min_child_hessian);
+            if (feature_fraction) pack_values.add("feature_fraction", *feature_fraction);
+            if (feature_border_type) pack_values.add("feature_border_type", *feature_border_type);
+            if (boosting_type) pack_values.add("boosting_type", *boosting_type);
+            if (fold_len_multiplier) pack_values.add("fold_len_multiplier", *fold_len_multiplier);
+            if (fold_permutation_block) pack_values.add("fold_permutation_block", *fold_permutation_block);
+            if (max_ctr_complexity) pack_values.add("max_ctr_complexity", *max_ctr_complexity);
+            if (monotone_constraints) pack_values.add("monotone_constraints", *monotone_constraints);
+            if (interaction_constraints) pack_values.add("interaction_constraints", *interaction_constraints);
+            if (reg_alpha) pack_values.add("reg_alpha", *reg_alpha);
+            if (max_delta_step) pack_values.add("max_delta_step", *max_delta_step);
+            if (scale_pos_weight) pack_values.add("scale_pos_weight", *scale_pos_weight);
+            if (monotone_constraints_method) pack_values.add("monotone_constraints_method", *monotone_constraints_method);
+            if (monotone_penalty) pack_values.add("monotone_penalty", *monotone_penalty);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GradientBoosting(const Params &params = Params()) : Model("GradientBoosting", params.pack()) {
+    }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it.
+    GradientBoosting &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// predict(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// predict_classes(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int64_t>
+    Matrix<T> predict_classes(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_classes(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// n_features_in_: Number of features seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// feature_importances_: The impurity-based feature importances of the fitted model.
+    template <class T = float>
+    Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
+
+    /// bias_: The starting constant (0.0 unless boost_from_average).
+    double bias_() { return scalar_attribute("bias_"); }
+
+    /// best_iteration_: Index of the lowest test_loss_curve_ entry.
+    double best_iteration_() { return scalar_attribute("best_iteration_"); }
+
+    /// stopped_early_: Whether the detector stopped before n_estimators.
+    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+
+    /// learning_rate_: The learning rate the fit used.
+    double learning_rate_() { return scalar_attribute("learning_rate_"); }
+
+    /// loss_curve_: The training loss after each iteration.
+    template <class T = double>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// test_loss_curve_: The held-out loss after each iteration.
+    template <class T = double>
+    Matrix<T> test_loss_curve_() { return attribute<T>("test_loss_curve_"); }
+
+    /// boosting_type_: The boosting type the fit ran.
+    std::string boosting_type_() { return text_attribute("boosting_type_"); }
+};
+
+/// Binary gradient-boosted tree classifier with a scikit-learn interface.
+///
+/// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GradientBoostingClassifier : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> n_estimators;
+        /// int or None, default 6: As in GradientBoosting.
+        std::optional<Value> max_depth;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> learning_rate;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> l2_leaf_reg;
+        /// int, default 128: As in GradientBoosting.
+        std::optional<Value> border_count;
+        /// int, default 0: As in GradientBoosting.
+        std::optional<Value> random_state;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> leaf_estimation_method;
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> leaf_estimation_iterations;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> bootstrap_type;
+        /// float, default 1.0: As in GradientBoosting.
+        std::optional<Value> bagging_temperature;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> subsample;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> od_type;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> od_pvalue;
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> od_wait;
+        /// bool or None, default None: As in GradientBoosting.
+        std::optional<Value> use_best_model;
+        /// int, default 1: As in GradientBoosting.
+        std::optional<Value> best_model_min_trees;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> score_function;
+        /// str, default 'Min': As in GradientBoosting.
+        std::optional<Value> nan_mode;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> random_strength;
+        /// bool, default False: As in GradientBoosting.
+        std::optional<Value> use_pointwise_searcher;
+        /// bool or None, default None: As in GradientBoosting.
+        std::optional<Value> boost_from_average;
+        /// int, default 200000: As in GradientBoosting.
+        std::optional<Value> border_build_max_samples;
+        /// array or tuple of numbers or None, default None: As in GradientBoosting.
+        std::optional<Value> class_weights;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> grow_policy;
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> max_leaves;
+        /// int, default 1: As in GradientBoosting.
+        std::optional<Value> min_data_in_leaf;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> min_split_gain;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> min_child_hessian;
+        /// float, default 1.0: As in GradientBoosting.
+        std::optional<Value> feature_fraction;
+        /// str, default 'GreedyLogSum': As in GradientBoosting.
+        std::optional<Value> feature_border_type;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> boosting_type;
+        /// float, default 2.0: As in GradientBoosting.
+        std::optional<Value> fold_len_multiplier;
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> fold_permutation_block;
+        /// array or dict or str or None, default None: As in GradientBoosting.
+        std::optional<Value> monotone_constraints;
+        /// array or str or None, default None: As in GradientBoosting.
+        std::optional<Value> interaction_constraints;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> reg_alpha;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> max_delta_step;
+        /// float or None, default None: As in GradientBoosting (the classifier only).
+        std::optional<Value> scale_pos_weight;
+        /// str or None, default 'basic': As in GradientBoosting.
+        std::optional<Value> monotone_constraints_method;
+        /// float, default 0.0: As in GradientBoosting.
+        std::optional<Value> monotone_penalty;
+        /// str or None, default None: Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(42);
+            if (n_estimators) pack_values.add("n_estimators", *n_estimators);
+            if (max_depth) pack_values.add("max_depth", *max_depth);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (l2_leaf_reg) pack_values.add("l2_leaf_reg", *l2_leaf_reg);
+            if (border_count) pack_values.add("border_count", *border_count);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (leaf_estimation_method) pack_values.add("leaf_estimation_method", *leaf_estimation_method);
+            if (leaf_estimation_iterations) pack_values.add("leaf_estimation_iterations", *leaf_estimation_iterations);
+            if (bootstrap_type) pack_values.add("bootstrap_type", *bootstrap_type);
+            if (bagging_temperature) pack_values.add("bagging_temperature", *bagging_temperature);
+            if (subsample) pack_values.add("subsample", *subsample);
+            if (od_type) pack_values.add("od_type", *od_type);
+            if (od_pvalue) pack_values.add("od_pvalue", *od_pvalue);
+            if (od_wait) pack_values.add("od_wait", *od_wait);
+            if (use_best_model) pack_values.add("use_best_model", *use_best_model);
+            if (best_model_min_trees) pack_values.add("best_model_min_trees", *best_model_min_trees);
+            if (score_function) pack_values.add("score_function", *score_function);
+            if (nan_mode) pack_values.add("nan_mode", *nan_mode);
+            if (random_strength) pack_values.add("random_strength", *random_strength);
+            if (use_pointwise_searcher) pack_values.add("use_pointwise_searcher", *use_pointwise_searcher);
+            if (boost_from_average) pack_values.add("boost_from_average", *boost_from_average);
+            if (border_build_max_samples) pack_values.add("border_build_max_samples", *border_build_max_samples);
+            if (class_weights) pack_values.add("class_weights", *class_weights);
+            if (grow_policy) pack_values.add("grow_policy", *grow_policy);
+            if (max_leaves) pack_values.add("max_leaves", *max_leaves);
+            if (min_data_in_leaf) pack_values.add("min_data_in_leaf", *min_data_in_leaf);
+            if (min_split_gain) pack_values.add("min_split_gain", *min_split_gain);
+            if (min_child_hessian) pack_values.add("min_child_hessian", *min_child_hessian);
+            if (feature_fraction) pack_values.add("feature_fraction", *feature_fraction);
+            if (feature_border_type) pack_values.add("feature_border_type", *feature_border_type);
+            if (boosting_type) pack_values.add("boosting_type", *boosting_type);
+            if (fold_len_multiplier) pack_values.add("fold_len_multiplier", *fold_len_multiplier);
+            if (fold_permutation_block) pack_values.add("fold_permutation_block", *fold_permutation_block);
+            if (monotone_constraints) pack_values.add("monotone_constraints", *monotone_constraints);
+            if (interaction_constraints) pack_values.add("interaction_constraints", *interaction_constraints);
+            if (reg_alpha) pack_values.add("reg_alpha", *reg_alpha);
+            if (max_delta_step) pack_values.add("max_delta_step", *max_delta_step);
+            if (scale_pos_weight) pack_values.add("scale_pos_weight", *scale_pos_weight);
+            if (monotone_constraints_method) pack_values.add("monotone_constraints_method", *monotone_constraints_method);
+            if (monotone_penalty) pack_values.add("monotone_penalty", *monotone_penalty);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GradientBoostingClassifier(const Params &params = Params()) : Model("GradientBoostingClassifier", params.pack()) {
+    }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    GradientBoostingClassifier &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
+    }
+    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
+    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+
+    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// decision_function(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
+    }
+
+    /// n_features_in_: Number of features seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// n_classes_: Always 2.
+    std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
+
+    /// classes_: The two class labels, sorted.
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// feature_importances_: The impurity-based feature importances of the fitted model.
+    template <class T = float>
+    Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
+
+    /// best_iteration_: As on GradientBoosting.
+    double best_iteration_() { return scalar_attribute("best_iteration_"); }
+
+    /// stopped_early_: As on GradientBoosting.
+    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+
+    /// learning_rate_: As on GradientBoosting.
+    double learning_rate_() { return scalar_attribute("learning_rate_"); }
+
+    /// loss_curve_: As on GradientBoosting.
+    template <class T = double>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// test_loss_curve_: As on GradientBoosting.
+    template <class T = double>
+    Matrix<T> test_loss_curve_() { return attribute<T>("test_loss_curve_"); }
+};
+
+/// Gradient-boosted tree regressor with a scikit-learn interface.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GradientBoostingRegressor : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> n_estimators;
+        /// int or None, default 6: As in GradientBoosting.
+        std::optional<Value> max_depth;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> learning_rate;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> l2_leaf_reg;
+        /// int, default 128: As in GradientBoosting.
+        std::optional<Value> border_count;
+        /// int, default 0: As in GradientBoosting.
+        std::optional<Value> random_state;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> leaf_estimation_method;
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> leaf_estimation_iterations;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> bootstrap_type;
+        /// float, default 1.0: As in GradientBoosting.
+        std::optional<Value> bagging_temperature;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> subsample;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> od_type;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> od_pvalue;
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> od_wait;
+        /// bool or None, default None: As in GradientBoosting.
+        std::optional<Value> use_best_model;
+        /// int, default 1: As in GradientBoosting.
+        std::optional<Value> best_model_min_trees;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> score_function;
+        /// str, default 'Min': As in GradientBoosting.
+        std::optional<Value> nan_mode;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> random_strength;
+        /// bool, default False: As in GradientBoosting.
+        std::optional<Value> use_pointwise_searcher;
+        /// bool or None, default None: As in GradientBoosting.
+        std::optional<Value> boost_from_average;
+        /// int, default 200000: As in GradientBoosting.
+        std::optional<Value> border_build_max_samples;
+        /// array or tuple of numbers or None, default None: Raises NotImplementedError.
+        std::optional<Value> class_weights;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> grow_policy;
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> max_leaves;
+        /// int, default 1: As in GradientBoosting.
+        std::optional<Value> min_data_in_leaf;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> min_split_gain;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> min_child_hessian;
+        /// float, default 1.0: As in GradientBoosting.
+        std::optional<Value> feature_fraction;
+        /// str, default 'GreedyLogSum': As in GradientBoosting.
+        std::optional<Value> feature_border_type;
+        /// str or None, default None: As in GradientBoosting.
+        std::optional<Value> boosting_type;
+        /// float, default 2.0: As in GradientBoosting.
+        std::optional<Value> fold_len_multiplier;
+        /// int or None, default None: As in GradientBoosting.
+        std::optional<Value> fold_permutation_block;
+        /// array or dict or str or None, default None: As in GradientBoosting.
+        std::optional<Value> monotone_constraints;
+        /// array or str or None, default None: As in GradientBoosting.
+        std::optional<Value> interaction_constraints;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> reg_alpha;
+        /// float or None, default None: As in GradientBoosting.
+        std::optional<Value> max_delta_step;
+        /// float or None, default None: As in GradientBoosting (the classifier only).
+        std::optional<Value> scale_pos_weight;
+        /// str or None, default 'basic': As in GradientBoosting.
+        std::optional<Value> monotone_constraints_method;
+        /// float, default 0.0: As in GradientBoosting.
+        std::optional<Value> monotone_penalty;
+        /// str or None, default None: Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(42);
+            if (n_estimators) pack_values.add("n_estimators", *n_estimators);
+            if (max_depth) pack_values.add("max_depth", *max_depth);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (l2_leaf_reg) pack_values.add("l2_leaf_reg", *l2_leaf_reg);
+            if (border_count) pack_values.add("border_count", *border_count);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (leaf_estimation_method) pack_values.add("leaf_estimation_method", *leaf_estimation_method);
+            if (leaf_estimation_iterations) pack_values.add("leaf_estimation_iterations", *leaf_estimation_iterations);
+            if (bootstrap_type) pack_values.add("bootstrap_type", *bootstrap_type);
+            if (bagging_temperature) pack_values.add("bagging_temperature", *bagging_temperature);
+            if (subsample) pack_values.add("subsample", *subsample);
+            if (od_type) pack_values.add("od_type", *od_type);
+            if (od_pvalue) pack_values.add("od_pvalue", *od_pvalue);
+            if (od_wait) pack_values.add("od_wait", *od_wait);
+            if (use_best_model) pack_values.add("use_best_model", *use_best_model);
+            if (best_model_min_trees) pack_values.add("best_model_min_trees", *best_model_min_trees);
+            if (score_function) pack_values.add("score_function", *score_function);
+            if (nan_mode) pack_values.add("nan_mode", *nan_mode);
+            if (random_strength) pack_values.add("random_strength", *random_strength);
+            if (use_pointwise_searcher) pack_values.add("use_pointwise_searcher", *use_pointwise_searcher);
+            if (boost_from_average) pack_values.add("boost_from_average", *boost_from_average);
+            if (border_build_max_samples) pack_values.add("border_build_max_samples", *border_build_max_samples);
+            if (class_weights) pack_values.add("class_weights", *class_weights);
+            if (grow_policy) pack_values.add("grow_policy", *grow_policy);
+            if (max_leaves) pack_values.add("max_leaves", *max_leaves);
+            if (min_data_in_leaf) pack_values.add("min_data_in_leaf", *min_data_in_leaf);
+            if (min_split_gain) pack_values.add("min_split_gain", *min_split_gain);
+            if (min_child_hessian) pack_values.add("min_child_hessian", *min_child_hessian);
+            if (feature_fraction) pack_values.add("feature_fraction", *feature_fraction);
+            if (feature_border_type) pack_values.add("feature_border_type", *feature_border_type);
+            if (boosting_type) pack_values.add("boosting_type", *boosting_type);
+            if (fold_len_multiplier) pack_values.add("fold_len_multiplier", *fold_len_multiplier);
+            if (fold_permutation_block) pack_values.add("fold_permutation_block", *fold_permutation_block);
+            if (monotone_constraints) pack_values.add("monotone_constraints", *monotone_constraints);
+            if (interaction_constraints) pack_values.add("interaction_constraints", *interaction_constraints);
+            if (reg_alpha) pack_values.add("reg_alpha", *reg_alpha);
+            if (max_delta_step) pack_values.add("max_delta_step", *max_delta_step);
+            if (scale_pos_weight) pack_values.add("scale_pos_weight", *scale_pos_weight);
+            if (monotone_constraints_method) pack_values.add("monotone_constraints_method", *monotone_constraints_method);
+            if (monotone_penalty) pack_values.add("monotone_penalty", *monotone_penalty);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GradientBoostingRegressor(const Params &params = Params()) : Model("GradientBoostingRegressor", params.pack()) {
+    }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it.
+    GradientBoostingRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number.
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// n_features_in_: Number of features seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// feature_importances_: The impurity-based feature importances of the fitted model.
+    template <class T = float>
+    Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
+
+    /// best_iteration_: As on GradientBoosting.
+    double best_iteration_() { return scalar_attribute("best_iteration_"); }
+
+    /// stopped_early_: As on GradientBoosting.
+    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+
+    /// learning_rate_: As on GradientBoosting.
+    double learning_rate_() { return scalar_attribute("learning_rate_"); }
+
+    /// loss_curve_: As on GradientBoosting.
+    template <class T = double>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// test_loss_curve_: As on GradientBoosting.
+    template <class T = double>
+    Matrix<T> test_loss_curve_() { return attribute<T>("test_loss_curve_"); }
+};
+
+/// Ordered-boosting RMSE regressor with an explicit row permutation.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class OrderedRMSE : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 100: Number of trees.
+        std::optional<Value> n_estimators;
+        /// int, default 6: 1 to 8.
+        std::optional<Value> max_depth;
+        /// float, default 0.03: The learning rate.
+        std::optional<Value> learning_rate;
+        /// float, default 3.0: The L2 leaf regularization.
+        std::optional<Value> l2_leaf_reg;
+        /// int, default 128: 1 to 255.
+        std::optional<Value> border_count;
+        /// str or None, default None: 'identical' or 'fast'; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(7);
+            if (n_estimators) pack_values.add("n_estimators", *n_estimators);
+            if (max_depth) pack_values.add("max_depth", *max_depth);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (l2_leaf_reg) pack_values.add("l2_leaf_reg", *l2_leaf_reg);
+            if (border_count) pack_values.add("border_count", *border_count);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit OrderedRMSE(const Params &params = Params()) : Model("OrderedRMSE", params.pack()) {
+    }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it.
+    /// Keywords (by name): permutation (array or list of numbers or None, required): The row order of the ordered boosting: one row id per training row, each row once..
+    OrderedRMSE &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// predict_classes(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int64_t>
+    Matrix<T> predict_classes(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_classes(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// n_features_in_: Number of features seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// feature_importances_: The impurity-based feature importances of the fitted model.
+    template <class T = float>
+    Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
+
+    /// bias_: The starting constant (0.0).
+    double bias_() { return scalar_attribute("bias_"); }
+
+    /// stopped_early_: Always False: an ordered fit runs every tree.
+    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+};
+
+/// One-tree, depth-two RMSE model over a combination of categorical source columns.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class ExperimentalTwoLevelFeatureFreq : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// array or tuple of numbers, required: At least two distinct column indices holding dense category codes 0..k-1.
+        std::optional<Value> sources;
+        /// float, default 0.03: The learning rate.
+        std::optional<Value> learning_rate;
+        /// float, default 3.0: The L2 leaf regularization.
+        std::optional<Value> l2_leaf_reg;
+        /// int, default 0: Random seed.
+        std::optional<Value> random_state;
+        /// str or None, default None: 'identical' or 'fast'; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(6);
+            if (sources) pack_values.add("sources", *sources);
+            if (learning_rate) pack_values.add("learning_rate", *learning_rate);
+            if (l2_leaf_reg) pack_values.add("l2_leaf_reg", *l2_leaf_reg);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit ExperimentalTwoLevelFeatureFreq(const Params &params) : Model("ExperimentalTwoLevelFeatureFreq", params.pack()) {
+    }
+
+    /// fit(X, y, sample_weight): fits the model in place and returns it.
+    ExperimentalTwoLevelFeatureFreq &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords);
+        return *this;
+    }
+
+    /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// predict_classes(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int64_t>
+    Matrix<T> predict_classes(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_classes(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// n_features_in_: Number of features seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// feature_importances_: The impurity-based feature importances of the fitted model.
+    template <class T = float>
+    Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
+
+    /// bias_: The starting constant (0.0).
+    double bias_() { return scalar_attribute("bias_"); }
+
+    /// best_iteration_: Always 0: the model is one tree.
+    double best_iteration_() { return scalar_attribute("best_iteration_"); }
+
+    /// stopped_early_: Always False.
+    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+};
+
 /// Exact Gaussian process regression on the GPU.
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
@@ -1925,7 +3322,7 @@ class GaussianProcessRegressor : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// None, default None: A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed').
+        /// estimator or None, default None: A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed').
         std::optional<Value> kernel;
         /// float, default 9.5367431640625e-07: Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time.
         std::optional<Value> alpha;
@@ -1992,6 +3389,16 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_STD, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// sample_y(X): F32 [n,s] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): n_samples (int, default 1): Number of joint draws.; random_state (int, default 0): Seed of the draws, an int in [0, 2**64)..
+    template <class T = float>
+    Matrix<T> sample_y(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void sample_y(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// score(X, y): one number.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -2028,6 +3435,16 @@ public:
 
     /// n_features_in_: Number of features seen during fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// clamped_: Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.
+    template <class T = std::int32_t>
+    Matrix<T> clamped_() { return attribute<T>("clamped_"); }
+
+    /// n_clamped_: Set by predict(X, return_std=True): how many variances were clamped to zero.
+    std::int64_t n_clamped_() { return integer_attribute("n_clamped_"); }
+
+    /// input_copied_: Whether fit had to copy X to reach float32 C order.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Gaussian process classification by the Laplace approximation.
@@ -2037,7 +3454,7 @@ class GaussianProcessClassifier : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// None, default None: A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0).
+        /// estimator or None, default None: A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0).
         std::optional<Value> kernel;
         /// None, default None: Only None (or 'none') is accepted.
         std::optional<Value> optimizer;
@@ -2127,12 +3544,341 @@ public:
     template <class T = float>
     Matrix<T> X_train_() { return attribute<T>("X_train_"); }
 
+    /// log_marginal_likelihood_value_: The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.
+    double log_marginal_likelihood_value_() { return scalar_attribute("log_marginal_likelihood_value_"); }
+
     /// n_iter_: Newton iterations run: one per binary fit.
     template <class T = std::int64_t>
     Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
 
     /// n_features_in_: Number of features seen during fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// y_train_: The binary model's training targets (0 / 1), two classes only.
+    template <class T = float>
+    Matrix<T> y_train_() { return attribute<T>("y_train_"); }
+
+    /// L_: The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.
+    template <class T = float>
+    Matrix<T> L_() { return attribute<T>("L_"); }
+
+    /// pi_: The binary model's training probabilities at the mode, two classes only.
+    template <class T = float>
+    Matrix<T> pi_() { return attribute<T>("pi_"); }
+
+    /// W_sr_: The binary model's square root of W, two classes only.
+    template <class T = float>
+    Matrix<T> W_sr_() { return attribute<T>("W_sr_"); }
+
+    /// input_copied_: Whether fit had to copy X to reach float32 C order.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
+};
+
+/// Constant kernel: k(x, y) = constant_value for every pair of points.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class ConstantKernel : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float, default 1.0: The constant.
+        std::optional<Value> constant_value;
+        /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high.
+        std::optional<Value> constant_value_bounds;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (constant_value) pack_values.add("constant_value", *constant_value);
+            if (constant_value_bounds) pack_values.add("constant_value_bounds", *constant_value_bounds);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit ConstantKernel(const Params &params = Params()) : Model("ConstantKernel", params.pack()) {
+    }
+
+    /// n_dims: Number of free hyperparameters (the length of theta).
+    std::int64_t n_dims() { return integer_attribute("n_dims"); }
+
+    /// theta: Natural log of the free hyperparameters.
+    template <class T = double>
+    Matrix<T> theta() { return attribute<T>("theta"); }
+
+    /// bounds: Natural log of each free hyperparameter's (low, high) bounds.
+    template <class T = double>
+    Matrix<T> bounds() { return attribute<T>("bounds"); }
+};
+
+/// White noise kernel: adds noise_level to the training diagonal.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class WhiteKernel : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float, default 1.0: The noise variance.
+        std::optional<Value> noise_level;
+        /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high.
+        std::optional<Value> noise_level_bounds;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (noise_level) pack_values.add("noise_level", *noise_level);
+            if (noise_level_bounds) pack_values.add("noise_level_bounds", *noise_level_bounds);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit WhiteKernel(const Params &params = Params()) : Model("WhiteKernel", params.pack()) {
+    }
+
+    /// n_dims: Number of free hyperparameters (the length of theta).
+    std::int64_t n_dims() { return integer_attribute("n_dims"); }
+
+    /// theta: Natural log of the free hyperparameters.
+    template <class T = double>
+    Matrix<T> theta() { return attribute<T>("theta"); }
+
+    /// bounds: Natural log of each free hyperparameter's (low, high) bounds.
+    template <class T = double>
+    Matrix<T> bounds() { return attribute<T>("bounds"); }
+};
+
+/// Radial basis function (squared exponential) kernel.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RBF : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float or list of numbers, default 1.0: A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature.
+        std::optional<Value> length_scale;
+        /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): One pair for every length scale, one pair per length scale (rows x 2), or "fixed".
+        std::optional<Value> length_scale_bounds;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (length_scale) pack_values.add("length_scale", *length_scale);
+            if (length_scale_bounds) pack_values.add("length_scale_bounds", *length_scale_bounds);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RBF(const Params &params = Params()) : Model("RBF", params.pack()) {
+    }
+
+    /// n_dims: Number of free hyperparameters (the length of theta).
+    std::int64_t n_dims() { return integer_attribute("n_dims"); }
+
+    /// theta: Natural log of the free hyperparameters.
+    template <class T = double>
+    Matrix<T> theta() { return attribute<T>("theta"); }
+
+    /// bounds: Natural log of each free hyperparameter's (low, high) bounds.
+    template <class T = double>
+    Matrix<T> bounds() { return attribute<T>("bounds"); }
+};
+
+/// Matern kernel with nu in {0.5, 1.5, 2.5}.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Matern : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float or list of numbers, default 1.0: A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature.
+        std::optional<Value> length_scale;
+        /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): One pair for every length scale, one pair per length scale (rows x 2), or "fixed".
+        std::optional<Value> length_scale_bounds;
+        /// float, default 1.5: Smoothness: 0.5, 1.5 or 2.5.
+        std::optional<Value> nu;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(3);
+            if (length_scale) pack_values.add("length_scale", *length_scale);
+            if (length_scale_bounds) pack_values.add("length_scale_bounds", *length_scale_bounds);
+            if (nu) pack_values.add("nu", *nu);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Matern(const Params &params = Params()) : Model("Matern", params.pack()) {
+    }
+
+    /// n_dims: Number of free hyperparameters (the length of theta).
+    std::int64_t n_dims() { return integer_attribute("n_dims"); }
+
+    /// theta: Natural log of the free hyperparameters.
+    template <class T = double>
+    Matrix<T> theta() { return attribute<T>("theta"); }
+
+    /// bounds: Natural log of each free hyperparameter's (low, high) bounds.
+    template <class T = double>
+    Matrix<T> bounds() { return attribute<T>("bounds"); }
+};
+
+/// Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class TanimotoKernel : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float, default 1.0: The kernel's scale; NaN and negative values are refused when the model is fitted.
+        std::optional<Value> variance;
+        /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high.
+        std::optional<Value> variance_bounds;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (variance) pack_values.add("variance", *variance);
+            if (variance_bounds) pack_values.add("variance_bounds", *variance_bounds);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit TanimotoKernel(const Params &params = Params()) : Model("TanimotoKernel", params.pack()) {
+    }
+
+    /// n_dims: Number of free hyperparameters (the length of theta).
+    std::int64_t n_dims() { return integer_attribute("n_dims"); }
+
+    /// theta: Natural log of the free hyperparameters.
+    template <class T = double>
+    Matrix<T> theta() { return attribute<T>("theta"); }
+
+    /// bounds: Natural log of each free hyperparameter's (low, high) bounds.
+    template <class T = double>
+    Matrix<T> bounds() { return attribute<T>("bounds"); }
+};
+
+/// MinMax kernel for count fingerprints, scaled by variance.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class MinMaxKernel : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float, default 1.0: The kernel's scale; NaN and negative values are refused when the model is fitted.
+        std::optional<Value> variance;
+        /// tuple of numbers or list of numbers or str, default (1e-05, 100000.0): Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high.
+        std::optional<Value> variance_bounds;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (variance) pack_values.add("variance", *variance);
+            if (variance_bounds) pack_values.add("variance_bounds", *variance_bounds);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit MinMaxKernel(const Params &params = Params()) : Model("MinMaxKernel", params.pack()) {
+    }
+
+    /// n_dims: Number of free hyperparameters (the length of theta).
+    std::int64_t n_dims() { return integer_attribute("n_dims"); }
+
+    /// theta: Natural log of the free hyperparameters.
+    template <class T = double>
+    Matrix<T> theta() { return attribute<T>("theta"); }
+
+    /// bounds: Natural log of each free hyperparameter's (low, high) bounds.
+    template <class T = double>
+    Matrix<T> bounds() { return attribute<T>("bounds"); }
+};
+
+/// The sum k1 + k2 of two kernels (Python's `k1 + k2`).
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Sum : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// estimator, required: The first kernel (a kernel specification's handle).
+        std::optional<Value> k1;
+        /// estimator, required: The second kernel (a kernel specification's handle).
+        std::optional<Value> k2;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (k1) pack_values.add("k1", *k1);
+            if (k2) pack_values.add("k2", *k2);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Sum(const Params &params) : Model("Sum", params.pack()) {
+    }
+
+    /// n_dims: Number of free hyperparameters (the length of theta).
+    std::int64_t n_dims() { return integer_attribute("n_dims"); }
+
+    /// theta: Natural log of the free hyperparameters, k1's then k2's.
+    template <class T = double>
+    Matrix<T> theta() { return attribute<T>("theta"); }
+
+    /// bounds: Natural log of each free hyperparameter's (low, high) bounds.
+    template <class T = double>
+    Matrix<T> bounds() { return attribute<T>("bounds"); }
+};
+
+/// The product k1 * k2 of two kernels (Python's `k1 * k2`).
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Product : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// estimator, required: The first kernel (a kernel specification's handle).
+        std::optional<Value> k1;
+        /// estimator, required: The second kernel (a kernel specification's handle).
+        std::optional<Value> k2;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (k1) pack_values.add("k1", *k1);
+            if (k2) pack_values.add("k2", *k2);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Product(const Params &params) : Model("Product", params.pack()) {
+    }
+
+    /// n_dims: Number of free hyperparameters (the length of theta).
+    std::int64_t n_dims() { return integer_attribute("n_dims"); }
+
+    /// theta: Natural log of the free hyperparameters, k1's then k2's.
+    template <class T = double>
+    Matrix<T> theta() { return attribute<T>("theta"); }
+
+    /// bounds: Natural log of each free hyperparameter's (low, high) bounds.
+    template <class T = double>
+    Matrix<T> bounds() { return attribute<T>("bounds"); }
 };
 
 /// Hierarchical clustering by merging the closest pairs of clusters.
@@ -2226,6 +3972,9 @@ public:
 
     /// n_connected_components_: Connected components of the connectivity graph.
     std::int64_t n_connected_components_() { return integer_attribute("n_connected_components_"); }
+
+    /// n_leaves_: Number of leaves of the merge tree (the training rows).
+    std::int64_t n_leaves_() { return integer_attribute("n_leaves_"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -2337,6 +4086,10 @@ public:
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
 };
 
 /// Approximate a kernel map with the Nystroem method.
@@ -2587,7 +4340,7 @@ public:
     struct Params {
         /// float, default 1.0: Regularization: the penalty of a misclassified row, positive and finite.
         std::optional<Value> C;
-        /// str, default 'rbf': The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows.
+        /// str, default 'rbf': The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit).
         std::optional<Value> kernel;
         /// int, default 3: Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted.
         std::optional<Value> degree;
@@ -2686,6 +4439,15 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// predict_log_proba(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_log_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -2699,7 +4461,7 @@ public:
     template <class T = std::int32_t>
     Matrix<T> support_() { return attribute<T>("support_"); }
 
-    /// support_vectors_: The support vectors.
+    /// support_vectors_: The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255).
     template <class T = float>
     Matrix<T> support_vectors_() { return attribute<T>("support_vectors_"); }
 
@@ -2742,7 +4504,7 @@ class SVR : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// str, default 'rbf': The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows.
+        /// str, default 'rbf': The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit).
         std::optional<Value> kernel;
         /// int, default 3: Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted.
         std::optional<Value> degree;
@@ -2818,7 +4580,7 @@ public:
     template <class T = std::int32_t>
     Matrix<T> support_() { return attribute<T>("support_"); }
 
-    /// support_vectors_: The support vectors.
+    /// support_vectors_: The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255).
     template <class T = float>
     Matrix<T> support_vectors_() { return attribute<T>("support_vectors_"); }
 
@@ -2958,6 +4720,16 @@ public:
     /// n_iter_: Number of iterations run.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
+    /// fit_loop_: The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// sum_scale_: The fixed-point accumulator scale of the sums chosen for your data.
+    double sum_scale_() { return scalar_attribute("sum_scale_"); }
+
+    /// weight_scale_: The fixed-point accumulator scale of the weights chosen for your data.
+    double weight_scale_() { return scalar_attribute("weight_scale_"); }
+
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -3006,6 +4778,11 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// score(X, y): one number.
+    double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
+    }
+
     /// coef_: The fitted coefficients.
     template <class T = float>
     Matrix<T> coef_() { return attribute<T>("coef_"); }
@@ -3015,6 +4792,9 @@ public:
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether `fit` had to copy `X` to float32 C order.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Linear least squares with l2 regularization.
@@ -3070,6 +4850,11 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// score(X, y): one number.
+    double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
+    }
+
     /// coef_: The fitted coefficients, one row per target for a 2-D `y`.
     template <class T = float>
     Matrix<T> coef_() { return attribute<T>("coef_"); }
@@ -3078,8 +4863,14 @@ public:
     template <class T = double>
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
+    /// solver_: The solver used, always 'eig'.
+    std::string solver_() { return text_attribute("solver_"); }
+
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether `fit` had to copy `X` to float32 C order.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Linear support vector classification.
@@ -3197,6 +4988,9 @@ public:
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether `fit` had to copy `X` to float32 C order.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Linear support vector regression.
@@ -3293,6 +5087,9 @@ public:
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether `fit` had to copy `X` to float32 C order.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Logistic regression classifier, solved by a quasi-Newton method.
@@ -3385,6 +5182,15 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
+    /// predict_log_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict_log_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_log_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
@@ -3413,6 +5219,9 @@ public:
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether `fit` had to copy `X` to float32 C order.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Linear regression on the squared or absolute loss, solved by a quasi-Newton method.
@@ -3512,6 +5321,9 @@ public:
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether `fit` had to copy `X` to float32 C order.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
 };
 
 /// Uniform Manifold Approximation and Projection (UMAP) embedding.
@@ -3551,7 +5363,7 @@ public:
         std::optional<Value> a;
         /// float or None, default None: Curve parameter b; None fits it from min_dist and spread.
         std::optional<Value> b;
-        /// dict or None, default None: Metric arguments; only {'p': value} with metric='minkowski'.
+        /// dict or None, default None: Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0).
         std::optional<Value> metric_kwds;
         /// int, default -1: Neighbors of the target graph; -1 uses `n_neighbors`.
         std::optional<Value> target_n_neighbors;
@@ -3643,6 +5455,12 @@ public:
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// input_copied_: Whether X had to be copied to C-order float32.
+    bool input_copied_() { return flag_attribute("input_copied_"); }
+
+    /// graph_: The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data).
+    std::vector<Matrix<double>> graph_() { return list_attribute("graph_"); }
 };
 
 /// Gaussian mixture model fitted by expectation-maximization.
@@ -3749,6 +5567,16 @@ public:
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
+    }
+
+    /// bic(X): one number.
+    double bic(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 71, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
+    }
+
+    /// aic(X): one number.
+    double aic(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 72, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
     /// weights_: Weight of each component.
@@ -3913,6 +5741,18 @@ public:
     template <class T = float>
     Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
 
+    /// coefs_: Weight matrix of each layer, (n_in, n_out).
+    std::vector<Matrix<double>> coefs_() { return list_attribute("coefs_"); }
+
+    /// intercepts_: Bias vector of each layer.
+    std::vector<Matrix<double>> intercepts_() { return list_attribute("intercepts_"); }
+
+    /// n_layers_: Number of layers, input and output included.
+    std::int64_t n_layers_() { return integer_attribute("n_layers_"); }
+
+    /// out_activation_: Output activation.
+    std::string out_activation_() { return text_attribute("out_activation_"); }
+
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
     template <class T = double>
     Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
@@ -4072,6 +5912,18 @@ public:
     template <class T = float>
     Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
 
+    /// coefs_: Weight matrix of each layer, (n_in, n_out).
+    std::vector<Matrix<double>> coefs_() { return list_attribute("coefs_"); }
+
+    /// intercepts_: Bias vector of each layer.
+    std::vector<Matrix<double>> intercepts_() { return list_attribute("intercepts_"); }
+
+    /// n_layers_: Number of layers, input and output included.
+    std::int64_t n_layers_() { return integer_attribute("n_layers_"); }
+
+    /// out_activation_: Output activation.
+    std::string out_activation_() { return text_attribute("out_activation_"); }
+
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
     template <class T = double>
     Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
@@ -4191,6 +6043,9 @@ public:
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Naive Bayes classifier for multinomial (count) features.
@@ -4301,6 +6156,9 @@ public:
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Naive Bayes classifier for binary features.
@@ -4414,6 +6272,9 @@ public:
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Complement naive Bayes classifier, suited to imbalanced text data.
@@ -4527,6 +6388,9 @@ public:
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Naive Bayes classifier for categorical features.
@@ -4630,12 +6494,21 @@ public:
     template <class T = float>
     Matrix<T> class_log_prior_() { return attribute<T>("class_log_prior_"); }
 
+    /// category_count_: Per feature, the (n_classes, n_categories) category counts.
+    std::vector<Matrix<double>> category_count_() { return list_attribute("category_count_"); }
+
+    /// feature_log_prob_: Per feature, the (n_classes, n_categories) smoothed log probabilities.
+    std::vector<Matrix<double>> feature_log_prob_() { return list_attribute("feature_log_prob_"); }
+
     /// n_categories_: Number of categories of each feature.
     template <class T = std::int64_t>
     Matrix<T> n_categories_() { return attribute<T>("n_categories_"); }
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Exact k-nearest-neighbor search.
@@ -4696,6 +6569,12 @@ public:
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// used_query_tile_: Query batch size the last `kneighbors` call ran with.
+    std::int64_t used_query_tile_() { return integer_attribute("used_query_tile_"); }
+
+    /// n_candidate_distances_: Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed.
+    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }
 };
 
 /// Classifier that votes among the k nearest training points.
@@ -4787,6 +6666,12 @@ public:
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// used_query_tile_: Query batch size the last query ran with.
+    std::int64_t used_query_tile_() { return integer_attribute("used_query_tile_"); }
+
+    /// n_candidate_distances_: Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
+    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }
 };
 
 /// Regressor that averages the targets of the k nearest training points.
@@ -4861,6 +6746,328 @@ public:
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// used_query_tile_: Query batch size the last query ran with.
+    std::int64_t used_query_tile_() { return integer_attribute("used_query_tile_"); }
+
+    /// n_candidate_distances_: Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
+    std::int64_t n_candidate_distances_() { return integer_attribute("n_candidate_distances_"); }
+};
+
+/// Find every fitted point within a radius of each query.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RadiusNeighbors : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float, default 1.0: Default search radius; must be positive and finite.
+        std::optional<Value> radius;
+        /// str, default 'euclidean': Any distance that satisfies the triangle inequality, by name.
+        std::optional<Value> metric;
+        /// str, default 'auto': 'auto' and 'rbc' both search the exact random ball cover.
+        std::optional<Value> algorithm;
+        /// float, default 2: Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1.
+        std::optional<Value> p;
+        /// str or None, default None: Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(5);
+            if (radius) pack_values.add("radius", *radius);
+            if (metric) pack_values.add("metric", *metric);
+            if (algorithm) pack_values.add("algorithm", *algorithm);
+            if (p) pack_values.add("p", *p);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RadiusNeighbors(const Params &params = Params()) : Model("RadiusNeighbors", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    RadiusNeighbors &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// n_samples_fit_: Number of fitted samples.
+    std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// Classifier that votes among the training points within a radius.
+///
+/// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RadiusNeighborsClassifier : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float, default 1.0: Range of the neighbor search; must be positive and finite.
+        std::optional<Value> radius;
+        /// str or None, default 'uniform': 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance.
+        std::optional<Value> weights;
+        /// str, default 'auto': Accepted for scikit-learn compatibility; every value runs the same exact search.
+        std::optional<Value> algorithm;
+        /// int, default 30: Accepted for scikit-learn compatibility; no tree is built.
+        std::optional<Value> leaf_size;
+        /// float, default 2: Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1.
+        std::optional<Value> p;
+        /// str, default 'minkowski': A true metric, by name.
+        std::optional<Value> metric;
+        /// int or str or array or None, default None: The label of a query with no training point within `radius`.
+        std::optional<Value> outlier_label;
+        /// dict or None, default None: Accepted for scikit-learn compatibility; no metric here takes extra keywords.
+        std::optional<Value> metric_params;
+        /// int or None, default None: Accepted for scikit-learn compatibility; not read.
+        std::optional<Value> n_jobs;
+        /// str or None, default None: Where the estimator runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(10);
+            if (radius) pack_values.add("radius", *radius);
+            if (weights) pack_values.add("weights", *weights);
+            if (algorithm) pack_values.add("algorithm", *algorithm);
+            if (leaf_size) pack_values.add("leaf_size", *leaf_size);
+            if (p) pack_values.add("p", *p);
+            if (metric) pack_values.add("metric", *metric);
+            if (outlier_label) pack_values.add("outlier_label", *outlier_label);
+            if (metric_params) pack_values.add("metric_params", *metric_params);
+            if (n_jobs) pack_values.add("n_jobs", *n_jobs);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RadiusNeighborsClassifier(const Params &params = Params()) : Model("RadiusNeighborsClassifier", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    RadiusNeighborsClassifier &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+
+    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
+    }
+    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
+    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+
+    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// classes_: Sorted unique labels (a list of lists for a 2-D `y`).
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// n_samples_fit_: Number of training samples.
+    std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// effective_metric_: The metric the search uses.
+    std::string effective_metric_() { return text_attribute("effective_metric_"); }
+};
+
+/// Regressor that averages the targets of the training points within a radius.
+///
+/// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RadiusNeighborsRegressor : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float, default 1.0: Range of the neighbor search; must be positive and finite.
+        std::optional<Value> radius;
+        /// str or None, default 'uniform': 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance.
+        std::optional<Value> weights;
+        /// str, default 'auto': Accepted for scikit-learn compatibility; every value runs the same exact search.
+        std::optional<Value> algorithm;
+        /// int, default 30: Accepted for scikit-learn compatibility; no tree is built.
+        std::optional<Value> leaf_size;
+        /// float, default 2: Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1.
+        std::optional<Value> p;
+        /// str, default 'minkowski': A true metric, by name.
+        std::optional<Value> metric;
+        /// dict or None, default None: Accepted for scikit-learn compatibility; no metric here takes extra keywords.
+        std::optional<Value> metric_params;
+        /// int or None, default None: Accepted for scikit-learn compatibility; not read.
+        std::optional<Value> n_jobs;
+        /// str or None, default None: Where the estimator runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(9);
+            if (radius) pack_values.add("radius", *radius);
+            if (weights) pack_values.add("weights", *weights);
+            if (algorithm) pack_values.add("algorithm", *algorithm);
+            if (leaf_size) pack_values.add("leaf_size", *leaf_size);
+            if (p) pack_values.add("p", *p);
+            if (metric) pack_values.add("metric", *metric);
+            if (metric_params) pack_values.add("metric_params", *metric_params);
+            if (n_jobs) pack_values.add("n_jobs", *n_jobs);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RadiusNeighborsRegressor(const Params &params = Params()) : Model("RadiusNeighborsRegressor", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    RadiusNeighborsRegressor &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+
+    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number.
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// n_samples_fit_: Number of training samples.
+    std::int64_t n_samples_fit_() { return integer_attribute("n_samples_fit_"); }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// effective_metric_: The metric the search uses.
+    std::string effective_metric_() { return text_attribute("effective_metric_"); }
+};
+
+/// Approximate nearest-neighbor index with inverted lists (IVF-Flat).
+///
+/// Role: transformer. Kernels exist for: gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class IVFIndex : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, required: Number of inverted lists the coarse k-means quantizer splits the rows into.
+        std::optional<Value> n_lists;
+        /// int, required: Number of lists scanned per query.
+        std::optional<Value> n_probes;
+        /// int, default 8: Neighbors returned per query.
+        std::optional<Value> n_neighbors;
+        /// int, default 20: Iterations of the coarse quantizer's k-means.
+        std::optional<Value> kmeans_n_iters;
+        /// str or int, default 'sqeuclidean': 'sqeuclidean' (code 0) or 'euclidean' (code 1).
+        std::optional<Value> metric;
+        /// int, default 0: Seed of the coarse quantizer.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where the index is built and searched: None uses this installation's device. Kernels exist for: gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(7);
+            if (n_lists) pack_values.add("n_lists", *n_lists);
+            if (n_probes) pack_values.add("n_probes", *n_probes);
+            if (n_neighbors) pack_values.add("n_neighbors", *n_neighbors);
+            if (kmeans_n_iters) pack_values.add("kmeans_n_iters", *kmeans_n_iters);
+            if (metric) pack_values.add("metric", *metric);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit IVFIndex(const Params &params) : Model("IVFIndex", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    IVFIndex &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// extend(X, y): one more batch over the fitted state; returns the model.
+    IVFIndex &extend(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// centers_: Coarse quantizer centers.
+    template <class T = float>
+    Matrix<T> centers_() { return attribute<T>("centers_"); }
+
+    /// center_norms_: Squared norm of each center.
+    template <class T = float>
+    Matrix<T> center_norms_() { return attribute<T>("center_norms_"); }
+
+    /// list_offsets_: Start of each list in `list_indices_` and `list_data_` (n_lists + 1 values).
+    template <class T = std::int32_t>
+    Matrix<T> list_offsets_() { return attribute<T>("list_offsets_"); }
+
+    /// list_indices_: Original row ids, grouped by list and ascending within each list.
+    template <class T = std::int32_t>
+    Matrix<T> list_indices_() { return attribute<T>("list_indices_"); }
+
+    /// list_data_: The indexed rows, in the order of `list_indices_` (copied from the device at the first read).
+    template <class T = float>
+    Matrix<T> list_data_() { return attribute<T>("list_data_"); }
+
+    /// n_rows_: Number of indexed rows, including rows added by `extend`.
+    std::int64_t n_rows_() { return integer_attribute("n_rows_"); }
+
+    /// n_lists_: The fitted value of `n_lists`.
+    std::int64_t n_lists_() { return integer_attribute("n_lists_"); }
+
+    /// metric_code_: The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.
+    std::int64_t metric_code_() { return integer_attribute("metric_code_"); }
+
+    /// n_candidates_: Set by `search`: how many indexed rows each query scanned.
+    template <class T = std::int32_t>
+    Matrix<T> n_candidates_() { return attribute<T>("n_candidates_"); }
+
+    /// extend_labels_: Set by `extend`: the list each new row joined.
+    template <class T = std::int32_t>
+    Matrix<T> extend_labels_() { return attribute<T>("extend_labels_"); }
 };
 
 /// Partial least squares regression.
@@ -4911,30 +7118,13 @@ public:
     }
 
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
-
-    /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
-    Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
-
-    /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
-    Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void inverse_transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
     /// score(X, y, sample_weight): one number.
@@ -5041,30 +7231,13 @@ public:
     }
 
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
-
-    /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
-    Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
-
-    /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
-    Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void inverse_transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
     /// score(X, y, sample_weight): one number.
@@ -5160,30 +7333,13 @@ public:
     }
 
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
-
-    /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
-    Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
-    }
-
-    /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
-    Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
-    }
-    void inverse_transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
     /// score(X, y, sample_weight): one number.
@@ -6081,6 +8237,89 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
 
+/// Encode numeric categorical features by the target mean of each category.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class TargetEncoder : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str or array, default 'auto': ``'auto'`` takes the categories from the training data.
+        std::optional<Value> categories;
+        /// str, default 'auto': Type of the target; ``'auto'`` infers it from ``y``.
+        std::optional<Value> target_type;
+        /// str or float, default 'auto': Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly.
+        std::optional<Value> smooth;
+        /// int, default 5: Folds for ``fit_transform``.
+        std::optional<Value> cv;
+        /// bool, default True: Shuffle the rows before splitting into folds.
+        std::optional<Value> shuffle;
+        /// int or None, default None: Seed for the shuffle.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(7);
+            if (categories) pack_values.add("categories", *categories);
+            if (target_type) pack_values.add("target_type", *target_type);
+            if (smooth) pack_values.add("smooth", *smooth);
+            if (cv) pack_values.add("cv", *cv);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit TargetEncoder(const Params &params = Params()) : Model("TargetEncoder", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    TargetEncoder &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+
+    /// transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
+    template <class T = float>
+    Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
+    }
+
+    /// n_features_in_: Number of columns seen in fit.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// classes_: The target's classes (a binary or multiclass target); empty for a continuous one.
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// target_type_: ``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y``.
+    std::string target_type_() { return text_attribute("target_type_"); }
+
+    /// target_mean_: The target's mean: one value, or one per class of a multiclass target.
+    template <class T = float>
+    Matrix<T> target_mean_() { return attribute<T>("target_mean_"); }
+
+    /// categories_: Sorted categories of each column, float32: one array per column.
+    std::vector<Matrix<double>> categories_() { return list_attribute("categories_"); }
+
+    /// encodings_: Per-column encoding of each category (times the number of classes for a multiclass target): one array per column.
+    std::vector<Matrix<double>> encodings_() { return list_attribute("encodings_"); }
+};
+
 /// Apply ``log(1 + x)`` to every value.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
@@ -6497,6 +8736,161 @@ public:
     Matrix<T> highly_variable_nbatches_() { return attribute<T>("highly_variable_nbatches_"); }
 };
 
+/// Convert sets of labels to a binary indicator matrix.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class MultiLabelBinarizer : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// array or None, default None: Class labels in the order of the output columns; None uses the sorted union of all labels in fit.
+        std::optional<Value> classes;
+        /// bool, default False: Must be False; True raises ``NotImplementedError``.
+        std::optional<Value> sparse_output;
+        /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(3);
+            if (classes) pack_values.add("classes", *classes);
+            if (sparse_output) pack_values.add("sparse_output", *sparse_output);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit MultiLabelBinarizer(const Params &params = Params()) : Model("MultiLabelBinarizer", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    MultiLabelBinarizer &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+
+    /// fit_transform(X, y): fits the model in place and returns the training rows' transform (I32 [n,k], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    template <class T = std::int32_t>
+    Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
+    }
+
+    /// classes_: Class labels: the sorted union of the labels seen in fit.
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+};
+
+/// Detect doublets (two cells captured as one) in a single-cell count matrix.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Scrublet : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// float, default 2.0: Simulated doublets per observed cell.
+        std::optional<Value> sim_doublet_ratio;
+        /// int or None, default None: Neighbors per cell before the adjustment for the simulated cells; None takes ``round(0.5 * sqrt(n))``.
+        std::optional<Value> n_neighbors;
+        /// float, default 0.1: The fraction of observed cells expected to be doublets.
+        std::optional<Value> expected_doublet_rate;
+        /// float, default 0.02: The uncertainty of ``expected_doublet_rate``, used for the scores' standard errors.
+        std::optional<Value> stdev_doublet_rate;
+        /// int, default 30: PCA components of the embedding; checked against ``min(n_samples, n_genes)`` at the fit.
+        std::optional<Value> n_prin_comps;
+        /// array or None, default None: The genes used for the embedding (one 0 / 1 value per gene, for example the highly variable genes); None uses every gene.
+        std::optional<Value> gene_mask;
+        /// bool, default False: Take ``log10(1 + x)`` of the normalized counts before standardizing.
+        std::optional<Value> log_transform;
+        /// float or None, default None: The score above which a cell is called a doublet; None finds it automatically as the minimum between the two modes of the simulated doublets' score histogram.
+        std::optional<Value> threshold;
+        /// int, default 0: Seed of the doublet simulation.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where the detector runs: ``'cpu'``, a GPU, or None for the default device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(10);
+            if (sim_doublet_ratio) pack_values.add("sim_doublet_ratio", *sim_doublet_ratio);
+            if (n_neighbors) pack_values.add("n_neighbors", *n_neighbors);
+            if (expected_doublet_rate) pack_values.add("expected_doublet_rate", *expected_doublet_rate);
+            if (stdev_doublet_rate) pack_values.add("stdev_doublet_rate", *stdev_doublet_rate);
+            if (n_prin_comps) pack_values.add("n_prin_comps", *n_prin_comps);
+            if (gene_mask) pack_values.add("gene_mask", *gene_mask);
+            if (log_transform) pack_values.add("log_transform", *log_transform);
+            if (threshold) pack_values.add("threshold", *threshold);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Scrublet(const Params &params = Params()) : Model("Scrublet", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    Scrublet &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
+    template <class T = std::int32_t>
+    Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+    }
+
+    /// n_features_in_: Number of genes seen in fit.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// threshold_: The threshold used.
+    double threshold_() { return scalar_attribute("threshold_"); }
+
+    /// detected_doublet_rate_: The fraction of observed cells called doublets.
+    double detected_doublet_rate_() { return scalar_attribute("detected_doublet_rate_"); }
+
+    /// detectable_doublet_fraction_: The fraction of simulated doublets above the threshold.
+    double detectable_doublet_fraction_() { return scalar_attribute("detectable_doublet_fraction_"); }
+
+    /// overall_doublet_rate_: ``detected_doublet_rate_ / detectable_doublet_fraction_``; NaN when no simulated doublet is above the threshold.
+    double overall_doublet_rate_() { return scalar_attribute("overall_doublet_rate_"); }
+
+    /// n_neighbors_: The neighbor count before the adjustment.
+    std::int64_t n_neighbors_() { return integer_attribute("n_neighbors_"); }
+
+    /// doublet_scores_: Each observed cell's doublet score.
+    template <class T = float>
+    Matrix<T> doublet_scores_() { return attribute<T>("doublet_scores_"); }
+
+    /// doublet_errors_: The scores' standard errors.
+    template <class T = float>
+    Matrix<T> doublet_errors_() { return attribute<T>("doublet_errors_"); }
+
+    /// doublet_scores_sim_: The simulated doublets' scores.
+    template <class T = float>
+    Matrix<T> doublet_scores_sim_() { return attribute<T>("doublet_scores_sim_"); }
+
+    /// doublet_errors_sim_: The simulated doublets' standard errors.
+    template <class T = float>
+    Matrix<T> doublet_errors_sim_() { return attribute<T>("doublet_errors_sim_"); }
+
+    /// z_scores_: ``(doublet_scores_ - threshold_) / doublet_errors_``.
+    template <class T = float>
+    Matrix<T> z_scores_() { return attribute<T>("z_scores_"); }
+
+    /// doublet_parents_: The two observed cells each simulated doublet was made from.
+    template <class T = std::int32_t>
+    Matrix<T> doublet_parents_() { return attribute<T>("doublet_parents_"); }
+
+    /// predicted_doublets_: 1 for a cell called a doublet, 0 otherwise.
+    template <class T = std::int32_t>
+    Matrix<T> predicted_doublets_() { return attribute<T>("predicted_doublets_"); }
+};
+
 /// Standardize features by removing the mean and scaling to unit variance.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
@@ -6584,6 +8978,12 @@ public:
     /// scale_: Per-feature scale; None when `with_std=False`.
     template <class T = float>
     Matrix<T> scale_() { return attribute<T>("scale_"); }
+
+    /// n_samples_seen_: Rows seen; served as an int for an unweighted fit without NaN.
+    std::int64_t n_samples_seen_() { return integer_attribute("n_samples_seen_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Scale each feature to a given range.
@@ -6682,6 +9082,16 @@ public:
     /// min_: Per-feature offset.
     template <class T = float>
     Matrix<T> min_() { return attribute<T>("min_"); }
+
+    /// clip_: The `clip` setting captured by the fit.
+    bool clip_() { return flag_attribute("clip_"); }
+
+    /// feature_range_: `feature_range` as rounded to float32.
+    template <class T = double>
+    Matrix<T> feature_range_() { return attribute<T>("feature_range_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 };
 
 /// Feature selector that removes low-variance features.
@@ -6733,6 +9143,9 @@ public:
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 
     /// variances_: Variance of each column.
     template <class T = float>
@@ -6791,6 +9204,9 @@ public:
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// numeric_mode_: The numeric mode used by the fit.
+    std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 
     /// scores_: Score of each column.
     template <class T = float>
@@ -7679,6 +10095,16 @@ public:
     template <class T = float>
     Matrix<T> embedding_() { return attribute<T>("embedding_"); }
 
+    /// n_components_: Number of eigenvectors used.
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
+
+    /// n_iter_assign_: Iterations of the 'discretize' label assignment; set only for it.
+    std::int64_t n_iter_assign_() { return integer_attribute("n_iter_assign_"); }
+
+    /// affinity_matrix_: The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'.
+    template <class T = float>
+    Matrix<T> affinity_matrix_() { return attribute<T>("affinity_matrix_"); }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -7746,8 +10172,608 @@ public:
     template <class T = float>
     Matrix<T> embedding_() { return attribute<T>("embedding_"); }
 
+    /// affinity_matrix_: The dense affinity matrix built for affinity='rbf'.
+    template <class T = float>
+    Matrix<T> affinity_matrix_() { return attribute<T>("affinity_matrix_"); }
+
+    /// n_neighbors_: Number of neighbors used, for the nearest-neighbor affinities.
+    std::int64_t n_neighbors_() { return integer_attribute("n_neighbors_"); }
+
+    /// gamma_: The RBF coefficient used, for affinity='rbf'.
+    double gamma_() { return scalar_attribute("gamma_"); }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// K-fold cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class KFold : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 5: Number of folds, at least 2.
+        std::optional<Value> n_splits;
+        /// bool, default False: Shuffle the rows before splitting into folds.
+        std::optional<Value> shuffle;
+        /// int or None, default None: Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(4);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit KFold(const Params &params = Params()) : Model("KFold", params.pack()) {
+    }
+};
+
+/// Stratified k-fold cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class StratifiedKFold : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 5: Number of folds, at least 2.
+        std::optional<Value> n_splits;
+        /// bool, default False: Shuffle each class's rows before assigning folds.
+        std::optional<Value> shuffle;
+        /// int or None, default None: Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(4);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit StratifiedKFold(const Params &params = Params()) : Model("StratifiedKFold", params.pack()) {
+    }
+};
+
+/// K-fold cross-validator that keeps each group in a single fold.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GroupKFold : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 5: Number of folds, at least 2 and at most the number of groups.
+        std::optional<Value> n_splits;
+        /// bool, default False: Shuffle the groups before splitting.
+        std::optional<Value> shuffle;
+        /// int or None, default None: Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(4);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GroupKFold(const Params &params = Params()) : Model("GroupKFold", params.pack()) {
+    }
+};
+
+/// Stratified k-fold cross-validator that keeps each group in a single fold.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class StratifiedGroupKFold : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 5: Number of folds, at least 2.
+        std::optional<Value> n_splits;
+        /// bool, default False: Shuffle the group order instead of sorting it.
+        std::optional<Value> shuffle;
+        /// int or None, default None: Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(4);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (shuffle) pack_values.add("shuffle", *shuffle);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit StratifiedGroupKFold(const Params &params = Params()) : Model("StratifiedGroupKFold", params.pack()) {
+    }
+};
+
+/// Time-series cross-validator with expanding training windows.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class TimeSeriesSplit : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 5: Number of splits, at least 2.
+        std::optional<Value> n_splits;
+        /// int or None, default None: Largest training window; older rows are dropped beyond it.
+        std::optional<Value> max_train_size;
+        /// int or None, default None: Rows per test block. None means n_samples // (n_splits + 1).
+        std::optional<Value> test_size;
+        /// int, default 0: Rows left out between the end of each training window and its test block.
+        std::optional<Value> gap;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(5);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (max_train_size) pack_values.add("max_train_size", *max_train_size);
+            if (test_size) pack_values.add("test_size", *test_size);
+            if (gap) pack_values.add("gap", *gap);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit TimeSeriesSplit(const Params &params = Params()) : Model("TimeSeriesSplit", params.pack()) {
+    }
+};
+
+/// Leave-one-out cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LeaveOneOut : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(1);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LeaveOneOut(const Params &params = Params()) : Model("LeaveOneOut", params.pack()) {
+    }
+};
+
+/// Leave-P-out cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LeavePOut : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, required: Size of each test set; must be less than the number of rows.
+        std::optional<Value> p;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (p) pack_values.add("p", *p);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LeavePOut(const Params &params) : Model("LeavePOut", params.pack()) {
+    }
+};
+
+/// Leave-one-group-out cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LeaveOneGroupOut : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(1);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LeaveOneGroupOut(const Params &params = Params()) : Model("LeaveOneGroupOut", params.pack()) {
+    }
+};
+
+/// Leave-P-groups-out cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LeavePGroupsOut : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, required: Number of groups in each test set; must be less than the number of distinct groups.
+        std::optional<Value> n_groups;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (n_groups) pack_values.add("n_groups", *n_groups);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LeavePGroupsOut(const Params &params) : Model("LeavePGroupsOut", params.pack()) {
+    }
+};
+
+/// Cross-validator with user-defined folds.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class PredefinedSplit : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// array or list of numbers, required: The fold of each row, or -1 (the row is never tested).
+        std::optional<Value> test_fold;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (test_fold) pack_values.add("test_fold", *test_fold);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit PredefinedSplit(const Params &params) : Model("PredefinedSplit", params.pack()) {
+    }
+};
+
+/// Random permutation cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class ShuffleSplit : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 10: Number of splits.
+        std::optional<Value> n_splits;
+        /// float or int or None, default None: A float in (0, 1) is a fraction of the rows (rounded up), an int an absolute count. None means the complement of train_size, or 0.1 when both are None.
+        std::optional<Value> test_size;
+        /// float or int or None, default None: A float in (0, 1) is a fraction of the rows (rounded down), an int an absolute count. None means the complement of test_size.
+        std::optional<Value> train_size;
+        /// int or None, default None: Seed for the permutations.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(5);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (test_size) pack_values.add("test_size", *test_size);
+            if (train_size) pack_values.add("train_size", *train_size);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit ShuffleSplit(const Params &params = Params()) : Model("ShuffleSplit", params.pack()) {
+    }
+};
+
+/// Shuffle-split cross-validator over groups.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class GroupShuffleSplit : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 10: Number of splits.
+        std::optional<Value> n_splits;
+        /// float or int or None, default None: Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are None.
+        std::optional<Value> test_size;
+        /// float or int or None, default None: Fraction or number of groups in the training set. None means the complement of test_size.
+        std::optional<Value> train_size;
+        /// int or None, default None: Seed for the permutations.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(5);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (test_size) pack_values.add("test_size", *test_size);
+            if (train_size) pack_values.add("train_size", *train_size);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit GroupShuffleSplit(const Params &params = Params()) : Model("GroupShuffleSplit", params.pack()) {
+    }
+};
+
+/// Stratified random-permutation cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class StratifiedShuffleSplit : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 10: Number of splits.
+        std::optional<Value> n_splits;
+        /// float or int or None, default None: Fraction or number of rows in the test set. None means the complement of train_size, or 0.1 when both are None.
+        std::optional<Value> test_size;
+        /// float or int or None, default None: Fraction or number of rows in the training set. None means the complement of test_size.
+        std::optional<Value> train_size;
+        /// int or None, default None: Seed for the permutations.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(5);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (test_size) pack_values.add("test_size", *test_size);
+            if (train_size) pack_values.add("train_size", *train_size);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit StratifiedShuffleSplit(const Params &params = Params()) : Model("StratifiedShuffleSplit", params.pack()) {
+    }
+};
+
+/// Repeated k-fold cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RepeatedKFold : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 5: Number of folds per repeat, at least 2.
+        std::optional<Value> n_splits;
+        /// int, default 10: Number of repeats, at least 1.
+        std::optional<Value> n_repeats;
+        /// int or None, default None: Seed that fixes every repeat's shuffle.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(4);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (n_repeats) pack_values.add("n_repeats", *n_repeats);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RepeatedKFold(const Params &params = Params()) : Model("RepeatedKFold", params.pack()) {
+    }
+};
+
+/// Repeated stratified k-fold cross-validator.
+///
+/// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RepeatedStratifiedKFold : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 5: Number of folds per repeat, at least 2.
+        std::optional<Value> n_splits;
+        /// int, default 10: Number of repeats, at least 1.
+        std::optional<Value> n_repeats;
+        /// int or None, default None: Seed that fixes every repeat's shuffle.
+        std::optional<Value> random_state;
+        /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(4);
+            if (n_splits) pack_values.add("n_splits", *n_splits);
+            if (n_repeats) pack_values.add("n_repeats", *n_repeats);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RepeatedStratifiedKFold(const Params &params = Params()) : Model("RepeatedStratifiedKFold", params.pack()) {
+    }
+};
+
+/// Grid of parameter combinations, iterated as dicts.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class ParameterGrid : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// dict or list of numbers, required: Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values).
+        std::optional<Grid> param_grid;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit ParameterGrid(const Params &params) : Model("ParameterGrid", params.pack()) {
+        if (params.param_grid) apply_grid(*params.param_grid);
+    }
+};
+
+/// Random sample of parameter combinations, iterated as dicts.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class ParameterSampler : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// dict or list of numbers, required: Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid.
+        std::optional<Grid> param_distributions;
+        /// int, required: Number of combinations to sample.
+        std::optional<Value> n_iter;
+        /// int or None, default None: Seed for the sampling.
+        std::optional<Value> random_state;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(2);
+            if (n_iter) pack_values.add("n_iter", *n_iter);
+            if (random_state) pack_values.add("random_state", *random_state);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
+    explicit ParameterSampler(const Params &params) : Model("ParameterSampler", params.pack()) {
+        if (params.param_distributions) apply_grid(*params.param_distributions);
+    }
+};
+
+/// Configuration of a permutation version of a hypothesis test.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class PermutationMethod : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int or float, default 9999: The number of random arrangements; float('inf') enumerates every arrangement.
+        std::optional<Value> n_resamples;
+        /// int or None, default None: Accepted for compatibility; it has no effect.
+        std::optional<Value> batch;
+        /// int or None, default None: Seed of the arrangements (the legacy name of rng).
+        std::optional<Value> random_state;
+        /// int or None, default None: Seed of the arrangements. None uses seed 0.
+        std::optional<Value> rng;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(4);
+            if (n_resamples) pack_values.add("n_resamples", *n_resamples);
+            if (batch) pack_values.add("batch", *batch);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (rng) pack_values.add("rng", *rng);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit PermutationMethod(const Params &params = Params()) : Model("PermutationMethod", params.pack()) {
+    }
+};
+
+/// Configuration of a Monte Carlo version of a hypothesis test.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class MonteCarloMethod : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 9999: The number of Monte Carlo samples.
+        std::optional<Value> n_resamples;
+        /// int or None, default None: Accepted for compatibility; it has no effect.
+        std::optional<Value> batch;
+        /// None, default None: Only None: the null samples are standard normal.
+        std::optional<Value> rvs;
+        /// int or None, default None: Seed of the draws. None uses seed 0.
+        std::optional<Value> rng;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(4);
+            if (n_resamples) pack_values.add("n_resamples", *n_resamples);
+            if (batch) pack_values.add("batch", *batch);
+            if (rvs) pack_values.add("rvs", *rvs);
+            if (rng) pack_values.add("rng", *rng);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit MonteCarloMethod(const Params &params = Params()) : Model("MonteCarloMethod", params.pack()) {
+    }
 };
 
 /// A single classification tree (CART).
@@ -7854,6 +10880,24 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
     }
 
+    /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void apply(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
@@ -7863,6 +10907,24 @@ public:
     /// classes_: Class labels seen in `fit`.
     template <class T = double>
     Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
+    std::string inference_engine_() { return text_attribute("inference_engine_"); }
+
+    /// feature_importances_: Impurity importances (a DecisionTree's fit does not compute them).
+    template <class T = float>
+    Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
+
+    /// oob_score_: Out-of-bag score (a DecisionTree has none).
+    double oob_score_() { return scalar_attribute("oob_score_"); }
+
+    /// oob_decision_function_: Out-of-bag class probabilities (a DecisionTree has none).
+    template <class T = double>
+    Matrix<T> oob_decision_function_() { return attribute<T>("oob_decision_function_"); }
 };
 
 /// A single regression tree (CART).
@@ -7953,8 +11015,140 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
+    /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void apply(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 77, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
+    std::string inference_engine_() { return text_attribute("inference_engine_"); }
+
+    /// feature_importances_: Impurity importances (a DecisionTree's fit does not compute them).
+    template <class T = float>
+    Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
+
+    /// oob_score_: Out-of-bag score (a DecisionTree has none).
+    double oob_score_() { return scalar_attribute("oob_score_"); }
+
+    /// oob_prediction_: Out-of-bag predictions (a DecisionTree has none).
+    template <class T = double>
+    Matrix<T> oob_prediction_() { return attribute<T>("oob_prediction_"); }
+};
+
+/// An unsupervised embedding by totally random trees.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class RandomTreesEmbedding : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 100: Number of trees.
+        std::optional<Value> n_estimators;
+        /// int or None, default 5: Maximum depth of each tree.
+        std::optional<Value> max_depth;
+        /// int, default 2: Minimum number of rows a node needs before it can be split.
+        std::optional<Value> min_samples_split;
+        /// int, default 1: Minimum number of rows in each leaf.
+        std::optional<Value> min_samples_leaf;
+        /// float, default 0.0: Stored for scikit-learn compatibility; not used by the fit.
+        std::optional<Value> min_weight_fraction_leaf;
+        /// int or None, default None: Grow each tree best-first to at most this many leaves.
+        std::optional<Value> max_leaf_nodes;
+        /// float, default 0.0: A node is split only if the split decreases impurity by at least this much.
+        std::optional<Value> min_impurity_decrease;
+        /// bool, default False: Only False is accepted: the embedding is a dense float64 array.
+        std::optional<Value> sparse_output;
+        /// None, default None: Only None is accepted.
+        std::optional<Value> n_jobs;
+        /// int or None, default None: Seed for the random targets and the trees; None means seed 0.
+        std::optional<Value> random_state;
+        /// int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;
+        /// bool, default False: Only False is accepted.
+        std::optional<Value> warm_start;
+        /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and transforms. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(14);
+            if (n_estimators) pack_values.add("n_estimators", *n_estimators);
+            if (max_depth) pack_values.add("max_depth", *max_depth);
+            if (min_samples_split) pack_values.add("min_samples_split", *min_samples_split);
+            if (min_samples_leaf) pack_values.add("min_samples_leaf", *min_samples_leaf);
+            if (min_weight_fraction_leaf) pack_values.add("min_weight_fraction_leaf", *min_weight_fraction_leaf);
+            if (max_leaf_nodes) pack_values.add("max_leaf_nodes", *max_leaf_nodes);
+            if (min_impurity_decrease) pack_values.add("min_impurity_decrease", *min_impurity_decrease);
+            if (sparse_output) pack_values.add("sparse_output", *sparse_output);
+            if (n_jobs) pack_values.add("n_jobs", *n_jobs);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (verbose) pack_values.add("verbose", *verbose);
+            if (warm_start) pack_values.add("warm_start", *warm_start);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit RandomTreesEmbedding(const Params &params = Params()) : Model("RandomTreesEmbedding", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    RandomTreesEmbedding &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+
+    /// transform(X): F64 [n,w] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// apply(X): I32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void apply(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 76, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// n_features_in_: Number of features seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// n_trees_: Number of trees.
+    std::int64_t n_trees_() { return integer_attribute("n_trees_"); }
+
+    /// n_output_features_: Width of the embedding: the total number of leaves.
+    std::int64_t n_output_features_() { return integer_attribute("n_output_features_"); }
 };
 
 /// t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
@@ -8038,6 +11232,10 @@ public:
     /// n_iter_: Number of iterations run (always `max_iter`).
     double n_iter_() { return scalar_attribute("n_iter_"); }
 
+    /// fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -8110,6 +11308,12 @@ public:
         return *this;
     }
 
+    /// partial_fit(X, y, sample_weight): one more batch over the fitted state; returns the model.
+    MiniBatchKMeans &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
     /// fit_predict(X, y, sample_weight): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     template <class T = std::int32_t>
     Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -8165,6 +11369,10 @@ public:
 
     /// n_iter_: Number of passes over the data.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// fit_loop_: The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -8278,6 +11486,10 @@ public:
     /// inertia_: Sum of squared distances of the training rows to their cluster center.
     double inertia_() { return scalar_attribute("inertia_"); }
 
+    /// tree_nodes_: The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label.
+    template <class T = std::int32_t>
+    Matrix<T> tree_nodes_() { return attribute<T>("tree_nodes_"); }
+
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 };
@@ -8357,6 +11569,9 @@ public:
     /// labels_: Cluster of each training row.
     template <class T = std::int32_t>
     Matrix<T> labels_() { return attribute<T>("labels_"); }
+
+    /// bandwidth_: Bandwidth used, given or estimated.
+    double bandwidth_() { return scalar_attribute("bandwidth_"); }
 
     /// n_iter_: Largest number of iterations over the seeds.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
@@ -8560,6 +11775,10 @@ public:
     template <class T = float>
     Matrix<T> affinity_matrix_() { return attribute<T>("affinity_matrix_"); }
 
+    /// message_diag_: Diagonals of the final messages: the availabilities A[i, i], then the responsibilities R[i, i].
+    template <class T = float>
+    Matrix<T> message_diag_() { return attribute<T>("message_diag_"); }
+
     /// n_iter_: Number of iterations run.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
@@ -8696,6 +11915,35 @@ public:
     template <class T = float>
     Matrix<T> means_() { return attribute<T>("means_"); }
 
+    /// mean_precision_: Precision of each component's mean.
+    template <class T = float>
+    Matrix<T> mean_precision_() { return attribute<T>("mean_precision_"); }
+
+    /// mean_prior_: Prior on the means (the mean of X when None was given).
+    template <class T = float>
+    Matrix<T> mean_prior_() { return attribute<T>("mean_prior_"); }
+
+    /// weight_concentration_prior_: Dirichlet concentration of each component's weight used by the fit.
+    double weight_concentration_prior_() { return scalar_attribute("weight_concentration_prior_"); }
+
+    /// mean_precision_prior_: Precision prior on the means used by the fit.
+    double mean_precision_prior_() { return scalar_attribute("mean_precision_prior_"); }
+
+    /// degrees_of_freedom_prior_: Prior on the Wishart degrees of freedom used by the fit.
+    double degrees_of_freedom_prior_() { return scalar_attribute("degrees_of_freedom_prior_"); }
+
+    /// weight_concentration_: The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'.
+    template <class T = float>
+    Matrix<T> weight_concentration_() { return attribute<T>("weight_concentration_"); }
+
+    /// degrees_of_freedom_: Wishart degrees of freedom of each component (one value for 'tied').
+    template <class T = float>
+    Matrix<T> degrees_of_freedom_() { return attribute<T>("degrees_of_freedom_"); }
+
+    /// covariance_prior_: Prior on the covariances, in the shape of `covariance_type`.
+    template <class T = float>
+    Matrix<T> covariance_prior_() { return attribute<T>("covariance_prior_"); }
+
     /// lower_bound_: Lower bound of the best fit's evidence.
     double lower_bound_() { return scalar_attribute("lower_bound_"); }
 
@@ -8708,6 +11956,383 @@ public:
     /// labels_: Component of each training row.
     template <class T = std::int32_t>
     Matrix<T> labels_() { return attribute<T>("labels_"); }
+
+    /// n_features_in_: Number of features seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// Harmony batch integration of a cell embedding.
+///
+/// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Harmony : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int or None, default None: Number of soft clusters; None uses min(round(n_samples / 30), 100), at least 1.
+        std::optional<Value> n_clusters;
+        /// float or list of numbers or None, default 2.0: Diversity penalty, one value for every batch covariate or one per covariate. None is 2.0.
+        std::optional<Value> theta;
+        /// float, default 0.1: Width of the soft clustering; larger values give softer assignments.
+        std::optional<Value> sigma;
+        /// float or list of numbers or None, default None: Ridge penalty of the correction, one value or one per covariate; None (or -1) estimates it from alpha.
+        std::optional<Value> lamb;
+        /// float, default 0.2: Scale of the estimated ridge penalty when lamb is None; must be positive.
+        std::optional<Value> alpha;
+        /// float, default 0.0: Protection of small batches.
+        std::optional<Value> tau;
+        /// float, default 0.05: Fraction of the cells updated together.
+        std::optional<Value> block_size;
+        /// int, default 10: Maximum number of cluster-and-correct rounds.
+        std::optional<Value> max_iter_harmony;
+        /// int, default 4: Maximum number of clustering iterations in a round.
+        std::optional<Value> max_iter_kmeans;
+        /// float, default 0.001: Relative change of the objective that ends a round's clustering.
+        std::optional<Value> epsilon_cluster;
+        /// float, default 0.01: Relative decrease of the objective between rounds that ends the fit.
+        std::optional<Value> epsilon_harmony;
+        /// int or float or bool or str or list of numbers or array or None, default None: Batch labels (of any covariate) whose cells are not moved; None corrects every batch.
+        std::optional<Value> reference_values;
+        /// int or None, default 0: Seed of the k-means initialization and of the update order; None is 0.
+        std::optional<Value> random_state;
+        /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(15);
+            if (n_clusters) pack_values.add("n_clusters", *n_clusters);
+            if (theta) pack_values.add("theta", *theta);
+            if (sigma) pack_values.add("sigma", *sigma);
+            if (lamb) pack_values.add("lamb", *lamb);
+            if (alpha) pack_values.add("alpha", *alpha);
+            if (tau) pack_values.add("tau", *tau);
+            if (block_size) pack_values.add("block_size", *block_size);
+            if (max_iter_harmony) pack_values.add("max_iter_harmony", *max_iter_harmony);
+            if (max_iter_kmeans) pack_values.add("max_iter_kmeans", *max_iter_kmeans);
+            if (epsilon_cluster) pack_values.add("epsilon_cluster", *epsilon_cluster);
+            if (epsilon_harmony) pack_values.add("epsilon_harmony", *epsilon_harmony);
+            if (reference_values) pack_values.add("reference_values", *reference_values);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit Harmony(const Params &params = Params()) : Model("Harmony", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    Harmony &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+
+    /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,d], sized by the core before the fit; T: the element type wanted).
+    template <class T = float>
+    Matrix<T> fit_transform(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords);
+    }
+
+    /// embedding_: The batch-corrected embedding.
+    template <class T = float>
+    Matrix<T> embedding_() { return attribute<T>("embedding_"); }
+
+    /// R_: Soft cluster assignment of each cell (rows sum to one).
+    template <class T = float>
+    Matrix<T> R_() { return attribute<T>("R_"); }
+
+    /// cluster_centers_: Unit-norm cluster centroids of the last round.
+    template <class T = float>
+    Matrix<T> cluster_centers_() { return attribute<T>("cluster_centers_"); }
+
+    /// objective_: Objective after the initialization and after each round.
+    template <class T = double>
+    Matrix<T> objective_() { return attribute<T>("objective_"); }
+
+    /// n_iter_: Number of rounds run.
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// converged_: Whether the objective converged before max_iter_harmony rounds.
+    bool converged_() { return flag_attribute("converged_"); }
+
+    /// n_clusters_: Number of clusters used.
+    std::int64_t n_clusters_() { return integer_attribute("n_clusters_"); }
+
+    /// n_features_in_: Number of embedding dimensions seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// Self-organizing map (Kohonen map) as trained by FlowSOM.
+///
+/// Role: clusterer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class SelfOrganizingMap : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 10: Width of the map grid.
+        std::optional<Value> xdim;
+        /// int, default 10: Height of the map grid.
+        std::optional<Value> ydim;
+        /// int, default 10: Number of passes over the data.
+        std::optional<Value> rlen;
+        /// int, default 1: Number of training runs.
+        std::optional<Value> mst;
+        /// tuple of numbers or list of numbers, default (0.05, 0.01): Start and end learning rate of online training.
+        std::optional<Value> alpha;
+        /// tuple of numbers or list of numbers or None, default None: Start and end neighbourhood radius, in grid steps; None uses the 0.67 quantile of the map distances down to 0.
+        std::optional<Value> radius;
+        /// int or str, default 2: Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'.
+        std::optional<Value> distf;
+        /// str, default 'bubble': 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance.
+        std::optional<Value> neighborhood;
+        /// str, default 'batch': 'online' is FlowSOM's training; 'batch' assigns every row in each pass.
+        std::optional<Value> training;
+        /// bool or str, default False: Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca').
+        std::optional<Value> init;
+        /// str or None, default None: The initialization used when init=True: 'pca'.
+        std::optional<Value> initf;
+        /// bool, default True: Whether fit maps the rows to their nearest codes.
+        std::optional<Value> map;
+        /// array or None, default None: Explicit initial codes, of shape (xdim * ydim, n_features), with init=False.
+        std::optional<Value> codes;
+        /// array or None, default None: Positive weight of each feature.
+        std::optional<Value> importance;
+        /// int or None, default None: Seed of the row draws; None is 0.
+        std::optional<Value> seed;
+        /// int or None, default None: Another name for seed; give one of them.
+        std::optional<Value> random_state;
+        /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(18);
+            if (xdim) pack_values.add("xdim", *xdim);
+            if (ydim) pack_values.add("ydim", *ydim);
+            if (rlen) pack_values.add("rlen", *rlen);
+            if (mst) pack_values.add("mst", *mst);
+            if (alpha) pack_values.add("alpha", *alpha);
+            if (radius) pack_values.add("radius", *radius);
+            if (distf) pack_values.add("distf", *distf);
+            if (neighborhood) pack_values.add("neighborhood", *neighborhood);
+            if (training) pack_values.add("training", *training);
+            if (init) pack_values.add("init", *init);
+            if (initf) pack_values.add("initf", *initf);
+            if (map) pack_values.add("map", *map);
+            if (codes) pack_values.add("codes", *codes);
+            if (importance) pack_values.add("importance", *importance);
+            if (seed) pack_values.add("seed", *seed);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit SelfOrganizingMap(const Params &params = Params()) : Model("SelfOrganizingMap", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    SelfOrganizingMap &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
+    template <class T = std::int32_t>
+    Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
+    }
+
+    /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, out, keywords);
+    }
+
+    /// codes_: The trained codes.
+    template <class T = float>
+    Matrix<T> codes_() { return attribute<T>("codes_"); }
+
+    /// cluster_labels_: Index of each training row's nearest code.
+    template <class T = std::int32_t>
+    Matrix<T> cluster_labels_() { return attribute<T>("cluster_labels_"); }
+
+    /// labels_: The same as cluster_labels_.
+    template <class T = std::int32_t>
+    Matrix<T> labels_() { return attribute<T>("labels_"); }
+
+    /// distances_: Distance of each training row to its code, by distf.
+    template <class T = float>
+    Matrix<T> distances_() { return attribute<T>("distances_"); }
+
+    /// radius_: Start radius used.
+    double radius_() { return scalar_attribute("radius_"); }
+
+    /// n_features_in_: Number of features seen in `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering.
+///
+/// Role: clusterer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class FlowSOM : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// int, default 10: Number of metaclusters.
+        std::optional<Value> n_clusters;
+        /// int, default 10: Width of the map grid.
+        std::optional<Value> xdim;
+        /// int, default 10: Height of the map grid.
+        std::optional<Value> ydim;
+        /// int, default 10: Number of passes over the data.
+        std::optional<Value> rlen;
+        /// int, default 1: Number of training runs.
+        std::optional<Value> mst;
+        /// tuple of numbers or list of numbers, default (0.05, 0.01): Start and end learning rate of online training.
+        std::optional<Value> alpha;
+        /// tuple of numbers or list of numbers or None, default None: Start and end neighbourhood radius, in grid steps; None uses the 0.67 quantile of the map distances down to 0.
+        std::optional<Value> radius;
+        /// int or str, default 2: Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'.
+        std::optional<Value> distf;
+        /// str, default 'bubble': 'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance.
+        std::optional<Value> neighborhood;
+        /// str, default 'batch': 'online' is FlowSOM's training; 'batch' assigns every row in each pass.
+        std::optional<Value> training;
+        /// bool or str, default False: Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca').
+        std::optional<Value> init;
+        /// str or None, default None: The initialization used when init=True: 'pca'.
+        std::optional<Value> initf;
+        /// array or None, default None: Explicit initial codes, of shape (xdim * ydim, n_features), with init=False.
+        std::optional<Value> codes;
+        /// array or None, default None: Positive weight of each feature.
+        std::optional<Value> importance;
+        /// int or None, default None: Number of clusters of each repetition; None uses n_clusters.
+        std::optional<Value> K;
+        /// int, default 100: Number of repetitions.
+        std::optional<Value> H;
+        /// float, default 0.9: Fraction of the codes each repetition clusters.
+        std::optional<Value> resample_proportion;
+        /// str, default 'average': Linkage of the repetitions' and the final hierarchical clusterings.
+        std::optional<Value> linkage;
+        /// int or None, default None: Seed of the row draws and the consensus samples; None is 0.
+        std::optional<Value> seed;
+        /// int or None, default None: Another name for seed; give one of them.
+        std::optional<Value> random_state;
+        /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the computation runs: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(22);
+            if (n_clusters) pack_values.add("n_clusters", *n_clusters);
+            if (xdim) pack_values.add("xdim", *xdim);
+            if (ydim) pack_values.add("ydim", *ydim);
+            if (rlen) pack_values.add("rlen", *rlen);
+            if (mst) pack_values.add("mst", *mst);
+            if (alpha) pack_values.add("alpha", *alpha);
+            if (radius) pack_values.add("radius", *radius);
+            if (distf) pack_values.add("distf", *distf);
+            if (neighborhood) pack_values.add("neighborhood", *neighborhood);
+            if (training) pack_values.add("training", *training);
+            if (init) pack_values.add("init", *init);
+            if (initf) pack_values.add("initf", *initf);
+            if (codes) pack_values.add("codes", *codes);
+            if (importance) pack_values.add("importance", *importance);
+            if (K) pack_values.add("K", *K);
+            if (H) pack_values.add("H", *H);
+            if (resample_proportion) pack_values.add("resample_proportion", *resample_proportion);
+            if (linkage) pack_values.add("linkage", *linkage);
+            if (seed) pack_values.add("seed", *seed);
+            if (random_state) pack_values.add("random_state", *random_state);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit FlowSOM(const Params &params = Params()) : Model("FlowSOM", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it.
+    FlowSOM &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
+        return *this;
+    }
+
+    /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
+    template <class T = std::int32_t>
+    Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, Input(), Input(), keywords);
+    }
+
+    /// predict(X): I32 [n] rows, role cluster_labels, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int32_t>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, out, keywords);
+    }
+
+    /// codes_: The trained codes.
+    template <class T = float>
+    Matrix<T> codes_() { return attribute<T>("codes_"); }
+
+    /// cluster_labels_: Index of each training row's code.
+    template <class T = std::int32_t>
+    Matrix<T> cluster_labels_() { return attribute<T>("cluster_labels_"); }
+
+    /// distances_: Distance of each training row to its code, by distf.
+    template <class T = float>
+    Matrix<T> distances_() { return attribute<T>("distances_"); }
+
+    /// metaclustering_: Metacluster of each code.
+    template <class T = std::int32_t>
+    Matrix<T> metaclustering_() { return attribute<T>("metaclustering_"); }
+
+    /// metacluster_labels_: Metacluster of each training row.
+    template <class T = std::int32_t>
+    Matrix<T> metacluster_labels_() { return attribute<T>("metacluster_labels_"); }
+
+    /// labels_: The same as metacluster_labels_.
+    template <class T = std::int32_t>
+    Matrix<T> labels_() { return attribute<T>("labels_"); }
+
+    /// consensus_matrix_: Share of the repetitions drawing both codes that clustered them together.
+    template <class T = float>
+    Matrix<T> consensus_matrix_() { return attribute<T>("consensus_matrix_"); }
+
+    /// mst_edges_: Edges of the minimum spanning tree of the codes, each as (parent, code).
+    template <class T = std::int32_t>
+    Matrix<T> mst_edges_() { return attribute<T>("mst_edges_"); }
+
+    /// mst_lengths_: Euclidean length of each edge.
+    template <class T = float>
+    Matrix<T> mst_lengths_() { return attribute<T>("mst_lengths_"); }
+
+    /// radius_: Start radius used.
+    double radius_() { return scalar_attribute("radius_"); }
+
+    /// n_clusters_: Number of metaclusters.
+    std::int64_t n_clusters_() { return integer_attribute("n_clusters_"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -8890,12 +12515,14 @@ public:
     }
 
     /// fit(X, y): fits the model in place and returns it.
+    /// Keywords (by name): W (array or None, default None): Starting W, of shape (n_samples, n_components); read with init='custom' only.; H (array or None, default None): Starting H, of shape (n_components, n_features); read with init='custom' only..
     NMF &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
+    /// Keywords (by name): W (array or None, default None): Starting W, of shape (n_samples, n_components); read with init='custom' only.; H (array or None, default None): Starting H, of shape (n_components, n_features); read with init='custom' only..
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -8931,6 +12558,10 @@ public:
 
     /// reconstruction_err_: The beta divergence between X and W @ H.
     double reconstruction_err_() { return scalar_attribute("reconstruction_err_"); }
+
+    /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -9180,6 +12811,7 @@ public:
     }
 
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -9189,6 +12821,7 @@ public:
     }
 
     /// inverse_transform(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): copy (bool, default True): Accepted for scikit-learn compatibility; the input is never modified..
     template <class T = float>
     Matrix<T> inverse_transform(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_INVERSE_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -9215,6 +12848,10 @@ public:
 
     /// n_iter_: Number of iterations run.
     double n_iter_() { return scalar_attribute("n_iter_"); }
+
+    /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -9322,6 +12959,14 @@ public:
 
     /// n_iter_: Number of EM iterations run.
     double n_iter_() { return scalar_attribute("n_iter_"); }
+
+    /// loglike_: The log-likelihood at each EM iteration.
+    template <class T = double>
+    Matrix<T> loglike_() { return attribute<T>("loglike_"); }
+
+    /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -9946,6 +13591,15 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
+    /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> mahalanobis(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void mahalanobis(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// location_: The robust location.
     template <class T = float>
     Matrix<T> location_() { return attribute<T>("location_"); }
@@ -10065,6 +13719,15 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
     }
 
+    /// mahalanobis(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> mahalanobis(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void mahalanobis(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 2, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
     /// location_: The robust location.
     template <class T = float>
     Matrix<T> location_() { return attribute<T>("location_"); }
@@ -10182,7 +13845,14 @@ public:
         return *this;
     }
 
+    /// partial_fit(X, y): one more batch over the fitted state; returns the model.
+    LatentDirichletAllocation &partial_fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_PARTIAL_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, MOJOLEARN_OP_PARTIAL_FIT);
+        return *this;
+    }
+
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// Keywords (by name): normalize (bool, default True): Normalize each row of the document-topic distribution to sum to one..
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -10192,6 +13862,7 @@ public:
     }
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
+    /// Keywords (by name): normalize (bool, default True): Normalize each row of the document-topic distribution to sum to one..
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -10200,6 +13871,12 @@ public:
     /// score(X, y): one number.
     double score(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
+    }
+
+    /// perplexity(X): one number.
+    /// Keywords (by name): sub_sampling (bool, default False): Scale the document count by total_samples, as the online updates do..
+    double perplexity(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SCALAR, 1, MOJOLEARN_ROLE_VALUES, 0}, X, Input(), Input(), keywords);
     }
 
     /// components_: Variational parameters of the topic-word distribution.
@@ -10484,12 +14161,14 @@ public:
     }
 
     /// fit(X, y): fits the model in place and returns it.
+    /// Keywords (by name): init (array or None, default None): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start..
     MDS &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
     }
 
     /// fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
+    /// Keywords (by name): init (array or None, default None): Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start..
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
@@ -10505,6 +14184,9 @@ public:
 
     /// stress_: Final value of the stress.
     double stress_() { return scalar_attribute("stress_"); }
+
+    /// n_iter_: Number of iterations of the best start.
+    double n_iter_() { return scalar_attribute("n_iter_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -10624,6 +14306,7 @@ public:
     }
 
     /// fit(X, y): fits the model in place and returns it.
+    /// Keywords (by name): show_progress (bool, default False): Accepted for compatibility with implicit; no progress is shown..
     AlternatingLeastSquares &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
@@ -10644,6 +14327,14 @@ public:
     /// item_factors_: The item factors (scikit-learn style name).
     template <class T = float>
     Matrix<T> item_factors_() { return attribute<T>("item_factors_"); }
+
+    /// training_loss_: The training loss after each sweep (with `calculate_training_loss`).
+    template <class T = double>
+    Matrix<T> training_loss_() { return attribute<T>("training_loss_"); }
+
+    /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
 };
 
 /// Generalized linear model with a Poisson distribution and a log link.
@@ -12011,8 +15702,9 @@ public:
     template <class T = float>
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
-    /// C_: The chosen C (the Cs entry nearest the best).
-    double C_() { return scalar_attribute("C_"); }
+    /// C_: The chosen C (the Cs entry nearest the best), once per row of `coef_`.
+    template <class T = double>
+    Matrix<T> C_() { return attribute<T>("C_"); }
 
     /// n_iter_: The number of iterations of the final fit.
     double n_iter_() { return scalar_attribute("n_iter_"); }
@@ -12027,6 +15719,10 @@ public:
     /// scores_: The held-out accuracy of each fold and C (one table every class label shares).
     template <class T = float>
     Matrix<T> scores_() { return attribute<T>("scores_"); }
+
+    /// Cs_: The grid of C values searched.
+    template <class T = double>
+    Matrix<T> Cs_() { return attribute<T>("Cs_"); }
 };
 
 /// Isotonic (monotonic) regression of one feature.
@@ -12272,6 +15968,21 @@ public:
     LocalOutlierFactor &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords);
         return *this;
+    }
+
+    /// fit_predict(X, y): fits the model in place and returns the training rows' predict (I64 [n], sized by the core before the fit; T: the element type wanted).
+    template <class T = std::int64_t>
+    Matrix<T> fit_predict(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) {
+        return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+    }
+
+    /// predict(X): I64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = std::int64_t>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
     /// decision_function(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -12722,6 +16433,217 @@ public:
     /// random_offset_: Random offsets.
     template <class T = float>
     Matrix<T> random_offset_() { return attribute<T>("random_offset_"); }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// Semi-supervised label propagation over a similarity graph.
+///
+/// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LabelPropagation : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str, default 'rbf': Graph kernel: 'rbf' or 'knn'.
+        std::optional<Value> kernel;
+        /// float, default 20: Coefficient of the 'rbf' kernel.
+        std::optional<Value> gamma;
+        /// int, default 7: Neighbors of the 'knn' kernel.
+        std::optional<Value> n_neighbors;
+        /// int, default 1000: Maximum number of iterations.
+        std::optional<Value> max_iter;
+        /// float, default 0.001: Convergence tolerance.
+        std::optional<Value> tol;
+        /// int or None, default None: Accepted for scikit-learn compatibility; ignored.
+        std::optional<Value> n_jobs;
+        /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(8);
+            if (kernel) pack_values.add("kernel", *kernel);
+            if (gamma) pack_values.add("gamma", *gamma);
+            if (n_neighbors) pack_values.add("n_neighbors", *n_neighbors);
+            if (max_iter) pack_values.add("max_iter", *max_iter);
+            if (tol) pack_values.add("tol", *tol);
+            if (n_jobs) pack_values.add("n_jobs", *n_jobs);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LabelPropagation(const Params &params = Params()) : Model("LabelPropagation", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    LabelPropagation &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+
+    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
+    }
+    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
+    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+
+    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// classes_: Class labels (the unlabeled marker -1 left out).
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// X_: The training rows.
+    template <class T = float>
+    Matrix<T> X_() { return attribute<T>("X_"); }
+
+    /// label_distributions_: Class distribution of each training row.
+    template <class T = float>
+    Matrix<T> label_distributions_() { return attribute<T>("label_distributions_"); }
+
+    /// transduction_: Label assigned to each training row.
+    template <class T = double>
+    Matrix<T> transduction_() { return attribute<T>("transduction_"); }
+
+    /// n_iter_: Number of iterations run.
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// fit_loop_: The iterations run and the propagation loop's milliseconds.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+
+    /// n_features_in_: Number of features seen at `fit`.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+};
+
+/// Semi-supervised label spreading over a normalized similarity graph.
+///
+/// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LabelSpreading : public Model {
+public:
+    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
+    struct Params {
+        /// str, default 'rbf': Graph kernel: 'rbf' or 'knn'.
+        std::optional<Value> kernel;
+        /// float, default 20: Coefficient of the 'rbf' kernel.
+        std::optional<Value> gamma;
+        /// int, default 7: Neighbors of the 'knn' kernel.
+        std::optional<Value> n_neighbors;
+        /// float, default 0.2: Clamping factor in (0, 1): the weight of the neighbors' labels against the initial ones.
+        std::optional<Value> alpha;
+        /// int, default 30: Maximum number of iterations.
+        std::optional<Value> max_iter;
+        /// float, default 0.001: Convergence tolerance.
+        std::optional<Value> tol;
+        /// int or None, default None: Accepted for scikit-learn compatibility; ignored.
+        std::optional<Value> n_jobs;
+        /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and predicts: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
+
+        /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+        detail::Pack pack() const {
+            detail::Pack pack_values;
+            pack_values.reserve(9);
+            if (kernel) pack_values.add("kernel", *kernel);
+            if (gamma) pack_values.add("gamma", *gamma);
+            if (n_neighbors) pack_values.add("n_neighbors", *n_neighbors);
+            if (alpha) pack_values.add("alpha", *alpha);
+            if (max_iter) pack_values.add("max_iter", *max_iter);
+            if (tol) pack_values.add("tol", *tol);
+            if (n_jobs) pack_values.add("n_jobs", *n_jobs);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
+            return pack_values;
+        }
+    };
+
+    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in Python.
+    explicit LabelSpreading(const Params &params = Params()) : Model("LabelSpreading", params.pack()) {
+    }
+
+    /// fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    LabelSpreading &fit(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
+
+    /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
+    Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+    void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
+    }
+    /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
+    std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+    }
+
+    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
+    }
+
+    /// classes_: Class labels (the unlabeled marker -1 left out).
+    template <class T = double>
+    Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// X_: The training rows.
+    template <class T = float>
+    Matrix<T> X_() { return attribute<T>("X_"); }
+
+    /// label_distributions_: Class distribution of each training row.
+    template <class T = float>
+    Matrix<T> label_distributions_() { return attribute<T>("label_distributions_"); }
+
+    /// transduction_: Label assigned to each training row.
+    template <class T = double>
+    Matrix<T> transduction_() { return attribute<T>("transduction_"); }
+
+    /// n_iter_: Number of iterations run.
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
+
+    /// fit_loop_: The iterations run and the propagation loop's milliseconds.
+    template <class T = double>
+    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }

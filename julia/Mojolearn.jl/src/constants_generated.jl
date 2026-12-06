@@ -6,13 +6,83 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 478723978998431777
-const _ABI_VERSION = 9
-const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9,)
-const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048,)
+const SCHEMA_HASH = 416756556006838937
+const _ABI_VERSION = 10
+const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12,)
+const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192,)
 const _OUTPUT = (self = 0, rows = 1, scalar = 2, result = 3,)
 const _ROLE = (values = 0, class_codes = 1, cluster_labels = 2,)
 const _LIST_WORDS = (drop = -1, passthrough = -2,)
+
+"""The public module `ensemble` of the Mojolearn core: its functions and constants."""
+module ensemble
+import ..Mojolearn
+
+"""The loss names the gradient-boosting estimators accept."""
+const LOSSES = ["MultiClass", "MultiClassOneVsAll", "RMSE", "Logloss", "CrossEntropy", "Quantile", "MAE", "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit", "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax"]
+
+"""The losses with one output per class."""
+const MULTI_OUTPUT_LOSSES = ["MultiClass", "MultiClassOneVsAll"]
+
+"""The losses with one output per target."""
+const MULTI_REGRESSION_LOSSES = ["MultiRMSE"]
+
+"""The feature quantization border types."""
+const BORDER_TYPES = ["GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles", "MaxLogSum", "MinEntropy", "GreedyMinEntropy"]
+
+"""The row bootstrap types."""
+const BOOTSTRAP_TYPES = ["Bayesian", "Bernoulli", "Poisson", "No"]
+
+"""The boosting schemes."""
+const BOOSTING_TYPES = ["Plain", "Ordered"]
+
+"""The leaf estimation method code of Gradient."""
+const LEAF_ESTIMATION_GRADIENT = 0
+
+"""The leaf estimation method code of Newton."""
+const LEAF_ESTIMATION_NEWTON = 1
+
+"""The leaf estimation method code of Exact."""
+const LEAF_ESTIMATION_EXACT = 2
+
+"""The leaf estimation method code of Simple."""
+const LEAF_ESTIMATION_SIMPLE = 3
+
+"""The split score function code of SolarL2."""
+const SCORE_FUNCTION_SOLAR_L2 = 0
+
+"""The split score function code of Cosine."""
+const SCORE_FUNCTION_COSINE = 1
+
+"""The split score function code of NewtonL2."""
+const SCORE_FUNCTION_NEWTON_L2 = 2
+
+"""The split score function code of NewtonCosine."""
+const SCORE_FUNCTION_NEWTON_COSINE = 3
+
+"""The split score function code of LOOL2."""
+const SCORE_FUNCTION_LOO_L2 = 4
+
+"""The split score function code of SatL2."""
+const SCORE_FUNCTION_SAT_L2 = 5
+
+"""The split score function code of L2."""
+const SCORE_FUNCTION_L2 = 6
+
+"""The split score function names the estimators accept."""
+const SCORE_FUNCTIONS = ["Cosine", "L2", "NewtonCosine", "NewtonL2"]
+
+"""The tree growing policies."""
+const GROW_POLICIES = ["SymmetricTree", "Depthwise", "Lossguide"]
+
+"""How a missing value is split."""
+const NAN_MODES = ["Min", "Max", "Forbidden"]
+
+"""The overfitting detector types."""
+const OD_TYPES = ["None", "IncToDec", "Iter"]
+
+end # module ensemble
+export ensemble
 
 """The public module `chem` of the Mojolearn core: its functions and constants."""
 module chem
@@ -109,76 +179,6 @@ const FORMATS = ["float32", "bfloat16", "int8"]
 
 end # module lowbit
 export lowbit
-
-"""The public module `ensemble` of the Mojolearn core: its functions and constants."""
-module ensemble
-import ..Mojolearn
-
-"""The loss names the gradient-boosting estimators accept."""
-const LOSSES = ["MultiClass", "MultiClassOneVsAll", "RMSE", "Logloss", "CrossEntropy", "Quantile", "MAE", "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit", "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax"]
-
-"""The losses with one output per class."""
-const MULTI_OUTPUT_LOSSES = ["MultiClass", "MultiClassOneVsAll"]
-
-"""The losses with one output per target."""
-const MULTI_REGRESSION_LOSSES = ["MultiRMSE"]
-
-"""The feature quantization border types."""
-const BORDER_TYPES = ["GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles", "MaxLogSum", "MinEntropy", "GreedyMinEntropy"]
-
-"""The row bootstrap types."""
-const BOOTSTRAP_TYPES = ["Bayesian", "Bernoulli", "Poisson", "No"]
-
-"""The boosting schemes."""
-const BOOSTING_TYPES = ["Plain", "Ordered"]
-
-"""The leaf estimation method code of Gradient."""
-const LEAF_ESTIMATION_GRADIENT = 0
-
-"""The leaf estimation method code of Newton."""
-const LEAF_ESTIMATION_NEWTON = 1
-
-"""The leaf estimation method code of Exact."""
-const LEAF_ESTIMATION_EXACT = 2
-
-"""The leaf estimation method code of Simple."""
-const LEAF_ESTIMATION_SIMPLE = 3
-
-"""The split score function code of SolarL2."""
-const SCORE_FUNCTION_SOLAR_L2 = 0
-
-"""The split score function code of Cosine."""
-const SCORE_FUNCTION_COSINE = 1
-
-"""The split score function code of NewtonL2."""
-const SCORE_FUNCTION_NEWTON_L2 = 2
-
-"""The split score function code of NewtonCosine."""
-const SCORE_FUNCTION_NEWTON_COSINE = 3
-
-"""The split score function code of LOOL2."""
-const SCORE_FUNCTION_LOO_L2 = 4
-
-"""The split score function code of SatL2."""
-const SCORE_FUNCTION_SAT_L2 = 5
-
-"""The split score function code of L2."""
-const SCORE_FUNCTION_L2 = 6
-
-"""The split score function names the estimators accept."""
-const SCORE_FUNCTIONS = ["Cosine", "L2", "NewtonCosine", "NewtonL2"]
-
-"""The tree growing policies."""
-const GROW_POLICIES = ["SymmetricTree", "Depthwise", "Lossguide"]
-
-"""How a missing value is split."""
-const NAN_MODES = ["Min", "Max", "Forbidden"]
-
-"""The overfitting detector types."""
-const OD_TYPES = ["None", "IncToDec", "Iter"]
-
-end # module ensemble
-export ensemble
 
 """The public module `models` of the Mojolearn core: its functions and constants."""
 module models

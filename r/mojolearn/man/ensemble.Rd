@@ -7,6 +7,7 @@
 \usage{ensemble}
 \format{An environment holding:
 \itemize{
+\item catboost_auto_learning_rate(loss, n_rows, iterations, use_best_model, boost_from_average, table = NULL, ...): The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
 \item LOSSES: The loss names the gradient-boosting estimators accept.
 \item MULTI_OUTPUT_LOSSES: The losses with one output per class.
 \item MULTI_REGRESSION_LOSSES: The losses with one output per target.

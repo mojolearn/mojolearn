@@ -331,8 +331,20 @@ def parse_header(path):
     functions, defines = [], []
     proto, proto_start, proto_doc = None, -1, None
     last_doc, last_end = None, -2
+    in_struct = False
     for n, line in enumerate(lines):
         s = line.strip()
+        if in_struct:
+            # ABI 10: the header's ONE struct, `typedef struct mojolearn_sparse { ... } mojolearn_sparse;` (the sparse
+            # descriptor; every field is 8 bytes, so Rust passes it as MOJOLEARN_SPARSE_WORDS int64 words, the form
+            # the header names for a language whose FFI prefers words). Its lines are read past, not mapped
+            # (orchestrator, wave-1 wiring; the adapter audit lane adds a #[repr(C)] struct if it wants the fields).
+            if s.startswith("}") and s.endswith(";"):
+                in_struct = False
+            continue
+        if proto is None and s.startswith("typedef struct mojolearn_sparse"):
+            in_struct = True
+            continue
         if proto is not None:
             proto.append(s)
         elif not s:
@@ -952,9 +964,15 @@ def function_rs(f, ind, names):
     params = {p["name"]: p for p in f["params"]}
     required, optional = [], []
     call_names = Names(struct, CALL_RESERVED)
+    sig_names = {x["name"] for x in f["signature"]}
     for s in f["signature"]:
         n = s["name"]
-        arg = call_names.take(rust_ident(n, "%s(%s)" % (f["path"], n)), "argument %s" % n)
+        # NAMING RULE (orchestrator, wave-1 wiring): two arguments that differ only in letter case (kpss_test's
+        # `d` and `D`) give one Rust name; the one with capitals takes the suffix `_upper` (d, d_upper)
+        stem = rust_ident(n, "%s(%s)" % (f["path"], n))
+        if n != n.lower() and n.lower() in sig_names:
+            stem += "_upper"
+        arg = call_names.take(stem, "argument %s" % n)
         if s["array"]:
             a = arrays[n]
             item = (arg, "impl Into<ArrayRef<'a>>", "call.array(%s, %s.into());" % (c_lit(n), arg),

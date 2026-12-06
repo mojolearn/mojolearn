@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 478723978998431777,
+  "schema_hash": 416756556006838937,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -504,6 +504,168 @@
   },
   "estimators": [
     {
+      "name": "IVFPQIndex",
+      "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_lists",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "n_probes",
+          "kind": "int",
+          "value": 1
+        },
+        {
+          "param": "pq_dim",
+          "kind": "int",
+          "value": 3
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: IVFPQIndex.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "IVFSQIndex",
+      "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_lists",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "n_probes",
+          "kind": "int",
+          "value": 1
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: IVFSQIndex.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "IVFRaBitQIndex",
+      "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_lists",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "n_probes",
+          "kind": "int",
+          "value": 1
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: IVFRaBitQIndex.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "CagraIndex",
+      "fixture": "shared",
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: CagraIndex.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
       "name": "ElasticNet",
       "fixture": "shared",
       "construct": [],
@@ -526,7 +688,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Lasso",
@@ -551,7 +715,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Cholesky",
@@ -588,7 +754,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "CNNClassifier",
@@ -645,7 +813,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "DARTRegressor",
@@ -682,7 +852,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "DARTClassifier",
@@ -719,7 +891,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "PCA",
@@ -756,7 +930,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "TruncatedSVD",
@@ -793,7 +969,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "KernelDensity",
@@ -830,7 +1008,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "DBSCAN",
@@ -867,7 +1047,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LinearDiscriminantAnalysis",
@@ -896,7 +1078,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "QuadraticDiscriminantAnalysis",
@@ -925,7 +1109,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ExtraTreesClassifier",
@@ -962,7 +1148,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ExtraTreesRegressor",
@@ -999,7 +1187,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ARIMA",
@@ -1036,7 +1226,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "AutoTheta",
@@ -1073,7 +1265,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Theta",
@@ -1110,7 +1304,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "OptimizedTheta",
@@ -1147,7 +1343,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "DynamicTheta",
@@ -1184,7 +1382,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "DynamicOptimizedTheta",
@@ -1221,7 +1421,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ETS",
@@ -1258,7 +1460,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "DampedETS",
@@ -1295,7 +1499,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RandomForestClassifier",
@@ -1324,7 +1530,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RandomForestRegressor",
@@ -1353,32 +1561,141 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GradientBoosting",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: GradientBoosting.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GradientBoostingClassifier",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: GradientBoostingClassifier.fit() got an unexpected keyword argument 'bogus'",
+      "labels": true,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GradientBoostingRegressor",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: GradientBoostingRegressor.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "OrderedRMSE",
       "fixture": "shared",
-      "skip": "c_pending"
+      "skip": "own_smoke"
     },
     {
       "name": "ExperimentalTwoLevelFeatureFreq",
       "fixture": "shared",
-      "skip": "c_pending"
+      "skip": "own_smoke"
+    },
+    {
+      "name": "HostGBDT",
+      "fixture": "shared",
+      "skip": "own_smoke"
     },
     {
       "name": "GaussianProcessRegressor",
@@ -1415,7 +1732,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GaussianProcessClassifier",
@@ -1452,7 +1771,49 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "ConstantKernel",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "WhiteKernel",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "RBF",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "Matern",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "TanimotoKernel",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "MinMaxKernel",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "Sum",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "Product",
+      "fixture": "shared",
+      "skip": "spec"
     },
     {
       "name": "HDBSCAN",
@@ -1474,7 +1835,9 @@
       "unknown_keyword": "TypeError: AgglomerativeClustering.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": true
+      "digest": true,
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "IsolationForest",
@@ -1511,7 +1874,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Nystroem",
@@ -1536,7 +1901,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RBFSampler",
@@ -1561,7 +1928,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "KernelRidge",
@@ -1586,7 +1955,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SVC",
@@ -1611,7 +1982,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SVR",
@@ -1636,7 +2009,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "KMeans",
@@ -1673,7 +2048,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LinearRegression",
@@ -1710,7 +2087,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Ridge",
@@ -1747,7 +2126,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LinearSVC",
@@ -1772,7 +2153,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LinearSVR",
@@ -1797,7 +2180,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LogisticRegression",
@@ -1834,7 +2219,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "QNRegressor",
@@ -1871,7 +2258,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "UMAP",
@@ -1919,7 +2308,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GaussianMixture",
@@ -1956,7 +2347,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MLPRegressor",
@@ -1999,7 +2392,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MLPClassifier",
@@ -2042,7 +2437,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GaussianNB",
@@ -2079,7 +2476,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MultinomialNB",
@@ -2108,7 +2507,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "BernoulliNB",
@@ -2137,7 +2538,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ComplementNB",
@@ -2166,7 +2569,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "CategoricalNB",
@@ -2195,7 +2600,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "NearestNeighbors",
@@ -2224,7 +2631,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "KNeighborsClassifier",
@@ -2253,7 +2662,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "KNeighborsRegressor",
@@ -2282,27 +2693,144 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RadiusNeighbors",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: RadiusNeighbors.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RadiusNeighborsClassifier",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "algorithm",
+        "kind": "None",
+        "value": null,
+        "stage": "fit",
+        "text": "ValueError: mojolearn RadiusNeighborsClassifier: algorithm=None is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'"
+      },
+      "unknown_keyword": "TypeError: RadiusNeighborsClassifier.fit() got an unexpected keyword argument 'bogus'",
+      "labels": true,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RadiusNeighborsRegressor",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "algorithm",
+        "kind": "None",
+        "value": null,
+        "stage": "fit",
+        "text": "ValueError: mojolearn RadiusNeighborsRegressor: algorithm=None is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'"
+      },
+      "unknown_keyword": "TypeError: RadiusNeighborsRegressor.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 2,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "IVFIndex",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [
+        {
+          "param": "n_lists",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "n_probes",
+          "kind": "int",
+          "value": 1
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: IVFIndex.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": true
     },
     {
       "name": "PLSRegression",
@@ -2339,7 +2867,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "PLSCanonical",
@@ -2382,7 +2912,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "CCA",
@@ -2425,7 +2957,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RobustScaler",
@@ -2462,7 +2996,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MaxAbsScaler",
@@ -2499,7 +3035,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Binarizer",
@@ -2528,7 +3066,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Normalizer",
@@ -2557,7 +3097,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "PolynomialFeatures",
@@ -2586,7 +3128,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "QuantileTransformer",
@@ -2615,7 +3159,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "PowerTransformer",
@@ -2644,7 +3190,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SimpleImputer",
@@ -2673,7 +3221,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "KBinsDiscretizer",
@@ -2702,7 +3252,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SplineTransformer",
@@ -2731,7 +3283,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "OrdinalEncoder",
@@ -2760,7 +3314,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "OneHotEncoder",
@@ -2789,12 +3345,40 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "TargetEncoder",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: TargetEncoder.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Log1pTransformer",
@@ -2823,7 +3407,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ArcsinhTransformer",
@@ -2852,7 +3438,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "TotalCountNormalizer",
@@ -2881,7 +3469,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ClippedStandardScaler",
@@ -2910,7 +3500,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RegressOut",
@@ -2939,7 +3531,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "HighlyVariableGenes",
@@ -2968,17 +3562,144 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LabelEncoder",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: LabelEncoder.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "y_only",
+      "gpu_only": false
     },
     {
       "name": "LabelBinarizer",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: LabelBinarizer.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "y_only",
+      "gpu_only": false
+    },
+    {
+      "name": "MultiLabelBinarizer",
+      "fixture": "shared",
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: MultiLabelBinarizer.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "label_counts",
+      "gpu_only": false
+    },
+    {
+      "name": "Scrublet",
+      "fixture": "counts",
+      "construct": [
+        {
+          "param": "n_prin_comps",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "threshold",
+          "kind": "float",
+          "value": 0.5
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: Scrublet.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "fit",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "StandardScaler",
@@ -3015,7 +3736,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MinMaxScaler",
@@ -3052,7 +3775,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "HostStandardScaler",
@@ -3069,7 +3794,9 @@
       "unknown_keyword": "TypeError: HostStandardScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": true
+      "digest": true,
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "HostMinMaxScaler",
@@ -3086,7 +3813,9 @@
       "unknown_keyword": "TypeError: HostMinMaxScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": true
+      "digest": true,
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "VarianceThreshold",
@@ -3115,7 +3844,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SelectKBest",
@@ -3150,7 +3881,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LSTMRegressor",
@@ -3187,7 +3920,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LSTMClassifier",
@@ -3224,7 +3959,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GRURegressor",
@@ -3261,7 +3998,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GRUClassifier",
@@ -3298,7 +4037,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RNNRegressor",
@@ -3335,7 +4076,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RNNClassifier",
@@ -3372,7 +4115,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SGDClassifier",
@@ -3409,7 +4154,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SGDRegressor",
@@ -3446,7 +4193,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Perceptron",
@@ -3483,7 +4232,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "PassiveAggressiveClassifier",
@@ -3520,7 +4271,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "PassiveAggressiveRegressor",
@@ -3557,7 +4310,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SGDOneClassSVM",
@@ -3582,7 +4337,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SpectralClustering",
@@ -3599,7 +4356,9 @@
       "unknown_keyword": "TypeError: SpectralClustering.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": true
+      "digest": true,
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SpectralEmbedding",
@@ -3616,7 +4375,104 @@
       "unknown_keyword": "TypeError: SpectralEmbedding.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": true
+      "digest": true,
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "KFold",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "StratifiedKFold",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "GroupKFold",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "StratifiedGroupKFold",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "TimeSeriesSplit",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "LeaveOneOut",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "LeavePOut",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "LeaveOneGroupOut",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "LeavePGroupsOut",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "PredefinedSplit",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "ShuffleSplit",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "GroupShuffleSplit",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "StratifiedShuffleSplit",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "RepeatedKFold",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "RepeatedStratifiedKFold",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "ParameterGrid",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "ParameterSampler",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "PermutationMethod",
+      "fixture": "shared",
+      "skip": "spec"
+    },
+    {
+      "name": "MonteCarloMethod",
+      "fixture": "shared",
+      "skip": "spec"
     },
     {
       "name": "DecisionTreeClassifier",
@@ -3653,7 +4509,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "DecisionTreeRegressor",
@@ -3690,7 +4548,58 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "RandomTreesEmbedding",
+      "fixture": "shared",
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
+      },
+      "unknown_keyword": "TypeError: RandomTreesEmbedding.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit_xy",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "HostForest",
+      "fixture": "shared",
+      "skip": "c_pending"
+    },
+    {
+      "name": "ImportedTreeModel",
+      "fixture": "shared",
+      "skip": "c_pending"
     },
     {
       "name": "TSNE",
@@ -3733,7 +4642,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MiniBatchKMeans",
@@ -3770,7 +4681,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "BisectingKMeans",
@@ -3807,7 +4720,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MeanShift",
@@ -3844,7 +4759,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "OPTICS",
@@ -3881,7 +4798,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "AffinityPropagation",
@@ -3918,7 +4837,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "BayesianGaussianMixture",
@@ -3955,7 +4876,153 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "Harmony",
+      "fixture": "shared",
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
+      },
+      "unknown_keyword": "TypeError: Harmony.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "SelfOrganizingMap",
+      "fixture": "shared",
+      "construct": [
+        {
+          "param": "xdim",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "ydim",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
+      },
+      "unknown_keyword": "TypeError: SelfOrganizingMap.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
+    },
+    {
+      "name": "FlowSOM",
+      "fixture": "shared",
+      "construct": [
+        {
+          "param": "n_clusters",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "xdim",
+          "kind": "int",
+          "value": 2
+        },
+        {
+          "param": "ydim",
+          "kind": "int",
+          "value": 2
+        }
+      ],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
+      },
+      "unknown_keyword": "TypeError: FlowSOM.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "IncrementalPCA",
@@ -3992,7 +5059,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "NMF",
@@ -4029,7 +5098,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GaussianRandomProjection",
@@ -4072,7 +5143,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SparseRandomProjection",
@@ -4115,7 +5188,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "FastICA",
@@ -4152,7 +5227,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "FactorAnalysis",
@@ -4189,7 +5266,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "DictionaryLearning",
@@ -4226,7 +5305,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MiniBatchDictionaryLearning",
@@ -4263,7 +5344,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SparseCoder",
@@ -4318,7 +5401,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SparsePCA",
@@ -4355,7 +5440,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MiniBatchSparsePCA",
@@ -4392,7 +5479,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MinCovDet",
@@ -4429,7 +5518,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "EllipticEnvelope",
@@ -4466,7 +5557,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LatentDirichletAllocation",
@@ -4503,7 +5596,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Isomap",
@@ -4540,7 +5635,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LocallyLinearEmbedding",
@@ -4577,7 +5674,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "MDS",
@@ -4614,7 +5713,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ClassicalMDS",
@@ -4651,7 +5752,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "AlternatingLeastSquares",
@@ -4688,7 +5791,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "PoissonRegressor",
@@ -4725,7 +5830,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "GammaRegressor",
@@ -4762,7 +5869,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "TweedieRegressor",
@@ -4799,7 +5908,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "HuberRegressor",
@@ -4836,7 +5947,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "BayesianRidge",
@@ -4873,7 +5986,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ARDRegression",
@@ -4910,7 +6025,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "Lars",
@@ -4947,7 +6064,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LassoLars",
@@ -4984,7 +6103,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "QuantileRegressor",
@@ -5021,7 +6142,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RidgeClassifier",
@@ -5058,7 +6181,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "RidgeCV",
@@ -5095,7 +6220,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LassoCV",
@@ -5132,7 +6259,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "ElasticNetCV",
@@ -5169,7 +6298,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LogisticRegressionCV",
@@ -5206,7 +6337,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "IsotonicRegression",
@@ -5231,7 +6364,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "NearestCentroid",
@@ -5260,7 +6395,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LocalOutlierFactor",
@@ -5289,7 +6426,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "OneClassSVM",
@@ -5314,7 +6453,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "KernelPCA",
@@ -5339,7 +6480,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "PolynomialCountSketch",
@@ -5356,7 +6499,9 @@
       "unknown_keyword": "TypeError: PolynomialCountSketch.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
-      "digest": true
+      "digest": true,
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "AdditiveChi2Sampler",
@@ -5393,7 +6538,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SkewedChi2Sampler",
@@ -5430,17 +6577,87 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LabelPropagation",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "numeric_mode",
+        "kind": "bool",
+        "value": true,
+        "stage": "fit",
+        "text": "ValueError: numeric_mode must be fast, identical or None"
+      },
+      "unknown_keyword": "TypeError: LabelPropagation.fit() got an unexpected keyword argument 'bogus'",
+      "labels": true,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "LabelSpreading",
       "fixture": "shared",
-      "skip": "c_pending"
+      "construct": [],
+      "construct_defaults": true,
+      "refusal": {
+        "param": "alpha",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "fit",
+        "text": "ValueError: could not convert string to float: 'bogus'"
+      },
+      "unknown_keyword": "TypeError: LabelSpreading.fit() got an unexpected keyword argument 'bogus'",
+      "labels": true,
+      "targets": 0,
+      "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+        }
+      },
+      "mode": {
+        "param": "numeric_mode",
+        "stage": "fit",
+        "on_fast": {
+          "value": "identical",
+          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+        }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "KNNImputer",
@@ -5469,7 +6686,9 @@
           "value": "cpu",
           "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     },
     {
       "name": "SVGP",
@@ -5506,7 +6725,9 @@
           "value": "identical",
           "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
         }
-      }
+      },
+      "fit_form": "xy",
+      "gpu_only": false
     }
   ]
 }

@@ -345,7 +345,7 @@ def test_manifest_and_conformance(repo):
     # when not given) and inplace are an adapter's to know
     assert m["arrays"][1] == {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32",
                               "cast_from": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,k]", "rank": [1, 2],
-                              "optional": False, "inplace": False}
+                              "optional": False, "inplace": False, "order": "C"}  # "order": lane AUDIT-P3-F9 SHARED NEED A (wave-1 wiring)
     assert [o["name"] for o in m["outputs"]] == ["score", "curve", "per_row"]
     assert m["outputs"][1] == {"name": "curve", "kind": "data", "dtype": "F64", "shape": None, "rank": 1,
                                "conditional": False}

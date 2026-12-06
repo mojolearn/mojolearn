@@ -3,6 +3,193 @@
 # The public functions of the core, each in its module's submodule (constants_generated.jl defines the
 # submodules); each function's slot holds its id, found once when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
 #
+# NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+#   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+#   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
 
+const _F_ensemble_catboost_auto_learning_rate = _Function("ensemble.catboost_auto_learning_rate", Dict{String,String}("table" => "dict|None"))
+const _F_numeric_mode = _Function("numeric_mode", _NO_TYPES)
+const _F_vendor = _Function("vendor", _NO_TYPES)
+const _F_gpu_arch = _Function("gpu_arch", _NO_TYPES)
+const _F_gpu_arch_how = _Function("gpu_arch_how", _NO_TYPES)
+const _F_runtime_report = _Function("runtime_report", _NO_TYPES)
+const _F_numeric_profile = _Function("numeric_profile", _NO_TYPES)
+const _F_set_numeric_profile = _Function("set_numeric_profile", _NO_TYPES)
+const _F_numeric_profiles = _Function("numeric_profiles", _NO_TYPES)
+const _F_numeric_profile_measured = _Function("numeric_profile_measured", _NO_TYPES)
+const _F_kpss_test = _Function("kpss_test", _NO_TYPES)
+const _F_select_d = _Function("select_d", _NO_TYPES)
 # every function slot, found once by __init__ (src/Mojolearn.jl)
-const _FUNCTIONS = _Function[]
+const _FUNCTIONS = _Function[_F_ensemble_catboost_auto_learning_rate, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_kpss_test, _F_select_d]
+
+"""
+    numeric_mode(; kwargs...)
+
+The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+numeric_mode(; kwargs...) = Mojolearn._function_call(Mojolearn._F_numeric_mode, NamedTuple(), NamedTuple(), kwargs)
+
+export numeric_mode
+
+"""
+    vendor(; kwargs...)
+
+The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+vendor(; kwargs...) = Mojolearn._function_call(Mojolearn._F_vendor, NamedTuple(), NamedTuple(), kwargs)
+
+export vendor
+
+"""
+    gpu_arch(; kwargs...)
+
+The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+gpu_arch(; kwargs...) = Mojolearn._function_call(Mojolearn._F_gpu_arch, NamedTuple(), NamedTuple(), kwargs)
+
+export gpu_arch
+
+"""
+    gpu_arch_how(; kwargs...)
+
+How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+gpu_arch_how(; kwargs...) = Mojolearn._function_call(Mojolearn._F_gpu_arch_how, NamedTuple(), NamedTuple(), kwargs)
+
+export gpu_arch_how
+
+"""
+    runtime_report(; kwargs...)
+
+What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+runtime_report(; kwargs...) = Mojolearn._function_call(Mojolearn._F_runtime_report, NamedTuple(), NamedTuple(), kwargs)
+
+export runtime_report
+
+"""
+    numeric_profile(; use, kwargs...)
+
+The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text.
+
+- `use` (default `"inference"`): Which default to return: 'inference' or 'training'.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+numeric_profile(; use = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_numeric_profile, NamedTuple(), (use = use,), kwargs)
+
+export numeric_profile
+
+"""
+    set_numeric_profile(; name, use, kwargs...)
+
+Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.
+
+- `name` (required): A registered profile name, such as 'fp32_v1' or 'fixed15_v1' (see numeric_profiles).
+- `use` (default `"inference"`): Which default to set: 'inference' or 'training'.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+set_numeric_profile(; name, use = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_set_numeric_profile, NamedTuple(), (name = name, use = use), kwargs)
+
+export set_numeric_profile
+
+"""
+    numeric_profiles(; kwargs...)
+
+Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects).
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+numeric_profiles(; kwargs...) = Mojolearn._function_call(Mojolearn._F_numeric_profiles, NamedTuple(), NamedTuple(), kwargs)
+
+export numeric_profiles
+
+"""
+    numeric_profile_measured(; profile, vendor, kwargs...)
+
+Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
+
+- `profile` (required): A registered profile name (see numeric_profiles).
+- `vendor` (default `nothing`): One vendor ('metal', 'cuda' or 'hip'), or None for every measured vendor.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+numeric_profile_measured(; profile, vendor = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_numeric_profile_measured, NamedTuple(), (profile = profile, vendor = vendor), kwargs)
+
+export numeric_profile_measured
+
+"""
+    kpss_test(y; d, D, s, pval_threshold, return_statistic, device, kwargs...)
+
+KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
+
+- `y`: an array (F32).
+- `d` (default `0`): Order of simple differencing.
+- `D` (default `0`): Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2.
+- `s` (default `0`): Seasonal period.
+- `pval_threshold` (default `0.05`): Significance level.
+- `return_statistic` (default `false`): Also return the test statistic (cuML returns the flags only).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (stationary, statistic).
+"""
+kpss_test(y; d = Mojolearn._UNSET, D = Mojolearn._UNSET, s = Mojolearn._UNSET, pval_threshold = Mojolearn._UNSET, return_statistic = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_kpss_test, (y = y,), (d = d, D = D, s = s, pval_threshold = pval_threshold, return_statistic = return_statistic, device = device), kwargs)
+
+export kpss_test
+
+"""
+    select_d(y; D, s, d_max, pval_threshold, device, kwargs...)
+
+Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
+
+- `y`: an array (F32).
+- `D` (default `0`): Seasonal differencing applied before the test.
+- `s` (default `0`): Seasonal period.
+- `d_max` (default `nothing`): Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words).
+- `pval_threshold` (default `0.05`): Significance level of the KPSS test.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it.
+
+Returns its output, or a NamedTuple of its outputs by name (d).
+"""
+select_d(y; D = Mojolearn._UNSET, s = Mojolearn._UNSET, d_max = Mojolearn._UNSET, pval_threshold = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_select_d, (y = y,), (D = D, s = s, d_max = d_max, pval_threshold = pval_threshold, device = device), kwargs)
+
+export select_d
+
+@eval ensemble begin
+
+"""
+    catboost_auto_learning_rate(; loss, n_rows, iterations, use_best_model, boost_from_average, table, kwargs...)
+
+The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
+
+- `loss` (required): Loss name, for example 'Logloss'.
+- `n_rows` (required): Number of training rows.
+- `iterations` (required): Number of boosting iterations (n_estimators).
+- `use_best_model` (required): Whether the fit keeps the best iteration on an evaluation set.
+- `boost_from_average` (required): Whether the fit starts from the target average.
+- `table` (default `nothing`): Coefficient table to use instead of the GPU learner's.
+
+Returns its output, or a NamedTuple of its outputs by name (learning_rate, has_rate).
+"""
+catboost_auto_learning_rate(; loss, n_rows, iterations, use_best_model, boost_from_average, table = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ensemble_catboost_auto_learning_rate, NamedTuple(), (loss = loss, n_rows = n_rows, iterations = iterations, use_best_model = use_best_model, boost_from_average = boost_from_average, table = table), kwargs)
+
+end # @eval ensemble

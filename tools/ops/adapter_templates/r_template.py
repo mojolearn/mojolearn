@@ -821,7 +821,9 @@ def r_double(x):
 def r_int_or_double(x):
     """An integer as an R integer when int32 holds it (`7L`), else as an exact double (R has no int64 literal)."""
     if isinstance(x, str):
-        return R_SPECIAL[x]
+        # a case that gives TEXT where a number is read (a refusal case of a numeric-string value: "3"): the text
+        # itself, as an R string (orchestrator, wave-1 wiring: was a KeyError)
+        return R_SPECIAL[x] if x in R_SPECIAL else json.dumps(x, ensure_ascii=False)
     if float(x) == int(x) and -2147483647 <= int(x) <= 2147483647:
         return "%dL" % int(x)
     return r_double(x)

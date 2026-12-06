@@ -8,7 +8,7 @@ svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "auto", coef0 = 0.0, tol =
 }
 \arguments{
 \item{C}{Regularization: the penalty of a misclassified row, positive and finite (default 1.0).}
-\item{kernel}{The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (default "rbf").}
+\item{kernel}{The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit) (default "rbf").}
 \item{degree}{Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted (default 3).}
 \item{gamma}{Kernel coefficient: 'auto' is 1 / n_features, 'scale' is 1 / (n_features * X.var()), or a non-negative float (default "auto").}
 \item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted (default 0.0).}

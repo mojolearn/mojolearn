@@ -10,7 +10,7 @@ from mojo_api.member import named_int, named_float, named_bool, named_text, name
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 478723978998431777
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 416756556006838937
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -64,7 +64,563 @@ def _twice(a: FunctionOutputs, b: FunctionOutputs, what: String) raises:
                     + String(i) + "]")
 
 
+def _function_0() raises -> Int:
+    """ensemble.catboost_auto_learning_rate"""
+    var fid = function_id(String("ensemble.catboost_auto_learning_rate"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("loss"))
+    values_kw.append(named_text(String("Logloss")))
+    keys_kw.append(String("n_rows"))
+    values_kw.append(named_int(10000))
+    keys_kw.append(String("iterations"))
+    values_kw.append(named_int(1000))
+    keys_kw.append(String("use_best_model"))
+    values_kw.append(named_bool(False))
+    keys_kw.append(String("boost_from_average"))
+    values_kw.append(named_bool(False))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: catboost_auto_learning_rate() got an unexpected keyword argument 'bogus'"), String("ensemble.catboost_auto_learning_rate unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("loss"))
+    values_st.append(named_text(String("Logloss")))
+    keys_st.append(String("iterations"))
+    values_st.append(named_int(1000))
+    keys_st.append(String("use_best_model"))
+    values_st.append(named_bool(False))
+    keys_st.append(String("boost_from_average"))
+    values_st.append(named_bool(False))
+    keys_st.append(String("n_rows"))
+    values_st.append(named_text(String("bogus")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: could not convert string to float: 'bogus'"), String("ensemble.catboost_auto_learning_rate stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("loss"))
+    values_c0.append(named_text(String("Logloss")))
+    keys_c0.append(String("n_rows"))
+    values_c0.append(named_int(10000))
+    keys_c0.append(String("iterations"))
+    values_c0.append(named_int(1000))
+    keys_c0.append(String("use_best_model"))
+    values_c0.append(named_bool(False))
+    keys_c0.append(String("boost_from_average"))
+    values_c0.append(named_bool(False))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.029701]
+    _expect(out_c0, String("learning_rate"), want_c0_0, 0.0, String("ensemble.catboost_auto_learning_rate case 0 (bindings/mojolearn/ensemble.py:282 (the docstring example: 0.029701))"))
+    var want_c0_1: List[Float64] = [1.0]
+    _expect(out_c0, String("has_rate"), want_c0_1, 0.0, String("ensemble.catboost_auto_learning_rate case 0 (bindings/mojolearn/ensemble.py:282 (the docstring example: 0.029701))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("ensemble.catboost_auto_learning_rate case 0 (bindings/mojolearn/ensemble.py:282 (the docstring example: 0.029701))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("loss"))
+    values_c1.append(named_text(String("MAE")))
+    keys_c1.append(String("n_rows"))
+    values_c1.append(named_int(10000))
+    keys_c1.append(String("iterations"))
+    values_c1.append(named_int(1000))
+    keys_c1.append(String("use_best_model"))
+    values_c1.append(named_bool(False))
+    keys_c1.append(String("boost_from_average"))
+    values_c1.append(named_bool(False))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [0.0]
+    _expect(out_c1, String("has_rate"), want_c1_0, 0.0, String("ensemble.catboost_auto_learning_rate case 1 (bindings/trees_public_gbdt_fit_door.mojo:143-146 (a loss without table rows answers None))"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("ensemble.catboost_auto_learning_rate case 1 (bindings/trees_public_gbdt_fit_door.mojo:143-146 (a loss without table rows answers None))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("loss"))
+    values_c2.append(named_text(String("Logloss")))
+    keys_c2.append(String("n_rows"))
+    values_c2.append(named_text(String("many")))
+    keys_c2.append(String("iterations"))
+    values_c2.append(named_int(1000))
+    keys_c2.append(String("use_best_model"))
+    values_c2.append(named_bool(False))
+    keys_c2.append(String("boost_from_average"))
+    values_c2.append(named_bool(False))
+    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("ValueError: could not convert string to float: 'many'"), String("ensemble.catboost_auto_learning_rate case 2 (bindings/trees_public_gbdt_fit_door.mojo:168 (float(n_rows) of a str that is no number))"))
+    replayed += 1
+    return replayed
+
+
+def _function_1() raises -> Int:
+    """host_model"""
+    print("function conformance: skip host_model: " + String("c_pending"))
+    return 0
+
+
+def _function_2() raises -> Int:
+    """host_predict"""
+    print("function conformance: skip host_predict: " + String("c_pending"))
+    return 0
+
+
+def _function_3() raises -> Int:
+    """host_predict_proba"""
+    print("function conformance: skip host_predict_proba: " + String("c_pending"))
+    return 0
+
+
+def _function_4() raises -> Int:
+    """numeric_mode"""
+    var fid = function_id(String("numeric_mode"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: numeric_mode() got an unexpected keyword argument 'bogus'"), String("numeric_mode unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0]
+    _expect(out_c0, String("value"), want_c0_0, 0.0, String("numeric_mode case 0 (bindings/mojolearn/_backend.py numeric_mode docstring ('identical'); CPU column)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("numeric_mode case 0 (bindings/mojolearn/_backend.py numeric_mode docstring ('identical'); CPU column)"))
+    replayed += 1
+    return replayed
+
+
+def _function_5() raises -> Int:
+    """vendor"""
+    var fid = function_id(String("vendor"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: vendor() got an unexpected keyword argument 'bogus'"), String("vendor unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [34.0, 99.0, 112.0, 117.0, 34.0]
+    _expect(out_c0, String("value"), want_c0_0, 0.0, String("vendor case 0 (bindings/mojolearn/_backend.py vendor docstring ('cpu' on a CPU-only install); CPU column)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("vendor case 0 (bindings/mojolearn/_backend.py vendor docstring ('cpu' on a CPU-only install); CPU column)"))
+    replayed += 1
+    return replayed
+
+
+def _function_6() raises -> Int:
+    """gpu_arch"""
+    var fid = function_id(String("gpu_arch"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: gpu_arch() got an unexpected keyword argument 'bogus'"), String("gpu_arch unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [110.0, 117.0, 108.0, 108.0]
+    _expect(out_c0, String("value"), want_c0_0, 0.0, String("gpu_arch case 0 (bindings/mojolearn/_backend.py gpu_arch (None on a CPU-only install); CPU column)"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("gpu_arch case 0 (bindings/mojolearn/_backend.py gpu_arch (None on a CPU-only install); CPU column)"))
+    replayed += 1
+    return replayed
+
+
+def _function_7() raises -> Int:
+    """gpu_arch_how"""
+    var fid = function_id(String("gpu_arch_how"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: gpu_arch_how() got an unexpected keyword argument 'bogus'"), String("gpu_arch_how unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("gpu_arch_how case 0 (bindings/backend_public_native_door.mojo:71 (the CPU-only sentence); the call succeeds)"))
+    replayed += 1
+    return replayed
+
+
+def _function_8() raises -> Int:
+    """runtime_report"""
+    var fid = function_id(String("runtime_report"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: runtime_report() got an unexpected keyword argument 'bogus'"), String("runtime_report unknown keyword"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("runtime_report case 0 (bindings/mojolearn/_native_backend_public.py runtime_report (a JSON object); the call succeeds)"))
+    replayed += 1
+    return replayed
+
+
+def _function_9() raises -> Int:
+    """numeric_profile"""
+    var fid = function_id(String("numeric_profile"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: numeric_profile() got an unexpected keyword argument 'bogus'"), String("numeric_profile unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("use"))
+    values_st.append(named_text(String("both")))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'"), String("numeric_profile stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [34.0, 102.0, 105.0, 120.0, 101.0, 100.0, 49.0, 53.0, 95.0, 118.0, 49.0, 34.0]
+    _expect(out_c0, String("value"), want_c0_0, 0.0, String("numeric_profile case 0 (bindings/mojolearn/_numeric_profile.py default_profile docstring ('fixed15_v1'))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("numeric_profile case 0 (bindings/mojolearn/_numeric_profile.py default_profile docstring ('fixed15_v1'))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("use"))
+    values_c1.append(named_text(String("training")))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [34.0, 102.0, 112.0, 51.0, 50.0, 95.0, 118.0, 49.0, 34.0]
+    _expect(out_c1, String("value"), want_c1_0, 0.0, String("numeric_profile case 1 (bindings/mojolearn/_numeric_profile.py default_profile docstring (training: 'fp32_v1'))"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("numeric_profile case 1 (bindings/mojolearn/_numeric_profile.py default_profile docstring (training: 'fp32_v1'))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("use"))
+    values_c2.append(named_text(String("both")))
+    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'"), String("numeric_profile case 2 (bindings/numeric_profile_native_door.mojo:188 `_use`)"))
+    replayed += 1
+    return replayed
+
+
+def _function_10() raises -> Int:
+    """set_numeric_profile"""
+    var fid = function_id(String("set_numeric_profile"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("name"))
+    values_kw.append(named_text(String("fp32_v1")))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: set_numeric_profile() got an unexpected keyword argument 'bogus'"), String("set_numeric_profile unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("name"))
+    values_st.append(named_int(3))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"), String("set_numeric_profile stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("name"))
+    values_c0.append(named_text(String("int8_v1")))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("ValueError: mojolearn: set_numeric_profile='int8_v1' is not offered: MEASURED: int8 codes on both operands of every product (`int8i32.v1`) raised held-out perplexity by 32.2 percent on enwik8 and 28.9 percent on pile_github (SmolLM2-360M, 2026-09-29), against a bar of 1 percent; the int8 activation codes cause nearly all of it. Registered: fp32_v1, fixed15_v1"), String("set_numeric_profile case 0 (bindings/numeric_profile_native_door.mojo:178-180 `_canonical` (REJECTED, bindings/mojolearn/_numeric_profile.py:220-224))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("name"))
+    values_c1.append(named_text(String("fixed15_v1")))
+    keys_c1.append(String("use"))
+    values_c1.append(named_text(String("training")))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("NotImplementedError: mojolearn: set_numeric_profile='fixed15_v1' is registered (15-bit integer codes with one power-of-two scale per row, exact integer sums (the projections, the head and Q.K^T; P.V stays on fp32.v1); the default inference profile of the transformer models; the same bits on NVIDIA, AMD, Apple and the CPU) and is refused for training; it is never replaced by 'fp32_v1' silently. It is available for inference. Use numeric_profile='fp32_v1'."), String("set_numeric_profile case 1 (bindings/numeric_profile_native_door.mojo:197-205 `_available` (fixed15_v1 training False, bindings/mojolearn/_numeric_profile.py:202))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("name"))
+    values_c2.append(named_text(String("fp32_v1")))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    var want_c2_0: List[Float64] = [34.0, 102.0, 105.0, 120.0, 101.0, 100.0, 49.0, 53.0, 95.0, 118.0, 49.0, 34.0]
+    _expect(out_c2, String("value"), want_c2_0, 0.0, String("set_numeric_profile case 2 (bindings/numeric_profile_native_door.mojo:619-623 (returns the previous default, 'fixed15_v1'))"))
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("set_numeric_profile case 2 (bindings/numeric_profile_native_door.mojo:619-623 (returns the previous default, 'fixed15_v1'))"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    keys_c3.append(String("name"))
+    values_c3.append(named_text(String("fixed15_v1")))
+    var out_c3 = function_call(fid, keys_c3, values_c3, akeys_c3, arrays_c3)
+    var want_c3_0: List[Float64] = [34.0, 102.0, 112.0, 51.0, 50.0, 95.0, 118.0, 49.0, 34.0]
+    _expect(out_c3, String("value"), want_c3_0, 0.0, String("set_numeric_profile case 3 (bindings/numeric_profile_native_door.mojo:619-623 (restores; the previous default is 'fp32_v1'))"))
+    _twice(out_c3, function_call(fid, keys_c3, values_c3, akeys_c3, arrays_c3), String("set_numeric_profile case 3 (bindings/numeric_profile_native_door.mojo:619-623 (restores; the previous default is 'fp32_v1'))"))
+    replayed += 1
+    return replayed
+
+
+def _function_11() raises -> Int:
+    """numeric_profiles"""
+    var fid = function_id(String("numeric_profiles"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: numeric_profiles() got an unexpected keyword argument 'bogus'"), String("numeric_profiles unknown keyword"))
+    print("function conformance: numeric_profiles owes a case (no inline case in the schema)")
+    return replayed
+
+
+def _function_12() raises -> Int:
+    """numeric_profile_measured"""
+    var fid = function_id(String("numeric_profile_measured"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("profile"))
+    values_kw.append(named_text(String("fixed15_v1")))
+    keys_kw.append(String("vendor"))
+    values_kw.append(named_text(String("cpu")))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: numeric_profile_measured() got an unexpected keyword argument 'bogus'"), String("numeric_profile_measured unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("vendor"))
+    values_st.append(named_text(String("cpu")))
+    keys_st.append(String("profile"))
+    values_st.append(named_none())
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"), String("numeric_profile_measured stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("profile"))
+    values_c0.append(named_text(String("fixed15_v1")))
+    keys_c0.append(String("vendor"))
+    values_c0.append(named_text(String("cpu")))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [110.0, 117.0, 108.0, 108.0]
+    _expect(out_c0, String("value"), want_c0_0, 0.0, String("numeric_profile_measured case 0 (bindings/mojolearn/_numeric_profile.py:238-255 MEASURED (no 'cpu' row: None))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("numeric_profile_measured case 0 (bindings/mojolearn/_numeric_profile.py:238-255 MEASURED (no 'cpu' row: None))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("profile"))
+    values_c1.append(named_text(String("fp32_v1")))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [123.0, 125.0]
+    _expect(out_c1, String("value"), want_c1_0, 0.0, String("numeric_profile_measured case 1 (bindings/mojolearn/_numeric_profile.py:238-255 MEASURED (fp32_v1 has no rows: {}))"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("numeric_profile_measured case 1 (bindings/mojolearn/_numeric_profile.py:238-255 MEASURED (fp32_v1 has no rows: {}))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("profile"))
+    values_c2.append(named_text(String("nope")))
+    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("ValueError: mojolearn: numeric_profile='nope' is not a registered numeric profile; registered: fp32_v1, fixed15_v1"), String("numeric_profile_measured case 2 (bindings/numeric_profile_native_door.mojo:181-182 `_canonical`)"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    keys_c3.append(String("profile"))
+    values_c3.append(named_text(String(" fp32_v1　")))
+    var out_c3 = function_call(fid, keys_c3, values_c3, akeys_c3, arrays_c3)
+    var want_c3_0: List[Float64] = [123.0, 125.0]
+    _expect(out_c3, String("value"), want_c3_0, 0.0, String("numeric_profile_measured case 3 (audit P3-F9: bindings/numeric_profile_native_door.mojo:173 `_canonical` strips with Python's str.strip(), which removes U+00A0 and U+3000 too; fp32_v1 has no measured rows: {})"))
+    _twice(out_c3, function_call(fid, keys_c3, values_c3, akeys_c3, arrays_c3), String("numeric_profile_measured case 3 (audit P3-F9: bindings/numeric_profile_native_door.mojo:173 `_canonical` strips with Python's str.strip(), which removes U+00A0 and U+3000 too; fp32_v1 has no measured rows: {})"))
+    replayed += 1
+    return replayed
+
+
+def _function_13() raises -> Int:
+    """digest"""
+    print("function conformance: skip digest: " + String("c_pending"))
+    return 0
+
+
+def _function_14() raises -> Int:
+    """kpss_test"""
+    var fid = function_id(String("kpss_test"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("return_statistic"))
+    values_kw.append(named_bool(True))
+    var a_kw_0: List[Float32] = [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5]
+    akeys_kw.append(String("y"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 24, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: kpss_test() got an unexpected keyword argument 'bogus'"), String("kpss_test unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("return_statistic"))
+    values_st.append(named_bool(True))
+    keys_st.append(String("d"))
+    values_st.append(named_text(String("one")))
+    var a_st_0: List[Float32] = [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5]
+    akeys_st.append(String("y"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 24, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: invalid literal for int() with base 10: 'one'"), String("kpss_test stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    keys_c0.append(String("return_statistic"))
+    values_c0.append(named_bool(True))
+    var a_c0_0: List[Float32] = [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 24, 0))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [1.0]
+    _expect(out_c0, String("stationary"), want_c0_0, 0.0, String("kpss_test case 0 (bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0 and is judged stationary))"))
+    var want_c0_1: List[Float64] = [0.0]
+    _expect(out_c0, String("statistic"), want_c0_1, 0.0, String("kpss_test case 0 (bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0 and is judged stationary))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("kpss_test case 0 (bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0 and is judged stationary))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("return_statistic"))
+    values_c1.append(named_bool(True))
+    var a_c1_0: List[Float32] = [2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0, 2.5, -1.0]
+    akeys_c1.append(String("y"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 24, 2))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [1.0, 1.0]
+    _expect(out_c1, String("stationary"), want_c1_0, 0.0, String("kpss_test case 1 (audit P3-F9: two constant series given row-major (one per column, interleaved in memory); bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0); a series read in the wrong order alternates 2.5, -1.0 and its statistic is not 0, so this case fails when the layout is wrong)"))
+    var want_c1_1: List[Float64] = [0.0, 0.0]
+    _expect(out_c1, String("statistic"), want_c1_1, 0.0, String("kpss_test case 1 (audit P3-F9: two constant series given row-major (one per column, interleaved in memory); bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0); a series read in the wrong order alternates 2.5, -1.0 and its statistic is not 0, so this case fails when the layout is wrong)"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("kpss_test case 1 (audit P3-F9: two constant series given row-major (one per column, interleaved in memory); bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0); a series read in the wrong order alternates 2.5, -1.0 and its statistic is not 0, so this case fails when the layout is wrong)"))
+    replayed += 1
+    return replayed
+
+
+def _function_15() raises -> Int:
+    """select_d"""
+    var fid = function_id(String("select_d"))
+    var replayed = 0
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    var a_kw_0: List[Float32] = [1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0]
+    akeys_kw.append(String("y"))
+    arrays_kw.append(FunctionArray.f32(a_kw_0^, 24, 2))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: select_d() got an unexpected keyword argument 'bogus'"), String("select_d unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("D"))
+    values_st.append(named_none())
+    var a_st_0: List[Float32] = [1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0]
+    akeys_st.append(String("y"))
+    arrays_st.append(FunctionArray.f32(a_st_0^, 24, 2))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"), String("select_d stated refusal"))
+    var keys_c0 = List[String]()
+    var values_c0 = List[SchemaValue]()
+    var akeys_c0 = List[String]()
+    var arrays_c0 = List[FunctionArray]()
+    var a_c0_0: List[Float32] = [1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0, 1.0, -3.0]
+    akeys_c0.append(String("y"))
+    arrays_c0.append(FunctionArray.f32(a_c0_0^, 24, 2))
+    var out_c0 = function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0)
+    var want_c0_0: List[Float64] = [0.0, 0.0]
+    _expect(out_c0, String("d"), want_c0_0, 0.0, String("select_d case 0 (bindings/mojolearn/_tsa_impl.py:262-264 with :176-178 (a constant series tests stationary at d = 0))"))
+    _twice(out_c0, function_call(fid, keys_c0, values_c0, akeys_c0, arrays_c0), String("select_d case 0 (bindings/mojolearn/_tsa_impl.py:262-264 with :176-178 (a constant series tests stationary at d = 0))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("d_max"))
+    values_c1.append(named_int(3))
+    var a_c1_0: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    akeys_c1.append(String("y"))
+    arrays_c1.append(FunctionArray.f32(a_c1_0^, 8, 0))
+    _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("ValueError: select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=3, D=0), refused by name"), String("select_d case 1 (bindings/tsa_public_native_door.mojo:261-265 (the d_max bound, refused by name))"))
+    replayed += 1
+    return replayed
+
+
 def run_function_conformance() raises -> Int:
     """Every function's cases (module note); the number of cases replayed."""
     var replayed = 0
+    replayed += _function_0()
+    replayed += _function_1()
+    replayed += _function_2()
+    replayed += _function_3()
+    replayed += _function_4()
+    replayed += _function_5()
+    replayed += _function_6()
+    replayed += _function_7()
+    replayed += _function_8()
+    replayed += _function_9()
+    replayed += _function_10()
+    replayed += _function_11()
+    replayed += _function_12()
+    replayed += _function_13()
+    replayed += _function_14()
+    replayed += _function_15()
     return replayed

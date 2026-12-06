@@ -931,7 +931,7 @@ def test_pass3_spec_role_skip_and_offer():
     entry = gen.conformance_entry(spec)
     assert entry == {"name": "T", "fixture": "shared", "skip": "spec"}
     text = gen.conformance_c_text([spec], 7)
-    assert '"spec", 4, 0, 0, 0, 0, 0, 0, 0},' in text and "#define MOJOLEARN_CONFORMANCE_SKIP_SPEC 4" in text
+    assert '"spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0},' in text and "#define MOJOLEARN_CONFORMANCE_SKIP_SPEC 4" in text
     assert offer.estimator_reason({"name": "RBF", "routed": True, "role": "spec", "methods": []}) is None
     assert gen.skip_reason(full_est([param()], role="splitter", methods=[])) == "spec"
 

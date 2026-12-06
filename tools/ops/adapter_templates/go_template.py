@@ -315,8 +315,15 @@ def option_funcs(names, prefix, owner, params, kind, ctor):
     """The option functions of `params`: kind "Option" (ctor With) or "CallOption" (ctor Keyword). Returns
     (lines, {param name: option function name})."""
     out, made = [], {}
+    lower = {q["name"] for q in params}
     for p in params:
-        name = names.take(prefix + pascal(p["name"]), "%s parameter %s" % (owner, p["name"]))
+        # NAMING RULE (orchestrator, wave-1 wiring): two parameters that differ only in letter case (kpss_test's and
+        # select_d's `d` and `D`, the differencing orders) give one Go name; the one with capitals takes the suffix
+        # "Upper" (KpssTestD for d, KpssTestDUpper for D), stated in its doc line by its Python name as every option is
+        stem = pascal(p["name"])
+        if p["name"] != p["name"].lower() and p["name"].lower() in lower:
+            stem += "Upper"
+        name = names.take(prefix + stem, "%s parameter %s" % (owner, p["name"]))
         made[p["name"]] = name
         key = go_str(p["name"])
         if p.get("reading") == "param_grid" and kind == "Option":

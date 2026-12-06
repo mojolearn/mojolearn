@@ -3,5 +3,245 @@
 //
 // The public functions of the core, one wrapper each.
 // Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go.
+//
+// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+//   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
 
 package mojolearn
+
+var fnEnsembleCatboostAutoLearningRate = &function{path: "ensemble.catboost_auto_learning_rate"}
+
+// EnsembleCatboostAutoLearningRate is ensemble.catboost_auto_learning_rate: The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
+// Its options: EnsembleCatboostAutoLearningRateLoss, EnsembleCatboostAutoLearningRateNRows, EnsembleCatboostAutoLearningRateIterations, EnsembleCatboostAutoLearningRateUseBestModel, EnsembleCatboostAutoLearningRateBoostFromAverage, EnsembleCatboostAutoLearningRateTable.
+// It returns the function's outputs by name: learning_rate (scalar), has_rate (scalar).
+func EnsembleCatboostAutoLearningRate(opts ...Option) (Outputs, error) {
+	return fnEnsembleCatboostAutoLearningRate.call(nil, opts)
+}
+
+// EnsembleCatboostAutoLearningRateLoss sets loss: Loss name, for example 'Logloss'. Required.
+func EnsembleCatboostAutoLearningRateLoss(v string) Option {
+	return With("loss", Str(v))
+}
+
+// EnsembleCatboostAutoLearningRateNRows sets n_rows (int|float: give a Value, such as Int, Float, Str, Dict or None): Number of training rows. Required.
+func EnsembleCatboostAutoLearningRateNRows(v Value) Option {
+	return With("n_rows", v)
+}
+
+// EnsembleCatboostAutoLearningRateIterations sets iterations (int|float: give a Value, such as Int, Float, Str, Dict or None): Number of boosting iterations (n_estimators). Required.
+func EnsembleCatboostAutoLearningRateIterations(v Value) Option {
+	return With("iterations", v)
+}
+
+// EnsembleCatboostAutoLearningRateUseBestModel sets use_best_model: Whether the fit keeps the best iteration on an evaluation set. Required.
+func EnsembleCatboostAutoLearningRateUseBestModel(v bool) Option {
+	return With("use_best_model", Bool(v))
+}
+
+// EnsembleCatboostAutoLearningRateBoostFromAverage sets boost_from_average: Whether the fit starts from the target average. Required.
+func EnsembleCatboostAutoLearningRateBoostFromAverage(v bool) Option {
+	return With("boost_from_average", Bool(v))
+}
+
+// EnsembleCatboostAutoLearningRateTable sets table (dict|None: give a Value, such as Int, Float, Str, Dict or None): Coefficient table to use instead of the GPU learner's. Default: None.
+func EnsembleCatboostAutoLearningRateTable(v Value) Option {
+	return With("table", v)
+}
+
+var fnNumericMode = &function{path: "numeric_mode"}
+
+// NumericMode is numeric_mode: The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
+// It returns the function's outputs by name: value (data).
+func NumericMode(opts ...Option) (Outputs, error) {
+	return fnNumericMode.call(nil, opts)
+}
+
+var fnVendor = &function{path: "vendor"}
+
+// Vendor is vendor: The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
+// It returns the function's outputs by name: value (data).
+func Vendor(opts ...Option) (Outputs, error) {
+	return fnVendor.call(nil, opts)
+}
+
+var fnGpuArch = &function{path: "gpu_arch"}
+
+// GpuArch is gpu_arch: The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.
+// It returns the function's outputs by name: value (data).
+func GpuArch(opts ...Option) (Outputs, error) {
+	return fnGpuArch.call(nil, opts)
+}
+
+var fnGpuArchHow = &function{path: "gpu_arch_how"}
+
+// GpuArchHow is gpu_arch_how: How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.
+// It returns the function's outputs by name: value (data).
+func GpuArchHow(opts ...Option) (Outputs, error) {
+	return fnGpuArchHow.call(nil, opts)
+}
+
+var fnRuntimeReport = &function{path: "runtime_report"}
+
+// RuntimeReport is runtime_report: What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash.
+// It returns the function's outputs by name: value (data).
+func RuntimeReport(opts ...Option) (Outputs, error) {
+	return fnRuntimeReport.call(nil, opts)
+}
+
+var fnNumericProfile = &function{path: "numeric_profile"}
+
+// NumericProfile is numeric_profile: The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text.
+// Its options: NumericProfileUse.
+// It returns the function's outputs by name: value (data).
+func NumericProfile(opts ...Option) (Outputs, error) {
+	return fnNumericProfile.call(nil, opts)
+}
+
+// NumericProfileUse sets use: Which default to return: 'inference' or 'training'. One of 'inference', 'training'. Default: 'inference'.
+func NumericProfileUse(v string) Option {
+	return With("use", Str(v))
+}
+
+var fnSetNumericProfile = &function{path: "set_numeric_profile"}
+
+// SetNumericProfile is set_numeric_profile: Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.
+// Its options: SetNumericProfileName, SetNumericProfileUse.
+// It returns the function's outputs by name: value (data).
+func SetNumericProfile(opts ...Option) (Outputs, error) {
+	return fnSetNumericProfile.call(nil, opts)
+}
+
+// SetNumericProfileName sets name: A registered profile name, such as 'fp32_v1' or 'fixed15_v1' (see numeric_profiles). Required.
+func SetNumericProfileName(v string) Option {
+	return With("name", Str(v))
+}
+
+// SetNumericProfileUse sets use: Which default to set: 'inference' or 'training'. One of 'inference', 'training'. Default: 'inference'.
+func SetNumericProfileUse(v string) Option {
+	return With("use", Str(v))
+}
+
+var fnNumericProfiles = &function{path: "numeric_profiles"}
+
+// NumericProfiles is numeric_profiles: Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects).
+// It returns the function's outputs by name: value (data).
+func NumericProfiles(opts ...Option) (Outputs, error) {
+	return fnNumericProfiles.call(nil, opts)
+}
+
+var fnNumericProfileMeasured = &function{path: "numeric_profile_measured"}
+
+// NumericProfileMeasured is numeric_profile_measured: Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
+// Its options: NumericProfileMeasuredProfile, NumericProfileMeasuredVendor.
+// It returns the function's outputs by name: value (data).
+func NumericProfileMeasured(opts ...Option) (Outputs, error) {
+	return fnNumericProfileMeasured.call(nil, opts)
+}
+
+// NumericProfileMeasuredProfile sets profile: A registered profile name (see numeric_profiles). Required.
+func NumericProfileMeasuredProfile(v string) Option {
+	return With("profile", Str(v))
+}
+
+// NumericProfileMeasuredVendor sets vendor: One vendor ('metal', 'cuda' or 'hip'), or None for every measured vendor. Default: None.
+func NumericProfileMeasuredVendor(v string) Option {
+	return With("vendor", Str(v))
+}
+
+// NumericProfileMeasuredVendorNone sets vendor to None.
+func NumericProfileMeasuredVendorNone() Option {
+	return With("vendor", None())
+}
+
+var fnKpssTest = &function{path: "kpss_test"}
+
+// KpssTest is kpss_test: KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
+// Its arrays: y (F32).
+// Its options: KpssTestD, KpssTestDUpper, KpssTestS, KpssTestPvalThreshold, KpssTestReturnStatistic, KpssTestDevice.
+// It returns the function's outputs by name: stationary (array), statistic (array).
+func KpssTest(y Array, opts ...Option) (Outputs, error) {
+	return fnKpssTest.call([]fnArray{{"y", y, rank1or2}}, opts)
+}
+
+// KpssTestD sets d: Order of simple differencing. Default: 0.
+func KpssTestD(v int64) Option {
+	return With("d", Int(v))
+}
+
+// KpssTestDUpper sets D: Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2. Default: 0.
+func KpssTestDUpper(v int64) Option {
+	return With("D", Int(v))
+}
+
+// KpssTestS sets s: Seasonal period. Default: 0.
+func KpssTestS(v int64) Option {
+	return With("s", Int(v))
+}
+
+// KpssTestPvalThreshold sets pval_threshold: Significance level. Default: 0.05.
+func KpssTestPvalThreshold(v float64) Option {
+	return With("pval_threshold", Float(v))
+}
+
+// KpssTestReturnStatistic sets return_statistic: Also return the test statistic (cuML returns the flags only). Default: False.
+func KpssTestReturnStatistic(v bool) Option {
+	return With("return_statistic", Bool(v))
+}
+
+// KpssTestDevice sets device: Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func KpssTestDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// KpssTestDeviceNone sets device to None.
+func KpssTestDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnSelectD = &function{path: "select_d"}
+
+// SelectD is select_d: Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
+// Its arrays: y (F32).
+// Its options: SelectDD, SelectDS, SelectDDMax, SelectDPvalThreshold, SelectDDevice.
+// It returns the function's outputs by name: d (array).
+func SelectD(y Array, opts ...Option) (Outputs, error) {
+	return fnSelectD.call([]fnArray{{"y", y, rank1or2}}, opts)
+}
+
+// SelectDD sets D: Seasonal differencing applied before the test. Default: 0.
+func SelectDD(v int64) Option {
+	return With("D", Int(v))
+}
+
+// SelectDS sets s: Seasonal period. Default: 0.
+func SelectDS(v int64) Option {
+	return With("s", Int(v))
+}
+
+// SelectDDMax sets d_max: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words). Default: None.
+func SelectDDMax(v int64) Option {
+	return With("d_max", Int(v))
+}
+
+// SelectDDMaxNone sets d_max to None.
+func SelectDDMaxNone() Option {
+	return With("d_max", None())
+}
+
+// SelectDPvalThreshold sets pval_threshold: Significance level of the KPSS test. Default: 0.05.
+func SelectDPvalThreshold(v float64) Option {
+	return With("pval_threshold", Float(v))
+}
+
+// SelectDDevice sets device: Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SelectDDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SelectDDeviceNone sets device to None.
+func SelectDDeviceNone() Option {
+	return With("device", None())
+}

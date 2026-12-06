@@ -230,6 +230,8 @@ def import_onnx_subset(row: Int) -> String:
         return String("constant or computed min and max")
     if row == 10:
         return String("any axis")
+    if row == 11:
+        return String("a numeric value given as value, value_float, value_floats, value_int or value_ints; string and sparse values are refused")
     if row == 12:
         return String("a static shape")
     if row == 13:
@@ -395,8 +397,6 @@ def import_onnx_subset(row: Int) -> String:
 
 def import_onnx_listed(row: Int) -> Bool:
     """True when mojolearn.importers.supported_ops() lists the row."""
-    if row == 11:
-        return False
     return True
 
 
@@ -1381,6 +1381,7 @@ comptime IMPORT_FORMATS_MANIFEST = (
     "  {\"op\": \"Ceil\", \"subset\": \"any input\"},\n"
     "  {\"op\": \"Clip\", \"subset\": \"constant or computed min and max\"},\n"
     "  {\"op\": \"Concat\", \"subset\": \"any axis\"},\n"
+    "  {\"op\": \"Constant\", \"subset\": \"a numeric value given as value, value_float, value_floats, value_int or value_ints; string and sparse values are refused\"},\n"
     "  {\"op\": \"ConstantOfShape\", \"subset\": \"a static shape\"},\n"
     "  {\"op\": \"Conv\", \"subset\": \"1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad\"},\n"
     "  {\"op\": \"ConvTranspose\", \"subset\": \"1-D, 2-D and 3-D; any group, strides and dilations; the same pad at both ends of an axis, output_padding below the stride, output_shape or auto_pad\"},\n"

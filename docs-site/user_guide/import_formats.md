@@ -24,6 +24,7 @@ shown. `mojolearn.importers.supported_ops()` returns the same table. A model tha
 | `Ceil` | any input |
 | `Clip` | constant or computed min and max |
 | `Concat` | any axis |
+| `Constant` | a numeric value given as value, value_float, value_floats, value_int or value_ints; string and sparse values are refused |
 | `ConstantOfShape` | a static shape |
 | `Conv` | 1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad |
 | `ConvTranspose` | 1-D, 2-D and 3-D; any group, strides and dilations; the same pad at both ends of an axis, output_padding below the stride, output_shape or auto_pad |

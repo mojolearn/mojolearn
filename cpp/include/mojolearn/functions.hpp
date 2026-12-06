@@ -3,6 +3,11 @@
 // The public functions of the C++ adapter, one namespace per module (tools/ops/adapter_templates/cpp_template.py). Each
 // finds its function ONCE per process by its path (mojolearn_function_find) and calls it by id.
 //
+// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+//   host_model: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//   host_predict: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//   host_predict_proba: C path: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does
+//   digest: C path: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet
 #ifndef MOJOLEARN_CPP_FUNCTIONS_HPP
 #define MOJOLEARN_CPP_FUNCTIONS_HPP
 
@@ -12,11 +17,292 @@
 
 #include "mojolearn.hpp"
 
-static_assert(478723978998431777LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(416756556006838937LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
-// (the manifest serves no function yet)
+
+namespace ensemble {
+
+/// The parameters of catboost_auto_learning_rate (Python's names); a field left unset is not sent: the core's default applies.
+struct catboost_auto_learning_rate_params {
+    /// str, required: Loss name, for example 'Logloss'.
+    std::optional<Value> loss;
+    /// int or float, required: Number of training rows.
+    std::optional<Value> n_rows;
+    /// int or float, required: Number of boosting iterations (n_estimators).
+    std::optional<Value> iterations;
+    /// bool, required: Whether the fit keeps the best iteration on an evaluation set.
+    std::optional<Value> use_best_model;
+    /// bool, required: Whether the fit starts from the target average.
+    std::optional<Value> boost_from_average;
+    /// dict or None, default None: Coefficient table to use instead of the GPU learner's.
+    std::optional<Value> table;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(6);
+        if (loss) pack_values.add("loss", *loss);
+        if (n_rows) pack_values.add("n_rows", *n_rows);
+        if (iterations) pack_values.add("iterations", *iterations);
+        if (use_best_model) pack_values.add("use_best_model", *use_best_model);
+        if (boost_from_average) pack_values.add("boost_from_average", *boost_from_average);
+        if (table) pack_values.add("table", *table);
+        return pack_values;
+    }
+};
+
+/// The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
+/// Python: catboost_auto_learning_rate(loss, n_rows, iterations, use_best_model, boost_from_average, table=None). Returns the outputs by name: learning_rate (scalar), has_rate (scalar).
+inline Outputs catboost_auto_learning_rate(const catboost_auto_learning_rate_params &params = catboost_auto_learning_rate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("ensemble.catboost_auto_learning_rate");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out;
+}
+
+} // namespace ensemble
+
+
+/// The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
+/// Python: numeric_mode(). Returns the array value (U8 [m]).
+inline AnyArray numeric_mode(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("numeric_mode");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
+/// Python: vendor(). Returns the array value (U8 [m]).
+inline AnyArray vendor(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("vendor");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.
+/// Python: gpu_arch(). Returns the array value (U8 [m]).
+inline AnyArray gpu_arch(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("gpu_arch");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.
+/// Python: gpu_arch_how(). Returns the array value (U8 [m]).
+inline AnyArray gpu_arch_how(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("gpu_arch_how");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash.
+/// Python: runtime_report(). Returns the array value (U8 [m]).
+inline AnyArray runtime_report(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("runtime_report");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// The parameters of numeric_profile (Python's names); a field left unset is not sent: the core's default applies.
+struct numeric_profile_params {
+    /// str, default 'inference': Which default to return: 'inference' or 'training'.
+    std::optional<Value> use;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (use) pack_values.add("use", *use);
+        return pack_values;
+    }
+};
+
+/// The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text.
+/// Python: numeric_profile(use='inference'). Returns the array value (U8 [m]).
+inline AnyArray numeric_profile(const numeric_profile_params &params = numeric_profile_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("numeric_profile");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// The parameters of set_numeric_profile (Python's names); a field left unset is not sent: the core's default applies.
+struct set_numeric_profile_params {
+    /// str, required: A registered profile name, such as 'fp32_v1' or 'fixed15_v1' (see numeric_profiles).
+    std::optional<Value> name;
+    /// str, default 'inference': Which default to set: 'inference' or 'training'.
+    std::optional<Value> use;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (name) pack_values.add("name", *name);
+        if (use) pack_values.add("use", *use);
+        return pack_values;
+    }
+};
+
+/// Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.
+/// Python: set_numeric_profile(name, use='inference'). Returns the array value (U8 [m]).
+inline AnyArray set_numeric_profile(const set_numeric_profile_params &params = set_numeric_profile_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("set_numeric_profile");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects).
+/// Python: numeric_profiles(). Returns the array value (U8 [m]).
+inline AnyArray numeric_profiles(const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("numeric_profiles");  // found once per process
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// The parameters of numeric_profile_measured (Python's names); a field left unset is not sent: the core's default applies.
+struct numeric_profile_measured_params {
+    /// str, required: A registered profile name (see numeric_profiles).
+    std::optional<Value> profile;
+    /// str or None, default None: One vendor ('metal', 'cuda' or 'hip'), or None for every measured vendor.
+    std::optional<Value> vendor;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (profile) pack_values.add("profile", *profile);
+        if (vendor) pack_values.add("vendor", *vendor);
+        return pack_values;
+    }
+};
+
+/// Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
+/// Python: numeric_profile_measured(profile, vendor=None). Returns the array value (U8 [m]).
+inline AnyArray numeric_profile_measured(const numeric_profile_measured_params &params = numeric_profile_measured_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("numeric_profile_measured");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs out = table.call(nullptr, nullptr, 0, values);
+    return out.take(0);
+}
+
+
+
+/// The parameters of kpss_test (Python's names); a field left unset is not sent: the core's default applies.
+struct kpss_test_params {
+    /// int, default 0: Order of simple differencing.
+    std::optional<Value> d;
+    /// int, default 0: Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2.
+    std::optional<Value> D;
+    /// int, default 0: Seasonal period.
+    std::optional<Value> s;
+    /// float, default 0.05: Significance level.
+    std::optional<Value> pval_threshold;
+    /// bool, default False: Also return the test statistic (cuML returns the flags only).
+    std::optional<Value> return_statistic;
+    /// str or None, default None: Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(6);
+        if (d) pack_values.add("d", *d);
+        if (D) pack_values.add("D", *D);
+        if (s) pack_values.add("s", *s);
+        if (pval_threshold) pack_values.add("pval_threshold", *pval_threshold);
+        if (return_statistic) pack_values.add("return_statistic", *return_statistic);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
+/// Python: kpss_test(y, d=0, D=0, s=0, pval_threshold=0.05, return_statistic=False, *, device=None). Returns the outputs by name: stationary (array), statistic (array, when given).
+inline Outputs kpss_test(const Input &y, const kpss_test_params &params = kpss_test_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("kpss_test");  // found once per process
+    static const char *const names[] = {"y"};
+    const Input arrays[] = {y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs out = table.call(names, arrays, 1, values);
+    return out;
+}
+
+
+
+/// The parameters of select_d (Python's names); a field left unset is not sent: the core's default applies.
+struct select_d_params {
+    /// int, default 0: Seasonal differencing applied before the test.
+    std::optional<Value> D;
+    /// int, default 0: Seasonal period.
+    std::optional<Value> s;
+    /// int or None, default None: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words).
+    std::optional<Value> d_max;
+    /// float, default 0.05: Significance level of the KPSS test.
+    std::optional<Value> pval_threshold;
+    /// str or None, default None: Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(5);
+        if (D) pack_values.add("D", *D);
+        if (s) pack_values.add("s", *s);
+        if (d_max) pack_values.add("d_max", *d_max);
+        if (pval_threshold) pack_values.add("pval_threshold", *pval_threshold);
+        if (device) pack_values.add("device", *device);
+        return pack_values;
+    }
+};
+
+/// Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
+/// Python: select_d(y, D=0, s=0, d_max=None, pval_threshold=0.05, *, device=None). Returns the array d (I32 [k]).
+inline AnyArray select_d(const Input &y, const select_d_params &params = select_d_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("select_d");  // found once per process
+    static const char *const names[] = {"y"};
+    const Input arrays[] = {y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs out = table.call(names, arrays, 1, values);
+    return out.take(0);
+}
+
 
 } // namespace mojolearn
 

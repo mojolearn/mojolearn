@@ -17,6 +17,7 @@ An ONNX model imports when every node uses one of these operations, within the s
 \item{\code{Ceil}}{any input}
 \item{\code{Clip}}{constant or computed min and max}
 \item{\code{Concat}}{any axis}
+\item{\code{Constant}}{a numeric value given as value, value_float, value_floats, value_int or value_ints; string and sparse values are refused}
 \item{\code{ConstantOfShape}}{a static shape}
 \item{\code{Conv}}{1-D, 2-D and 3-D; any group, strides and dilations; any pads or auto_pad}
 \item{\code{ConvTranspose}}{1-D, 2-D and 3-D; any group, strides and dilations; the same pad at both ends of an axis, output_padding below the stride, output_shape or auto_pad}

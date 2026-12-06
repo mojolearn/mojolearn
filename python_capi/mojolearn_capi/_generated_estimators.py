@@ -7,7 +7,15 @@
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-#   KernelDensity.sample: C path: NotImplementedError: mojolearn core C API: KernelDensity.sample is not served yet (its n_samples and random_state arguments: a query keyword method, 4.2)
+#   IVFPQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   IVFSQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   IVFRaBitQIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   CagraIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   TruncatedSVD.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KernelDensity.sample: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   ExtraTreesClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ExtraTreesRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 #   ARIMA: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 #   AutoTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 #   Theta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
@@ -16,37 +24,60 @@
 #   DynamicOptimizedTheta: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 #   ETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
 #   DampedETS: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
-#   GradientBoosting: C path: NotImplementedError: mojolearn core C API: GradientBoosting is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-#   GradientBoostingClassifier: C path: NotImplementedError: mojolearn core C API: GradientBoostingClassifier is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-#   GradientBoostingRegressor: C path: NotImplementedError: mojolearn core C API: GradientBoostingRegressor is not served yet (its validator gbdt_store, parameter aliases and packer gbdt_config_words are the GBDT validator pass's)
-#   OrderedRMSE: C path: NotImplementedError: mojolearn core C API: OrderedRMSE is not served yet (its packer gbdt_config_words and the fit's required row permutation are the GBDT validator pass's)
-#   ExperimentalTwoLevelFeatureFreq: C path: NotImplementedError: mojolearn core C API: ExperimentalTwoLevelFeatureFreq is not served yet (its validator and packer gbdt_config_words are the GBDT validator pass's)
-#   GaussianProcessRegressor.predict_cov: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.predict_cov is not served yet (the covariance query also writes the mean: a second output)
-#   GaussianProcessRegressor.sample_y: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.sample_y is not served yet (its n_samples and random_state keywords: a GP query keyword method)
-#   GaussianProcessRegressor.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessRegressor.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
-#   GaussianProcessClassifier.latent_mean_and_variance: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.latent_mean_and_variance is not served yet (the query writes the mean into dst and the variance into y: a tuple, gaussian_process/gp_member.mojo:1327-1331)
-#   GaussianProcessClassifier.log_marginal_likelihood: C path: NotImplementedError: mojolearn core C API: GaussianProcessClassifier.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)
+#   RandomForestClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RandomForestRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GradientBoosting.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GradientBoosting.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   OrderedRMSE.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   OrderedRMSE.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ExperimentalTwoLevelFeatureFreq.get_tree_leaf_counts: gives leaf_counts: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ExperimentalTwoLevelFeatureFreq.get_leaf_values: gives leaf_values: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   HostGBDT: no fit method
+#   GaussianProcessRegressor.predict_cov: gives cov, mean: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GaussianProcessRegressor.log_marginal_likelihood: gives log_likelihood, gradient: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GaussianProcessClassifier.latent_mean_and_variance: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GaussianProcessClassifier.log_marginal_likelihood: gives log_likelihood: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
 #   HDBSCAN: C path: NotImplementedError: mojolearn core C API: HDBSCAN is not served yet (its member fit writes labels_, core_distances_ and probabilities_ into three caller-owned buffers named by the fit's parameter words, which the C fit does not hand, and approximate_predict / membership vectors run on a separate query state whose route entry is the query entry: member work)
-#   SVC.predict_log_proba: C path: NotImplementedError: mojolearn core C API: SVC.predict_log_proba is not served yet (the member's per-call words combine the log mode with decision_function_shape and break_ties: call.block = KSVM_QUERY_WORDS - (ovo | ties | log), svm/kernel_svm_member.mojo:122-126; not one MEMBER_FAMILY_QUERY code)
-#   GaussianMixture.bic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)
-#   GaussianMixture.aic: C path: NotImplementedError: mojolearn core C API: GaussianMixture.bic and GaussianMixture.aic are not served yet (score words 1 and 2 of the member's SCORE query 69, one call for both: 4.2)
-#   GaussianMixture.sample: C path: NotImplementedError: mojolearn core C API: GaussianMixture.sample is not served yet (its n_samples argument and second output, the component of each draw: 4.2)
-#   MLPClassifier.partial_fit: C path: NotImplementedError: mojolearn core C API: MLPClassifier.partial_fit is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-#   GaussianNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-#   MultinomialNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-#   BernoulliNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-#   ComplementNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-#   CategoricalNB.partial_fit: C path: NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)
-#   NearestNeighbors.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-#   KNeighborsClassifier.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-#   KNeighborsRegressor.kneighbors: C path: NotImplementedError: mojolearn core C API: kneighbors is not served yet: the neighbors member answers its query (NB_QUERY_KNEIGHBORS) only on a state fitted in the Python door's form, from the door's query words, with 32-bit ids on the brute and ball-cover routes; a state fitted through the C library needs the member's own kneighbors (n_neighbors from the call or the state, int64 ids, its two outputs distances and indices)
-#   RadiusNeighbors: C path: NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)
-#   RadiusNeighborsClassifier: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)
-#   RadiusNeighborsRegressor: C path: NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)
-#   IVFIndex: C path: NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)
-#   TargetEncoder: C path: NotImplementedError: mojolearn core C API: TargetEncoder is not served yet (its fit is two member calls, the categories then the target program with the target's kind, class codes and cross-fitting folds, which the core's C door does not stage yet)
-#   LabelEncoder: C path: NotImplementedError: mojolearn core C API: LabelEncoder is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 reads raw label words with a load-kind word)
-#   LabelBinarizer: C path: NotImplementedError: mojolearn core C API: LabelBinarizer is not served yet (a y-only transformer: the C path encodes labels for fit and score only, and the Prep member kind 18 binarizes under PREP_LABEL_BINARIZE with per-call words [K, W, neg_label, pos_label])
+#   Nystroem.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RBFSampler.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GaussianMixture.sample: gives x, y: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   MLPClassifier.partial_fit: takes classes: the runtime has no form for it in this pass
+#   GaussianNB.partial_fit: takes classes: the runtime has no form for it in this pass
+#   MultinomialNB.partial_fit: takes classes: the runtime has no form for it in this pass
+#   BernoulliNB.partial_fit: takes classes: the runtime has no form for it in this pass
+#   ComplementNB.partial_fit: takes classes: the runtime has no form for it in this pass
+#   CategoricalNB.partial_fit: takes classes: the runtime has no form for it in this pass
+#   NearestNeighbors.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   NearestNeighbors.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   NearestNeighbors.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KNeighborsClassifier.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KNeighborsClassifier.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KNeighborsClassifier.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KNeighborsRegressor.kneighbors: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KNeighborsRegressor.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KNeighborsRegressor.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RadiusNeighbors.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RadiusNeighborsClassifier.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RadiusNeighborsClassifier.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RadiusNeighborsRegressor.radius_neighbors: gives indptr, indices, distances: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RadiusNeighborsRegressor.radius_neighbors_graph: gives indptr, indices, data: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   IVFIndex.search: gives distances, indices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PLSRegression.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PLSRegression.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PLSRegression.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+#   PLSRegression.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PLSCanonical.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PLSCanonical.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PLSCanonical.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+#   PLSCanonical.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   CCA.transform: gives x_scores, y_scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   CCA.inverse_transform: gives x_reconstructed, y_reconstructed: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   CCA.fit_transform: C path: NotImplementedError: mojolearn core C API: fit_transform of a PLS estimator is not served yet (it returns two arrays, the X scores and the Y scores of the fit's own data; the member writes the Y scores into its call's weights view under MEMBER_PAIRED, x_decomp/pls_member.mojo, while ABI 9's second output is the member's y view, which the fit's y occupies)
+#   CCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LabelEncoder: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   LabelBinarizer: fit takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   MultiLabelBinarizer.inverse_transform: C path: NotImplementedError: mojolearn core C API: MultiLabelBinarizer.inverse_transform is not served yet (one tuple of labels per row: a ragged output, which needs a RESULT method of the label values and the row counts)
 #   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   LSTMRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
@@ -55,39 +86,459 @@
 #   GRUClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
 #   RNNRegressor: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
 #   RNNClassifier: fit takes X of shape [n,t,f]: the runtime passes a matrix only in this pass
-#   MiniBatchKMeans.partial_fit: C path: NotImplementedError: mojolearn core C API: MiniBatchKMeans.partial_fit is not served yet (the member's step takes the stream state its public door keeps on the model, nine step words and the lent previous centres, counts and weights: x_cluster/xcluster_member.mojo MEMBER_OP_PARTIAL_FIT of kind 0; that state is not kept by the core)
-#   LatentDirichletAllocation.partial_fit: C path: NotImplementedError: mojolearn core C API: LatentDirichletAllocation.partial_fit is not served yet (its nineteen call words are read from the estimator per call: batch_size, which the NEW words carry only for learning_method='online', the fitted priors, the draw counter and n_batch_iter_, and the previous state: bindings/member_xdecomp_boundary_door.mojo `lda_public_partial_fit`, core/xdecomp_member.mojo `_partial_lda`; a state's own partial fit needs those words kept in the state)
-#   LocalOutlierFactor.fit_predict: C path: AttributeError: fit_predict is not available when novelty=True; use predict on new data
-#   LocalOutlierFactor.predict: C path: AttributeError: predict is not available when novelty=False; use fit_predict
-#   LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-#   LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-#   GaussianProcessClassifier.log_marginal_likelihood_value_: C path: AttributeError: mojolearn core C API: log_marginal_likelihood_value_ is not served yet (the mean of column 0 of block FAMILY+11 over the binary fits: column_mean)
+#   KFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   KFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   StratifiedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   StratifiedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GroupKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GroupKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   StratifiedGroupKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   StratifiedGroupKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   TimeSeriesSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   TimeSeriesSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LeaveOneOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LeaveOneOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LeavePOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LeavePOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LeaveOneGroupOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LeaveOneGroupOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LeavePGroupsOut.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LeavePGroupsOut.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PredefinedSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   PredefinedSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GroupShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GroupShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   StratifiedShuffleSplit.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   StratifiedShuffleSplit.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RepeatedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RepeatedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RepeatedStratifiedKFold.split: gives train, train_ends, test, test_ends: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   RepeatedStratifiedKFold.get_n_splits: gives n_splits: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ParameterGrid.__len__: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   ParameterGrid.__iter__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ParameterGrid.__getitem__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ParameterSampler.__len__: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   ParameterSampler.__iter__: gives dict, choices: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   DecisionTreeClassifier.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   DecisionTreeClassifier.get_depth: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   DecisionTreeClassifier.get_n_leaves: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   DecisionTreeRegressor.predict_with_leaves: gives prediction, leaves: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   DecisionTreeRegressor.get_depth: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   DecisionTreeRegressor.get_n_leaves: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   RandomTreesEmbedding.fit_transform: gives embedding: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   HostForest: C path: NotImplementedError: mojolearn core C API: HostForest is not served by name yet (an import constructor: owed, `HostForest.from_file` as lane S1's mojolearn_model_load of a mojolearn-randomforest-1 / -extratrees-1 (and -parallel-groves-1) archive into the forest member's predict-only kinds 2 / 3, NEW words core/forest_member_run.mojo `fm_saved_words`; the arrays constructor as mojolearn_member_new + mojolearn_member_import of the six forest blocks; model_sha256 needs a text output form for methods; n_trees, inference_engine, estimator, device as attributes of the loaded state)
+#   ImportedTreeModel: C path: NotImplementedError: mojolearn core C API: ImportedTreeModel is not served yet (an import constructor from model text: owed, a member over the x_trees glue entry's XT_IMPORT_LOAD / XT_IMPORT_TEXTS / XT_IMPORT_PREDICT (bindings/trees_import_door.mojo `_construct` :74, `_predict` :312) whose NEW takes the model text as a lent byte buffer (no text value is packed into NEW words today), its predict keywords (output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape) as call options and its text attributes (format_, objective_, feature_names))
+#   MiniBatchKMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   BisectingKMeans.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   IncrementalPCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   NMF.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   GaussianRandomProjection.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   SparseRandomProjection.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   FastICA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   FactorAnalysis.get_covariance: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   FactorAnalysis.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   FactorAnalysis.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   DictionaryLearning.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   MiniBatchDictionaryLearning.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   SparseCoder.get_feature_names_out: C path: NotImplementedError: mojolearn core C API: SparseCoder.get_feature_names_out is not served yet (Python counts the rows of the dictionary parameter and needs no fit; the core's names form reads a fitted attribute: owed, a names source over a parameter's array)
+#   SparsePCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   MiniBatchSparsePCA.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   MinCovDet.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   EllipticEnvelope.get_precision: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   LatentDirichletAllocation.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   Isomap.reconstruction_error: takes no X (a y-only call): not offered in this pass (spec 3.2)
+#   Isomap.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   LocallyLinearEmbedding.get_feature_names_out: gives names: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   AlternatingLeastSquares.recommend: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   AlternatingLeastSquares.similar_items: gives ids, scores: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   SVGP.predict_f: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   SVGP.predict_y: gives mean, var: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)
+#   ElasticNet.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
+#   Lasso.fortran_copied_: C path: AttributeError: mojolearn core C API: fortran_copied_ is not served yet (whether the fit copied X to another order: owed with input_copied_, the core's own cast of X at fit kept in the state's record, lane M-NB's SHARED NEED)
+#   GradientBoosting.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures, bindings/trees_public_gbdt_fit_door.mojo GB_FLAG_FIT_REQUEST's last three words; the member's own fit does not export them yet)
+#   GradientBoosting.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+#   GradientBoostingClassifier.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
+#   GradientBoostingClassifier.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+#   GradientBoostingRegressor.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (iterations and milliseconds the Python fit door measures; the member's own fit does not export them yet)
+#   GradientBoostingRegressor.model_: C path: AttributeError: mojolearn core C API: model_ is not served yet (the model text: a UTF-8 text block attribute, spec 9.6 open; export block MEMBER_BLOCK_FAMILY gives its bytes)
+#   OrderedRMSE.fit: Python: its keyword permutation is required: a method keyword has a default in Python
+#   OrderedRMSE: Python: its fit method is not offered
+#   GaussianProcessRegressor.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessRegressor.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its fitted values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales), and theta_ / the optimizer's free values FAMILY+6 / FAMILY+7
+#   GaussianProcessClassifier.kernel_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.kernel_ is a kernel object, which no C attribute form carries yet (owed: a kernel specification state minted from the fitted table, handed back as a handle); its values are the export blocks FAMILY+4 (node parameters) and FAMILY+5 (length scales)
+#   GaussianProcessClassifier.estimators_: C path: AttributeError: mojolearn core C API: GaussianProcessClassifier.estimators_ is a list of binary Laplace models, which no C attribute form carries yet (owed: a list-of-states attribute); each binary fit's arrays are the export blocks FAMILY+1 (y_train_, one row per fit), FAMILY+2 (L_), FAMILY+9 (pi_), FAMILY+10 (W_sr_) and FAMILY+11 (log marginal likelihood, n_iter, nb)
 #   UMAP._n_neighbors: Python: the attribute _n_neighbors starts with '_' (private in Python)
-#   UMAP.input_copied_: C path: AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)
-#   UMAP.graph_: C path: AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)
-#   MLPRegressor.coefs_: C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
-#   MLPRegressor.intercepts_: C path: AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)
-#   MLPRegressor.n_layers_: C path: AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)
-#   MLPRegressor.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
-#   MLPClassifier.coefs_: C path: AttributeError: mojolearn core C API: coefs_ is not served yet (a list of per-layer weight matrices: block FAMILY split by the widths of FAMILY+1)
-#   MLPClassifier.intercepts_: C path: AttributeError: mojolearn core C API: intercepts_ is not served yet (a list of per-layer bias vectors: block FAMILY split by the widths of FAMILY+1)
-#   MLPClassifier.n_layers_: C path: AttributeError: mojolearn core C API: n_layers_ is not served yet (the column count of block FAMILY+1)
-#   MLPClassifier.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
-#   CategoricalNB.category_count_: C path: AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)
-#   CategoricalNB.feature_log_prob_: C path: AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)
+#   KNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+#   KNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+#   RadiusNeighborsClassifier.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
+#   RadiusNeighborsClassifier.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
+#   RadiusNeighborsClassifier.outlier_label_: C path: AttributeError: mojolearn core C API: outlier_label_ is not served yet: Python keeps the outlier labels per output as given or decided ('most_frequent': the class with the most training rows), a list of labels the member does not hold (it votes class indices)
+#   RadiusNeighborsRegressor.effective_metric_params_: C path: AttributeError: mojolearn core C API: effective_metric_params_ is not served yet: a dict (p under the key 'p' for minkowski at any other p, else empty), which the C attribute forms do not carry
+#   RadiusNeighborsRegressor.outputs_2d_: C path: AttributeError: mojolearn core C API: outputs_2d_ is not served yet: it records whether Python's y was 1-D or 2-D, and a C y is rows x columns (one column is both (n,) and (n, 1) to Python): the adapter knows the rank it passed
 #   RegressOut.transform: Python: takes y outside fit and score: mojolearn_member_call reads y for SCORE only
-#   NMF.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-#   FastICA.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-#   FactorAnalysis.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
+#   MultiLabelBinarizer.transform: Python: takes y outside fit and score: mojolearn_member_call reads y for SCORE only
+#   RandomTreesEmbedding.forest_: C path: AttributeError: mojolearn core C API: forest_ is not served yet (a fitted ExtraTreesRegressor object; owed: an estimator-valued attribute handing out a state handle of the embedding's forest, C_LIBRARY_PASS3_SPEC.md 3.3)
 #   EllipticEnvelope.score: Python: its y is class codes the core does not take as labels here: encoding labels is the core's
-#   AlternatingLeastSquares.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-#   LogisticRegressionCV.Cs_: C path: AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)
 """The estimators of mojolearn_capi (generated from the Mojolearn core's schema)."""
 
 from ._runtime import _Attribute, _Estimator, _Method, _given
 
 _INF = float("inf")
 _NAN = float("nan")
+
+
+# ---- IVFPQIndex
+
+_M_IVFPQIndex_fit = _Method('IVFPQIndex', 'fit', 0)
+
+
+class IVFPQIndex(_Estimator):
+    """Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ).
+
+    Parameters
+    ----------
+    n_lists : int
+        Number of inverted lists (k-means clusters); in [1, n_samples], checked at `fit`.
+    n_probes : int
+        Number of lists scanned per query; in [1, n_lists].
+    pq_dim : int, default=4
+        Number of sub-vectors a row is split into; in [1, n_features].
+    pq_bits : int, default=8
+        Bits per sub-vector code; in [1, 8].
+    n_neighbors : int, default=8
+        Neighbors `search` returns per query.
+    kmeans_n_iters : int, default=20
+        k-means iterations of the coarse quantizer.
+    pq_kmeans_n_iters : int, default=20
+        k-means iterations of each sub-vector codebook.
+    random_state : int, default=0
+        Seed of the k-means initializations.
+    device : str or None, default=None
+        Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels
+        exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    centers_ : array of shape [l,d]
+        Coarse quantizer centers.
+    list_offsets_ : array of shape [l]
+        Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).
+    list_indices_ : array of shape [n]
+        Original row ids, grouped by list.
+    codebooks_ : array of shape [p,c]
+        The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits,
+        pq_len).
+    codes_ : array of shape [n,p]
+        Each row's sub-vector codes (copied from the device at the first read after a GPU fit).
+    n_candidates_ : array of shape [n]
+        Set by `search`: how many indexed rows each query scanned.
+    n_rows_ : scalar
+        Number of indexed rows.
+    n_lists_ : scalar
+        The fitted value of `n_lists`.
+    pq_dim_ : scalar
+        The fitted value of `pq_dim`.
+    pq_bits_ : scalar
+        The fitted value of `pq_bits`.
+    pq_len_ : scalar
+        Length of each sub-vector (the ceiling of n_features / pq_dim).
+    """
+
+    _NAME = 'IVFPQIndex'
+    _PARAMS = ('n_lists', 'n_probes', 'pq_dim', 'pq_bits', 'n_neighbors', 'kmeans_n_iters', 'pq_kmeans_n_iters', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'centers_', 'list_offsets_', 'list_indices_', 'codebooks_', 'codes_', 'n_candidates_', 'n_rows_', 'n_lists_', 'pq_dim_', 'pq_bits_', 'pq_len_')
+    _FIT = _M_IVFPQIndex_fit
+
+    def __init__(self, n_lists, n_probes, pq_dim=4, pq_bits=8, n_neighbors=8, kmeans_n_iters=20, pq_kmeans_n_iters=20, random_state=0, *, device=None):
+        self._construct((n_lists, n_probes, pq_dim, pq_bits, n_neighbors, kmeans_n_iters, pq_kmeans_n_iters, random_state, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_IVFPQIndex_fit, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    centers_ = _Attribute('centers_', 2, -1, 'Coarse quantizer centers.')
+    list_offsets_ = _Attribute('list_offsets_', 1, -1, 'Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).')
+    list_indices_ = _Attribute('list_indices_', 1, -1, 'Original row ids, grouped by list.')
+    codebooks_ = _Attribute('codebooks_', 2, -1, 'The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len).')
+    codes_ = _Attribute('codes_', 2, -1, "Each row's sub-vector codes (copied from the device at the first read after a GPU fit).")
+    n_candidates_ = _Attribute('n_candidates_', 1, -1, 'Set by `search`: how many indexed rows each query scanned.')
+    n_rows_ = _Attribute('n_rows_', 0, 3, 'Number of indexed rows.')
+    n_lists_ = _Attribute('n_lists_', 0, 3, 'The fitted value of `n_lists`.')
+    pq_dim_ = _Attribute('pq_dim_', 0, 3, 'The fitted value of `pq_dim`.')
+    pq_bits_ = _Attribute('pq_bits_', 0, 3, 'The fitted value of `pq_bits`.')
+    pq_len_ = _Attribute('pq_len_', 0, 3, 'Length of each sub-vector (the ceiling of n_features / pq_dim).')
+
+
+# ---- IVFSQIndex
+
+_M_IVFSQIndex_fit = _Method('IVFSQIndex', 'fit', 0)
+
+
+class IVFSQIndex(_Estimator):
+    """Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ).
+
+    Parameters
+    ----------
+    n_lists : int
+        Number of inverted lists; in [1, n_samples], checked at `fit`.
+    n_probes : int
+        Number of lists scanned per query; in [1, n_lists].
+    n_neighbors : int, default=8
+        Neighbors `search` returns per query.
+    kmeans_n_iters : int, default=20
+        k-means iterations of the coarse quantizer.
+    random_state : int, default=0
+        Seed of the k-means initialization.
+    max_train_points_per_cluster : int or None, default=None
+        Training rows per list for the quantizer; None uses the library's default. Must be positive.
+    device : str or None, default=None
+        Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels
+        exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    centers_ : array of shape [l,d]
+        Coarse quantizer centers.
+    list_offsets_ : array of shape [l]
+        Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).
+    list_indices_ : array of shape [n]
+        Original row ids, grouped by list.
+    codes_ : array of shape [n,d]
+        Each row's quantized features.
+    sq_vmin_ : array of shape [d]
+        Per-feature minimum of the quantizer.
+    sq_delta_ : array of shape [d]
+        Per-feature step of the quantizer.
+    n_candidates_ : array of shape [n]
+        Set by `search`: how many indexed rows each query scanned.
+    n_rows_ : scalar
+        Number of indexed rows.
+    n_lists_ : scalar
+        The fitted value of `n_lists`.
+    """
+
+    _NAME = 'IVFSQIndex'
+    _PARAMS = ('n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'random_state', 'max_train_points_per_cluster', 'device')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'centers_', 'list_offsets_', 'list_indices_', 'codes_', 'sq_vmin_', 'sq_delta_', 'n_candidates_', 'n_rows_', 'n_lists_')
+    _FIT = _M_IVFSQIndex_fit
+
+    def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, max_train_points_per_cluster=None, *, device=None):
+        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, random_state, max_train_points_per_cluster, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_IVFSQIndex_fit, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    centers_ = _Attribute('centers_', 2, -1, 'Coarse quantizer centers.')
+    list_offsets_ = _Attribute('list_offsets_', 1, -1, 'Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).')
+    list_indices_ = _Attribute('list_indices_', 1, -1, 'Original row ids, grouped by list.')
+    codes_ = _Attribute('codes_', 2, -1, "Each row's quantized features.")
+    sq_vmin_ = _Attribute('sq_vmin_', 1, -1, 'Per-feature minimum of the quantizer.')
+    sq_delta_ = _Attribute('sq_delta_', 1, -1, 'Per-feature step of the quantizer.')
+    n_candidates_ = _Attribute('n_candidates_', 1, -1, 'Set by `search`: how many indexed rows each query scanned.')
+    n_rows_ = _Attribute('n_rows_', 0, 3, 'Number of indexed rows.')
+    n_lists_ = _Attribute('n_lists_', 0, 3, 'The fitted value of `n_lists`.')
+
+
+# ---- IVFRaBitQIndex
+
+_M_IVFRaBitQIndex_fit = _Method('IVFRaBitQIndex', 'fit', 0)
+
+
+class IVFRaBitQIndex(_Estimator):
+    """Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ).
+
+    Parameters
+    ----------
+    n_lists : int
+        Number of inverted lists; in [1, n_samples], checked at `fit`.
+    n_probes : int
+        Number of lists scanned per query; in [1, n_lists].
+    n_neighbors : int, default=8
+        Neighbors `search` returns per query.
+    kmeans_n_iters : int, default=20
+        k-means iterations of the coarse quantizer.
+    random_state : int, default=0
+        Seed of the k-means initialization and the random rotation.
+    device : str or None, default=None
+        Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels
+        exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    centers_ : array of shape [l,d]
+        Coarse quantizer centers.
+    list_offsets_ : array of shape [l]
+        Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).
+    list_indices_ : array of shape [n]
+        Original row ids, grouped by list.
+    codes_ : array of shape [n,w]
+        Each row's one-bit codes, packed 32 to a word.
+    norms_ : array of shape [n]
+        Each row's residual norm.
+    ip_factors_ : array of shape [n]
+        Each row's inner-product correction factor.
+    n_candidates_ : array of shape [n]
+        Set by `search`: how many indexed rows each query scanned.
+    n_rows_ : scalar
+        Number of indexed rows.
+    n_lists_ : scalar
+        The fitted value of `n_lists`.
+    seed_ : scalar
+        The seed of the fit's random rotation.
+    """
+
+    _NAME = 'IVFRaBitQIndex'
+    _PARAMS = ('n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'centers_', 'list_offsets_', 'list_indices_', 'codes_', 'norms_', 'ip_factors_', 'n_candidates_', 'n_rows_', 'n_lists_', 'seed_')
+    _FIT = _M_IVFRaBitQIndex_fit
+
+    def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, *, device=None):
+        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, random_state, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_IVFRaBitQIndex_fit, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    centers_ = _Attribute('centers_', 2, -1, 'Coarse quantizer centers.')
+    list_offsets_ = _Attribute('list_offsets_', 1, -1, 'Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).')
+    list_indices_ = _Attribute('list_indices_', 1, -1, 'Original row ids, grouped by list.')
+    codes_ = _Attribute('codes_', 2, -1, "Each row's one-bit codes, packed 32 to a word.")
+    norms_ = _Attribute('norms_', 1, -1, "Each row's residual norm.")
+    ip_factors_ = _Attribute('ip_factors_', 1, -1, "Each row's inner-product correction factor.")
+    n_candidates_ = _Attribute('n_candidates_', 1, -1, 'Set by `search`: how many indexed rows each query scanned.')
+    n_rows_ = _Attribute('n_rows_', 0, 3, 'Number of indexed rows.')
+    n_lists_ = _Attribute('n_lists_', 0, 3, 'The fitted value of `n_lists`.')
+    seed_ = _Attribute('seed_', 0, 3, "The seed of the fit's random rotation.")
+
+
+# ---- CagraIndex
+
+_M_CagraIndex_fit = _Method('CagraIndex', 'fit', 0)
+
+
+class CagraIndex(_Estimator):
+    """Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA).
+
+    Parameters
+    ----------
+    graph_degree : int, default=32
+        Degree of the pruned search graph (at most the intermediate degree).
+    intermediate_graph_degree : int, default=64
+        Degree of the k-nearest-neighbor graph before pruning (at most n_samples - 1).
+    n_neighbors : int, default=8
+        Neighbors `search` returns per query.
+    itopk_size : int, default=64
+        Length of the search's internal candidate list.
+    search_width : int, default=1
+        Graph nodes expanded per iteration.
+    max_iterations : int, default=0
+        Search iterations; 0 uses itopk_size.
+    n_seeds : int, default=0
+        Random entry points per query; 0 uses itopk_size + search_width * graph_degree.
+    random_state : int or None, default=None
+        Seed of the search's random entry points; None uses a fixed seed.
+    device : str or None, default=None
+        Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels
+        exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    dataset_ : array of shape [n,d]
+        The indexed rows (the index's own copy).
+    graph_ : array of shape [n,g]
+        The search graph: each row's graph_degree_ neighbor ids.
+    n_rows_ : scalar
+        Number of indexed rows.
+    graph_degree_ : scalar
+        The fitted graph degree (graph_degree capped by the intermediate degree).
+    """
+
+    _NAME = 'CagraIndex'
+    _PARAMS = ('graph_degree', 'intermediate_graph_degree', 'n_neighbors', 'itopk_size', 'search_width', 'max_iterations', 'n_seeds', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'dataset_', 'graph_', 'n_rows_', 'graph_degree_')
+    _FIT = _M_CagraIndex_fit
+
+    def __init__(self, graph_degree=32, intermediate_graph_degree=64, n_neighbors=8, itopk_size=64, search_width=1, max_iterations=0, n_seeds=0, random_state=None, *, device=None):
+        self._construct((graph_degree, intermediate_graph_degree, n_neighbors, itopk_size, search_width, max_iterations, n_seeds, random_state, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_CagraIndex_fit, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    dataset_ = _Attribute('dataset_', 2, -1, "The indexed rows (the index's own copy).")
+    graph_ = _Attribute('graph_', 2, -1, "The search graph: each row's graph_degree_ neighbor ids.")
+    n_rows_ = _Attribute('n_rows_', 0, 3, 'Number of indexed rows.')
+    graph_degree_ = _Attribute('graph_degree_', 0, 3, 'The fitted graph degree (graph_degree capped by the intermediate degree).')
 
 
 # ---- ElasticNet
@@ -141,12 +592,14 @@ class ElasticNet(_Estimator):
         The number of epochs run.
     n_features_in_ : scalar
         The number of features seen in `fit`.
+    input_copied_ : scalar
+        Whether `fit` had to copy `X` to float32.
     """
 
     _NAME = 'ElasticNet'
     _PARAMS = ('alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'solver', 'selection', 'precompute', 'copy_X', 'warm_start', 'positive', 'random_state', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_', 'input_copied_')
     _FIT = _M_ElasticNet_fit
 
     def __init__(self, alpha=1.0, *, l1_ratio=0.5, fit_intercept=True, max_iter=1000, tol=0.001, solver='auto', selection='cyclic', precompute=False, copy_X=True, warm_start=False, positive=False, random_state=None, numeric_mode=None):
@@ -208,6 +661,7 @@ class ElasticNet(_Estimator):
     intercept_ = _Attribute('intercept_', 0, -1, 'The fitted intercept; exactly 0.0 when `fit_intercept` is False.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The number of epochs run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32.')
 
 
 # ---- Lasso
@@ -259,12 +713,14 @@ class Lasso(_Estimator):
         The number of epochs run.
     n_features_in_ : scalar
         The number of features seen in `fit`.
+    input_copied_ : scalar
+        Whether `fit` had to copy `X` to float32.
     """
 
     _NAME = 'Lasso'
     _PARAMS = ('alpha', 'fit_intercept', 'max_iter', 'tol', 'solver', 'selection', 'precompute', 'copy_X', 'warm_start', 'positive', 'random_state', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_', 'input_copied_')
     _FIT = _M_Lasso_fit
 
     def __init__(self, alpha=1.0, *, fit_intercept=True, max_iter=1000, tol=0.001, solver='auto', selection='cyclic', precompute=False, copy_X=True, warm_start=False, positive=False, random_state=None, numeric_mode=None):
@@ -326,6 +782,7 @@ class Lasso(_Estimator):
     intercept_ = _Attribute('intercept_', 0, -1, 'The fitted intercept; exactly 0.0 when `fit_intercept` is False.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The number of epochs run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32.')
 
 
 # ---- Cholesky
@@ -475,6 +932,8 @@ class CNNClassifier(_Estimator):
     fit_loop_ : array of shape [2]
         The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of
         the first epoch to the end of the last.
+    weights : list of arrays
+        Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
     n_features_in_ : scalar
         Number of input features (C * H * W).
     """
@@ -483,7 +942,7 @@ class CNNClassifier(_Estimator):
     _PARAMS = ('input_shape', 'conv_channels', 'kernel_size', 'pool_size', 'learning_rate', 'momentum', 'weight_decay', 'batch_size', 'max_iter', 'shuffle', 'random_state', 'numeric_mode', 'optimizer', 'dampening', 'nesterov', 'betas', 'eps', 'device')
     _VALUE_TYPES = {'input_shape': 'tuple', 'conv_channels': 'tuple', 'betas': 'tuple'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'loss_curve_', 'losses_', 'fit_loop_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'loss_curve_', 'losses_', 'fit_loop_', 'weights', 'n_features_in_')
     _FIT = _M_CNNClassifier_fit
 
     def __init__(self, input_shape, conv_channels=[8], kernel_size=3, pool_size=2, learning_rate=0.01, momentum=0.9, weight_decay=0.0, batch_size=32, max_iter=10, shuffle=True, random_state=0, numeric_mode=None, optimizer='sgd', dampening=0.0, nesterov=False, betas=[0.9, 0.999], eps=1e-08, device=None):
@@ -540,6 +999,7 @@ class CNNClassifier(_Estimator):
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'The mean loss of every epoch.')
     losses_ = _Attribute('losses_', 1, -1, 'The loss of every minibatch of the last fit.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
+    weights = _Attribute('weights', -1, -1, 'Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features (C * H * W).')
 
 
@@ -751,6 +1211,8 @@ class DARTClassifier(_Estimator):
         Number of classes.
     classes_ : array of shape [c]
         Class labels seen in `fit`.
+    init_score_ : array of shape [k]
+        Starting score per boosted output (one value for two classes).
     tree_weights_ : array of shape [r]
         Final weight of each tree after DART normalization.
     """
@@ -758,7 +1220,7 @@ class DARTClassifier(_Estimator):
     _NAME = 'DARTClassifier'
     _PARAMS = ('n_estimators', 'learning_rate', 'num_leaves', 'max_depth', 'min_child_samples', 'reg_lambda', 'max_bin', 'drop_rate', 'max_drop', 'skip_drop', 'xgboost_dart_mode', 'uniform_drop', 'drop_seed', 'random_state', 'reg_alpha', 'max_delta_step', 'colsample_bytree', 'subsample', 'subsample_freq', 'feature_fraction_seed', 'bagging_seed', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'tree_weights_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'init_score_', 'tree_weights_')
     _FIT = _M_DARTClassifier_fit
 
     def __init__(self, *, n_estimators=100, learning_rate=0.1, num_leaves=31, max_depth=-1, min_child_samples=20, reg_lambda=0.0, max_bin=255, drop_rate=0.1, max_drop=50, skip_drop=0.5, xgboost_dart_mode=False, uniform_drop=False, drop_seed=4, random_state=None, reg_alpha=0.0, max_delta_step=0.0, colsample_bytree=1.0, subsample=1.0, subsample_freq=0, feature_fraction_seed=2, bagging_seed=3, numeric_mode=None, device=None):
@@ -845,6 +1307,7 @@ class DARTClassifier(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels seen in `fit`.')
+    init_score_ = _Attribute('init_score_', 1, -1, 'Starting score per boosted output (one value for two classes).')
     tree_weights_ = _Attribute('tree_weights_', 1, -1, 'Final weight of each tree after DART normalization.')
 
 
@@ -892,6 +1355,8 @@ class PCA(_Estimator):
 
     Attributes
     ----------
+    input_copied_ : scalar
+        Whether X had to be copied to C-order float32.
     components_ : array of shape [c,d]
         Principal axes, sorted by decreasing explained variance.
     mean_ : array of shape [d]
@@ -914,7 +1379,7 @@ class PCA(_Estimator):
 
     _NAME = 'PCA'
     _PARAMS = ('n_components', 'copy', 'whiten', 'svd_solver', 'tol', 'iterated_power', 'n_oversamples', 'power_iteration_normalizer', 'random_state', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('components_', 'mean_', 'explained_variance_', 'explained_variance_ratio_', 'singular_values_', 'noise_variance_', 'n_components_', 'n_samples_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('input_copied_', 'components_', 'mean_', 'explained_variance_', 'explained_variance_ratio_', 'singular_values_', 'noise_variance_', 'n_components_', 'n_samples_', 'n_features_in_')
     _FIT = _M_PCA_fit
 
     def __init__(self, n_components=None, *, copy=True, whiten=False, svd_solver='auto', tol=0.0, iterated_power='auto', n_oversamples=10, power_iteration_normalizer='auto', random_state=None, numeric_mode=None, device=None):
@@ -982,6 +1447,7 @@ class PCA(_Estimator):
         """
         return self._apply(_M_PCA_inverse_transform, X, None, None, None)
 
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether X had to be copied to C-order float32.')
     components_ = _Attribute('components_', 2, -1, 'Principal axes, sorted by decreasing explained variance.')
     mean_ = _Attribute('mean_', 1, -1, 'Per-feature mean of the training data.')
     explained_variance_ = _Attribute('explained_variance_', 1, -1, 'Variance explained by each component.')
@@ -1031,6 +1497,8 @@ class TruncatedSVD(_Estimator):
 
     Attributes
     ----------
+    input_copied_ : scalar
+        Whether X had to be copied to C-order float32.
     components_ : array of shape [c,d]
         Right singular vectors.
     explained_variance_ : array of shape [c]
@@ -1047,7 +1515,7 @@ class TruncatedSVD(_Estimator):
 
     _NAME = 'TruncatedSVD'
     _PARAMS = ('n_components', 'algorithm', 'n_iter', 'n_oversamples', 'power_iteration_normalizer', 'random_state', 'tol', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('components_', 'explained_variance_', 'explained_variance_ratio_', 'singular_values_', 'n_components_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('input_copied_', 'components_', 'explained_variance_', 'explained_variance_ratio_', 'singular_values_', 'n_components_', 'n_features_in_')
     _FIT = _M_TruncatedSVD_fit
 
     def __init__(self, n_components=2, *, algorithm='covariance_eigh', n_iter=5, n_oversamples=10, power_iteration_normalizer='auto', random_state=None, tol=0.0, numeric_mode=None, device=None):
@@ -1115,6 +1583,7 @@ class TruncatedSVD(_Estimator):
         """
         return self._apply(_M_TruncatedSVD_inverse_transform, X, None, None, None)
 
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether X had to be copied to C-order float32.')
     components_ = _Attribute('components_', 2, -1, 'Right singular vectors.')
     explained_variance_ = _Attribute('explained_variance_', 1, -1, 'Variance of each transformed column.')
     explained_variance_ratio_ = _Attribute('explained_variance_ratio_', 1, -1, '`explained_variance_` divided by the total variance of `X`.')
@@ -1274,6 +1743,10 @@ class DBSCAN(_Estimator):
         Row index of each core sample.
     components_ : array of shape [m,d]
         The core samples' rows.
+    n_iter_ : scalar
+        Total label-propagation passes, summed over batches.
+    n_samples_fit_ : scalar
+        Number of training rows.
     n_features_in_ : scalar
         Number of features seen at `fit`.
     """
@@ -1281,7 +1754,7 @@ class DBSCAN(_Estimator):
     _NAME = 'DBSCAN'
     _PARAMS = ('eps', 'min_samples', 'metric', 'algorithm', 'max_mbytes_per_batch', 'max_iterations', 'prediction_data', 'numeric_mode', 'device')
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('labels_', 'core_sample_indices_', 'components_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('labels_', 'core_sample_indices_', 'components_', 'n_iter_', 'n_samples_fit_', 'n_features_in_')
     _FIT = _M_DBSCAN_fit
 
     def __init__(self, eps=0.5, min_samples=5, *, metric='euclidean', algorithm='rbc', max_mbytes_per_batch=None, max_iterations=None, prediction_data=False, numeric_mode=None, device=None):
@@ -1343,6 +1816,8 @@ class DBSCAN(_Estimator):
     labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row; -1 for noise.')
     core_sample_indices_ = _Attribute('core_sample_indices_', 1, -1, 'Row index of each core sample.')
     components_ = _Attribute('components_', 2, -1, "The core samples' rows.")
+    n_iter_ = _Attribute('n_iter_', 0, 3, 'Total label-propagation passes, summed over batches.')
+    n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training rows.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
 
 
@@ -1408,13 +1883,15 @@ class LinearDiscriminantAnalysis(_Estimator):
         Pooled within-class covariance, when stored.
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'LinearDiscriminantAnalysis'
     _PARAMS = ('solver', 'shrinkage', 'priors', 'n_components', 'store_covariance', 'tol', 'covariance_estimator', 'device')
     _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'coef_', 'intercept_', 'means_', 'priors_', 'xbar_', 'scalings_', 'explained_variance_ratio_', 'covariance_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'coef_', 'intercept_', 'means_', 'priors_', 'xbar_', 'scalings_', 'explained_variance_ratio_', 'covariance_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_LinearDiscriminantAnalysis_fit
 
     def __init__(self, solver='svd', shrinkage=None, priors=None, n_components=None, store_covariance=False, tol=0.0001, covariance_estimator=None, device=None):
@@ -1566,6 +2043,7 @@ class LinearDiscriminantAnalysis(_Estimator):
     explained_variance_ratio_ = _Attribute('explained_variance_ratio_', 1, -1, 'Share of between-class variance explained by each component.')
     covariance_ = _Attribute('covariance_', 2, -1, 'Pooled within-class covariance, when stored.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- QuadraticDiscriminantAnalysis
@@ -1621,13 +2099,15 @@ class QuadraticDiscriminantAnalysis(_Estimator):
         Per class covariance, when store_covariance=True.
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'QuadraticDiscriminantAnalysis'
     _PARAMS = ('solver', 'shrinkage', 'priors', 'reg_param', 'store_covariance', 'tol', 'covariance_estimator', 'device')
     _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'means_', 'priors_', 'rotations_', 'scalings_', 'covariance_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'means_', 'priors_', 'rotations_', 'scalings_', 'covariance_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_QuadraticDiscriminantAnalysis_fit
 
     def __init__(self, *, solver='svd', shrinkage=None, priors=None, reg_param=0.0, store_covariance=False, tol=0.0001, covariance_estimator=None, device=None):
@@ -1746,6 +2226,7 @@ class QuadraticDiscriminantAnalysis(_Estimator):
     scalings_ = _Attribute('scalings_', 2, -1, 'Per class, the variances along those eigenvectors.')
     covariance_ = _Attribute('covariance_', 3, -1, 'Per class covariance, when store_covariance=True.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- ExtraTreesClassifier
@@ -1754,6 +2235,8 @@ _M_ExtraTreesClassifier_fit = _Method('ExtraTreesClassifier', 'fit', 0)
 _M_ExtraTreesClassifier_predict = _Method('ExtraTreesClassifier', 'predict', 1)
 _M_ExtraTreesClassifier_predict_proba = _Method('ExtraTreesClassifier', 'predict_proba', 2)
 _M_ExtraTreesClassifier_score = _Method('ExtraTreesClassifier', 'score', 0)
+_M_ExtraTreesClassifier_apply = _Method('ExtraTreesClassifier', 'apply', 3)
+_M_ExtraTreesClassifier_staged_predict = _Method('ExtraTreesClassifier', 'staged_predict', 2)
 
 
 class ExtraTreesClassifier(_Estimator):
@@ -1815,6 +2298,10 @@ class ExtraTreesClassifier(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of features seen in `fit`.
+    fit_loop_ : array of shape [2]
+        The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    inference_engine_ : scalar
+        The engine predict runs: 'sequential' or 'parallel_groves'.
     n_classes_ : scalar
         Number of classes.
     classes_ : array of shape [c]
@@ -1825,7 +2312,7 @@ class ExtraTreesClassifier(_Estimator):
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', 'inference_engine', 'numeric_mode')
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'fit_loop_', 'inference_engine_', 'n_classes_', 'classes_')
     _FIT = _M_ExtraTreesClassifier_fit
 
     def __init__(self, n_estimators=100, *, criterion='gini', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features='sqrt', max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=False, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, class_weight=None, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, device=None, inference_engine='auto', numeric_mode=None):
@@ -1897,7 +2384,37 @@ class ExtraTreesClassifier(_Estimator):
         """
         return self._apply(_M_ExtraTreesClassifier_score, X, y, None, None)
 
+    def apply(self, X):
+        """The fitted estimator's `apply`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t]
+        """
+        return self._apply(_M_ExtraTreesClassifier_apply, X, None, None, None)
+
+    def staged_predict(self, X):
+        """The fitted estimator's `staged_predict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t*o]
+        """
+        return self._apply(_M_ExtraTreesClassifier_staged_predict, X, None, None, None)
+
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
+    inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels in sorted order (numbers by value, strings by code point).')
 
@@ -1907,6 +2424,8 @@ class ExtraTreesClassifier(_Estimator):
 _M_ExtraTreesRegressor_fit = _Method('ExtraTreesRegressor', 'fit', 0)
 _M_ExtraTreesRegressor_predict = _Method('ExtraTreesRegressor', 'predict', 1)
 _M_ExtraTreesRegressor_score = _Method('ExtraTreesRegressor', 'score', 0)
+_M_ExtraTreesRegressor_apply = _Method('ExtraTreesRegressor', 'apply', 3)
+_M_ExtraTreesRegressor_staged_predict = _Method('ExtraTreesRegressor', 'staged_predict', 2)
 
 
 class ExtraTreesRegressor(_Estimator):
@@ -1965,12 +2484,16 @@ class ExtraTreesRegressor(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of features seen in `fit`.
+    fit_loop_ : array of shape [2]
+        The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    inference_engine_ : scalar
+        The engine predict runs: 'sequential' or 'parallel_groves'.
     """
 
     _NAME = 'ExtraTreesRegressor'
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', 'inference_engine', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_',)
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'fit_loop_', 'inference_engine_')
     _FIT = _M_ExtraTreesRegressor_fit
 
     def __init__(self, n_estimators=100, *, criterion='squared_error', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=1.0, max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=False, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, device=None, inference_engine='auto', numeric_mode=None):
@@ -2030,7 +2553,37 @@ class ExtraTreesRegressor(_Estimator):
         """
         return self._apply(_M_ExtraTreesRegressor_score, X, y, sample_weight, None)
 
+    def apply(self, X):
+        """The fitted estimator's `apply`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t]
+        """
+        return self._apply(_M_ExtraTreesRegressor_apply, X, None, None, None)
+
+    def staged_predict(self, X):
+        """The fitted estimator's `staged_predict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t*o]
+        """
+        return self._apply(_M_ExtraTreesRegressor_staged_predict, X, None, None, None)
+
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
+    inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
 
 
 # ---- RandomForestClassifier
@@ -2041,6 +2594,8 @@ _K_M_RandomForestClassifier_fit = ((b'feature_importances', ''),)
 _M_RandomForestClassifier_predict = _Method('RandomForestClassifier', 'predict', 1)
 _M_RandomForestClassifier_predict_proba = _Method('RandomForestClassifier', 'predict_proba', 2)
 _M_RandomForestClassifier_score = _Method('RandomForestClassifier', 'score', 0)
+_M_RandomForestClassifier_apply = _Method('RandomForestClassifier', 'apply', 3)
+_M_RandomForestClassifier_staged_predict = _Method('RandomForestClassifier', 'staged_predict', 2)
 
 
 class RandomForestClassifier(_Estimator):
@@ -2104,6 +2659,10 @@ class RandomForestClassifier(_Estimator):
 
     Attributes
     ----------
+    fit_loop_ : array of shape [2]
+        The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    inference_engine_ : scalar
+        The engine predict runs: 'sequential' or 'parallel_groves'.
     n_features_in_ : scalar
         Number of features seen in `fit`.
     feature_importances_ : array of shape [d]
@@ -2122,7 +2681,7 @@ class RandomForestClassifier(_Estimator):
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', 'max_batch_size', 'device', 'inference_engine')
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', 'oob_score_', 'oob_decision_function_')
+    _ATTRIBUTE_NAMES = ('fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_RandomForestClassifier_fit
 
     def __init__(self, n_estimators=100, *, criterion='gini', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features='sqrt', max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=True, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, class_weight=None, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, max_leaves=-1, n_bins=128, n_streams=4, max_batch_size=4096, device=None, inference_engine='auto'):
@@ -2196,6 +2755,36 @@ class RandomForestClassifier(_Estimator):
         """
         return self._apply(_M_RandomForestClassifier_score, X, y, None, None)
 
+    def apply(self, X):
+        """The fitted estimator's `apply`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t]
+        """
+        return self._apply(_M_RandomForestClassifier_apply, X, None, None, None)
+
+    def staged_predict(self, X):
+        """The fitted estimator's `staged_predict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t*o]
+        """
+        return self._apply(_M_RandomForestClassifier_staged_predict, X, None, None, None)
+
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
+    inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     feature_importances_ = _Attribute('feature_importances_', 1, -1, 'Impurity importances, float32; present when `fit` was called with `feature_importances=True`.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
@@ -2211,6 +2800,8 @@ _D_M_RandomForestRegressor_fit = (False,)
 _K_M_RandomForestRegressor_fit = ((b'feature_importances', ''),)
 _M_RandomForestRegressor_predict = _Method('RandomForestRegressor', 'predict', 1)
 _M_RandomForestRegressor_score = _Method('RandomForestRegressor', 'score', 0)
+_M_RandomForestRegressor_apply = _Method('RandomForestRegressor', 'apply', 3)
+_M_RandomForestRegressor_staged_predict = _Method('RandomForestRegressor', 'staged_predict', 2)
 
 
 class RandomForestRegressor(_Estimator):
@@ -2273,6 +2864,10 @@ class RandomForestRegressor(_Estimator):
 
     Attributes
     ----------
+    fit_loop_ : array of shape [2]
+        The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    inference_engine_ : scalar
+        The engine predict runs: 'sequential' or 'parallel_groves'.
     n_features_in_ : scalar
         Number of features seen in `fit`.
     feature_importances_ : array of shape [d]
@@ -2286,7 +2881,7 @@ class RandomForestRegressor(_Estimator):
     _NAME = 'RandomForestRegressor'
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', 'max_batch_size', 'device', 'inference_engine')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'feature_importances_', 'oob_score_', 'oob_prediction_')
+    _ATTRIBUTE_NAMES = ('fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'oob_score_', 'oob_prediction_')
     _FIT = _M_RandomForestRegressor_fit
 
     def __init__(self, n_estimators=100, *, criterion='squared_error', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=1.0, max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=True, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, max_leaves=-1, n_bins=128, n_streams=4, max_batch_size=4096, device=None, inference_engine='auto'):
@@ -2348,10 +2943,813 @@ class RandomForestRegressor(_Estimator):
         """
         return self._apply(_M_RandomForestRegressor_score, X, y, sample_weight, None)
 
+    def apply(self, X):
+        """The fitted estimator's `apply`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t]
+        """
+        return self._apply(_M_RandomForestRegressor_apply, X, None, None, None)
+
+    def staged_predict(self, X):
+        """The fitted estimator's `staged_predict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t*o]
+        """
+        return self._apply(_M_RandomForestRegressor_staged_predict, X, None, None, None)
+
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
+    inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     feature_importances_ = _Attribute('feature_importances_', 1, -1, 'Impurity importances, float32; present when `fit` was called with `feature_importances=True`.')
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score; present when `oob_score=True`.')
     oob_prediction_ = _Attribute('oob_prediction_', 1, -1, 'Out-of-bag predictions, float64; present when `oob_score=True`.')
+
+
+# ---- GradientBoosting
+
+_M_GradientBoosting_fit = _Method('GradientBoosting', 'fit', 0)
+_M_GradientBoosting_predict = _Method('GradientBoosting', 'predict', 2)
+_M_GradientBoosting_predict_proba = _Method('GradientBoosting', 'predict_proba', 2)
+_M_GradientBoosting_predict_classes = _Method('GradientBoosting', 'predict_classes', 1)
+
+
+class GradientBoosting(_Estimator):
+    """Gradient-boosted decision trees with CatBoost's GPU defaults.
+
+    Parameters
+    ----------
+    loss : str, default='RMSE'
+        One of LOSSES. One of: "MultiClass", "MultiClassOneVsAll", "RMSE", "Logloss", "CrossEntropy", "Quantile",
+        "MAE", "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit",
+        "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax".
+    n_estimators : int or None, default=None
+        CatBoost's iterations; None is 1000 under SymmetricTree, else 100.
+    max_depth : int or None, default=6
+        CatBoost's depth.
+    learning_rate : float or None, default=None
+        None under SymmetricTree is CatBoost's GPU auto-selection.
+    l2_leaf_reg : float or None, default=None
+        None takes the loss's CatBoost default: 3.0, and 0 for YetiRank.
+    border_count : int, default=128
+        Quantization bins per numeric feature.
+    random_state : int, default=0
+        Random seed.
+    loss_alpha : float or None, default=None
+        Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha.
+    loss_q : float or None, default=None
+        Lq's q.
+    loss_delta : float or None, default=None
+        Huber's delta.
+    loss_variance_power : float or None, default=None
+        Tweedie's variance power.
+    loss_border : float or None, default=None
+        Logloss's target threshold, default 0.5.
+    leaf_estimation_method : str or None, default=None
+        None lets the loss decide, as in CatBoost. One of: "Gradient", "Newton", "Exact", "Simple".
+    leaf_estimation_iterations : int or None, default=None
+        None lets the loss decide.
+    bootstrap_type : str or None, default=None
+        None under SymmetricTree is 'Bayesian' (CatBoost's GPU default). One of: "Bayesian", "Bernoulli", "Poisson",
+        "No".
+    bagging_temperature : float, default=1.0
+        Read by bootstrap_type='Bayesian' only.
+    subsample : float or None, default=None
+        Read by Bernoulli and Poisson only (default 0.66).
+    cat_features : array or None, default=None
+        Column indices of the categorical features.
+    one_hot_features : array or None, default=None
+        Column indices to one-hot encode.
+    od_type : str or None, default=None
+        The overfitting detector.
+    od_pvalue : float or None, default=None
+        IncToDec's threshold.
+    od_wait : int or None, default=None
+        Iterations without a new best before stopping, default 20.
+    use_best_model : bool or None, default=None
+        Truncate the fitted ensemble to the best held-out iteration.
+    best_model_min_trees : int, default=1
+        The truncation never keeps fewer than this many trees.
+    score_function : str or None, default=None
+        The split score. One of: "Cosine", "L2", "NewtonCosine", "NewtonL2".
+    nan_mode : str, default='Min'
+        Where a NaN sorts against the borders. One of: "Min", "Max", "Forbidden".
+    random_strength : float or None, default=None
+        CatBoost's score noise.
+    use_pointwise_searcher : bool, default=False
+        Grow with CatBoost's doc-parallel oblivious searcher.
+    boost_from_average : bool or None, default=None
+        Start every row at the loss's optimal constant, stored as bias_.
+    border_build_max_samples : int, default=200000
+        Rows subsampled for the border search only.
+    class_weights : array or tuple or None, default=None
+        One weight per class, multiplied into each row's weight.
+    permutation_count : int or None, default=None
+        CatBoost's permutation_count.
+    ctr_estimation_permutation_id : int or None, default=None
+        Which permutation estimates the CTRs.
+    grow_policy : str or None, default=None
+        None chooses SymmetricTree, or Depthwise when a split constraint is set. One of: "SymmetricTree",
+        "Depthwise", "Lossguide".
+    max_leaves : int or None, default=None
+        The Lossguide leaf budget (CatBoost's default 31, cap 65536).
+    min_data_in_leaf : int, default=1
+        A leaf with at most this many rows is terminal.
+    min_split_gain : float or None, default=None
+        Strict lower bound on a split's improvement in the selected score.
+    min_child_hessian : float or None, default=None
+        Minimum weighted Hessian sum in each candidate child.
+    feature_fraction : float, default=1.0
+        Per-tree numeric feature subsampling in (0, 1].
+    feature_border_type : str, default='GreedyLogSum'
+        How numeric borders are chosen. One of: "GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles",
+        "MaxLogSum", "MinEntropy", "GreedyMinEntropy".
+    boosting_type : str or None, default=None
+        None under SymmetricTree is CatBoost's data-dependent GPU default. One of: "Plain", "Ordered".
+    fold_len_multiplier : float, default=2.0
+        Ordered only: the fold growth factor, greater than 1.
+    fold_permutation_block : int or None, default=None
+        Ordered only: the permutation block size.
+    max_ctr_complexity : int or None, default=None
+        The largest number of features one feature combination may hold.
+    monotone_constraints : array or dict or str or None, default=None
+        Force the prediction to move in one direction with a feature.
+    interaction_constraints : array or str or None, default=None
+        Groups of features that may interact.
+    reg_alpha : float or None, default=None
+        L1 penalty on leaf values.
+    max_delta_step : float or None, default=None
+        Largest absolute value a leaf may take before the learning rate is applied.
+    scale_pos_weight : float or None, default=None
+        Weight of the positive class in a binary 'Logloss' fit.
+    monotone_constraints_method : str or None, default='basic'
+        How monotone constraints are enforced, by LightGBM's names. One of: "basic".
+    monotone_penalty : float, default=0.0
+        LightGBM's monotone_penalty.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
+        library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the model is fitted and predicts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs
+        on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen in `fit`.
+    feature_importances_ : array of shape [d]
+        The impurity-based feature importances of the fitted model.
+    bias_ : scalar
+        The starting constant (0.0 unless boost_from_average).
+    best_iteration_ : scalar
+        Index of the lowest test_loss_curve_ entry.
+    stopped_early_ : scalar
+        Whether the detector stopped before n_estimators.
+    learning_rate_ : scalar
+        The learning rate the fit used.
+    loss_curve_ : array of shape [t]
+        The training loss after each iteration.
+    test_loss_curve_ : array of shape [t]
+        The held-out loss after each iteration.
+    boosting_type_ : scalar
+        The boosting type the fit ran.
+    """
+
+    _NAME = 'GradientBoosting'
+    _PARAMS = ('loss', 'n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', 'loss_alpha', 'loss_q', 'loss_delta', 'loss_variance_power', 'loss_border', 'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'cat_features', 'one_hot_features', 'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', 'random_strength', 'use_pointwise_searcher', 'boost_from_average', 'border_build_max_samples', 'class_weights', 'permutation_count', 'ctr_estimation_permutation_id', 'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', 'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'max_ctr_complexity', 'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', 'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device')
+    _VALUE_TYPES = {'cat_features': 'array|None', 'one_hot_features': 'array|None', 'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|dict|str|None', 'interaction_constraints': 'array|str|None'}
+    _estimator_type = 'regressor'
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'boosting_type_')
+    _FIT = _M_GradientBoosting_fit
+
+    def __init__(self, loss='RMSE', n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, loss_alpha=None, loss_q=None, loss_delta=None, loss_variance_power=None, loss_border=None, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, cat_features=None, one_hot_features=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, permutation_count=None, ctr_estimation_permutation_id=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, max_ctr_complexity=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, *, numeric_mode=None, device=None):
+        self._construct((loss, n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, loss_alpha, loss_q, loss_delta, loss_variance_power, loss_border, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, cat_features, one_hot_features, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, permutation_count, ctr_estimation_permutation_id, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, max_ctr_complexity, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device))
+
+    def fit(self, X, y, sample_weight=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_GradientBoosting_fit, X, y, sample_weight, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,k]
+        """
+        return self._apply(_M_GradientBoosting_predict, X, None, None, None)
+
+    def predict_proba(self, X):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_GradientBoosting_predict_proba, X, None, None, None)
+
+    def predict_classes(self, X):
+        """The fitted estimator's `predict_classes`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_GradientBoosting_predict_classes, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    feature_importances_ = _Attribute('feature_importances_', 1, -1, 'The impurity-based feature importances of the fitted model.')
+    bias_ = _Attribute('bias_', 0, -1, 'The starting constant (0.0 unless boost_from_average).')
+    best_iteration_ = _Attribute('best_iteration_', 0, -1, 'Index of the lowest test_loss_curve_ entry.')
+    stopped_early_ = _Attribute('stopped_early_', 0, -1, 'Whether the detector stopped before n_estimators.')
+    learning_rate_ = _Attribute('learning_rate_', 0, -1, 'The learning rate the fit used.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'The training loss after each iteration.')
+    test_loss_curve_ = _Attribute('test_loss_curve_', 1, -1, 'The held-out loss after each iteration.')
+    boosting_type_ = _Attribute('boosting_type_', 0, -1, 'The boosting type the fit ran.')
+
+
+# ---- GradientBoostingClassifier
+
+_M_GradientBoostingClassifier_fit = _Method('GradientBoostingClassifier', 'fit', 0)
+_M_GradientBoostingClassifier_predict = _Method('GradientBoostingClassifier', 'predict', 1)
+_M_GradientBoostingClassifier_predict_proba = _Method('GradientBoostingClassifier', 'predict_proba', 2)
+_M_GradientBoostingClassifier_decision_function = _Method('GradientBoostingClassifier', 'decision_function', 1)
+_M_GradientBoostingClassifier_score = _Method('GradientBoostingClassifier', 'score', 0)
+
+
+class GradientBoostingClassifier(_Estimator):
+    """Binary gradient-boosted tree classifier with a scikit-learn interface.
+
+    Parameters
+    ----------
+    n_estimators : int or None, default=None
+        As in GradientBoosting.
+    max_depth : int or None, default=6
+        As in GradientBoosting.
+    learning_rate : float or None, default=None
+        As in GradientBoosting.
+    l2_leaf_reg : float or None, default=None
+        As in GradientBoosting.
+    border_count : int, default=128
+        As in GradientBoosting.
+    random_state : int, default=0
+        As in GradientBoosting.
+    leaf_estimation_method : str or None, default=None
+        As in GradientBoosting. One of: "Gradient", "Newton", "Exact", "Simple".
+    leaf_estimation_iterations : int or None, default=None
+        As in GradientBoosting.
+    bootstrap_type : str or None, default=None
+        As in GradientBoosting. One of: "Bayesian", "Bernoulli", "Poisson", "No".
+    bagging_temperature : float, default=1.0
+        As in GradientBoosting.
+    subsample : float or None, default=None
+        As in GradientBoosting.
+    od_type : str or None, default=None
+        As in GradientBoosting.
+    od_pvalue : float or None, default=None
+        As in GradientBoosting.
+    od_wait : int or None, default=None
+        As in GradientBoosting.
+    use_best_model : bool or None, default=None
+        As in GradientBoosting.
+    best_model_min_trees : int, default=1
+        As in GradientBoosting.
+    score_function : str or None, default=None
+        As in GradientBoosting. One of: "Cosine", "L2", "NewtonCosine", "NewtonL2".
+    nan_mode : str, default='Min'
+        As in GradientBoosting. One of: "Min", "Max", "Forbidden".
+    random_strength : float or None, default=None
+        As in GradientBoosting.
+    use_pointwise_searcher : bool, default=False
+        As in GradientBoosting.
+    boost_from_average : bool or None, default=None
+        As in GradientBoosting.
+    border_build_max_samples : int, default=200000
+        As in GradientBoosting.
+    class_weights : array or tuple or None, default=None
+        As in GradientBoosting.
+    grow_policy : str or None, default=None
+        As in GradientBoosting. One of: "SymmetricTree", "Depthwise", "Lossguide".
+    max_leaves : int or None, default=None
+        As in GradientBoosting.
+    min_data_in_leaf : int, default=1
+        As in GradientBoosting.
+    min_split_gain : float or None, default=None
+        As in GradientBoosting.
+    min_child_hessian : float or None, default=None
+        As in GradientBoosting.
+    feature_fraction : float, default=1.0
+        As in GradientBoosting.
+    feature_border_type : str, default='GreedyLogSum'
+        As in GradientBoosting. One of: "GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles", "MaxLogSum",
+        "MinEntropy", "GreedyMinEntropy".
+    boosting_type : str or None, default=None
+        As in GradientBoosting. One of: "Plain", "Ordered".
+    fold_len_multiplier : float, default=2.0
+        As in GradientBoosting.
+    fold_permutation_block : int or None, default=None
+        As in GradientBoosting.
+    monotone_constraints : array or dict or str or None, default=None
+        As in GradientBoosting.
+    interaction_constraints : array or str or None, default=None
+        As in GradientBoosting.
+    reg_alpha : float or None, default=None
+        As in GradientBoosting.
+    max_delta_step : float or None, default=None
+        As in GradientBoosting.
+    scale_pos_weight : float or None, default=None
+        As in GradientBoosting (the classifier only).
+    monotone_constraints_method : str or None, default='basic'
+        As in GradientBoosting. One of: "basic".
+    monotone_penalty : float, default=0.0
+        As in GradientBoosting.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of: "fast",
+        "identical". Kernels exist for: identical, fast; the loaded library runs one of them
+        (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the model is fitted and predicts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs
+        on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen in `fit`.
+    n_classes_ : scalar
+        Always 2.
+    classes_ : array of shape [c]
+        The two class labels, sorted.
+    feature_importances_ : array of shape [d]
+        The impurity-based feature importances of the fitted model.
+    best_iteration_ : scalar
+        As on GradientBoosting.
+    stopped_early_ : scalar
+        As on GradientBoosting.
+    learning_rate_ : scalar
+        As on GradientBoosting.
+    loss_curve_ : array of shape [t]
+        As on GradientBoosting.
+    test_loss_curve_ : array of shape [t]
+        As on GradientBoosting.
+    """
+
+    _NAME = 'GradientBoostingClassifier'
+    _PARAMS = ('n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', 'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', 'random_strength', 'use_pointwise_searcher', 'boost_from_average', 'border_build_max_samples', 'class_weights', 'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', 'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', 'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device')
+    _VALUE_TYPES = {'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|dict|str|None', 'interaction_constraints': 'array|str|None'}
+    _estimator_type = 'classifier'
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'feature_importances_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_')
+    _FIT = _M_GradientBoostingClassifier_fit
+
+    def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None):
+        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device))
+
+    def fit(self, X, y, sample_weight=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_GradientBoostingClassifier_fit, X, y, sample_weight, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_GradientBoostingClassifier_predict, X, None, None, None)
+
+    def predict_proba(self, X):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_GradientBoostingClassifier_predict_proba, X, None, None, None)
+
+    def decision_function(self, X):
+        """The decision function of the fitted estimator for the rows of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_GradientBoostingClassifier_decision_function, X, None, None, None)
+
+    def score(self, X, y):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_GradientBoostingClassifier_score, X, y, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    n_classes_ = _Attribute('n_classes_', 0, -1, 'Always 2.')
+    classes_ = _Attribute('classes_', 1, -1, 'The two class labels, sorted.')
+    feature_importances_ = _Attribute('feature_importances_', 1, -1, 'The impurity-based feature importances of the fitted model.')
+    best_iteration_ = _Attribute('best_iteration_', 0, -1, 'As on GradientBoosting.')
+    stopped_early_ = _Attribute('stopped_early_', 0, -1, 'As on GradientBoosting.')
+    learning_rate_ = _Attribute('learning_rate_', 0, -1, 'As on GradientBoosting.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'As on GradientBoosting.')
+    test_loss_curve_ = _Attribute('test_loss_curve_', 1, -1, 'As on GradientBoosting.')
+
+
+# ---- GradientBoostingRegressor
+
+_M_GradientBoostingRegressor_fit = _Method('GradientBoostingRegressor', 'fit', 0)
+_M_GradientBoostingRegressor_predict = _Method('GradientBoostingRegressor', 'predict', 1)
+_M_GradientBoostingRegressor_score = _Method('GradientBoostingRegressor', 'score', 0)
+
+
+class GradientBoostingRegressor(_Estimator):
+    """Gradient-boosted tree regressor with a scikit-learn interface.
+
+    Parameters
+    ----------
+    n_estimators : int or None, default=None
+        As in GradientBoosting.
+    max_depth : int or None, default=6
+        As in GradientBoosting.
+    learning_rate : float or None, default=None
+        As in GradientBoosting.
+    l2_leaf_reg : float or None, default=None
+        As in GradientBoosting.
+    border_count : int, default=128
+        As in GradientBoosting.
+    random_state : int, default=0
+        As in GradientBoosting.
+    leaf_estimation_method : str or None, default=None
+        As in GradientBoosting. One of: "Gradient", "Newton", "Exact", "Simple".
+    leaf_estimation_iterations : int or None, default=None
+        As in GradientBoosting.
+    bootstrap_type : str or None, default=None
+        As in GradientBoosting. One of: "Bayesian", "Bernoulli", "Poisson", "No".
+    bagging_temperature : float, default=1.0
+        As in GradientBoosting.
+    subsample : float or None, default=None
+        As in GradientBoosting.
+    od_type : str or None, default=None
+        As in GradientBoosting.
+    od_pvalue : float or None, default=None
+        As in GradientBoosting.
+    od_wait : int or None, default=None
+        As in GradientBoosting.
+    use_best_model : bool or None, default=None
+        As in GradientBoosting.
+    best_model_min_trees : int, default=1
+        As in GradientBoosting.
+    score_function : str or None, default=None
+        As in GradientBoosting. One of: "Cosine", "L2", "NewtonCosine", "NewtonL2".
+    nan_mode : str, default='Min'
+        As in GradientBoosting. One of: "Min", "Max", "Forbidden".
+    random_strength : float or None, default=None
+        As in GradientBoosting.
+    use_pointwise_searcher : bool, default=False
+        As in GradientBoosting.
+    boost_from_average : bool or None, default=None
+        As in GradientBoosting.
+    border_build_max_samples : int, default=200000
+        As in GradientBoosting.
+    class_weights : array or tuple or None, default=None
+        Raises NotImplementedError.
+    grow_policy : str or None, default=None
+        As in GradientBoosting. One of: "SymmetricTree", "Depthwise", "Lossguide".
+    max_leaves : int or None, default=None
+        As in GradientBoosting.
+    min_data_in_leaf : int, default=1
+        As in GradientBoosting.
+    min_split_gain : float or None, default=None
+        As in GradientBoosting.
+    min_child_hessian : float or None, default=None
+        As in GradientBoosting.
+    feature_fraction : float, default=1.0
+        As in GradientBoosting.
+    feature_border_type : str, default='GreedyLogSum'
+        As in GradientBoosting. One of: "GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles", "MaxLogSum",
+        "MinEntropy", "GreedyMinEntropy".
+    boosting_type : str or None, default=None
+        As in GradientBoosting. One of: "Plain", "Ordered".
+    fold_len_multiplier : float, default=2.0
+        As in GradientBoosting.
+    fold_permutation_block : int or None, default=None
+        As in GradientBoosting.
+    monotone_constraints : array or dict or str or None, default=None
+        As in GradientBoosting.
+    interaction_constraints : array or str or None, default=None
+        As in GradientBoosting.
+    reg_alpha : float or None, default=None
+        As in GradientBoosting.
+    max_delta_step : float or None, default=None
+        As in GradientBoosting.
+    scale_pos_weight : float or None, default=None
+        As in GradientBoosting (the classifier only).
+    monotone_constraints_method : str or None, default='basic'
+        As in GradientBoosting. One of: "basic".
+    monotone_penalty : float, default=0.0
+        As in GradientBoosting.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of: "fast",
+        "identical". Kernels exist for: identical, fast; the loaded library runs one of them
+        (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the model is fitted and predicts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs
+        on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen in `fit`.
+    feature_importances_ : array of shape [d]
+        The impurity-based feature importances of the fitted model.
+    best_iteration_ : scalar
+        As on GradientBoosting.
+    stopped_early_ : scalar
+        As on GradientBoosting.
+    learning_rate_ : scalar
+        As on GradientBoosting.
+    loss_curve_ : array of shape [t]
+        As on GradientBoosting.
+    test_loss_curve_ : array of shape [t]
+        As on GradientBoosting.
+    """
+
+    _NAME = 'GradientBoostingRegressor'
+    _PARAMS = ('n_estimators', 'max_depth', 'learning_rate', 'l2_leaf_reg', 'border_count', 'random_state', 'leaf_estimation_method', 'leaf_estimation_iterations', 'bootstrap_type', 'bagging_temperature', 'subsample', 'od_type', 'od_pvalue', 'od_wait', 'use_best_model', 'best_model_min_trees', 'score_function', 'nan_mode', 'random_strength', 'use_pointwise_searcher', 'boost_from_average', 'border_build_max_samples', 'class_weights', 'grow_policy', 'max_leaves', 'min_data_in_leaf', 'min_split_gain', 'min_child_hessian', 'feature_fraction', 'feature_border_type', 'boosting_type', 'fold_len_multiplier', 'fold_permutation_block', 'monotone_constraints', 'interaction_constraints', 'reg_alpha', 'max_delta_step', 'scale_pos_weight', 'monotone_constraints_method', 'monotone_penalty', 'numeric_mode', 'device')
+    _VALUE_TYPES = {'class_weights': 'array|tuple|None', 'monotone_constraints': 'array|dict|str|None', 'interaction_constraints': 'array|str|None'}
+    _estimator_type = 'regressor'
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'feature_importances_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_')
+    _FIT = _M_GradientBoostingRegressor_fit
+
+    def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None):
+        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device))
+
+    def fit(self, X, y, sample_weight=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_GradientBoostingRegressor_fit, X, y, sample_weight, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_GradientBoostingRegressor_predict, X, None, None, None)
+
+    def score(self, X, y, sample_weight=None):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_GradientBoostingRegressor_score, X, y, sample_weight, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    feature_importances_ = _Attribute('feature_importances_', 1, -1, 'The impurity-based feature importances of the fitted model.')
+    best_iteration_ = _Attribute('best_iteration_', 0, -1, 'As on GradientBoosting.')
+    stopped_early_ = _Attribute('stopped_early_', 0, -1, 'As on GradientBoosting.')
+    learning_rate_ = _Attribute('learning_rate_', 0, -1, 'As on GradientBoosting.')
+    loss_curve_ = _Attribute('loss_curve_', 1, -1, 'As on GradientBoosting.')
+    test_loss_curve_ = _Attribute('test_loss_curve_', 1, -1, 'As on GradientBoosting.')
+
+
+# ---- ExperimentalTwoLevelFeatureFreq
+
+_M_ExperimentalTwoLevelFeatureFreq_fit = _Method('ExperimentalTwoLevelFeatureFreq', 'fit', 0)
+_M_ExperimentalTwoLevelFeatureFreq_predict = _Method('ExperimentalTwoLevelFeatureFreq', 'predict', 1)
+_M_ExperimentalTwoLevelFeatureFreq_predict_proba = _Method('ExperimentalTwoLevelFeatureFreq', 'predict_proba', 2)
+_M_ExperimentalTwoLevelFeatureFreq_predict_classes = _Method('ExperimentalTwoLevelFeatureFreq', 'predict_classes', 1)
+
+
+class ExperimentalTwoLevelFeatureFreq(_Estimator):
+    """One-tree, depth-two RMSE model over a combination of categorical source columns.
+
+    Parameters
+    ----------
+    sources : array or tuple
+        At least two distinct column indices holding dense category codes 0..k-1.
+    learning_rate : float, default=0.03
+        The learning rate.
+    l2_leaf_reg : float, default=3.0
+        The L2 leaf regularization.
+    random_state : int, default=0
+        Random seed.
+    numeric_mode : str or None, default=None
+        'identical' or 'fast'; None uses the process default. One of: "fast", "identical". Kernels exist for:
+        identical, fast; the loaded library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the model is fitted and predicts. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs
+        on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen in `fit`.
+    feature_importances_ : array of shape [d]
+        The impurity-based feature importances of the fitted model.
+    bias_ : scalar
+        The starting constant (0.0).
+    best_iteration_ : scalar
+        Always 0: the model is one tree.
+    stopped_early_ : scalar
+        Always False.
+    """
+
+    _NAME = 'ExperimentalTwoLevelFeatureFreq'
+    _PARAMS = ('sources', 'learning_rate', 'l2_leaf_reg', 'random_state', 'numeric_mode', 'device')
+    _VALUE_TYPES = {'sources': 'array|tuple'}
+    _estimator_type = 'regressor'
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'feature_importances_', 'bias_', 'best_iteration_', 'stopped_early_')
+    _FIT = _M_ExperimentalTwoLevelFeatureFreq_fit
+
+    def __init__(self, sources, learning_rate=0.03, l2_leaf_reg=3.0, random_state=0, *, numeric_mode=None, device=None):
+        self._construct((sources, learning_rate, l2_leaf_reg, random_state, numeric_mode, device))
+
+    def fit(self, X, y, sample_weight=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_ExperimentalTwoLevelFeatureFreq_fit, X, y, sample_weight, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_ExperimentalTwoLevelFeatureFreq_predict, X, None, None, None)
+
+    def predict_proba(self, X):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_ExperimentalTwoLevelFeatureFreq_predict_proba, X, None, None, None)
+
+    def predict_classes(self, X):
+        """The fitted estimator's `predict_classes`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_ExperimentalTwoLevelFeatureFreq_predict_classes, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    feature_importances_ = _Attribute('feature_importances_', 1, -1, 'The impurity-based feature importances of the fitted model.')
+    bias_ = _Attribute('bias_', 0, -1, 'The starting constant (0.0).')
+    best_iteration_ = _Attribute('best_iteration_', 0, -1, 'Always 0: the model is one tree.')
+    stopped_early_ = _Attribute('stopped_early_', 0, -1, 'Always False.')
 
 
 # ---- GaussianProcessRegressor
@@ -2359,6 +3757,9 @@ class RandomForestRegressor(_Estimator):
 _M_GaussianProcessRegressor_fit = _Method('GaussianProcessRegressor', 'fit', 0)
 _M_GaussianProcessRegressor_predict = _Method('GaussianProcessRegressor', 'predict', 1)
 _M_GaussianProcessRegressor_predict_std = _Method('GaussianProcessRegressor', 'predict_std', 1)
+_M_GaussianProcessRegressor_sample_y = _Method('GaussianProcessRegressor', 'sample_y', 2)
+_D_M_GaussianProcessRegressor_sample_y = (1, 0)
+_K_M_GaussianProcessRegressor_sample_y = ((b'n_samples', ''), (b'random_state', ''))
 _M_GaussianProcessRegressor_score = _Method('GaussianProcessRegressor', 'score', 0)
 
 
@@ -2367,7 +3768,7 @@ class GaussianProcessRegressor(_Estimator):
 
     Parameters
     ----------
-    kernel : None, default=None
+    kernel : estimator or None, default=None
         A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *;
         None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed').
     alpha : float, default=9.5367431640625e-07
@@ -2416,12 +3817,18 @@ class GaussianProcessRegressor(_Estimator):
         One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.
     n_features_in_ : scalar
         Number of features seen during fit.
+    clamped_ : array of shape [q]
+        Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.
+    n_clamped_ : scalar
+        Set by predict(X, return_std=True): how many variances were clamped to zero.
+    input_copied_ : scalar
+        Whether fit had to copy X to reach float32 C order.
     """
 
     _NAME = 'GaussianProcessRegressor'
     _PARAMS = ('kernel', 'alpha', 'optimizer', 'n_restarts_optimizer', 'normalize_y', 'copy_X_train', 'n_targets', 'random_state', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('X_train_', 'y_train_', 'L_', 'alpha_', 'log_marginal_likelihood_value_', 'info_', 'nb_', 'optimizer_runs_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('X_train_', 'y_train_', 'L_', 'alpha_', 'log_marginal_likelihood_value_', 'info_', 'nb_', 'optimizer_runs_', 'n_features_in_', 'clamped_', 'n_clamped_', 'input_copied_')
     _FIT = _M_GaussianProcessRegressor_fit
 
     def __init__(self, kernel=None, *, alpha=9.5367431640625e-07, optimizer=None, n_restarts_optimizer=0, normalize_y=False, copy_X_train=True, n_targets=None, random_state=None, numeric_mode=None, device=None):
@@ -2474,6 +3881,24 @@ class GaussianProcessRegressor(_Estimator):
         """
         return self._apply(_M_GaussianProcessRegressor_predict_std, X, None, None, None)
 
+    def sample_y(self, X, *, n_samples=_D_M_GaussianProcessRegressor_sample_y[0], random_state=_D_M_GaussianProcessRegressor_sample_y[1]):
+        """The fitted estimator's `sample_y`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        n_samples : int, default=1
+            Number of joint draws.
+        random_state : int, default=0
+            Seed of the draws, an int in [0, 2**64).
+
+        Returns
+        -------
+        array of shape [n,s]
+        """
+        return self._apply(_M_GaussianProcessRegressor_sample_y, X, None, None, _given(_D_M_GaussianProcessRegressor_sample_y, (n_samples, random_state), _K_M_GaussianProcessRegressor_sample_y))
+
     def score(self, X, y):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
         it, the estimator's own score elsewhere.
@@ -2500,6 +3925,9 @@ class GaussianProcessRegressor(_Estimator):
     nb_ = _Attribute('nb_', 0, 3, 'The Cholesky panel width used.')
     optimizer_runs_ = _Attribute('optimizer_runs_', 2, -1, 'One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
+    clamped_ = _Attribute('clamped_', 1, -1, 'Set by predict(X, return_std=True): a per-point flag marking variances that were clamped to zero.')
+    n_clamped_ = _Attribute('n_clamped_', 0, 3, 'Set by predict(X, return_std=True): how many variances were clamped to zero.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether fit had to copy X to reach float32 C order.')
 
 
 # ---- GaussianProcessClassifier
@@ -2515,7 +3943,7 @@ class GaussianProcessClassifier(_Estimator):
 
     Parameters
     ----------
-    kernel : None, default=None
+    kernel : estimator or None, default=None
         A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *;
         None means ConstantKernel(1.0) * RBF(1.0).
     optimizer : None, default=None
@@ -2551,16 +3979,28 @@ class GaussianProcessClassifier(_Estimator):
         Number of classes.
     X_train_ : array of shape [n,d]
         The training inputs.
+    log_marginal_likelihood_value_ : scalar
+        The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.
     n_iter_ : array of shape [m]
         Newton iterations run: one per binary fit.
     n_features_in_ : scalar
         Number of features seen during fit.
+    y_train_ : array of shape [n]
+        The binary model's training targets (0 / 1), two classes only.
+    L_ : array of shape [n,n]
+        The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.
+    pi_ : array of shape [n]
+        The binary model's training probabilities at the mode, two classes only.
+    W_sr_ : array of shape [n]
+        The binary model's square root of W, two classes only.
+    input_copied_ : scalar
+        Whether fit had to copy X to reach float32 C order.
     """
 
     _NAME = 'GaussianProcessClassifier'
     _PARAMS = ('kernel', 'optimizer', 'n_restarts_optimizer', 'max_iter_predict', 'warm_start', 'copy_X_train', 'random_state', 'multi_class', 'n_jobs', 'numeric_mode', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'X_train_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'X_train_', 'log_marginal_likelihood_value_', 'n_iter_', 'n_features_in_', 'y_train_', 'L_', 'pi_', 'W_sr_', 'input_copied_')
     _FIT = _M_GaussianProcessClassifier_fit
 
     def __init__(self, kernel=None, *, optimizer=None, n_restarts_optimizer=0, max_iter_predict=100, warm_start=False, copy_X_train=True, random_state=None, multi_class='one_vs_rest', n_jobs=None, numeric_mode=None, device=None):
@@ -2633,8 +4073,314 @@ class GaussianProcessClassifier(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'The class labels, in sorted order.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     X_train_ = _Attribute('X_train_', 2, -1, 'The training inputs.')
+    log_marginal_likelihood_value_ = _Attribute('log_marginal_likelihood_value_', 0, -1, "The binary fit's log marginal likelihood, or the mean over the binary fits past two classes.")
     n_iter_ = _Attribute('n_iter_', 1, 3, 'Newton iterations run: one per binary fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during fit.')
+    y_train_ = _Attribute('y_train_', 1, -1, "The binary model's training targets (0 / 1), two classes only.")
+    L_ = _Attribute('L_', 2, -1, "The binary model's lower Cholesky factor of B = I + W_sr K W_sr, two classes only.")
+    pi_ = _Attribute('pi_', 1, -1, "The binary model's training probabilities at the mode, two classes only.")
+    W_sr_ = _Attribute('W_sr_', 1, -1, "The binary model's square root of W, two classes only.")
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether fit had to copy X to reach float32 C order.')
+
+
+# ---- ConstantKernel
+
+
+
+class ConstantKernel(_Estimator):
+    """Constant kernel: k(x, y) = constant_value for every pair of points.
+
+    Parameters
+    ----------
+    constant_value : float, default=1.0
+        The constant.
+    constant_value_bounds : tuple or list or str, default=[1e-05, 100000.0]
+        Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <=
+        high.
+
+    Attributes
+    ----------
+    n_dims : scalar
+        Number of free hyperparameters (the length of theta).
+    theta : array of shape [t]
+        Natural log of the free hyperparameters.
+    bounds : array of shape [t,2]
+        Natural log of each free hyperparameter's (low, high) bounds.
+    """
+
+    _NAME = 'ConstantKernel'
+    _PARAMS = ('constant_value', 'constant_value_bounds')
+    _VALUE_TYPES = {'constant_value_bounds': 'tuple|list|str'}
+    _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
+
+    def __init__(self, constant_value=1.0, constant_value_bounds=[1e-05, 100000.0]):
+        self._construct((constant_value, constant_value_bounds))
+
+    n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
+    theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
+    bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
+
+
+# ---- WhiteKernel
+
+
+
+class WhiteKernel(_Estimator):
+    """White noise kernel: adds noise_level to the training diagonal.
+
+    Parameters
+    ----------
+    noise_level : float, default=1.0
+        The noise variance.
+    noise_level_bounds : tuple or list or str, default=[1e-05, 100000.0]
+        Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <=
+        high.
+
+    Attributes
+    ----------
+    n_dims : scalar
+        Number of free hyperparameters (the length of theta).
+    theta : array of shape [t]
+        Natural log of the free hyperparameters.
+    bounds : array of shape [t,2]
+        Natural log of each free hyperparameter's (low, high) bounds.
+    """
+
+    _NAME = 'WhiteKernel'
+    _PARAMS = ('noise_level', 'noise_level_bounds')
+    _VALUE_TYPES = {'noise_level_bounds': 'tuple|list|str'}
+    _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
+
+    def __init__(self, noise_level=1.0, noise_level_bounds=[1e-05, 100000.0]):
+        self._construct((noise_level, noise_level_bounds))
+
+    n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
+    theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
+    bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
+
+
+# ---- RBF
+
+
+
+class RBF(_Estimator):
+    """Radial basis function (squared exponential) kernel.
+
+    Parameters
+    ----------
+    length_scale : float or list, default=1.0
+        A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature.
+    length_scale_bounds : tuple or list or str, default=[1e-05, 100000.0]
+        One pair for every length scale, one pair per length scale (rows x 2), or "fixed".
+
+    Attributes
+    ----------
+    n_dims : scalar
+        Number of free hyperparameters (the length of theta).
+    theta : array of shape [t]
+        Natural log of the free hyperparameters.
+    bounds : array of shape [t,2]
+        Natural log of each free hyperparameter's (low, high) bounds.
+    """
+
+    _NAME = 'RBF'
+    _PARAMS = ('length_scale', 'length_scale_bounds')
+    _VALUE_TYPES = {'length_scale': 'float|list', 'length_scale_bounds': 'tuple|list|str'}
+    _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
+
+    def __init__(self, length_scale=1.0, length_scale_bounds=[1e-05, 100000.0]):
+        self._construct((length_scale, length_scale_bounds))
+
+    n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
+    theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
+    bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
+
+
+# ---- Matern
+
+
+
+class Matern(_Estimator):
+    """Matern kernel with nu in {0.5, 1.5, 2.5}.
+
+    Parameters
+    ----------
+    length_scale : float or list, default=1.0
+        A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature.
+    length_scale_bounds : tuple or list or str, default=[1e-05, 100000.0]
+        One pair for every length scale, one pair per length scale (rows x 2), or "fixed".
+    nu : float, default=1.5
+        Smoothness: 0.5, 1.5 or 2.5.
+
+    Attributes
+    ----------
+    n_dims : scalar
+        Number of free hyperparameters (the length of theta).
+    theta : array of shape [t]
+        Natural log of the free hyperparameters.
+    bounds : array of shape [t,2]
+        Natural log of each free hyperparameter's (low, high) bounds.
+    """
+
+    _NAME = 'Matern'
+    _PARAMS = ('length_scale', 'length_scale_bounds', 'nu')
+    _VALUE_TYPES = {'length_scale': 'float|list', 'length_scale_bounds': 'tuple|list|str'}
+    _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
+
+    def __init__(self, length_scale=1.0, length_scale_bounds=[1e-05, 100000.0], nu=1.5):
+        self._construct((length_scale, length_scale_bounds, nu))
+
+    n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
+    theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
+    bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
+
+
+# ---- TanimotoKernel
+
+
+
+class TanimotoKernel(_Estimator):
+    """Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.
+
+    Parameters
+    ----------
+    variance : float, default=1.0
+        The kernel's scale; NaN and negative values are refused when the model is fitted.
+    variance_bounds : tuple or list or str, default=[1e-05, 100000.0]
+        Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <=
+        high.
+
+    Attributes
+    ----------
+    n_dims : scalar
+        Number of free hyperparameters (the length of theta).
+    theta : array of shape [t]
+        Natural log of the free hyperparameters.
+    bounds : array of shape [t,2]
+        Natural log of each free hyperparameter's (low, high) bounds.
+    """
+
+    _NAME = 'TanimotoKernel'
+    _PARAMS = ('variance', 'variance_bounds')
+    _VALUE_TYPES = {'variance_bounds': 'tuple|list|str'}
+    _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
+
+    def __init__(self, variance=1.0, variance_bounds=[1e-05, 100000.0]):
+        self._construct((variance, variance_bounds))
+
+    n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
+    theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
+    bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
+
+
+# ---- MinMaxKernel
+
+
+
+class MinMaxKernel(_Estimator):
+    """MinMax kernel for count fingerprints, scaled by variance.
+
+    Parameters
+    ----------
+    variance : float, default=1.0
+        The kernel's scale; NaN and negative values are refused when the model is fitted.
+    variance_bounds : tuple or list or str, default=[1e-05, 100000.0]
+        Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <=
+        high.
+
+    Attributes
+    ----------
+    n_dims : scalar
+        Number of free hyperparameters (the length of theta).
+    theta : array of shape [t]
+        Natural log of the free hyperparameters.
+    bounds : array of shape [t,2]
+        Natural log of each free hyperparameter's (low, high) bounds.
+    """
+
+    _NAME = 'MinMaxKernel'
+    _PARAMS = ('variance', 'variance_bounds')
+    _VALUE_TYPES = {'variance_bounds': 'tuple|list|str'}
+    _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
+
+    def __init__(self, variance=1.0, variance_bounds=[1e-05, 100000.0]):
+        self._construct((variance, variance_bounds))
+
+    n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
+    theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
+    bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
+
+
+# ---- Sum
+
+
+
+class Sum(_Estimator):
+    """The sum k1 + k2 of two kernels (Python's `k1 + k2`).
+
+    Parameters
+    ----------
+    k1 : estimator
+        The first kernel (a kernel specification's handle).
+    k2 : estimator
+        The second kernel (a kernel specification's handle).
+
+    Attributes
+    ----------
+    n_dims : scalar
+        Number of free hyperparameters (the length of theta).
+    theta : array of shape [t]
+        Natural log of the free hyperparameters, k1's then k2's.
+    bounds : array of shape [t,2]
+        Natural log of each free hyperparameter's (low, high) bounds.
+    """
+
+    _NAME = 'Sum'
+    _PARAMS = ('k1', 'k2')
+    _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
+
+    def __init__(self, k1, k2):
+        self._construct((k1, k2))
+
+    n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
+    theta = _Attribute('theta', 1, -1, "Natural log of the free hyperparameters, k1's then k2's.")
+    bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
+
+
+# ---- Product
+
+
+
+class Product(_Estimator):
+    """The product k1 * k2 of two kernels (Python's `k1 * k2`).
+
+    Parameters
+    ----------
+    k1 : estimator
+        The first kernel (a kernel specification's handle).
+    k2 : estimator
+        The second kernel (a kernel specification's handle).
+
+    Attributes
+    ----------
+    n_dims : scalar
+        Number of free hyperparameters (the length of theta).
+    theta : array of shape [t]
+        Natural log of the free hyperparameters, k1's then k2's.
+    bounds : array of shape [t,2]
+        Natural log of each free hyperparameter's (low, high) bounds.
+    """
+
+    _NAME = 'Product'
+    _PARAMS = ('k1', 'k2')
+    _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
+
+    def __init__(self, k1, k2):
+        self._construct((k1, k2))
+
+    n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
+    theta = _Attribute('theta', 1, -1, "Natural log of the free hyperparameters, k1's then k2's.")
+    bounds = _Attribute('bounds', 2, -1, "Natural log of each free hyperparameter's (low, high) bounds.")
 
 
 # ---- AgglomerativeClustering
@@ -2687,6 +4433,8 @@ class AgglomerativeClustering(_Estimator):
         Number of Boruvka rounds of the minimum spanning tree.
     n_connected_components_ : scalar
         Connected components of the connectivity graph.
+    n_leaves_ : scalar
+        Number of leaves of the merge tree (the training rows).
     n_features_in_ : scalar
         Number of features seen in `fit`.
     """
@@ -2695,7 +4443,7 @@ class AgglomerativeClustering(_Estimator):
     _PARAMS = ('n_clusters', 'metric', 'connectivity', 'linkage', 'c', 'memory', 'compute_full_tree', 'distance_threshold', 'compute_distances', 'prediction_data')
     _VALUE_TYPES = {'connectivity': 'str|array|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('labels_', 'children_', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('labels_', 'children_', 'distances_', 'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_', 'n_leaves_', 'n_features_in_')
     _FIT = _M_AgglomerativeClustering_fit
 
     def __init__(self, n_clusters=2, *, metric='euclidean', connectivity=None, linkage='ward', c=15, memory=None, compute_full_tree='auto', distance_threshold=None, compute_distances=False, prediction_data=False):
@@ -2756,6 +4504,7 @@ class AgglomerativeClustering(_Estimator):
     n_clusters_ = _Attribute('n_clusters_', 0, 3, 'Number of clusters found.')
     n_boruvka_rounds_ = _Attribute('n_boruvka_rounds_', 0, 3, 'Number of Boruvka rounds of the minimum spanning tree.')
     n_connected_components_ = _Attribute('n_connected_components_', 0, 3, 'Connected components of the connectivity graph.')
+    n_leaves_ = _Attribute('n_leaves_', 0, -1, 'Number of leaves of the merge tree (the training rows).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
 
@@ -2813,12 +4562,14 @@ class IsolationForest(_Estimator):
         The resolved per-tree subsample size.
     n_features_in_ : scalar
         Number of features seen in `fit`.
+    fit_loop_ : array of shape [2]
+        The number of trees the last fit's loop built and the time in milliseconds the loop took.
     """
 
     _NAME = 'IsolationForest'
     _PARAMS = ('n_estimators', 'max_samples', 'max_depth', 'max_features', 'bootstrap', 'contamination', 'random_state', 'warm_start', 'n_jobs', 'verbose', 'output_type', 'numeric_mode', 'device')
     _estimator_type = 'outlier_detector'
-    _ATTRIBUTE_NAMES = ('offset_', 'max_samples_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('offset_', 'max_samples_', 'n_features_in_', 'fit_loop_')
     _FIT = _M_IsolationForest_fit
 
     def __init__(self, *, n_estimators=100, max_samples='auto', max_depth=None, max_features=1.0, bootstrap=False, contamination='auto', random_state=None, warm_start=False, n_jobs=None, verbose=False, output_type=None, numeric_mode=None, device=None):
@@ -2904,6 +4655,7 @@ class IsolationForest(_Estimator):
     offset_ = _Attribute('offset_', 0, -1, "Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores.")
     max_samples_ = _Attribute('max_samples_', 0, -1, 'The resolved per-tree subsample size.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
 
 
 # ---- Nystroem
@@ -3239,6 +4991,7 @@ _M_SVC_fit = _Method('SVC', 'fit', 0)
 _M_SVC_decision_function = _Method('SVC', 'decision_function', 2)
 _M_SVC_predict = _Method('SVC', 'predict', 1)
 _M_SVC_predict_proba = _Method('SVC', 'predict_proba', 2)
+_M_SVC_predict_log_proba = _Method('SVC', 'predict_log_proba', 2)
 _M_SVC_score = _Method('SVC', 'score', 0)
 
 
@@ -3251,8 +5004,9 @@ class SVC(_Estimator):
         Regularization: the penalty of a misclassified row, positive and finite.
     kernel : str, default='rbf'
         The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' /
-        'minmax' on fingerprint rows. One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto",
-        "minmax".
+        'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n
+        training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed",
+        "tanimoto", "minmax".
     degree : int, default=3
         Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted.
     gamma : str or float, default='auto'
@@ -3294,7 +5048,8 @@ class SVC(_Estimator):
     support_ : array of shape [s]
         Indices of the support vectors in the training data.
     support_vectors_ : array of shape [s,d]
-        The support vectors.
+        The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their
+        values 0 to 255).
     dual_coef_ : array of shape [c,s]
         Dual coefficients, in scikit-learn's layout.
     intercept_ : array of shape [m]
@@ -3386,6 +5141,20 @@ class SVC(_Estimator):
         """
         return self._apply(_M_SVC_predict_proba, X, None, None, None)
 
+    def predict_log_proba(self, X):
+        """The log of the probability of each class (columns in the order of `classes_`).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,k]
+        """
+        return self._apply(_M_SVC_predict_log_proba, X, None, None, None)
+
     def score(self, X, y):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
         it, the estimator's own score elsewhere.
@@ -3405,7 +5174,7 @@ class SVC(_Estimator):
 
     classes_ = _Attribute('classes_', 1, -1, 'The distinct labels, sorted ascending.')
     support_ = _Attribute('support_', 1, -1, 'Indices of the support vectors in the training data.')
-    support_vectors_ = _Attribute('support_vectors_', 2, -1, 'The support vectors.')
+    support_vectors_ = _Attribute('support_vectors_', 2, -1, "The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255).")
     dual_coef_ = _Attribute('dual_coef_', 2, -1, "Dual coefficients, in scikit-learn's layout.")
     intercept_ = _Attribute('intercept_', 1, -1, 'Intercepts of the decision functions.')
     coef_ = _Attribute('coef_', 2, -1, "Primal weights, only for kernel='linear'.")
@@ -3430,8 +5199,9 @@ class SVR(_Estimator):
     ----------
     kernel : str, default='rbf'
         The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' /
-        'minmax' on fingerprint rows. One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto",
-        "minmax".
+        'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n
+        training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed",
+        "tanimoto", "minmax".
     degree : int, default=3
         Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted.
     gamma : str or float, default='auto'
@@ -3464,7 +5234,8 @@ class SVR(_Estimator):
     support_ : array of shape [s]
         Indices of the support vectors in the training data.
     support_vectors_ : array of shape [s,d]
-        The support vectors.
+        The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their
+        values 0 to 255).
     dual_coef_ : array of shape [c,s]
         Dual coefficients.
     intercept_ : array of shape [m]
@@ -3541,7 +5312,7 @@ class SVR(_Estimator):
         return self._apply(_M_SVR_score, X, y, None, None)
 
     support_ = _Attribute('support_', 1, -1, 'Indices of the support vectors in the training data.')
-    support_vectors_ = _Attribute('support_vectors_', 2, -1, 'The support vectors.')
+    support_vectors_ = _Attribute('support_vectors_', 2, -1, "The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255).")
     dual_coef_ = _Attribute('dual_coef_', 2, -1, 'Dual coefficients.')
     intercept_ = _Attribute('intercept_', 1, -1, 'Intercept of the decision function.')
     coef_ = _Attribute('coef_', 2, -1, "Primal weights, only for kernel='linear'.")
@@ -3607,6 +5378,13 @@ class KMeans(_Estimator):
         Weighted sum of distances (under `metric`) from each row to its final center.
     n_iter_ : scalar
         Number of iterations run.
+    fit_loop_ : array of shape [2]
+        The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time
+        in milliseconds its iteration loop took.
+    sum_scale_ : scalar
+        The fixed-point accumulator scale of the sums chosen for your data.
+    weight_scale_ : scalar
+        The fixed-point accumulator scale of the weights chosen for your data.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
@@ -3615,7 +5393,7 @@ class KMeans(_Estimator):
     _PARAMS = ('n_clusters', 'init', 'n_init', 'max_iter', 'tol', 'random_state', 'init_centroids', 'metric', 'oversampling_factor', 'verbose', 'copy_x', 'numeric_mode', 'device')
     _VALUE_TYPES = {'init': 'str|array', 'init_centroids': 'array|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('cluster_centers_', 'labels_', 'inertia_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('cluster_centers_', 'labels_', 'inertia_', 'n_iter_', 'fit_loop_', 'sum_scale_', 'weight_scale_', 'n_features_in_')
     _FIT = _M_KMeans_fit
 
     def __init__(self, n_clusters=8, init='k-means++', n_init=1, max_iter=300, tol=0.0001, random_state=0, init_centroids=None, metric='euclidean', oversampling_factor=2.0, *, verbose=0, copy_x=True, numeric_mode=None, device=None):
@@ -3727,6 +5505,9 @@ class KMeans(_Estimator):
     labels_ = _Attribute('labels_', 1, -1, 'The cluster of each training row, assigned against the final centers.')
     inertia_ = _Attribute('inertia_', 0, -1, 'Weighted sum of distances (under `metric`) from each row to its final center.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took.')
+    sum_scale_ = _Attribute('sum_scale_', 0, -1, 'The fixed-point accumulator scale of the sums chosen for your data.')
+    weight_scale_ = _Attribute('weight_scale_', 0, -1, 'The fixed-point accumulator scale of the weights chosen for your data.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -3734,6 +5515,7 @@ class KMeans(_Estimator):
 
 _M_LinearRegression_fit = _Method('LinearRegression', 'fit', 0)
 _M_LinearRegression_predict = _Method('LinearRegression', 'predict', 1)
+_M_LinearRegression_score = _Method('LinearRegression', 'score', 0)
 
 
 class LinearRegression(_Estimator):
@@ -3760,12 +5542,14 @@ class LinearRegression(_Estimator):
         The fitted intercept; 0.0 when `fit_intercept` is False.
     n_features_in_ : scalar
         The number of features seen in `fit`.
+    input_copied_ : scalar
+        Whether `fit` had to copy `X` to float32 C order.
     """
 
     _NAME = 'LinearRegression'
     _PARAMS = ('fit_intercept', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_features_in_', 'input_copied_')
     _FIT = _M_LinearRegression_fit
 
     def __init__(self, *, fit_intercept=True, numeric_mode=None, device=None):
@@ -3806,15 +5590,34 @@ class LinearRegression(_Estimator):
         """
         return self._apply(_M_LinearRegression_predict, X, None, None, None)
 
+    def score(self, X, y):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_LinearRegression_score, X, y, None, None)
+
     coef_ = _Attribute('coef_', 1, -1, 'The fitted coefficients.')
     intercept_ = _Attribute('intercept_', 0, -1, 'The fitted intercept; 0.0 when `fit_intercept` is False.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
 
 
 # ---- Ridge
 
 _M_Ridge_fit = _Method('Ridge', 'fit', 0)
 _M_Ridge_predict = _Method('Ridge', 'predict', 3)
+_M_Ridge_score = _Method('Ridge', 'score', 0)
 
 
 class Ridge(_Estimator):
@@ -3845,14 +5648,18 @@ class Ridge(_Estimator):
         The fitted coefficients, one row per target for a 2-D `y`.
     intercept_ : array of shape [t]
         The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False.
+    solver_ : scalar
+        The solver used, always 'eig'.
     n_features_in_ : scalar
         The number of features seen in `fit`.
+    input_copied_ : scalar
+        Whether `fit` had to copy `X` to float32 C order.
     """
 
     _NAME = 'Ridge'
     _PARAMS = ('alpha', 'solver', 'fit_intercept', 'normalize', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'solver_', 'n_features_in_', 'input_copied_')
     _FIT = _M_Ridge_fit
 
     def __init__(self, alpha=1.0, *, solver='auto', fit_intercept=True, normalize=False, numeric_mode=None, device=None):
@@ -3893,9 +5700,28 @@ class Ridge(_Estimator):
         """
         return self._apply(_M_Ridge_predict, X, None, None, None)
 
+    def score(self, X, y):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_Ridge_score, X, y, None, None)
+
     coef_ = _Attribute('coef_', 2, -1, 'The fitted coefficients, one row per target for a 2-D `y`.')
     intercept_ = _Attribute('intercept_', 1, -1, 'The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False.')
+    solver_ = _Attribute('solver_', 0, -1, "The solver used, always 'eig'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
 
 
 # ---- LinearSVC
@@ -3957,13 +5783,15 @@ class LinearSVC(_Estimator):
         The sorted class labels.
     n_features_in_ : scalar
         The number of features seen in `fit`.
+    input_copied_ : scalar
+        Whether `fit` had to copy `X` to float32 C order.
     """
 
     _NAME = 'LinearSVC'
     _PARAMS = ('penalty', 'loss', 'C', 'fit_intercept', 'penalized_intercept', 'class_weight', 'tol', 'max_iter', 'linesearch_max_iter', 'lbfgs_memory', 'multi_class', 'verbose', 'numeric_mode')
     _VALUE_TYPES = {'class_weight': 'dict|str|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'classes_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'classes_', 'n_features_in_', 'input_copied_')
     _FIT = _M_LinearSVC_fit
 
     def __init__(self, penalty='l2', loss='squared_hinge', *, C=1.0, fit_intercept=True, penalized_intercept=False, class_weight=None, tol=0.0001, max_iter=1000, linesearch_max_iter=100, lbfgs_memory=5, multi_class='ovr', verbose=0, numeric_mode=None):
@@ -4042,6 +5870,7 @@ class LinearSVC(_Estimator):
     retcode_ = _Attribute('retcode_', 0, -1, "The solver's return code (of the first machine when there are more than two classes).")
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
 
 
 # ---- LinearSVR
@@ -4097,12 +5926,14 @@ class LinearSVR(_Estimator):
         The solver's return code, as on `LogisticRegression`.
     n_features_in_ : scalar
         The number of features seen in `fit`.
+    input_copied_ : scalar
+        Whether `fit` had to copy `X` to float32 C order.
     """
 
     _NAME = 'LinearSVR'
     _PARAMS = ('epsilon', 'penalty', 'loss', 'C', 'fit_intercept', 'penalized_intercept', 'tol', 'max_iter', 'linesearch_max_iter', 'lbfgs_memory', 'verbose', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'n_features_in_', 'input_copied_')
     _FIT = _M_LinearSVR_fit
 
     def __init__(self, *, epsilon=0.0, penalty='l1', loss='epsilon_insensitive', C=1.0, fit_intercept=True, penalized_intercept=False, tol=0.0001, max_iter=1000, linesearch_max_iter=100, lbfgs_memory=5, verbose=0, numeric_mode=None):
@@ -4166,6 +5997,7 @@ class LinearSVR(_Estimator):
     objective_ = _Attribute('objective_', 0, -1, 'The final value of the minimized objective.')
     retcode_ = _Attribute('retcode_', 0, -1, "The solver's return code, as on `LogisticRegression`.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
 
 
 # ---- LogisticRegression
@@ -4174,6 +6006,7 @@ _M_LogisticRegression_fit = _Method('LogisticRegression', 'fit', 0)
 _M_LogisticRegression_decision_function = _Method('LogisticRegression', 'decision_function', 3)
 _M_LogisticRegression_predict = _Method('LogisticRegression', 'predict', 1)
 _M_LogisticRegression_predict_proba = _Method('LogisticRegression', 'predict_proba', 2)
+_M_LogisticRegression_predict_log_proba = _Method('LogisticRegression', 'predict_log_proba', 2)
 _M_LogisticRegression_score = _Method('LogisticRegression', 'score', 0)
 
 
@@ -4229,13 +6062,15 @@ class LogisticRegression(_Estimator):
         The sorted class labels.
     n_features_in_ : scalar
         The number of features seen in `fit`.
+    input_copied_ : scalar
+        Whether `fit` had to copy `X` to float32 C order.
     """
 
     _NAME = 'LogisticRegression'
     _PARAMS = ('penalty', 'tol', 'C', 'fit_intercept', 'class_weight', 'max_iter', 'linesearch_max_iter', 'l1_ratio', 'solver', 'numeric_mode', 'device')
     _VALUE_TYPES = {'class_weight': 'dict|str|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'classes_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'classes_', 'n_features_in_', 'input_copied_')
     _FIT = _M_LogisticRegression_fit
 
     def __init__(self, penalty='l2', *, tol=0.0001, C=1.0, fit_intercept=True, class_weight=None, max_iter=1000, linesearch_max_iter=50, l1_ratio=None, solver='qn', numeric_mode=None, device=None):
@@ -4304,6 +6139,20 @@ class LogisticRegression(_Estimator):
         """
         return self._apply(_M_LogisticRegression_predict_proba, X, None, None, None)
 
+    def predict_log_proba(self, X):
+        """The log of the probability of each class (columns in the order of `classes_`).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_LogisticRegression_predict_log_proba, X, None, None, None)
+
     def score(self, X, y):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
         it, the estimator's own score elsewhere.
@@ -4328,6 +6177,7 @@ class LogisticRegression(_Estimator):
     retcode_ = _Attribute('retcode_', 0, -1, "The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments.")
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
 
 
 # ---- QNRegressor
@@ -4387,12 +6237,14 @@ class QNRegressor(_Estimator):
         The solver's return code, as on `LogisticRegression` (0 means converged).
     n_features_in_ : scalar
         The number of features seen in `fit`.
+    input_copied_ : scalar
+        Whether `fit` had to copy `X` to float32 C order.
     """
 
     _NAME = 'QNRegressor'
     _PARAMS = ('loss', 'fit_intercept', 'l1_strength', 'l2_strength', 'max_iter', 'tol', 'delta', 'linesearch_max_iter', 'lbfgs_memory', 'warm_start', 'penalty_normalized', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'n_features_in_', 'input_copied_')
     _FIT = _M_QNRegressor_fit
 
     def __init__(self, *, loss='squared_error', fit_intercept=True, l1_strength=0.0, l2_strength=0.0, max_iter=1000, tol=0.0001, delta=None, linesearch_max_iter=50, lbfgs_memory=5, warm_start=False, penalty_normalized=True, numeric_mode=None, device=None):
@@ -4456,6 +6308,7 @@ class QNRegressor(_Estimator):
     objective_ = _Attribute('objective_', 0, -1, 'The final value of the minimized objective.')
     retcode_ = _Attribute('retcode_', 0, -1, "The solver's return code, as on `LogisticRegression` (0 means converged).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether `fit` had to copy `X` to float32 C order.')
 
 
 # ---- UMAP
@@ -4493,7 +6346,7 @@ class UMAP(_Estimator):
         Number of nearest neighbors assumed connected.
     metric : str, default='euclidean'
         Distance metric of the neighbor graph. One of: "euclidean", "l2", "sqeuclidean", "cosine", "manhattan",
-        "l1", "cityblock", "taxicab", "chebyshev", "linf", "linfinity", "infinity", "minkowski".
+        "l1", "cityblock", "taxicab", "chebyshev", "linf", "linfinity", "infinity", "minkowski", "precomputed".
     init : str or array, default='spectral'
         Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array. One of: "spectral",
         "random", "pca", "multi_component".
@@ -4508,7 +6361,7 @@ class UMAP(_Estimator):
     b : float or None, default=None
         Curve parameter b; None fits it from min_dist and spread.
     metric_kwds : dict or None, default=None
-        Metric arguments; only {'p': value} with metric='minkowski'.
+        Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0).
     target_n_neighbors : int, default=-1
         Neighbors of the target graph; -1 uses `n_neighbors`.
     target_metric : str, default='categorical'
@@ -4539,12 +6392,16 @@ class UMAP(_Estimator):
         Curve parameter b the layout used (given, or derived from min_dist and spread).
     n_features_in_ : scalar
         Number of features seen during `fit`.
+    input_copied_ : scalar
+        Whether X had to be copied to C-order float32.
+    graph_ : list of arrays
+        The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data).
     """
 
     _NAME = 'UMAP'
     _PARAMS = ('n_neighbors', 'n_components', 'min_dist', 'spread', 'n_epochs', 'random_state', 'set_op_mix_ratio', 'local_connectivity', 'metric', 'init', 'learning_rate', 'repulsion_strength', 'negative_sample_rate', 'a', 'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_weight', 'densmap', 'output_metric', 'neighbors', 'numeric_mode', 'device')
     _VALUE_TYPES = {'init': 'str|array', 'metric_kwds': 'dict|None'}
-    _ATTRIBUTE_NAMES = ('embedding_', 'a_', 'b_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('embedding_', 'a_', 'b_', 'n_features_in_', 'input_copied_', 'graph_')
     _FIT = _M_UMAP_fit
 
     def __init__(self, n_neighbors=15, n_components=2, *, min_dist=0.1, spread=1.0, n_epochs=None, random_state=0, set_op_mix_ratio=1.0, local_connectivity=1.0, metric='euclidean', init='spectral', learning_rate=1.0, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, metric_kwds=None, target_n_neighbors=-1, target_metric='categorical', target_weight=0.5, densmap=False, output_metric='euclidean', neighbors='exact', numeric_mode=None, device=None):
@@ -4604,6 +6461,8 @@ class UMAP(_Estimator):
     a_ = _Attribute('a_', 0, -1, 'Curve parameter a the layout used (given, or derived from min_dist and spread).')
     b_ = _Attribute('b_', 0, -1, 'Curve parameter b the layout used (given, or derived from min_dist and spread).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
+    input_copied_ = _Attribute('input_copied_', 0, -1, 'Whether X had to be copied to C-order float32.')
+    graph_ = _Attribute('graph_', -1, -1, 'The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data).')
 
 
 # ---- GaussianMixture
@@ -4614,6 +6473,8 @@ _M_GaussianMixture_predict = _Method('GaussianMixture', 'predict', 1)
 _M_GaussianMixture_predict_proba = _Method('GaussianMixture', 'predict_proba', 2)
 _M_GaussianMixture_score_samples = _Method('GaussianMixture', 'score_samples', 1)
 _M_GaussianMixture_score = _Method('GaussianMixture', 'score', 0)
+_M_GaussianMixture_bic = _Method('GaussianMixture', 'bic', 0)
+_M_GaussianMixture_aic = _Method('GaussianMixture', 'aic', 0)
 
 
 class GaussianMixture(_Estimator):
@@ -4778,6 +6639,34 @@ class GaussianMixture(_Estimator):
         """
         return self._apply(_M_GaussianMixture_score, X, None, None, None)
 
+    def bic(self, X):
+        """The fitted estimator's `bic`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_GaussianMixture_bic, X, None, None, None)
+
+    def aic(self, X):
+        """The fitted estimator's `aic`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_GaussianMixture_aic, X, None, None, None)
+
     weights_ = _Attribute('weights_', 1, -1, 'Weight of each component.')
     means_ = _Attribute('means_', 2, -1, 'Mean of each component.')
     covariances_ = _Attribute('covariances_', 3, -1, 'Covariance of each component, shaped by `covariance_type`.')
@@ -4868,6 +6757,14 @@ class MLPRegressor(_Estimator):
         Number of training samples seen.
     loss_curve_ : array of shape [i]
         Loss of every epoch.
+    coefs_ : list of arrays
+        Weight matrix of each layer, (n_in, n_out).
+    intercepts_ : list of arrays
+        Bias vector of each layer.
+    n_layers_ : scalar
+        Number of layers, input and output included.
+    out_activation_ : scalar
+        Output activation.
     fit_loop_ : array of shape [2]
         The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of
         the first epoch to the end of the last.
@@ -4881,7 +6778,7 @@ class MLPRegressor(_Estimator):
     _PARAMS = ('hidden_layer_sizes', 'activation', 'solver', 'alpha', 'batch_size', 'learning_rate', 'learning_rate_init', 'power_t', 'max_iter', 'shuffle', 'random_state', 'tol', 'verbose', 'warm_start', 'momentum', 'nesterovs_momentum', 'early_stopping', 'validation_fraction', 'beta_1', 'beta_2', 'epsilon', 'n_iter_no_change', 'max_fun', 'numeric_mode', 'device')
     _VALUE_TYPES = {'hidden_layer_sizes': 'int|tuple'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_iter_', 'loss_', 'best_loss_', 't_', 'loss_curve_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('n_iter_', 'loss_', 'best_loss_', 't_', 'loss_curve_', 'coefs_', 'intercepts_', 'n_layers_', 'out_activation_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_MLPRegressor_fit
 
     def __init__(self, hidden_layer_sizes=[100], activation='relu', *, solver='adam', alpha=0.0001, batch_size='auto', learning_rate='constant', learning_rate_init=0.001, power_t=0.5, max_iter=200, shuffle=True, random_state=None, tol=0.0001, verbose=False, warm_start=False, momentum=0.9, nesterovs_momentum=True, early_stopping=False, validation_fraction=0.1, beta_1=0.9, beta_2=0.999, epsilon=1e-08, n_iter_no_change=10, max_fun=15000, numeric_mode=None, device=None):
@@ -4961,6 +6858,10 @@ class MLPRegressor(_Estimator):
     best_loss_ = _Attribute('best_loss_', 0, -1, 'Lowest loss seen.')
     t_ = _Attribute('t_', 0, -1, 'Number of training samples seen.')
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Loss of every epoch.')
+    coefs_ = _Attribute('coefs_', -1, -1, 'Weight matrix of each layer, (n_in, n_out).')
+    intercepts_ = _Attribute('intercepts_', -1, -1, 'Bias vector of each layer.')
+    n_layers_ = _Attribute('n_layers_', 0, -1, 'Number of layers, input and output included.')
+    out_activation_ = _Attribute('out_activation_', 0, -1, 'Output activation.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
@@ -5047,6 +6948,14 @@ class MLPClassifier(_Estimator):
         Number of training samples seen.
     loss_curve_ : array of shape [i]
         Loss of every epoch.
+    coefs_ : list of arrays
+        Weight matrix of each layer, (n_in, n_out).
+    intercepts_ : list of arrays
+        Bias vector of each layer.
+    n_layers_ : scalar
+        Number of layers, input and output included.
+    out_activation_ : scalar
+        Output activation.
     fit_loop_ : array of shape [2]
         The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of
         the first epoch to the end of the last.
@@ -5060,7 +6969,7 @@ class MLPClassifier(_Estimator):
     _PARAMS = ('hidden_layer_sizes', 'activation', 'solver', 'alpha', 'batch_size', 'learning_rate', 'learning_rate_init', 'power_t', 'max_iter', 'shuffle', 'random_state', 'tol', 'verbose', 'warm_start', 'momentum', 'nesterovs_momentum', 'early_stopping', 'validation_fraction', 'beta_1', 'beta_2', 'epsilon', 'n_iter_no_change', 'max_fun', 'numeric_mode', 'device')
     _VALUE_TYPES = {'hidden_layer_sizes': 'int|tuple'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'loss_', 'best_loss_', 't_', 'loss_curve_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'loss_', 'best_loss_', 't_', 'loss_curve_', 'coefs_', 'intercepts_', 'n_layers_', 'out_activation_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_MLPClassifier_fit
 
     def __init__(self, hidden_layer_sizes=[100], activation='relu', *, solver='adam', alpha=0.0001, batch_size='auto', learning_rate='constant', learning_rate_init=0.001, power_t=0.5, max_iter=200, shuffle=True, random_state=None, tol=0.0001, verbose=False, warm_start=False, momentum=0.9, nesterovs_momentum=True, early_stopping=False, validation_fraction=0.1, beta_1=0.9, beta_2=0.999, epsilon=1e-08, n_iter_no_change=10, max_fun=15000, numeric_mode=None, device=None):
@@ -5138,6 +7047,10 @@ class MLPClassifier(_Estimator):
     best_loss_ = _Attribute('best_loss_', 0, -1, 'Lowest loss seen.')
     t_ = _Attribute('t_', 0, -1, 'Number of training samples seen.')
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Loss of every epoch.')
+    coefs_ = _Attribute('coefs_', -1, -1, 'Weight matrix of each layer, (n_in, n_out).')
+    intercepts_ = _Attribute('intercepts_', -1, -1, 'Bias vector of each layer.')
+    n_layers_ = _Attribute('n_layers_', 0, -1, 'Number of layers, input and output included.')
+    out_activation_ = _Attribute('out_activation_', 0, -1, 'Output activation.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
     n_outputs_ = _Attribute('n_outputs_', 0, -1, 'Number of outputs.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features.')
@@ -5187,13 +7100,15 @@ class GaussianNB(_Estimator):
         Value added to the variances.
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'GaussianNB'
     _PARAMS = ('priors', 'var_smoothing', 'numeric_mode', 'device')
     _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_prior_', 'theta_', 'var_', 'epsilon_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_prior_', 'theta_', 'var_', 'epsilon_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_GaussianNB_fit
 
     def __init__(self, *, priors=None, var_smoothing=1e-09, numeric_mode=None, device=None):
@@ -5300,6 +7215,7 @@ class GaussianNB(_Estimator):
     var_ = _Attribute('var_', 2, -1, 'Smoothed variance of each feature per class.')
     epsilon_ = _Attribute('epsilon_', 0, -1, 'Value added to the variances.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- MultinomialNB
@@ -5344,13 +7260,15 @@ class MultinomialNB(_Estimator):
         Smoothed log probability of each feature given the class.
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'MultinomialNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'device')
     _VALUE_TYPES = {'class_prior': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_MultinomialNB_fit
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, device=None):
@@ -5456,6 +7374,7 @@ class MultinomialNB(_Estimator):
     feature_count_ = _Attribute('feature_count_', 2, -1, 'Sum of each feature per class.')
     feature_log_prob_ = _Attribute('feature_log_prob_', 2, -1, 'Smoothed log probability of each feature given the class.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- BernoulliNB
@@ -5502,13 +7421,15 @@ class BernoulliNB(_Estimator):
         Smoothed log probability that each feature is 1 given the class.
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'BernoulliNB'
     _PARAMS = ('alpha', 'force_alpha', 'binarize', 'fit_prior', 'class_prior', 'device')
     _VALUE_TYPES = {'class_prior': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_BernoulliNB_fit
 
     def __init__(self, *, alpha=1.0, force_alpha=True, binarize=0.0, fit_prior=True, class_prior=None, device=None):
@@ -5614,6 +7535,7 @@ class BernoulliNB(_Estimator):
     feature_count_ = _Attribute('feature_count_', 2, -1, 'Number of rows per class in which each feature is 1.')
     feature_log_prob_ = _Attribute('feature_log_prob_', 2, -1, 'Smoothed log probability that each feature is 1 given the class.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- ComplementNB
@@ -5660,13 +7582,15 @@ class ComplementNB(_Estimator):
         Class weights computed from the complement counts.
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'ComplementNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'norm', 'device')
     _VALUE_TYPES = {'class_prior': 'list|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_ComplementNB_fit
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, norm=False, device=None):
@@ -5772,6 +7696,7 @@ class ComplementNB(_Estimator):
     feature_count_ = _Attribute('feature_count_', 2, -1, 'Sum of each feature per class.')
     feature_log_prob_ = _Attribute('feature_log_prob_', 2, -1, 'Class weights computed from the complement counts.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- CategoricalNB
@@ -5813,17 +7738,23 @@ class CategoricalNB(_Estimator):
         Number (or weighted number) of training rows per class.
     class_log_prior_ : array of shape [k]
         Log prior of each class.
+    category_count_ : list of arrays
+        Per feature, the (n_classes, n_categories) category counts.
+    feature_log_prob_ : list of arrays
+        Per feature, the (n_classes, n_categories) smoothed log probabilities.
     n_categories_ : array of shape [d]
         Number of categories of each feature.
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'CategoricalNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'min_categories', 'device')
     _VALUE_TYPES = {'class_prior': 'list|None', 'min_categories': 'int|float|list|array|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'n_categories_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'category_count_', 'feature_log_prob_', 'n_categories_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_CategoricalNB_fit
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, min_categories=None, device=None):
@@ -5926,8 +7857,11 @@ class CategoricalNB(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'Class labels.')
     class_count_ = _Attribute('class_count_', 1, -1, 'Number (or weighted number) of training rows per class.')
     class_log_prior_ = _Attribute('class_log_prior_', 1, -1, 'Log prior of each class.')
+    category_count_ = _Attribute('category_count_', -1, -1, 'Per feature, the (n_classes, n_categories) category counts.')
+    feature_log_prob_ = _Attribute('feature_log_prob_', -1, -1, 'Per feature, the (n_classes, n_categories) smoothed log probabilities.')
     n_categories_ = _Attribute('n_categories_', 1, 3, 'Number of categories of each feature.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- NearestNeighbors
@@ -5970,11 +7904,15 @@ class NearestNeighbors(_Estimator):
         Number of fitted samples.
     n_features_in_ : scalar
         Number of features seen at `fit`.
+    used_query_tile_ : scalar
+        Query batch size the last `kneighbors` call ran with.
+    n_candidate_distances_ : scalar
+        Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed.
     """
 
     _NAME = 'NearestNeighbors'
     _PARAMS = ('n_neighbors', 'query_tile', 'radius', 'metric', 'algorithm', 'p', 'leaf_size', 'n_jobs', 'device')
-    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_')
     _FIT = _M_NearestNeighbors_fit
 
     def __init__(self, n_neighbors=5, query_tile=0, *, radius=1.0, metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
@@ -6000,6 +7938,8 @@ class NearestNeighbors(_Estimator):
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of fitted samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    used_query_tile_ = _Attribute('used_query_tile_', 0, -1, 'Query batch size the last `kneighbors` call ran with.')
+    n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed.")
 
 
 # ---- KNeighborsClassifier
@@ -6047,12 +7987,16 @@ class KNeighborsClassifier(_Estimator):
         Number of training samples.
     n_features_in_ : scalar
         Number of features seen at `fit`.
+    used_query_tile_ : scalar
+        Query batch size the last query ran with.
+    n_candidate_distances_ : scalar
+        Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
     """
 
     _NAME = 'KNeighborsClassifier'
     _PARAMS = ('n_neighbors', 'query_tile', 'weights', 'metric', 'algorithm', 'p', 'leaf_size', 'n_jobs', 'device')
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_')
     _FIT = _M_KNeighborsClassifier_fit
 
     def __init__(self, n_neighbors=5, query_tile=0, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
@@ -6127,6 +8071,8 @@ class KNeighborsClassifier(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'Sorted unique labels (one list per output for a 2-D `y`).')
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    used_query_tile_ = _Attribute('used_query_tile_', 0, -1, 'Query batch size the last query ran with.')
+    n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set only by an ``algorithm='rbc'`` search (NearestNeighbors).")
 
 
 # ---- KNeighborsRegressor
@@ -6171,12 +8117,16 @@ class KNeighborsRegressor(_Estimator):
         Number of training samples.
     n_features_in_ : scalar
         Number of features seen at `fit`.
+    used_query_tile_ : scalar
+        Query batch size the last query ran with.
+    n_candidate_distances_ : scalar
+        Set only by an ``algorithm='rbc'`` search (NearestNeighbors).
     """
 
     _NAME = 'KNeighborsRegressor'
     _PARAMS = ('n_neighbors', 'query_tile', 'weights', 'metric', 'algorithm', 'p', 'leaf_size', 'n_jobs', 'device')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_', 'used_query_tile_', 'n_candidate_distances_')
     _FIT = _M_KNeighborsRegressor_fit
 
     def __init__(self, n_neighbors=5, query_tile=0, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
@@ -6236,14 +8186,432 @@ class KNeighborsRegressor(_Estimator):
 
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    used_query_tile_ = _Attribute('used_query_tile_', 0, -1, 'Query batch size the last query ran with.')
+    n_candidate_distances_ = _Attribute('n_candidate_distances_', 0, -1, "Set only by an ``algorithm='rbc'`` search (NearestNeighbors).")
+
+
+# ---- RadiusNeighbors
+
+_M_RadiusNeighbors_fit = _Method('RadiusNeighbors', 'fit', 0)
+
+
+class RadiusNeighbors(_Estimator):
+    """Find every fitted point within a radius of each query.
+
+    Parameters
+    ----------
+    radius : float, default=1.0
+        Default search radius; must be positive and finite.
+    metric : str, default='euclidean'
+        Any distance that satisfies the triangle inequality, by name. One of: "euclidean", "l2", "cityblock", "l1",
+        "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "tanimoto", "jaccard", "minmax".
+    algorithm : str, default='auto'
+        'auto' and 'rbc' both search the exact random ball cover. One of: "auto", "rbc".
+    p : float, default=2
+        Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1.
+    device : str or None, default=None
+        Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_samples_fit_ : scalar
+        Number of fitted samples.
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    """
+
+    _NAME = 'RadiusNeighbors'
+    _PARAMS = ('radius', 'metric', 'algorithm', 'p', 'device')
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_')
+    _FIT = _M_RadiusNeighbors_fit
+
+    def __init__(self, radius=1.0, *, metric='euclidean', algorithm='auto', p=2, device=None):
+        self._construct((radius, metric, algorithm, p, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_RadiusNeighbors_fit, X, None, None, None)
+
+    n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of fitted samples.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+
+
+# ---- RadiusNeighborsClassifier
+
+_M_RadiusNeighborsClassifier_fit = _Method('RadiusNeighborsClassifier', 'fit', 0)
+_M_RadiusNeighborsClassifier_predict = _Method('RadiusNeighborsClassifier', 'predict', 1)
+_M_RadiusNeighborsClassifier_predict_proba = _Method('RadiusNeighborsClassifier', 'predict_proba', 2)
+_M_RadiusNeighborsClassifier_score = _Method('RadiusNeighborsClassifier', 'score', 0)
+
+
+class RadiusNeighborsClassifier(_Estimator):
+    """Classifier that votes among the training points within a radius.
+
+    Parameters
+    ----------
+    radius : float, default=1.0
+        Range of the neighbor search; must be positive and finite.
+    weights : str or None, default='uniform'
+        'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its
+        distance. One of: "uniform", "distance".
+    algorithm : str, default='auto'
+        Accepted for scikit-learn compatibility; every value runs the same exact search. One of: "auto",
+        "ball_tree", "kd_tree", "brute", "rbc".
+    leaf_size : int, default=30
+        Accepted for scikit-learn compatibility; no tree is built.
+    p : float, default=2
+        Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1.
+    metric : str, default='minkowski'
+        A true metric, by name. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev",
+        "linf", "minkowski", "lp", "tanimoto", "jaccard", "minmax".
+    outlier_label : int or str or array or None, default=None
+        The label of a query with no training point within `radius`. One of: "most_frequent".
+    metric_params : dict or None, default=None
+        Accepted for scikit-learn compatibility; no metric here takes extra keywords.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility; not read.
+    device : str or None, default=None
+        Where the estimator runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for:
+        cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    classes_ : array of shape [c]
+        Sorted unique labels (a list of lists for a 2-D `y`).
+    n_samples_fit_ : scalar
+        Number of training samples.
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    effective_metric_ : scalar
+        The metric the search uses.
+    """
+
+    _NAME = 'RadiusNeighborsClassifier'
+    _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'outlier_label', 'metric_params', 'n_jobs', 'device')
+    _VALUE_TYPES = {'outlier_label': 'int|str|array|None', 'metric_params': 'dict|None'}
+    _estimator_type = 'classifier'
+    _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', 'n_features_in_', 'effective_metric_')
+    _FIT = _M_RadiusNeighborsClassifier_fit
+
+    def __init__(self, radius=1.0, *, weights='uniform', algorithm='auto', leaf_size=30, p=2, metric='minkowski', outlier_label=None, metric_params=None, n_jobs=None, device=None):
+        self._construct((radius, weights, algorithm, leaf_size, p, metric, outlier_label, metric_params, n_jobs, device))
+
+    def fit(self, X, y):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_RadiusNeighborsClassifier_fit, X, y, None, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_RadiusNeighborsClassifier_predict, X, None, None, None)
+
+    def predict_proba(self, X):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None)
+
+    def score(self, X, y, sample_weight=None):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_RadiusNeighborsClassifier_score, X, y, sample_weight, None)
+
+    classes_ = _Attribute('classes_', 1, -1, 'Sorted unique labels (a list of lists for a 2-D `y`).')
+    n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
+
+
+# ---- RadiusNeighborsRegressor
+
+_M_RadiusNeighborsRegressor_fit = _Method('RadiusNeighborsRegressor', 'fit', 0)
+_M_RadiusNeighborsRegressor_predict = _Method('RadiusNeighborsRegressor', 'predict', 3)
+_M_RadiusNeighborsRegressor_score = _Method('RadiusNeighborsRegressor', 'score', 0)
+
+
+class RadiusNeighborsRegressor(_Estimator):
+    """Regressor that averages the targets of the training points within a radius.
+
+    Parameters
+    ----------
+    radius : float, default=1.0
+        Range of the neighbor search; must be positive and finite.
+    weights : str or None, default='uniform'
+        'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its
+        distance. One of: "uniform", "distance".
+    algorithm : str, default='auto'
+        Accepted for scikit-learn compatibility; every value runs the same exact search. One of: "auto",
+        "ball_tree", "kd_tree", "brute", "rbc".
+    leaf_size : int, default=30
+        Accepted for scikit-learn compatibility; no tree is built.
+    p : float, default=2
+        Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1.
+    metric : str, default='minkowski'
+        A true metric, by name. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev",
+        "linf", "minkowski", "lp", "tanimoto", "jaccard", "minmax".
+    metric_params : dict or None, default=None
+        Accepted for scikit-learn compatibility; no metric here takes extra keywords.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility; not read.
+    device : str or None, default=None
+        Where the estimator runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for:
+        cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_samples_fit_ : scalar
+        Number of training samples.
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    effective_metric_ : scalar
+        The metric the search uses.
+    """
+
+    _NAME = 'RadiusNeighborsRegressor'
+    _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'metric_params', 'n_jobs', 'device')
+    _VALUE_TYPES = {'metric_params': 'dict|None'}
+    _estimator_type = 'regressor'
+    _ATTRIBUTE_NAMES = ('n_samples_fit_', 'n_features_in_', 'effective_metric_')
+    _FIT = _M_RadiusNeighborsRegressor_fit
+
+    def __init__(self, radius=1.0, *, weights='uniform', algorithm='auto', leaf_size=30, p=2, metric='minkowski', metric_params=None, n_jobs=None, device=None):
+        self._construct((radius, weights, algorithm, leaf_size, p, metric, metric_params, n_jobs, device))
+
+    def fit(self, X, y):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_RadiusNeighborsRegressor_fit, X, y, None, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t]
+        """
+        return self._apply(_M_RadiusNeighborsRegressor_predict, X, None, None, None)
+
+    def score(self, X, y, sample_weight=None):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_RadiusNeighborsRegressor_score, X, y, sample_weight, None)
+
+    n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
+
+
+# ---- IVFIndex
+
+_M_IVFIndex_fit = _Method('IVFIndex', 'fit', 0)
+_M_IVFIndex_extend = _Method('IVFIndex', 'extend', 0)
+
+
+class IVFIndex(_Estimator):
+    """Approximate nearest-neighbor index with inverted lists (IVF-Flat).
+
+    Parameters
+    ----------
+    n_lists : int
+        Number of inverted lists the coarse k-means quantizer splits the rows into.
+    n_probes : int
+        Number of lists scanned per query.
+    n_neighbors : int, default=8
+        Neighbors returned per query.
+    kmeans_n_iters : int, default=20
+        Iterations of the coarse quantizer's k-means.
+    metric : str or int, default='sqeuclidean'
+        'sqeuclidean' (code 0) or 'euclidean' (code 1). One of: "sqeuclidean", "l2_expanded", "euclidean",
+        "l2_sqrt_expanded", "l2".
+    random_state : int, default=0
+        Seed of the coarse quantizer.
+    device : str or None, default=None
+        Where the index is built and searched: None uses this installation's device. One of: "gpu", "cpu". Kernels
+        exist for: gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    centers_ : array of shape [l,d]
+        Coarse quantizer centers.
+    center_norms_ : array of shape [l]
+        Squared norm of each center.
+    list_offsets_ : array of shape [l]
+        Start of each list in `list_indices_` and `list_data_` (n_lists + 1 values).
+    list_indices_ : array of shape [n]
+        Original row ids, grouped by list and ascending within each list.
+    list_data_ : array of shape [n,d]
+        The indexed rows, in the order of `list_indices_` (copied from the device at the first read).
+    n_rows_ : scalar
+        Number of indexed rows, including rows added by `extend`.
+    n_lists_ : scalar
+        The fitted value of `n_lists`.
+    metric_code_ : scalar
+        The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.
+    n_candidates_ : array of shape [n]
+        Set by `search`: how many indexed rows each query scanned.
+    extend_labels_ : array of shape [n]
+        Set by `extend`: the list each new row joined.
+    """
+
+    _NAME = 'IVFIndex'
+    _PARAMS = ('n_lists', 'n_probes', 'n_neighbors', 'kmeans_n_iters', 'metric', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'centers_', 'center_norms_', 'list_offsets_', 'list_indices_', 'list_data_', 'n_rows_', 'n_lists_', 'metric_code_', 'n_candidates_', 'extend_labels_')
+    _FIT = _M_IVFIndex_fit
+
+    def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, metric='sqeuclidean', random_state=0, *, device=None):
+        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, metric, random_state, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_IVFIndex_fit, X, None, None, None)
+
+    def extend(self, X, y=None):
+        """The fitted estimator's `extend`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_IVFIndex_extend, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+    centers_ = _Attribute('centers_', 2, -1, 'Coarse quantizer centers.')
+    center_norms_ = _Attribute('center_norms_', 1, -1, 'Squared norm of each center.')
+    list_offsets_ = _Attribute('list_offsets_', 1, -1, 'Start of each list in `list_indices_` and `list_data_` (n_lists + 1 values).')
+    list_indices_ = _Attribute('list_indices_', 1, -1, 'Original row ids, grouped by list and ascending within each list.')
+    list_data_ = _Attribute('list_data_', 2, -1, 'The indexed rows, in the order of `list_indices_` (copied from the device at the first read).')
+    n_rows_ = _Attribute('n_rows_', 0, 3, 'Number of indexed rows, including rows added by `extend`.')
+    n_lists_ = _Attribute('n_lists_', 0, 3, 'The fitted value of `n_lists`.')
+    metric_code_ = _Attribute('metric_code_', 0, 3, "The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.")
+    n_candidates_ = _Attribute('n_candidates_', 1, -1, 'Set by `search`: how many indexed rows each query scanned.')
+    extend_labels_ = _Attribute('extend_labels_', 1, -1, 'Set by `extend`: the list each new row joined.')
 
 
 # ---- PLSRegression
 
 _M_PLSRegression_fit = _Method('PLSRegression', 'fit', 0)
 _M_PLSRegression_predict = _Method('PLSRegression', 'predict', 3)
-_M_PLSRegression_transform = _Method('PLSRegression', 'transform', 2)
-_M_PLSRegression_inverse_transform = _Method('PLSRegression', 'inverse_transform', 2)
+_D_M_PLSRegression_predict = (True,)
+_K_M_PLSRegression_predict = ((b'copy', ''),)
 _M_PLSRegression_score = _Method('PLSRegression', 'score', 0)
 
 
@@ -6325,7 +8693,7 @@ class PLSRegression(_Estimator):
         """
         return self._fit(_M_PLSRegression_fit, X, y, None, None)
 
-    def predict(self, X):
+    def predict(self, X, *, copy=_D_M_PLSRegression_predict[0]):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
         cluster numbers from 0.
 
@@ -6333,40 +8701,14 @@ class PLSRegression(_Estimator):
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        copy : bool, default=True
+            Accepted for scikit-learn compatibility; the input is never modified.
 
         Returns
         -------
         array of shape [n,t]
         """
-        return self._apply(_M_PLSRegression_predict, X, None, None, None)
-
-    def transform(self, X):
-        """The rows of `X` transformed by the fitted estimator.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-
-        Returns
-        -------
-        array of shape [n,c]
-        """
-        return self._apply(_M_PLSRegression_transform, X, None, None, None)
-
-    def inverse_transform(self, X):
-        """Map transformed rows back to the original space.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-
-        Returns
-        -------
-        array of shape [n,d]
-        """
-        return self._apply(_M_PLSRegression_inverse_transform, X, None, None, None)
+        return self._apply(_M_PLSRegression_predict, X, None, None, _given(_D_M_PLSRegression_predict, (copy,), _K_M_PLSRegression_predict))
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -6405,8 +8747,8 @@ class PLSRegression(_Estimator):
 
 _M_PLSCanonical_fit = _Method('PLSCanonical', 'fit', 0)
 _M_PLSCanonical_predict = _Method('PLSCanonical', 'predict', 3)
-_M_PLSCanonical_transform = _Method('PLSCanonical', 'transform', 2)
-_M_PLSCanonical_inverse_transform = _Method('PLSCanonical', 'inverse_transform', 2)
+_D_M_PLSCanonical_predict = (True,)
+_K_M_PLSCanonical_predict = ((b'copy', ''),)
 _M_PLSCanonical_score = _Method('PLSCanonical', 'score', 0)
 
 
@@ -6486,7 +8828,7 @@ class PLSCanonical(_Estimator):
         """
         return self._fit(_M_PLSCanonical_fit, X, y, None, None)
 
-    def predict(self, X):
+    def predict(self, X, *, copy=_D_M_PLSCanonical_predict[0]):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
         cluster numbers from 0.
 
@@ -6494,40 +8836,14 @@ class PLSCanonical(_Estimator):
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        copy : bool, default=True
+            Accepted for scikit-learn compatibility; the input is never modified.
 
         Returns
         -------
         array of shape [n,t]
         """
-        return self._apply(_M_PLSCanonical_predict, X, None, None, None)
-
-    def transform(self, X):
-        """The rows of `X` transformed by the fitted estimator.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-
-        Returns
-        -------
-        array of shape [n,c]
-        """
-        return self._apply(_M_PLSCanonical_transform, X, None, None, None)
-
-    def inverse_transform(self, X):
-        """Map transformed rows back to the original space.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-
-        Returns
-        -------
-        array of shape [n,d]
-        """
-        return self._apply(_M_PLSCanonical_inverse_transform, X, None, None, None)
+        return self._apply(_M_PLSCanonical_predict, X, None, None, _given(_D_M_PLSCanonical_predict, (copy,), _K_M_PLSCanonical_predict))
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -6564,8 +8880,8 @@ class PLSCanonical(_Estimator):
 
 _M_CCA_fit = _Method('CCA', 'fit', 0)
 _M_CCA_predict = _Method('CCA', 'predict', 3)
-_M_CCA_transform = _Method('CCA', 'transform', 2)
-_M_CCA_inverse_transform = _Method('CCA', 'inverse_transform', 2)
+_D_M_CCA_predict = (True,)
+_K_M_CCA_predict = ((b'copy', ''),)
 _M_CCA_score = _Method('CCA', 'score', 0)
 
 
@@ -6643,7 +8959,7 @@ class CCA(_Estimator):
         """
         return self._fit(_M_CCA_fit, X, y, None, None)
 
-    def predict(self, X):
+    def predict(self, X, *, copy=_D_M_CCA_predict[0]):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
         cluster numbers from 0.
 
@@ -6651,40 +8967,14 @@ class CCA(_Estimator):
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        copy : bool, default=True
+            Accepted for scikit-learn compatibility; the input is never modified.
 
         Returns
         -------
         array of shape [n,t]
         """
-        return self._apply(_M_CCA_predict, X, None, None, None)
-
-    def transform(self, X):
-        """The rows of `X` transformed by the fitted estimator.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-
-        Returns
-        -------
-        array of shape [n,c]
-        """
-        return self._apply(_M_CCA_transform, X, None, None, None)
-
-    def inverse_transform(self, X):
-        """Map transformed rows back to the original space.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-
-        Returns
-        -------
-        array of shape [n,d]
-        """
-        return self._apply(_M_CCA_inverse_transform, X, None, None, None)
+        return self._apply(_M_CCA_predict, X, None, None, _given(_D_M_CCA_predict, (copy,), _K_M_CCA_predict))
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -7971,6 +10261,118 @@ class OneHotEncoder(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
 
 
+# ---- TargetEncoder
+
+_M_TargetEncoder_fit = _Method('TargetEncoder', 'fit', 0)
+_M_TargetEncoder_transform = _Method('TargetEncoder', 'transform', 2)
+_M_TargetEncoder_fit_transform = _Method('TargetEncoder', 'fit_transform', 2)
+
+
+class TargetEncoder(_Estimator):
+    """Encode numeric categorical features by the target mean of each category.
+
+    Parameters
+    ----------
+    categories : str or array, default='auto'
+        ``'auto'`` takes the categories from the training data. One of: "auto".
+    target_type : str, default='auto'
+        Type of the target; ``'auto'`` infers it from ``y``. One of: "auto", "binary", "continuous", "multiclass".
+    smooth : str or float, default='auto'
+        Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it
+        directly. One of: "auto".
+    cv : int, default=5
+        Folds for ``fit_transform``.
+    shuffle : bool, default=True
+        Shuffle the rows before splitting into folds.
+    random_state : int or None, default=None
+        Seed for the shuffle.
+    device : str or None, default=None
+        Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of columns seen in fit.
+    classes_ : array of shape [k]
+        The target's classes (a binary or multiclass target); empty for a continuous one.
+    target_type_ : scalar
+        ``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y``.
+    target_mean_ : array of shape [t]
+        The target's mean: one value, or one per class of a multiclass target.
+    categories_ : list of arrays
+        Sorted categories of each column, float32: one array per column.
+    encodings_ : list of arrays
+        Per-column encoding of each category (times the number of classes for a multiclass target): one array per
+        column.
+    """
+
+    _NAME = 'TargetEncoder'
+    _PARAMS = ('categories', 'target_type', 'smooth', 'cv', 'shuffle', 'random_state', 'device')
+    _VALUE_TYPES = {'categories': 'str|array'}
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'classes_', 'target_type_', 'target_mean_', 'categories_', 'encodings_')
+    _FIT = _M_TargetEncoder_fit
+
+    def __init__(self, categories='auto', target_type='auto', smooth='auto', cv=5, shuffle=True, random_state=None, device=None):
+        self._construct((categories, target_type, smooth, cv, shuffle, random_state, device))
+
+    def fit(self, X, y):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_TargetEncoder_fit, X, y, None, None)
+
+    def transform(self, X):
+        """The rows of `X` transformed by the fitted estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,k]
+        """
+        return self._apply(_M_TargetEncoder_transform, X, None, None, None)
+
+    def fit_transform(self, X, y):
+        """Fit the estimator as `fit` does and return the transformed training rows from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        array of shape [n,k]
+        """
+        return self._fit(_M_TargetEncoder_fit_transform, X, y, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    classes_ = _Attribute('classes_', 1, -1, "The target's classes (a binary or multiclass target); empty for a continuous one.")
+    target_type_ = _Attribute('target_type_', 0, -1, "``'binary'``, ``'multiclass'`` or ``'continuous'``: the target's type, as given or inferred from ``y``.")
+    target_mean_ = _Attribute('target_mean_', 1, -1, "The target's mean: one value, or one per class of a multiclass target.")
+    categories_ = _Attribute('categories_', -1, -1, 'Sorted categories of each column, float32: one array per column.')
+    encodings_ = _Attribute('encodings_', -1, -1, 'Per-column encoding of each category (times the number of classes for a multiclass target): one array per column.')
+
+
 # ---- Log1pTransformer
 
 _M_Log1pTransformer_fit = _Method('Log1pTransformer', 'fit', 0)
@@ -8558,6 +10960,202 @@ class HighlyVariableGenes(_Estimator):
     highly_variable_nbatches_ = _Attribute('highly_variable_nbatches_', 1, 2, "The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none.")
 
 
+# ---- MultiLabelBinarizer
+
+_M_MultiLabelBinarizer_fit = _Method('MultiLabelBinarizer', 'fit', 0)
+_M_MultiLabelBinarizer_fit_transform = _Method('MultiLabelBinarizer', 'fit_transform', 2)
+
+
+class MultiLabelBinarizer(_Estimator):
+    """Convert sets of labels to a binary indicator matrix.
+
+    Parameters
+    ----------
+    classes : array or None, default=None
+        Class labels in the order of the output columns; None uses the sorted union of all labels in fit.
+    sparse_output : bool, default=False
+        Must be False; True raises ``NotImplementedError``.
+    device : str or None, default=None
+        Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and
+        'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on
+        the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    classes_ : array of shape [k]
+        Class labels: the sorted union of the labels seen in fit.
+    """
+
+    _NAME = 'MultiLabelBinarizer'
+    _PARAMS = ('classes', 'sparse_output', 'device')
+    _VALUE_TYPES = {'classes': 'array|None'}
+    _ATTRIBUTE_NAMES = ('classes_',)
+    _FIT = _M_MultiLabelBinarizer_fit
+
+    def __init__(self, *, classes=None, sparse_output=False, device=None):
+        self._construct((classes, sparse_output, device))
+
+    def fit(self, X, y):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_MultiLabelBinarizer_fit, X, y, None, None)
+
+    def fit_transform(self, X, y):
+        """Fit the estimator as `fit` does and return the transformed training rows from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        array of shape [n,k]
+        """
+        return self._fit(_M_MultiLabelBinarizer_fit_transform, X, y, None, None)
+
+    classes_ = _Attribute('classes_', 1, -1, 'Class labels: the sorted union of the labels seen in fit.')
+
+
+# ---- Scrublet
+
+_M_Scrublet_fit = _Method('Scrublet', 'fit', 0)
+_M_Scrublet_fit_predict = _Method('Scrublet', 'fit_predict', 1)
+
+
+class Scrublet(_Estimator):
+    """Detect doublets (two cells captured as one) in a single-cell count matrix.
+
+    Parameters
+    ----------
+    sim_doublet_ratio : float, default=2.0
+        Simulated doublets per observed cell.
+    n_neighbors : int or None, default=None
+        Neighbors per cell before the adjustment for the simulated cells; None takes ``round(0.5 * sqrt(n))``.
+    expected_doublet_rate : float, default=0.1
+        The fraction of observed cells expected to be doublets.
+    stdev_doublet_rate : float, default=0.02
+        The uncertainty of ``expected_doublet_rate``, used for the scores' standard errors.
+    n_prin_comps : int, default=30
+        PCA components of the embedding; checked against ``min(n_samples, n_genes)`` at the fit.
+    gene_mask : array or None, default=None
+        The genes used for the embedding (one 0 / 1 value per gene, for example the highly variable genes); None
+        uses every gene.
+    log_transform : bool, default=False
+        Take ``log10(1 + x)`` of the normalized counts before standardizing.
+    threshold : float or None, default=None
+        The score above which a cell is called a doublet; None finds it automatically as the minimum between the two
+        modes of the simulated doublets' score histogram.
+    random_state : int, default=0
+        Seed of the doublet simulation.
+    device : str or None, default=None
+        Where the detector runs: ``'cpu'``, a GPU, or None for the default device. One of: "gpu", "cpu". Kernels
+        exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of genes seen in fit.
+    threshold_ : scalar
+        The threshold used.
+    detected_doublet_rate_ : scalar
+        The fraction of observed cells called doublets.
+    detectable_doublet_fraction_ : scalar
+        The fraction of simulated doublets above the threshold.
+    overall_doublet_rate_ : scalar
+        ``detected_doublet_rate_ / detectable_doublet_fraction_``; NaN when no simulated doublet is above the
+        threshold.
+    n_neighbors_ : scalar
+        The neighbor count before the adjustment.
+    doublet_scores_ : array of shape [n]
+        Each observed cell's doublet score.
+    doublet_errors_ : array of shape [n]
+        The scores' standard errors.
+    doublet_scores_sim_ : array of shape [m]
+        The simulated doublets' scores.
+    doublet_errors_sim_ : array of shape [m]
+        The simulated doublets' standard errors.
+    z_scores_ : array of shape [n]
+        ``(doublet_scores_ - threshold_) / doublet_errors_``.
+    doublet_parents_ : array of shape [m,2]
+        The two observed cells each simulated doublet was made from.
+    predicted_doublets_ : array of shape [n]
+        1 for a cell called a doublet, 0 otherwise.
+    """
+
+    _NAME = 'Scrublet'
+    _PARAMS = ('sim_doublet_ratio', 'n_neighbors', 'expected_doublet_rate', 'stdev_doublet_rate', 'n_prin_comps', 'gene_mask', 'log_transform', 'threshold', 'random_state', 'device')
+    _VALUE_TYPES = {'gene_mask': 'array|None'}
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'threshold_', 'detected_doublet_rate_', 'detectable_doublet_fraction_', 'overall_doublet_rate_', 'n_neighbors_', 'doublet_scores_', 'doublet_errors_', 'doublet_scores_sim_', 'doublet_errors_sim_', 'z_scores_', 'doublet_parents_', 'predicted_doublets_')
+    _FIT = _M_Scrublet_fit
+
+    def __init__(self, *, sim_doublet_ratio=2.0, n_neighbors=None, expected_doublet_rate=0.1, stdev_doublet_rate=0.02, n_prin_comps=30, gene_mask=None, log_transform=False, threshold=None, random_state=0, device=None):
+        self._construct((sim_doublet_ratio, n_neighbors, expected_doublet_rate, stdev_doublet_rate, n_prin_comps, gene_mask, log_transform, threshold, random_state, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_Scrublet_fit, X, None, None, None)
+
+    def fit_predict(self, X, y=None):
+        """Fit the estimator as `fit` does and return the training rows' predictions from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._fit(_M_Scrublet_fit_predict, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of genes seen in fit.')
+    threshold_ = _Attribute('threshold_', 0, -1, 'The threshold used.')
+    detected_doublet_rate_ = _Attribute('detected_doublet_rate_', 0, -1, 'The fraction of observed cells called doublets.')
+    detectable_doublet_fraction_ = _Attribute('detectable_doublet_fraction_', 0, -1, 'The fraction of simulated doublets above the threshold.')
+    overall_doublet_rate_ = _Attribute('overall_doublet_rate_', 0, -1, '``detected_doublet_rate_ / detectable_doublet_fraction_``; NaN when no simulated doublet is above the threshold.')
+    n_neighbors_ = _Attribute('n_neighbors_', 0, 3, 'The neighbor count before the adjustment.')
+    doublet_scores_ = _Attribute('doublet_scores_', 1, -1, "Each observed cell's doublet score.")
+    doublet_errors_ = _Attribute('doublet_errors_', 1, -1, "The scores' standard errors.")
+    doublet_scores_sim_ = _Attribute('doublet_scores_sim_', 1, -1, "The simulated doublets' scores.")
+    doublet_errors_sim_ = _Attribute('doublet_errors_sim_', 1, -1, "The simulated doublets' standard errors.")
+    z_scores_ = _Attribute('z_scores_', 1, -1, '``(doublet_scores_ - threshold_) / doublet_errors_``.')
+    doublet_parents_ = _Attribute('doublet_parents_', 2, -1, 'The two observed cells each simulated doublet was made from.')
+    predicted_doublets_ = _Attribute('predicted_doublets_', 1, 2, '1 for a cell called a doublet, 0 otherwise.')
+
+
 # ---- StandardScaler
 
 _M_StandardScaler_fit = _Method('StandardScaler', 'fit', 0)
@@ -8600,11 +11198,15 @@ class StandardScaler(_Estimator):
         Per-feature variance; None when `with_std=False`.
     scale_ : array of shape [d]
         Per-feature scale; None when `with_std=False`.
+    n_samples_seen_ : scalar
+        Rows seen; served as an int for an unweighted fit without NaN.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'StandardScaler'
     _PARAMS = ('copy', 'with_mean', 'with_std', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'mean_', 'var_', 'scale_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'mean_', 'var_', 'scale_', 'n_samples_seen_', 'numeric_mode_')
     _FIT = _M_StandardScaler_fit
 
     def __init__(self, *, copy=True, with_mean=True, with_std=True, numeric_mode=None, device=None):
@@ -8705,6 +11307,8 @@ class StandardScaler(_Estimator):
     mean_ = _Attribute('mean_', 1, -1, 'Per-feature mean; None when both `with_mean` and `with_std` are False.')
     var_ = _Attribute('var_', 1, -1, 'Per-feature variance; None when `with_std=False`.')
     scale_ = _Attribute('scale_', 1, -1, 'Per-feature scale; None when `with_std=False`.')
+    n_samples_seen_ = _Attribute('n_samples_seen_', 0, 3, 'Rows seen; served as an int for an unweighted fit without NaN.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- MinMaxScaler
@@ -8751,12 +11355,18 @@ class MinMaxScaler(_Estimator):
         Per-feature scale factor.
     min_ : array of shape [d]
         Per-feature offset.
+    clip_ : scalar
+        The `clip` setting captured by the fit.
+    feature_range_ : array of shape [2]
+        `feature_range` as rounded to float32.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     """
 
     _NAME = 'MinMaxScaler'
     _PARAMS = ('feature_range', 'copy', 'clip', 'numeric_mode', 'device')
     _VALUE_TYPES = {'feature_range': 'tuple'}
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_samples_seen_', 'data_min_', 'data_max_', 'data_range_', 'scale_', 'min_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_samples_seen_', 'data_min_', 'data_max_', 'data_range_', 'scale_', 'min_', 'clip_', 'feature_range_', 'numeric_mode_')
     _FIT = _M_MinMaxScaler_fit
 
     def __init__(self, feature_range=[0, 1], *, copy=True, clip=False, numeric_mode=None, device=None):
@@ -8848,6 +11458,9 @@ class MinMaxScaler(_Estimator):
     data_range_ = _Attribute('data_range_', 1, -1, '`data_max_ - data_min_`.')
     scale_ = _Attribute('scale_', 1, -1, 'Per-feature scale factor.')
     min_ = _Attribute('min_', 1, -1, 'Per-feature offset.')
+    clip_ = _Attribute('clip_', 0, -1, 'The `clip` setting captured by the fit.')
+    feature_range_ = _Attribute('feature_range_', 1, -1, '`feature_range` as rounded to float32.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
 
 
 # ---- VarianceThreshold
@@ -8873,13 +11486,15 @@ class VarianceThreshold(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     variances_ : array of shape [d]
         Variance of each column.
     """
 
     _NAME = 'VarianceThreshold'
     _PARAMS = ('threshold', 'device')
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'variances_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'numeric_mode_', 'variances_')
     _FIT = _M_VarianceThreshold_fit
 
     def __init__(self, threshold=0.0, device=None):
@@ -8934,6 +11549,7 @@ class VarianceThreshold(_Estimator):
         return self._fit(_M_VarianceThreshold_fit_transform, X, None, None, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     variances_ = _Attribute('variances_', 1, -1, 'Variance of each column.')
 
 
@@ -8963,6 +11579,8 @@ class SelectKBest(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of columns seen in fit.
+    numeric_mode_ : scalar
+        The numeric mode used by the fit.
     scores_ : array of shape [d]
         Score of each column.
     pvalues_ : array of shape [d]
@@ -8971,7 +11589,7 @@ class SelectKBest(_Estimator):
 
     _NAME = 'SelectKBest'
     _PARAMS = ('score_func', 'k', 'device')
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'scores_', 'pvalues_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'numeric_mode_', 'scores_', 'pvalues_')
     _FIT = _M_SelectKBest_fit
 
     def __init__(self, score_func='f_classif', *, k=10, device=None):
@@ -9026,6 +11644,7 @@ class SelectKBest(_Estimator):
         return self._fit(_M_SelectKBest_fit_transform, X, y, None, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
+    numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     scores_ = _Attribute('scores_', 1, -1, 'Score of each column.')
     pvalues_ = _Attribute('pvalues_', 1, -1, 'p-value of each column, when ``score_func`` returns them.')
 
@@ -10005,6 +12624,13 @@ class SpectralClustering(_Estimator):
         Cluster of each training row.
     embedding_ : array of shape [n,c]
         The spectral embedding of the training rows.
+    n_components_ : scalar
+        Number of eigenvectors used.
+    n_iter_assign_ : scalar
+        Iterations of the 'discretize' label assignment; set only for it.
+    affinity_matrix_ : array of shape [n,m]
+        The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and
+        'precomputed_nearest_neighbors'.
     n_features_in_ : scalar
         Number of features seen in `fit`.
     """
@@ -10013,7 +12639,7 @@ class SpectralClustering(_Estimator):
     _PARAMS = ('n_clusters', 'n_components', 'random_state', 'n_neighbors', 'n_init', 'eigen_tol', 'affinity', 'assign_labels', 'eigen_solver', 'gamma', 'degree', 'coef0', 'kernel_params', 'n_jobs', 'verbose', 'prediction_data')
     _VALUE_TYPES = {'kernel_params': 'dict|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('labels_', 'embedding_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('labels_', 'embedding_', 'n_components_', 'n_iter_assign_', 'affinity_matrix_', 'n_features_in_')
     _FIT = _M_SpectralClustering_fit
 
     def __init__(self, n_clusters=8, *, n_components=None, random_state=None, n_neighbors=10, n_init=10, eigen_tol=1e-05, affinity='nearest_neighbors', assign_labels='kmeans', eigen_solver=None, gamma=None, degree=None, coef0=None, kernel_params=None, n_jobs=None, verbose=False, prediction_data=False):
@@ -10070,6 +12696,9 @@ class SpectralClustering(_Estimator):
 
     labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row.')
     embedding_ = _Attribute('embedding_', 2, -1, 'The spectral embedding of the training rows.')
+    n_components_ = _Attribute('n_components_', 0, 3, 'Number of eigenvectors used.')
+    n_iter_assign_ = _Attribute('n_iter_assign_', 0, 3, "Iterations of the 'discretize' label assignment; set only for it.")
+    affinity_matrix_ = _Attribute('affinity_matrix_', 2, -1, "The affinity matrix used by the fit: X itself for 'precomputed', the dense matrix for 'rbf' and 'precomputed_nearest_neighbors'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
 
@@ -10107,13 +12736,19 @@ class SpectralEmbedding(_Estimator):
     ----------
     embedding_ : array of shape [n,c]
         The spectral embedding of the training rows.
+    affinity_matrix_ : array of shape [n,n]
+        The dense affinity matrix built for affinity='rbf'.
+    n_neighbors_ : scalar
+        Number of neighbors used, for the nearest-neighbor affinities.
+    gamma_ : scalar
+        The RBF coefficient used, for affinity='rbf'.
     n_features_in_ : scalar
         Number of features seen in `fit`.
     """
 
     _NAME = 'SpectralEmbedding'
     _PARAMS = ('n_components', 'affinity', 'random_state', 'n_neighbors', 'gamma', 'eigen_solver', 'eigen_tol', 'n_jobs', 'verbose')
-    _ATTRIBUTE_NAMES = ('embedding_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('embedding_', 'affinity_matrix_', 'n_neighbors_', 'gamma_', 'n_features_in_')
     _FIT = _M_SpectralEmbedding_fit
 
     def __init__(self, n_components=2, *, affinity='nearest_neighbors', random_state=None, n_neighbors=None, gamma=None, eigen_solver=None, eigen_tol=None, n_jobs=None, verbose=False):
@@ -10154,7 +12789,539 @@ class SpectralEmbedding(_Estimator):
         return self._fit(_M_SpectralEmbedding_fit_transform, X, None, None, None)
 
     embedding_ = _Attribute('embedding_', 2, -1, 'The spectral embedding of the training rows.')
+    affinity_matrix_ = _Attribute('affinity_matrix_', 2, -1, "The dense affinity matrix built for affinity='rbf'.")
+    n_neighbors_ = _Attribute('n_neighbors_', 0, 3, 'Number of neighbors used, for the nearest-neighbor affinities.')
+    gamma_ = _Attribute('gamma_', 0, -1, "The RBF coefficient used, for affinity='rbf'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+
+
+# ---- KFold
+
+
+
+class KFold(_Estimator):
+    """K-fold cross-validator.
+
+    Parameters
+    ----------
+    n_splits : int, default=5
+        Number of folds, at least 2.
+    shuffle : bool, default=False
+        Shuffle the rows before splitting into folds.
+    random_state : int or None, default=None
+        Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'KFold'
+    _PARAMS = ('n_splits', 'shuffle', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
+        self._construct((n_splits, shuffle, random_state, device))
+
+
+# ---- StratifiedKFold
+
+
+
+class StratifiedKFold(_Estimator):
+    """Stratified k-fold cross-validator.
+
+    Parameters
+    ----------
+    n_splits : int, default=5
+        Number of folds, at least 2.
+    shuffle : bool, default=False
+        Shuffle each class's rows before assigning folds.
+    random_state : int or None, default=None
+        Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'StratifiedKFold'
+    _PARAMS = ('n_splits', 'shuffle', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
+        self._construct((n_splits, shuffle, random_state, device))
+
+
+# ---- GroupKFold
+
+
+
+class GroupKFold(_Estimator):
+    """K-fold cross-validator that keeps each group in a single fold.
+
+    Parameters
+    ----------
+    n_splits : int, default=5
+        Number of folds, at least 2 and at most the number of groups.
+    shuffle : bool, default=False
+        Shuffle the groups before splitting.
+    random_state : int or None, default=None
+        Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'GroupKFold'
+    _PARAMS = ('n_splits', 'shuffle', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
+        self._construct((n_splits, shuffle, random_state, device))
+
+
+# ---- StratifiedGroupKFold
+
+
+
+class StratifiedGroupKFold(_Estimator):
+    """Stratified k-fold cross-validator that keeps each group in a single fold.
+
+    Parameters
+    ----------
+    n_splits : int, default=5
+        Number of folds, at least 2.
+    shuffle : bool, default=False
+        Shuffle the group order instead of sorting it.
+    random_state : int or None, default=None
+        Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'StratifiedGroupKFold'
+    _PARAMS = ('n_splits', 'shuffle', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
+        self._construct((n_splits, shuffle, random_state, device))
+
+
+# ---- TimeSeriesSplit
+
+
+
+class TimeSeriesSplit(_Estimator):
+    """Time-series cross-validator with expanding training windows.
+
+    Parameters
+    ----------
+    n_splits : int, default=5
+        Number of splits, at least 2.
+    max_train_size : int or None, default=None
+        Largest training window; older rows are dropped beyond it.
+    test_size : int or None, default=None
+        Rows per test block. None means n_samples // (n_splits + 1).
+    gap : int, default=0
+        Rows left out between the end of each training window and its test block.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'TimeSeriesSplit'
+    _PARAMS = ('n_splits', 'max_train_size', 'test_size', 'gap', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_splits=5, *, max_train_size=None, test_size=None, gap=0, device=None):
+        self._construct((n_splits, max_train_size, test_size, gap, device))
+
+
+# ---- LeaveOneOut
+
+
+
+class LeaveOneOut(_Estimator):
+    """Leave-one-out cross-validator.
+
+    Parameters
+    ----------
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'LeaveOneOut'
+    _PARAMS = ('device',)
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, *, device=None):
+        self._construct((device,))
+
+
+# ---- LeavePOut
+
+
+
+class LeavePOut(_Estimator):
+    """Leave-P-out cross-validator.
+
+    Parameters
+    ----------
+    p : int
+        Size of each test set; must be less than the number of rows.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'LeavePOut'
+    _PARAMS = ('p', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, p, *, device=None):
+        self._construct((p, device))
+
+
+# ---- LeaveOneGroupOut
+
+
+
+class LeaveOneGroupOut(_Estimator):
+    """Leave-one-group-out cross-validator.
+
+    Parameters
+    ----------
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'LeaveOneGroupOut'
+    _PARAMS = ('device',)
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, *, device=None):
+        self._construct((device,))
+
+
+# ---- LeavePGroupsOut
+
+
+
+class LeavePGroupsOut(_Estimator):
+    """Leave-P-groups-out cross-validator.
+
+    Parameters
+    ----------
+    n_groups : int
+        Number of groups in each test set; must be less than the number of distinct groups.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'LeavePGroupsOut'
+    _PARAMS = ('n_groups', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_groups, *, device=None):
+        self._construct((n_groups, device))
+
+
+# ---- PredefinedSplit
+
+
+
+class PredefinedSplit(_Estimator):
+    """Cross-validator with user-defined folds.
+
+    Parameters
+    ----------
+    test_fold : array or list
+        The fold of each row, or -1 (the row is never tested).
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'PredefinedSplit'
+    _PARAMS = ('test_fold', 'device')
+    _VALUE_TYPES = {'test_fold': 'array|list'}
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, test_fold, *, device=None):
+        self._construct((test_fold, device))
+
+
+# ---- ShuffleSplit
+
+
+
+class ShuffleSplit(_Estimator):
+    """Random permutation cross-validator.
+
+    Parameters
+    ----------
+    n_splits : int, default=10
+        Number of splits.
+    test_size : float or int or None, default=None
+        A float in (0, 1) is a fraction of the rows (rounded up), an int an absolute count. None means the
+        complement of train_size, or 0.1 when both are None.
+    train_size : float or int or None, default=None
+        A float in (0, 1) is a fraction of the rows (rounded down), an int an absolute count. None means the
+        complement of test_size.
+    random_state : int or None, default=None
+        Seed for the permutations.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'ShuffleSplit'
+    _PARAMS = ('n_splits', 'test_size', 'train_size', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
+        self._construct((n_splits, test_size, train_size, random_state, device))
+
+
+# ---- GroupShuffleSplit
+
+
+
+class GroupShuffleSplit(_Estimator):
+    """Shuffle-split cross-validator over groups.
+
+    Parameters
+    ----------
+    n_splits : int, default=10
+        Number of splits.
+    test_size : float or int or None, default=None
+        Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are
+        None.
+    train_size : float or int or None, default=None
+        Fraction or number of groups in the training set. None means the complement of test_size.
+    random_state : int or None, default=None
+        Seed for the permutations.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'GroupShuffleSplit'
+    _PARAMS = ('n_splits', 'test_size', 'train_size', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
+        self._construct((n_splits, test_size, train_size, random_state, device))
+
+
+# ---- StratifiedShuffleSplit
+
+
+
+class StratifiedShuffleSplit(_Estimator):
+    """Stratified random-permutation cross-validator.
+
+    Parameters
+    ----------
+    n_splits : int, default=10
+        Number of splits.
+    test_size : float or int or None, default=None
+        Fraction or number of rows in the test set. None means the complement of train_size, or 0.1 when both are
+        None.
+    train_size : float or int or None, default=None
+        Fraction or number of rows in the training set. None means the complement of test_size.
+    random_state : int or None, default=None
+        Seed for the permutations.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'StratifiedShuffleSplit'
+    _PARAMS = ('n_splits', 'test_size', 'train_size', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
+        self._construct((n_splits, test_size, train_size, random_state, device))
+
+
+# ---- RepeatedKFold
+
+
+
+class RepeatedKFold(_Estimator):
+    """Repeated k-fold cross-validator.
+
+    Parameters
+    ----------
+    n_splits : int, default=5
+        Number of folds per repeat, at least 2.
+    n_repeats : int, default=10
+        Number of repeats, at least 1.
+    random_state : int or None, default=None
+        Seed that fixes every repeat's shuffle.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'RepeatedKFold'
+    _PARAMS = ('n_splits', 'n_repeats', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, *, n_splits=5, n_repeats=10, random_state=None, device=None):
+        self._construct((n_splits, n_repeats, random_state, device))
+
+
+# ---- RepeatedStratifiedKFold
+
+
+
+class RepeatedStratifiedKFold(_Estimator):
+    """Repeated stratified k-fold cross-validator.
+
+    Parameters
+    ----------
+    n_splits : int, default=5
+        Number of folds per repeat, at least 2.
+    n_repeats : int, default=10
+        Number of repeats, at least 1.
+    random_state : int or None, default=None
+        Seed that fixes every repeat's shuffle.
+    device : str or None, default=None
+        Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the
+        column of the library it loaded (mojolearn_capi.column()).
+    """
+
+    _NAME = 'RepeatedStratifiedKFold'
+    _PARAMS = ('n_splits', 'n_repeats', 'random_state', 'device')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, *, n_splits=5, n_repeats=10, random_state=None, device=None):
+        self._construct((n_splits, n_repeats, random_state, device))
+
+
+# ---- ParameterGrid
+
+
+
+class ParameterGrid(_Estimator):
+    """Grid of parameter combinations, iterated as dicts.
+
+    Parameters
+    ----------
+    param_grid : dict or list
+        Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict
+        index, key, values).
+    """
+
+    _NAME = 'ParameterGrid'
+    _PARAMS = ('param_grid',)
+    _VALUE_TYPES = {'param_grid': 'dict|list'}
+    _GRID_PARAMS = frozenset(('param_grid',))
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, param_grid):
+        self._construct((param_grid,))
+
+
+# ---- ParameterSampler
+
+
+
+class ParameterSampler(_Estimator):
+    """Random sample of parameter combinations, iterated as dicts.
+
+    Parameters
+    ----------
+    param_distributions : dict or list
+        Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid.
+    n_iter : int
+        Number of combinations to sample.
+    random_state : int or None, default=None
+        Seed for the sampling.
+    """
+
+    _NAME = 'ParameterSampler'
+    _PARAMS = ('param_distributions', 'n_iter', 'random_state')
+    _VALUE_TYPES = {'param_distributions': 'dict|list'}
+    _GRID_PARAMS = frozenset(('param_distributions',))
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, param_distributions, n_iter, *, random_state=None):
+        self._construct((param_distributions, n_iter, random_state))
+
+
+# ---- PermutationMethod
+
+
+
+class PermutationMethod(_Estimator):
+    """Configuration of a permutation version of a hypothesis test.
+
+    Parameters
+    ----------
+    n_resamples : int or float, default=9999
+        The number of random arrangements; float('inf') enumerates every arrangement.
+    batch : int or None, default=None
+        Accepted for compatibility; it has no effect.
+    random_state : int or None, default=None
+        Seed of the arrangements (the legacy name of rng).
+    rng : int or None, default=None
+        Seed of the arrangements. None uses seed 0.
+    """
+
+    _NAME = 'PermutationMethod'
+    _PARAMS = ('n_resamples', 'batch', 'random_state', 'rng')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_resamples=9999, batch=None, random_state=None, *, rng=None):
+        self._construct((n_resamples, batch, random_state, rng))
+
+
+# ---- MonteCarloMethod
+
+
+
+class MonteCarloMethod(_Estimator):
+    """Configuration of a Monte Carlo version of a hypothesis test.
+
+    Parameters
+    ----------
+    n_resamples : int, default=9999
+        The number of Monte Carlo samples.
+    batch : int or None, default=None
+        Accepted for compatibility; it has no effect.
+    rvs : None, default=None
+        Only None: the null samples are standard normal.
+    rng : int or None, default=None
+        Seed of the draws. None uses seed 0.
+    """
+
+    _NAME = 'MonteCarloMethod'
+    _PARAMS = ('n_resamples', 'batch', 'rvs', 'rng')
+    _ATTRIBUTE_NAMES = ()
+
+    def __init__(self, n_resamples=9999, batch=None, rvs=None, rng=None):
+        self._construct((n_resamples, batch, rvs, rng))
 
 
 # ---- DecisionTreeClassifier
@@ -10163,6 +13330,8 @@ _M_DecisionTreeClassifier_fit = _Method('DecisionTreeClassifier', 'fit', 0)
 _M_DecisionTreeClassifier_predict = _Method('DecisionTreeClassifier', 'predict', 1)
 _M_DecisionTreeClassifier_predict_proba = _Method('DecisionTreeClassifier', 'predict_proba', 2)
 _M_DecisionTreeClassifier_score = _Method('DecisionTreeClassifier', 'score', 0)
+_M_DecisionTreeClassifier_apply = _Method('DecisionTreeClassifier', 'apply', 3)
+_M_DecisionTreeClassifier_staged_predict = _Method('DecisionTreeClassifier', 'staged_predict', 2)
 
 
 class DecisionTreeClassifier(_Estimator):
@@ -10218,13 +13387,23 @@ class DecisionTreeClassifier(_Estimator):
         Number of classes.
     classes_ : array of shape [c]
         Class labels seen in `fit`.
+    fit_loop_ : array of shape [2]
+        The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    inference_engine_ : scalar
+        The engine predict runs: 'sequential' or 'parallel_groves'.
+    feature_importances_ : array of shape [d]
+        Impurity importances (a DecisionTree's fit does not compute them).
+    oob_score_ : scalar
+        Out-of-bag score (a DecisionTree has none).
+    oob_decision_function_ : array of shape [n,c]
+        Out-of-bag class probabilities (a DecisionTree has none).
     """
 
     _NAME = 'DecisionTreeClassifier'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'class_weight', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_DecisionTreeClassifier_fit
 
     def __init__(self, *, criterion='gini', splitter='best', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=None, random_state=None, max_leaf_nodes=None, min_impurity_decrease=0.0, class_weight=None, ccp_alpha=0.0, monotonic_cst=None, n_bins=128, device=None, inference_engine='auto', numeric_mode=None):
@@ -10296,9 +13475,42 @@ class DecisionTreeClassifier(_Estimator):
         """
         return self._apply(_M_DecisionTreeClassifier_score, X, y, None, None)
 
+    def apply(self, X):
+        """The fitted estimator's `apply`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t]
+        """
+        return self._apply(_M_DecisionTreeClassifier_apply, X, None, None, None)
+
+    def staged_predict(self, X):
+        """The fitted estimator's `staged_predict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t*o]
+        """
+        return self._apply(_M_DecisionTreeClassifier_staged_predict, X, None, None, None)
+
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels seen in `fit`.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
+    inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
+    feature_importances_ = _Attribute('feature_importances_', 1, -1, "Impurity importances (a DecisionTree's fit does not compute them).")
+    oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score (a DecisionTree has none).')
+    oob_decision_function_ = _Attribute('oob_decision_function_', 2, -1, 'Out-of-bag class probabilities (a DecisionTree has none).')
 
 
 # ---- DecisionTreeRegressor
@@ -10306,6 +13518,8 @@ class DecisionTreeClassifier(_Estimator):
 _M_DecisionTreeRegressor_fit = _Method('DecisionTreeRegressor', 'fit', 0)
 _M_DecisionTreeRegressor_predict = _Method('DecisionTreeRegressor', 'predict', 1)
 _M_DecisionTreeRegressor_score = _Method('DecisionTreeRegressor', 'score', 0)
+_M_DecisionTreeRegressor_apply = _Method('DecisionTreeRegressor', 'apply', 3)
+_M_DecisionTreeRegressor_staged_predict = _Method('DecisionTreeRegressor', 'staged_predict', 2)
 
 
 class DecisionTreeRegressor(_Estimator):
@@ -10356,12 +13570,22 @@ class DecisionTreeRegressor(_Estimator):
     ----------
     n_features_in_ : scalar
         Number of features seen in `fit`.
+    fit_loop_ : array of shape [2]
+        The number of trees the last fit's loop built and the time in milliseconds the loop took.
+    inference_engine_ : scalar
+        The engine predict runs: 'sequential' or 'parallel_groves'.
+    feature_importances_ : array of shape [d]
+        Impurity importances (a DecisionTree's fit does not compute them).
+    oob_score_ : scalar
+        Out-of-bag score (a DecisionTree has none).
+    oob_prediction_ : array of shape [n]
+        Out-of-bag predictions (a DecisionTree has none).
     """
 
     _NAME = 'DecisionTreeRegressor'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('n_features_in_',)
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_prediction_')
     _FIT = _M_DecisionTreeRegressor_fit
 
     def __init__(self, *, criterion='squared_error', splitter='best', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=None, random_state=None, max_leaf_nodes=None, min_impurity_decrease=0.0, ccp_alpha=0.0, monotonic_cst=None, n_bins=None, device=None, inference_engine='auto', numeric_mode=None):
@@ -10421,7 +13645,152 @@ class DecisionTreeRegressor(_Estimator):
         """
         return self._apply(_M_DecisionTreeRegressor_score, X, y, sample_weight, None)
 
+    def apply(self, X):
+        """The fitted estimator's `apply`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t]
+        """
+        return self._apply(_M_DecisionTreeRegressor_apply, X, None, None, None)
+
+    def staged_predict(self, X):
+        """The fitted estimator's `staged_predict`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t*o]
+        """
+        return self._apply(_M_DecisionTreeRegressor_staged_predict, X, None, None, None)
+
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
+    inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
+    feature_importances_ = _Attribute('feature_importances_', 1, -1, "Impurity importances (a DecisionTree's fit does not compute them).")
+    oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score (a DecisionTree has none).')
+    oob_prediction_ = _Attribute('oob_prediction_', 1, -1, 'Out-of-bag predictions (a DecisionTree has none).')
+
+
+# ---- RandomTreesEmbedding
+
+_M_RandomTreesEmbedding_fit = _Method('RandomTreesEmbedding', 'fit', 0)
+_M_RandomTreesEmbedding_transform = _Method('RandomTreesEmbedding', 'transform', 2)
+_M_RandomTreesEmbedding_apply = _Method('RandomTreesEmbedding', 'apply', 3)
+
+
+class RandomTreesEmbedding(_Estimator):
+    """An unsupervised embedding by totally random trees.
+
+    Parameters
+    ----------
+    n_estimators : int, default=100
+        Number of trees.
+    max_depth : int or None, default=5
+        Maximum depth of each tree.
+    min_samples_split : int, default=2
+        Minimum number of rows a node needs before it can be split.
+    min_samples_leaf : int, default=1
+        Minimum number of rows in each leaf.
+    min_weight_fraction_leaf : float, default=0.0
+        Stored for scikit-learn compatibility; not used by the fit.
+    max_leaf_nodes : int or None, default=None
+        Grow each tree best-first to at most this many leaves.
+    min_impurity_decrease : float, default=0.0
+        A node is split only if the split decreases impurity by at least this much.
+    sparse_output : bool, default=False
+        Only False is accepted: the embedding is a dense float64 array.
+    n_jobs : None, default=None
+        Only None is accepted.
+    random_state : int or None, default=None
+        Seed for the random targets and the trees; None means seed 0.
+    verbose : int, default=0
+        Only 0 is accepted.
+    warm_start : bool, default=False
+        Only False is accepted.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
+        library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the model is fitted and transforms. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package
+        runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    n_features_in_ : scalar
+        Number of features seen in `fit`.
+    n_trees_ : scalar
+        Number of trees.
+    n_output_features_ : scalar
+        Width of the embedding: the total number of leaves.
+    """
+
+    _NAME = 'RandomTreesEmbedding'
+    _PARAMS = ('n_estimators', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_leaf_nodes', 'min_impurity_decrease', 'sparse_output', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'numeric_mode', 'device')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'n_trees_', 'n_output_features_')
+    _FIT = _M_RandomTreesEmbedding_fit
+
+    def __init__(self, n_estimators=100, *, max_depth=5, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_leaf_nodes=None, min_impurity_decrease=0.0, sparse_output=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, numeric_mode=None, device=None):
+        self._construct((n_estimators, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_leaf_nodes, min_impurity_decrease, sparse_output, n_jobs, random_state, verbose, warm_start, numeric_mode, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_RandomTreesEmbedding_fit, X, y, None, None)
+
+    def transform(self, X):
+        """The rows of `X` transformed by the fitted estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,w]
+        """
+        return self._apply(_M_RandomTreesEmbedding_transform, X, None, None, None)
+
+    def apply(self, X):
+        """The fitted estimator's `apply`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,t]
+        """
+        return self._apply(_M_RandomTreesEmbedding_apply, X, None, None, None)
+
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+    n_trees_ = _Attribute('n_trees_', 0, 3, 'Number of trees.')
+    n_output_features_ = _Attribute('n_output_features_', 0, 3, 'Width of the embedding: the total number of leaves.')
 
 
 # ---- TSNE
@@ -10475,6 +13844,9 @@ class TSNE(_Estimator):
         The learning rate used, after resolving 'auto'.
     n_iter_ : scalar
         Number of iterations run (always `max_iter`).
+    fit_loop_ : array of shape [2]
+        The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its
+        iteration loop took, from the start of the first iteration to the end of the last.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
@@ -10482,7 +13854,7 @@ class TSNE(_Estimator):
     _NAME = 'TSNE'
     _PARAMS = ('n_components', 'perplexity', 'early_exaggeration', 'learning_rate', 'max_iter', 'init', 'random_state', 'post_exaggeration_learning_rate_factor', 'verbose', 'n_jobs', 'device', 'numeric_mode')
     _VALUE_TYPES = {'init': 'str|array'}
-    _ATTRIBUTE_NAMES = ('embedding_', 'kl_divergence_', 'learning_rate_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('embedding_', 'kl_divergence_', 'learning_rate_', 'n_iter_', 'fit_loop_', 'n_features_in_')
     _FIT = _M_TSNE_fit
 
     def __init__(self, n_components=2, perplexity=30.0, early_exaggeration=12.0, learning_rate='auto', max_iter=1000, init='pca', random_state=0, post_exaggeration_learning_rate_factor=1.0, *, verbose=0, n_jobs=None, device=None, numeric_mode=None):
@@ -10526,12 +13898,14 @@ class TSNE(_Estimator):
     kl_divergence_ = _Attribute('kl_divergence_', 0, -1, 'Kullback-Leibler divergence after optimization.')
     learning_rate_ = _Attribute('learning_rate_', 0, -1, "The learning rate used, after resolving 'auto'.")
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of iterations run (always `max_iter`).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
 # ---- MiniBatchKMeans
 
 _M_MiniBatchKMeans_fit = _Method('MiniBatchKMeans', 'fit', 0)
+_M_MiniBatchKMeans_partial_fit = _Method('MiniBatchKMeans', 'partial_fit', 0)
 _M_MiniBatchKMeans_fit_predict = _Method('MiniBatchKMeans', 'fit_predict', 1)
 _M_MiniBatchKMeans_fit_transform = _Method('MiniBatchKMeans', 'fit_transform', 2)
 _M_MiniBatchKMeans_predict = _Method('MiniBatchKMeans', 'predict', 1)
@@ -10547,7 +13921,7 @@ class MiniBatchKMeans(_Estimator):
     n_clusters : int, default=8
         Number of clusters; between 1 and the number of samples.
     init : str or array, default='k-means++'
-        How the centers start: 'k-means++', 'random' or an array of starting centers. One of: "k-means++", "random".
+        How the centers start: 'k-means++', 'random' or an array of starting centers.
     max_iter : int, default=100
         Maximum number of passes over the data.
     batch_size : int, default=1024
@@ -10589,6 +13963,9 @@ class MiniBatchKMeans(_Estimator):
         Number of mini-batch steps run.
     n_iter_ : scalar
         Number of passes over the data.
+    fit_loop_ : array of shape [2]
+        The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its
+        iteration loop took.
     n_features_in_ : scalar
         Number of features seen in `fit`.
     """
@@ -10597,7 +13974,7 @@ class MiniBatchKMeans(_Estimator):
     _PARAMS = ('n_clusters', 'init', 'max_iter', 'batch_size', 'verbose', 'compute_labels', 'random_state', 'tol', 'max_no_improvement', 'init_size', 'n_init', 'reassignment_ratio', 'numeric_mode', 'device')
     _VALUE_TYPES = {'init': 'str|array'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('cluster_centers_', 'counts_', 'labels_', 'inertia_', 'n_steps_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('cluster_centers_', 'counts_', 'labels_', 'inertia_', 'n_steps_', 'n_iter_', 'fit_loop_', 'n_features_in_')
     _FIT = _M_MiniBatchKMeans_fit
 
     def __init__(self, n_clusters=8, *, init='k-means++', max_iter=100, batch_size=1024, verbose=0, compute_labels=True, random_state=None, tol=0.0, max_no_improvement=10, init_size=None, n_init='auto', reassignment_ratio=0.01, numeric_mode=None, device=None):
@@ -10622,6 +13999,25 @@ class MiniBatchKMeans(_Estimator):
             The fitted estimator.
         """
         return self._fit(_M_MiniBatchKMeans_fit, X, None, sample_weight, None)
+
+    def partial_fit(self, X, y=None, sample_weight=None):
+        """Fit the estimator on one more batch. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_MiniBatchKMeans_partial_fit, X, None, sample_weight, None)
 
     def fit_predict(self, X, y=None, sample_weight=None):
         """Fit the estimator as `fit` does and return the training rows' predictions from the same call.
@@ -10713,6 +14109,7 @@ class MiniBatchKMeans(_Estimator):
     inertia_ = _Attribute('inertia_', 0, -1, 'Sum of squared distances of the training rows to their nearest center.')
     n_steps_ = _Attribute('n_steps_', 0, 3, 'Number of mini-batch steps run.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of passes over the data.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
 
@@ -10767,6 +14164,9 @@ class BisectingKMeans(_Estimator):
         Cluster of each training row.
     inertia_ : scalar
         Sum of squared distances of the training rows to their cluster center.
+    tree_nodes_ : array of shape [m,3]
+        The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two
+        children's row indices; a leaf has left == -1 and holds its cluster label.
     n_features_in_ : scalar
         Number of features seen in `fit`.
     """
@@ -10774,7 +14174,7 @@ class BisectingKMeans(_Estimator):
     _NAME = 'BisectingKMeans'
     _PARAMS = ('n_clusters', 'init', 'n_init', 'random_state', 'max_iter', 'verbose', 'tol', 'copy_x', 'algorithm', 'bisecting_strategy', 'numeric_mode', 'device')
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('cluster_centers_', 'labels_', 'inertia_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('cluster_centers_', 'labels_', 'inertia_', 'tree_nodes_', 'n_features_in_')
     _FIT = _M_BisectingKMeans_fit
 
     def __init__(self, n_clusters=8, *, init='random', n_init=1, random_state=None, max_iter=300, verbose=0, tol=0.0001, copy_x=True, algorithm='lloyd', bisecting_strategy='biggest_inertia', numeric_mode=None, device=None):
@@ -10887,6 +14287,7 @@ class BisectingKMeans(_Estimator):
     cluster_centers_ = _Attribute('cluster_centers_', 2, -1, 'Leaf cluster centers.')
     labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row.')
     inertia_ = _Attribute('inertia_', 0, -1, 'Sum of squared distances of the training rows to their cluster center.')
+    tree_nodes_ = _Attribute('tree_nodes_', 2, -1, "The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
 
@@ -10929,6 +14330,8 @@ class MeanShift(_Estimator):
         The centers found.
     labels_ : array of shape [n]
         Cluster of each training row.
+    bandwidth_ : scalar
+        Bandwidth used, given or estimated.
     n_iter_ : scalar
         Largest number of iterations over the seeds.
     n_features_in_ : scalar
@@ -10939,7 +14342,7 @@ class MeanShift(_Estimator):
     _PARAMS = ('bandwidth', 'seeds', 'bin_seeding', 'min_bin_freq', 'cluster_all', 'n_jobs', 'max_iter', 'numeric_mode', 'device')
     _VALUE_TYPES = {'seeds': 'array|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('cluster_centers_', 'labels_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('cluster_centers_', 'labels_', 'bandwidth_', 'n_iter_', 'n_features_in_')
     _FIT = _M_MeanShift_fit
 
     def __init__(self, *, bandwidth=None, seeds=None, bin_seeding=False, min_bin_freq=1, cluster_all=True, n_jobs=None, max_iter=300, numeric_mode=None, device=None):
@@ -10996,6 +14399,7 @@ class MeanShift(_Estimator):
 
     cluster_centers_ = _Attribute('cluster_centers_', 2, -1, 'The centers found.')
     labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row.')
+    bandwidth_ = _Attribute('bandwidth_', 0, -1, 'Bandwidth used, given or estimated.')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Largest number of iterations over the seeds.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
@@ -11163,6 +14567,8 @@ class AffinityPropagation(_Estimator):
         Cluster of each training row.
     affinity_matrix_ : array of shape [n,n]
         The similarity matrix the messages ran on.
+    message_diag_ : array of shape [m]
+        Diagonals of the final messages: the availabilities A[i, i], then the responsibilities R[i, i].
     n_iter_ : scalar
         Number of iterations run.
     n_features_in_ : scalar
@@ -11173,7 +14579,7 @@ class AffinityPropagation(_Estimator):
     _PARAMS = ('damping', 'max_iter', 'convergence_iter', 'copy', 'preference', 'affinity', 'verbose', 'random_state', 'numeric_mode', 'device')
     _VALUE_TYPES = {'preference': 'float|array|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('cluster_centers_', 'cluster_centers_indices_', 'labels_', 'affinity_matrix_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('cluster_centers_', 'cluster_centers_indices_', 'labels_', 'affinity_matrix_', 'message_diag_', 'n_iter_', 'n_features_in_')
     _FIT = _M_AffinityPropagation_fit
 
     def __init__(self, *, damping=0.5, max_iter=200, convergence_iter=15, copy=True, preference=None, affinity='euclidean', verbose=False, random_state=None, numeric_mode=None, device=None):
@@ -11232,6 +14638,7 @@ class AffinityPropagation(_Estimator):
     cluster_centers_indices_ = _Attribute('cluster_centers_indices_', 1, -1, 'Row index of each exemplar.')
     labels_ = _Attribute('labels_', 1, -1, 'Cluster of each training row.')
     affinity_matrix_ = _Attribute('affinity_matrix_', 2, -1, 'The similarity matrix the messages ran on.')
+    message_diag_ = _Attribute('message_diag_', 1, -1, 'Diagonals of the final messages: the availabilities A[i, i], then the responsibilities R[i, i].')
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
@@ -11299,6 +14706,27 @@ class BayesianGaussianMixture(_Estimator):
         Weight of each component.
     means_ : array of shape [k,d]
         Mean of each component.
+    mean_precision_ : array of shape [k]
+        Precision of each component's mean.
+    mean_prior_ : array of shape [d]
+        Prior on the means (the mean of X when None was given).
+    weight_concentration_prior_ : scalar
+        Dirichlet concentration of each component's weight used by the fit.
+    mean_precision_prior_ : scalar
+        Precision prior on the means used by the fit.
+    degrees_of_freedom_prior_ : scalar
+        Prior on the Wishart degrees of freedom used by the fit.
+    covariances_ : array of shape [k,d,d]
+        Covariance of each component, in the shape of `covariance_type`.
+    precisions_cholesky_ : array of shape [k,d,d]
+        Cholesky factors of the precisions, in the shape of `covariance_type`.
+    weight_concentration_ : array of shape [2,k]
+        The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for
+        'dirichlet_distribution'.
+    degrees_of_freedom_ : array of shape [k]
+        Wishart degrees of freedom of each component (one value for 'tied').
+    covariance_prior_ : array of shape [d,d]
+        Prior on the covariances, in the shape of `covariance_type`.
     lower_bound_ : scalar
         Lower bound of the best fit's evidence.
     n_iter_ : scalar
@@ -11315,7 +14743,7 @@ class BayesianGaussianMixture(_Estimator):
     _PARAMS = ('n_components', 'covariance_type', 'tol', 'reg_covar', 'max_iter', 'n_init', 'init_params', 'weight_concentration_prior_type', 'weight_concentration_prior', 'mean_precision_prior', 'mean_prior', 'degrees_of_freedom_prior', 'covariance_prior', 'random_state', 'warm_start', 'verbose', 'verbose_interval', 'numeric_mode', 'device')
     _VALUE_TYPES = {'mean_prior': 'array|None', 'covariance_prior': 'float|array|None'}
     _estimator_type = 'clusterer'
-    _ATTRIBUTE_NAMES = ('weights_', 'means_', 'lower_bound_', 'n_iter_', 'converged_', 'labels_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('weights_', 'means_', 'mean_precision_', 'mean_prior_', 'weight_concentration_prior_', 'mean_precision_prior_', 'degrees_of_freedom_prior_', 'covariances_', 'precisions_cholesky_', 'weight_concentration_', 'degrees_of_freedom_', 'covariance_prior_', 'lower_bound_', 'n_iter_', 'converged_', 'labels_', 'n_features_in_')
     _FIT = _M_BayesianGaussianMixture_fit
 
     def __init__(self, *, n_components=1, covariance_type='full', tol=0.001, reg_covar=1e-06, max_iter=100, n_init=1, init_params='kmeans', weight_concentration_prior_type='dirichlet_process', weight_concentration_prior=None, mean_precision_prior=None, mean_prior=None, degrees_of_freedom_prior=None, covariance_prior=None, random_state=None, warm_start=False, verbose=0, verbose_interval=10, numeric_mode=None, device=None):
@@ -11417,10 +14845,440 @@ class BayesianGaussianMixture(_Estimator):
 
     weights_ = _Attribute('weights_', 1, -1, 'Weight of each component.')
     means_ = _Attribute('means_', 2, -1, 'Mean of each component.')
+    mean_precision_ = _Attribute('mean_precision_', 1, -1, "Precision of each component's mean.")
+    mean_prior_ = _Attribute('mean_prior_', 1, -1, 'Prior on the means (the mean of X when None was given).')
+    weight_concentration_prior_ = _Attribute('weight_concentration_prior_', 0, -1, "Dirichlet concentration of each component's weight used by the fit.")
+    mean_precision_prior_ = _Attribute('mean_precision_prior_', 0, -1, 'Precision prior on the means used by the fit.')
+    degrees_of_freedom_prior_ = _Attribute('degrees_of_freedom_prior_', 0, -1, 'Prior on the Wishart degrees of freedom used by the fit.')
+    covariances_ = _Attribute('covariances_', 3, -1, 'Covariance of each component, in the shape of `covariance_type`.')
+    precisions_cholesky_ = _Attribute('precisions_cholesky_', 3, -1, 'Cholesky factors of the precisions, in the shape of `covariance_type`.')
+    weight_concentration_ = _Attribute('weight_concentration_', 2, -1, "The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'.")
+    degrees_of_freedom_ = _Attribute('degrees_of_freedom_', 1, -1, "Wishart degrees of freedom of each component (one value for 'tied').")
+    covariance_prior_ = _Attribute('covariance_prior_', 2, -1, 'Prior on the covariances, in the shape of `covariance_type`.')
     lower_bound_ = _Attribute('lower_bound_', 0, -1, "Lower bound of the best fit's evidence.")
     n_iter_ = _Attribute('n_iter_', 0, 3, 'Iterations of the best fit.')
     converged_ = _Attribute('converged_', 0, -1, 'Whether the best fit converged.')
     labels_ = _Attribute('labels_', 1, -1, 'Component of each training row.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+
+
+# ---- Harmony
+
+_M_Harmony_fit = _Method('Harmony', 'fit', 0)
+_M_Harmony_fit_transform = _Method('Harmony', 'fit_transform', 2)
+
+
+class Harmony(_Estimator):
+    """Harmony batch integration of a cell embedding.
+
+    Parameters
+    ----------
+    n_clusters : int or None, default=None
+        Number of soft clusters; None uses min(round(n_samples / 30), 100), at least 1.
+    theta : float or list or None, default=2.0
+        Diversity penalty, one value for every batch covariate or one per covariate. None is 2.0.
+    sigma : float, default=0.1
+        Width of the soft clustering; larger values give softer assignments.
+    lamb : float or list or None, default=None
+        Ridge penalty of the correction, one value or one per covariate; None (or -1) estimates it from alpha.
+    alpha : float, default=0.2
+        Scale of the estimated ridge penalty when lamb is None; must be positive.
+    tau : float, default=0.0
+        Protection of small batches.
+    block_size : float, default=0.05
+        Fraction of the cells updated together.
+    max_iter_harmony : int, default=10
+        Maximum number of cluster-and-correct rounds.
+    max_iter_kmeans : int, default=4
+        Maximum number of clustering iterations in a round.
+    epsilon_cluster : float, default=0.001
+        Relative change of the objective that ends a round's clustering.
+    epsilon_harmony : float, default=0.01
+        Relative decrease of the objective between rounds that ends the fit.
+    reference_values : int or float or bool or str or list or array or None, default=None
+        Batch labels (of any covariate) whose cells are not moved; None corrects every batch.
+    random_state : int or None, default=0
+        Seed of the k-means initialization and of the update order; None is 0.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
+        library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the computation runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for:
+        cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    embedding_ : array of shape [n,d]
+        The batch-corrected embedding.
+    R_ : array of shape [n,k]
+        Soft cluster assignment of each cell (rows sum to one).
+    cluster_centers_ : array of shape [k,d]
+        Unit-norm cluster centroids of the last round.
+    objective_ : array of shape [m]
+        Objective after the initialization and after each round.
+    n_iter_ : scalar
+        Number of rounds run.
+    converged_ : scalar
+        Whether the objective converged before max_iter_harmony rounds.
+    n_clusters_ : scalar
+        Number of clusters used.
+    n_features_in_ : scalar
+        Number of embedding dimensions seen in `fit`.
+    """
+
+    _NAME = 'Harmony'
+    _PARAMS = ('n_clusters', 'theta', 'sigma', 'lamb', 'alpha', 'tau', 'block_size', 'max_iter_harmony', 'max_iter_kmeans', 'epsilon_cluster', 'epsilon_harmony', 'reference_values', 'random_state', 'numeric_mode', 'device')
+    _VALUE_TYPES = {'theta': 'float|list|None', 'lamb': 'float|list|None', 'reference_values': 'int|float|bool|str|list|array|None'}
+    _ATTRIBUTE_NAMES = ('embedding_', 'R_', 'cluster_centers_', 'objective_', 'n_iter_', 'converged_', 'n_clusters_', 'n_features_in_')
+    _FIT = _M_Harmony_fit
+
+    def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=None, alpha=0.2, tau=0.0, block_size=0.05, max_iter_harmony=10, max_iter_kmeans=4, epsilon_cluster=0.001, epsilon_harmony=0.01, reference_values=None, random_state=0, numeric_mode=None, device=None):
+        self._construct((n_clusters, theta, sigma, lamb, alpha, tau, block_size, max_iter_harmony, max_iter_kmeans, epsilon_cluster, epsilon_harmony, reference_values, random_state, numeric_mode, device))
+
+    def fit(self, X, y):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_Harmony_fit, X, y, None, None)
+
+    def fit_transform(self, X, y):
+        """Fit the estimator as `fit` does and return the transformed training rows from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        array of shape [n,d]
+        """
+        return self._fit(_M_Harmony_fit_transform, X, y, None, None)
+
+    embedding_ = _Attribute('embedding_', 2, -1, 'The batch-corrected embedding.')
+    R_ = _Attribute('R_', 2, -1, 'Soft cluster assignment of each cell (rows sum to one).')
+    cluster_centers_ = _Attribute('cluster_centers_', 2, -1, 'Unit-norm cluster centroids of the last round.')
+    objective_ = _Attribute('objective_', 1, -1, 'Objective after the initialization and after each round.')
+    n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of rounds run.')
+    converged_ = _Attribute('converged_', 0, -1, 'Whether the objective converged before max_iter_harmony rounds.')
+    n_clusters_ = _Attribute('n_clusters_', 0, 3, 'Number of clusters used.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of embedding dimensions seen in `fit`.')
+
+
+# ---- SelfOrganizingMap
+
+_M_SelfOrganizingMap_fit = _Method('SelfOrganizingMap', 'fit', 0)
+_M_SelfOrganizingMap_fit_predict = _Method('SelfOrganizingMap', 'fit_predict', 1)
+_M_SelfOrganizingMap_predict = _Method('SelfOrganizingMap', 'predict', 1)
+
+
+class SelfOrganizingMap(_Estimator):
+    """Self-organizing map (Kohonen map) as trained by FlowSOM.
+
+    Parameters
+    ----------
+    xdim : int, default=10
+        Width of the map grid.
+    ydim : int, default=10
+        Height of the map grid.
+    rlen : int, default=10
+        Number of passes over the data.
+    mst : int, default=1
+        Number of training runs.
+    alpha : tuple or list, default=[0.05, 0.01]
+        Start and end learning rate of online training.
+    radius : tuple or list or None, default=None
+        Start and end neighbourhood radius, in grid steps; None uses the 0.67 quantile of the map distances down to
+        0.
+    distf : int or str, default=2
+        Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'. One
+        of: "manhattan", "euclidean", "chebyshev", "cosine".
+    neighborhood : str, default='bubble'
+        'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. One of:
+        "bubble", "gaussian".
+    training : str, default='batch'
+        'online' is FlowSOM's training; 'batch' assigns every row in each pass. One of: "batch", "online".
+    init : bool or str, default=False
+        Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca'). One of: "pca",
+        "sample".
+    initf : str or None, default=None
+        The initialization used when init=True: 'pca'. One of: "pca".
+    map : bool, default=True
+        Whether fit maps the rows to their nearest codes.
+    codes : array or None, default=None
+        Explicit initial codes, of shape (xdim * ydim, n_features), with init=False.
+    importance : array or None, default=None
+        Positive weight of each feature.
+    seed : int or None, default=None
+        Seed of the row draws; None is 0.
+    random_state : int or None, default=None
+        Another name for seed; give one of them.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
+        library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the computation runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for:
+        cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    codes_ : array of shape [m,d]
+        The trained codes.
+    cluster_labels_ : array of shape [n]
+        Index of each training row's nearest code.
+    labels_ : array of shape [n]
+        The same as cluster_labels_.
+    distances_ : array of shape [n]
+        Distance of each training row to its code, by distf.
+    radius_ : scalar
+        Start radius used.
+    n_features_in_ : scalar
+        Number of features seen in `fit`.
+    """
+
+    _NAME = 'SelfOrganizingMap'
+    _PARAMS = ('xdim', 'ydim', 'rlen', 'mst', 'alpha', 'radius', 'distf', 'neighborhood', 'training', 'init', 'initf', 'map', 'codes', 'importance', 'seed', 'random_state', 'numeric_mode', 'device')
+    _VALUE_TYPES = {'alpha': 'tuple|list', 'radius': 'tuple|list|None', 'codes': 'array|None', 'importance': 'array|None'}
+    _estimator_type = 'clusterer'
+    _ATTRIBUTE_NAMES = ('codes_', 'cluster_labels_', 'labels_', 'distances_', 'radius_', 'n_features_in_')
+    _FIT = _M_SelfOrganizingMap_fit
+
+    def __init__(self, xdim=10, ydim=10, rlen=10, mst=1, alpha=[0.05, 0.01], *, radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, map=True, codes=None, importance=None, seed=None, random_state=None, numeric_mode=None, device=None):
+        self._construct((xdim, ydim, rlen, mst, alpha, radius, distf, neighborhood, training, init, initf, map, codes, importance, seed, random_state, numeric_mode, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_SelfOrganizingMap_fit, X, None, None, None)
+
+    def fit_predict(self, X, y=None):
+        """Fit the estimator as `fit` does and return the training rows' predictions from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._fit(_M_SelfOrganizingMap_fit_predict, X, None, None, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_SelfOrganizingMap_predict, X, None, None, None)
+
+    codes_ = _Attribute('codes_', 2, -1, 'The trained codes.')
+    cluster_labels_ = _Attribute('cluster_labels_', 1, -1, "Index of each training row's nearest code.")
+    labels_ = _Attribute('labels_', 1, -1, 'The same as cluster_labels_.')
+    distances_ = _Attribute('distances_', 1, -1, 'Distance of each training row to its code, by distf.')
+    radius_ = _Attribute('radius_', 0, -1, 'Start radius used.')
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
+
+
+# ---- FlowSOM
+
+_M_FlowSOM_fit = _Method('FlowSOM', 'fit', 0)
+_M_FlowSOM_fit_predict = _Method('FlowSOM', 'fit_predict', 1)
+_M_FlowSOM_predict = _Method('FlowSOM', 'predict', 1)
+
+
+class FlowSOM(_Estimator):
+    """FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering.
+
+    Parameters
+    ----------
+    n_clusters : int, default=10
+        Number of metaclusters.
+    xdim : int, default=10
+        Width of the map grid.
+    ydim : int, default=10
+        Height of the map grid.
+    rlen : int, default=10
+        Number of passes over the data.
+    mst : int, default=1
+        Number of training runs.
+    alpha : tuple or list, default=[0.05, 0.01]
+        Start and end learning rate of online training.
+    radius : tuple or list or None, default=None
+        Start and end neighbourhood radius, in grid steps; None uses the 0.67 quantile of the map distances down to
+        0.
+    distf : int or str, default=2
+        Distance between a row and a code: 1 or 'manhattan', 2 or 'euclidean', 3 or 'chebyshev', 4 or 'cosine'. One
+        of: "manhattan", "euclidean", "chebyshev", "cosine".
+    neighborhood : str, default='bubble'
+        'bubble' updates every code within the radius alike; 'gaussian' weights each by its map distance. One of:
+        "bubble", "gaussian".
+    training : str, default='batch'
+        'online' is FlowSOM's training; 'batch' assigns every row in each pass. One of: "batch", "online".
+    init : bool or str, default=False
+        Initial codes: False or 'sample' (distinct rows of X), 'pca' (or True with initf='pca'). One of: "pca",
+        "sample".
+    initf : str or None, default=None
+        The initialization used when init=True: 'pca'. One of: "pca".
+    codes : array or None, default=None
+        Explicit initial codes, of shape (xdim * ydim, n_features), with init=False.
+    importance : array or None, default=None
+        Positive weight of each feature.
+    K : int or None, default=None
+        Number of clusters of each repetition; None uses n_clusters.
+    H : int, default=100
+        Number of repetitions.
+    resample_proportion : float, default=0.9
+        Fraction of the codes each repetition clusters.
+    linkage : str, default='average'
+        Linkage of the repetitions' and the final hierarchical clusterings. One of: "average", "complete", "single",
+        "ward".
+    seed : int or None, default=None
+        Seed of the row draws and the consensus samples; None is 0.
+    random_state : int or None, default=None
+        Another name for seed; give one of them.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
+        library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the computation runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for:
+        cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    codes_ : array of shape [m,d]
+        The trained codes.
+    cluster_labels_ : array of shape [n]
+        Index of each training row's code.
+    distances_ : array of shape [n]
+        Distance of each training row to its code, by distf.
+    metaclustering_ : array of shape [m]
+        Metacluster of each code.
+    metacluster_labels_ : array of shape [n]
+        Metacluster of each training row.
+    labels_ : array of shape [n]
+        The same as metacluster_labels_.
+    consensus_matrix_ : array of shape [m,m]
+        Share of the repetitions drawing both codes that clustered them together.
+    mst_edges_ : array of shape [e,2]
+        Edges of the minimum spanning tree of the codes, each as (parent, code).
+    mst_lengths_ : array of shape [e]
+        Euclidean length of each edge.
+    radius_ : scalar
+        Start radius used.
+    n_clusters_ : scalar
+        Number of metaclusters.
+    n_features_in_ : scalar
+        Number of features seen in `fit`.
+    """
+
+    _NAME = 'FlowSOM'
+    _PARAMS = ('n_clusters', 'xdim', 'ydim', 'rlen', 'mst', 'alpha', 'radius', 'distf', 'neighborhood', 'training', 'init', 'initf', 'codes', 'importance', 'K', 'H', 'resample_proportion', 'linkage', 'seed', 'random_state', 'numeric_mode', 'device')
+    _VALUE_TYPES = {'alpha': 'tuple|list', 'radius': 'tuple|list|None', 'codes': 'array|None', 'importance': 'array|None'}
+    _estimator_type = 'clusterer'
+    _ATTRIBUTE_NAMES = ('codes_', 'cluster_labels_', 'distances_', 'metaclustering_', 'metacluster_labels_', 'labels_', 'consensus_matrix_', 'mst_edges_', 'mst_lengths_', 'radius_', 'n_clusters_', 'n_features_in_')
+    _FIT = _M_FlowSOM_fit
+
+    def __init__(self, n_clusters=10, *, xdim=10, ydim=10, rlen=10, mst=1, alpha=[0.05, 0.01], radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, codes=None, importance=None, K=None, H=100, resample_proportion=0.9, linkage='average', seed=None, random_state=None, numeric_mode=None, device=None):
+        self._construct((n_clusters, xdim, ydim, rlen, mst, alpha, radius, distf, neighborhood, training, init, initf, codes, importance, K, H, resample_proportion, linkage, seed, random_state, numeric_mode, device))
+
+    def fit(self, X, y=None):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_FlowSOM_fit, X, None, None, None)
+
+    def fit_predict(self, X, y=None):
+        """Fit the estimator as `fit` does and return the training rows' predictions from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._fit(_M_FlowSOM_fit_predict, X, None, None, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_FlowSOM_predict, X, None, None, None)
+
+    codes_ = _Attribute('codes_', 2, -1, 'The trained codes.')
+    cluster_labels_ = _Attribute('cluster_labels_', 1, -1, "Index of each training row's code.")
+    distances_ = _Attribute('distances_', 1, -1, 'Distance of each training row to its code, by distf.')
+    metaclustering_ = _Attribute('metaclustering_', 1, -1, 'Metacluster of each code.')
+    metacluster_labels_ = _Attribute('metacluster_labels_', 1, -1, 'Metacluster of each training row.')
+    labels_ = _Attribute('labels_', 1, -1, 'The same as metacluster_labels_.')
+    consensus_matrix_ = _Attribute('consensus_matrix_', 2, -1, 'Share of the repetitions drawing both codes that clustered them together.')
+    mst_edges_ = _Attribute('mst_edges_', 2, -1, 'Edges of the minimum spanning tree of the codes, each as (parent, code).')
+    mst_lengths_ = _Attribute('mst_lengths_', 1, -1, 'Euclidean length of each edge.')
+    radius_ = _Attribute('radius_', 0, -1, 'Start radius used.')
+    n_clusters_ = _Attribute('n_clusters_', 0, 3, 'Number of metaclusters.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
 
 
@@ -11583,7 +15441,11 @@ class IncrementalPCA(_Estimator):
 # ---- NMF
 
 _M_NMF_fit = _Method('NMF', 'fit', 0)
+_D_M_NMF_fit = (None, None)
+_K_M_NMF_fit = ((b'W', 'array|None'), (b'H', 'array|None'))
 _M_NMF_fit_transform = _Method('NMF', 'fit_transform', 2)
+_D_M_NMF_fit_transform = (None, None)
+_K_M_NMF_fit_transform = ((b'W', 'array|None'), (b'H', 'array|None'))
 _M_NMF_transform = _Method('NMF', 'transform', 2)
 _M_NMF_inverse_transform = _Method('NMF', 'inverse_transform', 2)
 
@@ -11597,7 +15459,7 @@ class NMF(_Estimator):
         Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of: "auto".
     init : str or None, default=None
         Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. One of:
-        "random", "nndsvd", "nndsvda", "nndsvdar".
+        "random", "nndsvd", "nndsvda", "nndsvdar", "custom".
     solver : str, default='cd'
         'cd' (coordinate descent) or 'mu' (multiplicative update). One of: "cd", "mu".
     beta_loss : str or float, default='frobenius'
@@ -11637,19 +15499,21 @@ class NMF(_Estimator):
         Number of iterations run.
     reconstruction_err_ : scalar
         The beta divergence between X and W @ H.
+    fit_loop_ : array of shape [2]
+        The iterations the last fit ran and the milliseconds its iteration loop took.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
 
     _NAME = 'NMF'
     _PARAMS = ('n_components', 'init', 'solver', 'beta_loss', 'tol', 'max_iter', 'random_state', 'alpha_W', 'alpha_H', 'l1_ratio', 'verbose', 'shuffle', 'numeric_mode', 'device')
-    _ATTRIBUTE_NAMES = ('components_', 'n_components_', 'n_iter_', 'reconstruction_err_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('components_', 'n_components_', 'n_iter_', 'reconstruction_err_', 'fit_loop_', 'n_features_in_')
     _FIT = _M_NMF_fit
 
     def __init__(self, n_components='auto', *, init=None, solver='cd', beta_loss='frobenius', tol=0.0001, max_iter=200, random_state=None, alpha_W=0.0, alpha_H='same', l1_ratio=0.0, verbose=0, shuffle=False, numeric_mode=None, device=None):
         self._construct((n_components, init, solver, beta_loss, tol, max_iter, random_state, alpha_W, alpha_H, l1_ratio, verbose, shuffle, numeric_mode, device))
 
-    def fit(self, X, y=None):
+    def fit(self, X, y=None, *, W=_D_M_NMF_fit[0], H=_D_M_NMF_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
@@ -11659,15 +15523,19 @@ class NMF(_Estimator):
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
         y : None
             Ignored; present for scikit-learn compatibility.
+        W : array or None, default=None
+            Starting W, of shape (n_samples, n_components); read with init='custom' only.
+        H : array or None, default=None
+            Starting H, of shape (n_components, n_features); read with init='custom' only.
 
         Returns
         -------
         self
             The fitted estimator.
         """
-        return self._fit(_M_NMF_fit, X, None, None, None)
+        return self._fit(_M_NMF_fit, X, None, None, _given(_D_M_NMF_fit, (W, H), _K_M_NMF_fit))
 
-    def fit_transform(self, X, y=None):
+    def fit_transform(self, X, y=None, *, W=_D_M_NMF_fit_transform[0], H=_D_M_NMF_fit_transform[1]):
         """Fit the estimator as `fit` does and return the transformed training rows from the same call.
 
         Parameters
@@ -11676,12 +15544,16 @@ class NMF(_Estimator):
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
         y : None
             Ignored; present for scikit-learn compatibility.
+        W : array or None, default=None
+            Starting W, of shape (n_samples, n_components); read with init='custom' only.
+        H : array or None, default=None
+            Starting H, of shape (n_components, n_features); read with init='custom' only.
 
         Returns
         -------
         array of shape [n,c]
         """
-        return self._fit(_M_NMF_fit_transform, X, None, None, None)
+        return self._fit(_M_NMF_fit_transform, X, None, None, _given(_D_M_NMF_fit_transform, (W, H), _K_M_NMF_fit_transform))
 
     def transform(self, X):
         """The rows of `X` transformed by the fitted estimator.
@@ -11715,6 +15587,7 @@ class NMF(_Estimator):
     n_components_ = _Attribute('n_components_', 0, -1, 'Number of components.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of iterations run.')
     reconstruction_err_ = _Attribute('reconstruction_err_', 0, -1, 'The beta divergence between X and W @ H.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -11966,7 +15839,11 @@ class SparseRandomProjection(_Estimator):
 _M_FastICA_fit = _Method('FastICA', 'fit', 0)
 _M_FastICA_fit_transform = _Method('FastICA', 'fit_transform', 2)
 _M_FastICA_transform = _Method('FastICA', 'transform', 2)
+_D_M_FastICA_transform = (True,)
+_K_M_FastICA_transform = ((b'copy', ''),)
 _M_FastICA_inverse_transform = _Method('FastICA', 'inverse_transform', 2)
+_D_M_FastICA_inverse_transform = (True,)
+_K_M_FastICA_inverse_transform = ((b'copy', ''),)
 
 
 class FastICA(_Estimator):
@@ -12015,6 +15892,8 @@ class FastICA(_Estimator):
         Per-feature mean (whitening only).
     n_iter_ : scalar
         Number of iterations run.
+    fit_loop_ : array of shape [2]
+        The iterations the last fit ran and the milliseconds its iteration loop took.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
@@ -12022,7 +15901,7 @@ class FastICA(_Estimator):
     _NAME = 'FastICA'
     _PARAMS = ('n_components', 'algorithm', 'whiten', 'fun', 'fun_args', 'max_iter', 'tol', 'w_init', 'whiten_solver', 'random_state', 'numeric_mode', 'device')
     _VALUE_TYPES = {'fun_args': 'dict|None', 'w_init': 'array|None'}
-    _ATTRIBUTE_NAMES = ('components_', 'mixing_', 'whitening_', 'mean_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('components_', 'mixing_', 'whitening_', 'mean_', 'n_iter_', 'fit_loop_', 'n_features_in_')
     _FIT = _M_FastICA_fit
 
     def __init__(self, n_components=None, *, algorithm='parallel', whiten='unit-variance', fun='logcosh', fun_args=None, max_iter=200, tol=0.0001, w_init=None, whiten_solver='svd', random_state=None, numeric_mode=None, device=None):
@@ -12062,39 +15941,44 @@ class FastICA(_Estimator):
         """
         return self._fit(_M_FastICA_fit_transform, X, None, None, None)
 
-    def transform(self, X):
+    def transform(self, X, *, copy=_D_M_FastICA_transform[0]):
         """The rows of `X` transformed by the fitted estimator.
 
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        copy : bool, default=True
+            Accepted for scikit-learn compatibility; the input is never modified.
 
         Returns
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_FastICA_transform, X, None, None, None)
+        return self._apply(_M_FastICA_transform, X, None, None, _given(_D_M_FastICA_transform, (copy,), _K_M_FastICA_transform))
 
-    def inverse_transform(self, X):
+    def inverse_transform(self, X, *, copy=_D_M_FastICA_inverse_transform[0]):
         """Map transformed rows back to the original space.
 
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        copy : bool, default=True
+            Accepted for scikit-learn compatibility; the input is never modified.
 
         Returns
         -------
         array of shape [n,d]
         """
-        return self._apply(_M_FastICA_inverse_transform, X, None, None, None)
+        return self._apply(_M_FastICA_inverse_transform, X, None, None, _given(_D_M_FastICA_inverse_transform, (copy,), _K_M_FastICA_inverse_transform))
 
     components_ = _Attribute('components_', 2, -1, 'The unmixing matrix.')
     mixing_ = _Attribute('mixing_', 2, -1, 'The pseudo-inverse of `components_`.')
     whitening_ = _Attribute('whitening_', 2, -1, 'The whitening matrix (whitening only).')
     mean_ = _Attribute('mean_', 1, -1, 'Per-feature mean (whitening only).')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of iterations run.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -12149,6 +16033,10 @@ class FactorAnalysis(_Estimator):
         Per-feature mean.
     n_iter_ : scalar
         Number of EM iterations run.
+    loglike_ : array of shape [k]
+        The log-likelihood at each EM iteration.
+    fit_loop_ : array of shape [2]
+        The iterations the last fit ran and the milliseconds its iteration loop took.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
@@ -12156,7 +16044,7 @@ class FactorAnalysis(_Estimator):
     _NAME = 'FactorAnalysis'
     _PARAMS = ('n_components', 'tol', 'copy', 'max_iter', 'noise_variance_init', 'svd_method', 'iterated_power', 'rotation', 'random_state', 'numeric_mode', 'device')
     _VALUE_TYPES = {'noise_variance_init': 'array|None'}
-    _ATTRIBUTE_NAMES = ('components_', 'noise_variance_', 'mean_', 'n_iter_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('components_', 'noise_variance_', 'mean_', 'n_iter_', 'loglike_', 'fit_loop_', 'n_features_in_')
     _FIT = _M_FactorAnalysis_fit
 
     def __init__(self, n_components=None, *, tol=0.01, copy=True, max_iter=1000, noise_variance_init=None, svd_method='randomized', iterated_power=3, rotation=None, random_state=0, numeric_mode=None, device=None):
@@ -12245,6 +16133,8 @@ class FactorAnalysis(_Estimator):
     noise_variance_ = _Attribute('noise_variance_', 1, -1, 'Estimated noise variance per feature.')
     mean_ = _Attribute('mean_', 1, -1, 'Per-feature mean.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of EM iterations run.')
+    loglike_ = _Attribute('loglike_', 1, -1, 'The log-likelihood at each EM iteration.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -12947,6 +16837,7 @@ class MiniBatchSparsePCA(_Estimator):
 
 _M_MinCovDet_fit = _Method('MinCovDet', 'fit', 0)
 _M_MinCovDet_score = _Method('MinCovDet', 'score', 0)
+_M_MinCovDet_mahalanobis = _Method('MinCovDet', 'mahalanobis', 1)
 
 
 class MinCovDet(_Estimator):
@@ -13035,6 +16926,20 @@ class MinCovDet(_Estimator):
         """
         return self._apply(_M_MinCovDet_score, X, None, None, None)
 
+    def mahalanobis(self, X):
+        """The fitted estimator's `mahalanobis`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_MinCovDet_mahalanobis, X, None, None, None)
+
     location_ = _Attribute('location_', 1, -1, 'The robust location.')
     precision_ = _Attribute('precision_', 2, -1, 'The precision of the robust covariance (None when `store_precision` is False).')
     raw_location_ = _Attribute('raw_location_', 1, -1, 'The location before reweighting.')
@@ -13053,6 +16958,7 @@ _M_EllipticEnvelope_predict = _Method('EllipticEnvelope', 'predict', 1)
 _M_EllipticEnvelope_fit_predict = _Method('EllipticEnvelope', 'fit_predict', 1)
 _M_EllipticEnvelope_decision_function = _Method('EllipticEnvelope', 'decision_function', 2)
 _M_EllipticEnvelope_score_samples = _Method('EllipticEnvelope', 'score_samples', 2)
+_M_EllipticEnvelope_mahalanobis = _Method('EllipticEnvelope', 'mahalanobis', 1)
 
 
 class EllipticEnvelope(_Estimator):
@@ -13188,6 +17094,20 @@ class EllipticEnvelope(_Estimator):
         """
         return self._apply(_M_EllipticEnvelope_score_samples, X, None, None, None)
 
+    def mahalanobis(self, X):
+        """The fitted estimator's `mahalanobis`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_EllipticEnvelope_mahalanobis, X, None, None, None)
+
     location_ = _Attribute('location_', 1, -1, 'The robust location.')
     precision_ = _Attribute('precision_', 2, -1, 'The precision of the robust covariance (None when `store_precision` is False).')
     raw_location_ = _Attribute('raw_location_', 1, -1, 'The location before reweighting.')
@@ -13203,9 +17123,17 @@ class EllipticEnvelope(_Estimator):
 # ---- LatentDirichletAllocation
 
 _M_LatentDirichletAllocation_fit = _Method('LatentDirichletAllocation', 'fit', 0)
+_M_LatentDirichletAllocation_partial_fit = _Method('LatentDirichletAllocation', 'partial_fit', 0)
 _M_LatentDirichletAllocation_transform = _Method('LatentDirichletAllocation', 'transform', 2)
+_D_M_LatentDirichletAllocation_transform = (True,)
+_K_M_LatentDirichletAllocation_transform = ((b'normalize', ''),)
 _M_LatentDirichletAllocation_fit_transform = _Method('LatentDirichletAllocation', 'fit_transform', 2)
+_D_M_LatentDirichletAllocation_fit_transform = (True,)
+_K_M_LatentDirichletAllocation_fit_transform = ((b'normalize', ''),)
 _M_LatentDirichletAllocation_score = _Method('LatentDirichletAllocation', 'score', 0)
+_M_LatentDirichletAllocation_perplexity = _Method('LatentDirichletAllocation', 'perplexity', 0)
+_D_M_LatentDirichletAllocation_perplexity = (False,)
+_K_M_LatentDirichletAllocation_perplexity = ((b'sub_sampling', ''),)
 
 
 class LatentDirichletAllocation(_Estimator):
@@ -13299,22 +17227,8 @@ class LatentDirichletAllocation(_Estimator):
         """
         return self._fit(_M_LatentDirichletAllocation_fit, X, None, None, None)
 
-    def transform(self, X):
-        """The rows of `X` transformed by the fitted estimator.
-
-        Parameters
-        ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
-
-        Returns
-        -------
-        array of shape [n,c]
-        """
-        return self._apply(_M_LatentDirichletAllocation_transform, X, None, None, None)
-
-    def fit_transform(self, X, y=None):
-        """Fit the estimator as `fit` does and return the transformed training rows from the same call.
+    def partial_fit(self, X, y=None):
+        """Fit the estimator on one more batch. Returns the estimator.
 
         Parameters
         ----------
@@ -13325,9 +17239,44 @@ class LatentDirichletAllocation(_Estimator):
 
         Returns
         -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_LatentDirichletAllocation_partial_fit, X, None, None, None)
+
+    def transform(self, X, *, normalize=_D_M_LatentDirichletAllocation_transform[0]):
+        """The rows of `X` transformed by the fitted estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        normalize : bool, default=True
+            Normalize each row of the document-topic distribution to sum to one.
+
+        Returns
+        -------
         array of shape [n,c]
         """
-        return self._fit(_M_LatentDirichletAllocation_fit_transform, X, None, None, None)
+        return self._apply(_M_LatentDirichletAllocation_transform, X, None, None, _given(_D_M_LatentDirichletAllocation_transform, (normalize,), _K_M_LatentDirichletAllocation_transform))
+
+    def fit_transform(self, X, y=None, *, normalize=_D_M_LatentDirichletAllocation_fit_transform[0]):
+        """Fit the estimator as `fit` does and return the transformed training rows from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+        normalize : bool, default=True
+            Normalize each row of the document-topic distribution to sum to one.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._fit(_M_LatentDirichletAllocation_fit_transform, X, None, None, _given(_D_M_LatentDirichletAllocation_fit_transform, (normalize,), _K_M_LatentDirichletAllocation_fit_transform))
 
     def score(self, X, y=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -13345,6 +17294,22 @@ class LatentDirichletAllocation(_Estimator):
         float
         """
         return self._apply(_M_LatentDirichletAllocation_score, X, None, None, None)
+
+    def perplexity(self, X, *, sub_sampling=_D_M_LatentDirichletAllocation_perplexity[0]):
+        """The fitted estimator's `perplexity`: the core runs it and returns its output.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        sub_sampling : bool, default=False
+            Scale the document count by total_samples, as the online updates do.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_LatentDirichletAllocation_perplexity, X, None, None, _given(_D_M_LatentDirichletAllocation_perplexity, (sub_sampling,), _K_M_LatentDirichletAllocation_perplexity))
 
     components_ = _Attribute('components_', 2, -1, 'Variational parameters of the topic-word distribution.')
     exp_dirichlet_component_ = _Attribute('exp_dirichlet_component_', 2, -1, 'Exponential of the expected log topic-word distribution.')
@@ -13593,7 +17558,11 @@ class LocallyLinearEmbedding(_Estimator):
 # ---- MDS
 
 _M_MDS_fit = _Method('MDS', 'fit', 0)
+_D_M_MDS_fit = (None,)
+_K_M_MDS_fit = ((b'init', 'array|None'),)
 _M_MDS_fit_transform = _Method('MDS', 'fit_transform', 2)
+_D_M_MDS_fit_transform = (None,)
+_K_M_MDS_fit_transform = ((b'init', 'array|None'),)
 
 
 class MDS(_Estimator):
@@ -13641,6 +17610,8 @@ class MDS(_Estimator):
         The embedding of the training rows.
     stress_ : scalar
         Final value of the stress.
+    n_iter_ : scalar
+        Number of iterations of the best start.
     n_features_in_ : scalar
         Number of features seen during `fit`.
     """
@@ -13648,13 +17619,13 @@ class MDS(_Estimator):
     _NAME = 'MDS'
     _PARAMS = ('n_components', 'metric_mds', 'n_init', 'init', 'max_iter', 'verbose', 'eps', 'n_jobs', 'random_state', 'metric', 'metric_params', 'normalized_stress', 'numeric_mode', 'device')
     _VALUE_TYPES = {'metric_params': 'dict|None'}
-    _ATTRIBUTE_NAMES = ('dissimilarity_matrix_', 'embedding_', 'stress_', 'n_features_in_')
+    _ATTRIBUTE_NAMES = ('dissimilarity_matrix_', 'embedding_', 'stress_', 'n_iter_', 'n_features_in_')
     _FIT = _M_MDS_fit
 
     def __init__(self, n_components=2, *, metric_mds=True, n_init=1, init='random', max_iter=300, verbose=0, eps=1e-06, n_jobs=None, random_state=None, metric='euclidean', metric_params=None, normalized_stress='auto', numeric_mode=None, device=None):
         self._construct((n_components, metric_mds, n_init, init, max_iter, verbose, eps, n_jobs, random_state, metric, metric_params, normalized_stress, numeric_mode, device))
 
-    def fit(self, X, y=None):
+    def fit(self, X, y=None, *, init=_D_M_MDS_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
@@ -13664,15 +17635,17 @@ class MDS(_Estimator):
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
         y : None
             Ignored; present for scikit-learn compatibility.
+        init : array or None, default=None
+            Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start.
 
         Returns
         -------
         self
             The fitted estimator.
         """
-        return self._fit(_M_MDS_fit, X, None, None, None)
+        return self._fit(_M_MDS_fit, X, None, None, _given(_D_M_MDS_fit, (init,), _K_M_MDS_fit))
 
-    def fit_transform(self, X, y=None):
+    def fit_transform(self, X, y=None, *, init=_D_M_MDS_fit_transform[0]):
         """Fit the estimator as `fit` does and return the transformed training rows from the same call.
 
         Parameters
@@ -13681,16 +17654,19 @@ class MDS(_Estimator):
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
         y : None
             Ignored; present for scikit-learn compatibility.
+        init : array or None, default=None
+            Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start.
 
         Returns
         -------
         array of shape [n,c]
         """
-        return self._fit(_M_MDS_fit_transform, X, None, None, None)
+        return self._fit(_M_MDS_fit_transform, X, None, None, _given(_D_M_MDS_fit_transform, (init,), _K_M_MDS_fit_transform))
 
     dissimilarity_matrix_ = _Attribute('dissimilarity_matrix_', 2, -1, 'Pairwise dissimilarities of the training rows.')
     embedding_ = _Attribute('embedding_', 2, -1, 'The embedding of the training rows.')
     stress_ = _Attribute('stress_', 0, -1, 'Final value of the stress.')
+    n_iter_ = _Attribute('n_iter_', 0, -1, 'Number of iterations of the best start.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen during `fit`.')
 
 
@@ -13783,6 +17759,8 @@ class ClassicalMDS(_Estimator):
 # ---- AlternatingLeastSquares
 
 _M_AlternatingLeastSquares_fit = _Method('AlternatingLeastSquares', 'fit', 0)
+_D_M_AlternatingLeastSquares_fit = (False,)
+_K_M_AlternatingLeastSquares_fit = ((b'show_progress', ''),)
 
 
 class AlternatingLeastSquares(_Estimator):
@@ -13824,17 +17802,21 @@ class AlternatingLeastSquares(_Estimator):
         The item factors.
     item_factors_ : array of shape [d,f]
         The item factors (scikit-learn style name).
+    training_loss_ : array of shape [k]
+        The training loss after each sweep (with `calculate_training_loss`).
+    fit_loop_ : array of shape [2]
+        The iterations the last fit ran and the milliseconds its iteration loop took.
     """
 
     _NAME = 'AlternatingLeastSquares'
     _PARAMS = ('factors', 'regularization', 'alpha', 'iterations', 'use_cg', 'calculate_training_loss', 'random_state', 'numeric_mode', 'cg_steps', 'device')
-    _ATTRIBUTE_NAMES = ('user_factors', 'user_factors_', 'item_factors', 'item_factors_')
+    _ATTRIBUTE_NAMES = ('user_factors', 'user_factors_', 'item_factors', 'item_factors_', 'training_loss_', 'fit_loop_')
     _FIT = _M_AlternatingLeastSquares_fit
 
     def __init__(self, factors=100, regularization=0.01, alpha=1.0, iterations=15, use_cg=False, calculate_training_loss=False, random_state=None, numeric_mode=None, cg_steps=3, device=None):
         self._construct((factors, regularization, alpha, iterations, use_cg, calculate_training_loss, random_state, numeric_mode, cg_steps, device))
 
-    def fit(self, X, y=None):
+    def fit(self, X, y=None, *, show_progress=_D_M_AlternatingLeastSquares_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
@@ -13844,18 +17826,22 @@ class AlternatingLeastSquares(_Estimator):
             Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
         y : None
             Ignored; present for scikit-learn compatibility.
+        show_progress : bool, default=False
+            Accepted for compatibility with implicit; no progress is shown.
 
         Returns
         -------
         self
             The fitted estimator.
         """
-        return self._fit(_M_AlternatingLeastSquares_fit, X, None, None, None)
+        return self._fit(_M_AlternatingLeastSquares_fit, X, None, None, _given(_D_M_AlternatingLeastSquares_fit, (show_progress,), _K_M_AlternatingLeastSquares_fit))
 
     user_factors = _Attribute('user_factors', 2, -1, 'The user factors.')
     user_factors_ = _Attribute('user_factors_', 2, -1, 'The user factors (scikit-learn style name).')
     item_factors = _Attribute('item_factors', 2, -1, 'The item factors.')
     item_factors_ = _Attribute('item_factors_', 2, -1, 'The item factors (scikit-learn style name).')
+    training_loss_ = _Attribute('training_loss_', 1, -1, 'The training loss after each sweep (with `calculate_training_loss`).')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The iterations the last fit ran and the milliseconds its iteration loop took.')
 
 
 # ---- PoissonRegressor
@@ -15552,8 +19538,8 @@ class LogisticRegressionCV(_Estimator):
         Coefficients: one row for two classes, one row per class for more.
     intercept_ : array of shape [t]
         Intercepts, one per row of `coef_`.
-    C_ : scalar
-        The chosen C (the Cs entry nearest the best).
+    C_ : array of shape [t]
+        The chosen C (the Cs entry nearest the best), once per row of `coef_`.
     n_iter_ : scalar
         The number of iterations of the final fit.
     classes_ : array of shape [c]
@@ -15562,13 +19548,15 @@ class LogisticRegressionCV(_Estimator):
         The number of features seen in `fit`.
     scores_ : array of shape [f,m]
         The held-out accuracy of each fold and C (one table every class label shares).
+    Cs_ : array of shape [m]
+        The grid of C values searched.
     """
 
     _NAME = 'LogisticRegressionCV'
     _PARAMS = ('Cs', 'fit_intercept', 'cv', 'dual', 'penalty', 'scoring', 'solver', 'tol', 'max_iter', 'class_weight', 'n_jobs', 'verbose', 'refit', 'intercept_scaling', 'random_state', 'l1_ratios', 'numeric_mode', 'device')
     _VALUE_TYPES = {'Cs': 'int|array', 'class_weight': 'dict|str|None', 'l1_ratios': 'array|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'C_', 'n_iter_', 'classes_', 'n_features_in_', 'scores_')
+    _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'C_', 'n_iter_', 'classes_', 'n_features_in_', 'scores_', 'Cs_')
     _FIT = _M_LogisticRegressionCV_fit
 
     def __init__(self, *, Cs=10, fit_intercept=True, cv=None, dual=False, penalty='l2', scoring=None, solver='lbfgs', tol=0.0001, max_iter=100, class_weight=None, n_jobs=None, verbose=0, refit=True, intercept_scaling=1.0, random_state=None, l1_ratios=None, numeric_mode=None, device=None):
@@ -15656,11 +19644,12 @@ class LogisticRegressionCV(_Estimator):
 
     coef_ = _Attribute('coef_', 2, -1, 'Coefficients: one row for two classes, one row per class for more.')
     intercept_ = _Attribute('intercept_', 1, -1, 'Intercepts, one per row of `coef_`.')
-    C_ = _Attribute('C_', 0, -1, 'The chosen C (the Cs entry nearest the best).')
+    C_ = _Attribute('C_', 1, -1, 'The chosen C (the Cs entry nearest the best), once per row of `coef_`.')
     n_iter_ = _Attribute('n_iter_', 0, -1, 'The number of iterations of the final fit.')
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
     scores_ = _Attribute('scores_', 2, -1, 'The held-out accuracy of each fold and C (one table every class label shares).')
+    Cs_ = _Attribute('Cs_', 1, -1, 'The grid of C values searched.')
 
 
 # ---- IsotonicRegression
@@ -15952,6 +19941,8 @@ class NearestCentroid(_Estimator):
 # ---- LocalOutlierFactor
 
 _M_LocalOutlierFactor_fit = _Method('LocalOutlierFactor', 'fit', 0)
+_M_LocalOutlierFactor_fit_predict = _Method('LocalOutlierFactor', 'fit_predict', 1)
+_M_LocalOutlierFactor_predict = _Method('LocalOutlierFactor', 'predict', 1)
 _M_LocalOutlierFactor_decision_function = _Method('LocalOutlierFactor', 'decision_function', 1)
 _M_LocalOutlierFactor_score_samples = _Method('LocalOutlierFactor', 'score_samples', 1)
 
@@ -16024,6 +20015,37 @@ class LocalOutlierFactor(_Estimator):
             The fitted estimator.
         """
         return self._fit(_M_LocalOutlierFactor_fit, X, None, None, None)
+
+    def fit_predict(self, X, y=None):
+        """Fit the estimator as `fit` does and return the training rows' predictions from the same call.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : None
+            Ignored; present for scikit-learn compatibility.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._fit(_M_LocalOutlierFactor_fit_predict, X, None, None, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_LocalOutlierFactor_predict, X, None, None, None)
 
     def decision_function(self, X):
         """The decision function of the fitted estimator for the rows of `X`.
@@ -16620,6 +20642,276 @@ class SkewedChi2Sampler(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
 
 
+# ---- LabelPropagation
+
+_M_LabelPropagation_fit = _Method('LabelPropagation', 'fit', 0)
+_M_LabelPropagation_predict = _Method('LabelPropagation', 'predict', 1)
+_M_LabelPropagation_predict_proba = _Method('LabelPropagation', 'predict_proba', 2)
+_M_LabelPropagation_score = _Method('LabelPropagation', 'score', 0)
+
+
+class LabelPropagation(_Estimator):
+    """Semi-supervised label propagation over a similarity graph.
+
+    Parameters
+    ----------
+    kernel : str, default='rbf'
+        Graph kernel: 'rbf' or 'knn'. One of: "rbf", "knn".
+    gamma : float, default=20
+        Coefficient of the 'rbf' kernel.
+    n_neighbors : int, default=7
+        Neighbors of the 'knn' kernel.
+    max_iter : int, default=1000
+        Maximum number of iterations.
+    tol : float, default=0.001
+        Convergence tolerance.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility; ignored.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
+        library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Kernels
+        exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    classes_ : array of shape [c]
+        Class labels (the unlabeled marker -1 left out).
+    X_ : array of shape [n,d]
+        The training rows.
+    label_distributions_ : array of shape [n,c]
+        Class distribution of each training row.
+    transduction_ : array of shape [n]
+        Label assigned to each training row.
+    n_iter_ : scalar
+        Number of iterations run.
+    fit_loop_ : array of shape [2]
+        The iterations run and the propagation loop's milliseconds.
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    """
+
+    _NAME = 'LabelPropagation'
+    _PARAMS = ('kernel', 'gamma', 'n_neighbors', 'max_iter', 'tol', 'n_jobs', 'numeric_mode', 'device')
+    _estimator_type = 'classifier'
+    _ATTRIBUTE_NAMES = ('classes_', 'X_', 'label_distributions_', 'transduction_', 'n_iter_', 'fit_loop_', 'n_features_in_')
+    _FIT = _M_LabelPropagation_fit
+
+    def __init__(self, kernel='rbf', *, gamma=20, n_neighbors=7, max_iter=1000, tol=0.001, n_jobs=None, numeric_mode=None, device=None):
+        self._construct((kernel, gamma, n_neighbors, max_iter, tol, n_jobs, numeric_mode, device))
+
+    def fit(self, X, y):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_LabelPropagation_fit, X, y, None, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_LabelPropagation_predict, X, None, None, None)
+
+    def predict_proba(self, X):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_LabelPropagation_predict_proba, X, None, None, None)
+
+    def score(self, X, y, sample_weight=None):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_LabelPropagation_score, X, y, sample_weight, None)
+
+    classes_ = _Attribute('classes_', 1, -1, 'Class labels (the unlabeled marker -1 left out).')
+    X_ = _Attribute('X_', 2, -1, 'The training rows.')
+    label_distributions_ = _Attribute('label_distributions_', 2, -1, 'Class distribution of each training row.')
+    transduction_ = _Attribute('transduction_', 1, -1, 'Label assigned to each training row.')
+    n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The iterations run and the propagation loop's milliseconds.")
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+
+
+# ---- LabelSpreading
+
+_M_LabelSpreading_fit = _Method('LabelSpreading', 'fit', 0)
+_M_LabelSpreading_predict = _Method('LabelSpreading', 'predict', 1)
+_M_LabelSpreading_predict_proba = _Method('LabelSpreading', 'predict_proba', 2)
+_M_LabelSpreading_score = _Method('LabelSpreading', 'score', 0)
+
+
+class LabelSpreading(_Estimator):
+    """Semi-supervised label spreading over a normalized similarity graph.
+
+    Parameters
+    ----------
+    kernel : str, default='rbf'
+        Graph kernel: 'rbf' or 'knn'. One of: "rbf", "knn".
+    gamma : float, default=20
+        Coefficient of the 'rbf' kernel.
+    n_neighbors : int, default=7
+        Neighbors of the 'knn' kernel.
+    alpha : float, default=0.2
+        Clamping factor in (0, 1): the weight of the neighbors' labels against the initial ones.
+    max_iter : int, default=30
+        Maximum number of iterations.
+    tol : float, default=0.001
+        Convergence tolerance.
+    n_jobs : int or None, default=None
+        Accepted for scikit-learn compatibility; ignored.
+    numeric_mode : str or None, default=None
+        Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
+        library runs one of them (mojolearn_capi.column()).
+    device : str or None, default=None
+        Where the model is fitted and predicts: None uses this installation's device. One of: "gpu", "cpu". Kernels
+        exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_capi.column()).
+
+    Attributes
+    ----------
+    classes_ : array of shape [c]
+        Class labels (the unlabeled marker -1 left out).
+    X_ : array of shape [n,d]
+        The training rows.
+    label_distributions_ : array of shape [n,c]
+        Class distribution of each training row.
+    transduction_ : array of shape [n]
+        Label assigned to each training row.
+    n_iter_ : scalar
+        Number of iterations run.
+    fit_loop_ : array of shape [2]
+        The iterations run and the propagation loop's milliseconds.
+    n_features_in_ : scalar
+        Number of features seen at `fit`.
+    """
+
+    _NAME = 'LabelSpreading'
+    _PARAMS = ('kernel', 'gamma', 'n_neighbors', 'alpha', 'max_iter', 'tol', 'n_jobs', 'numeric_mode', 'device')
+    _estimator_type = 'classifier'
+    _ATTRIBUTE_NAMES = ('classes_', 'X_', 'label_distributions_', 'transduction_', 'n_iter_', 'fit_loop_', 'n_features_in_')
+    _FIT = _M_LabelSpreading_fit
+
+    def __init__(self, kernel='rbf', *, gamma=20, n_neighbors=7, alpha=0.2, max_iter=30, tol=0.001, n_jobs=None, numeric_mode=None, device=None):
+        self._construct((kernel, gamma, n_neighbors, alpha, max_iter, tol, n_jobs, numeric_mode, device))
+
+    def fit(self, X, y):
+        """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
+        labels `y`. Returns the estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+
+        Returns
+        -------
+        self
+            The fitted estimator.
+        """
+        return self._fit(_M_LabelSpreading_fit, X, y, None, None)
+
+    def predict(self, X):
+        """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
+        cluster numbers from 0.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n]
+        """
+        return self._apply(_M_LabelSpreading_predict, X, None, None, None)
+
+    def predict_proba(self, X):
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+
+        Returns
+        -------
+        array of shape [n,c]
+        """
+        return self._apply(_M_LabelSpreading_predict_proba, X, None, None, None)
+
+    def score(self, X, y, sample_weight=None):
+        """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
+        it, the estimator's own score elsewhere.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        y : array-like of shape (n_samples,) or (n_samples, n_targets)
+            Targets, or class labels (numbers or str).
+        sample_weight : array-like of shape (n_samples,), default=None
+            Weight of each row; None weighs every row equally.
+
+        Returns
+        -------
+        float
+        """
+        return self._apply(_M_LabelSpreading_score, X, y, sample_weight, None)
+
+    classes_ = _Attribute('classes_', 1, -1, 'Class labels (the unlabeled marker -1 left out).')
+    X_ = _Attribute('X_', 2, -1, 'The training rows.')
+    label_distributions_ = _Attribute('label_distributions_', 2, -1, 'Class distribution of each training row.')
+    transduction_ = _Attribute('transduction_', 1, -1, 'Label assigned to each training row.')
+    n_iter_ = _Attribute('n_iter_', 0, 3, 'Number of iterations run.')
+    fit_loop_ = _Attribute('fit_loop_', 1, -1, "The iterations run and the propagation loop's milliseconds.")
+    n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
+
+
 # ---- KNNImputer
 
 _M_KNNImputer_fit = _Method('KNNImputer', 'fit', 0)
@@ -16833,6 +21125,6 @@ class SVGP(_Estimator):
 
 
 #: the offered estimators, in manifest order
-ESTIMATORS = ('ElasticNet', 'Lasso', 'Cholesky', 'CNNClassifier', 'DARTRegressor', 'DARTClassifier', 'PCA', 'TruncatedSVD', 'KernelDensity', 'DBSCAN', 'LinearDiscriminantAnalysis', 'QuadraticDiscriminantAnalysis', 'ExtraTreesClassifier', 'ExtraTreesRegressor', 'RandomForestClassifier', 'RandomForestRegressor', 'GaussianProcessRegressor', 'GaussianProcessClassifier', 'AgglomerativeClustering', 'IsolationForest', 'Nystroem', 'RBFSampler', 'KernelRidge', 'SVC', 'SVR', 'KMeans', 'LinearRegression', 'Ridge', 'LinearSVC', 'LinearSVR', 'LogisticRegression', 'QNRegressor', 'UMAP', 'GaussianMixture', 'MLPRegressor', 'MLPClassifier', 'GaussianNB', 'MultinomialNB', 'BernoulliNB', 'ComplementNB', 'CategoricalNB', 'NearestNeighbors', 'KNeighborsClassifier', 'KNeighborsRegressor', 'PLSRegression', 'PLSCanonical', 'CCA', 'RobustScaler', 'MaxAbsScaler', 'Binarizer', 'Normalizer', 'PolynomialFeatures', 'QuantileTransformer', 'PowerTransformer', 'SimpleImputer', 'KBinsDiscretizer', 'SplineTransformer', 'OrdinalEncoder', 'OneHotEncoder', 'Log1pTransformer', 'ArcsinhTransformer', 'TotalCountNormalizer', 'ClippedStandardScaler', 'RegressOut', 'HighlyVariableGenes', 'StandardScaler', 'MinMaxScaler', 'VarianceThreshold', 'SelectKBest', 'SGDClassifier', 'SGDRegressor', 'Perceptron', 'PassiveAggressiveClassifier', 'PassiveAggressiveRegressor', 'SGDOneClassSVM', 'SpectralClustering', 'SpectralEmbedding', 'DecisionTreeClassifier', 'DecisionTreeRegressor', 'TSNE', 'MiniBatchKMeans', 'BisectingKMeans', 'MeanShift', 'OPTICS', 'AffinityPropagation', 'BayesianGaussianMixture', 'IncrementalPCA', 'NMF', 'GaussianRandomProjection', 'SparseRandomProjection', 'FastICA', 'FactorAnalysis', 'DictionaryLearning', 'MiniBatchDictionaryLearning', 'SparseCoder', 'SparsePCA', 'MiniBatchSparsePCA', 'MinCovDet', 'EllipticEnvelope', 'LatentDirichletAllocation', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'ClassicalMDS', 'AlternatingLeastSquares', 'PoissonRegressor', 'GammaRegressor', 'TweedieRegressor', 'HuberRegressor', 'BayesianRidge', 'ARDRegression', 'Lars', 'LassoLars', 'QuantileRegressor', 'RidgeClassifier', 'RidgeCV', 'LassoCV', 'ElasticNetCV', 'LogisticRegressionCV', 'IsotonicRegression', 'NearestCentroid', 'LocalOutlierFactor', 'OneClassSVM', 'KernelPCA', 'PolynomialCountSketch', 'AdditiveChi2Sampler', 'SkewedChi2Sampler', 'KNNImputer', 'SVGP')
+ESTIMATORS = ('IVFPQIndex', 'IVFSQIndex', 'IVFRaBitQIndex', 'CagraIndex', 'ElasticNet', 'Lasso', 'Cholesky', 'CNNClassifier', 'DARTRegressor', 'DARTClassifier', 'PCA', 'TruncatedSVD', 'KernelDensity', 'DBSCAN', 'LinearDiscriminantAnalysis', 'QuadraticDiscriminantAnalysis', 'ExtraTreesClassifier', 'ExtraTreesRegressor', 'RandomForestClassifier', 'RandomForestRegressor', 'GradientBoosting', 'GradientBoostingClassifier', 'GradientBoostingRegressor', 'ExperimentalTwoLevelFeatureFreq', 'GaussianProcessRegressor', 'GaussianProcessClassifier', 'ConstantKernel', 'WhiteKernel', 'RBF', 'Matern', 'TanimotoKernel', 'MinMaxKernel', 'Sum', 'Product', 'AgglomerativeClustering', 'IsolationForest', 'Nystroem', 'RBFSampler', 'KernelRidge', 'SVC', 'SVR', 'KMeans', 'LinearRegression', 'Ridge', 'LinearSVC', 'LinearSVR', 'LogisticRegression', 'QNRegressor', 'UMAP', 'GaussianMixture', 'MLPRegressor', 'MLPClassifier', 'GaussianNB', 'MultinomialNB', 'BernoulliNB', 'ComplementNB', 'CategoricalNB', 'NearestNeighbors', 'KNeighborsClassifier', 'KNeighborsRegressor', 'RadiusNeighbors', 'RadiusNeighborsClassifier', 'RadiusNeighborsRegressor', 'IVFIndex', 'PLSRegression', 'PLSCanonical', 'CCA', 'RobustScaler', 'MaxAbsScaler', 'Binarizer', 'Normalizer', 'PolynomialFeatures', 'QuantileTransformer', 'PowerTransformer', 'SimpleImputer', 'KBinsDiscretizer', 'SplineTransformer', 'OrdinalEncoder', 'OneHotEncoder', 'TargetEncoder', 'Log1pTransformer', 'ArcsinhTransformer', 'TotalCountNormalizer', 'ClippedStandardScaler', 'RegressOut', 'HighlyVariableGenes', 'MultiLabelBinarizer', 'Scrublet', 'StandardScaler', 'MinMaxScaler', 'VarianceThreshold', 'SelectKBest', 'SGDClassifier', 'SGDRegressor', 'Perceptron', 'PassiveAggressiveClassifier', 'PassiveAggressiveRegressor', 'SGDOneClassSVM', 'SpectralClustering', 'SpectralEmbedding', 'KFold', 'StratifiedKFold', 'GroupKFold', 'StratifiedGroupKFold', 'TimeSeriesSplit', 'LeaveOneOut', 'LeavePOut', 'LeaveOneGroupOut', 'LeavePGroupsOut', 'PredefinedSplit', 'ShuffleSplit', 'GroupShuffleSplit', 'StratifiedShuffleSplit', 'RepeatedKFold', 'RepeatedStratifiedKFold', 'ParameterGrid', 'ParameterSampler', 'PermutationMethod', 'MonteCarloMethod', 'DecisionTreeClassifier', 'DecisionTreeRegressor', 'RandomTreesEmbedding', 'TSNE', 'MiniBatchKMeans', 'BisectingKMeans', 'MeanShift', 'OPTICS', 'AffinityPropagation', 'BayesianGaussianMixture', 'Harmony', 'SelfOrganizingMap', 'FlowSOM', 'IncrementalPCA', 'NMF', 'GaussianRandomProjection', 'SparseRandomProjection', 'FastICA', 'FactorAnalysis', 'DictionaryLearning', 'MiniBatchDictionaryLearning', 'SparseCoder', 'SparsePCA', 'MiniBatchSparsePCA', 'MinCovDet', 'EllipticEnvelope', 'LatentDirichletAllocation', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'ClassicalMDS', 'AlternatingLeastSquares', 'PoissonRegressor', 'GammaRegressor', 'TweedieRegressor', 'HuberRegressor', 'BayesianRidge', 'ARDRegression', 'Lars', 'LassoLars', 'QuantileRegressor', 'RidgeClassifier', 'RidgeCV', 'LassoCV', 'ElasticNetCV', 'LogisticRegressionCV', 'IsotonicRegression', 'NearestCentroid', 'LocalOutlierFactor', 'OneClassSVM', 'KernelPCA', 'PolynomialCountSketch', 'AdditiveChi2Sampler', 'SkewedChi2Sampler', 'LabelPropagation', 'LabelSpreading', 'KNNImputer', 'SVGP')
 #: every method slot, resolved once at import
-_METHODS = (_M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_score, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_Ridge_fit, _M_Ridge_predict, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_transform, _M_PLSRegression_inverse_transform, _M_PLSRegression_score, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_transform, _M_PLSCanonical_inverse_transform, _M_PLSCanonical_score, _M_CCA_fit, _M_CCA_predict, _M_CCA_transform, _M_CCA_inverse_transform, _M_CCA_score, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_RegressOut_fit, _M_RegressOut_fit_transform, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MinCovDet_fit, _M_MinCovDet_score, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_score)
+_METHODS = (_M_IVFPQIndex_fit, _M_IVFSQIndex_fit, _M_IVFRaBitQIndex_fit, _M_CagraIndex_fit, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_staged_predict, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_staged_predict, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_staged_predict, _M_GradientBoosting_fit, _M_GradientBoosting_predict, _M_GradientBoosting_predict_proba, _M_GradientBoosting_predict_classes, _M_GradientBoostingClassifier_fit, _M_GradientBoostingClassifier_predict, _M_GradientBoostingClassifier_predict_proba, _M_GradientBoostingClassifier_decision_function, _M_GradientBoostingClassifier_score, _M_GradientBoostingRegressor_fit, _M_GradientBoostingRegressor_predict, _M_GradientBoostingRegressor_score, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_sample_y, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_score, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_RadiusNeighbors_fit, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_IVFIndex_fit, _M_IVFIndex_extend, _M_PLSRegression_fit, _M_PLSRegression_predict, _M_PLSRegression_score, _M_PLSCanonical_fit, _M_PLSCanonical_predict, _M_PLSCanonical_score, _M_CCA_fit, _M_CCA_predict, _M_CCA_score, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_Binarizer_fit, _M_Binarizer_transform, _M_Binarizer_fit_transform, _M_Normalizer_fit, _M_Normalizer_transform, _M_Normalizer_fit_transform, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_RegressOut_fit, _M_RegressOut_fit_transform, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_fit_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_StandardScaler_fit, _M_StandardScaler_transform, _M_StandardScaler_fit_transform, _M_StandardScaler_inverse_transform, _M_StandardScaler_partial_fit, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_staged_predict, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_apply, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_NMF_fit, _M_NMF_fit_transform, _M_NMF_transform, _M_NMF_inverse_transform, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FastICA_transform, _M_FastICA_inverse_transform, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_mahalanobis, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_LatentDirichletAllocation_perplexity, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_MDS_fit, _M_MDS_fit_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_AlternatingLeastSquares_fit, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_score)

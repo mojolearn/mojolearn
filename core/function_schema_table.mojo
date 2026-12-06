@@ -12,58 +12,1115 @@ from core.member_schema_types import (
     SCHEMA_ACCEPT_NONE, SCHEMA_ACCEPT_NUMBER, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_TEXT, SCHEMA_ARRAY,
     SCHEMA_AS_BOOL, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_AT, SCHEMA_ATTR_BLOCK_DIM, SCHEMA_ATTR_BLOCK_LEAD,
     SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_CODES_AS_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_COLUMNS,
-    SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LIST_FROM, SCHEMA_ATTR_PART,
-    SCHEMA_ATTR_PENDING, SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_STRIDE, SCHEMA_ATTR_TEXT_CODES, SCHEMA_COND_ALL,
+    SCHEMA_ATTR_CONSTANT, SCHEMA_ATTR_FIT_COPIED, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LIST_FROM,
+    SCHEMA_ATTR_MODE_TEXT, SCHEMA_ATTR_NEW_WORDS, SCHEMA_ATTR_PART, SCHEMA_ATTR_PENDING, SCHEMA_ATTR_REPEAT,
+    SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_STATE, SCHEMA_ATTR_STRIDE, SCHEMA_ATTR_TEXT_CODES, SCHEMA_COND_ALL,
     SCHEMA_COND_ANY, SCHEMA_COND_BELOW_ROWS, SCHEMA_COND_CODES, SCHEMA_COND_DIFFERS, SCHEMA_COND_EQUALS,
     SCHEMA_COND_FALSY, SCHEMA_COND_GE, SCHEMA_COND_GE_PARAM, SCHEMA_COND_GT, SCHEMA_COND_GT_PARAM, SCHEMA_COND_IN,
     SCHEMA_COND_INPUT_Y, SCHEMA_COND_LE, SCHEMA_COND_LE_PARAM, SCHEMA_COND_LT, SCHEMA_COND_LT_PARAM,
     SCHEMA_COND_NONE, SCHEMA_COND_NOT_CODES, SCHEMA_COND_NOT_EQUALS, SCHEMA_COND_NOT_IN, SCHEMA_COND_NOT_NONE,
-    SCHEMA_COND_POSITIVE, SCHEMA_COND_TRUTHY, SCHEMA_CV, SCHEMA_DEVICE, SCHEMA_DICT, SCHEMA_DIGEST_ATTRIBUTE,
-    SCHEMA_DIGEST_BLOCK, SCHEMA_DIGEST_CLASS, SCHEMA_DIGEST_CLASSES, SCHEMA_DIGEST_FORM_MATRIX,
-    SCHEMA_DIGEST_FORM_SCALAR, SCHEMA_DIGEST_FORM_SQUEEZE, SCHEMA_DIGEST_FORM_VECTOR, SCHEMA_DIGEST_ITEM_BLOCK_AT,
-    SCHEMA_DIGEST_ITEM_BLOCK_DIM, SCHEMA_DIGEST_ITEM_CONST, SCHEMA_DIGEST_ITEM_SHAPE, SCHEMA_DIGEST_ITEM_WORD,
-    SCHEMA_DIGEST_ITEM_WORD_BITS, SCHEMA_DIGEST_ITEM_WORD_F32, SCHEMA_DIGEST_MODE, SCHEMA_DIGEST_PACK,
-    SCHEMA_DIGEST_PARAM_TEXT, SCHEMA_DIGEST_TEXT, SCHEMA_DTYPE_TEXT, SCHEMA_ENUM, SCHEMA_ESTIMATOR,
-    SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_CLUSTERER, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_LIST,
-    SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER,
-    SCHEMA_ESTIMATOR_TRANSFORMER, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_HOOK, SCHEMA_IGNORED,
-    SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_SCALARS,
-    SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
-    SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES,
-    SCHEMA_MODE, SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS,
-    SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX, SCHEMA_PACK_CALL_OPTION,
-    SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS, SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT,
-    SCHEMA_PACK_SPLIT32, SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS,
-    SCHEMA_PARAM_GRID, SCHEMA_PROGRAM, SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES,
-    SCHEMA_ROLE_CLUSTER_LABELS, SCHEMA_ROLE_VALUES, SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER,
-    SCHEMA_SCORE_R2, SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR, SCHEMA_SIZE_UNKNOWN,
-    SCHEMA_STAGE_CALL, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X,
-    SCHEMA_STAGE_FIT_XY, SCHEMA_TRUTHY, SCHEMA_UNION, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT,
-    SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
+    SCHEMA_COND_POSITIVE, SCHEMA_COND_TRUTHY, SCHEMA_CV, SCHEMA_DEVICE, SCHEMA_DICT, SCHEMA_DTYPE_TEXT, SCHEMA_ENUM,
+    SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_CLUSTERER, SCHEMA_ESTIMATOR_FORECASTER,
+    SCHEMA_ESTIMATOR_LIST, SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPEC,
+    SCHEMA_ESTIMATOR_SPLITTER, SCHEMA_ESTIMATOR_TRANSFORMER, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
+    SCHEMA_HOOK, SCHEMA_IGNORED, SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X,
+    SCHEMA_INPUT_SCALARS, SCHEMA_INPUT_SPARSE, SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3,
+    SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INPUT_Y_RAW,
+    SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES, SCHEMA_MODE, SCHEMA_NUMBER, SCHEMA_NUMBERS,
+    SCHEMA_NUMBER_LIST, SCHEMA_OP_NAMES, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR,
+    SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX, SCHEMA_PACK_CALL_OPTION, SCHEMA_PACK_COUNT_TAIL,
+    SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS, SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT, SCHEMA_PACK_SPLIT32,
+    SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS, SCHEMA_PARAM_GRID,
+    SCHEMA_PROGRAM, SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES, SCHEMA_ROLE_CLUSTER_LABELS,
+    SCHEMA_ROLE_VALUES, SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_R2,
+    SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR, SCHEMA_SIZE_UNKNOWN, SCHEMA_STAGE_CALL,
+    SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY,
+    SCHEMA_TRUTHY, SCHEMA_UNION, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
+    SCHEMA_VALUE_TEXT,
 )
 from core.function_call import (
     FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64,
     FUNCTION_DTYPE_I32, FUNCTION_DTYPE_I64, FUNCTION_DTYPE_LABELS, FUNCTION_RANK_1_OR_2,
 )
 
-comptime FUNCTION_SCHEMA_COUNT = 0
+comptime FUNCTION_SCHEMA_COUNT = 16
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 478723978998431777
+comptime FUNCTION_SCHEMA_HASH = 416756556006838937
 # The table index of each function (by its public path).
+comptime FUNCTION_INDEX_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE = 0
+comptime FUNCTION_INDEX_HOST_MODEL = 1
+comptime FUNCTION_INDEX_HOST_PREDICT = 2
+comptime FUNCTION_INDEX_HOST_PREDICT_PROBA = 3
+comptime FUNCTION_INDEX_NUMERIC_MODE = 4
+comptime FUNCTION_INDEX_VENDOR = 5
+comptime FUNCTION_INDEX_GPU_ARCH = 6
+comptime FUNCTION_INDEX_GPU_ARCH_HOW = 7
+comptime FUNCTION_INDEX_RUNTIME_REPORT = 8
+comptime FUNCTION_INDEX_NUMERIC_PROFILE = 9
+comptime FUNCTION_INDEX_SET_NUMERIC_PROFILE = 10
+comptime FUNCTION_INDEX_NUMERIC_PROFILES = 11
+comptime FUNCTION_INDEX_NUMERIC_PROFILE_MEASURED = 12
+comptime FUNCTION_INDEX_DIGEST = 13
+comptime FUNCTION_INDEX_KPSS_TEST = 14
+comptime FUNCTION_INDEX_SELECT_D = 15
 # Every refusal text, once.
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_LOSS_KIND5: StaticString = "TypeError: {estimator}: loss takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_LOSS_KIND6: StaticString = "TypeError: {estimator}: loss takes str, not an array"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_LOSS_KIND7: StaticString = "TypeError: {estimator}: loss takes str, not a dict"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND5: StaticString = "TypeError: {estimator}: n_rows takes int or float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND6: StaticString = "TypeError: {estimator}: n_rows takes int or float, not an array"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND7: StaticString = "TypeError: {estimator}: n_rows takes int or float, not a dict"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND5: StaticString = "TypeError: {estimator}: iterations takes int or float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND6: StaticString = "TypeError: {estimator}: iterations takes int or float, not an array"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND7: StaticString = "TypeError: {estimator}: iterations takes int or float, not a dict"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_USE_BEST_MODEL_KIND5: StaticString = "TypeError: {estimator}: use_best_model takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_USE_BEST_MODEL_KIND6: StaticString = "TypeError: {estimator}: use_best_model takes bool, not an array"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_USE_BEST_MODEL_KIND7: StaticString = "TypeError: {estimator}: use_best_model takes bool, not a dict"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_BOOST_FROM_AVERAGE_KIND5: StaticString = "TypeError: {estimator}: boost_from_average takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_BOOST_FROM_AVERAGE_KIND6: StaticString = "TypeError: {estimator}: boost_from_average takes bool, not an array"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_BOOST_FROM_AVERAGE_KIND7: StaticString = "TypeError: {estimator}: boost_from_average takes bool, not a dict"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_KIND5: StaticString = "TypeError: {estimator}: table takes dict or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_KIND6: StaticString = "TypeError: {estimator}: table takes dict or None, not an array"
+comptime SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_REFUSE: StaticString = "NotImplementedError: mojolearn core C API: catboost_auto_learning_rate(table=) takes a dict keyed by (loss, use_best_model, boost_from_average) tuples, which has no C value form; leave table=None for the GPU learner's coefficients"
+comptime SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND0: StaticString = "TypeError: mojolearn: host_model path must be a str"
+comptime SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND1: StaticString = "TypeError: mojolearn: host_model path must be a str"
+comptime SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND2: StaticString = "TypeError: mojolearn: host_model path must be a str"
+comptime SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND4: StaticString = "TypeError: mojolearn: host_model path must be a str"
+comptime SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND5: StaticString = "TypeError: mojolearn: host_model path must be a str"
+comptime SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND6: StaticString = "TypeError: mojolearn: host_model path must be a str"
+comptime SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND7: StaticString = "TypeError: mojolearn: host_model path must be a str"
+comptime SCHEMA_TEXT_FN_HOST_MODEL_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
+comptime SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND0: StaticString = "TypeError: mojolearn: host_predict path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND1: StaticString = "TypeError: mojolearn: host_predict path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND2: StaticString = "TypeError: mojolearn: host_predict path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND4: StaticString = "TypeError: mojolearn: host_predict path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND5: StaticString = "TypeError: mojolearn: host_predict path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND6: StaticString = "TypeError: mojolearn: host_predict path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND7: StaticString = "TypeError: mojolearn: host_predict path must be a str"
+comptime SCHEMA_TEXT_FN_HOST_PREDICT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
+comptime SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND0: StaticString = "TypeError: mojolearn: host_predict_proba path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND1: StaticString = "TypeError: mojolearn: host_predict_proba path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND2: StaticString = "TypeError: mojolearn: host_predict_proba path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND4: StaticString = "TypeError: mojolearn: host_predict_proba path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND5: StaticString = "TypeError: mojolearn: host_predict_proba path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND6: StaticString = "TypeError: mojolearn: host_predict_proba path must be a str"
+comptime SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND7: StaticString = "TypeError: mojolearn: host_predict_proba path must be a str"
+comptime SCHEMA_TEXT_FN_HOST_PREDICT_PROBA_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does"
+comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND0: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND1: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND2: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND4: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND5: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND6: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND7: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_ENUM: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND0: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND1: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND2: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND4: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND5: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND6: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND7: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_ENUM: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND0: StaticString = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND1: StaticString = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND2: StaticString = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND4: StaticString = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND5: StaticString = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND6: StaticString = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND7: StaticString = "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND0: StaticString = "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND1: StaticString = "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND2: StaticString = "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND4: StaticString = "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND5: StaticString = "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND6: StaticString = "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND7: StaticString = "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND0: StaticString = "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND1: StaticString = "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND2: StaticString = "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND5: StaticString = "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND6: StaticString = "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)"
+comptime SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND7: StaticString = "TypeError: mojolearn core C API: numeric_profile_measured(): vendor is a str or None (a vendor of another type has no measured row)"
+comptime SCHEMA_TEXT_FN_DIGEST_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet"
+comptime SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNKPSSTEST_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_D_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_D_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNKPSSTEST_D_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_D_KIND6: StaticString = "TypeError: {estimator}: d takes int, not an array"
+comptime SCHEMA_TEXT_FNKPSSTEST_D_KIND7: StaticString = "TypeError: {estimator}: d takes int, not a dict"
+comptime SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND6: StaticString = "TypeError: {estimator}: D takes int, not an array"
+comptime SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND7: StaticString = "TypeError: {estimator}: D takes int, not a dict"
+comptime SCHEMA_TEXT_FNKPSSTEST_S_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_S_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNKPSSTEST_S_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_S_KIND6: StaticString = "TypeError: {estimator}: s takes int, not an array"
+comptime SCHEMA_TEXT_FNKPSSTEST_S_KIND7: StaticString = "TypeError: {estimator}: s takes int, not a dict"
+comptime SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND5: StaticString = "TypeError: {estimator}: pval_threshold takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND6: StaticString = "TypeError: {estimator}: pval_threshold takes float, not an array"
+comptime SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND7: StaticString = "TypeError: {estimator}: pval_threshold takes float, not a dict"
+comptime SCHEMA_TEXT_FNKPSSTEST_RETURN_STATISTIC_KIND5: StaticString = "TypeError: {estimator}: return_statistic takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNKPSSTEST_RETURN_STATISTIC_KIND6: StaticString = "TypeError: {estimator}: return_statistic takes bool, not an array"
+comptime SCHEMA_TEXT_FNKPSSTEST_RETURN_STATISTIC_KIND7: StaticString = "TypeError: {estimator}: return_statistic takes bool, not a dict"
+comptime SCHEMA_TEXT_FN_KPSS_TEST_Y_SHAPE_TEXT: StaticString = "ValueError: mojolearn kpss_test: y must be 1-D or 2-D (n_obs, n_series)"
+comptime SCHEMA_TEXT_FNSELECTD_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_FNSELECTD_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_FNSELECTD_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_D_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_D_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNSELECTD_D_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_D_KIND6: StaticString = "TypeError: {estimator}: D takes int, not an array"
+comptime SCHEMA_TEXT_FNSELECTD_D_KIND7: StaticString = "TypeError: {estimator}: D takes int, not a dict"
+comptime SCHEMA_TEXT_FNSELECTD_D_MAX_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_D_MAX_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_D_MAX_KIND6: StaticString = "TypeError: {estimator}: d_max takes int or None, not an array"
+comptime SCHEMA_TEXT_FNSELECTD_D_MAX_KIND7: StaticString = "TypeError: {estimator}: d_max takes int or None, not a dict"
+comptime SCHEMA_TEXT_FNSELECTD_S_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_S_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNSELECTD_S_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_S_KIND6: StaticString = "TypeError: {estimator}: s takes int, not an array"
+comptime SCHEMA_TEXT_FNSELECTD_S_KIND7: StaticString = "TypeError: {estimator}: s takes int, not a dict"
+comptime SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+comptime SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND5: StaticString = "TypeError: {estimator}: pval_threshold takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND6: StaticString = "TypeError: {estimator}: pval_threshold takes float, not an array"
+comptime SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND7: StaticString = "TypeError: {estimator}: pval_threshold takes float, not a dict"
+comptime SCHEMA_TEXT_FN_SELECT_D_Y_SHAPE_TEXT: StaticString = "ValueError: mojolearn select_d: y must be 1-D or 2-D (n_obs, n_series)"
 
 
 def function_schema_path(index: Int) -> String:
     """The public path of function `index` ("metrics.r2_score"; a top-level function its name; "" past the end)."""
+    if index == 0:
+        return String("ensemble.catboost_auto_learning_rate")
+    if index == 1:
+        return String("host_model")
+    if index == 2:
+        return String("host_predict")
+    if index == 3:
+        return String("host_predict_proba")
+    if index == 4:
+        return String("numeric_mode")
+    if index == 5:
+        return String("vendor")
+    if index == 6:
+        return String("gpu_arch")
+    if index == 7:
+        return String("gpu_arch_how")
+    if index == 8:
+        return String("runtime_report")
+    if index == 9:
+        return String("numeric_profile")
+    if index == 10:
+        return String("set_numeric_profile")
+    if index == 11:
+        return String("numeric_profiles")
+    if index == 12:
+        return String("numeric_profile_measured")
+    if index == 13:
+        return String("digest")
+    if index == 14:
+        return String("kpss_test")
+    if index == 15:
+        return String("select_d")
     return String("")
 
 
 def function_schema_params(index: Int) raises -> SchemaEstimator:
     """Function `index`'s params: an ordinary SchemaEstimator packing into its request's words."""
+    if index == 0:
+        return _params_0()
+    if index == 1:
+        return _params_1()
+    if index == 2:
+        return _params_2()
+    if index == 3:
+        return _params_3()
+    if index == 4:
+        return _params_4()
+    if index == 5:
+        return _params_5()
+    if index == 6:
+        return _params_6()
+    if index == 7:
+        return _params_7()
+    if index == 8:
+        return _params_8()
+    if index == 9:
+        return _params_9()
+    if index == 10:
+        return _params_10()
+    if index == 11:
+        return _params_11()
+    if index == 12:
+        return _params_12()
+    if index == 13:
+        return _params_13()
+    if index == 14:
+        return _params_14()
+    if index == 15:
+        return _params_15()
     raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
 
 
 def function_schema_layout(index: Int) raises -> FunctionLayout:
     """Function `index`'s call layout."""
+    if index == 0:
+        return _layout_0()
+    if index == 1:
+        return _layout_1()
+    if index == 2:
+        return _layout_2()
+    if index == 3:
+        return _layout_3()
+    if index == 4:
+        return _layout_4()
+    if index == 5:
+        return _layout_5()
+    if index == 6:
+        return _layout_6()
+    if index == 7:
+        return _layout_7()
+    if index == 8:
+        return _layout_8()
+    if index == 9:
+        return _layout_9()
+    if index == 10:
+        return _layout_10()
+    if index == 11:
+        return _layout_11()
+    if index == 12:
+        return _layout_12()
+    if index == 13:
+        return _layout_13()
+    if index == 14:
+        return _layout_14()
+    if index == 15:
+        return _layout_15()
     raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
+
+
+def _params_0() -> SchemaEstimator:
+    """ensemble.catboost_auto_learning_rate: its params (core/schema/functions/ensemble.json)."""
+    var e = SchemaEstimator("catboost_auto_learning_rate", -1, 0, 6)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    # loss
+    var p0 = SchemaParam("loss", SCHEMA_IGNORED)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_LOSS_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_LOSS_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_LOSS_KIND7)
+    p0.required = True
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    # n_rows
+    var p1 = SchemaParam("n_rows", SCHEMA_NUMBER)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.kind_texts[3] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND3)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND4)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_N_ROWS_KIND7)
+    p1.pack = SCHEMA_PACK_WORD
+    p1.index = 4
+    p1.required = True
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.text_read = 2
+    e.params.append(p1^)
+    # iterations
+    var p2 = SchemaParam("iterations", SCHEMA_NUMBER)
+    p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p2.kind_texts[3] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND3)
+    p2.kind_texts[4] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND4)
+    p2.kind_texts[5] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND5)
+    p2.kind_texts[6] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND6)
+    p2.kind_texts[7] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_ITERATIONS_KIND7)
+    p2.pack = SCHEMA_PACK_WORD
+    p2.index = 5
+    p2.required = True
+    p2.stage = SCHEMA_STAGE_CONSTRUCT
+    p2.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p2.text_read = 2
+    e.params.append(p2^)
+    # use_best_model
+    var p3 = SchemaParam("use_best_model", SCHEMA_TRUTHY)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p3.kind_texts[5] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_USE_BEST_MODEL_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_USE_BEST_MODEL_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_USE_BEST_MODEL_KIND7)
+    p3.pack = SCHEMA_PACK_WORD_BITS
+    p3.index = 0
+    p3.required = True
+    p3.stage = SCHEMA_STAGE_CONSTRUCT
+    p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p3^)
+    # boost_from_average
+    var p4 = SchemaParam("boost_from_average", SCHEMA_TRUTHY)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p4.kind_texts[5] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_BOOST_FROM_AVERAGE_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_BOOST_FROM_AVERAGE_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_BOOST_FROM_AVERAGE_KIND7)
+    p4.pack = SCHEMA_PACK_WORD_BITS
+    p4.index = 1
+    p4.required = True
+    p4.stage = SCHEMA_STAGE_CONSTRUCT
+    p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p4^)
+    # table
+    var p5 = SchemaParam("table", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p5.kind_texts[5] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_KIND5)
+    p5.kind_texts[6] = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_KIND6)
+    p5.refuse_truthy = True
+    p5.refuse_text = String(SCHEMA_TEXT_FNENSEMBLECATBOOSTAUTOLEARNINGRATE_TABLE_REFUSE)
+    p5.stage = SCHEMA_STAGE_CONSTRUCT
+    p5.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p5^)
+    return e^
+
+
+def _layout_0() -> FunctionLayout:
+    """ensemble.catboost_auto_learning_rate: its call layout (core/schema/functions/ensemble.json)."""
+    var lay = FunctionLayout(String("catboost_auto_learning_rate"), String("ensemble.catboost_auto_learning_rate"), String("mojolearn.gbdt.autorate.v1"), 0, 0, 2, 4, 2)
+    var o0 = FunctionOutputSpec(String("learning_rate"), 0, 1, 0, 0)
+    o0.capacity_slot = 2
+    o0.elements = 1
+    lay.outputs.append(o0^)
+    var o1 = FunctionOutputSpec(String("has_rate"), 0, 3, 0, -1)
+    o1.from_result = True
+    lay.outputs.append(o1^)
+    lay.devices = 3
+    lay.modes = 3
+    lay.texts.append(FunctionTextSpec(String("loss"), 1, 3))
+    return lay^
+
+
+def _params_1() -> SchemaEstimator:
+    """host_model: its params (core/schema/functions/host.json)."""
+    var e = SchemaEstimator("host_model", -1, 0, 8)
+    e.function = String("")
+    e.devices = 2
+    e.modes = 2
+    # path
+    var p0 = SchemaParam("path", SCHEMA_IGNORED)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNHOSTMODEL_PATH_KIND7)
+    p0.required = True
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    return e^
+
+
+def _layout_1() -> FunctionLayout:
+    """host_model: its call layout (core/schema/functions/host.json)."""
+    var lay = FunctionLayout(String("host_model"), String("host_model"), String("mojolearn.runtime.v1"), 10, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 2
+    lay.modes = 2
+    lay.c_pending = String(SCHEMA_TEXT_FN_HOST_MODEL_CPENDING)
+    lay.texts.append(FunctionTextSpec(String("path"), 1, 1))
+    return lay^
+
+
+def _params_2() -> SchemaEstimator:
+    """host_predict: its params (core/schema/functions/host.json)."""
+    var e = SchemaEstimator("host_predict", -1, 0, 8)
+    e.function = String("")
+    e.devices = 2
+    e.modes = 2
+    # path
+    var p0 = SchemaParam("path", SCHEMA_IGNORED)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNHOSTPREDICT_PATH_KIND7)
+    p0.required = True
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    return e^
+
+
+def _layout_2() -> FunctionLayout:
+    """host_predict: its call layout (core/schema/functions/host.json)."""
+    var lay = FunctionLayout(String("host_predict"), String("host_predict"), String("mojolearn.runtime.v1"), 11, 0, 4, 8, 0)
+    lay.dims.append(String("n"))
+    lay.dim_slots.append(4)
+    lay.dims.append(String("k"))
+    lay.dim_slots.append(5)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_F32, 0, 2, 3)
+    a0.role = String("x")
+    a0.dim0 = 0
+    a0.dim1 = 1
+    lay.arrays.append(a0^)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 2
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 2
+    lay.modes = 2
+    lay.c_pending = String(SCHEMA_TEXT_FN_HOST_PREDICT_CPENDING)
+    lay.texts.append(FunctionTextSpec(String("path"), 1, 1))
+    return lay^
+
+
+def _params_3() -> SchemaEstimator:
+    """host_predict_proba: its params (core/schema/functions/host.json)."""
+    var e = SchemaEstimator("host_predict_proba", -1, 0, 8)
+    e.function = String("")
+    e.devices = 2
+    e.modes = 2
+    # path
+    var p0 = SchemaParam("path", SCHEMA_IGNORED)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNHOSTPREDICTPROBA_PATH_KIND7)
+    p0.required = True
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    return e^
+
+
+def _layout_3() -> FunctionLayout:
+    """host_predict_proba: its call layout (core/schema/functions/host.json)."""
+    var lay = FunctionLayout(String("host_predict_proba"), String("host_predict_proba"), String("mojolearn.runtime.v1"), 12, 0, 4, 8, 0)
+    lay.dims.append(String("n"))
+    lay.dim_slots.append(4)
+    lay.dims.append(String("k"))
+    lay.dim_slots.append(5)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_F32, 0, 2, 3)
+    a0.role = String("x")
+    a0.dim0 = 0
+    a0.dim1 = 1
+    lay.arrays.append(a0^)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 2
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 2
+    lay.modes = 2
+    lay.c_pending = String(SCHEMA_TEXT_FN_HOST_PREDICT_PROBA_CPENDING)
+    lay.texts.append(FunctionTextSpec(String("path"), 1, 1))
+    return lay^
+
+
+def _params_4() -> SchemaEstimator:
+    """numeric_mode: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("numeric_mode", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    return e^
+
+
+def _layout_4() -> FunctionLayout:
+    """numeric_mode: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("numeric_mode"), String("numeric_mode"), String("mojolearn.runtime.v1"), 0, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_5() -> SchemaEstimator:
+    """vendor: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("vendor", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    return e^
+
+
+def _layout_5() -> FunctionLayout:
+    """vendor: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("vendor"), String("vendor"), String("mojolearn.runtime.v1"), 1, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_6() -> SchemaEstimator:
+    """gpu_arch: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("gpu_arch", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    return e^
+
+
+def _layout_6() -> FunctionLayout:
+    """gpu_arch: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("gpu_arch"), String("gpu_arch"), String("mojolearn.runtime.v1"), 2, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_7() -> SchemaEstimator:
+    """gpu_arch_how: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("gpu_arch_how", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    return e^
+
+
+def _layout_7() -> FunctionLayout:
+    """gpu_arch_how: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("gpu_arch_how"), String("gpu_arch_how"), String("mojolearn.runtime.v1"), 3, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_8() -> SchemaEstimator:
+    """runtime_report: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("runtime_report", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    return e^
+
+
+def _layout_8() -> FunctionLayout:
+    """runtime_report: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("runtime_report"), String("runtime_report"), String("mojolearn.runtime.v1"), 4, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 16384
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_9() -> SchemaEstimator:
+    """numeric_profile: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("numeric_profile", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    # use
+    var p0 = SchemaParam("use", SCHEMA_ENUM)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("inference"))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND7)
+    p0.pack = SCHEMA_PACK_WORD_BITS
+    p0.index = 3
+    p0.spellings.append("inference")
+    p0.codes.append(0.0)
+    p0.spellings.append("training")
+    p0.codes.append(1.0)
+    p0.enum_text = String(SCHEMA_TEXT_FNNUMERICPROFILE_USE_ENUM)
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    return e^
+
+
+def _layout_9() -> FunctionLayout:
+    """numeric_profile: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("numeric_profile"), String("numeric_profile"), String("mojolearn.runtime.v1"), 5, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_10() -> SchemaEstimator:
+    """set_numeric_profile: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("set_numeric_profile", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    # use
+    var p0 = SchemaParam("use", SCHEMA_ENUM)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("inference"))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_KIND7)
+    p0.pack = SCHEMA_PACK_WORD_BITS
+    p0.index = 3
+    p0.spellings.append("inference")
+    p0.codes.append(0.0)
+    p0.spellings.append("training")
+    p0.codes.append(1.0)
+    p0.enum_text = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_USE_ENUM)
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    # name
+    var p1 = SchemaParam("name", SCHEMA_IGNORED)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.kind_texts[0] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND2)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND4)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_FNSETNUMERICPROFILE_NAME_KIND7)
+    p1.required = True
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p1^)
+    return e^
+
+
+def _layout_10() -> FunctionLayout:
+    """set_numeric_profile: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("set_numeric_profile"), String("set_numeric_profile"), String("mojolearn.runtime.v1"), 6, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    lay.texts.append(FunctionTextSpec(String("name"), 1, 1))
+    return lay^
+
+
+def _params_11() -> SchemaEstimator:
+    """numeric_profiles: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("numeric_profiles", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    return e^
+
+
+def _layout_11() -> FunctionLayout:
+    """numeric_profiles: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("numeric_profiles"), String("numeric_profiles"), String("mojolearn.runtime.v1"), 7, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 16384
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_12() -> SchemaEstimator:
+    """numeric_profile_measured: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("numeric_profile_measured", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    # profile
+    var p0 = SchemaParam("profile", SCHEMA_IGNORED)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_PROFILE_KIND7)
+    p0.required = True
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    # vendor
+    var p1 = SchemaParam("vendor", SCHEMA_IGNORED)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.kind_texts[0] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND2)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_FNNUMERICPROFILEMEASURED_VENDOR_KIND7)
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p1^)
+    return e^
+
+
+def _layout_12() -> FunctionLayout:
+    """numeric_profile_measured: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("numeric_profile_measured"), String("numeric_profile_measured"), String("mojolearn.runtime.v1"), 8, 0, 4, 8, 0)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 0
+    o0.bound_add = 8192
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    lay.texts.append(FunctionTextSpec(String("profile"), 1, 1))
+    lay.texts.append(FunctionTextSpec(String("vendor"), 2, 2))
+    return lay^
+
+
+def _params_13() -> SchemaEstimator:
+    """digest: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("digest", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    return e^
+
+
+def _layout_13() -> FunctionLayout:
+    """digest: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("digest"), String("digest"), String("mojolearn.runtime.v1"), 9, 0, 4, 8, 0)
+    lay.dims.append(String("n"))
+    lay.dim_slots.append(4)
+    lay.dims.append(String("k"))
+    lay.dim_slots.append(5)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var a0 = FunctionArraySpec(String("value"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, FUNCTION_RANK_1_OR_2, 3)
+    a0.role = String("data")
+    a0.dim0 = 0
+    a0.dim1 = 1
+    a0.dtype_slot = 6
+    lay.arrays.append(a0^)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 2
+    o0.bound_add = 4096
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    lay.c_pending = String(SCHEMA_TEXT_FN_DIGEST_CPENDING)
+    return lay^
+
+
+def _params_14() -> SchemaEstimator:
+    """kpss_test: its params (core/schema/functions/tsa.json)."""
+    var e = SchemaEstimator("kpss_test", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    # device
+    var p0 = SchemaParam("device", SCHEMA_DEVICE)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND2)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNKPSSTEST_DEVICE_KIND7)
+    p0.enum_text = String(SCHEMA_TEXT_FNKPSSTEST_DEVICE_ENUM)
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    # d
+    var p1 = SchemaParam("d", SCHEMA_NUMBER)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    p1.kind_texts[3] = String(SCHEMA_TEXT_FNKPSSTEST_D_KIND3)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_FNKPSSTEST_D_KIND4)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_FNKPSSTEST_D_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_FNKPSSTEST_D_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_FNKPSSTEST_D_KIND7)
+    p1.pack = SCHEMA_PACK_WORD_BITS
+    p1.index = 2
+    p1.truncate = True
+    p1.stage = SCHEMA_STAGE_FIT_DATA
+    p1.value_stage = SCHEMA_STAGE_FIT_DATA
+    p1.text_read = 1
+    e.params.append(p1^)
+    # D
+    var p2 = SchemaParam("D", SCHEMA_NUMBER)
+    p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    p2.kind_texts[3] = String(SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND3)
+    p2.kind_texts[4] = String(SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND4)
+    p2.kind_texts[5] = String(SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND5)
+    p2.kind_texts[6] = String(SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND6)
+    p2.kind_texts[7] = String(SCHEMA_TEXT_FNKPSSTEST_CAP_D_KIND7)
+    p2.pack = SCHEMA_PACK_WORD_BITS
+    p2.index = 3
+    p2.truncate = True
+    p2.stage = SCHEMA_STAGE_FIT_DATA
+    p2.value_stage = SCHEMA_STAGE_FIT_DATA
+    p2.text_read = 1
+    e.params.append(p2^)
+    # s
+    var p3 = SchemaParam("s", SCHEMA_NUMBER)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    p3.kind_texts[3] = String(SCHEMA_TEXT_FNKPSSTEST_S_KIND3)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_FNKPSSTEST_S_KIND4)
+    p3.kind_texts[5] = String(SCHEMA_TEXT_FNKPSSTEST_S_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_FNKPSSTEST_S_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_FNKPSSTEST_S_KIND7)
+    p3.pack = SCHEMA_PACK_WORD_BITS
+    p3.index = 4
+    p3.truncate = True
+    p3.stage = SCHEMA_STAGE_FIT_DATA
+    p3.value_stage = SCHEMA_STAGE_FIT_DATA
+    p3.text_read = 1
+    e.params.append(p3^)
+    # pval_threshold
+    var p4 = SchemaParam("pval_threshold", SCHEMA_NUMBER)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String(""))
+    p4.kind_texts[3] = String(SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND3)
+    p4.kind_texts[4] = String(SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND4)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_FNKPSSTEST_PVAL_THRESHOLD_KIND7)
+    p4.pack = SCHEMA_PACK_WORD
+    p4.index = 7
+    p4.stage = SCHEMA_STAGE_FIT_DATA
+    p4.value_stage = SCHEMA_STAGE_FIT_DATA
+    p4.text_read = 2
+    e.params.append(p4^)
+    # return_statistic
+    var p5 = SchemaParam("return_statistic", SCHEMA_TRUTHY)
+    p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    p5.kind_texts[5] = String(SCHEMA_TEXT_FNKPSSTEST_RETURN_STATISTIC_KIND5)
+    p5.kind_texts[6] = String(SCHEMA_TEXT_FNKPSSTEST_RETURN_STATISTIC_KIND6)
+    p5.kind_texts[7] = String(SCHEMA_TEXT_FNKPSSTEST_RETURN_STATISTIC_KIND7)
+    p5.pack = SCHEMA_PACK_WORD_BITS
+    p5.index = 6
+    p5.stage = SCHEMA_STAGE_FIT_DATA
+    p5.value_stage = SCHEMA_STAGE_FIT_DATA
+    e.params.append(p5^)
+    return e^
+
+
+def _layout_14() -> FunctionLayout:
+    """kpss_test: its call layout (core/schema/functions/tsa.json)."""
+    var lay = FunctionLayout(String("kpss_test"), String("kpss_test"), String("mojolearn.tsa.stationarity.v1"), 0, 0, 5, 7, 1)
+    lay.dims.append(String("n"))
+    lay.dim_slots.append(0)
+    lay.dims.append(String("k"))
+    lay.dim_slots.append(1)
+    var a0 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_1_OR_2, 0)
+    a0.role = String("data")
+    a0.dim0 = 0
+    a0.dim1 = 1
+    a0.shape_text = String(SCHEMA_TEXT_FN_KPSS_TEST_Y_SHAPE_TEXT)
+    a0.column_major = True
+    lay.arrays.append(a0^)
+    var o0 = FunctionOutputSpec(String("stationary"), 1, 4, 1, 1)
+    o0.dim0 = 1
+    lay.outputs.append(o0^)
+    var o1 = FunctionOutputSpec(String("statistic"), 1, 0, 1, 2)
+    o1.dim0 = 1
+    o1.when_slot = 6
+    o1.when_value = 0
+    o1.when_equal = False
+    lay.outputs.append(o1^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_15() -> SchemaEstimator:
+    """select_d: its params (core/schema/functions/tsa.json)."""
+    var e = SchemaEstimator("select_d", -1, 0, 8)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    # device
+    var p0 = SchemaParam("device", SCHEMA_DEVICE)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNSELECTD_DEVICE_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNSELECTD_DEVICE_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNSELECTD_DEVICE_KIND2)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNSELECTD_DEVICE_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNSELECTD_DEVICE_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNSELECTD_DEVICE_KIND7)
+    p0.enum_text = String(SCHEMA_TEXT_FNSELECTD_DEVICE_ENUM)
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    # D
+    var p1 = SchemaParam("D", SCHEMA_NUMBER)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    p1.kind_texts[3] = String(SCHEMA_TEXT_FNSELECTD_D_KIND3)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_FNSELECTD_D_KIND4)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_FNSELECTD_D_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_FNSELECTD_D_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_FNSELECTD_D_KIND7)
+    p1.pack = SCHEMA_PACK_WORD_BITS
+    p1.index = 3
+    p1.truncate = True
+    p1.stage = SCHEMA_STAGE_FIT
+    p1.value_stage = SCHEMA_STAGE_FIT
+    p1.text_read = 1
+    e.params.append(p1^)
+    # d_max
+    var p2 = SchemaParam("d_max", SCHEMA_NUMBER)
+    p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p2.kind_texts[3] = String(SCHEMA_TEXT_FNSELECTD_D_MAX_KIND3)
+    p2.kind_texts[5] = String(SCHEMA_TEXT_FNSELECTD_D_MAX_KIND5)
+    p2.kind_texts[6] = String(SCHEMA_TEXT_FNSELECTD_D_MAX_KIND6)
+    p2.kind_texts[7] = String(SCHEMA_TEXT_FNSELECTD_D_MAX_KIND7)
+    p2.pack = SCHEMA_PACK_WORD_BITS
+    p2.index = 5
+    p2.truncate = True
+    p2.none_number = -1.0
+    p2.stage = SCHEMA_STAGE_FIT
+    p2.value_stage = SCHEMA_STAGE_FIT
+    p2.text_read = 1
+    e.params.append(p2^)
+    # s
+    var p3 = SchemaParam("s", SCHEMA_NUMBER)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    p3.kind_texts[3] = String(SCHEMA_TEXT_FNSELECTD_S_KIND3)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_FNSELECTD_S_KIND4)
+    p3.kind_texts[5] = String(SCHEMA_TEXT_FNSELECTD_S_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_FNSELECTD_S_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_FNSELECTD_S_KIND7)
+    p3.pack = SCHEMA_PACK_WORD_BITS
+    p3.index = 4
+    p3.truncate = True
+    p3.stage = SCHEMA_STAGE_FIT_DATA
+    p3.value_stage = SCHEMA_STAGE_FIT_DATA
+    p3.text_read = 1
+    e.params.append(p3^)
+    # pval_threshold
+    var p4 = SchemaParam("pval_threshold", SCHEMA_NUMBER)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String(""))
+    p4.kind_texts[3] = String(SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND3)
+    p4.kind_texts[4] = String(SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND4)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_FNSELECTD_PVAL_THRESHOLD_KIND7)
+    p4.pack = SCHEMA_PACK_WORD
+    p4.index = 7
+    p4.stage = SCHEMA_STAGE_FIT_DATA
+    p4.value_stage = SCHEMA_STAGE_FIT_DATA
+    p4.text_read = 2
+    e.params.append(p4^)
+    return e^
+
+
+def _layout_15() -> FunctionLayout:
+    """select_d: its call layout (core/schema/functions/tsa.json)."""
+    var lay = FunctionLayout(String("select_d"), String("select_d"), String("mojolearn.tsa.stationarity.v1"), 1, 0, 5, 7, 1)
+    lay.dims.append(String("n"))
+    lay.dim_slots.append(0)
+    lay.dims.append(String("k"))
+    lay.dim_slots.append(1)
+    var a0 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_1_OR_2, 0)
+    a0.role = String("data")
+    a0.dim0 = 0
+    a0.dim1 = 1
+    a0.shape_text = String(SCHEMA_TEXT_FN_SELECT_D_Y_SHAPE_TEXT)
+    a0.column_major = True
+    lay.arrays.append(a0^)
+    var o0 = FunctionOutputSpec(String("d"), 1, 2, 1, 3)
+    o0.dim0 = 1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^

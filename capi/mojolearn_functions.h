@@ -6,7 +6,139 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 0
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 478723978998431777LL
+#define MOJOLEARN_FUNCTION_COUNT 16
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 416756556006838937LL
+
+#define MOJOLEARN_FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE "ensemble.catboost_auto_learning_rate"
+/* ensemble.catboost_auto_learning_rate: The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  loss                 ignored                construct default null
+ *   value  n_rows               number                 construct default null
+ *   value  iterations           number                 construct default null
+ *   value  use_best_model       truthy                 construct default null
+ *   value  boost_from_average   truthy                 construct default null
+ *   value  table                refuse_unless_default  construct default null
+ *   output learning_rate        scalar F64 
+ *   output has_rate             scalar I64 
+ */
+
+#define MOJOLEARN_FN_HOST_MODEL "host_model"
+/* host_model: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
+ *   (not served by the C library yet: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does)
+ *   devices cpu, modes identical
+ *   value  path                 ignored                construct default null
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_HOST_PREDICT "host_predict"
+/* host_predict: Predict on the CPU with a saved model: host_model(path).predict(X).
+ *   (not served by the C library yet: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does)
+ *   devices cpu, modes identical
+ *   array  X                    x          F32 [n,k]
+ *   value  path                 ignored                construct default null
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_HOST_PREDICT_PROBA "host_predict_proba"
+/* host_predict_proba: Class probabilities on the CPU from a saved classifier: host_model(path).predict_proba(X).
+ *   (not served by the C library yet: NotImplementedError: mojolearn core C API: host_model, host_predict and host_predict_proba read a saved model file through the core's archive load (mojolearn_model_load, lane S1), which this library does not serve yet; a C caller loads the file's bytes with mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_CPU, ...) on the CPU library once it does)
+ *   devices cpu, modes identical
+ *   array  X                    x          F32 [n,k]
+ *   value  path                 ignored                construct default null
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_NUMERIC_MODE "numeric_mode"
+/* numeric_mode: The numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one mode, so this is also the mode every estimator of it runs in.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_VENDOR "vendor"
+/* vendor: The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_GPU_ARCH "gpu_arch"
+/* gpu_arch: The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_GPU_ARCH_HOW "gpu_arch_how"
+/* gpu_arch_how: How the GPU architecture of this core library was chosen, as a sentence; null for Apple GPUs. JSON text.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_RUNTIME_REPORT "runtime_report"
+/* runtime_report: What this core library is, as a JSON object with the keys of the Python package's runtime_report (version, vendor, numeric_mode, default_mode, code_mode, code_kind, cpu_only, gpu_arch, gpu_arch_how, vendor_how, and the file keys, which a core library answers as null or empty), plus library and schema_hash.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_NUMERIC_PROFILE "numeric_profile"
+/* numeric_profile: The numeric profile used when a call names none: the number format the matrix products of the neural models compute in. The inference default is 'fixed15_v1' (or MOJOLEARN_NUMERIC_PROFILE, or what set_numeric_profile set) and the training default 'fp32_v1'. JSON text.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  use                  enum                   construct default "inference"
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_SET_NUMERIC_PROFILE "set_numeric_profile"
+/* set_numeric_profile: Set the process-wide default numeric profile for 'inference' or 'training' and return the previous one. The name is checked at once: a profile that is not registered, or not available for that use, is refused here. Only 'fp32_v1' is available for training. JSON text.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  use                  enum                   construct default "inference"
+ *   value  name                 ignored                construct default null
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_NUMERIC_PROFILES "numeric_profiles"
+/* numeric_profiles: Every registered numeric profile, the baseline first: one record per profile with its name, default and training_default flags, inference and training availability, products, computes, default_for, the measured quality, a note and the measured speed rows per vendor. JSON text (an array of objects).
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_NUMERIC_PROFILE_MEASURED "numeric_profile_measured"
+/* numeric_profile_measured: Measured speed of a numeric profile relative to 'fp32_v1': with vendor None an object from vendor to its row; with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is the range of the profile's time over fp32_v1's on the same shapes. JSON text.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  profile              ignored                construct default null
+ *   value  vendor               ignored                construct default null
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_DIGEST "digest"
+/* digest: The hash of an array, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same array (a Result holding it as value_). In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
+ *   (not served by the C library yet: NotImplementedError: mojolearn core C API: digest(value) waits for the array's rank word (rank_pack: (n,) and (n, 1) hash differently in Python); the body is core/runtime_fn_entry.mojo runtime_digest_array. A fitted model's digest is mojolearn_member_digest; a scalar, text, container or result object is not given to this function yet)
+ *   devices cpu, gpu, modes identical, fast
+ *   array  value                data       F32/F64/I32/I64 [n] or [n,k]
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_KPSS_TEST "kpss_test"
+/* kpss_test: KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [n] or [n,k]
+ *   value  device               device                 construct default null
+ *   value  d                    number                 fit_data  default 0
+ *   value  D                    number                 fit_data  default 0
+ *   value  s                    number                 fit_data  default 0
+ *   value  pval_threshold       number                 fit_data  default 0.05
+ *   value  return_statistic     truthy                 fit_data  default false
+ *   output stationary           array  U8 [k]
+ *   output statistic            array  F32 [k]
+ */
+
+#define MOJOLEARN_FN_SELECT_D "select_d"
+/* select_d: Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32 [n] or [n,k]
+ *   value  device               device                 construct default null
+ *   value  D                    number                 fit       default 0
+ *   value  d_max                number                 fit       default null
+ *   value  s                    number                 fit_data  default 0
+ *   value  pval_threshold       number                 fit_data  default 0.05
+ *   output d                    array  I32 [k]
+ */
 
 #endif /* MOJOLEARN_FUNCTIONS_H */

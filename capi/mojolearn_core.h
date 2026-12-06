@@ -630,6 +630,9 @@ typedef struct mojolearn_sparse {
 /* ABI 10 (decision (g), C_LIBRARY_SPARSE_INPUT.md 2.4): the method's X may be a sparse descriptor (mojolearn_sparse,
  * MOJOLEARN_LAYOUT_SPARSE). 4096, not the design's 2048, which MOJOLEARN_INPUT_Y_OPTIONAL took first. */
 #define MOJOLEARN_INPUT_SPARSE 4096
+/* ABI 10 (lane audit-p3-m-xcl X3; schema "y:batch[n,c]"): y is handed to the member AS GIVEN (no label encoding, no
+ * cast): Harmony's batch covariates. SCHEMA_INPUT_Y_RAW in core/member_schema_types.mojo. */
+#define MOJOLEARN_INPUT_Y_RAW 8192
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0

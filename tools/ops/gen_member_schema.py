@@ -4333,7 +4333,13 @@ def signature_problems(estimators):
             inputs = [str(i).split(":")[0] for i in m.get("inputs", [])]
             data = {"self", "y", "Y"} | set(inputs)
             undefaulted = fn.args.args[:len(fn.args.args) - len(fn.args.defaults)]
-            by_position = {a.arg for a in undefaulted[1:1 + len(inputs)]}
+            # (orchestrator, first run on wave 1: only the inputs Python does NOT name are matched by position:
+            # ARIMA.forecast(self, steps, exog=None) names its one input `exog`, so `steps` is a required keyword,
+            # not the data)
+            named = {a.arg for a in fn.args.args} | {a.arg for a in fn.args.kwonlyargs}
+            unnamed = [i for i in inputs if i not in named]
+            free = [a for a in undefaulted[1:] if a.arg not in inputs]
+            by_position = {a.arg for a in free[:len(unnamed)]}
             py_kw = {a.arg: None for a in undefaulted if a.arg not in data and a.arg not in by_position}
             py_kw.update({a.arg: d for a, d in zip(defaulted, fn.args.defaults)})
             py_kw.update({a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)})

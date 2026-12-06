@@ -22,7 +22,7 @@ umap(n_neighbors = 15, n_components = 2, ..., min_dist = 0.1, spread = 1.0, n_ep
 \item{negative_sample_rate}{Negative samples per positive sample (default 5).}
 \item{a}{Curve parameter a; None fits it from min_dist and spread (default NULL).}
 \item{b}{Curve parameter b; None fits it from min_dist and spread (default NULL).}
-\item{metric_kwds}{Metric arguments; only \{'p': value\} with metric='minkowski' (default NULL).}
+\item{metric_kwds}{Metric arguments; only \{'p': value\} with metric='minkowski' (p > 0, default 2.0) (default NULL).}
 \item{target_n_neighbors}{Neighbors of the target graph; -1 uses `n_neighbors` (default -1).}
 \item{target_metric}{Metric of a supervised target: 'categorical', 'l2' or 'euclidean' (default "categorical").}
 \item{target_weight}{Weight of the target in the graph, in [0, 1] (default 0.5).}
