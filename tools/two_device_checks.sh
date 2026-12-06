@@ -30,8 +30,10 @@ export MOJOLEARN_SKIP_BUILD_GATE=1 PYTHONPATH="$ROOT/python${PYTHONPATH:+:$PYTHO
 export MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1}
 BUILD_UNITS=${MOJOLEARN_BUILD_JOBS:-auto}
 if [ "$BUILD_UNITS" = auto ]; then
-    BUILD_UNITS=$(python3 tools/build_sizing.py --jobs auto --shell 2>/dev/null | sed -n 's/^BUILD_JOBS=//p')
-    [ -n "$BUILD_UNITS" ] || BUILD_UNITS=$(nproc)
+    # A refusal (too little memory for two units, or a refused thread count: its reason is printed above) builds
+    # one unit at a time, never every core at once.
+    BUILD_UNITS=$(python3 tools/build_sizing.py --jobs auto --shell | sed -n 's/^BUILD_JOBS=//p')
+    [ -n "$BUILD_UNITS" ] || { echo "build sizing refused or failed: one unit at a time" >&2; BUILD_UNITS=1; }
 fi
 echo "two-device builds: $BUILD_UNITS unit(s) at once x $MOJOLEARN_COMPILE_JOBS compiler thread(s) per unit"
 # The checks refuse to run off a RunPod box (`RUNPOD_POD_ID` empty); the queue

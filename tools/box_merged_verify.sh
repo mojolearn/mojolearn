@@ -16,7 +16,9 @@
 # override individual sets.
 # Old installed sets are preserved under previous/ before new sets activate.
 #
-# SMALL COMPILES (2026-11-04). Each set builds ONE GROUP AT A TIME through
+# SMALL COMPILES (2026-11-04). Each set builds its groups through (BOX_BUILD_UNITS
+# at once since 2026-12-06, each its own log under build-<set>/, joined into
+# build-<set>.log in plan order when the set is done)
 # tools/bincache.py (key rule closure-v2: the group's own import closure, the
 # variables its inputs read, the toolchain, the box OS): a group whose key is
 # in the box's hot directory (BOX_BINCACHE_HOT_DIR, default
@@ -140,8 +142,10 @@ done
 # recorded merged-group peak per unit), else nproc.
 BUILD_UNITS=${BOX_BUILD_UNITS:-}
 if [ -z "$BUILD_UNITS" ]; then
-  BUILD_UNITS=$(python3 tools/build_sizing.py --jobs auto --layout merged --shell 2>/dev/null | sed -n 's/^BUILD_JOBS=//p')
-  [ -n "$BUILD_UNITS" ] || BUILD_UNITS=$(nproc 2>/dev/null || echo 1)
+  # A refusal (a box too small for two merged units at their recorded peak, or a refused thread count) builds one
+  # group at a time: never every core at once, which is what the memory bound exists to prevent.
+  BUILD_UNITS=$(python3 tools/build_sizing.py --jobs auto --layout merged --shell | sed -n 's/^BUILD_JOBS=//p')
+  [ -n "$BUILD_UNITS" ] || { st "build sizing refused or failed (tools/build_sizing.py above): one group at a time"; BUILD_UNITS=1; }
 fi
 [[ $BUILD_UNITS =~ ^[1-9][0-9]{0,2}$ ]] || die "BOX_BUILD_UNITS must be 1..999"
 st "label $LABEL gpus=$NGPU; concurrent sets=1; groups at once=$BUILD_UNITS; compiler threads per group gpu=$GPU_COMPILE_JOBS host=$HOST_COMPILE_JOBS"
@@ -215,22 +219,29 @@ mb() {
   local plan
   plan=$("$PY" tools/merged_bindings.py plan --dir "$dir" --platform linux --byte-lm 1) && [ -n "$plan" ] || rc=2
   # The set's groups are independent units (each its own .so, root and cache key): BUILD_UNITS at once, one
-  # compiler thread each; each group's exit code goes to its own file and the first non-zero decides rc.
-  mkdir -p "$O/rc-$tag"
+  # compiler thread each. Each group writes its OWN log, time record and exit code under build-$tag/ (units side
+  # by side must never append to one file); once all are done they are joined into build-$tag.log and
+  # build-$tag.time in plan order, so the readers below and the evidence keep one file per set. The first
+  # non-zero exit decides rc; a group that left no exit code counts as 2.
+  rm -rf "$O/build-$tag"; mkdir -p "$O/build-$tag"
   if [ "$rc" = 0 ]; then
     while read -r stem cls members; do
       group_args "$kind" "$stem" "$dir"
       local cmd=(env "${GENV[@]}" MOJOLEARN_BINCACHE_OUTPUTS="$STAGE/$dir/$stem.so" pixi run -q python3 tools/bincache.py
         build bindings/merged_build.sh "${GARGS[@]}")
       printf '%q ' "${cmd[@]}" >> "$O/build-$tag.command"; printf '\n' >> "$O/build-$tag.command"
-      ( "${TIMEV[@]}" "${cmd[@]}" >> "$O/build-$tag.log" 2>> "$O/build-$tag.time"; echo $? > "$O/rc-$tag/$stem" ) &
+      ( "${TIMEV[@]}" "${cmd[@]}" < /dev/null > "$O/build-$tag/$stem.log" 2> "$O/build-$tag/$stem.time"
+        echo $? > "$O/build-$tag/$stem.rc" ) &
       n=$((n + 1))
+      # `wait -n` (bash 4.3+) returns as soon as one group ends; `|| true`: its status is the group's, read below.
       while [ "$(jobs -rp | wc -l)" -ge "$BUILD_UNITS" ]; do wait -n || true; done
     done <<< "$plan"
     wait
     while read -r stem cls members; do
       local r
-      r=$(cat "$O/rc-$tag/$stem" 2>/dev/null || echo 2)
+      r=$(cat "$O/build-$tag/$stem.rc" 2>/dev/null || echo 2)
+      { echo "== group $stem rc=$r"; cat "$O/build-$tag/$stem.log" 2>/dev/null; } >> "$O/build-$tag.log"
+      cat "$O/build-$tag/$stem.time" >> "$O/build-$tag.time" 2>/dev/null
       [ "$rc" != 0 ] || [ "$r" = 0 ] || rc=$r
     done <<< "$plan"
   fi
