@@ -76,6 +76,7 @@ from bindings.gpr_member_public_door import (
     gp_member_own, gp_member_route_of, gp_query_freeze, _field_address, gp_kernel_key, gp_hold_key_keep, gp_lendable,
     gp_prior_readonly,
 )
+from bindings.gp_svm_gp_state_door import gp_state_forget
 from core.member_abi import MEMBER_REFS_LENT
 
 comptime _NAME = "mojolearn GaussianProcessClassifier"
@@ -495,6 +496,10 @@ def _gpc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     var state = _gpc_state(fields, context, plan, True, True, x_lent)
     var owner = _gpc_pack_views(model, fields, context, binding, plan, state, route_pins, x_lent,
         PythonObject(None), False)
+    # THE MISS RELEASE (lane audit-t2misc, 2026-12-06): the public door's admission record (`gp_state_remember`,
+    # made before this import) pins the replaced state's views and so its owner and device lease; the fields were
+    # just re-pointed, so it is dropped once here (bindings/gpr_member_public_door.mojo `_gpr_hold`, same reason).
+    gp_state_forget(model)
     held.plan = plan^
     held.state = state
     held.keeper = owner

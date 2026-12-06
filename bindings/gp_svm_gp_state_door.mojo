@@ -216,7 +216,8 @@ def _gp_classes_settled(mut mods: NativeModules, classes: PythonObject, context:
 
 
 def gp_state_forget(model: PythonObject) raises:
-    """A fit replaces the fitted state: release the record now."""
+    """A fit replaces the fitted state, or a query's hold imported a new state and re-pointed the fields (its key
+    pins the old fields' values, and through them the old state's owner): release the record now."""
     gpsvm_side_drop(_GP_STATE_SLOT, model)
     gpsvm_side_drop(_GP_PACK_SLOT, model)
 
