@@ -20,7 +20,7 @@
 #   MOJOLEARN_NUMERIC_MODE          identical only (the default); anything else is refused
 #   MOJOLEARN_TARGET_COLUMN         cpu only (the default); anything else is refused
 #   MOJOLEARN_GPU_ARCHS             refused on Linux: a CPU build takes no GPU arch
-#   MOJOLEARN_COMPILE_JOBS          compile jobs; unset: the host's cores on Linux, 2 elsewhere (bindings/compile_jobs.sh)
+#   MOJOLEARN_COMPILE_JOBS          compiler threads; unset: 1 everywhere, above 1 refused (bindings/compile_jobs.sh)
 #   MOJOLEARN_BUILD_EXTRA_DEFINES   trial defines, e.g. "-D MOJOLEARN_HOST_SABOTAGE=1"
 #                                   (the gate's negative control for the routed
 #                                   set; the byte LM's is

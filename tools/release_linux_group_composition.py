@@ -29,7 +29,7 @@ PREFIX = 'mojolearn/' + LEG + '/'
 HOST_RUNPATH = '$ORIGIN/../.libs:$ORIGIN/../cuda/.libs:$ORIGIN/../hip/.libs:$ORIGIN/.libs'
 DEVICE_RUNPATH = '$ORIGIN/../.libs:$ORIGIN/../../.libs:$ORIGIN/../../../.libs'
 #: The gfx942 groups' compiler threads: one thread per unit (Andrew 2026-12-06; bindings/linux/build_sets.sh
-#: AMD_COMPILE_JOBS_DEFAULT), was '8'.
+#: GPU_COMPILE_JOBS, tools/release_reuse.py amd_compile_jobs), was '8'.
 AMD_COMPILE_JOBS = '1'
 RUNTIME = {'libAsyncRTMojoBindings.so', 'libAsyncRTRuntimeGlobals.so',
            'libKGENCompilerRTShared.so', 'libMSupportGlobals.so', 'libMojolearnMath.so'}

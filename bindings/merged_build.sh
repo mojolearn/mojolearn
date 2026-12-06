@@ -234,9 +234,10 @@ while read -r stem cls members; do
         set -- pixi run mojo
     fi
     # Compile jobs: bindings/compile_jobs.sh (sourced at the top), the one
-    # rule every build script uses: MOJOLEARN_COMPILE_JOBS when set, else ONE
-    # compiler thread (Andrew 2026-12-06: a build at the compiler's default
-    # thread count came out with wrong constants). The cores are filled by the
+    # rule every build script uses: ONE compiler thread (Andrew 2026-12-06: a
+    # build at the compiler's default thread count came out with wrong
+    # constants; MOJOLEARN_COMPILE_JOBS above one is refused there unless
+    # MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1). The cores are filled by the
     # caller running several groups at once (bindings/linux/build_sets.sh,
     # tools/build_sizing.py); the groups of one call here run one after another.
     jobs="$MOJOLEARN_COMPILE_JOBS_RESOLVED"

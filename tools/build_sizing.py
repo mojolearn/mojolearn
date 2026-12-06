@@ -31,9 +31,16 @@ per-binding scripts) uses PER_JOB_GIB below; `--layout merged` (one compile per
 merged group, bindings/merged_groups.json) uses MERGED_UNIT_GIB, the largest
 recorded merged-group peak (tools/release_github_build.py UNIT_PEAK_GIB: 13 GiB,
 the identical `_mojolearn_native`, `_trees` and `_sequence` groups on a free
-runner). Both were measured at two compiler workers per unit; a one-thread unit
-peaks no higher (fewer threads hold fewer functions in flight), so they bound
-the one-thread count safely until a one-thread build records its own peaks.
+runner: run 40340886439 at 216d04c7c, 2026-10-26, cgroup peaks 13.24 GiB).
+Both figures were MEASURED AT MORE THAN ONE COMPILER THREAD PER UNIT (two, or
+the runner's cores). That a one-thread unit peaks no higher is an ASSUMPTION,
+not a measurement (the reasoning: fewer threads hold fewer functions in
+flight). The first one-thread builds measure it: the GitHub release build's
+shard memory records (GHA/memory.txt per shard, tools/gha_release_box.sh) and
+the box guards' telemetry.peak_rss_bytes (full46-build.log); re-record
+RECORDED_UNIT_PEAK_GIB / UNIT_PEAK_GIB and these two constants from them.
+The units of one build now run side by side, so a box's peak is the sum of
+the units running at once, which is what jobs x per-unit GiB bounds.
 
 History of the old rule, min(16, usable_cores // 2, floor(0.6 x GiB / 3))
 (40d81348bb): the // 2 was the same two-workers-per-job conversion; the 16
@@ -95,6 +102,9 @@ RESERVE_GIB = MARGIN_GIB + GUARD_FLOOR_GIB
 WORKERS_PER_JOB = 1
 # Sanity ceiling only (the shell scripts and the guards accept up to it).
 MAX_JOBS = 128
+# The largest RSS cap the build guards accept (tools/nvidia_serial_guard.py and tools/amd_serial_guard.py
+# RSS_GIB_MAX): the unit count is held so that per-unit GiB x units + MARGIN_GIB stays inside it.
+GUARD_RSS_GIB_MAX = 512
 # The laptop's rule, unchanged (darwin): min(16, cores // 2, 0.6 x GiB / per job).
 LAPTOP_MAX_JOBS = 16
 LAPTOP_MEMORY_FRACTION = 0.6
@@ -162,15 +172,28 @@ def cgroup_memory_headroom(root='/sys/fs/cgroup'):
 
 
 def mem_available(meminfo='/proc/meminfo'):
+    if meminfo == '/proc/meminfo' and sys.platform == 'darwin':
+        # A hosted macOS runner (.github/workflows/cpu-identity-gate.yml sizes its host builds here): no
+        # /proc/meminfo; the machine's memory, which the darwin rule takes a fraction of (LAPTOP_MEMORY_FRACTION).
+        import subprocess
+        return int(subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True,
+                                  check=True).stdout.strip())
     for line in Path(meminfo).read_text().splitlines():
         if line.startswith('MemAvailable:'):
             return int(line.split()[1]) * 1024
     raise RuntimeError('MemAvailable missing from ' + meminfo)
 
 
+def usable_cpus():
+    """The CPUs this process may run on: its affinity on Linux, the CPU count where there is none (macOS)."""
+    if hasattr(os, 'sched_getaffinity'):
+        return len(os.sched_getaffinity(0))
+    return os.cpu_count() or 1
+
+
 def box_resources(meminfo='/proc/meminfo', cgroup_root='/sys/fs/cgroup'):
     """(usable_cores, available_bytes) for this process on this box."""
-    cores = len(os.sched_getaffinity(0))
+    cores = usable_cpus()
     quota = cgroup_cpu_limit(cgroup_root)
     if quota is not None:
         cores = min(cores, quota)
@@ -182,13 +205,21 @@ def box_resources(meminfo='/proc/meminfo', cgroup_root='/sys/fs/cgroup'):
 
 
 def compile_threads(env=None):
-    """Compiler threads per unit: MOJOLEARN_COMPILE_JOBS when set (a positive integer), else 1 -- the same rule as
-    bindings/compile_jobs.sh, which every unit's compile line reads."""
-    text = (os.environ if env is None else env).get('MOJOLEARN_COMPILE_JOBS', '').strip()
+    """Compiler threads per unit: 1, or MOJOLEARN_COMPILE_JOBS when set -- the same rule as
+    bindings/compile_jobs.sh (mojolearn_compile_jobs_check), which every unit's compile line reads: a value above
+    one is refused unless MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1 (more than one thread is known to miscompile), so a
+    leg sizes nothing for a build its units would refuse."""
+    env = os.environ if env is None else env
+    text = env.get('MOJOLEARN_COMPILE_JOBS', '').strip()
     if not text:
         return WORKERS_PER_JOB
     if not text.isdigit() or text.startswith('0'):
         raise ValueError("MOJOLEARN_COMPILE_JOBS='%s' is not a positive integer" % text)
+    if text != '1' and env.get('MOJOLEARN_REPRODUCE_COMPILER_DEFECT', '') != '1':
+        raise ValueError("MOJOLEARN_COMPILE_JOBS=%s refused: more than one compiler thread is known to build wrong "
+                         "constants (bindings/compile_jobs.sh); unset it, or set "
+                         "MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1 to reproduce the defect or test a fixed compiler"
+                         % text)
     return int(text)
 
 
@@ -200,7 +231,11 @@ def _limits(cores, mem_gib, per_job_gib, platform, threads=WORKERS_PER_JOB):
     # Units x threads per unit = every usable core (a partial last unit rounds up, so no core idles).
     by_cores = -(-cores // threads) if cores >= 1 else 0
     by_memory = math.floor(max(0.0, mem_gib - RESERVE_GIB) / per_job_gib)
-    return by_cores, by_memory, MAX_JOBS
+    # The RSS cap this record hands the guards (per-unit GiB x units + MARGIN_GIB) must stay inside the 1..512 GiB
+    # they accept (GUARD_RSS_GIB_MAX): at 13 GiB a merged unit that is 39 units, which a box with 40+ cores and
+    # 530+ GiB would otherwise pass, and its guard would refuse the whole build.
+    ceiling = max(1, min(MAX_JOBS, int((GUARD_RSS_GIB_MAX - MARGIN_GIB) // per_job_gib)))
+    return by_cores, by_memory, ceiling
 
 
 def size_build(cores, available_bytes, per_job_gib=PER_JOB_GIB, override=None, platform=None,

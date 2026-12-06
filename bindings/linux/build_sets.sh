@@ -63,9 +63,11 @@ if [[ "${MOJOLEARN_GPU_ARCHS:-}" == gfx* ]] && ! python3 "$REPO/bindings/linux/h
     || { echo 'REFUSING: no llvm-objdump with the amdgcn target for the AMD IDENTICAL audit (set MOJOLEARN_LLVM_OBJDUMP)' >&2; exit 2; }
 fi
 PIXI_ENV="${MOJOLEARN_BUILD_PIXI_ENV:-gbmbench}"
-# Compiler threads per unit: MOJOLEARN_COMPILE_JOBS (the override), else 1.
-COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}"
-[[ "$COMPILE_JOBS" =~ ^[1-9][0-9]?$ && "$COMPILE_JOBS" -le 32 ]] || { echo 'MOJOLEARN_COMPILE_JOBS must be 1..32' >&2; exit 2; }
+# Compiler threads per unit: 1, through the one gate (bindings/compile_jobs.sh: a value above one is refused unless
+# MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1), checked here before anything is sized or built.
+. "$REPO/bindings/compile_jobs.sh"
+COMPILE_JOBS=$MOJOLEARN_COMPILE_JOBS_RESOLVED
+[[ "$COMPILE_JOBS" -le 32 ]] || { echo 'MOJOLEARN_COMPILE_JOBS must be 1..32' >&2; exit 2; }
 export MOJOLEARN_COMPILE_JOBS=$COMPILE_JOBS
 # Units at once: MOJOLEARN_BUILD_JOBS, else (unset or auto) sized from this box
 # by tools/build_sizing.py once this is known to be the Linux build host (below).
@@ -112,9 +114,10 @@ export MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
 # successful eight-worker build and the repeated GMM result comparison. Since
 # 2026-12-06 every set (NVIDIA, AMD, and the host bindings, which therefore
 # stay byte-identical across the NVIDIA and AMD sets for pack_wheel.py) uses
-# COMPILE_JOBS. tools/release_reuse.py amd_compile_jobs reads this line and
-# the same variables, so a release's identity names the worker count.
-AMD_COMPILE_JOBS_DEFAULT=1
+# COMPILE_JOBS. tools/release_reuse.py amd_compile_jobs reads the same
+# variables, so a release's identity names the worker count. (The
+# AMD_COMPILE_JOBS_DEFAULT line it also read was removed on 2026-12-06: with
+# every set at COMPILE_JOBS it decided nothing.)
 GPU_COMPILE_JOBS=$COMPILE_JOBS
 HOST_COMPILE_JOBS=$COMPILE_JOBS
 # (an if and no nested ${..:-$X}, not a case: tools/release_reuse.py shell_view
@@ -123,8 +126,8 @@ if [[ "${MOJOLEARN_GPU_ARCHS:-}" == gfx* ]]; then
   GPU_COMPILE_JOBS="${MOJOLEARN_AMD_COMPILE_JOBS:-}"
   [[ -n "$GPU_COMPILE_JOBS" ]] || GPU_COMPILE_JOBS=$COMPILE_JOBS
 fi
-[[ "$GPU_COMPILE_JOBS" =~ ^[1-9][0-9]?$ && "$GPU_COMPILE_JOBS" -le 32 ]] \
-  || { echo 'MOJOLEARN_AMD_COMPILE_JOBS must be 1..32' >&2; exit 2; }
+GPU_COMPILE_JOBS=$(mojolearn_compile_jobs_check "$GPU_COMPILE_JOBS" MOJOLEARN_AMD_COMPILE_JOBS) || exit 2
+[[ "$GPU_COMPILE_JOBS" -le 32 ]] || { echo 'MOJOLEARN_AMD_COMPILE_JOBS must be 1..32' >&2; exit 2; }
 CORES_PER_JOB=$(( GPU_COMPILE_JOBS > HOST_COMPILE_JOBS ? GPU_COMPILE_JOBS : HOST_COMPILE_JOBS ))
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1

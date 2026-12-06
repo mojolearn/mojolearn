@@ -242,21 +242,13 @@ def linux_compile_jobs():
 
 def amd_compile_jobs(root=ROOT):
     """The gfx sets' compiler threads, as bindings/linux/build_sets.sh picks
-    them: MOJOLEARN_AMD_COMPILE_JOBS, else the general MOJOLEARN_COMPILE_JOBS,
-    else its AMD_COMPILE_JOBS_DEFAULT line (1 since 2026-12-06; 8 from
-    lane/amd-compile-speed, 2026-10-20). Another value is a new identity, so a
-    release rebuilds its AMD bindings once instead of reusing bytes built with
-    another thread count."""
-    env = os.environ.get("MOJOLEARN_AMD_COMPILE_JOBS", "").strip() or os.environ.get(
-        "MOJOLEARN_COMPILE_JOBS", "").strip()
-    if env:
-        return env
-    try:
-        text = (Path(root) / "bindings/linux/build_sets.sh").read_text()
-    except OSError:
-        return "1"
-    m = re.search(r"^AMD_COMPILE_JOBS_DEFAULT=([0-9]+)$", text, re.M)
-    return m.group(1) if m else "1"
+    them: MOJOLEARN_AMD_COMPILE_JOBS, else the general rule (linux_compile_jobs:
+    MOJOLEARN_COMPILE_JOBS, else 1 since 2026-12-06; 8 from lane/amd-compile-speed,
+    2026-10-20, until then, read from build_sets.sh's AMD_COMPILE_JOBS_DEFAULT
+    line, removed with it). Another value is a new identity, so a release
+    rebuilds its AMD bindings once instead of reusing bytes built with another
+    thread count. `root` is kept for the callers' signature."""
+    return os.environ.get("MOJOLEARN_AMD_COMPILE_JOBS", "").strip() or linux_compile_jobs()
 
 
 def git(*args, root=ROOT):

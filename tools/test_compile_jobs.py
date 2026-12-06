@@ -16,7 +16,7 @@ HELPER = ROOT / "bindings" / "compile_jobs.sh"
 SOURCE_LINE = '. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/compile_jobs.sh"'
 
 
-def resolve(tmp_path, system="Linux", cores="64", jobs=None):
+def resolve(tmp_path, system="Linux", cores="64", jobs=None, reproduce=None):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     for name, out in (("uname", system), ("nproc", cores)):
@@ -26,21 +26,55 @@ def resolve(tmp_path, system="Linux", cores="64", jobs=None):
     env = {"PATH": "%s:/usr/bin:/bin" % bin_dir}
     if jobs is not None:
         env["MOJOLEARN_COMPILE_JOBS"] = jobs
+    if reproduce is not None:
+        env["MOJOLEARN_REPRODUCE_COMPILER_DEFECT"] = reproduce
     r = subprocess.run(["/bin/sh", "-c", 'set -eu; . "%s"; echo "$MOJOLEARN_COMPILE_JOBS_RESOLVED"' % HELPER],
                        env=env, capture_output=True, text=True)
     return r.returncode, r.stdout.strip(), r.stderr
 
 
-def test_an_explicit_count_is_used_as_is(tmp_path):
-    assert resolve(tmp_path, jobs="3")[:2] == (0, "3")
+def test_one_thread_is_used_as_is(tmp_path):
+    assert resolve(tmp_path, jobs="1")[:2] == (0, "1")
     assert resolve(tmp_path, system="Darwin", jobs="1")[:2] == (0, "1")
-    assert resolve(tmp_path, cores="64", jobs="64")[:2] == (0, "64")
+
+
+@pytest.mark.parametrize("many", ["2", "3", "4", "64"])
+def test_more_than_one_thread_is_refused_without_the_reproduce_switch(tmp_path, many):
+    # An environment left over from before 2026-12-06 (a box job exporting MOJOLEARN_COMPILE_JOBS=4) must stop the
+    # build, not compile wrong constants; the switch must be exactly 1.
+    for reproduce in (None, "", "0", "yes"):
+        rc, out, err = resolve(tmp_path, jobs=many, reproduce=reproduce)
+        assert rc == 2 and out == "", (many, reproduce)
+        assert "MOJOLEARN_COMPILE_JOBS=%s refused" % many in err and "MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1" in err
+
+
+def test_more_than_one_thread_only_to_reproduce_the_defect(tmp_path):
+    assert resolve(tmp_path, jobs="3", reproduce="1")[:2] == (0, "3")
+    assert resolve(tmp_path, cores="64", jobs="64", reproduce="1")[:2] == (0, "64")
 
 
 @pytest.mark.parametrize("bad", ["0", "-1", "two", "2 3", "08"])
 def test_a_malformed_count_stops_the_build(tmp_path, bad):
-    rc, _, err = resolve(tmp_path, jobs=bad)
-    assert rc == 2 and "MOJOLEARN_COMPILE_JOBS" in err
+    for reproduce in (None, "1"):
+        rc, _, err = resolve(tmp_path, jobs=bad, reproduce=reproduce)
+        assert rc == 2 and "MOJOLEARN_COMPILE_JOBS" in err and "not a positive integer" in err
+
+
+def test_the_gate_checks_any_named_value(tmp_path):
+    # bindings/linux/build_sets.sh passes MOJOLEARN_AMD_COMPILE_JOBS through the same gate.
+    def check(value, reproduce=None):
+        env = {"PATH": "/usr/bin:/bin"}
+        if reproduce is not None:
+            env["MOJOLEARN_REPRODUCE_COMPILER_DEFECT"] = reproduce
+        r = subprocess.run(["/bin/sh", "-c", '. "%s" 2>/dev/null; mojolearn_compile_jobs_check "$1" '
+                            'MOJOLEARN_AMD_COMPILE_JOBS' % HELPER, "sh", value],
+                           env=env, capture_output=True, text=True)
+        return r.returncode, r.stdout.strip(), r.stderr
+    assert check("1")[:2] == (0, "1")
+    rc, _, err = check("8")
+    assert rc == 2 and "MOJOLEARN_AMD_COMPILE_JOBS=8 refused" in err
+    assert check("8", reproduce="1")[:2] == (0, "8")
+    assert check("")[0] == 2 and check("x")[0] == 2
 
 
 @pytest.mark.parametrize("system, cores", [("Linux", "64"), ("Linux", "4"), ("Linux", "1"), ("Darwin", "12"),
@@ -55,7 +89,7 @@ def test_the_resolved_count_is_printed_once(tmp_path):
     assert rc == 0 and out == "1"
     lines = [l for l in err.splitlines() if "compiler thread(s) per unit" in l]
     assert len(lines) == 1 and lines[0].startswith("compile: 1 compiler thread(s) per unit"), err
-    _, _, err = resolve(tmp_path, jobs="5")
+    _, _, err = resolve(tmp_path, jobs="5", reproduce="1")
     assert "compile: 5 compiler thread(s) per unit" in err and "MOJOLEARN_COMPILE_JOBS=5" in err
 
 

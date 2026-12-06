@@ -29,11 +29,32 @@ class SizingRule(unittest.TestCase):
         self.assertEqual(bs.WORKERS_PER_JOB, 1)
         self.assertEqual(bs.compile_threads({}), 1)
         self.assertEqual(bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': ''}), 1)
-        self.assertEqual(bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': '4'}), 4)
+        self.assertEqual(bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': '1'}), 1)
+        # More than one thread is known to miscompile: refused unless the defect is being reproduced on purpose,
+        # as bindings/compile_jobs.sh refuses it on every unit's compile line.
+        for reproduce in (None, '', '0', 'yes'):
+            env = {'MOJOLEARN_COMPILE_JOBS': '4'}
+            if reproduce is not None:
+                env['MOJOLEARN_REPRODUCE_COMPILER_DEFECT'] = reproduce
+            with self.assertRaisesRegex(ValueError, 'MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1'):
+                bs.compile_threads(env)
+        self.assertEqual(bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': '4',
+                                             'MOJOLEARN_REPRODUCE_COMPILER_DEFECT': '1'}), 4)
         for bad in ('0', '-1', 'two', '08'):
             with self.assertRaises(ValueError):
-                bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': bad})
+                bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': bad, 'MOJOLEARN_REPRODUCE_COMPILER_DEFECT': '1'})
         self.assertEqual(self.size(cores=16, available_bytes=120 * GIB)['compile_threads'], 1)
+
+    def test_the_rss_cap_stays_inside_what_the_guards_accept(self):
+        # 13 GiB merged units on a 64-core, 1 TiB box: 39 units (13 x 39 + 2 = 509 GiB), never 64 (834 GiB, which
+        # tools/nvidia_serial_guard.py / amd_serial_guard.py refuse above RSS_GIB_MAX = 512).
+        r = self.size(cores=64, available_bytes=1024 * GIB, per_job_gib=bs.MERGED_UNIT_GIB)
+        self.assertEqual((r['jobs'], r['bound']), (39, 'ceiling'))
+        self.assertLessEqual(r['rss_cap_gib'], bs.GUARD_RSS_GIB_MAX)
+        with self.assertRaises(ValueError):
+            self.size(cores=64, available_bytes=1024 * GIB, per_job_gib=bs.MERGED_UNIT_GIB, override=40)
+        # Per-binding units (3 GiB) keep the 128 sanity ceiling: 3 x 128 + 2 = 386.
+        self.assertEqual(self.size(cores=256, available_bytes=2048 * GIB)['jobs'], bs.MAX_JOBS)
 
     def test_many_core_large_memory_box_uses_all_cores(self):
         # 128 cores, 1 TiB: 128 units x 1 compiler thread = 128 threads (two threads per unit gave 64 units).
