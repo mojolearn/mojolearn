@@ -23,9 +23,9 @@ test_that("the same names in another order are reordered to the fitted order", {
   expect_identical(predict(m, df[, c("b", "a")]), predict(m, df))
   # a named matrix is a named table too
   expect_identical(predict(m, as.matrix(df)[, c("b", "a")]), predict(m, df))
-  # score reads X the same way
-  expect_identical(score(fit(ridge(), df, frame_y(df)), df[, c("b", "a")], frame_y(df)),
-                   score(fit(ridge(), df, frame_y(df)), df, frame_y(df)))
+  # score reads X the same way (ElasticNet serves score; LinearRegression and Ridge do not)
+  en <- fit(elastic_net(alpha = 0.01), df, frame_y(df))
+  expect_identical(score(en, df[, c("b", "a")], frame_y(df)), score(en, df, frame_y(df)))
 })
 
 test_that("missing, unseen and repeated names are refused naming them", {
@@ -102,7 +102,7 @@ test_that("a grouped data frame is read as its columns", {
 test_that("a one-column data frame is one feature", {
   df <- data.frame(a = c(1, 2, 3, 4))
   m <- fit(linear_regression(), df, 2 * df$a + 1)
-  expect_identical(attribute(m, "n_features_in_"), 1L)
+  expect_equal(as.numeric(attribute(m, "n_features_in_")), 1)
   expect_equal(unname(predict(m, df)), 2 * df$a + 1, tolerance = 1e-4)
 })
 

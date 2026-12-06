@@ -78,9 +78,9 @@ estimator's own rule, the same in every language Mojolearn serves:
   says so:
 
 ```r
-houses$area[2] <- NA
-fit(ridge(), houses, price)
-#> Error: Input X contains NaN or infinity (Ridge). [R: X holds NA, which reaches the core as NaN; remove or
+houses <- data.frame(area = c(50, NA, 95, 120), rooms = c(2L, 3L, 4L, 5L))
+fit(linear_regression(), houses, price)
+#> Error: Input X contains NaN or infinity (LinearRegression). [R: X holds NA, which reaches the core as NaN; remove or
 #> impute those rows first, for example with simple_imputer()]
 ```
 
