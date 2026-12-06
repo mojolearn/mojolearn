@@ -161,12 +161,12 @@
           "name": "class_weight", "type": "union", "default": null,
           "pack": {"word": 17},
           "forms": [
-            {"accept": "none", "words": {"17": 0}},
-            {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {repr}", "words": {"17": "code"}},
+            {"accept": "none", "words": {"17": 0, "18": 0, "19": 0}},
+            {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {repr}", "words": {"17": "code", "18": 0, "19": 0}},
             {"accept": "dict"}
           ],
           "dict_keys": "labels",
-          "note": "FILE FIX class_weight (pack tail_from 17): word 17 is core/member_class_weight.mojo's mode word (MEMBER_CW_NONE 0, MEMBER_CW_BALANCED 1); a dict is the member's class-weight tail from word 17 (C5: the param's pack, its labels matched at fit_data). The str text: bindings/member_class_weight_unpack.mojo:205-207.",
+          "note": "FILE FIX class_weight (pack tail_from 17): words 17..19 are core/member_class_weight.mojo's three-word head (mode MEMBER_CW_NONE 0 / MEMBER_CW_BALANCED 1, K 0, absent 0), exactly bindings/member_kernel_svm_boundary_door.mojo `kernel_svm_member_words`' `member_cw_balanced_words` tail; a dict is the member's class-weight tail from word 17 (C5: the param's pack, its labels matched at fit_data). The member's NEW takes 17 words or 17 + MEMBER_CW_HEAD and more (svm/kernel_svm_member.mojo:1815): the mode word alone (18 words) was refused as 'member ABI: a kernel SVM member takes 17 parameters' for EVERY SVC on the C path (lane cfix-b; None now writes the NONE head, which member_cw_mode reads as no weighting, as Python's 17 words). The str text: bindings/member_class_weight_unpack.mojo:205-207.",
           "kind_texts": ["mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "mojolearn SVC: class_weight is a dict, 'balanced' or None, got {type}", "", ""],
           "stage": "fit", "value": "str|dict|None",
           "doc": "Per-class multipliers of C: a dict of label to weight, 'balanced', or None."
