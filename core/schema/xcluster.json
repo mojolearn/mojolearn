@@ -1,0 +1,1021 @@
+{
+  "family": "XCLUSTER",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_cluster_minibatch_kmeans.py MiniBatchKMeans.__init__ (n_clusters=8, *, init='k-means++', max_iter=100, batch_size=1024, verbose=0, compute_labels=True, random_state=None, tol=0.0, max_no_improvement=10, init_size=None, n_init='auto', reassignment_ratio=0.01, numeric_mode=None, device=None); _cluster_bisecting_kmeans.py BisectingKMeans; _cluster_mean_shift.py MeanShift; _cluster_optics.py OPTICS; _cluster_affinity.py AffinityPropagation; _cluster_bayesian_mixture.py BayesianGaussianMixture (every constructor stores its arguments through bindings/cluster_constructor_pyapi_pack.mojo `cluster_initialize_py`: no check at construction). Fit UNPACK, in order and words: bindings/member_xcluster_public_door.mojo:609 `minibatch_public_fit`, :301 `bisect_public_fit`, :889 `meanshift_public_fit`, :1073 `affinity_public_fit`, :1324 `bgmm_public_fit` (bindings/mixture_public_native_unpack.mojo `bgmm_fit_stage`); OPTICS bindings/member_xcluster_boundary_door.mojo:313 `_optics_settings` (bindings/cluster_fit_public_native_unpack.mojo:137 `_optics_metric`). Python int() / float() reads: bindings/cluster_fit_public_native_unpack.mojo:52 `_int`, :57 `_float`, :94 `_seed`. Range texts in core: cluster/cluster_fit_door_run.mojo, mixture/mixture_door_run.mojo. NEW words: x_cluster/xcluster_member.mojo (module note) as the doors build them.",
+  "estimators": [
+    {
+      "name": "MiniBatchKMeans",
+      "kind": 0,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/_cluster_minibatch_kmeans.py",
+      "doc": "Mini-batch k-means clustering.",
+      "signature": ["n_clusters", "*", "init", "max_iter", "batch_size", "verbose", "compute_labels", "random_state", "tol", "max_no_improvement", "init_size", "n_init", "reassignment_ratio", "numeric_mode", "device"],
+      "words": 11,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "n_clusters",
+          "type": "number",
+          "truncate": true,
+          "default": 8,
+          "pack": {"word": 1},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "n_samples={n_samples} should be >= n_clusters={str}."},
+          "max_rows_text": "n_samples={n_samples} should be >= n_clusters={str}.",
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Number of clusters; between 1 and the number of samples."
+        },
+        {
+          "name": "init",
+          "type": "enum",
+          "default": "k-means++",
+          "pack": {"word": 2},
+          "spellings": {"k-means++": 0, "random": 1},
+          "array_into": {"code": 2, "aux": 0},
+          "enum_text": "init must be 'k-means++', 'random' or an array, got {repr}",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_data",
+          "value": "str|array",
+          "doc": "How the centers start: 'k-means++', 'random' or an array of starting centers."
+        },
+        {
+          "name": "n_init",
+          "type": "number",
+          "truncate": true,
+          "default": "auto",
+          "pack": {"word": 3},
+          "auto": {"spelling": "auto", "rule": "minibatch_auto_n_init", "other_text_text": "ValueError: invalid literal for int() with base 10: {repr}"},
+          "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "n_init must be >= 1"},
+          "stage": "fit_data",
+          "value": "int|str",
+          "doc": "Number of initializations; 'auto' means 3 for init='random' and 1 otherwise."
+        },
+        {
+          "name": "max_no_improvement",
+          "type": "number",
+          "truncate": true,
+          "default": 10,
+          "none": -1,
+          "pack": {"word": 8},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "stage": "fit_data",
+          "value": "int|None",
+          "doc": "Stop after this many steps without improvement of the smoothed batch inertia; None disables it."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 100,
+          "pack": {"word": 4},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "int",
+          "doc": "Maximum number of passes over the data."
+        },
+        {
+          "name": "batch_size",
+          "type": "number",
+          "truncate": true,
+          "default": 1024,
+          "pack": {"word": 7},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "int",
+          "doc": "Rows per mini-batch."
+        },
+        {
+          "name": "init_size",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {"word": 9},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "stage": "fit_data",
+          "value": "int|None",
+          "doc": "Number of rows used for initialization; None uses scikit-learn's rule."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "default": null,
+          "none": 0,
+          "pack": {"word_bits": 6},
+          "kind_texts": [
+            "",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            ""
+          ],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)"},
+          "low_bits": 63,
+          "stage": "fit_data",
+          "value": "int|None",
+          "doc": "Non-negative seed for the batch draws and initialization; None is 0."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.0,
+          "pack": {"word": 5},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "Early-stop tolerance on center movement."
+        },
+        {
+          "name": "reassignment_ratio",
+          "type": "number",
+          "default": 0.01,
+          "pack": {"word": 10},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "Controls how often low-count centers are reassigned."
+        },
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "compute_labels", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; `labels_` is always computed."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Cluster centers."},
+        {"name": "counts_", "block": "FAMILY", "offset": 4, "shape": "[k]", "dtype": "F32", "doc": "Weighted number of rows assigned to each center over the fit."},
+        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their nearest center."},
+        {"name": "n_steps_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of mini-batch steps run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of passes over the data."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "BisectingKMeans",
+      "kind": 1,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/_cluster_bisecting_kmeans.py",
+      "doc": "Bisecting k-means clustering.",
+      "signature": ["n_clusters", "*", "init", "n_init", "random_state", "max_iter", "verbose", "tol", "copy_x", "algorithm", "bisecting_strategy", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 1.0},
+      "params": [
+        {
+          "name": "init",
+          "type": "enum",
+          "default": "random",
+          "pack": {"word": 2},
+          "spellings": {"random": 0, "k-means++": 1},
+          "enum_text": "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'",
+          "kind_texts": [
+            "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'",
+            "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'",
+            "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'",
+            "",
+            "NotImplementedError: mojolearn BisectingKMeans: init={repr} is not implemented; 'random' or 'k-means++'"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "How each bisection's two centers start: 'random' or 'k-means++'."
+        },
+        {
+          "name": "bisecting_strategy",
+          "type": "enum",
+          "default": "biggest_inertia",
+          "pack": {"word": 7},
+          "spellings": {"biggest_inertia": 0, "largest_cluster": 1},
+          "enum_text": "bisecting_strategy must be 'biggest_inertia' or 'largest_cluster', got {repr}",
+          "kind_texts": [
+            "bisecting_strategy must be 'biggest_inertia' or 'largest_cluster', got {repr}",
+            "bisecting_strategy must be 'biggest_inertia' or 'largest_cluster', got {repr}",
+            "bisecting_strategy must be 'biggest_inertia' or 'largest_cluster', got {repr}",
+            "",
+            "bisecting_strategy must be 'biggest_inertia' or 'largest_cluster', got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Which cluster is split next: the one with the biggest inertia or the largest one."
+        },
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "lloyd",
+          "spellings": {"lloyd": 0, "elkan": 0},
+          "enum_text": "algorithm must be 'lloyd' or 'elkan', got {repr}",
+          "kind_texts": [
+            "algorithm must be 'lloyd' or 'elkan', got {repr}",
+            "algorithm must be 'lloyd' or 'elkan', got {repr}",
+            "algorithm must be 'lloyd' or 'elkan', got {repr}",
+            "",
+            "algorithm must be 'lloyd' or 'elkan', got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations."
+        },
+        {
+          "name": "n_clusters",
+          "type": "number",
+          "truncate": true,
+          "default": 8,
+          "pack": {"word": 1},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "n_samples={n_samples} should be >= n_clusters={str}."},
+          "max_rows_text": "n_samples={n_samples} should be >= n_clusters={str}.",
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Number of clusters; between 1 and the number of samples."
+        },
+        {
+          "name": "n_init",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {"word": 3},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "n_init must be >= 1"},
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Number of initializations of each bisection; the best one is kept."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 300,
+          "pack": {"word": 4},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Maximum iterations of each bisection."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "default": null,
+          "none": 0,
+          "pack": {"word_bits": 6},
+          "kind_texts": [
+            "",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            ""
+          ],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)"},
+          "low_bits": 63,
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Non-negative seed; None is 0."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.0001,
+          "pack": {"word": 5},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_data",
+          "value": "float",
+          "doc": "Convergence tolerance of each bisection."
+        },
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "copy_x", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Leaf cluster centers."},
+        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their cluster center."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "MeanShift",
+      "kind": 2,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/_cluster_mean_shift.py",
+      "doc": "Mean shift clustering with a flat kernel.",
+      "signature": ["*", "bandwidth", "seeds", "bin_seeding", "min_bin_freq", "cluster_all", "n_jobs", "max_iter", "numeric_mode", "device"],
+      "words": 6,
+      "fixed": {"0": 2.0},
+      "params": [
+        {
+          "name": "seeds",
+          "type": "array",
+          "default": null,
+          "pack": {"aux": "y"},
+          "width_text": "seeds have {array_cols} features, X has {n_features}",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "array|None",
+          "doc": "Starting points of the shifts; None starts from every row (or the bins with `bin_seeding`)."
+        },
+        {
+          "name": "bandwidth",
+          "type": "number",
+          "default": null,
+          "none": 0,
+          "pack": {"word": 1},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "min": {"value": 0, "inclusive": false, "text": "bandwidth needs to be greater than zero or None, got {fixed6}"},
+          "nan_refused": true,
+          "stage": "fit_xy",
+          "value": "float|None",
+          "doc": "Kernel bandwidth; None estimates it from the data."
+        },
+        {
+          "name": "cluster_all",
+          "type": "truthy",
+          "default": true,
+          "pack": {"word": 2},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Assign every row, orphans included, to its nearest center."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 300,
+          "pack": {"word": 3},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Maximum iterations per seed."
+        },
+        {
+          "name": "bin_seeding",
+          "type": "truthy",
+          "default": false,
+          "pack": {"word": 4},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Seed from a grid of bins of size `bandwidth` instead of every row."
+        },
+        {
+          "name": "min_bin_freq",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {"word": 5},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "With `bin_seeding`, only bins with at least this many rows seed."
+        },
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+      ],
+      "attributes": [
+        {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "The centers found."},
+        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Largest number of iterations over the seeds."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "OPTICS",
+      "kind": 3,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/_cluster_optics.py",
+      "doc": "Ordering points to identify the clustering structure.",
+      "signature": ["*", "min_samples", "max_eps", "metric", "p", "metric_params", "cluster_method", "eps", "xi", "predecessor_correction", "min_cluster_size", "algorithm", "leaf_size", "memory", "n_jobs", "numeric_mode", "device"],
+      "words": 14,
+      "fixed": {"0": 3.0},
+      "params": [
+        {
+          "name": "p",
+          "type": "number",
+          "default": 2,
+          "none": 2.0,
+          "pack": {"word": 10},
+          "from_dict": {"param": "metric_params", "key": "p"},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "read_when": {"param": "metric", "codes": [-2]},
+          "min": {"value": 1, "inclusive": true, "text": "p must be >= 1 for minkowski, got {str}"},
+          "nan_refused": true,
+          "stage": "fit",
+          "value": "float|None",
+          "doc": "Minkowski exponent, read by metric='minkowski' (a 'p' in `metric_params` wins)."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "default": "minkowski",
+          "pack": {"word": 9},
+          "spellings": {"minkowski": -2, "euclidean": -1, "l2": -1, "manhattan": 1, "cityblock": 1, "l1": 1, "chebyshev": 2, "infinity": 2, "cosine": 4, "precomputed": 5},
+          "code_of_minkowski": "optics_minkowski_metric",
+          "enum_text": "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)",
+          "kind_texts": [
+            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)",
+            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)",
+            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)",
+            "",
+            "NotImplementedError: mojolearn OPTICS: metric={repr} is not implemented; one of ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'manhattan', 'precomputed', 'minkowski'] (x_cluster/NOT_IMPLEMENTED.tsv)"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Distance, by name; 'precomputed' takes X as a square distance matrix."
+        },
+        {
+          "name": "metric_params",
+          "type": "ignored",
+          "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "dict|None",
+          "doc": "Extra metric keywords; only 'p' is read."
+        },
+        {
+          "name": "cluster_method",
+          "type": "enum",
+          "default": "xi",
+          "pack": {"word": 7},
+          "spellings": {"xi": 0, "dbscan": 1},
+          "enum_text": "cluster_method must be 'xi' or 'dbscan', got {repr}",
+          "kind_texts": [
+            "cluster_method must be 'xi' or 'dbscan', got {repr}",
+            "cluster_method must be 'xi' or 'dbscan', got {repr}",
+            "cluster_method must be 'xi' or 'dbscan', got {repr}",
+            "",
+            "cluster_method must be 'xi' or 'dbscan', got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "How clusters are extracted from the reachability ordering."
+        },
+        {
+          "name": "min_samples",
+          "type": "optics_size",
+          "default": 5,
+          "pack": {"words3": 1},
+          "size_text": "min_samples must be an int >= 2 or a float in (0, 1]",
+          "rows_text": "min_samples must be no greater than the number of samples ({n_samples}). Got {repr}",
+          "fraction_text": "min_samples must be in (0, 1], got {str}",
+          "kind_texts": ["", "", "min_samples must be an int >= 2 or a float in (0, 1]", "min_samples must be an int >= 2 or a float in (0, 1]", "min_samples must be an int >= 2 or a float in (0, 1]"],
+          "stage": "fit_xy",
+          "value": "int|float",
+          "doc": "Rows in a neighborhood for a point to be a core point (a count, or a fraction of the rows)."
+        },
+        {
+          "name": "min_cluster_size",
+          "type": "optics_size",
+          "default": null,
+          "none_words3": [-1.0, 0.0, 0.0],
+          "pack": {"words3": 4},
+          "size_text": "min_cluster_size must be an int >= 2 or a float in (0, 1]",
+          "rows_text": "min_cluster_size must be no greater than the number of samples ({n_samples}). Got {repr}",
+          "fraction_text": "min_cluster_size must be in (0, 1], got {str}",
+          "kind_texts": ["", "", "min_cluster_size must be an int >= 2 or a float in (0, 1]", "min_cluster_size must be an int >= 2 or a float in (0, 1]", ""],
+          "stage": "fit_xy",
+          "value": "int|float|None",
+          "doc": "Minimum cluster size of the xi extraction; None uses `min_samples`."
+        },
+        {
+          "name": "max_eps",
+          "type": "number",
+          "default": "inf",
+          "default_number": 1.7976931348623157e308,
+          "pack": {"word": 11},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Largest neighborhood radius considered."
+        },
+        {
+          "name": "eps",
+          "type": "number",
+          "default": null,
+          "none_from": "max_eps",
+          "pack": {"word": 13},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "refuse_above": {"param": "max_eps", "when": {"param": "cluster_method", "codes": [1]}, "text": "Specify an epsilon smaller than {max_eps_str}. Got {str}."},
+          "stage": "fit_xy",
+          "value": "float|None",
+          "doc": "Radius of the 'dbscan' extraction; None uses `max_eps`."
+        },
+        {
+          "name": "xi",
+          "type": "number",
+          "default": 0.05,
+          "pack": {"word": 12},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "min": {"value": 0, "inclusive": true, "text": "xi must be in [0, 1]"},
+          "max": {"value": 1, "inclusive": true, "text": "xi must be in [0, 1]"},
+          "nan_refused": true,
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Minimum steepness of the reachability plot at a cluster boundary ('xi' extraction)."
+        },
+        {
+          "name": "predecessor_correction",
+          "type": "truthy",
+          "default": true,
+          "pack": {"word": 8},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Correct clusters with the predecessors of the ordering ('xi' extraction)."
+        },
+        {"name": "algorithm", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Accepted for scikit-learn compatibility; the search is exact."},
+        {"name": "leaf_size", "type": "ignored", "default": 30, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; no tree is built."},
+        {"name": "memory", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Accepted for scikit-learn compatibility; nothing is cached."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; ignored."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+      ],
+      "attributes": [
+        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row; -1 for noise."},
+        {"name": "core_distances_", "block": "FAMILY", "offset": 40, "shape": "[n]", "dtype": "F32", "doc": "Distance at which each row becomes a core point."},
+        {"name": "reachability_", "block": "FAMILY", "offset": 41, "shape": "[n]", "dtype": "F32", "doc": "Reachability distance of each row."},
+        {"name": "ordering_", "block": "FAMILY", "offset": 42, "shape": "[n]", "dtype": "I32", "doc": "The cluster ordering of the rows."},
+        {"name": "predecessor_", "block": "FAMILY", "offset": 43, "shape": "[n]", "dtype": "I32", "doc": "The row each row was reached from."},
+        {"name": "cluster_hierarchy_", "block": "FAMILY", "offset": 44, "shape": "[m,2]", "dtype": "I32", "doc": "Start and end of each cluster in the ordering ('xi' extraction)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "AffinityPropagation",
+      "kind": 4,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/_cluster_affinity.py",
+      "doc": "Affinity propagation clustering.",
+      "signature": ["*", "damping", "max_iter", "convergence_iter", "copy", "preference", "affinity", "verbose", "random_state", "numeric_mode", "device"],
+      "words": 7,
+      "fixed": {"0": 4.0},
+      "params": [
+        {
+          "name": "affinity",
+          "type": "enum",
+          "default": "euclidean",
+          "pack": {"word": 7},
+          "spellings": {"euclidean": 0, "precomputed": 1},
+          "enum_text": "affinity must be 'euclidean' or 'precomputed', got {repr}",
+          "kind_texts": [
+            "affinity must be 'euclidean' or 'precomputed', got {repr}",
+            "affinity must be 'euclidean' or 'precomputed', got {repr}",
+            "affinity must be 'euclidean' or 'precomputed', got {repr}",
+            "",
+            "affinity must be 'euclidean' or 'precomputed', got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "'euclidean' (negative squared distances) or 'precomputed' (X is the similarity matrix)."
+        },
+        {
+          "name": "damping",
+          "type": "number",
+          "default": 0.5,
+          "pack": {"word": 1},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "min": {"value": 0.5, "inclusive": true, "text": "damping must be in [0.5, 1), got {str}"},
+          "max": {"value": 1, "inclusive": false, "text": "damping must be in [0.5, 1), got {str}"},
+          "nan_refused": true,
+          "stage": "fit",
+          "value": "float",
+          "doc": "Damping factor in [0.5, 1)."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 200,
+          "pack": {"word": 2},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "max_iter and convergence_iter must be >= 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Maximum number of iterations."
+        },
+        {
+          "name": "convergence_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 15,
+          "pack": {"word": 3},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "max_iter and convergence_iter must be >= 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Stop after this many iterations with no change in the exemplars."
+        },
+        {
+          "name": "preference",
+          "type": "number",
+          "default": null,
+          "none": 0,
+          "array_ok": {"rows_text": "preference must be a scalar or have one value per sample", "mode_word": 5, "lent": true},
+          "pack": {"word": 6},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "float|array|None",
+          "doc": "Preference of each row to be an exemplar (a scalar, one per row, or None for the median similarity)."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "default": null,
+          "none": 0,
+          "pack": {"word_bits": 4},
+          "kind_texts": [
+            "",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            ""
+          ],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)"},
+          "low_bits": 63,
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Non-negative seed; None is 0."
+        },
+        {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
+        {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+      ],
+      "attributes": [
+        {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "The exemplars' rows (empty with affinity='precomputed')."},
+        {"name": "cluster_centers_indices_", "block": "FAMILY", "offset": 5, "shape": "[k]", "dtype": "I32", "doc": "Row index of each exemplar."},
+        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "affinity_matrix_", "block": "FAMILY", "offset": 6, "shape": "[n,n]", "dtype": "F32", "doc": "The similarity matrix the messages ran on."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of iterations run."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "BayesianGaussianMixture",
+      "kind": 5,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/_cluster_bayesian_mixture.py",
+      "doc": "Variational Bayesian estimation of a Gaussian mixture.",
+      "signature": ["*", "n_components", "covariance_type", "tol", "reg_covar", "max_iter", "n_init", "init_params", "weight_concentration_prior_type", "weight_concentration_prior", "mean_precision_prior", "mean_prior", "degrees_of_freedom_prior", "covariance_prior", "random_state", "warm_start", "verbose", "verbose_interval", "numeric_mode", "device"],
+      "words": 13,
+      "fixed": {"0": 5.0},
+      "params": [
+        {
+          "name": "covariance_type",
+          "type": "enum",
+          "default": "full",
+          "pack": {"word": 2},
+          "spellings": {"full": 0, "tied": 1, "diag": 2, "spherical": 3},
+          "enum_text": "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
+          "kind_texts": [
+            "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
+            "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
+            "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}",
+            "",
+            "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "Form of each component's covariance."
+        },
+        {
+          "name": "init_params",
+          "type": "enum",
+          "default": "kmeans",
+          "pack": {"word": 3},
+          "spellings": {"kmeans": 0, "random": 1, "k-means++": 2, "random_from_data": 3},
+          "enum_text": "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
+          "kind_texts": [
+            "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
+            "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
+            "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}",
+            "",
+            "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got {repr}"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "How the responsibilities start."
+        },
+        {
+          "name": "weight_concentration_prior_type",
+          "type": "enum",
+          "default": "dirichlet_process",
+          "pack": {"word": 4},
+          "spellings": {"dirichlet_process": 1, "dirichlet_distribution": 0},
+          "enum_text": "weight_concentration_prior_type must be 'dirichlet_process' or 'dirichlet_distribution'",
+          "kind_texts": [
+            "weight_concentration_prior_type must be 'dirichlet_process' or 'dirichlet_distribution'",
+            "weight_concentration_prior_type must be 'dirichlet_process' or 'dirichlet_distribution'",
+            "weight_concentration_prior_type must be 'dirichlet_process' or 'dirichlet_distribution'",
+            "",
+            "weight_concentration_prior_type must be 'dirichlet_process' or 'dirichlet_distribution'"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "The weight prior: a Dirichlet process (stick breaking) or a Dirichlet distribution."
+        },
+        {
+          "name": "n_components",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {"word": 1},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "Expected n_samples >= n_components but got n_components = {str}, n_samples = {n_samples}"},
+          "max_rows_text": "Expected n_samples >= n_components but got n_components = {str}, n_samples = {n_samples}",
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Upper bound on the number of components."
+        },
+        {
+          "name": "n_init",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {"word": 11},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "n_init and max_iter must be >= 1"},
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Number of initializations; the best one is kept."
+        },
+        {
+          "name": "max_iter",
+          "type": "number",
+          "truncate": true,
+          "default": 100,
+          "pack": {"word": 10},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "n_init and max_iter must be >= 1"},
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Maximum number of variational EM iterations."
+        },
+        {
+          "name": "mean_prior",
+          "type": "array",
+          "default": null,
+          "pack": {"aux": "mean_prior"},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "array|None",
+          "doc": "Prior on the means; None uses the mean of X."
+        },
+        {
+          "name": "covariance_prior",
+          "type": "array",
+          "default": null,
+          "pack": {"aux": "covariance_prior"},
+          "scalar_ok_when": {"param": "covariance_type", "codes": [3]},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "float|array|None",
+          "doc": "Prior on the covariances, in the shape of `covariance_type`; None uses the covariance of X."
+        },
+        {
+          "name": "warm_start",
+          "type": "truthy",
+          "default": false,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit_xy",
+          "value": "bool",
+          "doc": "Start a refit from the last fit's solution."
+        },
+        {
+          "name": "weight_concentration_prior",
+          "type": "number",
+          "default": null,
+          "none": -1,
+          "pack": {"word": 5},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit_xy",
+          "value": "float|None",
+          "doc": "Dirichlet concentration of each component's weight; None uses 1 / n_components."
+        },
+        {
+          "name": "mean_precision_prior",
+          "type": "number",
+          "default": null,
+          "none": -1,
+          "pack": {"word": 6},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit_xy",
+          "value": "float|None",
+          "doc": "Precision prior on the means; None is 1."
+        },
+        {
+          "name": "degrees_of_freedom_prior",
+          "type": "number",
+          "default": null,
+          "none": -1,
+          "pack": {"word": 7},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
+          "stage": "fit_xy",
+          "value": "float|None",
+          "doc": "Prior on the Wishart degrees of freedom; None is the number of features."
+        },
+        {
+          "name": "reg_covar",
+          "type": "number",
+          "default": 1e-06,
+          "pack": {"word": 8},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Non-negative regularization added to the covariance diagonals."
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "default": 0.001,
+          "pack": {"word": 9},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Convergence threshold on the lower bound."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "default": null,
+          "none": 0,
+          "pack": {"word_bits": 12},
+          "kind_texts": [
+            "",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)",
+            ""
+          ],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (the lane's seeded host stream; a RandomState object is not taken)"},
+          "low_bits": 63,
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Non-negative seed; None is 0."
+        },
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {"name": "verbose_interval", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "weights_", "block": "FAMILY", "offset": 8, "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
+        {"name": "means_", "block": "FAMILY", "offset": 9, "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
+        {"name": "lower_bound_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Lower bound of the best fit's evidence."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Iterations of the best fit."},
+        {"name": "converged_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "boolean": true, "doc": "Whether the best fit converged."},
+        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Component of each training row."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    }
+  ],
+  "stages": "MiniBatchKMeans: X admitted finite by name first, then n_clusters (int(), within [1, n_samples]: fit_xy), the sample weights, then init, n_init ('auto' resolved by core/cluster/cluster_fit_door_run.mojo `minibatch_auto_n_init`), max_no_improvement, max_iter, batch_size, init_size, random_state, tol, reassignment_ratio (fit_data). BisectingKMeans: init, bisecting_strategy, algorithm before X (fit); n_clusters, n_init, max_iter, random_state after X (fit_xy); the weights; tol (fit_data). MeanShift: X, then seeds (width), bandwidth, cluster_all, max_iter, bin_seeding, min_bin_freq (fit_xy; no weights). OPTICS: p (from metric_params' 'p' when metric_params is truthy) and metric, cluster_method (fit, before X); X; min_samples, min_cluster_size (against the rows), max_eps, eps, xi, predecessor_correction (fit_xy). AffinityPropagation: affinity, damping, max_iter, convergence_iter (fit, before X); X and the square check; preference, random_state (fit_xy). BayesianGaussianMixture: covariance_type, init_params, weight_concentration_prior_type (fit); X finite; n_components (against the rows), n_init, max_iter, the priors (arrays), warm_start, the three scalar priors, reg_covar, tol, random_state (fit_xy)."
+}

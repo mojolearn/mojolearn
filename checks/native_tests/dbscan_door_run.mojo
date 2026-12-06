@@ -8,7 +8,7 @@ Independent fixtures run across the host's cores.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from std.math import inf
+from std.math import inf, nan
 from cluster.dbscan_door_run import (
     DBSCAN_METRIC_PRECOMPUTED, DBSCAN_EPS_NN_BRUTE_FORCE, dbscan_check_method, dbscan_check_prediction,
     dbscan_check_eps, dbscan_check_min_samples, dbscan_check_max_iterations, dbscan_check_budget,
@@ -37,6 +37,12 @@ def fixture(unit: Int) raises:
             raise Error("accepted")
         except e:
             require(String(e) == "mojolearn DBSCAN eps must be positive", "eps refusal wording")
+        # a NaN eps is refused in the same words (audit lane afam1-d: `eps <= 0` let it through)
+        try:
+            dbscan_check_eps(nan[DType.float64]())
+            raise Error("accepted")
+        except e:
+            require(String(e) == "mojolearn DBSCAN eps must be positive", "NaN eps refusal wording")
     elif unit == 2:
         try:
             dbscan_check_min_samples(0)

@@ -42,7 +42,9 @@ def dbscan_check_prediction(metric: Int, predicting: Bool) raises:
 
 
 def dbscan_check_eps(eps: Float64) raises:
-    if eps <= 0:
+    # "Inside the range" (audit lane afam1-d, 2026-12-06): a NaN eps fails `eps > 0` and is refused, as
+    # scikit-learn's Interval(Real, 0.0, None, closed="neither") refuses it; `eps <= 0` let NaN through.
+    if not (eps > 0):
         raise Error("mojolearn DBSCAN eps must be positive")
 
 

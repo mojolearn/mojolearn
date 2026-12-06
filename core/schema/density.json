@@ -1,0 +1,327 @@
+{
+  "family": "DENSITY",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/density.py KernelDensity.__init__ (*, bandwidth=1.0, algorithm='auto', kernel='gaussian', metric='euclidean', atol=0, rtol=0, breadth_first=True, leaf_size=40, metric_params=None, numeric_mode=None, device=None) and DBSCAN.__init__ (eps=0.5, min_samples=5, *, metric='euclidean', algorithm='rbc', max_mbytes_per_batch=None, max_iterations=None, prediction_data=False, numeric_mode=None, device=None): both constructors store (bindings/density_public_lifecycle_pyapi_pack.mojo:51 `_initialize`). KernelDensity fit: bindings/member_density_boundary_door.mojo:829 (bindings/kde_public_native_unpack.mojo:139 `_kde_validate`, texts in neighbors/neighbors_kde_run.mojo; X admitted and tested finite; the weights; NEW words :150 `_kde_words`). DBSCAN fit: bindings/member_density_boundary_door.mojo:587 (bindings/dbscan_public_native_unpack.mojo:58 `dbscan_fit_settings`, texts there and in cluster/dbscan_door_run.mojo; X admitted, cluster/dbscan_door_run.mojo:65 `dbscan_check_x`; :125 `dbscan_fit_budget`; the weights). NEW words: dbscan/density_member.mojo (module note).",
+  "estimators": [
+    {
+      "name": "KernelDensity",
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/density.py",
+      "doc": "Kernel density estimation.",
+      "signature": ["*", "bandwidth", "algorithm", "kernel", "metric", "atol", "rtol", "breadth_first", "leaf_size", "metric_params", "numeric_mode", "device"],
+      "words": 4,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "bandwidth",
+          "type": "number",
+          "default": 1.0,
+          "pack": {"word": 1},
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "NotImplementedError: mojolearn KernelDensity: bandwidth='{str}' is refused; compute the rule on the host and pass the float (sklearn's scott is n ** (-1/(d+4)), silverman is (n (d+2) / 4) ** (-1/(d+4)))",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn KernelDensity: bandwidth must be positive, got {repr_float}"},
+          "nan_refused": true,
+          "stage": "fit",
+          "value": "float",
+          "doc": "Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float."
+        },
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "auto",
+          "spellings": {"auto": 0},
+          "none_ok": true,
+          "enum_text": "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
+          "kind_texts": [
+            "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
+            "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
+            "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
+            "",
+            ""
+          ],
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Only 'auto' (or None): the estimate is brute force."
+        },
+        {
+          "name": "atol",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_default",
+          "default": 0,
+          "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float",
+          "doc": "Accepted for scikit-learn compatibility; any value but the default is refused (no tree)."
+        },
+        {
+          "name": "rtol",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_default",
+          "default": 0,
+          "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "float",
+          "doc": "Accepted for scikit-learn compatibility; any value but the default is refused (no tree)."
+        },
+        {
+          "name": "breadth_first",
+          "type": "refuse_unless_default",
+          "refuse_if": "falsy",
+          "default": true,
+          "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Accepted for scikit-learn compatibility; False is refused (no tree)."
+        },
+        {
+          "name": "leaf_size",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_default",
+          "default": 40,
+          "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "int",
+          "doc": "Accepted for scikit-learn compatibility; any value but the default is refused (no tree)."
+        },
+        {
+          "name": "kernel",
+          "type": "enum",
+          "default": "gaussian",
+          "pack": {"word": 2},
+          "spellings": {"gaussian": 0, "tophat": 1, "epanechnikov": 2, "exponential": 3, "linear": 4, "cosine": 5},
+          "unknown_as_text": {"code": -1, "length_word": 4},
+          "kind_texts": [
+            "mojolearn KernelDensity: kernel and metric are names",
+            "mojolearn KernelDensity: kernel and metric are names",
+            "mojolearn KernelDensity: kernel and metric are names",
+            "",
+            "mojolearn KernelDensity: kernel and metric are names"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "The kernel, by name."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "default": "euclidean",
+          "pack": {"word": 3},
+          "spellings": {"euclidean": 0, "l2": 1, "sqeuclidean": 2, "l1": 3, "cityblock": 4, "manhattan": 5, "chebyshev": 6, "cosine": 7, "minkowski": 8},
+          "unknown_as_text": {"code": -1, "length_word": 5},
+          "kind_texts": [
+            "mojolearn KernelDensity: kernel and metric are names",
+            "mojolearn KernelDensity: kernel and metric are names",
+            "mojolearn KernelDensity: kernel and metric are names",
+            "",
+            "mojolearn KernelDensity: kernel and metric are names"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "The distance, by name."
+        },
+        {
+          "name": "metric_params",
+          "type": "dict",
+          "default": null,
+          "dict_rule": "kde_metric_params",
+          "count_text": "mojolearn KernelDensity: only metrics with a single argument are supported (cuML raises the same, kernel_density.py:304-306)",
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit",
+          "value": "dict|None",
+          "doc": "One metric argument (Minkowski's p); only p = 2 is served."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and scored: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "sample", "op": "SAMPLE", "inputs": [], "output": "F32[s,d]"}
+      ],
+      "attributes": [
+        {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    },
+    {
+      "name": "DBSCAN",
+      "kind": 1,
+      "role": "clusterer",
+      "python": "bindings/mojolearn/density.py",
+      "doc": "Density-based clustering (DBSCAN).",
+      "signature": ["eps", "min_samples", "*", "metric", "algorithm", "max_mbytes_per_batch", "max_iterations", "prediction_data", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 1.0},
+      "params": [
+        {
+          "name": "prediction_data",
+          "type": "truthy",
+          "default": false,
+          "pack": {"word": 7},
+          "kind_texts": [
+            "TypeError: mojolearn DBSCAN: prediction_data must be a bool, got int",
+            "TypeError: mojolearn DBSCAN: prediction_data must be a bool, got float",
+            "",
+            "TypeError: mojolearn DBSCAN: prediction_data must be a bool, got str",
+            "TypeError: mojolearn DBSCAN: prediction_data must be a bool, got NoneType"
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Keep the core samples so `predict` can label new rows."
+        },
+        {
+          "name": "metric",
+          "type": "enum",
+          "fold_case": true,
+          "text_of_any": true,
+          "default": "euclidean",
+          "pack": {"word": 3},
+          "spellings": {"euclidean": 0, "l2": 0, "manhattan": 1, "l1": 1, "cityblock": 1, "cosine": 2, "precomputed": 3},
+          "enum_text": "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm (DEVIATION 27, dbscan/impl/neighbors/epsilon_neighborhood.mojo); 'cosine' and 'precomputed' are cuML's other two (dbscan.pyx:110-115, DEVIATIONS 5113 and 5114)",
+          "kind_texts": [
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm (DEVIATION 27, dbscan/impl/neighbors/epsilon_neighborhood.mojo); 'cosine' and 'precomputed' are cuML's other two (dbscan.pyx:110-115, DEVIATIONS 5113 and 5114)",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm (DEVIATION 27, dbscan/impl/neighbors/epsilon_neighborhood.mojo); 'cosine' and 'precomputed' are cuML's other two (dbscan.pyx:110-115, DEVIATIONS 5113 and 5114)",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm (DEVIATION 27, dbscan/impl/neighbors/epsilon_neighborhood.mojo); 'cosine' and 'precomputed' are cuML's other two (dbscan.pyx:110-115, DEVIATIONS 5113 and 5114)",
+            "",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm (DEVIATION 27, dbscan/impl/neighbors/epsilon_neighborhood.mojo); 'cosine' and 'precomputed' are cuML's other two (dbscan.pyx:110-115, DEVIATIONS 5113 and 5114)"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "The distance, by name; 'precomputed' takes X as a square distance matrix."
+        },
+        {
+          "name": "algorithm",
+          "type": "enum",
+          "default": "rbc",
+          "pack": {"word": 4},
+          "spellings": {"brute": 0, "rbc": 1},
+          "enum_text": "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default, DEVIATION 35) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
+          "pair_refused": {"rule": "dbscan_method_accepts", "with": "metric", "text": "mojolearn DBSCAN: metric={metric_repr} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds (neighbors/impl/ball_cover/) against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric. This is a scope boundary and not a property of the algorithm: the ball cover's pruning rests on the triangle inequality, which L1 satisfies, so an L1 index is reachable work in that lane"},
+          "kind_texts": [
+            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default, DEVIATION 35) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
+            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default, DEVIATION 35) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
+            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default, DEVIATION 35) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring",
+            "",
+            "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['brute', 'rbc']. Both name an eps-neighborhood SEARCH: 'rbc' is the random ball cover (the default, DEVIATION 35) and 'brute' is the fused all-pairs scan. scikit-learn's 'kd_tree' and 'ball_tree' are not offered because a recursive, data-dependent tree descent is the wrong shape for a GPU -- divergent branches and pointer chasing instead of coalesced reads -- and its pruning decays past about ten features anyway. The ball cover prunes arithmetically over two flat arrays and measured 2.7x-27x over brute force at 16k-200k rows on this hardware; see the class docstring"
+          ],
+          "stage": "fit",
+          "value": "str",
+          "doc": "The eps-neighborhood search: 'rbc' (random ball cover) or 'brute'."
+        },
+        {
+          "name": "eps",
+          "type": "number",
+          "default": 0.5,
+          "pack": {"word": 1},
+          "pair_refused_before": {"rule": "dbscan_check_prediction", "params": ["metric", "prediction_data"], "text": "mojolearn DBSCAN: prediction_data=True with metric='precomputed' is refused by name: predict needs each query's distances to the core samples, which a distance matrix over the training rows does not give"},
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "min": {"value": 0, "inclusive": false, "text": "mojolearn DBSCAN eps must be positive"},
+          "nan_refused": true,
+          "stage": "fit",
+          "value": "float",
+          "doc": "Neighborhood radius."
+        },
+        {
+          "name": "min_samples",
+          "type": "number",
+          "truncate": true,
+          "default": 5,
+          "pack": {"word": 2},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn DBSCAN min_samples must be at least 1"},
+          "stage": "fit",
+          "value": "int",
+          "doc": "Neighbors (the row included) that make a row a core sample."
+        },
+        {
+          "name": "max_iterations",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {"word": 5},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn DBSCAN max_iterations must be None (the fixed point) or a positive cap"},
+          "stage": "fit",
+          "value": "int|None",
+          "doc": "Cap on the label propagation's iterations; None runs to the fixed point."
+        },
+        {
+          "name": "max_mbytes_per_batch",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {"word": 6},
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 0, "inclusive": true, "text": "mojolearn DBSCAN max_mbytes_per_batch cannot be negative"},
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Memory budget of one neighborhood batch in megabytes; None lets the library choose."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+      ],
+      "attributes": [
+        {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row; -1 for noise."},
+        {"name": "core_sample_indices_", "block": "FAMILY", "offset": 1, "shape": "[m]", "dtype": "I32", "doc": "Row index of each core sample."},
+        {"name": "components_", "block": "FAMILY", "offset": 2, "shape": "[m,d]", "dtype": "F32", "doc": "The core samples' rows."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
+      ]
+    }
+  ],
+  "stages": "KernelDensity: every parameter at fit before X (`_kde_validate`: bandwidth (a str refused by name, float(), positive and not NaN), algorithm (None or 'auto'), the four tree knobs (any non-default refused with one text, in the order atol, rtol, breadth_first, leaf_size), kernel and metric both str, metric_params (truthy: one entry, its float() == 2.0)); a kernel or metric name outside the member's tables travels as its text and the member's entry refuses it by name. Then X admitted and tested finite (`admitted_finite_refuse`'s words with 'KernelDensity'), then the weights. DBSCAN: prediction_data (exact bool), metric (str() of any value, lower-cased), algorithm, the metric / algorithm pair, prediction_data with 'precomputed', eps (float(), > 0; NaN is NOT refused: FINDING), min_samples, max_iterations (fit, before X); X admitted, `dbscan_check_x` (finite; 'precomputed' square and non-negative), max_mbytes_per_batch (fit_xy), the weights."
+}
