@@ -126,27 +126,102 @@ def test_every_compile_line_takes_the_resolved_count():
 
 # Every other `mojo build` / `mojo run` line this repository's build and check tooling forms (shell scripts, pixi
 # tasks, workflows, Python that shells out): a fixed `-j N` with N > 1 brings back the compiler default's defect,
-# and no `-j` at all IS the defect (mojo's default is every thread).
-TOOLING_GLOBS = ("tools/**/*.sh", "tools/**/*.py", "bindings/**/*.sh", "bindings/**/*.py", ".github/workflows/*.yml",
-                 "checks/**/*.sh", "checks/**/*.py", "pixi.toml")
-#: Lines that only describe a command (a docstring or a printed hint), never run it, and the test files themselves.
-TOOLING_SKIP = re.compile(r"(^|/)(test_[^/]*\.py|tests/)")
+# and no `-j` at all IS the defect (mojo's default is every thread). The scan covers EVERY tracked .sh, .py and
+# workflow file and pixi.toml (git ls-files: bench/, ensemble/, extratrees/, packaging/, sequence/, gemm/ ... as well
+# as tools/ and bindings/; 2026-12-06 audit: tools/native_only_smoke.py built at mojo's default and
+# bench/x_metrics_apple_ab.sh at -j 2, both outside the first version's globs), except the historical records
+# (verification/, experiments/, docs/, bench/results/) and the test files themselves.
+TOOLING_SUFFIXES = (".sh", ".py", ".yml")
+TOOLING_SKIP = re.compile(r"(^(verification|experiments|docs|bench/results)/|(^|/)test_[^/]*\.py$|(^|/)tests/)")
 MOJO_LINE = re.compile(r"""(\bmojo\s+(build|run)\b|["']mojo["'],\s*["'](build|run)["']|\[mojo,\s*["'](build|run)["'])""")
 FIXED_MANY = re.compile(r"""(-j\s*["']?[2-9]|-j\s*["']?[1-9][0-9]|["']-j["'],\s*["'][2-9])""")
 
 
+def tooling_files():
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
+    for rel in sorted(p for p in out.split("\0") if p):
+        if TOOLING_SKIP.search(rel):
+            continue
+        if rel == "pixi.toml" or (rel.endswith(TOOLING_SUFFIXES) and (not rel.endswith(".yml")
+                                                                      or rel.startswith(".github/workflows/"))):
+            path = ROOT / rel
+            if path.is_file():
+                yield rel, path
+
+
+def code_part(line):
+    """The line without a trailing `# comment` (a comment never satisfies or fails a scan)."""
+    return re.split(r"\s#(\s|$)", line, maxsplit=1)[0]
+
+
 def tooling_lines():
-    for pattern in TOOLING_GLOBS:
-        for path in sorted(ROOT.glob(pattern)):
-            rel = path.relative_to(ROOT).as_posix()
-            if TOOLING_SKIP.search(rel) or not path.is_file():
+    for rel, path in tooling_files():
+        text = path.read_text(errors="replace").replace("\\\n", " ")
+        for n, line in enumerate(text.splitlines(), 1):
+            s = line.strip()
+            if s.startswith("#") or not MOJO_LINE.search(s):
                 continue
-            text = path.read_text(errors="replace").replace("\\\n", " ")
-            for n, line in enumerate(text.splitlines(), 1):
-                s = line.strip()
-                if s.startswith("#") or not MOJO_LINE.search(s):
+            yield rel, n, s
+
+
+def test_the_scan_reaches_beyond_tools_and_bindings():
+    rels = {rel for rel, _ in tooling_files()}
+    for rel in ("tools/native_only_smoke.py", "bench/x_metrics_apple_ab.sh", "ensemble/bench/rf_candidate_sweep.py",
+                "packaging/native/validate.sh", ".github/workflows/native-only-smoke.yml", "pixi.toml"):
+        assert rel in rels, rel
+    assert not any(TOOLING_SKIP.search(rel) for rel in rels)
+
+
+#: A shell, workflow or pixi compile line (`pixi run [-q] [--] mojo build|run`) must name its thread count. The two
+#: allowed exceptions carry the count another way, and each holds only while the line that carries it is there.
+SHELL_COMPILE = re.compile(r"pixi\s+run\s+(-q\s+)?(--\s+)?mojo\s+(build|run)\b")
+SHELL_CARRIED = {
+    # form 2 runs a pixi task's own text ($rest), and every pixi task names -j 1
+    # (test_every_pixi_task_names_its_thread_count)
+    ("tools/with_identical_mode.sh", "$rest"): 'threads="-j ${MOJOLEARN_COMPILE_JOBS:-1}"',
+    # -j is the first word of TS_FLAGS (and so of every reuse key)
+    ("tools/ops/native_testsuite.sh", "$TS_FLAGS"): 'TS_FLAGS="-j $TS_CJ ',
+}
+#: A Python argv list that runs the compiler: `"mojo", "build"|"run", ...` or `<compiler var>, "build"|"run", ...`.
+PY_COMPILE = re.compile(r"""(["']mojo["']|(?<![\w.])(?:str\()?(?:mojo|compiler|args\.mojo)\)?)\s*,\s*["'](build|run)["']\s*,(?P<rest>[^\]]*)\]""")
+PY_CARRIED = {
+    # the -j is the first entry of `flags`, which the argv splices in (and which is in the cache key)
+    "tools/native_only_smoke.py": 'flags = ["-j", str(args.compile_threads)',
+}
+
+
+def test_every_compile_line_names_its_thread_count():
+    offenders = []
+    for rel, path in tooling_files():
+        text = path.read_text(errors="replace")
+        if rel.endswith(".py"):
+            for m in PY_COMPILE.finditer(text):
+                if re.search(r"""["']-j""", m.group("rest")):
                     continue
-                yield rel, n, s
+                if rel in PY_CARRIED and PY_CARRIED[rel] in text:
+                    continue
+                offenders.append((rel, text.count("\n", 0, m.start()) + 1, m.group(0)[:160]))
+            continue
+        for n, line in enumerate(text.replace("\\\n", " ").splitlines(), 1):
+            s = line.strip()
+            if s.startswith("#"):
+                continue
+            code = code_part(s)
+            m = SHELL_COMPILE.search(code)
+            if not m or re.search(r"""-j[\s"'$]""", code[m.end():]):
+                continue
+            if any(rel == f and token in code and evidence in text for (f, token), evidence in SHELL_CARRIED.items()):
+                continue
+            offenders.append((rel, n, s[:160]))
+    assert offenders == []
+
+
+def test_a_trailing_comment_satisfies_nothing():
+    assert code_part('pixi run mojo build -I . x.mojo  # -j 1') == 'pixi run mojo build -I . x.mojo '
+    assert not re.search(r"""-j[\s"'$]""", code_part('pixi run mojo build -I . x.mojo  # -j 1'))
+    assert PY_COMPILE.search('cmd = ["pixi", "run", "mojo", "build", "-I", "."]  # "-j", "1"')
+    m = PY_COMPILE.search('cmd = ["pixi", "run", "mojo", "build", "-I", "."]  # "-j", "1"')
+    assert not re.search(r"""["']-j""", m.group("rest"))
 
 
 def test_no_tooling_line_passes_more_than_one_thread():
@@ -163,18 +238,37 @@ COMPILE_JOBS_MANY = re.compile(
 
 def test_no_tooling_sets_the_compiler_threads_to_many_or_to_the_cores():
     offenders = []
-    for pattern in TOOLING_GLOBS:
-        for path in sorted(ROOT.glob(pattern)):
-            rel = path.relative_to(ROOT).as_posix()
-            if TOOLING_SKIP.search(rel) or not path.is_file():
+    for rel, path in tooling_files():
+        for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            s = line.strip()
+            if s.startswith("#"):
                 continue
-            for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
-                s = line.strip()
-                if s.startswith("#"):
-                    continue
-                if COMPILE_JOBS_MANY.search(s) or (MOJO_LINE.search(s) and CORES_ON_LINE.search(s)):
-                    offenders.append((rel, n, s[:160]))
+            if COMPILE_JOBS_MANY.search(s) or (MOJO_LINE.search(s) and CORES_ON_LINE.search(s)):
+                offenders.append((rel, n, s[:160]))
     assert offenders == []
+
+
+def test_units_side_by_side_on_rented_hosts_one_on_the_laptop():
+    # The unit-count helpers fill a rented box (tools/build_sizing.py: usable cores at one thread a unit, bounded by
+    # memory) and never fan out on macOS, where tools/compile_slot.sh allows one compile.
+    import sys
+    sys.path.insert(0, str(ROOT / "tools"))
+    import build_sizing
+    r = build_sizing.size_build(64, 512 * 2 ** 30, platform="linux")
+    assert (r["jobs"], r["compile_threads"]) == (64, 1)
+    helper = (ROOT / "tools" / "units_side_by_side.sh").read_text()
+    assert re.search(r'uname -s\)" = Darwin \]; then\n\s+UNITS=1', helper)
+    assert "tools/build_sizing.py\" --jobs auto --shell" in helper
+    for rel in ("tools/gpu_class_gaps_nvidia_leg.sh", "tools/gpu_class_gaps_amd_leg.sh", "tools/gap_column_leg.sh",
+                "tools/two_device_par_class_amd_leg.sh", "tools/classical_two_datasets_leg.sh",
+                "tools/criteo_smoke_leg.sh"):
+        text = (ROOT / rel).read_text()
+        assert ". tools/units_side_by_side.sh" in text, rel
+        assert "unit_start build" in text or "unit_start run " in text, rel
+        assert "units_wait" in text, rel
+    for rel in ("tools/six_lane_grid_prebuild.py", "tools/native_only_smoke.py", "ensemble/bench/rf_candidate_sweep.py"):
+        text = (ROOT / rel).read_text()
+        assert "build_sizing" in text and 'sys.platform == "darwin"' in text.replace("'", '"'), rel
 
 
 def test_every_pixi_task_names_its_thread_count():
