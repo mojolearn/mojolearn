@@ -127,6 +127,9 @@ from core.msel_scorer_run import (
     SCORER_POSITIVE_MIXED, SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD,
 )
 from core.metrics_exp_rank_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE
+# a make_scorer specification as `scoring` (lane F8, core/msel_scorer_spec.mojo; audit-p3-f8 MERGE NOTE, applied by
+# audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
+from core.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
 from core.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
 )
@@ -163,9 +166,9 @@ comptime _OWN_MEMBER = 2
 comptime _SCORER_SEPARATOR = "\x1f"
 #: The C ABI's words for what the C path does not serve yet (each names its owed work; RESULT "c_pending").
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
-comptime _SPEC_SCORER_PENDING = (_PENDING + "a make_scorer specification as `scoring` is not served yet (owed: lane "
-    + "F8's scorer SPEC estimator, core/schema/scorer.json, read into the search's scorer options, "
-    + "core/msel_scorer_run.mojo `MselScorerOptions`); pass a scorer name, several names joined by chr(31), or None")
+comptime _SPEC_SCORER_PENDING = (_PENDING + "a dict of make_scorer specifications as `scoring` is not served yet "
+    + "(owed: each entry's row and options, core/msel_scorer_spec.mojo `msel_scorer_spec_resolve`, beside its key as "
+    + "the result suffix); pass one specification, a scorer name, several names joined by chr(31), or None")
 comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over a meta-estimator base (its own parameters or a "
     + "nested 'a__b' key) is not served yet (owed: the meta-estimator re-admitted per candidate from clones of its "
     + "nested estimators, core/meta_admit.mojo `meta_readmit` (lane E0, audit p3-e1c SHARED NEED A3)); search the "
@@ -310,7 +313,9 @@ def _estimator_words(name: String, value: SchemaValue) -> String:
 struct _Settings(Movable):
     """The search's settings as `_admit_search` reads them (lines :4116-4285), once per fit."""
     var names: List[String]      # the scorer names, one of each, in the caller's order (empty: scoring None)
-    var many: Bool               # a multi-metric scoring (several names, or a list of one)
+    var spec_opts: List[MselScorerOptions]   # a make_scorer spec's options, by name index (lane F8)
+    var spec_decision: List[Int]             # its dual row's response: -1 the class's, 0 proba, 1 decision
+    var many: Bool              # a multi-metric scoring (several names, or a list of one)
     var refit_false: Bool
     var refit_scorer: Int
     var tolerate: Bool           # a numeric error_score
@@ -331,6 +336,8 @@ struct _Settings(Movable):
     def __init__(out self):
         self.refit_callback = False
         self.names = List[String]()
+        self.spec_opts = List[MselScorerOptions]()
+        self.spec_decision = List[Int]()
         self.many = False
         self.refit_false = False
         self.refit_scorer = 0
@@ -353,11 +360,19 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
     """`scoring` as the door reads it (`_scoring_many` :3104, `_admit_search` :4116-4148): None, one scorer name, or
     several names (D5: one TEXT joined by chr(31); a list of one name ends with the separator), one of each in the
     caller's order; an empty multi-metric scoring is refused in scikit-learn's words (`msel_empty_scoring_words`).
-    A make_scorer specification is c_pending (module note). (Audit p3-e1c: the parameter was named `out`, a reserved
+    One make_scorer specification is served (lane F8's SPEC state, its row and options read once per fit); a dict of
+    them is c_pending (module note). (Audit p3-e1c: the parameter was named `out`, a reserved
     word that fails the build, AGENTS.md part 6.)"""
     if scoring.kind == SCHEMA_VALUE_NONE:
         return
-    if scoring.kind == SCHEMA_VALUE_ESTIMATOR or scoring.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+    if scoring.kind == SCHEMA_VALUE_ESTIMATOR:
+        # a make_scorer specification (lane F8, core/msel_scorer_spec.mojo): its row and options, once per fit
+        var resolved = msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[0])))
+        settings.names.append(resolved.name.copy())
+        settings.spec_opts.append(resolved.opts)
+        settings.spec_decision.append(resolved.decision)
+        return
+    if scoring.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
         raise Error(_SPEC_SCORER_PENDING)
     if scoring.kind != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: mojolearn core C API: " + e.name + "'s scoring is a scorer name, several names "
@@ -812,13 +827,16 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
     for j in range(len(settings.names)):  # driver-loop: over the scorers (once per fit)
         ref name = settings.names[j]
         _scorer_known(name)
-        var code = msel_scorer_code(name, has_decision)
+        # a make_scorer spec's forced response (audit-p3-f8 MERGE NOTE 4): checked as a single-op row
+        var forced = settings.spec_decision[j] if j < len(settings.spec_decision) else -1
+        var wants = has_decision if forced < 0 else forced == 1
+        var code = msel_scorer_code(name, wants)
         if code < 0:
-            code = msel_scorer_code(name, not has_decision)
+            code = msel_scorer_code(name, not wants)
         var row = msel_scorer_row(code)
         # the scorer's response methods (`_response_method`: the dual rows read decision_function, else
         # predict_proba) and whether the CLASS has one (`_response_refusal`)
-        var dual = (code != msel_scorer_code(name, not has_decision))
+        var dual = forced < 0 and (code != msel_scorer_code(name, not has_decision))
         var lacked = String("")
         if dual:
             if not _has_op(ne, MEMBER_OP_DECISION) and not _has_op(ne, MEMBER_OP_PREDICT_PROBA):
@@ -837,7 +855,7 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
             out.options.append(ropts)
             continue
         out.all_missing = False
-        var opts = MselScorerOptions()
+        var opts = settings.spec_opts[j] if j < len(settings.spec_opts) else MselScorerOptions()
         var positive = -1
         if not classifier and msel_scorer_cluster(row):
             pass  # a clusterer scored by a clustering scorer (:4639-4640)
