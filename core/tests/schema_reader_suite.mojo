@@ -10,15 +10,19 @@ No Python; serial (a handful of parameters per case).
 from std.memory import bitcast
 from core.member_schema import schema_check_at, schema_words_on, schema_words_staged_on, SchemaAt
 from core.member_schema_types import (
-    SchemaValue, SchemaParam, SchemaEstimator, SchemaCond, SchemaForm,
-    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY,
-    SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_ARRAY, SCHEMA_UNION, SCHEMA_ENUM,
+    SchemaValue, SchemaParam, SchemaEstimator, SchemaCond, SchemaForm, SchemaGate,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_DICT,
+    SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_ARRAY, SCHEMA_UNION, SCHEMA_ENUM, SCHEMA_IGNORED, SCHEMA_TRUTHY,
     SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_MATRIX_WORDS,
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_CALL,
-    SCHEMA_COND_IN, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_NUMBER, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_VALUE,
+    SCHEMA_COND_IN, SCHEMA_COND_NONE, SCHEMA_COND_GT, SCHEMA_COND_ANY, SCHEMA_COND_ALL,
+    SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_NUMBER, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_VALUE,
 )
 from core.trees_dart_words import dart_schema_finish
-from core.member_score import member_score_accuracy, member_score_r2
+from core.member_score import member_score_accuracy, member_score_r2, member_score_r2_weighted
+from core.member_schema_text import schema_float_repr
+from core.cluster_member_words import member_words_take_f32
 
 
 def _require(ok: Bool, message: String) raises:
@@ -50,7 +54,8 @@ def _value(var v: SchemaValue) -> List[SchemaValue]:
 
 def numeric_string_case() raises:
     """C2: a C path's str of a float param is read by Python's float(): ' 1.5 ' packs 1.5, '1_0.5' packs 10.5,
-    'x' is refused with the str kind text."""
+    'x' is refused with the str kind text (Python: float(' 1.5 ') == 1.5, float('1_0.5') == 10.5, float('x') raises
+    "could not convert string to float: 'x'"; the doors' float() point: bindings/svc_kernel_params_unpack.mojo:125-163)."""
     var e = SchemaEstimator(String("Probe"), 0, 0, 1)
     var p = SchemaParam(String("tol"), SCHEMA_NUMBER)
     p.text_read = 2
@@ -69,7 +74,8 @@ def numeric_string_case() raises:
 
 
 def str_sequence_case() raises:
-    """C3: hidden_layer_sizes='64' is the characters (6, 4)."""
+    """C3: hidden_layer_sizes='64' is the characters (6, 4) (Python iterates the str: tuple(int(c) for c in '64');
+    bindings/xseq_neural_native_door.mojo:683)."""
     var e = SchemaEstimator(String("Probe"), 0, 0, 2)
     var p = SchemaParam(String("hidden_layer_sizes"), SCHEMA_NUMBERS)
     p.seq_element = 1
@@ -86,7 +92,11 @@ def str_sequence_case() raises:
 
 
 def array_case() raises:
-    """C5: an ARRAY packed by MATRIX_WORDS: given 1, rows 2, cols 2, then the float32-rounded elements."""
+    """C5: an ARRAY packed by MATRIX_WORDS as the KMeans door packs init_centroids (bindings/
+    member_kmeans_boundary_door.mojo:184-187: 1.0, rows, cols, then the elements as float32 TWO PER WORD,
+    `member_words_append_f32`; the member reads them back with `member_words_take_f32`): 3 + 2 words for a 2 x 2
+    array, the elements float32-rounded (lane AUDIT-READER: the expectation was one float64 word per element, which
+    is not what the door or the member does)."""
     var e = SchemaEstimator(String("Probe"), 0, 0, 3)
     var p = SchemaParam(String("init"), SCHEMA_ARRAY)
     p.pack = SCHEMA_PACK_MATRIX_WORDS
@@ -96,9 +106,12 @@ def array_case() raises:
     var elements: List[Float64] = [1.0, 2.0, 3.0, 0.1]
     var packed = schema_words_on(e, _one("init"),
                                  _value(SchemaValue(SCHEMA_VALUE_ARRAY, elements^, 2, List[String]())))
-    _require(len(packed.words) == 7, "the matrix words are 3 + 4")
+    _require(len(packed.words) == 5, "the matrix words are 3 + 2 (four float32 elements, two per word)")
     _require(packed.words[0] == 1.0 and packed.words[1] == 2.0 and packed.words[2] == 2.0, "given / rows / cols")
-    _require(packed.words[6] == Float64(Float32(0.1)), "the elements are rounded to float32")
+    var back = member_words_take_f32(Int(packed.words.unsafe_ptr()), 3, 4)
+    _require(back[0] == 1.0 and back[1] == 2.0 and back[2] == 3.0 and back[3] == Float32(0.1),
+             "the elements read back as the member reads them, rounded to float32")
+    _ = len(packed.words)
 
 
 def cond_case() raises:
@@ -189,7 +202,10 @@ def union_case() raises:
 
 
 def finish_case() raises:
-    """C18: DART's finish turns the raw signature-order words into the member's words (kind word, n_estimators)."""
+    """C18: DART's finish turns the raw signature-order words into the member's words (kind word, n_estimators, and
+    the node cap 2 * num_leaves - 1 the door derives: bindings/trees_public_dart_door.mojo:106-134 with
+    bindings/member_dart_boundary_door.mojo:125-175, whose word layout core/trees_dart_words.mojo `dart_new_words`
+    is)."""
     var raw = List[Float64](length=24, fill=0.0)
     raw[0] = 1.0
     raw[1] = 7.0       # n_estimators
@@ -212,20 +228,176 @@ def finish_case() raises:
 
 
 def score_case() raises:
-    """C25: accuracy of codes [0, 1, 1, -1] against [0, 1, 0, 0] is 0.5; R^2 of y [1, 2, 3, 4] against the
-    predictions [1, 2, 3, 5] is 1 - 1 / 5 = 0.8."""
+    """C25 (scikit-learn's own definitions, which the doors reproduce): accuracy_score of codes [0, 1, 1, -1] against
+    [0, 1, 0, 0] is 0.5 (a label the fit did not see, code -1, is a miss: bindings/classical_labels_door.mojo:1826);
+    r2_score of y [1, 2, 3, 4] against [1, 2, 3, 5] is 1 - 1 / 5 = 0.8 through the SVR / GPR program
+    (bindings/svc_kernel_svr_pack.mojo:24) and through KernelRidge's R^2 table (bindings/mcls_cluster_door.mojo:645);
+    a constant y predicted exactly scores 1.0, predicted otherwise 0.0 (`svr_score_pack`'s rule)."""
     var y_codes: List[Int32] = [0, 1, 1, -1]
     var predicted: List[Int32] = [0, 1, 0, 0]
     var accuracy = member_score_accuracy(Int(y_codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), 4)
     _require(accuracy == 0.5, "accuracy " + String(accuracy) + " is not 0.5")
     var y: List[Float32] = [1.0, 2.0, 3.0, 4.0]
     var p: List[Float32] = [1.0, 2.0, 3.0, 5.0]
-    var r2 = member_score_r2(Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), 4, 1)
+    var r2 = member_score_r2(Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), 4)
     _require(r2 > 0.7999999 and r2 < 0.8000001, "R^2 " + String(r2) + " is not 0.8")
+    var r2w = member_score_r2_weighted(Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), 4, 1, 0)
+    _require(r2w > 0.79999 and r2w < 0.80001, "KernelRidge R^2 " + String(r2w) + " is not 0.8")
+    var flat: List[Float32] = [2.0, 2.0, 2.0]
+    var near: List[Float32] = [2.0, 2.0, 2.5]
+    _require(member_score_r2(Int(flat.unsafe_ptr()), Int(flat.unsafe_ptr()), 3) == 1.0, "a constant y, exact: 1.0")
+    _require(member_score_r2(Int(flat.unsafe_ptr()), Int(near.unsafe_ptr()), 3) == 0.0, "a constant y, missed: 0.0")
     _ = len(y_codes)
     _ = len(predicted)
     _ = len(y)
     _ = len(p)
+    _ = len(flat)
+    _ = len(near)
+
+
+def float_repr_case() raises:
+    """A1 / spec Q1: Python's repr(float) (CPython's documented 'r' layout: shortest round-trip digits, exponent
+    form below 1e-4 and from 1e16): each expectation is what `repr(x)` prints in CPython 3."""
+    _require(schema_float_repr(1e-05) == "1e-05", "repr(1e-05): " + schema_float_repr(1e-05))
+    _require(schema_float_repr(0.1 + 0.2) == "0.30000000000000004", "repr(0.1 + 0.2): " + schema_float_repr(0.1 + 0.2))
+    _require(schema_float_repr(1e16) == "1e+16", "repr(1e16): " + schema_float_repr(1e16))
+    _require(schema_float_repr(1e15) == "1000000000000000.0", "repr(1e15): " + schema_float_repr(1e15))
+    _require(schema_float_repr(0.0001) == "0.0001", "repr(0.0001): " + schema_float_repr(0.0001))
+    _require(schema_float_repr(-1.0) == "-1.0", "repr(-1.0): " + schema_float_repr(-1.0))
+    _require(schema_float_repr(-0.0) == "-0.0", "repr(-0.0): " + schema_float_repr(-0.0))
+    _require(schema_float_repr(100.0) == "100.0", "repr(100.0): " + schema_float_repr(100.0))
+    _require(schema_float_repr(123456789.125) == "123456789.125", "repr(123456789.125)")
+    _require(schema_float_repr(2.5e-300) == "2.5e-300", "repr(2.5e-300): " + schema_float_repr(2.5e-300))
+    _require(schema_float_repr(1.7976931348623157e308) == "1.7976931348623157e+308", "repr(max float)")
+    var big = Float64(1.0e308)
+    _require(schema_float_repr(big * 10.0) == "inf" and schema_float_repr(-(big * 10.0)) == "-inf", "repr(inf)")
+    _require(schema_float_repr(big * 10.0 - big * 10.0) == "nan", "repr(nan)")
+
+
+def gate_default_case() raises:
+    """C10 (lane AUDIT-READER): a "when" gate checks a parameter that was NOT given against another's value, as
+    Python checks the default: LogisticRegression(penalty='elasticnet') with l1_ratio left None is refused with the
+    gate's None text (bindings/logistic_config_boundary_unpack.mojo; scikit-learn's own check); with penalty 'l2'
+    the default passes."""
+    var e = SchemaEstimator(String("Probe"), 0, 0, 2)
+    var penalty = SchemaParam(String("penalty"), SCHEMA_ENUM)
+    var spellings: List[String] = ["l2", "elasticnet"]
+    penalty.spellings = spellings^
+    var codes: List[Float64] = [0.0, 1.0]
+    penalty.codes = codes^
+    penalty.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2"))
+    penalty.stage = SCHEMA_STAGE_FIT
+    e.params.append(penalty^)
+    var l1 = SchemaParam(String("l1_ratio"), SCHEMA_NUMBER)
+    l1.stage = SCHEMA_STAGE_FIT
+    var cond = SchemaCond(SCHEMA_COND_IN, 0)
+    cond.texts.append(String("elasticnet"))
+    e.conds.append(cond^)
+    var gate = SchemaGate(0)
+    gate.check.kind_texts[SCHEMA_VALUE_NONE] = String("l1_ratio has to be specified for loss='elasticnet'")
+    l1.gates.append(gate^)
+    e.params.append(l1^)
+    _refuses(e, _one("penalty"), _value(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("elasticnet"))), SCHEMA_STAGE_FIT,
+             SchemaAt(), String("l1_ratio has to be specified for loss='elasticnet'"))
+    _refuses(e, _one("penalty"), _value(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2"))), SCHEMA_STAGE_FIT,
+             SchemaAt(), String(""))
+
+
+def nested_cond_case() raises:
+    """C10: a refuse_when cond ALL[a in ['x'], ANY[b is None, b > 3]] over a children-first table (the generator's
+    order, spec 2.2): refused for (a='x', b=None) and (a='x', b=5), accepted for (a='x', b=2) and (a='y', b=5)."""
+    var e = SchemaEstimator(String("Probe"), 0, 0, 2)
+    var a = SchemaParam(String("a"), SCHEMA_IGNORED)
+    a.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("y"))
+    a.stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(a^)
+    var c0 = SchemaCond(SCHEMA_COND_IN, 0)
+    c0.texts.append(String("x"))
+    e.conds.append(c0^)
+    e.conds.append(SchemaCond(SCHEMA_COND_NONE, 1))
+    var c2 = SchemaCond(SCHEMA_COND_GT, 1)
+    c2.numbers.append(3.0)
+    e.conds.append(c2^)
+    var either = SchemaCond(SCHEMA_COND_ANY, -1)
+    either.children.append(1)
+    either.children.append(2)
+    e.conds.append(either^)
+    var every = SchemaCond(SCHEMA_COND_ALL, -1)
+    every.children.append(0)
+    every.children.append(3)
+    e.conds.append(every^)
+    var b = SchemaParam(String("b"), SCHEMA_IGNORED)
+    b.stage = SCHEMA_STAGE_CONSTRUCT
+    b.refuse_conds.append(4)
+    b.refuse_cond_texts.append(String("refused"))
+    e.params.append(b^)
+    var keys: List[String] = ["a", "b"]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("x")))
+    values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    _refuses(e, keys, values, SCHEMA_STAGE_CONSTRUCT, SchemaAt(), String("refused"))
+    values[1] = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
+    _refuses(e, keys, values, SCHEMA_STAGE_CONSTRUCT, SchemaAt(), String("refused"))
+    values[1] = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
+    _refuses(e, keys, values, SCHEMA_STAGE_CONSTRUCT, SchemaAt(), String(""))
+    values[0] = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("y"))
+    values[1] = SchemaValue(SCHEMA_VALUE_INT, 5.0, String(""))
+    _refuses(e, keys, values, SCHEMA_STAGE_CONSTRUCT, SchemaAt(), String(""))
+
+
+def requires_range_case() raises:
+    """C34 / C44: RobustScaler(unit_variance=True) needs 0 < q_min < q_max < 100 (bindings/
+    member_prep_boundary_door.mojo:118 `prep_robust_fill`): (25.0, 75.0) passes, (0.0, 75.0) is refused;
+    unit_variance=False never reads the range."""
+    var e = SchemaEstimator(String("RobustScaler"), 0, 0, 6)
+    var q = SchemaParam(String("quantile_range"), SCHEMA_IGNORED)
+    q.stage = SCHEMA_STAGE_FIT_XY
+    var dq: List[Float64] = [25.0, 75.0]
+    q.default_value = SchemaValue(dq^)
+    e.params.append(q^)
+    var uv = SchemaParam(String("unit_variance"), SCHEMA_TRUTHY)
+    uv.stage = SCHEMA_STAGE_FIT_XY
+    uv.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    uv.req_param = 0
+    uv.req_low = 0.0
+    uv.req_high = 100.0
+    uv.req_increasing = True
+    uv.req_text = String("needs 0 < q_min < q_max < 100")
+    e.params.append(uv^)
+    var keys: List[String] = ["quantile_range", "unit_variance"]
+    var values = List[SchemaValue]()
+    var good: List[Float64] = [25.0, 75.0]
+    values.append(SchemaValue(good^))
+    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    _refuses(e, keys, values, SCHEMA_STAGE_FIT_XY, SchemaAt(), String(""))
+    var edge: List[Float64] = [0.0, 75.0]
+    values[0] = SchemaValue(edge^)
+    _refuses(e, keys, values, SCHEMA_STAGE_FIT_XY, SchemaAt(), String("needs 0 < q_min < q_max < 100"))
+    values[1] = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    _refuses(e, keys, values, SCHEMA_STAGE_FIT_XY, SchemaAt(), String(""))
+
+
+def dict_unserved_case() raises:
+    """C5 (lane AUDIT-READER): RandomForestClassifier(class_weight={0: 1.0, 1: 2.0}) on the C path: its member
+    reads no class-weight tail before pass 2, so the C path refuses it in words at its stage instead of silently
+    fitting unweighted (AGENTS.md "Parameters are what people expect")."""
+    var e = SchemaEstimator(String("RandomForestClassifier"), 0, 0, 1)
+    var cw = SchemaParam(String("class_weight"), SCHEMA_ENUM)
+    var spellings: List[String] = ["balanced"]
+    cw.spellings = spellings^
+    var codes: List[Float64] = [0.0]
+    cw.codes = codes^
+    cw.stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(cw^)
+    var both: List[Float64] = [0.0, 1.0, 1.0, 2.0]
+    var raised = String("")
+    try:
+        schema_check_at(e, _one("class_weight"), _value(SchemaValue(SCHEMA_VALUE_DICT, both^, 0, List[String]())),
+                        SCHEMA_STAGE_CONSTRUCT, True, SchemaAt())
+    except error:
+        raised = String(error)
+    _require(raised.startswith("NotImplementedError: mojolearn core C API: class_weight="),
+             "a dict class_weight on the C path: " + raised)
 
 
 def run_checks() raises:
@@ -237,3 +409,8 @@ def run_checks() raises:
     union_case()
     finish_case()
     score_case()
+    float_repr_case()
+    gate_default_case()
+    nested_cond_case()
+    requires_range_case()
+    dict_unserved_case()
