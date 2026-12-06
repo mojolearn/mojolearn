@@ -420,9 +420,18 @@ def _admit_nested(done: _Done, mut nested: _Nested, est: PythonObject, classifie
     var plan = prep_estimator_plan(est, context)
     if plan is None or py_get(plan, "member") is None:
         return False
+    # THE TARGET-FREE MEMBER (lane TFIX2-TREES; the rule of the door's set, bindings/member_set_door.mojo
+    # `member_set_admit`, lane mf-member8, and of `_admit_multi` below): a FIT-ONLY admission (`needs` without
+    # MEMBER_CAN_PREDICT: a Voting fit's members, wave 4i) of a classifier meta-estimator fits a leaf whose fit
+    # reads no target (MEMBER_IGNORES_Y: NearestNeighbors, OPTICS, ...) on the codes, as scikit-learn's meta fit
+    # hands it y; its predict then fails in scikit-learn's words. Wave 4i (37b248c565) kept the classifier match
+    # here, so `VotingClassifier([("nn", NearestNeighbors())]).fit` raised "no native member fit". Asked only on
+    # the path that refused before: one kind question, nothing on a served admission.
+    var target_free_ok = classifier and (needs & MEMBER_CAN_PREDICT) == 0
     # A nested META estimator answers by its kind-exact mask (a search's class
     # says no estimator type of its own: its base decides, lane mf-search4).
-    if member_mark(plan, b).family != MEMBER_FAMILY_ENSEMBLE and Bool(py=plan["classifier"]) != classifier:
+    var leaf_mismatch = member_mark(plan, b).family != MEMBER_FAMILY_ENSEMBLE and Bool(py=plan["classifier"]) != classifier
+    if leaf_mismatch and not target_free_ok:
         return False
     if member_mark(plan, b).family == MEMBER_FAMILY_ENSEMBLE:
         var at = done.find(est)
@@ -443,6 +452,24 @@ def _admit_nested(done: _Done, mut nested: _Nested, est: PythonObject, classifie
         _ = py_call(nested.pins.append, done.pins[at])
         return True
     var fields = py_call(plan["fields_get"], est, py_type(est))
+    if leaf_mismatch:
+        # THE TARGET-FREE MEMBER (above): admitted without the classifier bit, served only when its kind's
+        # fit reads no target; no class_weight table (its fit reads no labels).
+        var plain = member_leaf_admit_serving(est, fields, plan, plan["context"], b, needs & ~MEMBER_CAN_CLASSIFIER)
+        if not plain.published:
+            return False
+        var plain_mask = 0
+        try:
+            plain_mask = member_kind_capabilities(plain.plan)
+        except:
+            return False
+        var plain_needs = needs & ~MEMBER_CAN_CLASSIFIER
+        if (plain_mask & MEMBER_IGNORES_Y) == 0 or (plain_mask & plain_needs) != plain_needs:
+            return False
+        nested.plans.append(plain.plan.copy())
+        nested.masks.append(plain_mask)
+        _ = py_call(nested.pins.append, plain.pins)
+        return True
     var owner = member_leaf_admit_serving(est, fields, plan, plan["context"], b, needs)
     if not owner.published:
         return False

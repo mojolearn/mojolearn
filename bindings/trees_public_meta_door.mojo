@@ -1369,7 +1369,7 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     # member with a native fit, predict or not); what it refuses raises the clone set's words
     # (`_meta_refuse`). The door's clone-set route is deleted.
     if not adm.owner.published:
-        _meta_refuse(active.ests, len(classes_of) if classifier else 0, owner, context, PythonObject(None))
+        _meta_refuse_admitted(adm, active.ests, len(classes_of) if classifier else 0, owner, context, PythonObject(None))
     # THE PIN REFERENCES (audit R1-MSE, wave 7; core `META_VOTE_REFS_FIT`): inside a resident scope one reference
     # per member on each token, so every image's cache may keep X, as the door's member set took one per member.
     var refs = MetaStackFit(mx.n)
@@ -1449,6 +1449,19 @@ def _meta_refuse(ests: PythonObject, classes: Int, owner: String, context: Pytho
             raise Error(words)
     raise Error("NotImplementedError: " + owner + " with these estimators has no native member fit, so it cannot"
                 + " be fitted. Use members that Mojolearn fits natively.")
+
+
+def _meta_refuse_admitted(adm: _MetaAdmitted, ests: PythonObject, classes: Int, owner: String,
+                          context: PythonObject, labels: PythonObject) raises:
+    """THE META REFUSAL of an unpublished admission (failure path only): an admission that RAISED raises its
+    own words (`adm.failure`: a nested estimator's device refused by the device view, a class_weight its
+    estimator refuses, ...), as `_meta_fit_admit` says its caller does and CalibratedClassifierCV's fit does;
+    else the clone set's words (`_meta_refuse`). Lane TFIX2-TREES: Voting, OneVsRest and MultiOutput raised the
+    clone set's words over a raised admission, so `VotingClassifier([("s", Stacking([... device='gpu']))],
+    device='cpu').fit` said "no native member fit" where the nested device rule's words belong."""
+    if adm.failure.byte_length() > 0:
+        raise Error(adm.failure)
+    _meta_refuse(ests, classes, owner, context, labels)
 
 
 struct _MultiUnits(Movable):
@@ -3235,14 +3248,14 @@ def _multioutput_regressor_fit(model: PythonObject, X: PythonObject, y: PythonOb
     if table is not None:
         # The one-program ridge (FAST + Apple only, glm/impl/ridge_multi.mojo MULTIOUT_RIDGE).
         if not adm.owner.published:
-            _meta_refuse(Python.list(est), 0, _owner(model), context, PythonObject(None))
+            _meta_refuse_admitted(adm, Python.list(est), 0, _owner(model), context, PythonObject(None))
         return _multioutput_ridge_member_fit(adm, model, table, mx, Ya, est, device, origin, context)
     # The door's empty member list, set before the units' admission (audit R2-MSE, wave 7: f2ed0dbf1e set it
     # before its member set admitted any clone, so a refused refit leaves [] and not the last fit's members).
     _set(model, "estimators_", Python.list())
     if not adm.owner.published:
         # The units route refused: the member set's words, as the door's set raised them before any fit.
-        _meta_refuse(Python.list(est), 0, _owner(model), context, PythonObject(None))
+        _meta_refuse_admitted(adm, Python.list(est), 0, _owner(model), context, PythonObject(None))
     var n = mx.n
     var rows = _arange(xt, n, context)
     var columns = Python.list()
@@ -4111,7 +4124,7 @@ def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: Pyt
     # old = k indicator Arrays and k clone admissions in one set; new = one META admission (its base once),
     # the indicators inside the META FIT; no added call, copy or scan.
     if not adm.owner.published:
-        _meta_refuse(Python.list(est), 2, _owner(model), context, PythonObject(None))
+        _meta_refuse_admitted(adm, Python.list(est), 2, _owner(model), context, PythonObject(None))
     _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
                      labels.classes, Active(Python.list(PythonObject(None)), Python.list(est)), context,
                      PythonObject(None))
