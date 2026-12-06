@@ -134,9 +134,16 @@ ACCEPT_CODES = {"SCHEMA_ACCEPT_NONE": 0, "SCHEMA_ACCEPT_BOOL": 1, "SCHEMA_ACCEPT
 FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3}  # a number: 4 (the constant itself)
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
+#: decision (a) (W1C-CORE's SCHEMA_OP_NAMES): get_feature_names_out, no member call; the core builds the names from
+#: an attribute's count ("names": {"attribute", "axis", "prefix"}) into ONE TEXT field "names" of a RESULT
+OP_NAMES = 64
+METHOD_NAMES_KEYS = {"attribute", "axis", "prefix"}
 INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "classes": 32, "exog": 64, "lengths": 128,
               "no_x": 256, "x3": 512, "scalars": 1024,
-              "y_optional": 2048}  # lane P3-W1B: "y:...?" (Python's y=None); without it a missing y is refused
+              "y_optional": 2048,  # lane P3-W1B: "y:...?" (Python's y=None); without it a missing y is refused
+              # pass 3 wave 1 (decision (g), W1C-CAPI's MOJOLEARN_INPUT_SPARSE; W1C-CORE's SCHEMA_INPUT_SPARSE): the
+              # caller's X is a sparse descriptor (no schema input names it: the manifest's code table carries it)
+              "sparse": 4096}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -186,7 +193,10 @@ ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 
                 # pass 3 wave 1 (wired by W1C-GEN; one numbering, ~/mojolearn-evidence/briefs-20261206/
                 # wiring-contracts.md): the state's NEW words (M-XNB, LogisticRegressionCV Cs_), one element repeated
                 # per row of another block (AUDIT-P3-M-XNB, C_), the route's mode as text (M-NB, numeric_mode_)
-                "new_words": 17, "repeat": 18, "mode_text": 19}
+                "new_words": 17, "repeat": 18, "mode_text": 19,
+                # W1C-CORE's (wiring-contracts.md): whether the fit's input was copied by the core's cast (M-NB SN4:
+                # input_copied_), and a NEW state handle made from an export block's spec words (decision (d))
+                "fit_copied": 20, "state": 21}
 ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW", "at": "SCHEMA_ATTR_BLOCK_AT",
                      "shape": "SCHEMA_ATTR_SHAPE", "lead": "SCHEMA_ATTR_BLOCK_LEAD", "labels": "SCHEMA_ATTR_LABELS",
                      "column": "SCHEMA_ATTR_COLUMN", "stride": "SCHEMA_ATTR_STRIDE", "columns": "SCHEMA_ATTR_COLUMNS",
@@ -195,7 +205,8 @@ ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW
                      "pending": "SCHEMA_ATTR_PENDING", "list_from": "SCHEMA_ATTR_LIST_FROM",
                      "list": "SCHEMA_ATTR_LIST", "text_codes": "SCHEMA_ATTR_TEXT_CODES",
                      "new_words": "SCHEMA_ATTR_NEW_WORDS", "repeat": "SCHEMA_ATTR_REPEAT",
-                     "mode_text": "SCHEMA_ATTR_MODE_TEXT"}
+                     "mode_text": "SCHEMA_ATTR_MODE_TEXT", "fit_copied": "SCHEMA_ATTR_FIT_COPIED",
+                     "state": "SCHEMA_ATTR_STATE"}
 #: pass 3 (lane R1 D12): a list attribute's keys: {"count": n} a fixed count, or {"count_at": i} the float64 word
 #: SCALARS[i]; "step" (item i is block + i * step, default 1); "dtypes" (item i's dtype, default the attribute's)
 LIST_KEYS = {"count", "count_at", "step", "dtypes"}
@@ -241,6 +252,9 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # audit-p3-m-gp R2-4: a SPEC value Python spells as an operator ("Kernel.__add__"): no class whose
                   # signature could be read
                   "python_operator",
+                  # W1C-CORE's (M-MANI SN3): the aux array a transformer's member reads lent in call.eval_x
+                  # ("eval_x"; SchemaEstimator.aux_eval_x)
+                  "aux_slot",
                   # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 D11): the member reads the C path's aux lending of
                   # its array params packed {"aux": k} (false: such a value is refused at construction, as before)
                   "aux_lent",
@@ -267,6 +281,8 @@ PARAM_KEYS = {
     # pass 3 wave 1 (wired by W1C-GEN): an ARRAY given as a vector refused (audit-p3-m-xnb SN2); a constructor param
     # fit checks and partial_fit does not (audit-p3-m-xdec S1)
     "ndim_text", "fit_only",
+    # W1C-CORE's (audit-p3-m-nbr 5): a call-stage param read only by the named methods (SchemaParam.call_ops)
+    "call_methods",
     # spec C39 (afam1-e2 A4)
     "pack_also",
     # pack modifiers, beside "pack" (spec 0.8)
@@ -295,6 +311,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "available_when", "available_text", "outputs",
                # lane AUDIT-P3-M-FCST: the class that DEFINES an inherited method (Python's argument TypeError names it)
                "defined_in",
+               # W1C-CORE's: a method reading y whose SECOND output is lent as call.weights (audit-p3-m-xdec S2, PLS
+               # transform with y); the names form of get_feature_names_out (decision (a), op "NAMES")
+               "second_in_weights", "names",
                # lane AUDIT-W1B: a query sized before its call as this other method (query_size_rule)
                "size_as"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
@@ -308,7 +327,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # pass 3 wave 1 (wired by W1C-GEN): the state's NEW words (M-XNB SN1), one element once per row of
                   # another block (AUDIT-P3-M-XNB SN3), the route's mode as text (M-NB SN3), a rank chosen by a NEW
                   # word (AUDIT-P3-M-MIX S1)
-                  "new_words", "repeat_rows_of", "mode_text", "shape_by_word"}
+                  "new_words", "repeat_rows_of", "mode_text", "shape_by_word",
+                  # W1C-CORE's: the fit's copy flag (input_copied_, M-NB SN4) and a handle-valued attribute (decision
+                  # (d): "state": true beside "block", a NEW state the caller owns)
+                  "fit_copied", "state"}
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
 # ab450870a9. AGENTS.md "remove what a change made unnecessary".)
@@ -476,13 +498,15 @@ def core_words():
     for key, code in ESTIMATOR_ROLES.items():
         out["SCHEMA_ESTIMATOR_" + key.upper()] = code
     out["SCHEMA_AS_BOOL"] = AS_DTYPES["BOOL"]  # the table writes it as a number (attribute "as": "BOOL")
+    out["SCHEMA_OP_NAMES"] = OP_NAMES  # decision (a): the names method's op word (no member call)
     out.update({"SCHEMA_INPUT_X": INPUT_BITS["X"], "SCHEMA_INPUT_Y": INPUT_BITS["y"],
                 "SCHEMA_INPUT_Y_CODES": INPUT_BITS["codes"], "SCHEMA_INPUT_WEIGHTS": INPUT_BITS["sample_weight"],
                 "SCHEMA_INPUT_Y_LABELS": INPUT_BITS["labels"], "SCHEMA_INPUT_CLASSES": INPUT_BITS["classes"],
                 "SCHEMA_INPUT_EXOG": INPUT_BITS["exog"], "SCHEMA_INPUT_LENGTHS": INPUT_BITS["lengths"],
                 "SCHEMA_INPUT_NO_X": INPUT_BITS["no_x"], "SCHEMA_INPUT_X3": INPUT_BITS["x3"],
                 "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"], "SCHEMA_OUTPUT_RESULT": OUTPUT_FORMS["result"],
-                "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
+                "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
+                "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
                 "SCHEMA_OUTPUT_SELF": OUTPUT_FORMS["self"], "SCHEMA_OUTPUT_ROWS": OUTPUT_FORMS["rows"],
@@ -1104,6 +1128,14 @@ def check_param(e, p, j, where, ctx):
         if not accepts(p, "array"):
             problem(where, "ndim_text refuses a vector ARRAY value: an array param's")
         check_text(p["ndim_text"], where + " ndim_text", e, value_place)
+    if "call_methods" in p:
+        # audit-p3-m-nbr 5 (W1C-CORE's SchemaParam.call_ops): a call-stage constructor param read only by these methods
+        names_m = [m.get("name") for m in e.get("methods", []) if isinstance(m, dict)]
+        cm = p["call_methods"]
+        if ctx["method"] or stage != "call" or not isinstance(cm, list) or not cm \
+                or not all(x in names_m for x in cm) or len(set(cm)) != len(cm):
+            problem(where, "call_methods lists, once each, the estimator's methods that read this stage-\"call\" "
+                           "constructor param")
     if "fit_only" in p:
         # audit-p3-m-xdec S1: a constructor param Python's fit checks and its partial_fit never does
         if p["fit_only"] is not True or ctx["method"]:
@@ -1433,6 +1465,8 @@ def check_estimator(e, file_doc):
             problem(where, "aux_lent takes true (pass 3, lane R1 D11)")
         elif not any(k[0] == "aux" for q in e["params"] if isinstance(q, dict) for k in param_packs(q)):
             problem(where, "aux_lent names an estimator with an array param packed {\"aux\": k}")
+    if "aux_slot" in e and (e["aux_slot"] != "eval_x" or not e.get("aux_lent")):
+        problem(where, "aux_slot is \"eval_x\" (M-MANI SN3: the lent aux array in call.eval_x), beside aux_lent")
     if "finish" in e:
         e["_finish_ref"] = function_ref(e["finish"], where, "finish")
     if "fit_flag" in e:
@@ -1485,9 +1519,14 @@ def check_method(e, m, where):
     # "fit_inputs_required" (OrderedRMSE's permutation) is a GBDT key: only under a c_pending estimator (spec 1.99)
     if not _keys(m, METHOD_KEYS | ({"fit_inputs_required"} if "c_pending" in e else set()), w):
         return
+    if m.get("op") == "NAMES":
+        check_names_method(e, m, w)
+        return
+    if "names" in m:
+        problem(w, "names belongs to an op \"NAMES\" method (get_feature_names_out)")
     if m.get("op") not in OPS or m.get("fit_output", "PREDICT") not in OPS:
-        problem(w, "op %r / fit_output %r: a MEMBER_OP_ suffix (%s)" % (m.get("op"), m.get("fit_output"),
-                                                                       ", ".join(sorted(OPS))))
+        problem(w, "op %r / fit_output %r: a MEMBER_OP_ suffix (%s) or NAMES" % (m.get("op"), m.get("fit_output"),
+                                                                                ", ".join(sorted(OPS))))
     if "score" in m and (m["score"] not in SCORES or m.get("op") != "SCORE"):
         problem(w, "score %r is member / accuracy / r2 / r2_weighted, on an op SCORE method (C25)" % (m["score"],))
     if "query" in m and (not _is_int(m["query"]) or m["query"] < 0):
@@ -1547,6 +1586,38 @@ def check_method(e, m, where):
             seen[index] = kind
 
 
+def check_names_method(e, m, w):
+    """Decision (a) (W1C-CORE's names form): {"name": "get_feature_names_out", "op": "NAMES", "inputs": [],
+    "names": {"attribute": <an attribute of the estimator>, "axis": 0 | 1, "prefix": "<text>" (optional; "" the
+    estimator's name lower-cased)}, "params": [input_features]}: no member call, no output / outputs / query (the
+    core answers ONE TEXT field "names" in a RESULT: `<prefix><i>` for i below the attribute's shape[axis], a scalar
+    attribute's value itself); its one keyword is input_features (checked against n_features_in_ /
+    feature_names_in_, never used: bindings/feature_names_pack.mojo `_prefixed`)."""
+    for key in ("output", "outputs", "query", "fit_output", "score", "size_as", "available_when", "second_in_weights"):
+        if key in m:
+            problem(w, "a NAMES method has no %s (the core builds its one TEXT field \"names\")" % key)
+    if m.get("inputs") != []:
+        problem(w, "a NAMES method takes no input (\"inputs\": [])")
+    spec = m.get("names")
+    attributes = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
+    if not isinstance(spec, dict) or not _keys(spec, METHOD_NAMES_KEYS, w + " names") \
+            or spec.get("attribute") not in attributes or spec.get("axis", 0) not in (0, 1) \
+            or not isinstance(spec.get("prefix", ""), str):
+        problem(w, "names is {\"attribute\": an attribute of %s, \"axis\": 0 | 1, \"prefix\": text (optional)}"
+                % e.get("name"))
+    if "c_pending" in m:
+        check_text(m["c_pending"], w + " c_pending", e)
+    params = m.get("params", [])
+    if not isinstance(params, list) or [q.get("name") for q in params if isinstance(q, dict)] != ["input_features"]:
+        problem(w, "a NAMES method's one keyword is input_features")
+        return
+    for j, q in enumerate(params):
+        check_param(e, q, j, "%s param %s" % (w, q.get("name")), {"method": m.get("name"), "params": params,
+                                                               "pending": "c_pending" in e})
+        if param_packs(q):
+            problem(w, "input_features packs nothing (the core reads its TEXT value by name)")
+
+
 def check_method_outputs(e, m, w, params):
     """Pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "several outputs"): `outputs` replaces `output` on a method that gives
     several values (kneighbors' distances and indices, sample's X and y). Each output: a "name" (an identifier, once),
@@ -1571,9 +1642,13 @@ def check_method_outputs(e, m, w, params):
         problem(w, "a RESULT method's outputs are all \"data\" (lane R1 D9: export blocks read after the call)")
     if "data" not in kinds and len(outs) > 2:
         problem(w, "at most two dst outputs (lane R1 D8: the call's dst and the member's call.y)")
-    if "data" not in kinds and len(outs) == 2 and any(isinstance(s, str) and s.startswith("y:")
-                                                      for s in m.get("inputs", [])):
-        problem(w, "a method reading y has one dst output (lane R1 D8: its second output is the call's y)")
+    reads_y = any(isinstance(s, str) and s.startswith("y:") for s in m.get("inputs", []))
+    if "data" not in kinds and len(outs) == 2 and reads_y and not m.get("second_in_weights"):
+        problem(w, "a method reading y has one dst output (lane R1 D8: its second output is the call's y), unless "
+                   "\"second_in_weights\": true lends it as call.weights (audit-p3-m-xdec S2)")
+    if "second_in_weights" in m and (m["second_in_weights"] is not True or not reads_y or len(outs) != 2
+                                     or "data" in kinds or m.get("op") == "FIT"):
+        problem(w, "second_in_weights takes true, on a non-fit method reading y with two dst outputs")
     names = []
     for k, o in enumerate(outs):
         wo = "%s outputs[%d]" % (w, k)
@@ -1639,10 +1714,12 @@ def check_attribute(e, a, where):
     if not a.get("doc"):
         problem(w, "no doc")
     sources = [k for k in ("block", "shape_query", "labels", "constant", "constant_text", "c_pending", "new_words",
-                           "mode_text") if k in a]
+                           "mode_text", "fit_copied") if k in a]
     if len(sources) != 1:
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending / "
-                   "new_words / mode_text (spec 0.9; the last two pass 3 wave 1); got %s" % sources)
+                   "new_words / mode_text / fit_copied (spec 0.9; the last three pass 3 wave 1); got %s" % sources)
+    if "state" in a and "block" not in a:
+        problem(w, "state (a NEW state handle made from an export block's spec words) goes with block")
     if "repeat_rows_of" in a and ("block" not in a or "at" not in a):
         problem(w, "repeat_rows_of goes with block and at (element at of the block, once per row of that block)")
     modifiers = [k for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim", "part",
@@ -2086,6 +2163,9 @@ def load_all():
 def method_words(m, abi):
     """(op, fit_output, inputs mask, output form, output dtype, role) of a JSON method (raises SchemaError; `abi`
     None: check the forms only)."""
+    if m.get("op") == "NAMES":
+        # decision (a): no member call; a RESULT of one TEXT field (SCHEMA_DTYPE_TEXT 5)
+        return None if abi is None else (OP_NAMES, 0, INPUT_BITS["no_x"], OUTPUT_FORMS["result"], 5, ROLES["values"])
     mask = 0
     has_x = False
     for spec in m["inputs"]:
@@ -2226,6 +2306,28 @@ def attribute_words(a, abi):
         if a["mode_text"] is not True or dtype_name != "text" or rank != 0:
             raise SchemaError("mode_text takes true, on a scalar attribute of dtype \"text\"")
         return ATTR_SOURCES["mode_text"], 0, 0, 0, 5, extra  # SCHEMA_DTYPE_TEXT
+    if "fit_copied" in a:
+        # W1C-CORE (M-NB SN4): whether the fit's input was copied by the core's cast (input_copied_), one U8 byte
+        # (SCHEMA_ATTR_FIT_COPIED; refused before a fit)
+        if a["fit_copied"] is not True or dtype_name != "U8" or rank != 0:
+            raise SchemaError("fit_copied takes true, on a scalar attribute of dtype \"U8\"")
+        return ATTR_SOURCES["fit_copied"], 0, 0, 0, dt(), extra
+    if "state" in a:
+        # W1C-CORE (decision (d)): a NEW state handle made from the export block's spec words (word 0 the member kind),
+        # a list of them with "list" (SCHEMA_ATTR_STATE; read through mojolearn_estimator_result, a handle field)
+        if a["state"] is not True or dtype_name != "I64" or any(k in a for k in (
+                "row", "at", "lead", "column", "columns", "stride", "block_dim", "part", "codes_as_labels",
+                "list_from", "as", "text_codes")):
+            raise SchemaError("state takes true, on an I64 attribute of a whole block (a list of them with \"list\")")
+        if "list" in a:
+            spec = a["list"]
+            if not isinstance(spec, dict) or not set(spec) <= LIST_KEYS or ("count" in spec) == ("count_at" in spec):
+                raise SchemaError("list is {\"count\": n} or {\"count_at\": i} (SCALARS[i]), with \"step\"")
+            extra["list_count"] = spec.get("count", 0)
+            extra["list_count_at"] = spec.get("count_at", 0)
+            extra["list_step"] = spec.get("step", 1)
+            extra["list_dtypes"] = []
+        return ATTR_SOURCES["state"], _block_number(a.get("block"), abi), 0, rank, dt(), extra
     if "constant" in a or "constant_text" in a:
         if "constant_text" in a:
             if dtype_name != "text" or rank != 0:
@@ -2689,6 +2791,12 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.forms.append(%s^)" % (v, fv))
     if "hook" in p:
         lines.append("    %s.hook = %d" % (v, hooks.index(p["hook"]) + 1))
+    for name in p.get("call_methods", []):
+        # audit-p3-m-nbr 5 (W1C-CORE's SchemaParam.call_ops): (op, query or -1) pairs of the methods reading it
+        words = e["_methods"][[m["name"] for m in e["methods"]].index(name)]
+        query = next(m.get("query", -1) for m in e["methods"] if m["name"] == name)
+        lines.append("    %s.call_ops.append(%d)" % (v, words[0]))
+        lines.append("    %s.call_ops.append(%d)" % (v, query))
     reading_lines(lines, p, v, e, j, texts)
     # C6 lists
     if "length_rule" in p:
@@ -2883,6 +2991,8 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.unlabeled = True")  # C43
     if e.get("aux_lent"):
         out.append("    e.aux_lent = True")   # pass 3 (lane R1 D11)
+    if e.get("aux_slot") == "eval_x":
+        out.append("    e.aux_eval_x = True")  # M-MANI SN3 (W1C-CORE's SchemaEstimator.aux_eval_x)
     # the params, their conds compiled again into e["_conds"] in emission order (the check compiled them once
     # for its problems; the table's indexes are this compile's)
     e["_conds"] = []
@@ -2944,7 +3054,7 @@ def estimator_lines(i, e, texts, hooks, finishes):
         # pass 3 (lane R1 D12): a text attribute's code texts; a list attribute's count, step and item dtypes
         for name in extra.get("names", []):
             body.append("    a%d.texts.append(%s)" % (k, mojo_str(name)))
-        if source == ATTR_SOURCES["list"]:
+        if source == ATTR_SOURCES["list"] or (source == ATTR_SOURCES["state"] and "list_count" in extra):
             body.append("    a%d.list_count = %d" % (k, extra["list_count"]))
             body.append("    a%d.list_count_at = %d" % (k, extra["list_count_at"]))
             body.append("    a%d.list_step = %d" % (k, extra["list_step"]))
@@ -2983,6 +3093,17 @@ def method_pass3_lines(e, m, k, texts):
             out.append("    m%d.size_op = %d" % (k, size_op))  # lane AUDIT-W1B: the op whose OUTPUTS sizes it
     elif "size_as" in m:
         raise SchemaError("%s.%s: size_as is for a query method" % (e["name"], m["name"]))
+    if m.get("op") == "NAMES":
+        # decision (a) (W1C-CORE's SchemaMethod names_attribute / names_axis / names_prefix)
+        spec = m["names"]
+        out.append("    m%d.names_attribute = %d" % (k, [a["name"] for a in e["attributes"]].index(spec["attribute"])))
+        if spec.get("axis", 0):
+            out.append("    m%d.names_axis = %d" % (k, spec["axis"]))
+        if spec.get("prefix"):
+            out.append("    m%d.names_prefix = String(%s)" % (k, mojo_str(spec["prefix"])))
+    if m.get("second_in_weights"):
+        # audit-p3-m-xdec S2 (W1C-CORE's SchemaMethod.second_in_weights): output 1 lent as call.weights
+        out.append("    m%d.second_in_weights = True" % k)
     if m.get("defined_in"):
         # lane AUDIT-P3-M-FCST SHARED NEED 3: the defining class of an inherited method ("AutoTheta.predict() missing
         # ..."; SchemaMethod.defined_in, W1C-CORE)
@@ -3303,7 +3424,10 @@ def positional_order(m, inputs):
 
 def manifest_method(m):
     inputs = [manifest_input(spec) for spec in m["inputs"]]
-    if "outputs" in m and "output" not in m:
+    if m["op"] == "NAMES":
+        # decision (a): a RESULT of one TEXT field "names" (the feature names, one per column)
+        output = {"form": "result", "dtype": "text", "shape": None}
+    elif "outputs" in m and "output" not in m:
         # pass 3 (2.6): the first output is the method's `output` (an adapter reading only "output" keeps working);
         # "outputs" lists every one
         first = m["outputs"][0]
@@ -3334,6 +3458,10 @@ def manifest_method(m):
     if "outputs" in m:
         out["outputs"] = [{"name": o["name"], "kind": o.get("kind", "array"), "dtype": o["dtype"],
                            "shape": o.get("shape"), "role": o.get("role", "values")} for o in m["outputs"]]
+    if m["op"] == "NAMES":
+        out["outputs"] = [{"name": "names", "kind": "data", "dtype": "text", "shape": None, "role": "values"}]
+    if m.get("second_in_weights"):
+        out["second_in_weights"] = True  # the second output exists only when y is given (audit-p3-m-xdec S2)
     if "available_when" in m:
         out["conditional"] = True  # pass 3 (2.2): served while a cond on the finals holds (the core evaluates it)
     if m["name"] in PROTOCOLS:
@@ -3373,7 +3501,10 @@ def functions_manifest(functions):
 def manifest_estimators(estimators):
     """The manifest body up to and with "estimators"."""
     out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "tuple": 5, "list": 5, "array": 6,
-                           "dict": 7, "estimator": 8, "estimator_list": 9},
+                           "dict": 7, "estimator": 8, "estimator_list": 9,
+                           # pass 3 wave 1 (decision (c), W1C-CAPI's MOJOLEARN_VALUE_INTEGERS / _TEXTS): exact int64
+                           # arrays and text arrays as named values (wire kinds; the core decodes them)
+                           "integers": 11, "texts": 12},
            # C_LIBRARY_PASS3_SPEC.md 3.3: an ESTIMATOR_LIST's handle words for 'drop' and 'passthrough'
            "estimator_list_words": {"drop": -1, "passthrough": -2},
            "stages": dict(STAGE_CODES),
@@ -3381,7 +3512,7 @@ def manifest_estimators(estimators):
                       "sample_weight": INPUT_BITS["sample_weight"], "y_labels": INPUT_BITS["labels"],
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
                       "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
-                      "y_optional": INPUT_BITS["y_optional"]},
+                      "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
@@ -3417,6 +3548,10 @@ def manifest_estimators(estimators):
                 attr["c_pending"] = a["c_pending"]
             if "list" in a:
                 attr["list"] = True  # pass 3 (2.6): a list of arrays, item by item (mojolearn_estimator_attribute_item)
+            if a.get("state"):
+                # decision (d): a NEW state handle (or a list of them), read through mojolearn_estimator_result's
+                # field <name> (int64 handles the caller frees) and "family"
+                attr["state"] = True
             if "shape_by_word" in a:
                 # audit-p3-m-mix S1: the rank is the state's (mojolearn_estimator_attribute_shape answers it per read;
                 # mojolearn_estimator_attribute_info gives -2); "shapes" lists each possible shape
