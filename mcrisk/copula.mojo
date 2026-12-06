@@ -378,14 +378,23 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
             # and size; C = -log1p(a b / em1) / theta and c = theta (-em1) e^{-theta (u + v)} / (em1 + a b)^2,
             # each a product of relatively exact factors (em1 + a b adds two numbers of one sign for theta < 0 and
             # |a b| <= |em1| (1 - e^{-t}) for theta > 0). Both signs; theta -> 0 gives uv and 1 continuously.
+            # Lane audit-num (second pass, 2026-12-05): a b / em1 is taken as a (b / em1) and the density's ratio as
+            # (theta / den) (-em1 / den): the products a b and theta (-em1) are about theta^2 and underflow below
+            # |theta| ~ 1e-19 (C read 0, c NaN), while each quotient is about 1 or u; a theta that rounds to a
+            # float32 zero (a nonzero float64 below the float32 range) is independence, uv and density 1.
+            if t == Float32(0):
+                y_out = mc_m(u, v) if task == COP_CDF else Float32(0)
+                if task == COP_PDF:
+                    y_out = Float32(1)
+                dst[i] = y_out
+                return
             var a_s = mc_expm1(-mc_m(theta, u))
             var b_s = mc_expm1(-mc_m(theta, v))
-            var ab = mc_m(a_s, b_s)
             if task == COP_CDF:
-                y_out = -mc_q(mc_log1p(mc_q(ab, prm[1])), theta)
+                y_out = -mc_q(mc_log1p(mc_m(a_s, mc_q(b_s, prm[1]))), theta)
             else:
-                var sden = mc_a(prm[1], ab)
-                var ratio = mc_q(mc_m(theta, -prm[1]), mc_m(sden, sden))
+                var sden = mc_a(prm[1], mc_m(a_s, b_s))
+                var ratio = mc_m(mc_q(theta, sden), mc_q(-prm[1], sden))
                 y_out = mc_s(mc_log(ratio), mc_m(theta, mc_a(u, v)))
             if task == COP_PDF:
                 y_out = mc_exp(y_out)
