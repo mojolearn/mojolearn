@@ -542,9 +542,7 @@ def estimators_go(manifest, names):
         out += lines
         infos.append(info)
     out.append("// estimatorInfos lists every estimator of this file (the conformance tests find them by name).")
-    out.append("var estimatorInfos = []*estimatorInfo{")
-    out += ["\t%s," % i for i in infos]
-    out.append("}")
+    out += go_list("estimatorInfos", "*estimatorInfo", ["\t%s," % i for i in infos])
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -748,13 +746,10 @@ def conformance_go(conformance, manifest, function_vars):
     out = header("capi/tests/conformance.json", "The language-neutral conformance cases as Go data; conformance_test.go "
                  "replays them.", [(name, None, why) for name, why in skipped if why not in WHOLE_SKIPS])
     out += ["const conformanceSchemaHash int64 = %d" % int(conformance["schema_hash"]), ""]
-    out.append("var conformanceFixtures = []conformanceFixture{")
-    out += [fixture_go(k, v) for k, v in fixtures.items()]
-    out += ["}", ""]
-    out.append("var conformanceSkipped = []conformanceSkip{")
-    out += ["\t{%s, %s}," % (go_str(name), go_str(why)) for name, why in skipped]
-    out += ["}", ""]
-    out.append("var conformanceCases = []conformanceCase{")
+    out += go_list("conformanceFixtures", "conformanceFixture", [fixture_go(k, v) for k, v in fixtures.items()])
+    out += go_list("conformanceSkipped", "conformanceSkip",
+                   ["\t{%s, %s}," % (go_str(name), go_str(why)) for name, why in skipped])
+    rows = []
     for e in conformance["estimators"]:
         if e["name"] in left:
             continue
@@ -767,16 +762,21 @@ def conformance_go(conformance, manifest, function_vars):
         md = e.get("mode")
         mode = ("&conformanceMode{param: %s, stage: %s, onFast: %s}" % (
             go_str(md["param"]), go_str(md["stage"]), go_str(md["on_fast"]["text"])) if md else "nil")
-        out.append("\t{estimator: %s, fixture: %s, construct: []Option{%s}, refusal: %s, unknownKeyword: %s, "
-                   "labels: %s, targets: %d, digest: %s, device: %s, mode: %s}," % (
-                       go_str(e["name"]), go_str(e.get("fixture", "shared")), construct, refusal_go(e.get("refusal")),
-                       go_str(e["unknown_keyword"]), "true" if e.get("labels") else "false", int(e.get("targets", 0)),
-                       "true" if e.get("digest") else "false", device, mode))
-    out += ["}", ""]
-    out.append("var functionCases = []functionCase{")
-    out += function_cases_go(manifest, function_vars)
-    out.append("}")
+        rows.append("\t{estimator: %s, fixture: %s, construct: []Option{%s}, refusal: %s, unknownKeyword: %s, "
+                    "labels: %s, targets: %d, digest: %s, device: %s, mode: %s}," % (
+                        go_str(e["name"]), go_str(e.get("fixture", "shared")), construct, refusal_go(e.get("refusal")),
+                        go_str(e["unknown_keyword"]), "true" if e.get("labels") else "false", int(e.get("targets", 0)),
+                        "true" if e.get("digest") else "false", device, mode))
+    out += go_list("conformanceCases", "conformanceCase", rows)
+    out += go_list("functionCases", "functionCase", function_cases_go(manifest, function_vars))
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+def go_list(var, elem, rows):
+    """A package-level slice of one element per line; an empty one on one line (gofmt's form)."""
+    if not rows:
+        return ["var %s = []%s{}" % (var, elem), ""]
+    return ["var %s = []%s{" % (var, elem)] + rows + ["}", ""]
 
 
 def function_cases_go(manifest, function_vars):
