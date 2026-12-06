@@ -330,6 +330,17 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     if (state) {
         fam2d_predict(family, state, fx, got);
         fam2d_codes_back("NearestCentroid", got);
+        /* the two methods ARE refused for metric='manhattan', in the Python door's words (lane AUDIT-CFIX: the
+         * method loop above accepts their refusal; this states it; neighbors/neighbors_local_run.mojo
+         * `nc_refuse_decision_metric`, bindings/xneighbors_public_door.mojo the same call) */
+        static float ncd[FAM2D_ROWS * 8];
+        const int64_t nc_ops[2] = {MOJOLEARN_OP_DECISION, MOJOLEARN_OP_PREDICT_PROBA};
+        for (int o = 0; o < 2; o++) {
+            REFUSED(mojolearn_member_call(family, state, nc_ops[o], fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
+                                          NULL, 0, 0, 0, NULL, 0, 0, ncd, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
+                    "NearestCentroid(metric='manhattan') decision_function / predict_proba");
+            EXPECT_TEXT("AttributeError: decision_function is available for metric='euclidean' only");
+        }
         OK(mojolearn_member_free(family, state));
     }
     fam2d_params ncb = {1, {"metric"}, {FAM2D_T}, {0}, {"cosine"}};
