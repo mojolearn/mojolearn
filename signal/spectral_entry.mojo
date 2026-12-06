@@ -36,8 +36,10 @@ from std.memory import bitcast
 from core.d64_words import dw, dv
 from std.math import isnan
 from signal.dpss import DPSS_NORM_L2, DPSS_NORM_APPROXIMATE, DPSS_NORM_SUBSAMPLE
-from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, mt_plan
+from signal.multitaper import MT_OUTPUT_POWER, MT_OUTPUT_COMPLEX, mt_plan, mt_low_bias
 from signal.host.mt_host import MtRequest, MT_OUTPUT_FTEST
+from signal.host.dpss_host import dpss_host
+from signal.design_words import DW
 from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
 from signal.lombscargle import LS_NORM_AMPLITUDE
 from signal.spectral_admit import (
@@ -52,7 +54,12 @@ comptime SPECTRAL_OP_LOMBSCARGLE = 3
 comptime SPECTRAL_OP_LS_MODEL = 4
 comptime SPECTRAL_OP_LS_FAP = 5
 comptime SIGNAL_SPECTRAL_OPERATION_COUNT = 6
-comptime SIGNAL_SPECTRAL_ADDRESSES = 5
+#: a5 is the size call's dims (audit-new-csp: SN-SIZE of audit-p3-f6b, psd_array_multitaper / multitaper_ftest)
+comptime SIGNAL_SPECTRAL_ADDRESSES = 6
+#: THE SIZE CALL (core/function_call.mojo FUNCTION_SIZE_OPERATION = 1 << 24): operation + SPECTRAL_SIZE_OP asks for
+#: the dims only the entry decides (the kept frequencies f; the kept tapers k of output='complex'), words only
+comptime SPECTRAL_SIZE_OP = 16777216
+comptime SPECTRAL_SIZES_ADDRESS = 5
 comptime SIGNAL_SPECTRAL_INTS = 12
 comptime SIGNAL_SPECTRAL_FLOATS = 4
 
@@ -183,21 +190,60 @@ def spectral_mt_decode(operation: Int, w: SpectralWords) raises -> MtRequest:
     r.f_lo = plan.f_lo
     r.nf = plan.nf
     r.y = w.a[1]
-    var est_words = r.signals * plan.nf
+    # capacities count ELEMENTS (a complex64 element is one (re, im) pair; core/function_call.mojo sizes every dtype
+    # so). The complex spectra hold the KEPT tapers (the size call's k, known exactly there): the runner checks
+    # them once low_bias has chosen (MtRequest.y_capacity / weights_capacity; AUDIT FIX, audit-new-csp: this
+    # demanded 2 S Kmax F words, more than an exactly sized complex64 result holds, and a weights buffer for
+    # output='power', which returns none)
+    var est = r.signals * plan.nf
     if r.output == MT_OUTPUT_COMPLEX:
-        est_words = 2 * r.signals * plan.kmax * plan.nf
-    _need(w.q[9], est_words, "the estimate")
+        est = r.signals * plan.nf  # the least (one kept taper); the runner checks S K' F
+        r.y_capacity = w.q[9]
+    _need(w.q[9], est, "the estimate")
     _need(w.q[10], plan.nf, "freqs")
     if r.output == MT_OUTPUT_FTEST:
-        _need(w.q[11], 2 * r.signals * plan.nf, "the amplitudes")
+        _need(w.q[11], r.signals * plan.nf, "the amplitudes")
         r.amp = w.a[3]
-    else:
-        _need(w.q[11], plan.kmax, "weights")
+    elif r.output == MT_OUTPUT_COMPLEX:
         r.weights = w.a[3]
+        r.weights_capacity = w.q[11] if w.a[3] != 0 else -1
     var fd = _F64P(unsafe_from_address=w.a[2])
     for i in range(plan.nf):  # small-loop(the kept frequencies, once per call)
         fd[i] = plan.freqs[i]
     return r^
+
+
+def spectral_size(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
+    """The size call (audit-new-csp; module constants): psd_array_multitaper's and multitaper_ftest's f (mt_plan's
+    mask; dims s, t, f, k) and, for output='complex', k = the tapers low_bias keeps (the DPSS concentrations decide
+    it: designed here once more, the price of an exact taper axis before the call; ANDREW'S CALL 1 of
+    audit-new-signal, a cheaper concentration form, removes it). The run's refusals on these words first, in its
+    words. Once per call."""
+    if (na != SIGNAL_SPECTRAL_ADDRESSES or np != SIGNAL_SPECTRAL_INTS or nf != SIGNAL_SPECTRAL_FLOATS or not aa or not pp
+            or not ff):
+        raise Error("RuntimeError: signal spectral entry: the size call's layout differs")
+    if operation != SPECTRAL_OP_MULTITAPER and operation != SPECTRAL_OP_FTEST:
+        raise Error("RuntimeError: signal spectral entry: operation " + String(operation) + " has no size call")
+    var w = SpectralWords(aa, pp, ff)
+    var dims = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=w.a[SPECTRAL_SIZES_ADDRESS])
+    var n_times = w.q[1]
+    mt_admit(w.q[0], n_times, w.f[0], w.q[7])
+    var plan = mt_plan(n_times, w.f[0], not isnan(w.f[3]), w.f[3], w.f[1], w.f[2])
+    dims[2] = Int64(plan.nf)
+    if operation == SPECTRAL_OP_MULTITAPER:
+        var k = plan.kmax
+        if w.q[5] == MT_OUTPUT_COMPLEX and w.q[3] != 0 and n_times > 1:
+            var tap = List[UInt64](length=max(plan.kmax * n_times, 1), fill=0)
+            var rat = List[UInt64](length=max(plan.kmax, 1), fill=0)
+            dpss_host(n_times, dw(plan.half_nbw), plan.kmax, DPSS_NORM_L2, False, True,
+                      DW(unsafe_from_address=Int(tap.unsafe_ptr())), DW(unsafe_from_address=Int(rat.unsafe_ptr())))
+            var ratios = List[Float64]()
+            for i in range(plan.kmax):  # small-loop(the tapers)
+                ratios.append(dv(rat[i]))
+            var kept = List[Int]()
+            _ = mt_low_bias(ratios, True, kept)
+            k = len(kept)
+        dims[3] = Int64(k)
 
 
 def spectral_mt_finish(r: MtRequest, w: SpectralWords, result: Int):

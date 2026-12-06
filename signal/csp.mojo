@@ -1,0 +1,1672 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""COMMON SPATIAL PATTERNS AND SOURCE POWER COMODULATION (lane new-csp, 2026-12-06): mne.decoding.CSP and
+mne.decoding.SPoC (MNE 1.8), their names, defaults and arithmetic, over float32 words like the rest of the signal
+family, written ONCE here and run by the host column (signal/host/csp_host.mojo `CspHost`) and every device
+(signal/device/csp_device.mojo `CspDevice`) through the trait `CspColumn` and the generic drivers below.
+
+THE FIT (MNE `CSP.fit`: `_compute_covariance_matrices`, `_decompose_covs`, `_order_components`), for X of N epochs
+x C channels x T times and class codes 0 .. K-1 (the core encodes the labels; SPoC: a float target):
+  covariances   every epoch's Gram G_e = X_e X_e' in ONE batched launch (one unit per (epoch, i, j), times
+                ascending); 'concat' sums each class's Grams (epochs ascending) and divides by its sample count
+                N_k T, 'epoch' takes each epoch's G_e / T. scikit-learn's estimators with assume_centered=True
+                (MNE's `_regularized_covariance`): reg None / 'empirical' the empirical covariance; a float the
+                shrunk covariance (1 - reg) S + reg mu I (mu = trace / d); 'ledoit_wolf' and 'oas' their lambda
+                (covariance/body.mojo `lw_lambda` / `oas_lambda`, THE shrinkage arithmetic shared with the
+                covariance family and the discriminant analysis unit); 'shrunk' the lambda of the logspace(-4, 0, 30)
+                grid with the best mean held-out log-likelihood over CSP_SHRUNK_FOLDS contiguous folds (MNE's
+                GridSearchCV over `_ShrunkCovariance`); 'epoch' averages the per-epoch estimates of each class.
+                Every estimate is then multiplied by n / (n - 1) (n its sample count: MNE's "undo bias" in
+                `_compute_covariance_auto`). norm_trace divides each class covariance by its trace.
+  rank          rank None estimates the data rank in float64 words (a pivoted Cholesky of the float64 Gram
+                against trace C eps32^2: "the data rank" below; SPoC estimates each epoch's, as MNE does);
+                'full' / 'info' (no projectors) is the channel count; an int (or MNE's dict, its values summed)
+                is taken as given. With r < C every estimate (the empirical one too) is computed in its own top-r
+                eigenspace (MNE `_compute_covariance_auto`: B' G B, scikit-learn's estimator there with
+                n_features r, B S B' back) and the decomposition runs in the top-r eigenspace of the classes' mean
+                covariance (MNE `_smart_eigh`), giving r filters.
+  decomposition two classes: the generalized symmetric eigenproblem C_0 v = lambda (C_0 + C_1) v (scipy's
+                eigh(a, b)) through the EXISTING solvers: the Cholesky factor B = L L' (cholesky/: host
+                cholesky/host/chol_oracle.mojo:347 `chol_host_factor_lower`, device cholesky/checks/potrf.mojo:1974
+                `potrf_lower`), S = L^-1 A L^-T by two lower solves (chol_oracle.mojo:488 / trsm.mojo:770), the
+                dense symmetric eigensolver on S (x_decomp/eigh_ops_host.mojo:58 `eigh_op_dense_host`,
+                x_decomp/eigh_ops.mojo:207 `eigh_op_dense`: the round-robin Jacobi, ascending, sign-flipped) and v =
+                L^-T y by the upper solve (chol_oracle.mojo:505 / trsm.mojo:882): v' B v = 1, scipy's normalization.
+                More classes: MNE's approximate joint diagonalization (`_ajd_pham`, Pham 2001: eps 1e-6, 15 sweeps),
+                each filter scaled to unit variance under the classes' weighted mean covariance
+                (`_normalize_eigenvectors`). SPoC: eigh(Cz, C) the same way, Cz the target-weighted mean of the
+                per-epoch covariances (target z-scored, population std).
+  order         two classes 'mutual_info': |lambda - 0.5| descending; 'alternate': the largest, the smallest,
+                the second largest, ...; more classes 'mutual_info': MNE's `_compute_mutual_info` (class
+                probabilities from the sample weights: 'concat' weighs every class by the channel count, MNE's
+                rule; 'epoch' by its epoch count), descending; SPoC |lambda| descending. The order is decided on
+                the host from the r eigenvalues (or r scores) of the fit: a decision on the model's structure, the
+                same download a door's plan makes.
+  filters_      the ordered eigenvectors as rows (r x C); patterns_ = pinv(V) (r x C) as (V'' ' W V'')^-1 V'' ' W P
+                (W the covariance V'' is normalized under, P the rank projector or I): the Gram is the identity up
+                to rounding, so its Cholesky solve is well conditioned (numpy's pinv by SVD is the same matrix).
+  mean_, std_   of the training epochs' mean band power of the first n_components filters (population std).
+TRANSFORM: 'average_power' the mean over times of the squared filtered signals, log (log None or True) or
+standardized by mean_ / std_ (log False); 'csp_space' the filtered signals (N x n_components x T, flattened).
+INVERSE_TRANSFORM (MNE): features (N x n_components) times patterns_[:n_components]' -> N x C x n_components.
+
+EVERY OPERATION IN ONE ORDER: every product and sum through the x_prep primitives (x_prep/prims.mojo: flushed, the
+product rounded before the add), sums over times, channels, epochs and entries ascending. The same bodies on the
+host column and every device: the same words in `identical`. `fast` runs the same kernels (nothing faster is
+obvious: the cost is the Gram pass, one multiply-add a word per channel pair). Float32 words: MNE computes in
+float64; the fixtures' tolerance says so.
+"""
+from core.d64_words import D64, D64_ZERO, dw, dv, dpow, dadd, dsub, dmul, ddiv, dgt, dfrom_f32
+from core.host_parallel import host_parallelize
+from x_prep.common import FP
+from x_prep.prims import add, sub, mul, div, sqrtf, logf
+from signal.design_words import DW
+# THE ONE SHRINKAGE BODY (covariance/body.mojo, lane new-finance as audited by audit-new-finance: merged into this
+# branch; the signatures are the audited ones: lw_lambda(tr, mu, delta_, beta_, n, d), oas_lambda(mu, delta_, n, d),
+# shrunk_value(c, diagonal, keep, shift))
+from covariance.body import lw_lambda, oas_lambda, shrunk_value
+
+# ---------------------------------------------------------------- the parameter words (MEMBER_OP_NEW)
+
+comptime CSP_KIND_CSP = 0
+comptime CSP_KIND_SPOC = 1
+#: pyriemann.spatialfilters.Xdawn (audit-new-csp: Rivet et al. 2009's xDAWN; MNE's array form `_XdawnTransformer` is
+#: private, pyriemann's is the public array estimator): `xdawn_fit_on`
+comptime CSP_KIND_XDAWN = 2
+comptime CSP_KINDS = 3
+
+#: NEW words: [0] kind, [1] n_components, [2] reg code, [3] reg value, [4] log (-1 None, 0 False, 1 True),
+#: [5] cov_est, [6] transform_into, [7] norm_trace, [8] rank (CSP_RANK_*, or the rank >= 1), [9] component_order
+comptime CSP_PARAM_WORDS = 10
+comptime CSP_W_KIND = 0
+comptime CSP_W_NCOMP = 1
+comptime CSP_W_REG = 2
+comptime CSP_W_REG_VALUE = 3
+comptime CSP_W_LOG = 4
+comptime CSP_W_COV_EST = 5
+comptime CSP_W_TRANSFORM = 6
+comptime CSP_W_NORM_TRACE = 7
+comptime CSP_W_RANK = 8
+comptime CSP_W_ORDER = 9
+
+#: reg (MNE `_regularized_covariance`)
+comptime CSP_REG_EMPIRICAL = 0   # None, 'empirical'
+comptime CSP_REG_FIXED = 1       # a float in [0, 1]
+comptime CSP_REG_LEDOIT_WOLF = 2
+comptime CSP_REG_OAS = 3
+comptime CSP_REG_SHRUNK = 4      # cross-validated shrinkage
+comptime CSP_REGS = 5
+
+comptime CSP_COV_CONCAT = 0
+comptime CSP_COV_EPOCH = 1
+comptime CSP_INTO_POWER = 0
+comptime CSP_INTO_SPACE = 1
+comptime CSP_ORDER_MI = 0
+comptime CSP_ORDER_ALTERNATE = 1
+comptime CSP_LOG_NONE = -1
+
+#: rank words: None estimates it; 'full' / 'info' (no projectors in an array call) is the channel count
+comptime CSP_RANK_ESTIMATE = -1
+comptime CSP_RANK_FULL = -2
+
+#: MNE `_ajd_pham(X, eps=1e-6, max_iter=15)`
+comptime CSP_PHAM_EPS = 1e-6
+comptime CSP_PHAM_SWEEPS = 15
+#: 'shrunk': scikit-learn's GridSearchCV default folds (cv=None: KFold(5), contiguous, no shuffle) over MNE's
+#: shrinkage grid np.logspace(-4, 0, 30) (mne/cov.py `_DEFAULT_METHOD_PARAMS`)
+comptime CSP_SHRUNK_FOLDS = 5
+comptime CSP_SHRUNK_GRID = 30
+#: the log of 2 pi (scikit-learn's log_likelihood)
+comptime CSP_LOG_2PI = Float32(1.8378770664093453)
+
+#: EXPORT blocks (core/csp_member.mojo): MEMBER_BLOCK_SCALARS = [n_channels, rank, n_classes, n_components used]
+comptime CSP_SCALARS = 4
+
+
+# ---------------------------------------------------------------- the bodies (one per operation)
+
+
+@always_inline
+def csp_gram_cell(x: FP, e: Int, i: Int, j: Int, c: Int, t: Int) -> Float32:
+    """G_e[i, j] = sum_s x[e, i, s] x[e, j, s], s ascending from +0 (G_e[j, i] is the same products in the same
+    order: the Gram is symmetric word for word)."""
+    var a = (e * c + i) * t
+    var b = (e * c + j) * t
+    var s = Float32(0)
+    for k in range(t):  # the times, ascending
+        s = add(s, mul(x.unsafe_load(a + k), x.unsafe_load(b + k)))
+    return s
+
+
+@always_inline
+def csp_fourth_cell(x: FP, e: Int, s: Int, c: Int, t: Int) -> Float32:
+    """Ledoit-Wolf's row term of sample s of epoch e: (sum_a x[e, a, s]^2)^2, channels ascending: covariance/body.mojo
+    `cov_row_fourth` with a zero mean (z = x - 0 = x word for word), read with the epoch layout's channel stride t
+    (the sample's channels are not contiguous here, which is the only reason this is not that call)."""
+    var r2 = Float32(0)
+    for a in range(c):  # the channels, ascending
+        var z = x.unsafe_load((e * c + a) * t + s)
+        r2 = add(r2, mul(z, z))
+    return mul(r2, r2)
+
+
+@always_inline
+def csp_dot(a: FP, ai: Int, a_step: Int, b: FP, bi: Int, b_step: Int, k: Int) -> Float32:
+    """sum_l a[ai + l a_step] b[bi + l b_step], l ascending from +0 (every small product of the fit)."""
+    var s = Float32(0)
+    for l in range(k):  # the inner index, ascending
+        s = add(s, mul(a.unsafe_load(ai + l * a_step), b.unsafe_load(bi + l * b_step)))
+    return s
+
+
+@always_inline
+def csp_trace(f: FP, m: Int, d: Int) -> Float32:
+    """trace of the d x d matrix at m, the diagonal ascending."""
+    var tr = Float32(0)
+    for a in range(d):  # the diagonal, ascending
+        tr = add(tr, f.unsafe_load(m + a * d + a))
+    return tr
+
+
+@always_inline
+def csp_sumsq(f: FP, m: Int, d: Int) -> Float32:
+    """delta_ = sum_ab C_ab^2: each column's sum of squares (rows ascending), the columns ascending."""
+    var total = Float32(0)
+    for b in range(d):  # the columns, ascending
+        var col = Float32(0)
+        for a in range(d):  # the rows, ascending
+            var v = f.unsafe_load(m + a * d + b)
+            col = add(col, mul(v, v))
+        total = add(total, col)
+    return total
+
+
+@always_inline
+def csp_shrink_info(f: FP, m: Int, d: Int, rank: Int, reg: Int, lam_given: Float32, beta_: Float32, n: Float32,
+                    info: Int):
+    """The shrinkage of the d x d empirical covariance at m, an estimate in its rank-r subspace (MNE
+    `_compute_covariance_auto`: scikit-learn's estimator on the data projected onto the top-r eigenvectors; the
+    d - r padding rows and columns are zero, so the trace and the sum of squares are the subspace's): mu = trace / r,
+    the estimator's n_features r; info = [lambda, mu, 1 - lambda, lambda mu]. reg CSP_REG_FIXED / _SHRUNK: lambda
+    given; _LEDOIT_WOLF: scikit-learn's ledoit_wolf_shrinkage (beta_ the sum of the samples' |x|^4, n the sample
+    count); _OAS: scikit-learn's _oas; _EMPIRICAL: 0 (covariance/body.mojo, the one shrinkage arithmetic)."""
+    var tr = csp_trace(f, m, d)
+    var mu = div(tr, Float32(rank))
+    var lam = Float32(0)
+    if reg == CSP_REG_FIXED or reg == CSP_REG_SHRUNK:
+        lam = lam_given
+    elif reg == CSP_REG_LEDOIT_WOLF:
+        lam = lw_lambda(tr, mu, csp_sumsq(f, m, d), beta_, n, rank)
+    elif reg == CSP_REG_OAS:
+        lam = oas_lambda(mu, csp_sumsq(f, m, d), n, rank)
+    f.unsafe_store(info, lam)
+    f.unsafe_store(info + 1, mu)
+    f.unsafe_store(info + 2, sub(Float32(1), lam))
+    f.unsafe_store(info + 3, mul(lam, mu))
+
+
+@always_inline
+def csp_shrunk_entry(c: Float32, a: Int, b: Int, keep: Float32, shift: Float32, off: Int) -> Float32:
+    """One entry of the shrunk estimate: covariance/body.mojo `shrunk_value` ((1 - lambda) C + lambda mu I), the
+    identity on the subspace's r dimensions only (indices off .. d - 1; the first off = d - r are the zero padding
+    of an estimate whose rank is below the widest one's). AUDIT FIX (audit-new-csp): was (1 - lambda) C + lambda mu Pi
+    on the FULL C (a projector beside the untruncated estimate): MNE truncates every estimate to its rank-r subspace
+    first (`cov = eigvec.T @ est.covariance_ @ eigvec`), for every reg including the empirical one."""
+    return shrunk_value(c, a == b and a >= off, keep, shift)
+
+
+@always_inline
+def csp_kfold_bounds(n: Int, folds: Int, fold: Int) -> Tuple[Int, Int]:
+    """scikit-learn KFold(folds) without shuffle: the first n % folds folds hold n // folds + 1 samples; fold
+    `fold`'s test samples are [lo, hi)."""
+    var base = n // folds
+    var extra = n % folds
+    var lo = fold * base + min(fold, extra)
+    var size = base + (1 if fold < extra else 0)
+    return (lo, lo + size)
+
+
+def csp_shrunk_grid(g: Int) -> Float32:
+    """np.logspace(-4, 0, 30)[g] = 10^(-4 + g (4 / 29)) (numpy's linspace: start + i step), the power in float64
+    WORDS (core/d64_words.mojo `dpow`: the same bits on every host CPU, unlike the platform's libm), rounded to
+    float32 once. The driver puts the 30 words into the arena; every column reads the same words."""
+    var y = -4.0 + Float64(g) * (4.0 / Float64(CSP_SHRUNK_GRID - 1))
+    return Float32(dv(dpow(dw(10.0), dw(y))))
+
+
+@always_inline
+def csp_cv_best(f: FP, e: Int, dt: Int, d: Int, folds: Int, grid: Int, u: Int, rk: Int) -> Float32:
+    """reg='shrunk' for estimate u: the lambda of the grid (30 words at `grid`, ascending) whose mean held-out
+    score over the folds is the largest, the first one on ties (GridSearchCV: argmax of the mean test scores).
+    Fold f of u reads its train eigenvalues at e + (u folds + f) d and its dt at dt + (u folds + f) d; the estimate's
+    rank r_u is the word at rk + u (its top r_u eigenvalues are the subspace's; the d - r_u below are the padding's
+    zeros)."""
+    var off = d - Int(f.unsafe_load(rk + u))
+    var best = Float32(0)
+    var best_score = Float32(0)
+    for gi in range(CSP_SHRUNK_GRID):  # the grid, ascending
+        var lam = f.unsafe_load(grid + gi)
+        var total = Float32(0)
+        for fo in range(folds):  # the folds, ascending
+            var at = (u * folds + fo) * d
+            total = add(total, csp_cv_score(f, e + at, dt + at, d, lam, off))
+        var mean = div(total, Float32(folds))
+        if gi == 0 or mean > best_score:
+            best = lam
+            best_score = mean
+    return best
+
+
+@always_inline
+def csp_cv_score(f: FP, e: Int, dt: Int, d: Int, lam: Float32, off: Int) -> Float32:
+    """scikit-learn's EmpiricalCovariance.score of a held-out fold under the shrunk train covariance (assume_centered),
+    in the train covariance's eigenbasis: with e_i its eigenvalues (at e; the subspace's r = d - off, i >= off),
+    dt_i = u_i' S_test u_i (at dt), mu = mean e_i, s_i = (1 - lam) e_i + lam mu:
+        log_likelihood = ( - sum_i dt_i / s_i - sum_i log s_i - r log(2 pi) ) / 2
+    (fast_logdet(precision) = - sum log s_i; -inf when an s_i is not positive). Indices ascending."""
+    var r = d - off
+    var tr = Float32(0)
+    for i in range(off, d):  # the eigenvalues, ascending
+        tr = add(tr, f.unsafe_load(e + i))
+    var mu = div(tr, Float32(r))
+    var keep = sub(Float32(1), lam)
+    var shift = mul(lam, mu)
+    var term = Float32(0)
+    var logdet = Float32(0)
+    var bad = False
+    for i in range(off, d):  # the eigenvalues, ascending
+        var s = add(mul(keep, f.unsafe_load(e + i)), shift)
+        if not (s > Float32(0)):
+            bad = True
+        else:
+            term = add(term, div(f.unsafe_load(dt + i), s))
+            logdet = add(logdet, logf(s))
+    if bad:
+        return Float32(-3.4028234663852886e38)
+    return mul(Float32(0.5), sub(sub(Float32(0), add(term, logdet)), mul(Float32(r), CSP_LOG_2PI)))
+
+
+@always_inline
+def csp_mean_of(f: FP, at: Int, step: Int, count: Int) -> Float32:
+    """np.mean of `count` words at at + k step, k ascending."""
+    var s = Float32(0)
+    for k in range(count):  # the matrices, ascending
+        s = add(s, f.unsafe_load(at + k * step))
+    return div(s, Float32(count))
+
+
+@always_inline
+def csp_pham_pair(f: FP, covs: Int, kk: Int, n: Int, ii: Int, jj: Int, coef: Int):
+    """MNE `_ajd_pham`'s pair (ii, jj) over the kk n x n matrices at covs (real arithmetic: the imaginary parts of
+    MNE's complex steps are zero for real input): g12 = mean_k C_k[ii, jj] / C_k[ii, ii], g21 = mean_k
+    C_k[ii, jj] / C_k[jj, jj], omega21 = mean_k C_k[ii, ii] / C_k[jj, jj], omega12 = mean_k C_k[jj, jj] / C_k[ii, ii],
+    omega = sqrt(omega12 omega21), tmp = sqrt(omega21 / omega12), tmp1 = (tmp g12 + g21) / (omega + 1),
+    tmp2 = (tmp g12 - g21) / max(omega - 1, 1e-9), h12 = tmp1 + tmp2, h21 = (tmp1 - tmp2) / tmp, the decrease
+    kk (g12 h12 + g21 h21) / 2, den = 1 + sqrt(1 - h12 h21) (real part: 1 when negative). coef = [-h12 / den,
+    -h21 / den, decrease]."""
+    var nn = n * n
+    var s12 = Float32(0)
+    var s21 = Float32(0)
+    var w21 = Float32(0)
+    var w12 = Float32(0)
+    for k in range(kk):  # the matrices, ascending
+        var m = covs + k * nn
+        var c1 = f.unsafe_load(m + ii * n + ii)
+        var c2 = f.unsafe_load(m + jj * n + jj)
+        # MNE reads A[ii, Ij] = C_k[jj, ii] (A = concatenate(X).T); after a rotation the two triangles differ by
+        # rounding, so the word is MNE's own (AUDIT FIX, audit-new-csp: was C_k[ii, jj])
+        var a = f.unsafe_load(m + jj * n + ii)
+        s12 = add(s12, div(a, c1))
+        s21 = add(s21, div(a, c2))
+        w21 = add(w21, div(c1, c2))
+        w12 = add(w12, div(c2, c1))
+    var fk = Float32(kk)
+    var g12 = div(s12, fk)
+    var g21 = div(s21, fk)
+    var omega21 = div(w21, fk)
+    var omega12 = div(w12, fk)
+    var omega = sqrtf(mul(omega12, omega21))
+    var tmp = sqrtf(div(omega21, omega12))
+    var tmp1 = div(add(mul(tmp, g12), g21), add(omega, Float32(1)))
+    var lo = sub(omega, Float32(1))
+    if lo < Float32(1e-9):
+        lo = Float32(1e-9)
+    var tmp2 = div(sub(mul(tmp, g12), g21), lo)
+    var h12 = add(tmp1, tmp2)
+    var h21 = div(sub(tmp1, tmp2), tmp)
+    var decrease = div(mul(fk, add(mul(g12, h12), mul(g21, h21))), Float32(2))
+    var disc = sub(Float32(1), mul(h12, h21))
+    var den = Float32(1)
+    if disc >= Float32(0):
+        den = add(Float32(1), sqrtf(disc))
+    f.unsafe_store(coef, sub(Float32(0), div(h12, den)))
+    f.unsafe_store(coef + 1, sub(Float32(0), div(h21, den)))
+    f.unsafe_store(coef + 2, decrease)
+
+
+@always_inline
+def csp_pham_col(f: FP, covs: Int, n: Int, ii: Int, jj: Int, coef: Int, unit: Int):
+    """Unit (k, s) of the column step (MNE's update of A's rows ii, jj: the columns ii, jj of C_k):
+    C[s, ii] <- C[s, ii] + t12 C[s, jj], C[s, jj] <- t21 C[s, ii] + C[s, jj] (t the coefficients)."""
+    var k = unit // n
+    var s = unit - k * n
+    var m = covs + k * n * n + s * n
+    var ci = f.unsafe_load(m + ii)
+    var cj = f.unsafe_load(m + jj)
+    f.unsafe_store(m + ii, add(ci, mul(f.unsafe_load(coef), cj)))
+    f.unsafe_store(m + jj, add(mul(f.unsafe_load(coef + 1), ci), cj))
+
+
+@always_inline
+def csp_pham_row(f: FP, covs: Int, n: Int, ii: Int, jj: Int, coef: Int, unit: Int):
+    """Unit (k, s) of the row step (after the column step: MNE's update of A's columns): the rows ii, jj of C_k."""
+    var k = unit // n
+    var s = unit - k * n
+    var m = covs + k * n * n
+    var ci = f.unsafe_load(m + ii * n + s)
+    var cj = f.unsafe_load(m + jj * n + s)
+    f.unsafe_store(m + ii * n + s, add(ci, mul(f.unsafe_load(coef), cj)))
+    f.unsafe_store(m + jj * n + s, add(mul(f.unsafe_load(coef + 1), ci), cj))
+
+
+@always_inline
+def csp_pham_v(f: FP, v: Int, n: Int, ii: Int, jj: Int, coef: Int, s: Int):
+    """Column s of the diagonalizer's rows ii, jj: V[[ii, jj], :] = tau V[[ii, jj], :]."""
+    var vi = f.unsafe_load(v + ii * n + s)
+    var vj = f.unsafe_load(v + jj * n + s)
+    f.unsafe_store(v + ii * n + s, add(vi, mul(f.unsafe_load(coef), vj)))
+    f.unsafe_store(v + jj * n + s, add(mul(f.unsafe_load(coef + 1), vi), vj))
+
+
+@always_inline
+def csp_mutual_info(f: FP, tmp: Int, probs: Int, kk: Int, r: Int, j: Int) -> Float32:
+    """MNE `_compute_mutual_info` of filter j: with t_k = v_j' C_k v_j (at tmp + k r + j) and p_k the class
+    probabilities, aa = sum_k p_k log(sqrt(t_k)), bb = sum_k p_k (t_k^2 - 1), mi = -(aa + (3 / 16) bb^2)."""
+    var aa = Float32(0)
+    var bb = Float32(0)
+    for k in range(kk):  # the classes, ascending
+        var t = f.unsafe_load(tmp + k * r + j)
+        var p = f.unsafe_load(probs + k)
+        aa = add(aa, mul(p, logf(sqrtf(t))))
+        bb = add(bb, mul(p, sub(mul(t, t), Float32(1))))
+    return sub(Float32(0), add(aa, mul(div(Float32(3), Float32(16)), mul(bb, bb))))
+
+
+@always_inline
+def csp_power_cell(x: FP, filt: Int, f: FP, e: Int, j: Int, c: Int, t: Int) -> Float32:
+    """Mean band power of filter j on epoch e: (1 / T) sum_s (sum_a F[j, a] x[e, a, s])^2, channels then times
+    ascending (MNE: np.dot(filters, epoch), then (X ** 2).mean(axis=2))."""
+    var acc = Float32(0)
+    for s in range(t):  # the times, ascending
+        var y = Float32(0)
+        for a in range(c):  # the channels, ascending
+            y = add(y, mul(f.unsafe_load(filt + j * c + a), x.unsafe_load((e * c + a) * t + s)))
+        acc = add(acc, mul(y, y))
+    return div(acc, Float32(t))
+
+
+@always_inline
+def csp_project_cell(x: FP, filt: Int, f: FP, e: Int, j: Int, s: Int, c: Int, t: Int) -> Float32:
+    """The filtered signal of filter j on epoch e at time s (transform_into='csp_space')."""
+    var y = Float32(0)
+    for a in range(c):  # the channels, ascending
+        y = add(y, mul(f.unsafe_load(filt + j * c + a), x.unsafe_load((e * c + a) * t + s)))
+    return y
+
+
+@always_inline
+def csp_col_mean_std(f: FP, src: Int, rows: Int, cols: Int, j: Int, mean_at: Int, std_at: Int):
+    """numpy mean and std (ddof 0, two passes) of column j of the rows x cols matrix at src, rows ascending."""
+    var s = Float32(0)
+    for i in range(rows):  # the rows, ascending
+        s = add(s, f.unsafe_load(src + i * cols + j))
+    var m = div(s, Float32(rows))
+    var v = Float32(0)
+    for i in range(rows):  # the rows, ascending
+        var z = sub(f.unsafe_load(src + i * cols + j), m)
+        v = add(v, mul(z, z))
+    f.unsafe_store(mean_at + j, m)
+    f.unsafe_store(std_at + j, sqrtf(div(v, Float32(rows))))
+
+
+@always_inline
+def csp_feature(v: Float32, log: Bool, m: Float32, sd: Float32) -> Float32:
+    """A transform feature: log(power), or (power - mean_) / std_."""
+    if log:
+        return logf(v)
+    return div(sub(v, m), sd)
+
+
+# ---------------------------------------------------------------- the unit bodies of the generic operations
+# (one per operation: the host column's tasks and the device kernels call these same functions)
+
+comptime CspCodes = MutPointer[Int32, MutAnyOrigin]
+
+
+@always_inline
+def csp_pham_decr(decr: Float32, term: Float32) -> Float32:
+    """The sweep's decrease, the pairs in MNE's order."""
+    return add(decr, term)
+
+
+@always_inline
+def csp_range_cell(x: FP, f: FP, codes: CspCodes, w: Int, folds: Int, c: Int, t: Int, by_class: Bool, counts: Int
+                   ) -> Float32:
+    """Word w = ((u folds + fo) c + i) c + j of the held-out Grams: sum over the samples of fold fo's test range
+    of estimate u (a class: its epochs ascending, T samples each, numbered after the class's earlier epochs; an
+    epoch: its T samples) of x_i x_j, samples ascending. A class's unit scans the codes once (a compare an epoch)
+    and reads only its own samples in range."""
+    var cc = c * c
+    var uf = w // cc
+    var ij = w - uf * cc
+    var i = ij // c
+    var j = ij - i * c
+    var u = uf // folds
+    var fo = uf - u * folds
+    var s = Float32(0)
+    if not by_class:
+        var b = csp_kfold_bounds(t, folds, fo)
+        for k in range(b[0], b[1]):  # the fold's samples, ascending
+            s = add(s, mul(x.unsafe_load((u * c + i) * t + k), x.unsafe_load((u * c + j) * t + k)))
+        return s
+    var nu = Int(f.unsafe_load(counts + u)) * t
+    var b = csp_kfold_bounds(nu, folds, fo)
+    var seen = 0
+    var e = 0
+    while seen < b[1]:  # the class's epochs, ascending, until the range ends
+        if Int(codes.unsafe_load(e)) == u:
+            var lo = max(b[0] - seen, 0)
+            var hi = min(b[1] - seen, t)
+            for k in range(lo, hi):  # this epoch's samples in range, ascending
+                s = add(s, mul(x.unsafe_load((e * c + i) * t + k), x.unsafe_load((e * c + j) * t + k)))
+            seen += t
+        e += 1
+    return s
+
+
+@always_inline
+def csp_fold_cell(f: FP, codes: CspCodes, w: Int, src: Int, per: Int, count: Int, by_code: Bool, weights: Int,
+                  div_at: Int, div_mul: Float32) -> Float32:
+    """Word w = g per + q of `fold`: (sum_{u < count, group(u) = g} weight_u src[u per + q]) / (div[g] div_mul),
+    u ascending (no division when the divisor is one)."""
+    var g = w // per
+    var q = w - g * per
+    var s = Float32(0)
+    for u in range(count):  # the units, ascending
+        if by_code and Int(codes.unsafe_load(u)) != g:
+            continue
+        var v = f.unsafe_load(src + u * per + q)
+        if weights >= 0:
+            v = mul(f.unsafe_load(weights + u), v)
+        s = add(s, v)
+    var d = div_mul
+    if div_at >= 0:
+        d = mul(f.unsafe_load(div_at + g), div_mul)
+    if d != Float32(1):
+        s = div(s, d)
+    return s
+
+
+@always_inline
+def csp_matmul_cell(f: FP, w: Int, m: Int, n: Int, k: Int, a: Int, a_bs: Int, a_rs: Int, a_cs: Int, b: Int, b_bs: Int,
+                    b_rs: Int, b_cs: Int, dst: Int, d_bs: Int):
+    """Word w = (bt m + i) n + j of `matmul` (`csp_dot`), written at dst + bt d_bs + i n + j."""
+    var bt = w // (m * n)
+    var ij = w - bt * m * n
+    var i = ij // n
+    var j = ij - i * n
+    f.unsafe_store(dst + bt * d_bs + ij, csp_dot(f, a + bt * a_bs + i * a_rs, a_cs, f, b + bt * b_bs + j * b_cs, b_rs,
+                                                 k))
+
+
+@always_inline
+def csp_combine_cell(f: FP, w: Int, a: Int, alpha: Float32, b: Int, beta: Float32) -> Float32:
+    """alpha A[w] + beta B[w] (b < 0: alpha A[w])."""
+    var v = mul(alpha, f.unsafe_load(a + w))
+    if b >= 0:
+        v = add(v, mul(beta, f.unsafe_load(b + w)))
+    return v
+
+
+@always_inline
+def csp_copy_cell(f: FP, w: Int, rows: Int, cols: Int, src: Int, s_bs: Int, s_rs: Int, s_cs: Int) -> Float32:
+    """Word w = (bt rows + i) cols + j of `copy2d`: src[bt s_bs + i s_rs + j s_cs]."""
+    var bt = w // (rows * cols)
+    var ij = w - bt * rows * cols
+    var i = ij // cols
+    return f.unsafe_load(src + bt * s_bs + i * s_rs + (ij - i * cols) * s_cs)
+
+
+@always_inline
+def csp_scale_cell(f: FP, w: Int, per: Int, src: Int, div_at: Int, period: Int, div_mul: Float32) -> Float32:
+    """Word w of `scale_rows`."""
+    var u = w // per
+    var d = div_mul
+    if div_at >= 0:
+        var at = u % period if period > 0 else u
+        d = mul(f.unsafe_load(div_at + at), div_mul)
+    return div(f.unsafe_load(src + w), d)
+
+
+@always_inline
+def csp_shrink_apply_cell(f: FP, w: Int, d: Int, m: Int, rk: Int, info: Int):
+    """Word w = (u d + a) d + b of the shrunk estimates (`csp_shrunk_entry` with estimate u's info words and its
+    rank word at rk + u)."""
+    var dd = d * d
+    var u = w // dd
+    var e = w - u * dd
+    var a = e // d
+    var at = info + 4 * u
+    f.unsafe_store(m + w, csp_shrunk_entry(f.unsafe_load(m + w), a, e - a * d, f.unsafe_load(at + 2),
+                                           f.unsafe_load(at + 3), d - Int(f.unsafe_load(rk + u))))
+
+
+@always_inline
+def csp_basis_cell(f: FP, w: Int, c: Int, d: Int, v: Int, rk: Int) -> Float32:
+    """Word w = (u c + a) d + q of the estimates' subspace bases B_u (c x d): the top r_u eigenvectors of estimate u
+    (its eigenvectors ascending at v + u c c, column l in column l) in the last r_u columns, zero columns first
+    (MNE `_smart_eigh`'s eigvec[mask], projected through `np.dot(data, eigvec.T)`)."""
+    var cd = c * d
+    var u = w // cd
+    var aq = w - u * cd
+    var a = aq // d
+    var q = aq - a * d
+    if q < d - Int(f.unsafe_load(rk + u)):
+        return Float32(0)
+    return f.unsafe_load(v + u * c * c + a * c + (c - d + q))
+
+
+@always_inline
+def csp_basis_project_cell(x: FP, codes: CspCodes, f: FP, w: Int, c: Int, t: Int, d: Int, bas: Int, by_code: Bool
+                           ) -> Float32:
+    """Word w = (e d + q) t + s of the data in its estimate's subspace: y = B_u' x_{e, :, s}, channels ascending
+    (u the epoch's class code, or the epoch itself). The estimators of MNE `_compute_covariance_auto` run on
+    these samples (Ledoit-Wolf's |y|^4, the 'shrunk' folds)."""
+    var dt = d * t
+    var e = w // dt
+    var qs = w - e * dt
+    var q = qs // t
+    var s = qs - q * t
+    var u = Int(codes.unsafe_load(e)) if by_code else e
+    var base = bas + u * c * d
+    var y = Float32(0)
+    for a in range(c):  # the channels, ascending
+        y = add(y, mul(f.unsafe_load(base + a * d + q), x.unsafe_load((e * c + a) * t + s)))
+    return y
+
+
+@always_inline
+def csp_class_mean_cell(x: FP, codes: CspCodes, f: FP, w: Int, n: Int, c: Int, t: Int, counts: Int) -> Float32:
+    """Word w = (k c + a) t + s of the class means: sum over class k's epochs (ascending) of x[e, a, s], divided by
+    the class's epoch count (np.mean(X[y == k], axis=0): the sum then the division)."""
+    var ct = c * t
+    var k = w // ct
+    var r = w - k * ct
+    var s = Float32(0)
+    for e in range(n):  # the epochs, ascending
+        if Int(codes.unsafe_load(e)) == k:
+            s = add(s, x.unsafe_load(e * ct + r))
+    return div(s, f.unsafe_load(counts + k))
+
+
+# ---------------------------------------------------------------- the data rank (float64 words)
+
+#: rank None: the data's rank is the number of pivots of the float64 Gram G = sum_s x_s x_s' (every sample's float32
+#: words widened, the products exact in binary64) whose remaining diagonal exceeds trace(G) C eps32^2. Why that
+#: bound: the data are float32 words, so a linear dependency between channels (average reference, a removed ICA
+#: component) holds only to the rounding of each word, |delta_a| <= eps32 / 2 |x_a|; the energy that rounding puts
+#: in a null direction is at most (eps32 / 2)^2 ||X||_F^2 = (eps32 / 2)^2 trace(G), and a pivoted Cholesky's
+#: largest remaining diagonal is within a factor C of its Schur complement's largest eigenvalue. A genuine direction
+#: of the data has an eigenvalue far above it (the bound is 1e-14 C of the trace). MNE's float64 tolerance (2 eps64
+#: max(C, N T) s_max on the singular values) has no float32 counterpart: on float32 words it would count the rounding
+#: as rank. Scale-relative (trace), float64 words on every column (core/d64_words.mojo: soft binary64 in an Apple
+#: kernel), the same pivots everywhere. (AUDIT FIX, audit-new-csp: was the float32 eigenvalues of the float32
+#: covariance against e_max C eps32, which cannot tell an EEG eigenvalue 1e-6 of the largest from rounding.)
+comptime CSP_RANK64_TOL = Float64(1.1920928955078125e-07) * Float64(1.1920928955078125e-07)
+
+
+@always_inline
+def csp_gram64_cell(x: FP, e: Int, i: Int, j: Int, c: Int, t: Int) -> D64:
+    """G_e[i, j] in float64 words: sum_s x[e, i, s] x[e, j, s] (each product exact), s ascending from +0."""
+    var a = (e * c + i) * t
+    var b = (e * c + j) * t
+    var s = D64_ZERO
+    for k in range(t):  # the times, ascending
+        s = dadd(s, dmul(dfrom_f32(x.unsafe_load(a + k)), dfrom_f32(x.unsafe_load(b + k))))
+    return s
+
+
+@always_inline
+def csp_fold64_cell(g: DW, w: Int, n: Int, cc: Int) -> D64:
+    """Word w of the epochs' float64 Grams summed, epochs ascending."""
+    var s = D64_ZERO
+    for e in range(n):  # the epochs, ascending
+        s = dadd(s, g.unsafe_load(e * cc + w))
+    return s
+
+
+@always_inline
+def csp_piv_tol(a: DW, c: Int) -> D64:
+    """The pivots' bound for the c x c Gram at a: trace C eps32^2 (module note)."""
+    var tr = D64_ZERO
+    for i in range(c):  # the diagonal, ascending
+        tr = dadd(tr, a.unsafe_load(i * c + i))
+    return dmul(tr, dw(Float64(c) * CSP_RANK64_TOL))
+
+
+@always_inline
+def csp_piv_pick(a: DW, used: CspCodes, c: Int) -> Int:
+    """The next pivot: the unused index with the largest remaining diagonal (the first of ties, indices ascending)."""
+    var best = -1
+    for i in range(c):  # the indices, ascending
+        if Int(used.unsafe_load(i)) != 0:
+            continue
+        if best < 0 or dgt(a.unsafe_load(i * c + i), a.unsafe_load(best * c + best)):
+            best = i
+    return best
+
+
+@always_inline
+def csp_piv_update(a: DW, used: CspCodes, c: Int, p: Int, w: Int):
+    """Word w = i c + j of the Schur complement after pivot p (both indices unused): A_ij - A_ip A_pj / A_pp."""
+    var i = w // c
+    var j = w - i * c
+    if Int(used.unsafe_load(i)) != 0 or Int(used.unsafe_load(j)) != 0:
+        return
+    var upd = ddiv(dmul(a.unsafe_load(i * c + p), a.unsafe_load(p * c + j)), a.unsafe_load(p * c + p))
+    a.unsafe_store(w, dsub(a.unsafe_load(w), upd))
+
+
+def csp_rank64_serial(a: DW, used: CspCodes, c: Int) -> Int:
+    """The pivoted Cholesky count of one c x c float64 Gram at a (consumed; `used` c zeroed int32 words). SERIAL BY
+    NATURE: each pivot reads the last update; the host runs one such unit per task (the units across the cores), the
+    device one block per unit whose threads share each step's updates (the same words: `csp_piv_update`)."""
+    var tol = csp_piv_tol(a, c)
+    for k in range(c):  # serial by nature: the pivots
+        var p = csp_piv_pick(a, used, c)
+        if p < 0 or not dgt(a.unsafe_load(p * c + p), tol):
+            return k
+        used.unsafe_store(p, Int32(1))
+        for w in range(c * c):  # the trailing words
+            csp_piv_update(a, used, c, p, w)
+    return c
+
+
+@always_inline
+def csp_cv_train_cell(f: FP, w: Int, folds: Int, per: Int, total: Int, held: Int) -> Float32:
+    """Word w = (u folds + fo) per + q of `cv_train`: total[u, q] - held[(u, fo), q]."""
+    var uf = w // per
+    return sub(f.unsafe_load(total + (uf // folds) * per + (w - uf * per)), f.unsafe_load(held + w))
+
+
+@always_inline
+def csp_trace_norm_matrix(f: FP, at: Int, d: Int):
+    """norm_trace: the d x d matrix at `at` divided by its trace (one unit per matrix)."""
+    var tr = csp_trace(f, at, d)
+    for w in range(d * d):  # the matrix's words
+        f.unsafe_store(at + w, div(f.unsafe_load(at + w), tr))
+
+
+@always_inline
+def csp_col_dot_cell(f: FP, w: Int, rows: Int, cols: Int, a: Int, a_bs: Int, b: Int, b_bs: Int) -> Float32:
+    """Word w = bt cols + j of `col_dot`."""
+    var bt = w // cols
+    var j = w - bt * cols
+    return csp_dot(f, a + bt * a_bs + j, cols, f, b + bt * b_bs + j, cols, rows)
+
+
+@always_inline
+def csp_row_mean(x: FP, row: Int, t: Int) -> Float32:
+    """The mean of one (epoch, channel) row of X over its t times (ascending), numpy's x.mean(axis=-1)."""
+    var s = Float32(0)
+    for k in range(t):  # the times, ascending
+        s = add(s, x.unsafe_load(row * t + k))
+    return div(s, Float32(t))
+
+
+@always_inline
+def csp_corr_entry(f: FP, stage: FP, w: Int, d: Int, m: Int) -> Float32:
+    """Word w = (u d + a) d + b of `corr`: C_ab / sqrt(C_aa C_bb) (np.corrcoef: the covariance's divisor cancels),
+    read from the stage copy `stage` (the matrices before the call)."""
+    var dd = d * d
+    var u = w // dd
+    var e = w - u * dd
+    var a = e // d
+    var b = e - a * d
+    var base = u * dd
+    return div(stage.unsafe_load(base + e), sqrtf(mul(stage.unsafe_load(base + a * d + a),
+                                                       stage.unsafe_load(base + b * d + b))))
+
+
+@always_inline
+def csp_gather_cell(f: FP, w: Int, cols: Int, src: Int, perm: Int) -> Float32:
+    """Word w = i cols + j of `gather_rows`: src[perm[i], j]."""
+    var i = w // cols
+    return f.unsafe_load(src + Int(f.unsafe_load(perm + i)) * cols + (w - i * cols))
+
+
+# ---------------------------------------------------------------- one column's operations
+
+
+trait CspColumn(Movable):
+    """The operations of a CSP fit or transform on one column (signal/host/csp_host.mojo, signal/device/csp_device.mojo).
+    Every buffer is an offset into the column's float32 arena (`alloc` grows it before `begin`); X is the column's
+    own input (`x_words` words, epochs x channels x times), the class codes its int32 input. Every operation is a
+    launch of independent units over the arena (the device) or the same units across the host cores, calling the
+    bodies above, except the dense solvers, which are the existing ones (module note)."""
+
+    def begin(mut self, words: Int) raises:
+        """Allocate the arena (`words` float32 words, zeroed) and take X (and the codes) in."""
+        ...
+
+    def put(mut self, dst: Int, values: List[Float32]) raises:
+        """Write a few host words (a plan's constants: a permutation, a grid) into the arena."""
+        ...
+
+    def fetch(mut self, src: Int, count: Int) raises -> List[Float32]:
+        """A few arena words back (a decision on the model's structure: eigenvalues for the order, the rank)."""
+        ...
+
+    def gram(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
+        """dst[e, i, j] = G_e[i, j], one unit per (epoch, i, j) (`csp_gram_cell`); the epochs are X (src < 0) or
+        the arena's n x c x t words at src (Xdawn's class means)."""
+        ...
+
+    def class_mean(mut self, n: Int, c: Int, t: Int, kk: Int, counts: Int, dst: Int) raises:
+        """dst[k, a, s] = the mean over class k's epochs of x[e, a, s] (epochs ascending, then / counts[k]), one unit
+        per (class, channel, time) (`csp_class_mean_cell`; Xdawn's prototype responses)."""
+        ...
+
+    def fourth(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
+        """dst[e, s] = (sum_a x[e, a, s]^2)^2, one unit per (epoch, time) (`csp_fourth_cell`); x is X (src < 0) or
+        the arena's n x c x t words at src (the data in its subspaces)."""
+        ...
+
+    def range_gram(mut self, units: Int, folds: Int, c: Int, t: Int, by_class: Bool, kk: Int, counts: Int,
+                   src: Int, dst: Int) raises:
+        """The held-out folds' Grams of reg='shrunk': dst[(u, f), i, j] = sum over unit u's samples in fold f's
+        test range of x_i x_j. by_class: unit u is class u (its epochs ascending, each T samples, `counts` its
+        epoch counts); else unit u is epoch u (T samples). One unit per (u, f, i, j), samples ascending. x is X
+        (src < 0) or the arena's n x c x t words at src."""
+        ...
+
+    def rank64(mut self, n: Int, c: Int, t: Int, one_group: Bool) raises -> List[Int]:
+        """The data rank (module note "the data rank"): the float64 Grams of every epoch in one launch (one unit per
+        (epoch, i, j)), summed over the epochs (one_group: CSP's one rank of all the data) or each epoch its own
+        (SPoC: `_regularized_covariance` of each epoch estimates its own), then one pivoted Cholesky count per
+        group (host: groups across the cores; device: one block a group). Returns the ranks (1 or n)."""
+        ...
+
+    def basis(mut self, units: Int, c: Int, d: Int, v: Int, rk: Int, dst: Int) raises:
+        """dst[u] = B_u (c x d, `csp_basis_cell`), one unit per word."""
+        ...
+
+    def project_basis(mut self, n: Int, c: Int, t: Int, d: Int, bas: Int, by_code: Bool, dst: Int) raises:
+        """dst[e, q, s] = (B_u' x_{e, :, s})_q (`csp_basis_project_cell`), one unit per word."""
+        ...
+
+    def fold(mut self, src: Int, per: Int, count: Int, groups: Int, by_code: Bool, weights: Int, div_at: Int,
+             div_mul: Float32, dst: Int) raises:
+        """dst[g, w] = (sum_{u < count, group(u) = g} weight_u src[u, w]) / (div[g] div_mul), u ascending;
+        group(u) the code of epoch u (by_code) or 0; weight 1 when `weights` < 0; div 1 when `div_at` < 0."""
+        ...
+
+    def matmul(mut self, batch: Int, m: Int, n: Int, k: Int, a: Int, a_bs: Int, a_rs: Int, a_cs: Int, b: Int,
+               b_bs: Int, b_rs: Int, b_cs: Int, dst: Int, d_bs: Int) raises:
+        """dst[bt, i, j] = sum_l A[bt, i, l] B[bt, l, j] with strided operands (a transpose is a stride), one unit
+        per output word (`csp_dot`)."""
+        ...
+
+    def combine(mut self, words: Int, a: Int, alpha: Float32, b: Int, beta: Float32, dst: Int) raises:
+        """dst = alpha A + beta B word by word (b < 0: alpha A)."""
+        ...
+
+    def copy2d(mut self, batch: Int, rows: Int, cols: Int, src: Int, s_bs: Int, s_rs: Int, s_cs: Int, dst: Int
+               ) raises:
+        """dst[bt, i, j] (dense) = src[bt s_bs + i s_rs + j s_cs]: transposes, column ranges, gathers."""
+        ...
+
+    def gather_rows(mut self, rows: Int, cols: Int, src: Int, perm: Int, dst: Int) raises:
+        """dst[i, :] = src[perm[i], :] (perm float words, exact integers)."""
+        ...
+
+    def scale_rows(mut self, count: Int, per: Int, src: Int, div_at: Int, period: Int, div_mul: Float32, dst: Int
+                   ) raises:
+        """dst[u, w] = src[u, w] / (div[u'] div_mul), u' = u % period (period > 0: a repeating divisor list) or u
+        (div_at < 0: div_mul alone)."""
+        ...
+
+    def cv_train(mut self, units: Int, folds: Int, per: Int, total: Int, held: Int, dst: Int) raises:
+        """dst[(u, f), w] = total[u, w] - held[(u, f), w]: every fold's train sums, one launch."""
+        ...
+
+    def load(mut self, dst: Int, addr: Int, count: Int) raises:
+        """`count` float32 words of the caller's host memory at addr into the arena (SPoC's target)."""
+        ...
+
+    def trace_norm(mut self, count: Int, d: Int, m: Int) raises:
+        """Each d x d matrix divided by its trace (norm_trace), one unit per matrix."""
+        ...
+
+    def shrink(mut self, count: Int, d: Int, rk: Int, reg: Int, m: Int, lam: Int, beta: Int, nsamp: Int, info: Int
+               ) raises:
+        """Each d x d estimate at m replaced by its shrunk form (`csp_shrink_info`, `csp_shrunk_entry`): rk[u] its
+        rank (the identity on its last rk[u] dimensions), lam[u] the given lambda (FIXED, SHRUNK), beta[u] /
+        nsamp[u] Ledoit-Wolf's sums."""
+        ...
+
+    def cv_scores(mut self, units: Int, folds: Int, d: Int, e: Int, dt: Int, grid: Int, rk: Int, lam: Int) raises:
+        """reg='shrunk': lam[u] = `csp_cv_best` (the grid's lambda with the best mean fold score), one unit per u."""
+        ...
+
+    def col_dot(mut self, batch: Int, rows: Int, cols: Int, a: Int, a_bs: Int, b: Int, b_bs: Int, dst: Int) raises:
+        """dst[bt, j] = sum_i A[bt, i, j] B[bt, i, j] (rows ascending)."""
+        ...
+
+    def col_rscale(mut self, rows: Int, cols: Int, src: Int, sq: Int, dst: Int) raises:
+        """dst[i, j] = src[i, j] / sqrt(sq[j]) (MNE `_normalize_eigenvectors`)."""
+        ...
+
+    def mutual_info(mut self, kk: Int, r: Int, tmp: Int, probs: Int, dst: Int) raises:
+        """dst[j] = `csp_mutual_info` of filter j."""
+        ...
+
+    def pham(mut self, kk: Int, n: Int, covs: Int, v: Int, coef: Int) raises:
+        """MNE `_ajd_pham` over the kk n x n matrices at covs (CONSUMED), V (n x n, starting at I) the
+        diagonalizer, coef 4 scratch words. SERIAL BY NATURE over the pairs and sweeps (each rotation reads the
+        last one's matrices); each rotation's kk n words run as parallel units."""
+        ...
+
+    def eigh(mut self, batch: Int, n: Int, a: Int, w: Int, v: Int) raises -> Int:
+        """The existing dense symmetric eigensolver on `batch` n x n matrices at a (READ ONLY here): w ascending,
+        v eigenvector c in column c. Returns the count of unconverged problems."""
+        ...
+
+    def chol(mut self, n: Int, a: Int, l: Int) raises -> Int:
+        """The existing Cholesky factor of the n x n matrix at a into l (lower, upper zero); LAPACK's info."""
+        ...
+
+    def trsm(mut self, n: Int, nrhs: Int, l: Int, b: Int, upper: Bool) raises:
+        """The existing triangular solve in place over b (n x nrhs): L X = B, or L' X = B when `upper`."""
+        ...
+
+    def power(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
+        """dst[e, j] = `csp_power_cell`, one unit per (epoch, filter)."""
+        ...
+
+    def project(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
+        """dst[e, j, s] = `csp_project_cell`, one unit per (epoch, filter, time)."""
+        ...
+
+    def col_stats(mut self, rows: Int, cols: Int, src: Int, mean_at: Int, std_at: Int) raises:
+        """`csp_col_mean_std` of every column, one unit per column."""
+        ...
+
+    def features(mut self, rows: Int, cols: Int, src: Int, log: Bool, mean_at: Int, std_at: Int, dst: Int) raises:
+        """`csp_feature` of every word."""
+        ...
+
+    def finish(mut self, src: Int, count: Int, dst_addr: Int) raises:
+        """`count` arena words into the caller's float32 words at dst_addr (the end of a run)."""
+        ...
+
+    def center(mut self, n: Int, c: Int, t: Int) raises:
+        """X replaced by its centred copy: every (epoch, channel) row minus its mean over times (`csp_row_mean`), one
+        unit per row for the means and one per word for the copy (the caller's X is never written)."""
+        ...
+
+    def corr(mut self, count: Int, d: Int, m: Int) raises:
+        """Each d x d covariance at m turned into its correlation matrix (`csp_corr_entry`), one unit per word, the
+        diagonal read before any word is written (a stage)."""
+        ...
+
+
+# ---------------------------------------------------------------- the request and the fitted state
+
+
+struct CspRequest(Copyable, Movable):
+    """One fit: the NEW words decoded and the data's shape. `y` (SPoC's target, float32 words) and `codes` (the
+    classes' int32 codes) are host addresses the column reads at `begin`."""
+    var kind: Int
+    var n_components: Int
+    var reg: Int
+    var reg_value: Float64
+    var log: Int
+    var cov_est: Int
+    var transform_into: Int
+    var norm_trace: Bool
+    var rank: Int
+    var order: Int
+    var n: Int
+    var c: Int
+    var t: Int
+    var classes: Int
+    var x: Int
+    var codes: Int
+    var y: Int
+    var fit_output: Int
+
+    def __init__(out self):
+        self.kind = CSP_KIND_CSP
+        self.n_components = 4
+        self.reg = CSP_REG_EMPIRICAL
+        self.reg_value = 0.0
+        self.log = CSP_LOG_NONE
+        self.cov_est = CSP_COV_CONCAT
+        self.transform_into = CSP_INTO_POWER
+        self.norm_trace = False
+        self.rank = CSP_RANK_ESTIMATE
+        self.order = CSP_ORDER_MI
+        self.n = 0
+        self.c = 0
+        self.t = 0
+        self.classes = 0
+        self.x = 0
+        self.codes = 0
+        self.y = 0
+        self.fit_output = 0
+
+
+struct CspFitted(Copyable, Movable):
+    """A fit's results, owned (float32): filters_ and patterns_ (r x C, the ordered filters as rows), mean_ and
+    std_ (k = min(n_components, r)), the ordered eigenvalues (r; 0 words for more classes, whose order comes from
+    the mutual information) and the scalars [n_channels, rank, n_classes, k]."""
+    var filters: List[Float32]
+    var patterns: List[Float32]
+    var mean: List[Float32]
+    var std: List[Float32]
+    var eigenvalues: List[Float32]
+    #: Xdawn's evokeds_ (K nfilter x T: each class's prototype response through its filters); empty otherwise
+    var evokeds: List[Float32]
+    var channels: Int
+    var rank: Int
+    var classes: Int
+    var k: Int
+
+    def __init__(out self):
+        self.filters = List[Float32]()
+        self.patterns = List[Float32]()
+        self.mean = List[Float32]()
+        self.std = List[Float32]()
+        self.eigenvalues = List[Float32]()
+        self.evokeds = List[Float32]()
+        self.channels = 0
+        self.rank = 0
+        self.classes = 0
+        self.k = 0
+
+
+struct _Arena(Movable):
+    """The bump allocator of a run's arena offsets (the driver's plan; no words)."""
+    var top: Int
+
+    def __init__(out self):
+        self.top = 0
+
+    def take(mut self, words: Int) -> Int:
+        var at = self.top
+        self.top += max(words, 1)
+        return at
+
+
+def csp_estimator_name(kind: Int) -> String:
+    if kind == CSP_KIND_XDAWN:
+        return String("Xdawn")
+    return String("SPoC") if kind == CSP_KIND_SPOC else String("CSP")
+
+
+def csp_rank_of(c: Int, asked: Int) raises -> Int:
+    """The rank asked for: >= 1 as given (refused above the channel count: MNE's `_compute_rank` refuses a rank
+    above the channels too), 'full' / 'info' the channel count. None is estimated from the data (`rank64`)."""
+    if asked >= 1:
+        if asked > c:
+            raise Error("ValueError: rank (" + String(asked) + ") cannot exceed the number of channels (" + String(c)
+                        + ")")
+        return asked
+    return c
+
+
+def _argsort_desc(keys: List[Float32]) -> List[Int]:
+    """np.argsort(keys)[::-1] for a key list without ties broken differently: a stable ascending sort (equal keys
+    keep their index order, numpy's insertion sort for the short arrays CSP orders), reversed. Serial by nature: an
+    ordering of r model words, once per fit."""
+    var n = len(keys)
+    var idx = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the filters)
+        idx.append(i)
+    for i in range(1, n):  # small-loop(the filters: insertion sort)
+        var cur = idx[i]
+        var j = i - 1
+        while j >= 0 and keys[idx[j]] > keys[cur]:  # small-loop(the filters)
+            idx[j + 1] = idx[j]
+            j -= 1
+        idx[j + 1] = cur
+    var out = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the filters)
+        out.append(idx[n - 1 - i])
+    return out^
+
+
+def csp_order(req: CspRequest, evals: List[Float32], mi: List[Float32]) -> List[Int]:
+    """MNE `_order_components` (SPoC: np.argsort(np.abs(evals))[::-1])."""
+    var r = len(evals) if len(evals) > 0 else len(mi)
+    if req.kind == CSP_KIND_SPOC:
+        var keys = List[Float32](capacity=r)
+        for i in range(r):  # small-loop(the filters)
+            keys.append(abs(evals[i]))
+        return _argsort_desc(keys)
+    if req.classes > 2:
+        return _argsort_desc(mi)
+    if req.order == CSP_ORDER_MI:
+        var keys = List[Float32](capacity=r)
+        for i in range(r):  # small-loop(the filters)
+            keys.append(abs(evals[i] - Float32(0.5)))
+        return _argsort_desc(keys)
+    # 'alternate': i = argsort(evals); ix[1::2] = i[: r // 2]; ix[0::2] = i[r // 2 :][::-1]
+    var asc = _argsort_desc(evals)
+    var up = List[Int](capacity=r)
+    for i in range(r):  # small-loop(the filters)
+        up.append(asc[r - 1 - i])
+    var ix = List[Int](length=r, fill=0)
+    var half = r // 2
+    var o = 1
+    for i in range(half):  # small-loop(the filters)
+        ix[o] = up[i]
+        o += 2
+    o = 0
+    for i in range(r - half):  # small-loop(the filters)
+        ix[o] = up[r - 1 - i]
+        o += 2
+    return ix^
+
+
+def csp_check_fit(req: CspRequest) raises:
+    """MNE CSP.fit's / SPoC.fit's refusals on the shapes and the classes, in their order and words."""
+    var est = csp_estimator_name(req.kind)
+    if req.n < 1:
+        raise Error("ValueError: X and y must have the same length.")
+    if req.c < 1 or req.t < 1:
+        raise Error("ValueError: " + est + ": X must be epochs x channels x times with at least one channel and one "
+                    + "time sample")
+    if req.kind == CSP_KIND_CSP:
+        if req.classes < 2:
+            raise Error("ValueError: n_classes must be >= 2.")
+        if req.classes > 2 and req.order == CSP_ORDER_ALTERNATE:
+            raise Error("ValueError: component_order='alternate' requires two classes, but data contains "
+                        + String(req.classes) + " classes; use component_order='mutual_info' instead.")
+
+
+# ---------------------------------------------------------------- the drivers (one per operation, every column)
+
+
+def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
+    """pyriemann.spatialfilters.Xdawn(nfilter, classes=None, estimator='scm', baseline_cov=None).fit(X, y) on column
+    `col` (audit-new-csp), the same generalized eigen-decomposition as CSP's two-class case:
+      Cx    = scm of the epochs concatenated in time: sum_e X_e X_e' / (N T)  (every epoch's Gram, one launch)
+      P_k   = np.mean(X[y == k], axis=0)                                     (the class means, one launch)
+      C_k   = scm(P_k) = P_k P_k' / T
+      eigh(C_k, Cx) (Cholesky of Cx once, then per class L^-1 C_k L^-T, Jacobi, L^-T back), the eigenvectors in
+            DEScending eigenvalue order, each column divided by its 2-norm (V_k)
+      A_k   = pinv(V_k') = Cx V_k diag(1 / (v_j' Cx v_j)) (V_k' Cx V_k is diagonal: the B-orthogonality of the
+            generalized eigenvectors, so its inverse is the pseudo-inverse of the square V_k')
+      filters_ = [V_k[:, :nfilter]' for k], patterns_ = [A_k[:, :nfilter]' for k], evokeds_ = [V_k[:, :nf]' P_k]
+    transform is filters_ @ X (the 'csp_space' projection with the K nfilter rows). The driver loops over the classes
+    (the model's structure); every stage is a launch."""
+    var n = req.n
+    var c = req.c
+    var t = req.t
+    var kk = req.classes
+    var cc = c * c
+    if n < 1:
+        raise Error("ValueError: Xdawn: X and y must have the same length.")
+    if kk < 1:
+        raise Error("ValueError: Xdawn: y holds no class")
+    var nfl = min(req.n_components, c)
+    var A = _Arena()
+    var ones = A.take(n)
+    var counts = A.take(kk)
+    var g = A.take(n * cc)
+    var cx = A.take(cc)
+    var pm = A.take(kk * c * t)
+    var cp = A.take(kk * cc)
+    var lf = A.take(cc)
+    var s1 = A.take(cc)
+    var s2 = A.take(cc)
+    var ew = A.take(c)
+    var ev = A.take(cc)
+    var vs = A.take(cc)
+    var perm = A.take(c)
+    var nq = A.take(c)
+    var vn = A.take(cc)
+    var w = A.take(cc)
+    var q = A.take(c)
+    var at = A.take(cc)
+    var filt = A.take(kk * nfl * c)
+    var pat = A.take(kk * nfl * c)
+    var evo = A.take(kk * nfl * t)
+    col.begin(A.top)
+    col.put(ones, List[Float32](length=n, fill=Float32(1)))
+    col.fold(ones, 1, n, kk, True, -1, -1, Float32(1), counts)
+    # Cx: every epoch's Gram, summed (epochs ascending), over N T
+    col.gram(n, c, t, -1, g)
+    col.fold(g, cc, n, 1, False, -1, -1, Float32(n * t), cx)
+    # the prototype responses and their scm
+    col.class_mean(n, c, t, kk, counts, pm)
+    col.gram(kk, c, t, pm, cp)
+    col.scale_rows(kk, cc, cp, -1, 0, Float32(t), cp)
+    var info = col.chol(c, cx, lf)
+    if info != 0:
+        raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(info) + " of B is not positive "
+                    + "definite. The factorization of B could not be completed and no eigenvalues or eigenvectors "
+                    + "were computed.")
+    # the descending order of the eigh's ascending columns (a plan list)
+    var desc = List[Float32](capacity=c)
+    for i in range(c):  # driver-loop: the permutation's words
+        desc.append(Float32(c - 1 - i))
+    col.put(perm, desc)
+    for k in range(kk):  # driver-loop: over the classes (each its own generalized eigenproblem)
+        col.copy2d(1, c, c, cp + k * cc, 0, c, 1, s1)
+        col.trsm(c, c, lf, s1, False)
+        col.copy2d(1, c, c, s1, 0, 1, c, s2)
+        col.trsm(c, c, lf, s2, False)
+        col.copy2d(1, c, c, s2, 0, 1, c, s1)
+        col.combine(cc, s2, Float32(0.5), s1, Float32(0.5), s1)
+        if col.eigh(1, c, s1, ew, ev) != 0:
+            raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+        col.trsm(c, c, lf, ev, True)                                  # U = L^-T Y (columns, ascending)
+        col.copy2d(1, c, c, ev, 0, 1, c, vs)                          # U' (rows = eigenvectors, ascending)
+        col.gather_rows(c, c, vs, perm, s2)                           # descending: rows = V' before the norms
+        col.copy2d(1, c, c, s2, 0, 1, c, vs)                          # back to columns (c x c, column j = v_j)
+        col.col_dot(1, c, c, vs, 0, vs, 0, nq)                        # ||v_j||^2
+        col.col_rscale(c, c, vs, nq, vn)                              # V: unit columns
+        col.matmul(1, c, c, c, cx, 0, c, 1, vn, 0, c, 1, w, 0)        # Cx V
+        col.col_dot(1, c, c, vn, 0, w, 0, q)                          # q_j = v_j' Cx v_j
+        col.copy2d(1, c, c, w, 0, 1, c, at)                           # (Cx V)' : row j = A's column j times q_j
+        col.scale_rows(c, c, at, q, 0, Float32(1), at)                # A' = rows divided by q_j
+        col.copy2d(1, nfl, c, vn, 0, 1, c, filt + k * nfl * c)        # V[:, :nfilter]'
+        col.copy2d(1, nfl, c, at, 0, c, 1, pat + k * nfl * c)         # A[:, :nfilter]'
+        col.matmul(1, nfl, t, c, filt + k * nfl * c, 0, c, 1, pm + k * c * t, 0, t, 1, evo + k * nfl * t, 0)
+    var fit = CspFitted()
+    fit.channels = c
+    fit.rank = nfl
+    fit.classes = kk
+    fit.k = kk * nfl
+    fit.filters = col.fetch(filt, kk * nfl * c)
+    fit.patterns = col.fetch(pat, kk * nfl * c)
+    fit.evokeds = col.fetch(evo, kk * nfl * t)
+    return fit^
+
+
+def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
+    """The fit (module note) on column `col`. Every stage is a launch of `col`; the driver's own loops are over the
+    model's structure (classes, folds, filters), never over rows."""
+    if req.kind == CSP_KIND_XDAWN:
+        return xdawn_fit_on(col, req)
+    csp_check_fit(req)
+    var n = req.n
+    var c = req.c
+    var t = req.t
+    var cc = c * c
+    var spoc = req.kind == CSP_KIND_SPOC
+    var kk = 1 if spoc else req.classes
+    var epoch_mode = spoc or req.cov_est == CSP_COV_EPOCH
+    var units = n if epoch_mode else kk
+    # ---- the arena plan (every size bounded by the channel count: the rank is known after the first eigh)
+    var A = _Arena()
+    var n_ones = max(n, t)
+    var ones = A.take(n_ones)
+    var target = A.take(n)
+    var epoch_beta = A.take(n)
+    var cv_div = A.take(2 * units * CSP_SHRUNK_FOLDS)
+    var grid = A.take(CSP_SHRUNK_GRID)
+    var counts = A.take(kk)
+    var nsamp = A.take(units)
+    var g = A.take(n * cc)
+    var est = g if epoch_mode else A.take(units * cc)
+    var beta = A.take(units)
+    var four = A.take(n * t) if req.reg == CSP_REG_LEDOIT_WOLF else -1
+    var lam = A.take(units)
+    var info = A.take(4 * units)
+    var folds = CSP_SHRUNK_FOLDS
+    var shr = req.reg == CSP_REG_SHRUNK
+    # the estimates' subspaces (MNE `_compute_covariance_auto`: every estimate in its top-r eigenspace) exist only
+    # when the rank may be below the channel count (the rank is known after the arena is laid out: sized for c)
+    var may_reduce = req.rank != CSP_RANK_FULL and (req.rank < 0 or req.rank < c)
+    var rk = A.take(units)
+    var unb = A.take(units)
+    var empc = A.take(units * cc) if may_reduce else -1
+    var bw = A.take(units * c) if may_reduce else -1
+    var bv = A.take(units * cc) if may_reduce else -1
+    var bas = A.take(units * cc) if may_reduce else -1
+    var bt = A.take(units * cc) if may_reduce else -1
+    var sub_sums = A.take(units * cc) if may_reduce else -1
+    var ydata = A.take(n * c * t) if may_reduce and (shr or req.reg == CSP_REG_LEDOIT_WOLF) else -1
+    var cv_te = A.take(units * folds * cc) if shr else -1
+    var cv_tr = A.take(units * folds * cc) if shr else -1
+    var cv_e = A.take(units * folds * c) if shr else -1
+    var cv_v = A.take(units * folds * cc) if shr else -1
+    var cv_rot = A.take(units * folds * cc) if shr else -1
+    var cv_dt = A.take(units * folds * c) if shr else -1
+    var classes_cov = A.take(2 * cc if spoc else kk * cc)
+    var mean_cov = A.take(cc)
+    var mw = A.take(c)
+    var mv = A.take(cc)
+    var p = A.take(cc)            # the rank projector's rows (r x C)
+    var pc = A.take(kk * cc)      # P C_k (r x C) scratch
+    var red = A.take(kk * cc)     # the projected covariances (r x r)
+    var bm = A.take(cc)
+    var lf = A.take(cc)
+    var s1 = A.take(cc)
+    var s2 = A.take(cc)
+    var ew = A.take(c)
+    var ev = A.take(cc)
+    var vpp = A.take(cc)          # V'' (r x r, filters as columns)
+    var coef = A.take(4)
+    var wmean = A.take(cc)
+    var probs = A.take(kk)
+    var tmp = A.take(kk * cc)
+    var quad = A.take(kk * c)
+    var mi = A.take(c)
+    var vfull = A.take(cc)        # V = P' V'' (C x r)
+    var vt = A.take(cc)           # V' (r x C)
+    var perm = A.take(c)
+    var filters = A.take(cc)
+    var wp = A.take(cc)           # W'' P (r x C)
+    var q = A.take(cc)            # V'' ' W'' P (r x C)
+    var wv = A.take(cc)           # W'' V'' (r x r)
+    var gm = A.take(cc)           # V'' ' W'' V'' (r x r)
+    var lg = A.take(cc)
+    var pat0 = A.take(cc)
+    var patterns = A.take(cc)
+    var nk = min(req.n_components, c)
+    var feats = A.take(n * nk)
+    var fmean = A.take(nk)
+    var fstd = A.take(nk)
+    col.begin(A.top)
+    # ---- the plan's constant words: ones (the class sizes' fold, the row sums) and, for SPoC, the target
+    col.put(ones, List[Float32](length=n_ones, fill=Float32(1)))
+    if spoc:
+        col.load(target, req.y, n)
+    if shr:
+        var gw = List[Float32](capacity=CSP_SHRUNK_GRID)
+        for gi in range(CSP_SHRUNK_GRID):  # driver-loop: the method's shrinkage grid (30 constants)
+            gw.append(csp_shrunk_grid(gi))
+        col.put(grid, gw)
+    # ---- 1. every epoch's Gram, one launch
+    col.gram(n, c, t, -1, g)
+    # ---- the class sizes (CSP) and the sample counts of the estimates
+    if not spoc:
+        col.fold(ones, 1, n, kk, True, -1, -1, Float32(1), counts)
+    var cnt = col.fetch(counts, kk) if not spoc else List[Float32](length=1, fill=Float32(n))
+    for k in range(kk):  # driver-loop: over the classes (an empty class is no class: the codes are 0 .. K-1)
+        if cnt[k] < Float32(1):
+            raise Error("ValueError: n_classes must be >= 2.")
+    # the sample count of every estimate: an epoch's T (the same word for every epoch), a class's N_k T
+    var ns_words = List[Float32](length=units, fill=Float32(t))
+    if not epoch_mode:
+        for u in range(units):  # driver-loop: over the classes (a plan list)
+            ns_words[u] = Float32(Int(cnt[u]) * t)
+    col.put(nsamp, ns_words)
+    # ---- 2. the empirical estimates (assume_centered): concat sums each class's Grams; epoch takes G_e itself
+    if not epoch_mode:
+        col.fold(g, cc, n, kk, True, -1, -1, Float32(1), est)
+    # ---- the rank (AUDIT FIX, audit-new-csp: float64 words, module note "the data rank"). CSP: MNE
+    # `_compute_rank_raw_array` of all the data, one rank for every estimate; SPoC: each epoch's own (its
+    # `_regularized_covariance` gets rank=self.rank and no info, so the rank is estimated per epoch)
+    var ranks = List[Int](length=1, fill=c)
+    if req.rank == CSP_RANK_ESTIMATE:
+        ranks = col.rank64(n, c, t, not spoc)
+    elif req.rank != CSP_RANK_FULL:
+        ranks[0] = csp_rank_of(c, req.rank)
+    var rk_words = List[Float32](capacity=units)
+    var unb_words = List[Float32](capacity=units)
+    var d = 1
+    for u in range(units):  # driver-loop: over the estimates (a plan list)
+        var ru = max(ranks[u] if len(ranks) > 1 else ranks[0], 1)
+        rk_words.append(Float32(ru))
+        d = max(d, ru)
+        # MNE `_compute_covariance_auto`: `cov *= data.shape[0] / (data.shape[0] - 1)` for every method (AUDIT FIX,
+        # audit-new-csp: missing): the estimate divided by (n - 1) / n, the factor rounded once from float64
+        var ns = Float64(Int(ns_words[u]))
+        unb_words.append(Float32((ns - 1.0) / ns))
+    col.put(rk, rk_words)
+    col.put(unb, unb_words)
+    var reduced = False
+    for u in range(units):  # driver-loop: over the estimates' rank words (a plan list)
+        if Int(rk_words[u]) < c:
+            reduced = True
+    if reduced and not may_reduce:
+        raise Error("RuntimeError: CSP: the plan laid out no subspace for rank " + String(d) + " < " + String(c))
+    if spoc and reduced:
+        # SPoC decomposes eigh(Cz, C) in the channels: C, the mean of estimates each in its epoch's subspace, is
+        # singular when the data as a whole are (scipy's eigh refuses B; float32 rounding could let a Cholesky
+        # through on a rounding-level pivot, so the float64 rank of all the data decides, before any work)
+        var whole = col.rank64(n, c, t, True)
+        if whole[0] < c:
+            raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(whole[0] + 1) + " of B is "
+                        + "not positive definite. The factorization of B could not be completed and no eigenvalues "
+                        + "or eigenvectors were computed.")
+    # the decomposition's rank: CSP's one data rank (SPoC decomposes in the channels: no `_smart_eigh`)
+    var r = c if spoc else d
+    # ---- 3. the regularized estimates, each in its rank-r_u subspace (MNE `_compute_covariance_auto`): with a
+    # rank below the channels, B_u = the top r_u eigenvectors of the estimate's own empirical covariance, the sums
+    # B_u' G B_u, the estimator there, and B_u S B_u' back; the empirical estimate is truncated the same way
+    var est_d = est               # the estimates' sums, d x d
+    var src = -1                  # the data the estimators read (X, or its projection into the subspaces)
+    if reduced:
+        col.scale_rows(units, cc, est, nsamp, 0, Float32(1), empc)
+        if col.eigh(units, c, empc, bw, bv) != 0:
+            raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+        col.basis(units, c, d, bv, rk, bas)
+        var cd = c * d
+        col.matmul(units, c, d, c, est, cc, c, 1, bas, cd, d, 1, bt, cd)            # G_u B_u      (c x d)
+        col.matmul(units, d, d, c, bas, cd, 1, d, bt, cd, d, 1, sub_sums, d * d)    # B_u' G_u B_u (d x d)
+        est_d = sub_sums
+        if ydata >= 0:
+            col.project_basis(n, c, t, d, bas, not epoch_mode, ydata)
+            src = ydata
+    var dd = d * d
+    if shr:
+        # the held-out folds' Grams, train = total - held out, each over its sample count
+        col.range_gram(units, folds, d, t, not epoch_mode, kk, counts, src, cv_te)
+        # train = the estimate's sums - the fold's held-out sums (one launch over every (unit, fold) word)
+        col.cv_train(units, folds, dd, est_d, cv_te, cv_tr)
+        # the divisors: per (unit, fold) the train and test sample counts. An epoch's counts are the same for
+        # every epoch (T samples), so they are one period of `folds` words; a class's are listed per class.
+        var period = folds if epoch_mode else 0
+        var listed = folds if epoch_mode else units * folds
+        var divs = List[Float32](capacity=2 * listed)
+        for half in range(2):  # driver-loop: the train counts, then the test counts
+            for i in range(listed):  # driver-loop: over the classes' folds (or one epoch's): a plan list
+                var nu = t if epoch_mode else Int(ns_words[i // folds])
+                var b = csp_kfold_bounds(nu, folds, i % folds)
+                var held = b[1] - b[0]
+                divs.append(Float32(nu - held) if half == 0 else Float32(held))
+        col.put(cv_div, divs)
+        col.scale_rows(units * folds, dd, cv_tr, cv_div, period, Float32(1), cv_tr)
+        col.scale_rows(units * folds, dd, cv_te, cv_div + listed, period, Float32(1), cv_te)
+        if col.eigh(units * folds, d, cv_tr, cv_e, cv_v) != 0:
+            raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+        # dt_i = u_i' S_test u_i: (S_test U) then the column dots with U
+        col.matmul(units * folds, d, d, d, cv_te, dd, d, 1, cv_v, dd, d, 1, cv_rot, dd)
+        col.col_dot(units * folds, d, d, cv_v, dd, cv_rot, dd, cv_dt)
+        col.cv_scores(units, folds, d, cv_e, cv_dt, grid, rk, lam)
+    elif req.reg == CSP_REG_FIXED:
+        col.put(lam, List[Float32](length=units, fill=Float32(req.reg_value)))
+    if req.reg == CSP_REG_LEDOIT_WOLF:
+        col.fourth(n, d, t, src, four)
+        # beta_ of each estimate: the sum of its samples' terms (an epoch: its T times, ascending; a class: its
+        # epochs' sums, epochs ascending). The row sums are a product with the ones vector (t <= len(ones)).
+        if epoch_mode:
+            col.matmul(n, 1, 1, t, four, t, t, 1, ones, 0, 1, 0, beta, 1)
+        else:
+            col.matmul(n, 1, 1, t, four, t, t, 1, ones, 0, 1, 0, epoch_beta, 1)
+            col.fold(epoch_beta, 1, n, kk, True, -1, -1, Float32(1), beta)
+    # the empirical covariance of each estimate (in its subspace): its sums over its sample count
+    col.scale_rows(units, dd, est_d, nsamp, 0, Float32(1), est_d)
+    if req.reg != CSP_REG_EMPIRICAL:
+        col.shrink(units, d, rk, req.reg, est_d, lam, beta, nsamp, info)
+    var emp = est
+    if reduced:
+        # back to the channels: B_u S_u B_u' (MNE `np.dot(eigvec.T, np.dot(cov, eigvec))`)
+        var cd = c * d
+        col.matmul(units, c, d, d, bas, cd, d, 1, est_d, dd, d, 1, bt, cd)          # B_u S_u   (c x d)
+        col.matmul(units, c, c, d, bt, cd, d, 1, bas, cd, 1, d, emp, cc)            # (B_u S_u) B_u'
+    # MNE's unbiasing, n / (n - 1)
+    col.scale_rows(units, cc, emp, unb, 0, Float32(1), emp)
+    # ---- the class (or SPoC) covariances
+    var covs = classes_cov
+    if spoc:
+        # z = (y - mean) / std (population): the target words, then C = mean_e R_e, Cz = mean_e z_e R_e
+        col.col_stats(n, 1, target, coef, coef + 1)
+        var ms = col.fetch(coef, 2)
+        if not (ms[1] > Float32(0)):
+            raise Error("ValueError: y must have at least two distinct values.")
+        col.combine(n, target, Float32(1) / ms[1], ones, Float32(0) - ms[0] / ms[1], target)
+        col.fold(emp, cc, n, 1, False, -1, -1, Float32(n), covs + cc)            # C
+        col.fold(emp, cc, n, 1, False, target, -1, Float32(n), covs)             # Cz
+    elif epoch_mode:
+        col.fold(emp, cc, n, kk, True, -1, counts, Float32(1), covs)
+    else:
+        covs = emp
+    if req.norm_trace and not spoc:
+        col.trace_norm(kk, c, covs)
+    var nmat = 2 if spoc else kk
+    # ---- 4. the rank projection (MNE `_smart_eigh` of the classes' mean covariance; SPoC does not project)
+    var work = covs
+    var r2 = c
+    if reduced and not spoc:
+        r2 = r
+        col.fold(covs, cc, kk, 1, False, -1, -1, Float32(kk), mean_cov)
+        if col.eigh(1, c, mean_cov, mw, mv) != 0:
+            raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+        # P (r x C): the top-r eigenvectors as rows, ascending (sub_vec[mask])
+        col.copy2d(1, r, c, mv + (c - r), 0, 1, c, p)
+        # red_k = P C_k P'
+        col.matmul(kk, r, c, c, p, 0, c, 1, covs, cc, c, 1, pc, r * c)
+        col.matmul(kk, r, r, c, pc, r * c, c, 1, p, 0, 1, c, red, r * r)
+        work = red
+    var rr = r2 * r2
+    # ---- 5. the decomposition into V'' (r2 x r2, filters as columns) and its metric W''
+    var evals = List[Float32]()
+    var mis = List[Float32]()
+    var metric = bm
+    if nmat == 2:
+        # A = C_0 (SPoC: Cz), B = C_0 + C_1 (SPoC: C)
+        var a_m = work
+        if spoc:
+            col.copy2d(1, r2, r2, work + rr, 0, r2, 1, bm)
+        else:
+            col.combine(rr, work, Float32(1), work + rr, Float32(1), bm)
+        var info_b = col.chol(r2, bm, lf)
+        if info_b != 0:
+            raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(info_b) + " of B is not "
+                        + "positive definite. The factorization of B could not be completed and no eigenvalues or "
+                        + "eigenvectors were computed.")
+        # S = L^-1 A L^-T: L^-1 A, transposed, L^-1 again, then symmetrized
+        col.copy2d(1, r2, r2, a_m, 0, r2, 1, s1)
+        col.trsm(r2, r2, lf, s1, False)
+        col.copy2d(1, r2, r2, s1, 0, 1, r2, s2)
+        col.trsm(r2, r2, lf, s2, False)
+        col.copy2d(1, r2, r2, s2, 0, 1, r2, s1)
+        col.combine(rr, s2, Float32(0.5), s1, Float32(0.5), s1)
+        if col.eigh(1, r2, s1, ew, ev) != 0:
+            raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+        col.trsm(r2, r2, lf, ev, True)
+        col.copy2d(1, r2, r2, ev, 0, r2, 1, vpp)
+        evals = col.fetch(ew, r2)
+    else:
+        # MNE `_ajd_pham`, then `_normalize_eigenvectors` under the weighted mean covariance
+        var wts = List[Float32](capacity=kk)
+        var wsum = Float32(0)
+        for k in range(kk):  # driver-loop: over the classes
+            var wk = Float32(c) if not epoch_mode else cnt[k]
+            wts.append(wk)
+            wsum += wk
+        var pr = List[Float32](capacity=kk)
+        for k in range(kk):  # driver-loop: over the classes
+            pr.append(wts[k] / wsum)
+        col.put(probs, pr)
+        col.fold(work, rr, kk, 1, False, probs, -1, Float32(1), wmean)
+        metric = wmean
+        var eye = List[Float32](length=rr, fill=Float32(0))
+        for i in range(r2):  # driver-loop: the identity's diagonal (a plan list)
+            eye[i * r2 + i] = Float32(1)
+        col.put(s2, eye)
+        col.copy2d(kk, r2, r2, work, rr, r2, 1, tmp)     # pham consumes its matrices: a copy
+        col.pham(kk, r2, tmp, s2, coef)
+        col.copy2d(1, r2, r2, s2, 0, 1, r2, s1)          # V'' = V' (filters as columns)
+        col.matmul(1, r2, r2, r2, metric, 0, r2, 1, s1, 0, r2, 1, wv, 0)
+        col.col_dot(1, r2, r2, s1, 0, wv, 0, quad)
+        col.col_rscale(r2, r2, s1, quad, vpp)
+        # the mutual information: t_kj = v_j' C_k v_j
+        col.matmul(kk, r2, r2, r2, work, rr, r2, 1, vpp, 0, r2, 1, tmp, rr)
+        col.col_dot(kk, r2, r2, vpp, 0, tmp, rr, quad)
+        col.mutual_info(kk, r2, quad, probs, mi)
+        mis = col.fetch(mi, r2)
+    var ix = csp_order(req, evals, mis)
+    var perm_words = List[Float32](capacity=r2)
+    for i in range(r2):  # driver-loop: over the filters (the order, a plan list)
+        perm_words.append(Float32(ix[i]))
+    col.put(perm, perm_words)
+    # ---- 6. filters_ = (P' V'')[:, ix]' ; patterns_ = ((V'' ' W'' V'')^-1 V'' ' W'' P)[ix, :]
+    if reduced and not spoc:
+        col.matmul(1, c, r2, r2, p, 0, 1, c, vpp, 0, r2, 1, vfull, 0)   # V = P' V'' (C x r)
+        col.copy2d(1, r2, c, vfull, 0, 1, r2, vt)                       # V' (r x C)
+        col.matmul(1, r2, c, r2, metric, 0, r2, 1, p, 0, c, 1, wp, 0)   # W'' P (r x C)
+    else:
+        col.copy2d(1, r2, c, vpp, 0, 1, r2, vt)
+        col.copy2d(1, r2, c, metric, 0, c, 1, wp)
+    col.gather_rows(r2, c, vt, perm, filters)
+    col.matmul(1, r2, c, r2, vpp, 0, 1, r2, wp, 0, c, 1, q, 0)         # V'' ' (W'' P)
+    col.matmul(1, r2, r2, r2, metric, 0, r2, 1, vpp, 0, r2, 1, wv, 0)
+    col.matmul(1, r2, r2, r2, vpp, 0, 1, r2, wv, 0, r2, 1, gm, 0)       # V'' ' W'' V''
+    col.copy2d(1, r2, r2, gm, 0, 1, r2, s2)
+    col.combine(rr, gm, Float32(0.5), s2, Float32(0.5), gm)             # symmetrized
+    var info_g = col.chol(r2, gm, lg)
+    if info_g != 0:
+        raise Error("numpy.linalg.LinAlgError: SVD did not converge")
+    col.copy2d(1, r2, c, q, 0, c, 1, pat0)
+    col.trsm(r2, c, lg, pat0, False)
+    col.trsm(r2, c, lg, pat0, True)
+    col.gather_rows(r2, c, pat0, perm, patterns)
+    # ---- 7. the training features: mean band power of the first k filters, then mean_ and std_
+    var k_used = min(req.n_components, r2)
+    col.power(n, c, t, k_used, filters, feats)
+    col.col_stats(n, k_used, feats, fmean, fstd)
+    var fit = CspFitted()
+    fit.channels = c
+    fit.rank = r2
+    fit.classes = kk if not spoc else 0
+    fit.k = k_used
+    fit.filters = col.fetch(filters, r2 * c)
+    fit.patterns = col.fetch(patterns, r2 * c)
+    fit.mean = col.fetch(fmean, k_used)
+    fit.std = col.fetch(fstd, k_used)
+    if len(evals) > 0:
+        var ordered = List[Float32](capacity=r2)
+        for i in range(r2):  # driver-loop: over the filters
+            ordered.append(evals[ix[i]])
+        fit.eigenvalues = ordered^
+    return fit^
+
+
+struct CspTransform(Copyable, Movable):
+    """One transform (or fit_transform's output) of a fitted state: the state's words and the call's views."""
+    var n: Int
+    var c: Int
+    var t: Int
+    var k: Int
+    var into: Int
+    var log: Bool
+    var filters: Int
+    var mean: Int
+    var std: Int
+    var dst: Int
+
+    def __init__(out self):
+        self.n = 0
+        self.c = 0
+        self.t = 0
+        self.k = 0
+        self.into = CSP_INTO_POWER
+        self.log = True
+        self.filters = 0
+        self.mean = 0
+        self.std = 0
+        self.dst = 0
+
+
+def csp_transform_on[B: CspColumn](mut col: B, req: CspTransform, filters: List[Float32], mean: List[Float32],
+                                   std: List[Float32]) raises:
+    """MNE CSP.transform on column `col` into the caller's float32 words at req.dst: average_power (N x k: log, or
+    standardized) or csp_space (N x k x T)."""
+    var A = _Arena()
+    var f = A.take(req.k * req.c)
+    var m = A.take(req.k)
+    var s = A.take(req.k)
+    var words = req.n * req.k if req.into == CSP_INTO_POWER else req.n * req.k * req.t
+    var raw = A.take(words)
+    var out = A.take(words)
+    col.begin(A.top)
+    var fk = List[Float32](capacity=req.k * req.c)
+    for i in range(req.k * req.c):  # driver-loop: the first k filters' words (model words, once per call)
+        fk.append(filters[i])
+    col.put(f, fk)
+    if req.into == CSP_INTO_SPACE:
+        col.project(req.n, req.c, req.t, req.k, f, raw)
+        col.finish(raw, words, req.dst)
+        return
+    col.power(req.n, req.c, req.t, req.k, f, raw)
+    if not req.log:
+        col.put(m, mean)
+        col.put(s, std)
+    col.features(req.n, req.k, raw, req.log, m, s, out)
+    col.finish(out, words, req.dst)
+
+
+def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], dst: Int) raises:
+    """MNE CSP.inverse_transform: dst[e, a, j] = X[e, j] patterns_[j, a] (N x C x k, row-major; one product a
+    word, no sum: every column computes the same words, so the host forms it for every column, across the cores
+    by epoch)."""
+    var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=x)
+    var dp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst)
+    var pp = patterns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    def task(e: Int) {imm xp, imm dp, imm pp, imm k, imm c}:
+        for a in range(c):  # the channels
+            for j in range(k):  # the components
+                dp[(e * c + a) * k + j] = mul(xp[e * k + j], pp[j * c + a])
+
+    host_parallelize(task, n)
+    _ = len(patterns)
+
+
+# ---------------------------------------------------------------- the epochs' covariances as a function
+
+#: pyriemann.utils.covariance.covariances' estimators served (`estimator=`)
+comptime COVS_SCM = 0    # X X' / T (no centring)
+comptime COVS_COV = 1    # np.cov: centred, divisor T - 1 (the default)
+comptime COVS_LWF = 2    # sklearn ledoit_wolf(X.T): centred, divisor T, Ledoit-Wolf shrinkage
+comptime COVS_OAS = 3    # sklearn oas(X.T)
+comptime COVS_CORR = 4   # np.corrcoef
+comptime COVS_ESTIMATORS = 5
+
+
+def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimator: Int, dst_addr: Int) raises:
+    """pyriemann.utils.covariance.covariances(X, estimator) of N epochs x C channels x T times into the caller's
+    float32 N x C x C words: every epoch's Gram in one launch (CSP's own `gram`), centred first except for 'scm'
+    (`center`), divided by T (T - 1 for 'cov'), the shrinkage of 'lwf' / 'oas' through the one shrinkage body
+    (`shrink`: scikit-learn's estimators on X.T, assume_centered=False), 'corr' normalized (`corr`). The same
+    operations on every column."""
+    if estimator < 0 or estimator >= COVS_ESTIMATORS:
+        raise Error("RuntimeError: covariances: unknown estimator code " + String(estimator))
+    var cc = c * c
+    var A = _Arena()
+    var g = A.take(n * cc)
+    var ones = A.take(max(n, t))
+    var four = A.take(n * t) if estimator == COVS_LWF else -1
+    var beta = A.take(n)
+    var nsamp = A.take(n)
+    var lam = A.take(n)
+    var info = A.take(4 * n)
+    var rk = A.take(n)
+    col.begin(A.top)
+    if estimator != COVS_SCM:
+        col.center(n, c, t)
+    col.gram(n, c, t, -1, g)
+    var divisor = Float32(t - 1) if estimator == COVS_COV else Float32(t)
+    col.scale_rows(n, cc, g, -1, 0, divisor, g)
+    if estimator == COVS_LWF or estimator == COVS_OAS:
+        col.put(nsamp, List[Float32](length=n, fill=Float32(t)))
+        col.put(rk, List[Float32](length=n, fill=Float32(c)))
+        var reg = CSP_REG_OAS
+        if estimator == COVS_LWF:
+            reg = CSP_REG_LEDOIT_WOLF
+            col.put(ones, List[Float32](length=max(n, t), fill=Float32(1)))
+            col.fourth(n, c, t, -1, four)
+            col.matmul(n, 1, 1, t, four, t, t, 1, ones, 0, 1, 0, beta, 1)
+        col.shrink(n, c, rk, reg, g, lam, beta, nsamp, info)
+    if estimator == COVS_CORR:
+        col.corr(n, c, g)
+    col.finish(g, n * cc, dst_addr)

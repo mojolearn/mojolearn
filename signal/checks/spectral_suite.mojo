@@ -50,8 +50,9 @@ def _tapers(m: Int, nw: Float64, k: Int, norm: Int, sym: Bool, mut ratios: List[
 
 
 def check_dpss() raises:
-    for case in range(2):  # an even and an odd length
-        var m = 64 if case == 0 else 51
+    for which in range(2):  # an even and an odd length (AUDIT FIX, audit-new-csp: the loop variable was `case`, a
+        # reserved word: AGENTS.md part 6)
+        var m = 64 if which == 0 else 51
         var k = 6
         var ratios = List[Float64]()
         var w = _tapers(m, 3.5, k, DPSS_NORM_L2, True, ratios)

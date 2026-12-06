@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""The oracle fixtures of CSP and SPoC (lane new-csp, 2026-12-06): checks/oracle_fixtures/signal_csp/, one file per
+estimator, written ONCE, offline, from MNE; the Mojo check checks/native_tests/oracle_signal_csp.mojo compares the
+host column's fit and transform (signal/host/csp_host.mojo) to them. A TESTING TOOL: never product code, never run by
+a test or the product.
+
+Reference: mne.decoding.CSP and mne.decoding.SPoC (MNE >= 1.8; each file's `reference` line carries the version).
+
+SIGNS: a generalized eigenvector's sign is the eigensolver's (LAPACK's is arbitrary, Mojolearn's Jacobi flips each
+eigenvector's largest-magnitude entry positive before the back-substitution). Both sides are put in ONE canonical
+form before the comparison: every filter row is multiplied by the sign of its largest-magnitude entry (the first on
+a tie), and its pattern row by the same sign (pinv(V)'s row j changes sign with V's column j). The Mojo check applies
+the same rule (`_canonical`).
+
+The words (the check maps them onto signal/csp.mojo's CspRequest):
+  N, C, T (input 0: X, float32 words N x C x T), K (classes; 0 for SPoC: input 1 the target), NCOMP, REG (0 None,
+  1 a float, 2 ledoit_wolf, 3 oas, 4 shrunk), LOG (-1 None, 0 False, 1 True), COV_EST (0 concat, 1 epoch), INTO (0
+  average_power, 1 csp_space), NORM_TRACE, RANK (-1 None, -2 full, or the rank), ORDER (0 mutual_info,
+  1 alternate); float REGV; input 1 the class codes 0 .. K-1 as float32 words (or SPoC's target);
+  outputs slot 0 filters_ (canonical), slot 1 patterns_ (canonical), slot 2 mean_, slot 3 std_, slot 4
+  transform(X) (flattened: N x k, or N x k x T for csp_space).
+
+    ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_signal_csp.py --write
+"""
+import json
+import os
+import pathlib
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+import mne
+from mne.decoding import CSP, SPoC
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from oracle_fixture import Fixture, f32, main_args, write_family  # noqa: E402
+
+FAMILY = "signal_csp"
+SEED = 20261206
+REGEN = "~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_signal_csp.py --write"
+MNE = f"mne {mne.__version__}"
+REG = {None: 0, "ledoit_wolf": 2, "oas": 3, "shrunk": 4}
+
+
+def rng(tag):
+    return np.random.default_rng([SEED, sum(map(ord, tag))])
+
+
+def canonical(filters, patterns):
+    """Every filter row times the sign of its largest-magnitude entry (the first on a tie), its pattern row too."""
+    f = np.array(filters, dtype=np.float64)
+    p = np.array(patterns, dtype=np.float64)
+    for j in range(f.shape[0]):
+        k = int(np.argmax(np.abs(f[j])))
+        if f[j, k] < 0:
+            f[j] = -f[j]
+            p[j] = -p[j]
+    return f, p
+
+
+def epochs(tag, n_per_class, c, t, gains):
+    """Epochs of `c` channels mixing `c` sources by a fixed random matrix; class k scales source k by gains[k]."""
+    r = rng(tag)
+    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    xs, ys = [], []
+    for k, g in enumerate(gains):
+        for _ in range(n_per_class):
+            s = r.normal(size=(c, t))
+            s[k % c] *= g
+            xs.append(mixing @ s)
+            ys.append(k)
+    return f32(np.array(xs)), np.array(ys)
+
+
+def refusal(fn):
+    """MNE's own refusal of a call, as '<Type>: <message>' (AUDIT, audit-new-csp: the lane typed MNE 1.8's texts
+    from memory; every text the product shows is now taken from the library here). Raises if the call is accepted."""
+    try:
+        fn()
+    except (ValueError, TypeError, RuntimeError, NotImplementedError, AttributeError) as err:
+        return f"{type(err).__name__}: {err}"
+    raise AssertionError("the call was accepted; the fixture expects a refusal")
+
+
+def refuse_case(fix, name, x, y, kind, words, fn):
+    """A fit-stage refusal the native check reaches through the fit (csp_fit_host): MNE's text, captured."""
+    n, c, t = x.shape
+    cs = fix.case(name).op("SPOC" if kind == "spoc" else "CSP")
+    cs.word("N", n).word("C", c).word("T", t).word("K", 0 if kind == "spoc" else len(np.unique(y)))
+    for key, value in words.items():
+        cs.word(key, value)
+    cs.float("REGV", 0.0)
+    cs.input(x, 1).input(np.asarray(y, dtype=np.float32), 1)
+    cs.refuse(refusal(fn))
+
+
+TEXTS = pathlib.Path(__file__).resolve().parents[2] / "checks" / "oracle_fixtures" / "signal_csp_refusal_texts.json"
+
+
+def construct_texts():
+    """The construction / method refusals of CSP and SPoC whose words the C path holds in core/schema/csp.json and
+    core/csp_member.mojo, captured from MNE (fit called too, so a version that moved a check from __init__ to fit is
+    captured the same way). tools/tests/test_signal_csp_texts.py compares the product's words to these."""
+    x2, y2 = epochs("texts", 3, 3, 16, [4.0, 0.25])
+    x3, y3 = epochs("texts3", 3, 3, 16, [4.0, 0.25, 2.0])
+    fitted = CSP(n_components=2).fit(x2, y2)
+    space = CSP(n_components=2, transform_into="csp_space").fit(x2, y2)
+    low = CSP(n_components=3, rank={"mag": 2}).fit(x2, y2)
+    out = {
+        "mne": MNE,
+        "n_components_float": refusal(lambda: CSP(n_components=1.5).fit(x2, y2)),
+        "cov_est_unknown": refusal(lambda: CSP(cov_est="bogus").fit(x2, y2)),
+        "transform_into_unknown": refusal(lambda: CSP(transform_into="bogus").fit(x2, y2)),
+        "log_not_bool": refusal(lambda: CSP(log=1).fit(x2, y2)),
+        "log_with_csp_space": refusal(lambda: CSP(log=True, transform_into="csp_space").fit(x2, y2)),
+        "norm_trace_int": refusal(lambda: CSP(norm_trace=1).fit(x2, y2)),
+        "component_order_unknown": refusal(lambda: CSP(component_order="bogus").fit(x2, y2)),
+        "reg_out_of_range": refusal(lambda: CSP(reg=1.5).fit(x2, y2)),
+        "reg_unknown": refusal(lambda: CSP(reg="bogus").fit(x2, y2)),
+        "rank_float": refusal(lambda: CSP(rank=2.5).fit(x2, y2)),
+        "rank_unknown": refusal(lambda: CSP(rank="bogus").fit(x2, y2)),
+        "alternate_three_classes": refusal(lambda: CSP(component_order="alternate").fit(x3, y3)),
+        "one_class": refusal(lambda: CSP().fit(x2[y2 == 0], y2[y2 == 0])),
+        "transform_not_fitted": refusal(lambda: CSP().transform(x2)),
+        "inverse_csp_space": refusal(lambda: space.inverse_transform(np.zeros((3, 2)))),
+        "inverse_shape_2_3": refusal(lambda: fitted.inverse_transform(np.zeros((2, 3)))),
+        "inverse_broadcast_2_3_3_2": refusal(lambda: low.inverse_transform(np.zeros((2, 3)))),
+        "transform_channels_2_3_4_16": refusal(lambda: fitted.transform(np.zeros((2, 4, 16)))),
+        "spoc_constant_y": refusal(lambda: SPoC().fit(x2, np.ones(len(y2)))),
+    }
+    return out
+
+
+def case(fix, name, x, y, est, kind, words, regv=0.0, why="", fit_x=None):
+    """fit_x: the float64 data MNE fits (x, its float32 rounding, is what Mojolearn reads); None: x itself."""
+    est.fit(x if fit_x is None else fit_x, y)
+    feats = est.transform(x if fit_x is None else fit_x)
+    f, p = canonical(est.filters_, est.patterns_)
+    n, c, t = x.shape
+    cs = fix.case(name).op("SPOC" if kind == "spoc" else "CSP")
+    cs.word("N", n).word("C", c).word("T", t).word("K", 0 if kind == "spoc" else len(np.unique(y)))
+    for key, value in words.items():
+        cs.word(key, value)
+    cs.float("REGV", regv)
+    cs.input(x, 1).input(np.asarray(y, dtype=np.float32), 1)
+    cs.output(f, 1, 2e-3, 2e-4).output(p, 1, 2e-3, 2e-4)
+    cs.output(est.mean_, 1, 2e-3, 1e-6).output(est.std_, 1, 2e-3, 1e-6)
+    cs.output(np.asarray(feats).ravel(), 1, 2e-3, 2e-4)
+    cs.why(why or "MNE in float64, Mojolearn in float32: the covariances, the generalized eigenvectors (Cholesky + "
+           "Jacobi against LAPACK's sygvd) and the band powers agree to float32's accumulated rounding")
+
+
+def base_words(**kw):
+    w = {"NCOMP": 4, "REG": 0, "LOG": -1, "COV_EST": 0, "INTO": 0, "NORM_TRACE": 0, "RANK": -1, "ORDER": 0}
+    w.update(kw)
+    return w
+
+
+def gen_csp():
+    fix = Fixture(FAMILY, "mojolearn.signal.CSP", f"{MNE} mne.decoding.CSP(n_components, reg, log, cov_est, "
+                  "transform_into, norm_trace, rank, component_order).fit(X, y); filters_, patterns_, mean_, std_, "
+                  "transform(X)", "mojolearn.signal.CSP(...).fit(X, y)", REGEN)
+    x2, y2 = epochs("two", 12, 6, 128, [4.0, 0.25])
+    case(fix, "two_default", x2, y2, CSP(n_components=4), "csp", base_words())
+    case(fix, "two_alternate_log_false", x2, y2, CSP(n_components=3, log=False, component_order="alternate"), "csp",
+         base_words(NCOMP=3, LOG=0, ORDER=1))
+    case(fix, "two_epoch_norm_trace", x2, y2, CSP(n_components=4, cov_est="epoch", norm_trace=True), "csp",
+         base_words(COV_EST=1, NORM_TRACE=1))
+    case(fix, "two_csp_space", x2, y2, CSP(n_components=2, transform_into="csp_space"), "csp",
+         base_words(NCOMP=2, INTO=1))
+    for reg in ("ledoit_wolf", "oas", "shrunk"):
+        for cov_est in ("concat", "epoch"):
+            case(fix, f"two_{reg}_{cov_est}", x2, y2, CSP(n_components=4, reg=reg, cov_est=cov_est), "csp",
+                 base_words(REG=REG[reg], COV_EST=int(cov_est == "epoch")))
+    case(fix, "two_float_reg", x2, y2, CSP(n_components=4, reg=0.3), "csp", base_words(REG=1), regv=0.3)
+    case(fix, "two_rank_full", x2, y2, CSP(n_components=4, rank="full"), "csp", base_words(RANK=-2))
+    # a rank-deficient X (the average reference: one null direction) with its rank given
+    xr = x2 - x2.mean(axis=1, keepdims=True)
+    xr = f32(xr)
+    case(fix, "two_avg_ref_rank", xr, y2, CSP(n_components=4, rank={"mag": 5}), "csp", base_words(RANK=5),
+         why="the decomposition in the top-5 eigenspace of the classes' mean covariance; float32 against float64")
+    # AUDIT (audit-new-csp): THE COMMON EEG CASE, rank None on average-referenced data. MNE fits the float64
+    # reference (rank 5 to 1e-16: its float64 tolerance finds 5); Mojolearn reads its float32 rounding, where the
+    # null direction holds only to float32 rounding, and its float64 pivoted rank (trace C eps32^2) finds 5 too.
+    # (Handing MNE the float32 words instead, its float64 tolerance would count the rounding as rank 6.)
+    x64 = np.asarray(x2, dtype=np.float64)
+    x64 = x64 - x64.mean(axis=1, keepdims=True)
+    for reg in (None, "ledoit_wolf", "shrunk"):
+        case(fix, f"two_avg_ref_rank_none_{reg}", f32(x64), y2, CSP(n_components=4, reg=reg), "csp",
+             base_words(REG=REG[reg]), fit_x=x64,
+             why="rank None on an average reference: both find rank 5; every estimate in its 5-dim subspace")
+    case(fix, "two_rank_given_below_data", x2, y2, CSP(n_components=3, reg="oas", rank={"mag": 4}), "csp",
+         base_words(NCOMP=3, REG=3, RANK=4),
+         why="a rank below the data's: every estimate truncated to its own top-4 eigenspace before the shrinkage")
+    # fit-stage refusals, MNE's own words (the native check reaches them through the fit)
+    refuse_case(fix, "one_class", x2[y2 == 0], y2[y2 == 0] * 0, "csp", base_words(),
+                lambda: CSP().fit(x2[y2 == 0], y2[y2 == 0]))
+    x3, y3 = epochs("three", 10, 5, 96, [4.0, 0.25, 2.5])
+    case(fix, "three_mutual_info", x3, y3, CSP(n_components=5), "csp", base_words(NCOMP=5),
+         why="Pham's joint diagonalization (15 sweeps, eps 1e-6) in float32 against float64: the diagonalizer "
+             "converges to the same filters to float32's rounding of the sweeps")
+    case(fix, "three_ledoit_wolf_epoch", x3, y3, CSP(n_components=5, reg="ledoit_wolf", cov_est="epoch"), "csp",
+         base_words(NCOMP=5, REG=2, COV_EST=1))
+    refuse_case(fix, "alternate_three_classes", x3, y3, "csp", base_words(NCOMP=5, ORDER=1),
+                lambda: CSP(n_components=5, component_order="alternate").fit(x3, y3))
+    return fix
+
+
+def gen_spoc():
+    fix = Fixture(FAMILY, "mojolearn.signal.SPoC", f"{MNE} mne.decoding.SPoC(n_components, reg, log, "
+                  "transform_into, rank).fit(X, y); filters_, patterns_, mean_, std_, transform(X)",
+                  "mojolearn.signal.SPoC(...).fit(X, y)", REGEN)
+    r = rng("spoc")
+    c, t, n = 6, 128, 30
+    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    y = r.uniform(0.5, 3.0, n)
+    xs = []
+    for e in range(n):
+        s = r.normal(size=(c, t))
+        s[0] *= np.sqrt(y[e])
+        xs.append(mixing @ s)
+    x = f32(np.array(xs))
+    y32 = f32(y)
+    case(fix, "default", x, y32, SPoC(n_components=4), "spoc", base_words(COV_EST=1))
+    case(fix, "ledoit_wolf_log_false", x, y32, SPoC(n_components=3, reg="ledoit_wolf", log=False), "spoc",
+         base_words(NCOMP=3, REG=2, LOG=0, COV_EST=1))
+    case(fix, "csp_space", x, y32, SPoC(n_components=2, transform_into="csp_space"), "spoc",
+         base_words(NCOMP=2, INTO=1, COV_EST=1))
+    # AUDIT (audit-new-csp): SPoC's per-epoch rank (MNE estimates each epoch's in its _regularized_covariance) on an
+    # average reference (float64 for MNE, its float32 rounding for Mojolearn), with a shrinkage that reads it
+    x64 = np.asarray(x, dtype=np.float64)
+    x64 = x64 - x64.mean(axis=1, keepdims=True)
+    # every epoch's estimate in its own rank-5 subspace, so SPoC's C (no subspace of its own) is singular: scipy's
+    # eigh(Cz, C) refuses; Mojolearn refuses in the same words when the data's float64 rank is below the channels
+    refuse_case(fix, "avg_ref_singular", f32(x64), y32, "spoc", base_words(NCOMP=3, REG=3, COV_EST=1),
+                lambda: SPoC(n_components=3, reg="oas").fit(x64, y32))
+    const = np.ones(n, dtype=np.float32)
+    refuse_case(fix, "constant_target", x, const, "spoc", base_words(COV_EST=1), lambda: SPoC().fit(x, const))
+    return fix
+
+
+def gen_xdawn():
+    """AUDIT (audit-new-csp): pyriemann.spatialfilters.Xdawn (the public array xDAWN). Rows in the canonical sign
+    of `canonical`, the evoked rows flipped with their filter rows."""
+    from pyriemann.spatialfilters import Xdawn
+    import pyriemann
+    fix = Fixture(FAMILY, "mojolearn.signal.Xdawn", f"pyriemann {pyriemann.__version__} "
+                  "pyriemann.spatialfilters.Xdawn(nfilter).fit(X, y); filters_, patterns_, evokeds_, transform(X)",
+                  "mojolearn.signal.Xdawn(...).fit(X, y)", REGEN)
+    r = rng("xdawn")
+    c, t, n = 5, 64, 24
+    template = np.sin(np.linspace(0, 3 * np.pi, t))
+    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    for name, k, nfilter in (("two_classes", 2, 2), ("three_classes", 3, 4)):
+        xs, ys = [], []
+        for e in range(n):
+            cls = e % k
+            s = r.normal(size=(c, t))
+            s[cls] += 3.0 * template * (cls + 1)
+            xs.append(mixing @ s)
+            ys.append(cls)
+        x = f32(np.array(xs))
+        y = np.array(ys)
+        est = Xdawn(nfilter=nfilter).fit(np.asarray(x, dtype=np.float64), y)
+        f = np.array(est.filters_, dtype=np.float64)
+        p = np.array(est.patterns_, dtype=np.float64)
+        ev = np.array(est.evokeds_, dtype=np.float64)
+        for j in range(f.shape[0]):
+            m = int(np.argmax(np.abs(f[j])))
+            if f[j, m] < 0:
+                f[j], p[j], ev[j] = -f[j], -p[j], -ev[j]
+        feats = np.einsum("kc,nct->nkt", f, np.asarray(x, dtype=np.float64))
+        cs = fix.case(name).op("XDAWN")
+        cs.word("N", n).word("C", c).word("T", t).word("K", k).word("NFILTER", nfilter)
+        cs.input(x, 1).input(np.asarray(y, dtype=np.float32), 1)
+        cs.output(f, 1, 2e-3, 2e-4).output(p, 1, 2e-3, 2e-4).output(ev, 1, 2e-3, 2e-4)
+        cs.output(feats.ravel(), 1, 2e-3, 2e-4)
+        cs.why("pyriemann in float64 (scipy eigh(C, Cx)), Mojolearn in float32 (Cholesky + Jacobi): float32 rounding")
+    return fix
+
+
+BUILDERS = [gen_csp, gen_spoc, gen_xdawn]
+
+
+def build(unit):
+    return unit()
+
+
+def main():
+    argv = sys.argv[1:]
+    jobs = os.cpu_count() or 1
+    if "--jobs" in argv:
+        k = argv.index("--jobs")
+        jobs = int(argv[k + 1])
+        del argv[k:k + 2]
+    write = main_args(argv)
+    # each estimator's fixture is an independent unit: one process per unit across `jobs` workers
+    with ProcessPoolExecutor(max_workers=max(1, jobs)) as pool:
+        future_texts = pool.submit(construct_texts)
+        fixtures = list(pool.map(build, BUILDERS))
+        texts = future_texts.result()
+    differ = write_family(FAMILY, fixtures, write)
+    # MNE's construction / method refusal texts (AUDIT, audit-new-csp), compared by tools/tests/test_signal_csp_texts.py
+    body = json.dumps(texts, indent=1, sort_keys=True) + "\n"
+    old = TEXTS.read_text() if TEXTS.exists() else None
+    if old != body:
+        differ += 1
+        print(f"{'WROTE' if write else 'DIFFERS'} {TEXTS}")
+        if write:
+            TEXTS.write_text(body)
+    sys.exit(1 if differ and not write else 0)
+
+
+if __name__ == "__main__":
+    main()
