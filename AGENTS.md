@@ -153,7 +153,7 @@ that is already queued or running is left to finish: never cancel a job without 
 - Returned objects and fitted attributes follow the reference too (`labels_`, `coef_`, `feature_importances_`,
   the summary columns of a statistics result), so downstream code written for the reference keeps working.
 - The references are read for names, defaults, semantics and oracle numbers in tests. They are never a run-time
-  dependency: a third-party package may be imported only inside an opt-in adapter ("No Python in the runtime").
+  dependency: a third-party package may be imported only inside an opt-in adapter ("The core is Mojo only").
 - Adapters map to what the framework's users expect. An adapter (Torch, MAX, AnnData and any later one) takes
   that framework's own objects and conventions (where it reads its inputs, the keys and slots it writes results
   to, the argument names of the call it mirrors) and hands arrays to the same compiled kernels; it computes
@@ -209,45 +209,24 @@ that is already queued or running is left to finish: never cancel a job without 
 - When a parallel kernel needs a different fold order, change the order on every vendor and in the host column
   together. Never keep a serial chain to preserve old bits.
 
-### No Python in the runtime
+### The core is Mojo only: no Python, no foreign language (Andrew, 2026-12-06)
 
-- **The rule (Andrew, 2026-10-06, restated 2026-10-19).** The only job of the Python package is to connect users to
-  the compiled Mojo through PyPI. A public method is one binding call that hands over buffers and returns the
-  result. Validation, fitted-state checks, argument and data preparation, binding selection, computation, training
-  loops, batching, backward, optimizers, workers, synchronization, stopping decisions and output processing run in
-  Mojo, in every mode, on every vendor. No arithmetic on data, no loops or comprehensions over values, no NumPy
-  math in Python, not even for a handful of values. A missing value is added to the Mojo kernel, never patched in
-  Python. A native call surrounded by Python work is an incomplete migration.
-- **No calls back into Python (Andrew, 2026-10-20).** The rule is transitive: no Python functions, methods,
-  callbacks, property or descriptor hooks, input protocols, custom trainers, schedules, batch suppliers or step
-  hooks during a product operation. Holding a PythonObject in a Mojo struct does not compile its methods. Refuse
-  unsupported callback or protocol objects before invoking them, with a clear native alternative.
-- **Data-interchange protocols at the boundary (Andrew, 2026-11-25).** "Python boundary stuff is ok; we shouldn't be
-  refusing that." A standard data-interchange protocol of the INPUT object (the buffer protocol, the array
-  interface, the Arrow C data interface, a pandas column's storage) is called in UNPACK, once per input (or per
-  column), to obtain plain buffers that Mojo then reads natively; input in a common library's default format is
-  admitted, never refused for its container. This narrows "input protocols" in the rule above to RUN: nothing is
-  called back during the computation, there is no Python loop over values, the library is never imported by the
-  runtime, admission is by exact type before the call, and a protocol error is propagated as the Python error it
-  is. Callbacks, custom trainers, schedules, batch suppliers and step hooks stay refused.
-- **Exported graph boundary (Andrew, 2026-10-27).** Never execute a user's Python `forward`, exporter or
-  serialization callback inside product execution; the API may require an already exported graph.
-- **Python objects only at the public boundary (Andrew, 2026-11-10).** Python objects, Python library imports and
-  CPython interaction belong only in the actual UNPACK/PACK functions of each public operation. RUN uses typed
-  Mojo values for requests, options, dimensions, model and optimizer state, buffers and results, and native calls
-  between compiled modules. A Mojo wrapper around a PythonObject is not a migration. Preserve the public API and
-  borrowed-buffer lifetimes through explicit native ownership; do not hide Python work in provider directories.
-  Direct C-API calls within UNPACK/PACK may still invoke Python hooks: retain exact-type admission, error
-  propagation and GIL safety, and hoist invariant admission. The 2026-10-28 permission for native C-API calls does
-  not authorize Python objects or Python support inside RUN.
-- **scikit-learn tags (owner, 2026-10-24).** `__sklearn_tags__` and helpers used solely to build its tag metadata
-  may run in Python. Native operations must not call back into tag handling. Audit it separately from runtime
-  violations. No other metadata protocol is exempt.
-- **Python fallbacks for a Mojo or Modular bug are a frozen list (Andrew, 2026-11-09).**
-  `bindings/mojolearn/_runtime_fallbacks.py` is the COMPLETE list of authorized fallbacks (empty today).
-  Nothing is added without Andrew's explicit word. An agent that believes it has found a Mojo bug stops, writes
-  the smallest reproducer and the ask for Modular, and reports; it does not write Python. Each entry keeps its reproduction and upstream ask; a native fix removes the entry. A path that
-  uses an entry is recorded in release evidence and is never called Python-free.
+- **The core is Mojo.** It contains no Python and no other foreign language: no import, no object, no call, no
+  callback, and nothing imported from an adapter. The core is every library directory outside the adapters
+  (`bindings/` for Python, `r/`, `mojo_api/`, and each later language's tree).
+- **The core owns everything the product does:** every algorithm, on the CPU and the GPU, in `identical` and
+  `fast`; defaults, validation and refusal texts; input admission (dtype and layout are converted once, in core);
+  routes; state lifetime.
+- **Everything is exposed through the C interface** (`capi/`, one library), described by data (`core/schema/`,
+  `capi/mojolearn_api.json`). Nothing is reachable from one language that is not reachable through C.
+- **Every language, Python included, is an adapter over that C library.** An adapter turns the language's values
+  into C arguments, gives the language's idiom, and ties the core's free to the language's destructor. It has no
+  algorithm, default, check or route of its own. When something moves into core, the adapter's copy is deleted
+  in the same change. A missing capability is added to core, never patched in an adapter.
+- **Until the Python adapter has moved onto the C library,** family by family, its existing compiled doors keep
+  working and are deleted as each family moves. No new hand-written door is added.
+- A Mojo or Modular bug is never worked around in another language: stop, write the smallest reproducer and the
+  ask, and report.
 - **Testing is in Mojo (Andrew, 2026-11-27; replaces 2026-11-10).**
   - Kernel, numerical, native-state and lifetime tests are written in Mojo with std.testing's TestSuite.
   - Python tests exist only where the thing tested is Python: the public API boundary (buffer admission, dtype and
@@ -258,18 +237,10 @@ that is already queued or running is left to finish: never cancel a job without 
   - Moving a library comparison (for example scikit-learn parity) means storing its expected values as fixtures,
     never dropping it.
   - Keep timing boundaries honest. Installing a Python package is not a runtime repair.
-- Preserve supported interfaces through native implementation; do not remove a feature to claim compliance.
-  Measure the gain; do not assume removing Python makes every workload faster.
-- Audit the actual public operation and its transitive callees. Checker baseline entries, including `cpu-route`
-  tags, are evidence to review, never exemptions; an empty baseline is not proof. Native execution and device
-  behavior establish compliance; source-graph reachability does not distinguish admission from GPU computation.
-- **The Python source guards are retired (Andrew, 2026-11-10).** Remove the kernel-path/token guard,
-  shell-loop counter, GPU-route source-graph fence, runtime-import counter and public-runtime source-count gate
-  from push and CI. Do not restore them under another name
-  or replace them with source-count gates. They excluded binding dependence or rejected required UNPACK/PACK
-  work, including native host input conversion and reading mutable admitted module metadata.
-  Their counts never proved a Python-free operation. Complete the typed Mojo boundary migration and retain
-  actual runtime correctness checks.
+- The Python source guards retired on 2026-11-10 (kernel-path/token guard, shell-loop counter, GPU-route
+  source-graph fence, runtime-import counter, public-runtime source-count gate) are not restored under any name.
+  What checks this rule is the build: the core compiles and runs with no adapter tree present
+  (`tools/ops/core_only_build.sh`).
 
 #### Wait for Mojo and Modular
 
@@ -302,7 +273,7 @@ The Torch and MAX adapters are front-ends over the same compiled kernels and com
 records, ledger and the commands they run) is kept working at all times. Preserving verify trumps every other rule
 in this file: no Python removal, boundary migration, dead-code deletion, wheel slimming, test migration, refactor or
 cleanup may remove, move out of the wheel, weaken or break any part of it. Verification tooling is a testing tool,
-not product execution ("No Python in the runtime"), so its Python is never a violation of that rule. A change that
+not the core ("The core is Mojo only"), so its Python is never a violation of that rule. A change that
 touches anything verify imports says so in its report and states how verify was exercised afterwards.
 
 **Verify follows the product; it never steers it (Andrew, 2026-11-15).** The product is decided by the best

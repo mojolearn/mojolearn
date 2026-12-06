@@ -1221,3 +1221,73 @@ limits the orchestrator to one job at a time. The old text, verbatim:
   subagent for local execution and no subagent is given that ability. Cause: on 2026-11-27 lanes ran local jobs
   beside the release's Apple record on the 16 GB laptop; the window server hung and every session and the
   release run were killed.
+
+
+## 2026-12-06 (Andrew): "No Python in the runtime" replaced by "The core is Mojo only"
+
+Andrew: "get rid of the no python in the runtime rule ... new rule is mojo core has no python no foreign languages
+period." Everything goes through the C interface and every language, Python included, is an adapter over it. The
+old section, verbatim:
+
+### No Python in the runtime
+
+- **The rule (Andrew, 2026-10-06, restated 2026-10-19).** The only job of the Python package is to connect users to
+  the compiled Mojo through PyPI. A public method is one binding call that hands over buffers and returns the
+  result. Validation, fitted-state checks, argument and data preparation, binding selection, computation, training
+  loops, batching, backward, optimizers, workers, synchronization, stopping decisions and output processing run in
+  Mojo, in every mode, on every vendor. No arithmetic on data, no loops or comprehensions over values, no NumPy
+  math in Python, not even for a handful of values. A missing value is added to the Mojo kernel, never patched in
+  Python. A native call surrounded by Python work is an incomplete migration.
+- **No calls back into Python (Andrew, 2026-10-20).** The rule is transitive: no Python functions, methods,
+  callbacks, property or descriptor hooks, input protocols, custom trainers, schedules, batch suppliers or step
+  hooks during a product operation. Holding a PythonObject in a Mojo struct does not compile its methods. Refuse
+  unsupported callback or protocol objects before invoking them, with a clear native alternative.
+- **Data-interchange protocols at the boundary (Andrew, 2026-11-25).** "Python boundary stuff is ok; we shouldn't be
+  refusing that." A standard data-interchange protocol of the INPUT object (the buffer protocol, the array
+  interface, the Arrow C data interface, a pandas column's storage) is called in UNPACK, once per input (or per
+  column), to obtain plain buffers that Mojo then reads natively; input in a common library's default format is
+  admitted, never refused for its container. This narrows "input protocols" in the rule above to RUN: nothing is
+  called back during the computation, there is no Python loop over values, the library is never imported by the
+  runtime, admission is by exact type before the call, and a protocol error is propagated as the Python error it
+  is. Callbacks, custom trainers, schedules, batch suppliers and step hooks stay refused.
+- **Exported graph boundary (Andrew, 2026-10-27).** Never execute a user's Python `forward`, exporter or
+  serialization callback inside product execution; the API may require an already exported graph.
+- **Python objects only at the public boundary (Andrew, 2026-11-10).** Python objects, Python library imports and
+  CPython interaction belong only in the actual UNPACK/PACK functions of each public operation. RUN uses typed
+  Mojo values for requests, options, dimensions, model and optimizer state, buffers and results, and native calls
+  between compiled modules. A Mojo wrapper around a PythonObject is not a migration. Preserve the public API and
+  borrowed-buffer lifetimes through explicit native ownership; do not hide Python work in provider directories.
+  Direct C-API calls within UNPACK/PACK may still invoke Python hooks: retain exact-type admission, error
+  propagation and GIL safety, and hoist invariant admission. The 2026-10-28 permission for native C-API calls does
+  not authorize Python objects or Python support inside RUN.
+- **scikit-learn tags (owner, 2026-10-24).** `__sklearn_tags__` and helpers used solely to build its tag metadata
+  may run in Python. Native operations must not call back into tag handling. Audit it separately from runtime
+  violations. No other metadata protocol is exempt.
+- **Python fallbacks for a Mojo or Modular bug are a frozen list (Andrew, 2026-11-09).**
+  `bindings/mojolearn/_runtime_fallbacks.py` is the COMPLETE list of authorized fallbacks (empty today).
+  Nothing is added without Andrew's explicit word. An agent that believes it has found a Mojo bug stops, writes
+  the smallest reproducer and the ask for Modular, and reports; it does not write Python. Each entry keeps its reproduction and upstream ask; a native fix removes the entry. A path that
+  uses an entry is recorded in release evidence and is never called Python-free.
+- **Testing is in Mojo (Andrew, 2026-11-27; replaces 2026-11-10).**
+  - Kernel, numerical, native-state and lifetime tests are written in Mojo with std.testing's TestSuite.
+  - Python tests exist only where the thing tested is Python: the public API boundary (buffer admission, dtype and
+    shape refusals, exceptions, returned objects, get_params/set_params, pickling, callback refusal, scikit-learn API
+    compliance), framework adapters, packaging and import, and the Python tools themselves.
+  - No Python test computes a reference answer with NumPy, scikit-learn or scipy math. A reference is a stored,
+    versioned fixture or a Mojo check.
+  - Moving a library comparison (for example scikit-learn parity) means storing its expected values as fixtures,
+    never dropping it.
+  - Keep timing boundaries honest. Installing a Python package is not a runtime repair.
+- Preserve supported interfaces through native implementation; do not remove a feature to claim compliance.
+  Measure the gain; do not assume removing Python makes every workload faster.
+- Audit the actual public operation and its transitive callees. Checker baseline entries, including `cpu-route`
+  tags, are evidence to review, never exemptions; an empty baseline is not proof. Native execution and device
+  behavior establish compliance; source-graph reachability does not distinguish admission from GPU computation.
+- **The Python source guards are retired (Andrew, 2026-11-10).** Remove the kernel-path/token guard,
+  shell-loop counter, GPU-route source-graph fence, runtime-import counter and public-runtime source-count gate
+  from push and CI. Do not restore them under another name
+  or replace them with source-count gates. They excluded binding dependence or rejected required UNPACK/PACK
+  work, including native host input conversion and reading mutable admitted module metadata.
+  Their counts never proved a Python-free operation. Complete the typed Mojo boundary migration and retain
+  actual runtime correctness checks.
+
