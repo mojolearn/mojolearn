@@ -71,11 +71,17 @@ jobs:
           target="--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave"
           [ "$(uname -m)" = x86_64 ] || target=""
           if [ "$PE_COLUMN" = cpu ]; then col="-D MOJOLEARN_COLUMN_CPU"; else col="-D MOJOLEARN_COLUMN_NVIDIA --target-accelerator $PE_COLUMN"; fi
-          n=0; bad=0
+          n=0
           : > out/RESULT.tsv
+          # ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew 2026-12-06): each file's
+          # parse compile runs `-j 1` and the runner's cores parse that many files at once (each its own log and .ll;
+          # one RESULT.tsv line each, appended whole).
+          units=$(nproc)
+          echo "shard $PE_SHARD: $units file(s) at once x ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s) per file"
           for i in "${!ALL[@]}"; do
             [ $((i % PE_SHARDS)) -eq "$PE_SHARD" ] || continue
             f=${ALL[$i]}; n=$((n + 1)); stem=$(echo "$f" | tr '/.' '__')
+            (
             # A suite module has `run_checks()` and no `main()` (a module with main() cannot be imported): give it a
             # two-line entry. A file that has its own main() is built as it is.
             root="$f"
@@ -84,18 +90,22 @@ jobs:
               printf 'from %s import run_checks\n\n\ndef main() raises:\n    run_checks()\n' "$(echo "${f%.mojo}" | tr '/' '.')" > "$root"
             fi
             # shellcheck disable=SC2086
-            pixi run mojo build -j "$(nproc)" --emit llvm --no-optimization -D MOJOLEARN_NUMERIC_IDENTICAL=1 $col \
+            pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" --emit llvm --no-optimization -D MOJOLEARN_NUMERIC_IDENTICAL=1 $col \
               $target -I . -I bindings "$root" -o "out/$stem.ll" > "out/logs/$stem.log" 2>&1
             rc=$?
             rm -f "out/$stem.ll"
             # as host-parse: only the unoptimised lowering's refusals means the file elaborated
             real=$(grep -E '\.mojo:[0-9]+:[0-9]+: error' "out/logs/$stem.log" | grep -v 'stdlib/std/sys/intrinsics.mojo' | head -n 3 | tr '\n' ' ' | cut -c1-600)
             if [ -n "$real" ] || { [ "$rc" != 0 ] && ! grep -q 'could not lower funcs to LLVM\|failed to legalize operation' "out/logs/$stem.log"; }; then
-              bad=$((bad + 1)); printf 'FAIL\t%s\t%s\t%s\n' "$f" "$rc" "${real:-$(tail -n 2 "out/logs/$stem.log" | tr '\n' ' ' | cut -c1-400)}" >> out/RESULT.tsv
+              printf 'FAIL\t%s\t%s\t%s\n' "$f" "$rc" "${real:-$(tail -n 2 "out/logs/$stem.log" | tr '\n' ' ' | cut -c1-400)}" >> out/RESULT.tsv
             else
               printf 'OK\t%s\t%s\t\n' "$f" "$rc" >> out/RESULT.tsv; rm -f "out/logs/$stem.log"
             fi
+            ) &
+            while [ "$(jobs -rp | wc -l)" -ge "$units" ]; do wait -n; done
           done
+          wait
+          bad=$(grep -c '^FAIL' out/RESULT.tsv)
           echo "shard $PE_SHARD: $n files, $bad failed"
           grep '^FAIL' out/RESULT.tsv | cut -c1-400 || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

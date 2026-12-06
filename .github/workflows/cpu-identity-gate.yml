@@ -658,9 +658,23 @@ jobs:
         if: steps.host-cache.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
+          # ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew 2026-12-06): each family
+          # compiles with one thread (bindings/compile_jobs.sh), so the families build $(nproc) at a time.
+          units=$(nproc)
+          echo "host builds: $units unit(s) at once x ${MOJOLEARN_COMPILE_JOBS:-1} compiler thread(s) per unit"
           for family in $BUILD_FAMILIES; do
-            MOJOLEARN_BUILD_JOBS=2 sh "bindings/build_${family}_host.sh" 2>&1 | tee "$GATE_OUT/build_${family}_host.log"
+            ( sh "bindings/build_${family}_host.sh" > "$GATE_OUT/build_${family}_host.log" 2>&1
+              echo $? > "$GATE_OUT/build_${family}_host.rc" ) &
+            while [ "$(jobs -rp | wc -l)" -ge "$units" ]; do wait -n || true; done
           done
+          wait
+          rc=0
+          for family in $BUILD_FAMILIES; do
+            r=$(cat "$GATE_OUT/build_${family}_host.rc" 2>/dev/null || echo missing)
+            echo "== build_${family}_host.sh rc=$r"
+            [ "$r" = 0 ] || { tail -n 30 "$GATE_OUT/build_${family}_host.log"; rc=1; }
+          done
+          exit $rc
 
       # `bindings/mojolearn/_portable_math.py` dlopens the owned host math
       # library (.dylibs/libMojolearnMath.dylib on macOS, .libs/libMojolearnMath.so
@@ -1040,11 +1054,23 @@ jobs:
           # and the forest's CTR arm (GATE_SABOTAGE_OWN_DEFINES), which the
           # tokenizer and CTR table lanes rest on. byte_lm also carries its
           # native sabotage marker and needs its own loader opt-in below.
+          # One compiler thread per unit (2026-12-06): the sabotage builds run $(nproc) at a time.
+          units=$(nproc)
           for family in $SABOTAGE_FAMILIES; do
             defines="$(python3 $MOJOLEARN_HOST_SURFACE --sabotage-build-defines "$family")"
             echo "sabotage build $family: $defines"
-            MOJOLEARN_BUILD_EXTRA_DEFINES="$defines" MOJOLEARN_BUILD_JOBS=2 sh "bindings/build_${family}_host.sh" 2>&1 | tee "$GATE_OUT/build_${family}_host_sab.log"
+            ( MOJOLEARN_BUILD_EXTRA_DEFINES="$defines" sh "bindings/build_${family}_host.sh" > "$GATE_OUT/build_${family}_host_sab.log" 2>&1
+              echo $? > "$GATE_OUT/build_${family}_host_sab.rc" ) &
+            while [ "$(jobs -rp | wc -l)" -ge "$units" ]; do wait -n || true; done
           done
+          wait
+          rc=0
+          for family in $SABOTAGE_FAMILIES; do
+            r=$(cat "$GATE_OUT/build_${family}_host_sab.rc" 2>/dev/null || echo missing)
+            echo "== sabotage build_${family}_host.sh rc=$r"
+            [ "$r" = 0 ] || { tail -n 30 "$GATE_OUT/build_${family}_host_sab.log"; rc=1; }
+          done
+          [ "$rc" = 0 ] || exit 1
 
       - name: The CPU column, covered lanes must diverge under MOJOLEARN_HOST_SABOTAGE
         if: always() && env.FULL_CPU_VERIFY == 'true'

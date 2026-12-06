@@ -21,9 +21,11 @@
 # (every concurrent check job on the box shares one ledger, $CPU_CHECKS_HOME/ledger) plus its estimate fit in 85 percent
 # of the allocation's memory; a unit that does not fit WAITS until memory frees (2026-11-20: six checks queued behind
 # cpc1-0001 each ended in a minute with every unit "no result"); a unit larger than the budget runs when nothing else is
-# reserved, and only one larger than the whole allocation is "cannot fit: needs N GiB of M". Each unit is itself
-# multi-threaded on every core (the compiler at
-# -j nproc, run_tool_tests.sh workers = cores), so memory, not cores, bounds the count. Estimates are MEASURED: each unit
+# reserved, and only one larger than the whole allocation is "cannot fit: needs N GiB of M". A compile unit runs ONE
+# compiler thread since 2026-12-06 (AGENTS.md "Compiles": -j 1, so the parse groups and the TestSuite group builds fill
+# the cores side by side; native_testsuite.sh packs its own groups up to the cores), and run_tool_tests.sh workers =
+# cores, so memory, not cores, bounds the count. Estimates are MEASURED (at two or more threads before 2026-12-06;
+# a one-thread unit peaks no higher): each unit
 # runs under /usr/bin/time -v and its peak RSS goes to $CPU_CHECKS_HOME/peaks.tsv; the next job takes the largest of the
 # last three of each class;
 # until a group has a measurement: host parse 8 GiB, device parse 12 GiB (the release recorded 10-12.5), checks build

@@ -39,7 +39,8 @@ name: Native checks
 # the parse-group step of tools/ops/native_checks_steps.sh, which kills the compile at PARSE_LIMIT_SECONDS (a 25 minute step timeout backs it) and always
 # uploads its log, result-<key>.txt and memory-<key>.txt (sampled host RAM and swap peaks, the step cgroup's
 # memory.peak and memory.swap.peak); (2) the trees group, the only one near the limit, is parsed as two jobs dealt from
-# its unit list (PARSE_SPLIT in plan), each at -j nproc: no group's -j is lowered; (3) device-parse-triage reruns ONCE,
+# its unit list (PARSE_SPLIT in plan), each at -j nproc then; since 2026-12-06 every parse compiles at -j 1 (AGENTS.md
+# "Compiles": one compiler thread per unit, MOJOLEARN_COMPILE_JOBS overrides); (3) device-parse-triage reruns ONCE,
 # on a fresh runner, a device group whose job left no result (runner lost, step timeout) or was killed at its limit,
 # never a compile error; device-parse-verdict decides the device groups from the last attempt of each, so device-parse
 # itself is continue-on-error. tools/prebuild_check.py counts a group as passed when its retry passed.

@@ -200,7 +200,7 @@ jobs:
             Darwin-arm64) cpu="--target-cpu apple-m1" ;;
             *) cpu="" ;;
           esac
-          pixi run mojo build $cpu -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . \
+          pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $cpu -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . \
             training/checks/byte_lm_host_kernels_check.mojo -o "$RUNNER_TEMP/kernels_check" \
             2>&1 | tee "$GATE_OUT/build_kernels_check.log"
           "$RUNNER_TEMP/kernels_check" 2>&1 | tee "$GATE_OUT/kernels_check.log"
@@ -214,7 +214,7 @@ jobs:
             Darwin-arm64) cpu="--target-cpu apple-m1" ;;
             *) cpu="" ;;
           esac
-          pixi run mojo build $cpu -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . \
+          pixi run mojo build -j "${MOJOLEARN_COMPILE_JOBS:-1}" $cpu -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . \
             training/checks/byte_lm_host_exp_check.mojo -o "$RUNNER_TEMP/exp_check" \
             2>&1 | tee "$GATE_OUT/build_exp_check.log"
           "$RUNNER_TEMP/exp_check" 2>&1 | tee "$GATE_OUT/exp_check.log"
