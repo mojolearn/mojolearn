@@ -263,7 +263,7 @@ def test_table_emission(repo):
     assert found == [], found
     texts = gen.Texts()
     params = fn.params_lines(gen, 0, f, texts)
-    for want in ('    var e = SchemaEstimator("beta", -1, 0, 4)', '    e.function = String("beta")',
+    for want in ('    var e = SchemaEstimator("beta", -1, 0, 4)', '    e.function = String("")',
                  "    e.devices = 3", "    e.modes = 2", "    e.fixed_index.append(3)", "    e.fixed_value.append(0.5)",
                  "    p0.pack = SCHEMA_PACK_WORD_BITS", "    p0.index = 1", "    e.params.append(p0^)"):
         assert want in params, want
@@ -271,9 +271,10 @@ def test_table_emission(repo):
     for want in ('    var lay = FunctionLayout(String("beta"), String("metrics.beta"), String("mojolearn.xfam.v1"), '
                  "1, 0, 4, 3, 1)",
                  '    lay.dims.append(String("n"))', "    lay.dim_slots.append(0)", "    lay.dim_slots.append(-1)",
-                 '    var a0 = FunctionArraySpec(String("y_true"), 66, 1, 1, 0)', "    a0.dim0 = 0",
+                 '    var a0 = FunctionArraySpec(String("y_true"), FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_LABELS, 1, 1, 0)',
+                 "    a0.dim0 = 0",
                  "    a0.dtype_slot = 2", "    a0.finite_text = String(SCHEMA_TEXT_FN_METRICS_BETA_Y_TRUE_FINITE_TEXT)",
-                 '    var a1 = FunctionArraySpec(String("y_pred"), 1, 0, 3, 1)', "    a1.dim1 = 1",
+                 '    var a1 = FunctionArraySpec(String("y_pred"), FUNCTION_DTYPE_F32, 0, 3, 1)', "    a1.dim1 = 1",
                  '    var o0 = FunctionOutputSpec(String("score"), 0, 1, 0, 2)',
                  '    var o1 = FunctionOutputSpec(String("curve"), 2, 1, 1, 3)', "    o1.bound_dim = 0",
                  "    o1.bound_add = 1", "    o1.count_output = -1", "    o1.count_minus = 1",

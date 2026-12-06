@@ -700,15 +700,20 @@ from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaCond, SchemaForm, SchemaGate,
 %s
 )
-from core.function_call import FunctionLayout, FunctionArraySpec, FunctionOutputSpec
+from core.function_call import (
+    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64, FUNCTION_DTYPE_I32,
+    FUNCTION_DTYPE_I64, FUNCTION_DTYPE_LABELS,
+)
 '''
+
+#: the dtype mask words of core/function_call.mojo (F0's, imported by the table, never declared here)
+ARRAY_DTYPE_NAMES = {"F32": "FUNCTION_DTYPE_F32", "F64": "FUNCTION_DTYPE_F64", "I32": "FUNCTION_DTYPE_I32",
+                     "I64": "FUNCTION_DTYPE_I64", "labels": "FUNCTION_DTYPE_LABELS"}
 
 
 def array_mask(dtypes):
-    out = 0
-    for d in dtypes:
-        out |= ARRAY_DTYPE_MASK[d]
-    return out
+    """An array's dtypes as F0's mask expression ("FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_LABELS")."""
+    return " | ".join(ARRAY_DTYPE_NAMES[d] for d in dtypes)
 
 
 def bits_value(gen, value):
@@ -723,8 +728,9 @@ def params_lines(gen, i, f, texts):
     out = ["", "", "def _params_%d() -> SchemaEstimator:" % i,
            '    """%s: its params (core/schema/functions/%s)."""' % (f["_path"], f["_file"]),
            "    var e = SchemaEstimator(%s, -1, 0, %d)" % (gen.mojo_str(f["name"]), param_words(req)),
-           # the callable a refusal of an unknown keyword names (F0 SHARED NEEDS; R1 D13 SchemaEstimator.function)
-           "    e.function = String(%s)" % gen.mojo_str(f["name"]),
+           # "" (C_LIBRARY_PASS3_SPEC.md 9.3, orchestrator's call): the reader's own key words then read as a
+           # function's ("r2_score() ..."), never "r2_score.r2_score() ..."; F0 checks keys itself first
+           '    e.function = String("")',
            "    e.devices = %d" % gen.mask_of(f["devices"], gen.DEVICE_BITS),
            "    e.modes = %d" % gen.mask_of(f["modes"], gen.MODE_BITS)]
     fixed = []
@@ -776,7 +782,7 @@ def layout_lines(gen, i, f, abi, texts):
     for k, a in enumerate(f["arrays"]):
         rank, d0, d1 = shape_dims(a["shape"])
         v = "a%d" % k
-        out.append("    var %s = FunctionArraySpec(String(%s), %d, %d, %d, %d)" % (
+        out.append("    var %s = FunctionArraySpec(String(%s), %s, %d, %d, %d)" % (
             v, gen.mojo_str(a["name"]), array_mask(a["dtypes"]), abi[a["cast"]] if "cast" in a else -1, rank,
             next(iter(a["pack"].values()))))
         out.append("    %s.role = String(%s)" % (v, gen.mojo_str(a["role"])))

@@ -1085,6 +1085,8 @@ def test_pass3_available_when():
     assert any("available_text goes with available_when" in x for x in method_problems(lof, no_cond))
     selfish = dict(m, available_when={"param": "@self", "truthy": True})
     assert any("\"@self\" outside a parameter" in x for x in method_problems(lof, selfish))
+    data = dict(m, available_when={"all": [{"param": "novelty", "truthy": True}, {"input": "y"}]})
+    assert any("available_when reads the parameters only" in x for x in method_problems(lof, data))
     e = full_est(lof["params"], role="outlier_detector", methods=[m])
     e["_methods"] = [gen.method_words(m, ABI)]
     lines = gen.estimator_lines(0, e, gen.Texts(), [], [])

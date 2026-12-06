@@ -1451,7 +1451,12 @@ def check_method(e, m, where):
         # decided once at construction on the finals (pass 3, 2.2: LocalOutlierFactor's novelty; lane R1 D7)
         # (compiled as at the call: Python's available_if reads the attribute when the method is looked up, so any
         # param's final value may decide it)
+        start = len(e["_conds"])
         compile_cond(m["available_when"], e, None, "call", w + " available_when")
+        # the reader decides it at construction from the named values (C_LIBRARY_PASS3_SPEC.md 9.4): no data exists
+        if any(c["op"] in ("SCHEMA_COND_BELOW_ROWS", "SCHEMA_COND_INPUT_Y") for c in e["_conds"][start:]):
+            problem(w, "available_when reads the parameters only (below_rows / input read data, which construction "
+                       "has not seen)")
     if "available_text" in m:
         # optional: "" -> the reader's "AttributeError: '<Est>' object has no attribute '<method>'" (lane R1 D7)
         check_text(m["available_text"], w + " available_text", e)
