@@ -275,14 +275,28 @@ def test_public_rms_uses_no_python_preparation_or_loader(monkeypatch):
     assert_outputs(result, expected)
 
 
+def _words(value):
+    """The bytes of a primitive's answer (an Array, or a tuple of them)."""
+    if isinstance(value, tuple):
+        return tuple(_words(v) for v in value)
+    return np.asarray(value).tobytes()
+
+
 @pytest.mark.parametrize("operation", ["rms_norm_forward", "rms_norm_backward"])
-def test_public_rms_refuses_replaced_native_entry(monkeypatch, operation):
+def test_public_rms_ignores_a_replaced_by_name_entry(monkeypatch, operation):
+    # The by-name entries are gone (3e6aa28ebc: the host route is the typed primitive table, its factory read and
+    # its provider connected once): a cell put into the old binding table is never read, so the call neither
+    # refuses nor calls it, and answers the same words natively (lane tfix2-misc; the test refused a replacement
+    # the product no longer reads, as TESTS_TO_UPDATE row 7 for embedding_index_cast).
     x, weight, gradient = inputs()
+    args = arguments(operation, x, weight, gradient, 1e-5)
+    want = _words(getattr(T, operation)(*args, numeric_mode="identical"))
     calls = []
     def callback(*args):
         calls.append("entry")
     monkeypatch.setitem(T._OPT_CONTEXT["bindings"]["identical"], operation, callback)
-    assert_refused(audit_native_call(getattr(T, operation), *arguments(operation, x, weight, gradient, 1e-5), numeric_mode="identical"), TypeError)
+    got = audit_native_call(getattr(T, operation), *args, numeric_mode="identical").assert_native()
+    assert _words(got) == want
     assert not calls
 
 

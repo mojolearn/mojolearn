@@ -192,16 +192,28 @@ def test_public_linear_uses_no_python_preparation_or_binding_helpers(monkeypatch
     assert_outputs(actual, expected)
 
 
+def _words(value):
+    """The bytes of a primitive's answer (an Array, or a tuple of them)."""
+    if isinstance(value, tuple):
+        return tuple(_words(v) for v in value)
+    return np.asarray(value).tobytes()
+
+
 @pytest.mark.parametrize("operation", ["linear_forward", "linear_backward"])
-def test_public_linear_refuses_replaced_native_entry(monkeypatch, operation):
+def test_public_linear_ignores_a_replaced_by_name_entry(monkeypatch, operation):
+    # The by-name entries are gone (3e6aa28ebc: the host route is the typed primitive table, its factory read and
+    # its provider connected once): a cell put into the old binding table is never read, so the call neither
+    # refuses nor calls it, and answers the same words natively (lane tfix2-misc; as TESTS_TO_UPDATE row 7).
     a, weight, gradient = inputs("matrix")
+    args = (a, weight) if operation == "linear_forward" else (gradient, a, weight)
+    want = _words(getattr(T, operation)(*args, numeric_mode="identical"))
     calls = []
     def callback(*args):
         calls.append("entry")
     entries = T._OPT_CONTEXT["bindings"]["identical"]
     monkeypatch.setitem(entries, operation, callback)
-    args = (a, weight) if operation == "linear_forward" else (gradient, a, weight)
-    assert_refused(audit_native_call(getattr(T, operation), *args, numeric_mode="identical"), TypeError)
+    got = audit_native_call(getattr(T, operation), *args, numeric_mode="identical").assert_native()
+    assert _words(got) == want
     assert not calls
 
 
