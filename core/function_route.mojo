@@ -75,9 +75,10 @@ from core.function_call import (
     FunctionPlan, FunctionLayout, FunctionRoute, FunctionView, function_plan_make, function_call_body,
     function_admit_keys, function_bind_dims, function_dims_from_params, function_output_active,
     function_output_extent, FUNCTION_OUTPUT_DATA, FUNCTION_SIZE_WORDS,
-    # the second batch's sizing (W2-CORE's names: audit-p3-f6b SN-SIZE `function_size_call`; FunctionOutputSpec
-    # `by_entry` / `count_axis` read below)
-    function_size_call,
+    # the second batch's sizing (W2-CORE's names: audit-p3-f6b SN-SIZE `function_size_call`, audit-p3-f6a N1
+    # `function_aux_counts`, audit-p3-f3a S-SHAPE-OF `function_output_shape_of`; FunctionOutputSpec `by_entry` /
+    # `count_axis` / `shape_of` read below)
+    function_size_call, function_aux_counts, function_output_shape_of,
 )
 # THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5)
 from core.function_schema_table import (
@@ -396,6 +397,7 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
     var packed = schema_words_staged_on(plan[].params, keys, values)
     if len(packed.words) == 0:
         packed.words.append(0.0)
+    function_aux_counts(plan[], packed)  # the aux values' counts into their ints (audit-p3-f6a N1), as the call packs them
     function_dims_from_params(plan[], dims, packed.words)
     if plan[].route.served:
         # the entry decides the dims the inputs do not give (audit-p3-f6b SN-SIZE: one ints-only entry call; an entry
@@ -414,6 +416,14 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
             # known after the call; read them from the RESULT (mojolearn_result_shape)
             sizes[at] = -1
             sizes[at + 1] = o.dtype
+            continue
+        if o.shape_of >= 0:
+            # an ARRAY output of an input array's full shape, any rank (audit-p3-f3a S-SHAPE-OF): [rank, extents ...]
+            var shaped = function_output_shape_of(plan[], i, view_of, arrays)
+            sizes[at] = shaped[0]
+            sizes[at + 1] = o.dtype
+            for axis in range(len(shaped) - 1):  # small-loop(the array's axes: at most FUNCTION_RANK_MAX)
+                sizes[at + 2 + axis] = shaped[1 + axis]
             continue
         sizes[at] = o.rank
         sizes[at + 1] = o.dtype
