@@ -200,7 +200,10 @@ FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square
             # kriging classes: X holds the x and y coordinates), audit-p3-n-nlme S1 (NONMEM records: ID, TIME; the
             # dose column AMT goes through NonlinearMixedEffects' conformance_fit, decision (u)), audit-p3-n-prophet
             # X4 (a forecaster's series with its time column)
-            "two_features": 7, "records": 8, "series_times": 9}
+            "two_features": 7, "records": 8, "series_times": 9,
+            # audit-p3-n-seqss S3 (decision (u): "HMM symbols"): one column of small non-negative integer symbols
+            # (CategoricalHMM's X: the member requires one column, seqmc/seqmc_member.mojo:362)
+            "symbols": 10}
 # C29 skip kinds (lane cfix-shared): the conformance entry's "skip" word and its code in conformance.h `skip_kind`
 # (the C smoke and the R replay read the word or the code, never a text). c_pending / unrouted: refused by name at
 # NEW; no_refusal: served (every case runs) but no parameter refusal the generic case can state
@@ -357,6 +360,9 @@ PARAM_KEYS = {
     # (audit-p3-f8 R2-F8b); a FUNCTION param that is an output's dst, Python's out= (audit-p3-f3a S-DST-OF; manifest
     # only); an enum's spellings that are a function module's names (audit-p3-f8 R2-F8g)
     "also_stage", "cols_word", "datetime_word", "positions", "kwarg", "dst_of", "spellings_of",
+    # W2-GEN (V1 validation, seqmc's 31): a text_read param whose unparsable-str text is the door's own words ("<Class>:
+    # <p> must be a number"), per param (TEXT_READ_DOOR_PARAMS is the by-name list of before)
+    "text_read_door",
     # spec C39 (afam1-e2 A4)
     "pack_also",
     # pack modifiers, beside "pack" (spec 0.8)
@@ -400,7 +406,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "size_square", "python_name", "python_positional", "nested_result", "result_object",
                # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
                # entry carries its own mark)
-               "positions"}
+               "positions",
+               # an input's Python argument name(s) ({"X": ["ID", "TIME"]}, {"y": "durations"}): the signature check reads
+               # them as data, the manifest lets an adapter take the keyword (audit-p3-n-surv G-2)
+               "input_names"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -1222,7 +1231,8 @@ def check_param(e, p, j, where, ctx):
     if "text_read" in p:
         if p["text_read"] not in TEXT_READ_TEXTS:
             problem(where, "text_read %r (int | float)" % (p["text_read"],))
-        elif not wanted and "text_parsed_text" not in p and name not in TEXT_READ_DOOR_PARAMS:
+        elif not wanted and "text_parsed_text" not in p and name not in TEXT_READ_DOOR_PARAMS \
+                and p.get("text_read_door") is not True:
             problem(where, "text_read on a param whose str kind text is not int()'s / float()'s needs "
                            "text_parsed_text (C2)")
     if "fold" in p and p["fold"] not in ("lower", "strip_lower"):
@@ -1727,6 +1737,14 @@ def check_method(e, m, where):
     if "python_positional" in m and (not isinstance(pp, list) or not pp or not all(x in own for x in pp)
                                      or len(set(pp)) != len(pp)):
         problem(w, "python_positional lists the method's own keyword names Python takes by position, each once")
+    if "input_names" in m:
+        names_in = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
+        ina = m["input_names"]
+        ident = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+        if not isinstance(ina, dict) or not ina or not set(ina) <= set(names_in) or not all(
+                (isinstance(v, str) and ident.match(v)) or (isinstance(v, list) and v and all(
+                    isinstance(x, str) and ident.match(x) for x in v)) for v in ina.values()):
+            problem(w, "input_names is {<one of the method's inputs>: Python name or [names]}")
     if "nested_result" in m and m["nested_result"] != "__":
         problem(w, "nested_result is \"__\" (result[a][b] is field \"a__b\")")
     if "result_object" in m:
@@ -3788,6 +3806,8 @@ def manifest_method(m):
     for key in ("python_name", "nested_result"):
         if key in m:
             out[key] = m[key]
+    if "input_names" in m:
+        out["input_names"] = dict(m["input_names"])  # an input's Python keyword name(s) (audit-p3-n-surv G-2)
     if by_position:
         out["python_positional"] = by_position
     if "result_object" in m:
@@ -4192,7 +4212,10 @@ def fixtures():
                               for s in range(5) for t in (0.0, 1.0, 2.0, 4.0, 8.0)],
                         "y_codes": [0] * 25, "classes": 2},
             # audit-p3-n-prophet X4: the series with its time column (0, 1, ..., days as float64 numbers)
-            "series_times": dict(common, cols=1, x=[float(r) for r in range(rows)], y=series)}
+            "series_times": dict(common, cols=1, x=[float(r) for r in range(rows)], y=series),
+            # audit-p3-n-seqss S3: symbols 0, 1, 2 in two regimes (the first group mostly 0 / 1, the second 1 / 2), so a
+            # two-state CategoricalHMM sees two emission patterns
+            "symbols": dict(common, cols=1, x=[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 2.0, 2.0, 1.0, 2.0])}
 
 
 CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array")
@@ -4789,6 +4812,26 @@ def _class(tree, name):
     return next((n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == name), None)
 
 
+def _base_init(tree, cls):
+    """Does a base of `cls` (a class of the same module, transitively) define __init__? A base outside the module is
+    taken to define one (unknown), so only a class whose whole chain is in the module and has none is init-free."""
+    seen, todo = set(), list(cls.bases)
+    while todo:
+        b = todo.pop(0)
+        if not isinstance(b, ast.Name):
+            return True
+        if b.id == "object" or b.id in seen:
+            continue
+        seen.add(b.id)
+        base = _class(tree, b.id)
+        if base is None:
+            return True
+        if any(isinstance(x, ast.FunctionDef) and x.name == "__init__" for x in base.body):
+            return True
+        todo += list(base.bases)
+    return False
+
+
 def names_rule_problems(tree, cls, source, e, m):
     """Decision (a) (lane W1C-GEN): a NAMES method against the Python class's `get_feature_names_out =
     [_]names_rule([_]PREFIXED, "<attribute>", <axis>)` (bindings/mojolearn/_feature_names.py), found on the class,
@@ -4862,6 +4905,10 @@ def signature_problems(estimators):
                                                                      rel))
             continue
         init = next((b for b in source.body if isinstance(b, ast.FunctionDef) and b.name == "__init__"), None)
+        if init is None and not _base_init(tree, source):
+            # W2-GEN (V1 validation: mixedmodels' Independence / Exchangeable): no __init__ in the class or its bases in
+            # the module: object's, which takes no argument
+            init = ast.parse("def __init__(self):\n    pass\n").body[0]
         if init is None:
             problems.append("%s: class %s has no own __init__ in %s (init_from names the class that has it)" % (
                 e["name"], source.name, rel))
@@ -4916,9 +4963,12 @@ def signature_problems(estimators):
                 continue
             if not m.get("params"):
                 continue
-            # (W2-GEN, audit-p3-n-mixbayes R2-F: the Python method is the method's python_name: MCMC.run)
+            # (W2-GEN, audit-p3-n-mixbayes R2-F: the Python method is the method's python_name: MCMC.run; V1 validation:
+            # a method its "defined_in" class defines, mixedmodels' _Results.conf_int / predict, is read there first)
             py_name = m.get("python_name", m["name"])
             fn, seen, todo = None, set(), [cls, source]
+            if m.get("defined_in"):
+                todo.insert(0, _class(tree, m["defined_in"]))
             while todo and fn is None:  # the class, init_from, then their bases in this module (lane AUDIT-N-SPLIT R2-3)
                 n = todo.pop(0)
                 if n is None or n.name in seen:
@@ -4941,6 +4991,11 @@ def signature_problems(estimators):
             # self, one per schema input, are the data whatever Python calls them: AlternatingLeastSquares.fit's
             # user_items is the schema's X)
             inputs = [str(i).split(":")[0] for i in m.get("inputs", [])]
+            # (W2-GEN, "input_names": an input's Python argument name(s): NonlinearMixedEffects' X is Python's ID and
+            # TIME, CoxPHFitter's y is `durations`; audit-p3-n-surv G-2, V1 validation)
+            aliases = m.get("input_names") or {}
+            inputs = [n for i in inputs for n in ([aliases[i]] if isinstance(aliases.get(i), str)
+                                                   else (aliases.get(i) or [i]))]
             data = {"self", "y", "Y"} | set(inputs)
             undefaulted = fn.args.args[:len(fn.args.args) - len(fn.args.defaults)]
             # (orchestrator, first run on wave 1: only the inputs Python does NOT name are matched by position:

@@ -16,7 +16,8 @@
       "words": 4,
       "fixed": {"0": 0},
       "fit_missing_y": "TypeError: AalenJohansenFitter.fit() missing 1 required positional argument: 'durations'",
-      "note": "Its generic conformance fit needs the fit keywords event_observed and event_of_interest: the estimator names its conformance fit (fixture \"survival\", no X, y one column, event_observed the fixture's causes, event_of_interest 1) when the generator takes \"conformance_fit\" (audit-p3-n-surv SHARED NEED SN-CONF, one mechanism for every estimator whose fit needs keyword arrays; never a skip); the family smoke capi/tests/smoke_p3surv.h fits it on checks/oracle_fixtures/survx.",
+      "conformance_fit": {"form": "y_column", "keywords": {"event_observed": [1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0], "event_of_interest": 1}},
+      "note": "Its generic conformance fit needs the fit keywords event_observed and event_of_interest: \"conformance_fit\" names them (fixture \"positive_y\", no X, y one column, event_observed causes 1, 2 and censored 0, event_of_interest 1; audit-p3-n-surv SHARED NEED SN-CONF, never a skip); the family smoke capi/tests/smoke_p3surv.h fits it on checks/oracle_fixtures/survx.",
       "params": [
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
@@ -84,8 +85,8 @@
         {"name": "event_of_interest_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The cause the estimate is for."},
         {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Level used by the last fit."},
         {"name": "n_samples_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects."},
-        {"name": "label_", "c_pending": "NotImplementedError: mojolearn core C API: AalenJohansenFitter.label_ is a str the caller chose, kept by the state as TEXT (an export block of UTF-8 values) and read when the reader serves a TEXT export block (audit-p3-n-surv SHARED NEED SN-TEXT); it is the `label` given to fit, else 'AJ_estimate'", "shape": "scalar", "dtype": "text", "doc": "Name of the estimate."},
-        {"name": "ci_labels_", "c_pending": "NotImplementedError: mojolearn core C API: AalenJohansenFitter.ci_labels_ is the tuple of two str given to fit, kept by the state as TEXT (an export block of UTF-8 values) and read when the reader serves a TEXT export block (audit-p3-n-surv SHARED NEED SN-TEXT)", "shape": "scalar", "dtype": "text", "doc": "The ci_labels passed to fit."}
+        {"name": "label_", "block": "FAMILY+5", "text_block": true, "shape": "scalar", "dtype": "text", "note": "survx/survx_member.mojo SURVX_AJ_B_LABEL (UTF-8, NUL-ended; audit-p3-n-surv SN-TEXT): the `label` given to fit, else 'AJ_estimate'", "doc": "Name of the estimate."},
+        {"name": "ci_labels_", "block": "FAMILY+6", "text_block": true, "shape": "[c]", "dtype": "text", "note": "survx/survx_member.mojo SURVX_AJ_B_CI_LABELS (audit-p3-n-surv SN-TEXT): the two names given to fit; no value (0 x 0): None", "doc": "The ci_labels passed to fit."}
       ]
     },
     {
@@ -99,6 +100,7 @@
       "words": 7,
       "fixed": {"0": 1},
       "fit_missing_y": "TypeError: FineGrayFitter.fit() missing 1 required positional argument: 'durations'",
+      "conformance_fit": {"keywords": {"event_observed": [1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0], "event_of_interest": 1}},
       "note": "Its generic conformance fit needs the fit keywords event_observed and event_of_interest (fixture \"survival\": the shared X, positive durations, event_observed the causes, event_of_interest 1): audit-p3-n-surv SHARED NEED SN-CONF (\"conformance_fit\"); the family smoke fits it.",
       "params": [
         {"name": "device", "type": "device", "default": null,
@@ -196,6 +198,7 @@
       "words": 7,
       "fixed": {"0": 2},
       "fit_missing_y": "TypeError: CauseSpecificCoxFitter.fit() missing 1 required positional argument: 'durations'",
+      "conformance_fit": {"keywords": {"event_observed": [1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0]}},
       "note": "Its generic conformance fit needs the fit keyword event_observed (fixture \"survival\": event_observed the causes): audit-p3-n-surv SHARED NEED SN-CONF (\"conformance_fit\"); the family smoke fits it.",
       "params": [
         {"name": "device", "type": "device", "default": null,
@@ -260,7 +263,7 @@
         {"name": "standard_errors_", "block": "FAMILY+2", "shape": "[c,p]", "dtype": "F64", "doc": "Their standard errors."},
         {"name": "n_samples_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Covariates."},
-        {"name": "fitters_", "c_pending": "NotImplementedError: mojolearn core C API: CauseSpecificCoxFitter.fitters_ (one fitted Cox model per cause, in causes_ order) is kept by the state, every cause's whole CoxPHFitter model (export blocks FAMILY + 40 + 19 c: its NEW words, its scalars, its blocks), and is served as a list of fitted CoxPHFitter state handles when the handle-valued attribute form makes a FITTED state of another family (decision (d) extended: audit-p3-n-surv SHARED NEED SN-STATE); until then each cause's coefficients and standard errors are the rows of params_ and standard_errors_", "shape": "scalar", "dtype": "F64", "doc": "Cause -> its fitted Cox model."}
+        {"name": "fitters_", "state": true, "block": "FAMILY+40", "list": {"count_at": 2, "step": 19}, "state_family": "SURVIVAL", "state_fitted": 18, "note": "audit-p3-n-surv SN-STATE: one fitted CoxPHFitter state per cause, in causes_ order (survx/survx_member.mojo `_cs_keep_models`: cause c's block FAMILY + SURVX_CS_CAUSE_BASE (40) + c * SURVX_CS_CAUSE_STEP (19): its NEW words, then its scalars and its SURV_COX_OWN_BLOCKS (17) blocks, the 18 fitted blocks; the count is SCALARS[SURVX_CS_S_K = 2])", "shape": "scalar", "dtype": "I64", "doc": "Cause -> its fitted Cox model."}
       ]
     },
     {
@@ -363,7 +366,7 @@
         {"name": "alpha_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Level of the intervals."},
         {"name": "n_samples_", "block": "SCALARS", "at": 6, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 7, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Covariates."},
-        {"name": "param_names_", "c_pending": "NotImplementedError: mojolearn core C API: WeibullAFTFitter.param_names_ is a tuple of (str, str) pairs, kept by the state as TEXT (an export block of UTF-8 values) and read when the reader serves a TEXT export block (audit-p3-n-surv SHARED NEED SN-TEXT); it is ('lambda_', 'x0') .. ('lambda_', 'x{p-1}'), ('lambda_', 'Intercept'), ('rho_', 'Intercept')", "shape": "scalar", "dtype": "text", "doc": "lifelines' (parameter, covariate) names of params_."}
+        {"name": "param_names_", "block": "FAMILY+9", "text_block": true, "note": "survx/survx_member.mojo SURVX_AFT_B_NAMES (audit-p3-n-surv SN-TEXT): 2 P values, the (parameter, covariate) pairs in order: ('lambda_', 'x0') .. ('lambda_', 'x{p-1}'), ('lambda_', 'Intercept'), ('rho_', 'Intercept')", "shape": "[q]", "dtype": "text", "doc": "lifelines' (parameter, covariate) names of params_."}
       ]
     },
     {
@@ -466,7 +469,7 @@
         {"name": "alpha_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Level of the intervals."},
         {"name": "n_samples_", "block": "SCALARS", "at": 6, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 7, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Covariates."},
-        {"name": "param_names_", "c_pending": "NotImplementedError: mojolearn core C API: ExponentialAFTFitter.param_names_ is a tuple of (str, str) pairs, kept by the state as TEXT (an export block of UTF-8 values) and read when the reader serves a TEXT export block (audit-p3-n-surv SHARED NEED SN-TEXT); it is ('lambda_', 'x0') .. ('lambda_', 'x{p-1}'), ('lambda_', 'Intercept')", "shape": "scalar", "dtype": "text", "doc": "lifelines' (parameter, covariate) names of params_."}
+        {"name": "param_names_", "block": "FAMILY+9", "text_block": true, "note": "survx/survx_member.mojo SURVX_AFT_B_NAMES (audit-p3-n-surv SN-TEXT): 2 P values, the (parameter, covariate) pairs in order: ('lambda_', 'x0') .. ('lambda_', 'x{p-1}'), ('lambda_', 'Intercept')", "shape": "[q]", "dtype": "text", "doc": "lifelines' (parameter, covariate) names of params_."}
       ]
     },
     {
@@ -569,7 +572,7 @@
         {"name": "alpha_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Level of the intervals."},
         {"name": "n_samples_", "block": "SCALARS", "at": 6, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 7, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Covariates."},
-        {"name": "param_names_", "c_pending": "NotImplementedError: mojolearn core C API: LogNormalAFTFitter.param_names_ is a tuple of (str, str) pairs, kept by the state as TEXT (an export block of UTF-8 values) and read when the reader serves a TEXT export block (audit-p3-n-surv SHARED NEED SN-TEXT); it is ('mu_', 'x0') .. ('mu_', 'x{p-1}'), ('mu_', 'Intercept'), ('sigma_', 'Intercept')", "shape": "scalar", "dtype": "text", "doc": "lifelines' (parameter, covariate) names of params_."}
+        {"name": "param_names_", "block": "FAMILY+9", "text_block": true, "note": "survx/survx_member.mojo SURVX_AFT_B_NAMES (audit-p3-n-surv SN-TEXT): 2 P values, the (parameter, covariate) pairs in order: ('mu_', 'x0') .. ('mu_', 'x{p-1}'), ('mu_', 'Intercept'), ('sigma_', 'Intercept')", "shape": "[q]", "dtype": "text", "doc": "lifelines' (parameter, covariate) names of params_."}
       ]
     },
     {
@@ -672,7 +675,7 @@
         {"name": "alpha_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "Level of the intervals."},
         {"name": "n_samples_", "block": "SCALARS", "at": 6, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects."},
         {"name": "n_features_in_", "block": "SCALARS", "at": 7, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Covariates."},
-        {"name": "param_names_", "c_pending": "NotImplementedError: mojolearn core C API: LogLogisticAFTFitter.param_names_ is a tuple of (str, str) pairs, kept by the state as TEXT (an export block of UTF-8 values) and read when the reader serves a TEXT export block (audit-p3-n-surv SHARED NEED SN-TEXT); it is ('alpha_', 'x0') .. ('alpha_', 'x{p-1}'), ('alpha_', 'Intercept'), ('beta_', 'Intercept')", "shape": "scalar", "dtype": "text", "doc": "lifelines' (parameter, covariate) names of params_."}
+        {"name": "param_names_", "block": "FAMILY+9", "text_block": true, "note": "survx/survx_member.mojo SURVX_AFT_B_NAMES (audit-p3-n-surv SN-TEXT): 2 P values, the (parameter, covariate) pairs in order: ('alpha_', 'x0') .. ('alpha_', 'x{p-1}'), ('alpha_', 'Intercept'), ('beta_', 'Intercept')", "shape": "[q]", "dtype": "text", "doc": "lifelines' (parameter, covariate) names of params_."}
       ]
     },
     {
@@ -685,7 +688,8 @@
       "signature": ["n_estimators", "*", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "bootstrap", "max_samples", "random_state", "n_bins", "max_leaf_nodes", "min_impurity_decrease", "device"],
       "words": 17,
       "fixed": {"0": 7},
-      "note": "Its generic conformance fit takes y as (event, time) pairs per row (fixture \"survival\", y n x 2 float32): audit-p3-n-surv SHARED NEED SN-CONF (\"conformance_fit\": {\"y\": \"pairs\"}); the family smoke fits it.",
+      "conformance_fit": {"form": "y_pairs"},
+      "note": "Its generic conformance fit takes y as (event, time) pairs per row (fixture \"positive_y\", y n x 2 float32: the fixture's code, its y): audit-p3-n-surv SHARED NEED SN-CONF, \"conformance_fit\" form \"y_pairs\".",
       "params": [
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],

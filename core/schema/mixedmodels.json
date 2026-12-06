@@ -91,7 +91,7 @@
            "stage": "fit", "value": "float", "note": "bindings/mixedmodels_gee_door.mojo:119", "doc": "Multiplies both covariances."},
           {"name": "scale", "type": "refuse_unless_default", "default": null, "refuse_text": "ValueError: GEE: scale is estimated (statsmodels' default); a fixed scale is not available", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit", "value": "None|float|int", "note": "bindings/mixedmodels_gee_door.mojo:125-126", "doc": "Must be None: the scale is estimated."}
          ]},
-        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
+        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"], "defined_in": "_Results",
          "note": "GEEResults.conf_int (bindings/mixedmodels_results_door.mojo `mm_conf_int`): CONF_INT on the route's table, a RESULT block",
          "params": [
           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
@@ -105,7 +105,7 @@
         {"name": "cov_params", "op": "PREDICT", "query": 2, "inputs": [],
          "note": "Results.cov_params() returns cov_params_default (bindings/mojolearn/mixedmodels.py:98-105)",
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "The covariance matrix of the coefficients."}]},
-        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
+        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"], "defined_in": "_Results",
          "note": "Results.predict (bindings/mixedmodels_results_door.mojo `mm_predict`): exog None uses the model's own exog, offset and exposure; option words 0-2 exog, 3-5 offset, 6-8 exposure (given, count, columns), their values from word 9. Needs M-GP's R2-1 / R2-2 and SHARED NEED R1-A / R2-A.",
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
@@ -210,7 +210,7 @@
            "min": {"value": 0.0, "inclusive": true, "text": "ValueError: MixedLM: xatol and fatol must be non-negative"},
            "stage": "fit", "value": "float", "doc": "See xatol."}
          ]},
-        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
+        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"], "defined_in": "_Results",
          "params": [
           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -222,7 +222,7 @@
          "outputs": [{"name": "conf_int", "kind": "data", "dtype": "F64", "shape": "[p,2]", "block": "FAMILY+13", "doc": "Lower and upper bounds of the fixed effects."}]},
         {"name": "cov_params", "op": "PREDICT", "query": 2, "inputs": [],
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "scale * (X' V^-1 X)^-1."}]},
-        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
+        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"], "defined_in": "_Results",
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
            "kind_texts": ["ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],
@@ -323,7 +323,7 @@
            "min": {"value": 0.0, "inclusive": true, "text": "ValueError: MixedGLM: xatol and fatol must be non-negative"},
            "stage": "fit", "value": "float", "doc": "See xatol."}
          ]},
-        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"],
+        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["alpha"], "defined_in": "_Results",
          "params": [
           {"name": "alpha", "type": "number", "default": 0.05, "pack": {"option": 0}, "text_read": "float",
            "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'", "TypeError: float() argument must be a string or a real number, not 'tuple'", "", "TypeError: float() argument must be a string or a real number, not 'dict'"],
@@ -335,7 +335,7 @@
          "outputs": [{"name": "conf_int", "kind": "data", "dtype": "F64", "shape": "[p,2]", "block": "FAMILY+13", "doc": "Lower and upper bounds of the fixed effects."}]},
         {"name": "cov_params", "op": "PREDICT", "query": 2, "inputs": [],
          "outputs": [{"name": "cov_params", "kind": "data", "dtype": "F64", "shape": "[p,p]", "block": "FAMILY+4", "doc": "The inverse of the fixed effects' information with the random effects integrated out at their modes."}]},
-        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"],
+        {"name": "predict", "op": "PREDICT", "query": 3, "inputs": [], "python_positional": ["exog", "offset", "exposure"], "defined_in": "_Results",
          "params": [
           {"name": "exog", "type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "cols_word": 2,
            "kind_texts": ["ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "ValueError: predict: exog must be one- or two-dimensional", "TypeError: inputs must contain numeric scalars", "", "", "", "TypeError: inputs must contain numeric scalars"],

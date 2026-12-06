@@ -42,7 +42,7 @@
         {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "int|None", "doc": "Kept for pykalman compatibility; no method here draws random numbers."},
         {"name": "em_vars", "type": "ignored", "default": null,
-         "default_python": "['transition_covariance', 'observation_covariance', 'initial_state_mean', 'initial_state_covariance']",
+         "default_python": "_PYKALMAN_EM_VARS",
          "note": "Python's default is pykalman's list of names (statespace.py:73 _PYKALMAN_EM_VARS); the C value grammar has no list of texts, so the C default reads as None (get_param answers None): the parameter is never read by any method on either path.",
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "stage": "construct", "value": "list|str|None", "doc": "Kept for pykalman compatibility; expectation-maximization fitting is not available."},
@@ -381,11 +381,7 @@
         {"name": "smoothed_state", "block": "FAMILY+4", "shape": "[r,o]", "dtype": "F32", "doc": "The smoothed states, (n_series * k_states) x nobs row-major as Python's (k_states, nobs) or (n_series, k_states, nobs): the level, then the trend, then the seasonal states."},
         {"name": "smoothed_state_cov", "block": "FAMILY+5", "shape": "[r,o]", "dtype": "F32", "doc": "Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs)."},
         {"name": "model", "c_pending": "AttributeError: mojolearn core C API: UnobservedComponentsResults.model is the fitted state itself (the C handle the caller holds); there is no second object to return", "shape": "scalar", "dtype": "F64", "doc": "The model that was fitted (in C: the state's own handle)."}
-      ],
-      "digest": {
-        "refused": "AttributeError: UnobservedComponents has no digest_ through the C library yet: Python's digest_ is the UnobservedComponentsResults object's (statespace.py:636), over the variances, the log-likelihood and its criteria and the smoothed states (bindings/mojolearn/_digest_rows_statespace.py); the answer-field table is lane M-DIGEST's (C_LIBRARY_PASS3_SPEC.md 7.1)",
-        "note": "Owed to M-DIGEST: map _digest_rows_statespace.py's rows onto the blocks FAMILY .. FAMILY+5 and SCALARS above."
-      }
+      ]
     }
   ],
   "stages": "KalmanFilter / ExtendedKalmanFilter / UnscentedKalmanFilter: every parameter's kind and range at construction, in the class's words with the class name (Python checks them at the first call with Class.method); at the call the member checks, in the door's order and words: X's shape and infinities, the dimensions (n from the first given array among transition_matrices, transition_offsets, transition_covariance, observation_matrices, initial_state_mean, initial_state_covariance, then n_dim_state, then 1), n_dim_state / n_dim_obs against them, at most 16, every array's shape and finiteness in the door's order, the information prior (both or neither), the unscented n_dim_state + kappa > 0, the nonlinear X's two components. UnobservedComponents: the fit's keywords at fit (the reader: start_params' kind, method, maxiter, disp, callback in signature order; Python checks callback first), then the member at fit in the door's order (`_uc_unsupported`, `_uc_spec`, seasonal, the state count, endog's shape, its observation count and infinities, start_params' length and values)."

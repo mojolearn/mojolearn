@@ -783,6 +783,36 @@ def test_w2_dst_of_part_of_none_positional_and_notices(repo):
     assert any("notices is a nonempty list, on an I64" in x for x in checked(notice)[1])
 
 
+def test_w2_default_python_dict_lending_and_cv_roles(repo):
+    # V6 / V3 validation: an optional array with a Python value default; a DICT lent by address (S-DICT); a cv reading
+    # with roles (F2a S8); a parametric entry def
+    w = wide()
+    w["arrays"] = [w["arrays"][0], dict(w["arrays"][1], inplace=None, optional=True, default_python="0.0")]
+    w["arrays"][1].pop("inplace")
+    opts = {"name": "options", "type": "dict", "value": "dict|None", "default": None, "stage": "construct",
+            "doc": "O.", "pack": {"address": 7}, "kind_texts": ["TypeError: o"] * 4 + [""]}
+    method = {"name": "method", "type": "cv", "value": "str|estimator", "default": "auto", "stage": "construct",
+              "doc": "M.", "pack": {"int": 7}, "roles": ["spec"], "role_text": "ValueError: no",
+              "kind_texts": ["", "", "", "", ""]}
+    w["params"] = w["params"] + [opts, method]
+    w["signature"] = w["signature"] + ["options", "method"]
+    ok, found = checked(w)
+    assert ok and found == [], found
+    assert fn.manifest_function(gen, w)["arrays"][1]["default_python"] == "0.0"
+    py = repo / "bindings" / "mojolearn"
+    py.mkdir(parents=True)
+    (py / "m.py").write_text("def gamma(x, out_buf=0.0, *, n=-1, norm=0, program=None, weights=None, options=None, "
+                             "method='auto'):\n    pass\n")
+    w["python"] = "bindings/mojolearn/m.py"
+    assert fn.signature_problems(gen, [w]) == []
+    (py / "m.py").write_text("def gamma(x, out_buf=1.0, *, n=-1, norm=0, program=None, weights=None, options=None, "
+                             "method='auto'):\n    pass\n")
+    assert any("schema default_python '0.0'" in x for x in fn.signature_problems(gen, [w]))
+    (repo / "core" / "p_entry.mojo").write_text("def p_fn_v1[DEVICE: Bool](operation: Int) -> Int:\n    return 0\n")
+    del gen._PROBLEMS[:]
+    assert gen.function_ref("core/p_entry.mojo p_fn_v1", "w", "host") is not None and gen._PROBLEMS == []
+
+
 def test_w2_case_kinds_shapes_texts(repo):
     f = good()
     checked(f)

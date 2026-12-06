@@ -16,6 +16,7 @@
       "words": 5,
       "fixed": {"0": 0},
       "fit_missing_y": "TypeError: KaplanMeierFitter.fit() missing 1 required positional argument: 'durations'",
+      "conformance_fit": {"form": "y_column"},
       "params": [
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
@@ -104,8 +105,8 @@
         {"name": "median_survival_time_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "First time at which the survival function is at most 0.5 (inf if never)."},
         {"name": "alpha_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Level used by the last fit."},
         {"name": "n_samples_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of subjects in the fit."},
-        {"name": "label_", "c_pending": "NotImplementedError: mojolearn core C API: KaplanMeierFitter.label_ is kept by the state as TEXT (export block FAMILY + 8) and is read when the reader serves a TEXT export block (audit-p3-n-surv SHARED NEED SN-TEXT); it is the `label` given to fit or the constructor, else 'KM_estimate'", "shape": "scalar", "dtype": "text", "doc": "Name of the estimate."},
-        {"name": "ci_labels_", "c_pending": "NotImplementedError: mojolearn core C API: KaplanMeierFitter.ci_labels_ is kept by the state as TEXT (export block FAMILY + 9) and is read when the reader serves a TEXT export block (audit-p3-n-surv SHARED NEED SN-TEXT)", "shape": "scalar", "dtype": "text", "doc": "The ci_labels passed to fit."}
+        {"name": "label_", "block": "FAMILY+8", "text_block": true, "shape": "scalar", "dtype": "text", "note": "survival/survival_member.mojo SURV_KM_B_LABEL (UTF-8, NUL-ended; audit-p3-n-surv SN-TEXT): the `label` given to fit or the constructor, else 'KM_estimate'", "doc": "Name of the estimate."},
+        {"name": "ci_labels_", "block": "FAMILY+9", "text_block": true, "shape": "[c]", "dtype": "text", "note": "survival/survival_member.mojo SURV_KM_B_CI_LABELS (audit-p3-n-surv SN-TEXT): the two names given to fit; no value (0 x 0): None", "doc": "The ci_labels passed to fit."}
       ]
     },
     {
