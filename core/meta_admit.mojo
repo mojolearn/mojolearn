@@ -22,10 +22,6 @@ THE CONTRACT (the E1 lanes write against it):
                                      bit of `needs`, the classifier bit equal to `cls`; THE TARGET-FREE MEMBER rule):
                                      False means the C caller refuses in the Python class's words (no second path)
   meta_nested_release(n)             a failed admission's cleanup: the plan entries cloned for `n` go
-  meta_state_copy_fitted(n, state, classes)
-                                     PREFIT (spec 3.3, `fitted: prefit`): a NEW state of the nested plan with the fitted
-                                     blocks of `state` copied in (EXPORT by index, IMPORT, IMPORT_DONE), once per
-                                     construction; the caller owns the returned state
   meta_admit_cap(n_jobs)             the nested sets' worker bound from `n_jobs` (the Python admission's `_cap_of`)
   meta_admit_plan(...)               the META's plan: core/member_route_rows_meta.mojo `meta_route` (the trees glue in
                                      `route.second`), the nested plans and masks minted into the plan store (the clones
@@ -59,6 +55,15 @@ estimator at the META's fit (its fit-stage refusals run there); a C META's neste
 SCHEMA_STAGE_FIT_* checks over `MetaNested.keys` / `values`) belong to the META's fit in the C host door (R1's
 core/member_host_door.mojo), RESULT p3-e0 SHARED NEEDS.
 
+PREFIT (spec 3.3 `fitted: prefit`) IS NOT HERE (CONTRACT DEVIATION, RESULT p3-e0): the spec's form, "EXPORT by
+index into a new state of the same library, IMPORT DONE", is not a copy for every member: an index walk hands out
+the PUBLICATION views too, which the member's IMPORT refuses (glm/logistic_member.mojo:546-550 exports coef_ and
+intercept_ by index, :584-586 imports only the scalars and weight blocks). Which blocks rebuild a state is each
+format's knowledge: the copy of a fitted nested state is lane S1's save body then its load body into a new state of
+this library (core/archive_member_*.mojo), once per construction. No META kind reads a fitted nested state today
+(core/ensemble_member.mojo `_new`: a CalibratedClassifierCV needs cv >= 2 or listed folds), so a `prefit` value is
+refused in the class's words by its kind lane until then.
+
 SECOND BINARY: this file is compiled only into the C library (it reads the C state table); it holds no state of its
 own (the plan store is core/ensemble_member.mojo's, shared by name with a Python image: one lock).
 
@@ -68,11 +73,10 @@ list copy of the words, and for a nested META one locked copy per plan entry of 
 or per row. Serial by nature: the nested estimators of one META are a handful and each step is a metadata call.
 """
 from core.member_abi import (
-    MemberPlan, MemberCall, member_call, member_call_of, member_new, member_free, member_kind_capabilities,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_IGNORES_Y,
+    MemberPlan, MemberCall, member_call, member_kind_capabilities,
+    MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE, member_family_name
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_column_name
 from core.member_route_resolve import member_route
 from core.member_route_rows_meta import meta_route
@@ -216,47 +220,6 @@ def meta_nested_serves(nested: MetaNested, needs: Int, classifier: Bool) -> Bool
         var plain = needs & ~MEMBER_CAN_CLASSIFIER
         return (nested.mask & MEMBER_IGNORES_Y) != 0 and (nested.mask & plain) == plain
     return False
-
-
-def meta_state_copy_fitted(nested: MetaNested, state: Int, classes: Int) raises -> Int:
-    """PREFIT (spec 3.3 `fitted: prefit`): a NEW state of `nested.plan` holding the fitted blocks of the nested
-    member state `state` (the member's own state word, `MemberStateEntry.state`), copied by index (EXPORT with
-    MEMBER_BLOCK_BY_INDEX, IMPORT of each view, MEMBER_IMPORT_DONE with `classes` on the last), so the caller may
-    free its handle at once. Once per construction, never per call; the caller owns (and frees) the state. Refused
-    in words: a kind without EXPORT and IMPORT, and a nested META state (its IMPORT takes its nested states over: a
-    copy would free them twice). An unfitted `state` raises the member's own NotFittedError words."""
-    if nested.plan.family == MEMBER_FAMILY_ENSEMBLE:
-        raise Error("NotImplementedError: mojolearn core C API: a fitted meta-estimator cannot be passed as a prefit "
-            + "estimator yet (c_pending: its blocks name nested states it owns)")
-    if not nested.has(MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT):
-        raise Error("NotImplementedError: mojolearn core C API: a fitted " + member_family_name(nested.plan.family)
-            + " estimator cannot be copied as a prefit estimator (its member exports or imports no blocks)")
-    var made = member_new(nested.plan)
-    try:
-        var count = 1
-        var i = 0
-        while i < count:  # driver-loop: over the fitted state's blocks (a handful, once per construction)
-            var src = member_call_of(nested.plan, state)
-            src.flags = MEMBER_BLOCK_BY_INDEX
-            src.block = i
-            _ = member_call(nested.plan.member, MEMBER_OP_EXPORT, src)
-            if i == 0:
-                count = src.out_cols
-                if count < 1:
-                    raise Error("member ABI: a fitted " + member_family_name(nested.plan.family)
-                        + " state exports no blocks")
-            var dst = member_call_of(nested.plan, made.state)
-            dst.block = src.block
-            dst.x = src.dst
-            dst.classes = classes
-            if i == count - 1:
-                dst.flags = MEMBER_IMPORT_DONE
-            _ = member_call(nested.plan.member, MEMBER_OP_IMPORT, dst)
-            i += 1
-    except error:
-        member_free(nested.plan, made)
-        raise error^
-    return made.state
 
 
 def meta_admit_cap(n_jobs: Int) -> Int:
