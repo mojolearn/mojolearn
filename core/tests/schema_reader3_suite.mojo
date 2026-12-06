@@ -6,7 +6,8 @@ nested value given to a number), an ESTIMATOR_LIST (named, 'drop'), param_grid (
 missing argument), scorer and cv (several names, the fold-count range, 'prefit', the kind words), program,
 `available_when` (2.2), the function schema reader (4.2-4.5: Python's TypeError words for a function, the int /
 float request, the arrays' shapes and the samples' count, the output shapes), the unlabeled -1 (C43), a RESULT's
-arrays (2.6). Each case builds its own small schema by hand (the spec's fields), so it reads the READER and nothing
+arrays (2.6); lane P3-R1-AUDIT added the one-parameter check ahead of its stage (P35, SelectKBest's score_func) and
+the capability names of `needs`. Each case builds its own small schema by hand (the spec's fields), so it reads the READER and nothing
 the generator emits; expectations come from the cited Python source or are properties.
 
 The cases that need a member state (the aux lending at a fit, a list / text attribute, the second output, an X-less
@@ -15,14 +16,16 @@ call, a grid entry checked by a nested estimator's generated schema) are decided
 
 No Python; serial (a handful of values per case).
 """
-from core.member_schema import schema_check_at, schema_words_staged_on, schema_cond_holds, SchemaAt
+from core.member_schema import (
+    schema_check_at, schema_words_staged_on, schema_cond_holds, schema_check_param, schema_need_mask, SchemaAt,
+)
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator, SchemaCond, SchemaNested,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT,
     SCHEMA_NUMBER, SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV,
     SCHEMA_PROGRAM, SCHEMA_PACK_WORD, SCHEMA_PACK_INT, SCHEMA_PACK_FLOAT,
-    SCHEMA_STAGE_CONSTRUCT, SCHEMA_COND_TRUTHY,
+    SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT_XY, SCHEMA_COND_TRUTHY, SCHEMA_ENUM,
     SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPLITTER,
 )
 from core.member_abi import (
@@ -311,7 +314,62 @@ def result_case() raises:
     _ = len(block)
 
 
+def y_by_param_first_case() raises:
+    """P35 (lane P3-R1-AUDIT): `schema_check_param` checks ONE parameter ahead of its stage, as SelectKBest's door
+    refuses score_func before it reads y (bindings/select_public_door.mojo:365-388; the words of
+    bindings/member_select_route_unpack.mojo:151, core/schema/select.json:68): a spelling it does not list is refused
+    in those words, a listed one passes, and another parameter's bad value is not this check's (its own stage
+    refuses it later)."""
+    var text = String("TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, "
+        + "r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported")
+    var e = SchemaEstimator(String("SelectKBest"), 0, 0, 7)
+    var p = SchemaParam(String("score_func"), SCHEMA_ENUM)
+    var spellings: List[String] = ["f_classif", "chi2", "f_regression", "r_regression", "mutual_info_classif",
+                                   "mutual_info_regression"]
+    p.spellings = spellings^
+    var codes: List[Float64] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    p.codes = codes^
+    p.enum_text = text.copy()
+    p.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("f_classif"))
+    p.stage = SCHEMA_STAGE_FIT_XY
+    e.params.append(p^)
+    var k = SchemaParam(String("k"), SCHEMA_NUMBER)
+    k.has_low = True
+    k.low = 0.0
+    k.low_text = String("ValueError: k must be >= 0, got {repr}")
+    k.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
+    k.stage = SCHEMA_STAGE_FIT_XY
+    e.params.append(k^)
+    var keys: List[String] = ["score_func", "k"]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("anova")))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, -1.0, String("")))
+    var raised = String("")
+    try:
+        schema_check_param(e, keys, values, 0, True, SchemaAt())
+    except error:
+        raised = String(error)
+    _require(raised == text, "score_func refused in the door's words: " + raised)
+    values[0] = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("f_regression"))
+    raised = String("")
+    try:
+        schema_check_param(e, keys, values, 0, True, SchemaAt())
+    except error:
+        raised = String(error)
+    _require(raised == "", "a listed score_func passes; k's bad value is its own stage's: " + raised)
+
+
+def need_mask_case() raises:
+    """3.3 `needs` (C46): the capability names a meta-estimator calls on its nested estimator map to MEMBER_CAN_*
+    bits; a name the core does not know is 0 (refused by the reader in words)."""
+    _require(schema_need_mask(String("predict_proba")) == MEMBER_CAN_PREDICT_PROBA, "predict_proba")
+    _require(schema_need_mask(String("predict")) == MEMBER_CAN_PREDICT, "predict")
+    _require(schema_need_mask(String("predict_log_proba")) == 0, "an unknown capability is 0")
+
+
 def run_checks() raises:
+    y_by_param_first_case()
+    need_mask_case()
     estimator_value_case()
     estimator_list_case()
     grid_scorer_cv_program_case()
