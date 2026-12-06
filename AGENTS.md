@@ -738,6 +738,20 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ### Compiles
 
+- **Only the orchestrator starts a compile on the local machine (Andrew, 2026-12-06).** No lane, audit lane or
+  other subagent compiles, builds, links or runs a compiler check on the laptop, for any reason and at any size;
+  a brief never asks for it. The orchestrator compiles the integration branch only, after the lanes are merged,
+  one compile at a time ("Lanes": only the orchestrator runs anything on the local machine).
+- **One compiler thread per unit, units side by side (Andrew, 2026-12-06).** Every `mojo build` of every binary
+  (wheel units, the core C library, checks, on the laptop, on GitHub runners and on rented boxes) runs with ONE
+  compiler thread (`-j 1`; `MOJOLEARN_COMPILE_JOBS=1`). The cores are used by compiling several units at the same
+  time, as many as the measured memory per unit allows; that is how the rented-CPU rule is met. Cause: on
+  2026-12-06 the core C library built with the compiler's default thread count came out with wrong constants in
+  integer if-chains (an operation table answering other operations' rows, exchanged counts) and crashes in five
+  estimators; the same source built with `-j 1` had none (168 smoke parts: 8 crashed at the default, 0 at `-j 1`).
+  Evidence and the ask for Modular: `~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md`. The rule ends
+  when Modular fixes it and a build at the default thread count passes the same smoke.
+
 - Compilation is never described as verified runtime behavior or bitwise identity. A compile pass on one target is
   not a claim that every target works. Development merges need a successful compile of the affected code and the
   source and push guards, not a verification campaign (2026-10-27).
