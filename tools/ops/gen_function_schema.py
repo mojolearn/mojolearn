@@ -329,6 +329,19 @@ def check_function(gen, f):
                 gen.problem(w, "%s is an estimator param's (NEW words)" % key)
         for kind, index in gen.param_packs(p):
             req.take(kind, index, "param " + str(p.get("name")))
+        ints = req.facts.get("ints")
+        if req.layout == "descriptor" and gen._is_int(ints):
+            # lane GENFIX3 (AUDIT-W2-CORE: SchemaEstimator.int_words = the entry's ints, set by the core once per
+            # plan): a union form word below "ints" is an int slot, written as the Int64 of the value (a float
+            # truncated); a number form's "value" word must be a float slot (>= ints). expm_multiply's start / stop
+            # / t / endpoint named the old float words 16 .. 23 after ints became 71: input A's rank and extents.
+            for form in p.get("forms") or []:
+                if not isinstance(form, dict) or form.get("accept") != "number":
+                    continue
+                for word, what in (form.get("words") or {}).items():
+                    if what == "value" and re.match(r"^\d+$", str(word)) and int(word) < ints:
+                        gen.problem(w, "a number form's value word %s is an int slot (the entry's ints are %d): a "
+                                       "float value goes to a word >= %d" % (word, ints, ints))
         if "none_flag_word" in p:
             # audit-p3-f3b SN5 / audit-p3-f2b SN1 (W2-GEN): the absent-value flag is an int slot of the request
             req.take("word" if req.layout == "words" else "int", p["none_flag_word"],
