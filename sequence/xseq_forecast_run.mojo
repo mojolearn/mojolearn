@@ -19,7 +19,7 @@ from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
 from core.base_helpers_calls import base_reduce_stat
 from core.xseq_entry_table import (
-    XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH,
+    XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_GARCH_SIMULATE,
 )
 from sequence.xseq_door_run import xseq_run_glue
 from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
@@ -285,3 +285,23 @@ def forecast_run_garch(entry: EntryRef, y: Int, params: Int, info: Int, sigma: I
     """The GARCH fit and forecast (`XS_GARCH`)."""
     var addresses: List[Int] = [y, params, info, sigma, forecast]
     _ = xseq_run_glue(entry, XS_GARCH, addresses, words, List[Float64]())
+
+
+def forecast_run_garch_simulate_words(batch: Int, simulations: Int, length: Int, p: Int, o: Int, q: Int,
+                                      burn_or_n: Int, mode: Int, dist: Int, seed: Int) -> List[Int]:
+    """The words of `XS_GARCH_SIMULATE` (sequence/garch_sim_impl.mojo; audit-new-finance): mode 0 arch's
+    `simulate(params, nobs=length, burn=burn_or_n)`, mode 1 the simulation forecast of `length` steps from the end
+    of a fitted series of `burn_or_n` observations; `seed` a 64-bit word split into its 32-bit halves."""
+    var words: List[Int] = [batch, simulations, length, p, o, q, burn_or_n, mode, dist, seed & 0xFFFFFFFF,
+                            (seed >> 32) & 0xFFFFFFFF]
+    return words^
+
+
+def forecast_run_garch_simulate(entry: EntryRef, params: Int, y: Int, sigma: Int, values: Int, second: Int,
+                                mean_variance: Int, words: List[Int]) raises:
+    """GARCH simulation (`XS_GARCH_SIMULATE`): `params` the fitted rows (B x (2 + p + o + q (+ 1 for nu))), `y` and
+    `sigma` the fitted series and its conditional volatility (forecast mode; 0 in simulate mode), `values` and
+    `second` (B S x L: the simulated values, and their volatility (simulate) or variance (forecast)), and
+    `mean_variance` (B x L, forecast mode: the variance forecast, the mean over the S paths; 0 in simulate mode)."""
+    var addresses: List[Int] = [params, y, sigma, values, second, mean_variance]
+    _ = xseq_run_glue(entry, XS_GARCH_SIMULATE, addresses, words, List[Float64]())
