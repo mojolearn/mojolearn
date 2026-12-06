@@ -193,6 +193,7 @@
         {
           "name": "min_weight_fraction_leaf",
           "type": "number",
+          "parse_text": "float",
           "default": 0.0,
           "pack": {
             "append_slot": true
@@ -668,6 +669,7 @@
         {
           "name": "min_weight_fraction_leaf",
           "type": "number",
+          "parse_text": "float",
           "default": 0.0,
           "pack": {
             "append_slot": true
