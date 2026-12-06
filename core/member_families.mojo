@@ -13,8 +13,8 @@ image and once per member.
 
 This module is the record (hand-maintained since 2026-12-03; it was written by
 a generator before). A number is never reused or renumbered: a new family
-takes a spare's place (SPARE2, SPARE3) or is appended before them with
-MEMBER_FAMILY_COUNT raised. A new family adds its number, its name in
+is appended with MEMBER_FAMILY_COUNT raised (the two spares, SPARE2 and SPARE3,
+became SURVIVAL and SURVX in pass 3). A new family adds its number, its name in
 `member_family_name`, its eight slot names in `member_table` (the
 `MojolearnMember<Family><Identical|Fast><CPU|Metal|CUDA|HIP>V2` pattern), its
 row in `member_table_resolve`, and its dispatch in
@@ -74,9 +74,28 @@ comptime MEMBER_FAMILY_SEARCH = 40
 comptime MEMBER_FAMILY_PIPELINE = 41
 comptime MEMBER_FAMILY_TSNE = 42
 comptime MEMBER_FAMILY_FORECAST_SEQ = 43
-comptime MEMBER_FAMILY_SPARE2 = 44
-comptime MEMBER_FAMILY_SPARE3 = 45
-comptime MEMBER_FAMILY_COUNT = 46
+# Pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 7.0, fixed by the spec for the wave-1 lanes; lane P3-W1 wrote them):
+# SURVIVAL and SURVX take the two spares' places (44, 45), the rest are appended. 62 onwards is the neural / LM
+# surface's (docs/plans/C_LIBRARY_NN_SURFACE.md section 8, wave 2: lane W2 writes them).
+comptime MEMBER_FAMILY_SURVIVAL = 44
+comptime MEMBER_FAMILY_SURVX = 45
+comptime MEMBER_FAMILY_SEQMC = 46
+comptime MEMBER_FAMILY_STATESPACE = 47
+comptime MEMBER_FAMILY_MIXEDMODELS = 48
+comptime MEMBER_FAMILY_BAYES = 49
+comptime MEMBER_FAMILY_NLME = 50
+comptime MEMBER_FAMILY_GEOSTAT = 51
+comptime MEMBER_FAMILY_COPULA = 52
+comptime MEMBER_FAMILY_RANDSTREAM = 53
+comptime MEMBER_FAMILY_CAUSAL = 54
+comptime MEMBER_FAMILY_CONFORMAL = 55
+comptime MEMBER_FAMILY_EXPLAIN = 56
+comptime MEMBER_FAMILY_SPLIT = 57
+comptime MEMBER_FAMILY_FORECAST_X = 58
+comptime MEMBER_FAMILY_GRAPH = 59
+comptime MEMBER_FAMILY_SIGNAL = 60
+comptime MEMBER_FAMILY_FFT = 61
+comptime MEMBER_FAMILY_COUNT = 62
 
 
 def member_family_name(family: Int) -> String:
@@ -169,10 +188,42 @@ def member_family_name(family: Int) -> String:
         return String("Tsne")
     if family == MEMBER_FAMILY_FORECAST_SEQ:
         return String("ForecastSeq")
-    if family == MEMBER_FAMILY_SPARE2:
-        return String("Spare2")
-    if family == MEMBER_FAMILY_SPARE3:
-        return String("Spare3")
+    if family == MEMBER_FAMILY_SURVIVAL:
+        return String("Survival")
+    if family == MEMBER_FAMILY_SURVX:
+        return String("Survx")
+    if family == MEMBER_FAMILY_SEQMC:
+        return String("Seqmc")
+    if family == MEMBER_FAMILY_STATESPACE:
+        return String("Statespace")
+    if family == MEMBER_FAMILY_MIXEDMODELS:
+        return String("MixedModels")
+    if family == MEMBER_FAMILY_BAYES:
+        return String("Bayes")
+    if family == MEMBER_FAMILY_NLME:
+        return String("Nlme")
+    if family == MEMBER_FAMILY_GEOSTAT:
+        return String("Geostat")
+    if family == MEMBER_FAMILY_COPULA:
+        return String("Copula")
+    if family == MEMBER_FAMILY_RANDSTREAM:
+        return String("RandStream")
+    if family == MEMBER_FAMILY_CAUSAL:
+        return String("Causal")
+    if family == MEMBER_FAMILY_CONFORMAL:
+        return String("Conformal")
+    if family == MEMBER_FAMILY_EXPLAIN:
+        return String("Explain")
+    if family == MEMBER_FAMILY_SPLIT:
+        return String("Split")
+    if family == MEMBER_FAMILY_FORECAST_X:
+        return String("ForecastX")
+    if family == MEMBER_FAMILY_GRAPH:
+        return String("Graph")
+    if family == MEMBER_FAMILY_SIGNAL:
+        return String("Signal")
+    if family == MEMBER_FAMILY_FFT:
+        return String("Fft")
     return String("unknown")
 
 
@@ -529,19 +580,131 @@ def member_table[family: Int, publish: Int](mode: Int, vendor: Int, publisher: I
             "MojolearnMemberForecastSeqIdenticalCUDAV2", "MojolearnMemberForecastSeqFastCUDAV2",
             "MojolearnMemberForecastSeqIdenticalHIPV2", "MojolearnMemberForecastSeqFastHIPV2",
             publish](mode, vendor, publisher, entry)
-    comptime if family == MEMBER_FAMILY_SPARE2:
+    comptime if family == MEMBER_FAMILY_SURVIVAL:
         return _member_slots[
-            "MojolearnMemberSpare2IdenticalCPUV2", "MojolearnMemberSpare2FastCPUV2",
-            "MojolearnMemberSpare2IdenticalMetalV2", "MojolearnMemberSpare2FastMetalV2",
-            "MojolearnMemberSpare2IdenticalCUDAV2", "MojolearnMemberSpare2FastCUDAV2",
-            "MojolearnMemberSpare2IdenticalHIPV2", "MojolearnMemberSpare2FastHIPV2",
+            "MojolearnMemberSurvivalIdenticalCPUV2", "MojolearnMemberSurvivalFastCPUV2",
+            "MojolearnMemberSurvivalIdenticalMetalV2", "MojolearnMemberSurvivalFastMetalV2",
+            "MojolearnMemberSurvivalIdenticalCUDAV2", "MojolearnMemberSurvivalFastCUDAV2",
+            "MojolearnMemberSurvivalIdenticalHIPV2", "MojolearnMemberSurvivalFastHIPV2",
             publish](mode, vendor, publisher, entry)
-    comptime if family == MEMBER_FAMILY_SPARE3:
+    comptime if family == MEMBER_FAMILY_SURVX:
         return _member_slots[
-            "MojolearnMemberSpare3IdenticalCPUV2", "MojolearnMemberSpare3FastCPUV2",
-            "MojolearnMemberSpare3IdenticalMetalV2", "MojolearnMemberSpare3FastMetalV2",
-            "MojolearnMemberSpare3IdenticalCUDAV2", "MojolearnMemberSpare3FastCUDAV2",
-            "MojolearnMemberSpare3IdenticalHIPV2", "MojolearnMemberSpare3FastHIPV2",
+            "MojolearnMemberSurvxIdenticalCPUV2", "MojolearnMemberSurvxFastCPUV2",
+            "MojolearnMemberSurvxIdenticalMetalV2", "MojolearnMemberSurvxFastMetalV2",
+            "MojolearnMemberSurvxIdenticalCUDAV2", "MojolearnMemberSurvxFastCUDAV2",
+            "MojolearnMemberSurvxIdenticalHIPV2", "MojolearnMemberSurvxFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_SEQMC:
+        return _member_slots[
+            "MojolearnMemberSeqmcIdenticalCPUV2", "MojolearnMemberSeqmcFastCPUV2",
+            "MojolearnMemberSeqmcIdenticalMetalV2", "MojolearnMemberSeqmcFastMetalV2",
+            "MojolearnMemberSeqmcIdenticalCUDAV2", "MojolearnMemberSeqmcFastCUDAV2",
+            "MojolearnMemberSeqmcIdenticalHIPV2", "MojolearnMemberSeqmcFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_STATESPACE:
+        return _member_slots[
+            "MojolearnMemberStatespaceIdenticalCPUV2", "MojolearnMemberStatespaceFastCPUV2",
+            "MojolearnMemberStatespaceIdenticalMetalV2", "MojolearnMemberStatespaceFastMetalV2",
+            "MojolearnMemberStatespaceIdenticalCUDAV2", "MojolearnMemberStatespaceFastCUDAV2",
+            "MojolearnMemberStatespaceIdenticalHIPV2", "MojolearnMemberStatespaceFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_MIXEDMODELS:
+        return _member_slots[
+            "MojolearnMemberMixedModelsIdenticalCPUV2", "MojolearnMemberMixedModelsFastCPUV2",
+            "MojolearnMemberMixedModelsIdenticalMetalV2", "MojolearnMemberMixedModelsFastMetalV2",
+            "MojolearnMemberMixedModelsIdenticalCUDAV2", "MojolearnMemberMixedModelsFastCUDAV2",
+            "MojolearnMemberMixedModelsIdenticalHIPV2", "MojolearnMemberMixedModelsFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_BAYES:
+        return _member_slots[
+            "MojolearnMemberBayesIdenticalCPUV2", "MojolearnMemberBayesFastCPUV2",
+            "MojolearnMemberBayesIdenticalMetalV2", "MojolearnMemberBayesFastMetalV2",
+            "MojolearnMemberBayesIdenticalCUDAV2", "MojolearnMemberBayesFastCUDAV2",
+            "MojolearnMemberBayesIdenticalHIPV2", "MojolearnMemberBayesFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_NLME:
+        return _member_slots[
+            "MojolearnMemberNlmeIdenticalCPUV2", "MojolearnMemberNlmeFastCPUV2",
+            "MojolearnMemberNlmeIdenticalMetalV2", "MojolearnMemberNlmeFastMetalV2",
+            "MojolearnMemberNlmeIdenticalCUDAV2", "MojolearnMemberNlmeFastCUDAV2",
+            "MojolearnMemberNlmeIdenticalHIPV2", "MojolearnMemberNlmeFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_GEOSTAT:
+        return _member_slots[
+            "MojolearnMemberGeostatIdenticalCPUV2", "MojolearnMemberGeostatFastCPUV2",
+            "MojolearnMemberGeostatIdenticalMetalV2", "MojolearnMemberGeostatFastMetalV2",
+            "MojolearnMemberGeostatIdenticalCUDAV2", "MojolearnMemberGeostatFastCUDAV2",
+            "MojolearnMemberGeostatIdenticalHIPV2", "MojolearnMemberGeostatFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_COPULA:
+        return _member_slots[
+            "MojolearnMemberCopulaIdenticalCPUV2", "MojolearnMemberCopulaFastCPUV2",
+            "MojolearnMemberCopulaIdenticalMetalV2", "MojolearnMemberCopulaFastMetalV2",
+            "MojolearnMemberCopulaIdenticalCUDAV2", "MojolearnMemberCopulaFastCUDAV2",
+            "MojolearnMemberCopulaIdenticalHIPV2", "MojolearnMemberCopulaFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_RANDSTREAM:
+        return _member_slots[
+            "MojolearnMemberRandStreamIdenticalCPUV2", "MojolearnMemberRandStreamFastCPUV2",
+            "MojolearnMemberRandStreamIdenticalMetalV2", "MojolearnMemberRandStreamFastMetalV2",
+            "MojolearnMemberRandStreamIdenticalCUDAV2", "MojolearnMemberRandStreamFastCUDAV2",
+            "MojolearnMemberRandStreamIdenticalHIPV2", "MojolearnMemberRandStreamFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_CAUSAL:
+        return _member_slots[
+            "MojolearnMemberCausalIdenticalCPUV2", "MojolearnMemberCausalFastCPUV2",
+            "MojolearnMemberCausalIdenticalMetalV2", "MojolearnMemberCausalFastMetalV2",
+            "MojolearnMemberCausalIdenticalCUDAV2", "MojolearnMemberCausalFastCUDAV2",
+            "MojolearnMemberCausalIdenticalHIPV2", "MojolearnMemberCausalFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_CONFORMAL:
+        return _member_slots[
+            "MojolearnMemberConformalIdenticalCPUV2", "MojolearnMemberConformalFastCPUV2",
+            "MojolearnMemberConformalIdenticalMetalV2", "MojolearnMemberConformalFastMetalV2",
+            "MojolearnMemberConformalIdenticalCUDAV2", "MojolearnMemberConformalFastCUDAV2",
+            "MojolearnMemberConformalIdenticalHIPV2", "MojolearnMemberConformalFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_EXPLAIN:
+        return _member_slots[
+            "MojolearnMemberExplainIdenticalCPUV2", "MojolearnMemberExplainFastCPUV2",
+            "MojolearnMemberExplainIdenticalMetalV2", "MojolearnMemberExplainFastMetalV2",
+            "MojolearnMemberExplainIdenticalCUDAV2", "MojolearnMemberExplainFastCUDAV2",
+            "MojolearnMemberExplainIdenticalHIPV2", "MojolearnMemberExplainFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_SPLIT:
+        return _member_slots[
+            "MojolearnMemberSplitIdenticalCPUV2", "MojolearnMemberSplitFastCPUV2",
+            "MojolearnMemberSplitIdenticalMetalV2", "MojolearnMemberSplitFastMetalV2",
+            "MojolearnMemberSplitIdenticalCUDAV2", "MojolearnMemberSplitFastCUDAV2",
+            "MojolearnMemberSplitIdenticalHIPV2", "MojolearnMemberSplitFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_FORECAST_X:
+        return _member_slots[
+            "MojolearnMemberForecastXIdenticalCPUV2", "MojolearnMemberForecastXFastCPUV2",
+            "MojolearnMemberForecastXIdenticalMetalV2", "MojolearnMemberForecastXFastMetalV2",
+            "MojolearnMemberForecastXIdenticalCUDAV2", "MojolearnMemberForecastXFastCUDAV2",
+            "MojolearnMemberForecastXIdenticalHIPV2", "MojolearnMemberForecastXFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_GRAPH:
+        return _member_slots[
+            "MojolearnMemberGraphIdenticalCPUV2", "MojolearnMemberGraphFastCPUV2",
+            "MojolearnMemberGraphIdenticalMetalV2", "MojolearnMemberGraphFastMetalV2",
+            "MojolearnMemberGraphIdenticalCUDAV2", "MojolearnMemberGraphFastCUDAV2",
+            "MojolearnMemberGraphIdenticalHIPV2", "MojolearnMemberGraphFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_SIGNAL:
+        return _member_slots[
+            "MojolearnMemberSignalIdenticalCPUV2", "MojolearnMemberSignalFastCPUV2",
+            "MojolearnMemberSignalIdenticalMetalV2", "MojolearnMemberSignalFastMetalV2",
+            "MojolearnMemberSignalIdenticalCUDAV2", "MojolearnMemberSignalFastCUDAV2",
+            "MojolearnMemberSignalIdenticalHIPV2", "MojolearnMemberSignalFastHIPV2",
+            publish](mode, vendor, publisher, entry)
+    comptime if family == MEMBER_FAMILY_FFT:
+        return _member_slots[
+            "MojolearnMemberFftIdenticalCPUV2", "MojolearnMemberFftFastCPUV2",
+            "MojolearnMemberFftIdenticalMetalV2", "MojolearnMemberFftFastMetalV2",
+            "MojolearnMemberFftIdenticalCUDAV2", "MojolearnMemberFftFastCUDAV2",
+            "MojolearnMemberFftIdenticalHIPV2", "MojolearnMemberFftFastHIPV2",
             publish](mode, vendor, publisher, entry)
     raise Error("member table: unknown family")
 
@@ -638,8 +801,40 @@ def member_table_resolve(family: Int, mode: Int, vendor: Int, absent: NativeDesc
         return member_table[MEMBER_FAMILY_TSNE, 0](mode, vendor, 0, absent)
     if family == MEMBER_FAMILY_FORECAST_SEQ:
         return member_table[MEMBER_FAMILY_FORECAST_SEQ, 0](mode, vendor, 0, absent)
-    if family == MEMBER_FAMILY_SPARE2:
-        return member_table[MEMBER_FAMILY_SPARE2, 0](mode, vendor, 0, absent)
-    if family == MEMBER_FAMILY_SPARE3:
-        return member_table[MEMBER_FAMILY_SPARE3, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_SURVIVAL:
+        return member_table[MEMBER_FAMILY_SURVIVAL, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_SURVX:
+        return member_table[MEMBER_FAMILY_SURVX, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_SEQMC:
+        return member_table[MEMBER_FAMILY_SEQMC, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_STATESPACE:
+        return member_table[MEMBER_FAMILY_STATESPACE, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_MIXEDMODELS:
+        return member_table[MEMBER_FAMILY_MIXEDMODELS, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_BAYES:
+        return member_table[MEMBER_FAMILY_BAYES, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_NLME:
+        return member_table[MEMBER_FAMILY_NLME, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_GEOSTAT:
+        return member_table[MEMBER_FAMILY_GEOSTAT, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_COPULA:
+        return member_table[MEMBER_FAMILY_COPULA, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_RANDSTREAM:
+        return member_table[MEMBER_FAMILY_RANDSTREAM, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_CAUSAL:
+        return member_table[MEMBER_FAMILY_CAUSAL, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_CONFORMAL:
+        return member_table[MEMBER_FAMILY_CONFORMAL, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_EXPLAIN:
+        return member_table[MEMBER_FAMILY_EXPLAIN, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_SPLIT:
+        return member_table[MEMBER_FAMILY_SPLIT, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_FORECAST_X:
+        return member_table[MEMBER_FAMILY_FORECAST_X, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_GRAPH:
+        return member_table[MEMBER_FAMILY_GRAPH, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_SIGNAL:
+        return member_table[MEMBER_FAMILY_SIGNAL, 0](mode, vendor, 0, absent)
+    if family == MEMBER_FAMILY_FFT:
+        return member_table[MEMBER_FAMILY_FFT, 0](mode, vendor, 0, absent)
     raise Error("member table: unknown family number " + String(family))

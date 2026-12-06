@@ -256,7 +256,8 @@ extern "C" {
 
 /* ---- families (core/member_families.mojo MEMBER_FAMILY_*; numbers are never reused) ----------- */
 /* Routed by every library, on its column (core/member_route_resolve.mojo MEMBER_ROUTE_FAMILIES): every family
- * below except ENSEMBLE, SEARCH, PIPELINE and the spares, and GBDT on a GPU library (its estimators wait for the
+ * below up to FORECAST_SEQ except SEARCH and PIPELINE (ENSEMBLE from ABI 9: its estimators are made by name with
+ * their nested estimators' handles), and GBDT on a GPU library (its estimators wait for the
  * GBDT validator pass). An unrouted family is refused at mojolearn_member_new with a text naming the routed
  * ones; the numbers are here so a caller is written once. */
 
@@ -304,9 +305,27 @@ extern "C" {
 #define MOJOLEARN_FAMILY_PIPELINE 41
 #define MOJOLEARN_FAMILY_TSNE 42
 #define MOJOLEARN_FAMILY_FORECAST_SEQ 43
-#define MOJOLEARN_FAMILY_SPARE2 44
-#define MOJOLEARN_FAMILY_SPARE3 45
-#define MOJOLEARN_FAMILY_COUNT 46
+/* ABI 9: the families of pass 3 (44 and 45 were the two spares); a library routes each one once its member lane
+ * has landed (mojolearn_member_route_check answers it) */
+#define MOJOLEARN_FAMILY_SURVIVAL 44
+#define MOJOLEARN_FAMILY_SURVX 45
+#define MOJOLEARN_FAMILY_SEQMC 46
+#define MOJOLEARN_FAMILY_STATESPACE 47
+#define MOJOLEARN_FAMILY_MIXEDMODELS 48
+#define MOJOLEARN_FAMILY_BAYES 49
+#define MOJOLEARN_FAMILY_NLME 50
+#define MOJOLEARN_FAMILY_GEOSTAT 51
+#define MOJOLEARN_FAMILY_COPULA 52
+#define MOJOLEARN_FAMILY_RANDSTREAM 53
+#define MOJOLEARN_FAMILY_CAUSAL 54
+#define MOJOLEARN_FAMILY_CONFORMAL 55
+#define MOJOLEARN_FAMILY_EXPLAIN 56
+#define MOJOLEARN_FAMILY_SPLIT 57
+#define MOJOLEARN_FAMILY_FORECAST_X 58
+#define MOJOLEARN_FAMILY_GRAPH 59
+#define MOJOLEARN_FAMILY_SIGNAL 60
+#define MOJOLEARN_FAMILY_FFT 61
+#define MOJOLEARN_FAMILY_COUNT 62
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers
