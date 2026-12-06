@@ -16,6 +16,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
+from bindings.family_raw_attr_pack import family_raw_get_or
 from bindings.py_attr import py_attr
 from bindings.admitted_input_unpack import AdmittedX
 from bindings.causal_unpack import (
@@ -244,6 +245,12 @@ def causal_propensity_predict(args: PythonObject, context: PythonObject) raises 
     var b = mods.module("builtins")
     var who = String("LogisticRegressionPropensityModel")
     var model = args[0]
+    # scikit-learn's fitted check before any argument is read (lane tfix-c, 2026-12-05): an unfitted model raises
+    # NotFittedError (the context's class, through x_causal_c's ERR_NOT_FITTED_CTX); before, reading the missing
+    # coef_ raised a ValueError. One attribute read per call.
+    if family_raw_get_or(model, "coef_", PythonObject(None)) is None:
+        raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using this estimator.")
     var device = causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
     var image = causal_image(device, context, "mojolearn." + who, b)
     var coef64 = vec64(py_attr(model, "coef_"), who, "coef_", context)

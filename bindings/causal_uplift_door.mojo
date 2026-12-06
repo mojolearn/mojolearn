@@ -14,6 +14,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
+from bindings.family_raw_attr_pack import family_raw_get_or
 from bindings.py_attr import py_attr
 from bindings.causal_unpack import (
     CVec, vec64, vec64_n, treatment64, mat32, x_ptr, f64_out, f32_out, causal_device, causal_image, causal_run, as_float, as_int,
@@ -213,6 +214,12 @@ def causal_meta_effect(args: PythonObject, context: PythonObject) raises -> Pyth
     var model = args[0]
     var kind = as_int(args[1], b)
     var who = _meta_name(kind)
+    # scikit-learn's fitted check before any argument is read (lane tfix-c, 2026-12-05): an unfitted model raises
+    # NotFittedError (the context's class, through x_causal_c's ERR_NOT_FITTED_CTX); before, reading the missing
+    # models_coef_ raised a ValueError. One attribute read per call.
+    if family_raw_get_or(model, "models_coef_", PythonObject(None)) is None:
+        raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using this estimator.")
     var device = causal_device(py_attr(model, "device"), "mojolearn." + who, context, b)
     var image = causal_image(device, context, "mojolearn." + who, b)
     if as_float(args[4], b) != 0.0 or as_float(args[5], b) != 1.0:
