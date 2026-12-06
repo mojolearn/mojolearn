@@ -106,6 +106,8 @@ from core.member_schema_text import (
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name, schema_finish, schema_hook,
 )
+# lane LOOP-SPINE: each estimator built once per binary, read by index (was built at every by-index use)
+from core.member_schema_cache import schema_estimator_ref, schema_find_cached
 
 
 struct SchemaPacked(Movable):
@@ -153,7 +155,13 @@ struct SchemaAt(Copyable, Movable):
 
 
 def schema_find(name: String) -> Int:
-    """The table index of the estimator named `name` (its Python class name), -1 when none."""
+    """The table index of the estimator named `name` (its Python class name), -1 when none. Lane LOOP-SPINE: the
+    names kept once per binary (core/member_schema_cache.mojo), one compare each; was an if-chain String build per
+    candidate (a quadratic walk of the table) per lookup, which the C library made per attribute read."""
+    try:
+        return schema_find_cached(name)
+    except:
+        pass  # the cache's slot could not be made (never expected): the table's own walk
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the estimators of the table, once per construction)
         if schema_estimator_name(i) == name:
             return i
@@ -1862,9 +1870,10 @@ def schema_check_on(e: SchemaEstimator, keys: List[String], values: List[SchemaV
 
 
 def schema_check_stage(index: Int, stage: Int, keys: List[String], values: List[SchemaValue], c_path: Bool) raises:
-    """`schema_check_on` of estimator `index` (the C path at construction and at each fit stage)."""
-    var e = schema_estimator(index)
-    schema_check_on(e, keys, values, stage, c_path)
+    """`schema_check_on` of estimator `index` (the C path at construction and at each fit stage; the Python doors'
+    `schema_check`). The estimator read in place (core/member_schema_cache.mojo; was built per call)."""
+    var e = schema_estimator_ref(index)
+    schema_check_on(e[], keys, values, stage, c_path)
 
 
 def schema_check(index: Int, keys: List[String], values: List[SchemaValue]) raises:
@@ -1941,7 +1950,7 @@ def schema_words(index: Int, keys: List[String], values: List[SchemaValue]) rais
     nothing (a kind or spelling refusal) or packs as given (a range refusal: the member refuses it in its own
     words); refused here only: an unknown or repeated name, and an integer the member's float64 word cannot hold
     exactly (item 2: never rounded)."""
-    return schema_words_on(schema_estimator(index), keys, values)
+    return schema_words_on(schema_estimator_ref(index)[], keys, values)  # read in place (lane LOOP-SPINE)
 
 
 def schema_words_staged_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
@@ -1985,7 +1994,7 @@ def schema_words_staged_on(e: SchemaEstimator, keys: List[String], values: List[
 
 def schema_words_staged(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:
     """`schema_words_staged_on` of estimator `index`."""
-    return schema_words_staged_on(schema_estimator(index), keys, values)
+    return schema_words_staged_on(schema_estimator_ref(index)[], keys, values)  # read in place (lane LOOP-SPINE)
 
 
 def schema_pack(index: Int, keys: List[String], values: List[SchemaValue]) raises -> SchemaPacked:

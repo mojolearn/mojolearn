@@ -43,6 +43,7 @@ from core.member_schema_types import (
     SCHEMA_DIGEST_ITEM_SHAPE, SCHEMA_DIGEST_ITEM_CONST, SCHEMA_AS_BOOL,
 )
 from core.member_schema_table import schema_estimator
+from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_attribute_read, SchemaAttributeRead
 from core.member_host_surface import member_host_shape
 
@@ -315,7 +316,7 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     if not record.named():
         raise _refused(record.name, "a state made by mojolearn_member_new has no schema estimator, whose fields "
             + "digest_ hashes; make it with mojolearn_estimator_new_named")
-    var e = schema_estimator(record.index)
+    ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE: was built per digest)
     if len(e.digest) == 0:
         if e.digest_refused.byte_length() > 0:
             raise Error(e.digest_refused)
