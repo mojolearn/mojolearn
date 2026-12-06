@@ -370,6 +370,30 @@
           "doc": "Number of iterations run."
         },
         {
+          "name": "fit_loop_",
+          "block": "FAMILY+2",
+          "shape": "[2]",
+          "dtype": "F64",
+          "note": "lane M-XCL (pass 3): the member's by-name block [iterations, milliseconds] (core/kmeans_member.mojo _BLOCK_LOOP), the Python door's tuple (bindings/member_kmeans_boundary_door.mojo:411-419)",
+          "doc": "The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took."
+        },
+        {
+          "name": "sum_scale_",
+          "block": "SCALARS",
+          "at": 2,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "The fixed-point accumulator scale of the sums chosen for your data."
+        },
+        {
+          "name": "weight_scale_",
+          "block": "SCALARS",
+          "at": 3,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "The fixed-point accumulator scale of the weights chosen for your data."
+        },
+        {
           "name": "n_features_in_",
           "shape_query": "features",
           "shape": "scalar",

@@ -124,6 +124,8 @@ fit keeps no prediction data);
 7 `MEMBER_BLOCK_SCALARS` float64 [n_components_, n_iter_assign_ (-1: none)];
 8 `MEMBER_BLOCK_FAMILY + 7` float32 rows x rows, the built affinity ('rbf',
 'precomputed_nearest_neighbors'; export only).
+By name only (lane M-XCL, pass 3): `MEMBER_BLOCK_FAMILY + 8` the class's
+`affinity_matrix_` (the training block for 'precomputed', else block 8).
 An import needs blocks 2 to 7 (labels and embedding are optional; a
 'precomputed' state has no training rows).
 
@@ -215,6 +217,8 @@ comptime _BLOCK_DIAGONAL = MEMBER_BLOCK_FAMILY + 4
 comptime _BLOCK_CENTROIDS = MEMBER_BLOCK_FAMILY + 5
 comptime _BLOCK_TRAINING = MEMBER_BLOCK_FAMILY + 6
 comptime _BLOCK_AFFINITY = MEMBER_BLOCK_FAMILY + 7
+# lane M-XCL (pass 3): SpectralClustering's public `affinity_matrix_` (`_export`; by name only, export only)
+comptime _BLOCK_AFFINITY_PUBLIC = MEMBER_BLOCK_FAMILY + 8
 comptime _SCALARS = 2
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1381,6 +1385,16 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = _f32_view(slot[].refs, n, slot[].features)
     elif block == _BLOCK_AFFINITY:
         call[].dst = _f32_view(slot[].affinity_values, n, n)
+    elif block == _BLOCK_AFFINITY_PUBLIC:
+        # `affinity_matrix_` as the class publishes it (lane M-XCL, pass 3; bindings/member_spectral_boundary_door.mojo
+        # :508-515): the X it was given for 'precomputed' (the training block, copied into the state once, as that
+        # block's export), the built matrix for 'rbf' / 'precomputed_nearest_neighbors'. By name only (not counted,
+        # not by index, not imported); the schema states it only for those affinities (when_word).
+        if slot[].affinity == _AFF_PRECOMPUTED:
+            _own_refs(slot)
+            call[].dst = _f32_view(slot[].refs, n, slot[].features)
+        else:
+            call[].dst = _f32_view(slot[].affinity_values, n, n)
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
