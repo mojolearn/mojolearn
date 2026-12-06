@@ -3,7 +3,9 @@
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.hdbscan_query_api import HDBSCAN_QUERY_ABI, HdbscanQueryState, HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_ALL_POINTS
+from core.hdbscan_query_api import (
+    HDBSCAN_QUERY_ABI, HdbscanQueryState, HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_ALL_POINTS, HDBSCAN_QUERY_EVERY,
+)
 from core.hostptr import read_i32
 from core.identity_trace import IdentityTrace
 from core.neural_context import process_ctx
@@ -39,7 +41,11 @@ struct HdbscanQueryDeviceBackend(HdbscanQueryBackend):
         var b = r.buffers.copy()
         var approximate = state.kind == HDBSCAN_QUERY_APPROXIMATE
         var all_points = state.kind == HDBSCAN_QUERY_ALL_POINTS
-        if not approximate:
+        # HDBSCAN_QUERY_EVERY (audit lane AUDIT-P3-M-HDB): neither flag, so every array is uploaded (the snapshot
+        # serves all three kinds); the soft kinds' admission runs when a soft query can reach its kernel (a selected
+        # cluster), as `HdbscanQueryRequest.validate` orders it
+        var every = state.kind == HDBSCAN_QUERY_EVERY
+        if not approximate and (not every or d.clusters >= 1):
             var name = String("hdbscan.all_points_membership_vectors") if all_points else String("hdbscan.membership_vector")
             var pd = PredictionData(
                 d.rows, d.edges, d.condensed, d.clusters, d.exemplars,
