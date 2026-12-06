@@ -46,14 +46,18 @@ def fixture(unit: Int) raises:
                 and umap_mode_code("Fast") == -1, "mode codes")
     elif unit == 1:
         # Andrew 2026-12-06 (do what umap-learn does): n_neighbors at or above the rows is truncated, not refused
-        # (the refusal "UMAP n_neighbors exceeds n_samples" is gone); one row is still refused, as the kernels do.
+        # (the refusal "UMAP n_neighbors exceeds n_samples" is gone); one row is fitted as umap-learn fits it (a zero
+        # embedding, core/manifold_member.mojo `_fit_one_row`), no row is refused.
         umap_check_neighbors(11, 10)
         umap_check_neighbors(15, 2)
+        umap_check_neighbors(15, 1)
         try:
-            umap_check_neighbors(15, 1)
+            umap_check_neighbors(15, 0)
             raise Error("accepted")
         except e:
-            require(String(e) == "UMAP requires at least two samples", "one-row refusal wording")
+            require(String(e) == "UMAP requires at least one sample", "no-row refusal wording")
+        # one row: nothing truncated (umap-learn returns before it truncates or warns)
+        require(umap_neighbors_kept(15, 1) == 15 and umap_neighbors_kept(2, 1) == 2, "one row: n_neighbors kept")
         # umap-learn: `X.shape[0] <= n_neighbors` keeps X.shape[0] - 1; the kernels' floor of 2 for two rows
         require(umap_neighbors_kept(15, 10) == 9 and umap_neighbors_kept(10, 10) == 9, "truncated to n - 1")
         require(umap_neighbors_kept(9, 10) == 9 and umap_neighbors_kept(5, 10) == 5, "below n: unchanged")

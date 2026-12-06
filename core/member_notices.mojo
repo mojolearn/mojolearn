@@ -99,13 +99,17 @@ comptime MEMBER_NOTICE_BAG_NO_BOOTSTRAP = 17
 #: "Scoring failed. ..." UserWarning (sklearn 1.9 model_selection/
 #: _validation.py `_score`) with those words, in the unit's order.
 comptime MEMBER_NOTICE_SCORE_FAILED = 18
-#: UMAP with init='multi_component' only (core/manifold_member.mojo; every other UMAP plan has no notice and does
-#: not advertise `MEMBER_CAN_NOTICES`): the spectral start fell back to the uniform draw for a of the graph's b
-#: connected components (umap/spectral_init.mojo; the door's UserWarning, umap/spectral_init_notice.mojo).
+#: UMAP with init='multi_component' only (core/manifold_member.mojo; every UMAP plan advertises
+#: `MEMBER_CAN_NOTICES` since 2026-12-06 for MEMBER_NOTICE_UMAP_NEIGHBORS): the spectral start fell back to the
+#: uniform draw for a of the graph's b connected components (umap/spectral_init.mojo; the door's UserWarning,
+#: umap/spectral_init_notice.mojo).
 comptime MEMBER_NOTICE_UMAP_INIT = 19
 #: UMAP (core/manifold_member.mojo, every plan; Andrew 2026-12-06): n_neighbors was at or above the fit's row
 #: count and was truncated, as umap-learn truncates it (a = the n_neighbors given, b = the rows; the value used
-#: is x_ann/mani_umap_run.mojo `umap_neighbors_kept(a, b)`, the words `umap_neighbors_truncated_words`).
+#: is umap/spectral_init_notice.mojo `umap_neighbors_kept(a, b)`, the words `umap_neighbors_truncated_words`,
+#: raised as a UserWarning, umap-learn's class). A C caller reads it as this numeric triple from
+#: MOJOLEARN_BLOCK_NOTICES after the fit; the C library serves no text, category or code constant for a
+#: notice yet (every family's notice alike).
 comptime MEMBER_NOTICE_UMAP_NEIGHBORS = 20
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold

@@ -721,7 +721,11 @@ def _umap_fit_start_checks(settings: ManifoldSettings, n: Int, d: Int, nc: Int, 
             raise refusal^
         umap_check_init_finite(a.source.addr, a.source.rows * a.source.cols)
         init_meta = Optional(a^)
-    elif code == MANIFOLD_INIT_PCA:
+    if n == 1:
+        # ONE ROW (audit-decisions, Andrew 2026-12-06): no start runs (umap-learn answers the zero embedding before
+        # its init; core/manifold_member.mojo `_fit_one_row`), so the start's size tests do not apply
+        return
+    if code == MANIFOLD_INIT_PCA:
         umap_check_pca_components(nc, n, d)
     umap_check_spectral_samples(code == MANIFOLD_INIT_ARRAY or code == MANIFOLD_INIT_RANDOM
                                 or code == MANIFOLD_INIT_PCA, n, nc)

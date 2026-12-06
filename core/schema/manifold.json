@@ -25,7 +25,7 @@
         {"name": "n_neighbors", "type": "number", "default": 15, "pack": {"word_and_bits": [1, 30]},
          "min": {"value": 2, "inclusive": true, "text": "ValueError: UMAP n_neighbors must be in [2, 9223372036854775807]"},
          "kind_texts": ["", "ValueError: UMAP n_neighbors must be an integer", "ValueError: UMAP n_neighbors must be an integer", "ValueError: UMAP n_neighbors must be an integer", "ValueError: UMAP n_neighbors must be an integer"],
-         "stage": "construct", "value": "int", "doc": "Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 (at least 2) and warns, as umap-learn does."},
+         "stage": "construct", "value": "int", "doc": "Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused."},
         {"name": "n_components", "type": "number", "default": 2, "pack": {"word": 2},
          "min": {"value": 1, "inclusive": true, "text": "ValueError: UMAP n_components must be in [1, 32]"},
          "max": {"value": 32, "inclusive": true, "text": "ValueError: UMAP n_components must be in [1, 32]"},
@@ -144,7 +144,7 @@
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "a_", "block": "FAMILY+2", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Curve parameter a the layout used (given, or derived from min_dist and spread)."},
         {"name": "b_", "block": "FAMILY+2", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Curve parameter b the layout used (given, or derived from min_dist and spread)."},
-        {"name": "_n_neighbors", "block": "FAMILY+2", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller."},
+        {"name": "_n_neighbors", "block": "FAMILY+2", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."},
         {"name": "input_copied_", "c_pending": "AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)", "shape": "scalar", "dtype": "U8", "doc": "Whether X had to be copied to C-order float32."},
         {"name": "graph_", "c_pending": "AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)", "shape": "[n,n]", "dtype": "F32", "doc": "The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data)."}

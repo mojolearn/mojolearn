@@ -114,7 +114,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DOOR
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
-from umap.spectral_init_notice import umap_neighbors_kept
+from umap.spectral_init_notice import umap_neighbors_kept, UMAP_ONE_ROW_TRANSFORM
+from umap.curve import fit_umap_curve
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -600,7 +601,9 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     if x_word >= 0 and (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it (old door's place)
         umap_check_input(x_word, n * d)
     umap_check_neighbors(cfg.n_neighbors, n)
-    _neighbors_notice(slot, n, cfg.n_neighbors)
+    if n == 1:
+        _fit_one_row(slot, call, x_word, d, rows_slot, rows_store, owned^, cfg)
+        return
     # The start (lane mf-nbr6): `_umap_initial`, then the spectral-sample check with its answer.
     # ('multi_component' counts as `initial` here: `_start` made its sample check, and it never takes the legacy layout.)
     var start_words = List[Float32]()
@@ -611,6 +614,9 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     var target = _target(slot, call, y, n)
     slot[].fitted = False
     _drop_graph(slot)
+    # THE NEIGHBORS USED, after every refusal above (audit-decisions: the lane wrote them before the start's and the
+    # target's refusals, so a refused refit rewrote word 35 and the notice of the state still fitted from before).
+    _neighbors_notice(slot, n, cfg.n_neighbors)
     # Zero-filled, as the door's `family_array` output.
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))
     var embedding_address = Int(embedding.unsafe_ptr())
@@ -720,6 +726,62 @@ def _keep_curve(slot: _SlotPtr, ab_address: Int):
     slot[].params[MF_CURVE_WORD + 1] = Float64(ab[1])
 
 
+def _one_row_curve(slot: _SlotPtr, cfg: UmapConfigWords) raises:
+    """ONE ROW: the curve's (a, b) the fit entry would have handed back (no entry runs): the same routine and
+    order as the kernels' (umap/params.mojo `UMAPParams.curve`: the given a and b as float32, else
+    umap/curve.mojo `fit_umap_curve` of min_dist and spread), kept as `_keep_curve` keeps them. Once per fit."""
+    if cfg.curve_a > 0.0:
+        slot[].params[MF_CURVE_WORD] = Float64(Float32(cfg.curve_a))
+        slot[].params[MF_CURVE_WORD + 1] = Float64(Float32(cfg.curve_b))
+        return
+    var c = fit_umap_curve(Float32(cfg.min_dist), Float32(cfg.spread))
+    slot[].params[MF_CURVE_WORD] = Float64(c.a)
+    slot[].params[MF_CURVE_WORD + 1] = Float64(c.b)
+
+
+def _fit_one_row(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, rows_slot: Int, rows_store: EntryRef,
+                 var owned: List[Float32], cfg: UmapConfigWords) raises:
+    """ONE ROW (audit-decisions, Andrew 2026-12-06: do what umap-learn does). umap-learn's `UMAP.fit` answers
+    one row with `embedding_ = zeros((1, n_components))` before it truncates, warns, builds a graph or starts a
+    layout; so does this fit: no entry runs, no start, init array, y or spectral sample count is read, and no
+    notice is kept. The state keeps the row as `_fit_rows` keeps rows; transform then refuses in umap-learn's
+    words (`_transform_rows`), `graph_` is the empty 1 x 1 graph (`_graph_out`), and the curve is the one the
+    kernels would have handed back (`_one_row_curve`). A row in the metrics store (x_word < 0, tested on the
+    device by the entry it no longer calls) is read home once and tested here. Once per fit; no loop."""
+    var nc = cfg.n_components
+    if x_word < 0:
+        var home = List[Float32](length=max(d, 1), fill=Float32(0.0))
+        _ = umap_rows_read_call(call[].route.entry.call, x_word, Int(home.unsafe_ptr()), d)
+        umap_check_input(Int(home.unsafe_ptr()), d)
+        _ = len(home)   # the row read home stays alive through the test above
+    slot[].fitted = False
+    _drop_graph(slot)
+    _neighbors_notice(slot, 1, cfg.n_neighbors)   # nothing truncated: word 35 is n_neighbors, no notice
+    if (call[].flags & MANIFOLD_FIT_CURVE) != 0:
+        _one_row_curve(slot, cfg)
+    _drop_rows_slot(slot)
+    slot[].rows = owned^
+    if len(slot[].rows) > 0:
+        slot[].rows_addr = Int(slot[].rows.unsafe_ptr())
+    else:
+        slot[].rows_addr = x_word
+    if rows_slot >= 0:
+        slot[].rows_slot = rows_slot
+        slot[].rows_store = rows_store
+    slot[].embedding = List[Float32](length=nc, fill=Float32(0.0))
+    slot[].n = 1
+    slot[].features = d
+    slot[].fitted = True
+    if (call[].flags & MANIFOLD_FIT_GRAPH_KEEP) != 0 and call[].row_index.rows == 0:
+        # THE GRAPH RECORD as `_fit_rows` keeps it for a fit without y (`graph_` rebuilds the empty graph from it)
+        var none = UmapTargetWords.none()
+        var graph: List[Float64] = [Float64(1 if ((call[].flags | call[].route.flags) & MANIFOLD_FIT_IVF) != 0 else 0),
+                                    Float64(none.kind), Float64(none.dims), Float64(none.n_neighbors), none.weight]
+        slot[].graph = graph^
+    if call[].fit_output == MEMBER_OP_TRANSFORM and nc > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(), count=nc)
+
+
 def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     """MANIFOLD_FIT_GRAPH: the door's `_umap_fit_supplied` RUN (bindings/mani_umap_native_door.mojo, recoverable
     at the parent of the switch commit): the fit from a supplied n x n CSR graph, entering at the fuzzy set
@@ -749,7 +811,6 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
         if call[].dst.rows != n or call[].dst.cols != nc:
             raise Error("ValueError: the embedding buffer holds " + String(nc) + " components per row of X")
     umap_check_neighbors(cfg.n_neighbors, n)
-    _neighbors_notice(slot, n, cfg.n_neighbors)
     var x_word = 0
     var d = n
     if has_x:
@@ -762,6 +823,28 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
         d = call[].x.cols
     elif Int(slot[].params[MF_INIT_WORD]) == MANIFOLD_INIT_PCA:
         raise Error("ValueError: UMAP init='pca' needs the rows X; pass fit(X, graph=...) or another init")
+    if n == 1:
+        # ONE ROW (as `_fit_one_row`; umap-learn's metric='precomputed' fit of a 1 x 1 D answers the zero
+        # embedding too): no entry runs; the fitted graph written to the caller's stores is the empty 1 x 1 graph
+        # (indptr [0, 0]), the curve the kernels would have handed back, the state as below.
+        var indptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=g[6])
+        indptr[0] = 0
+        indptr[1] = 0
+        slot[].fitted = False
+        _drop_graph(slot)
+        _neighbors_notice(slot, 1, cfg.n_neighbors)
+        _one_row_curve(slot, cfg)
+        _drop_rows_slot(slot)
+        slot[].rows = List[Float32]()
+        slot[].rows_addr = x_word
+        slot[].embedding = List[Float32](length=nc, fill=Float32(0.0))
+        slot[].n = 1
+        slot[].features = d
+        slot[].fitted = has_x
+        if call[].fit_output == MEMBER_OP_TRANSFORM and nc > 0:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
+                count=nc)
+        return
     var start_words = List[Float32]()
     var start = _start(slot, call, x_word, d, n, nc, start_words)
     var initial = Int(slot[].params[MF_INIT_WORD]) != MANIFOLD_INIT_SPECTRAL
@@ -775,6 +858,7 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     send.metric = -1
     slot[].fitted = False
     _drop_graph(slot)  # THE GRAPH RECORD: a graph fit's `graph_` is its own output (the door packs it)
+    _neighbors_notice(slot, n, cfg.n_neighbors)   # after every refusal above (as `_fit_rows`)
     if components:
         slot[].params[MF_NOTICE_WORD + 1] = 0.0   # no notice unless this fit sets one
         slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
@@ -830,6 +914,9 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
     """The door's checks, the same-input reuse of the fitted embedding, else the transform entry with the
     door's tail. With the training rows (or the queries) in the metrics store the entry takes the slot form and
     makes the finite and reuse tests on the device words itself."""
+    if slot[].n == 1:
+        # ONE ROW (audit-decisions): umap-learn's transform refuses a one-row fit first, in these words
+        raise Error(UMAP_ONE_ROW_TRANSFORM)
     var cfg = _config(slot, slot[].n)   # the n_neighbors the fit used (umap-learn's transform reads `_n_neighbors`)
     var nc = cfg.n_components
     _dense(call[].dst, "the transform buffer")
@@ -1059,12 +1146,19 @@ def _graph_out(call: _CallPtr) raises:
     if call[].dst.data == 0 or call[].dst.dtype != MEMBER_I64 or call[].dst.rows * call[].dst.cols != 4:
         raise Error("member ABI: a UMAP graph_ call's dst is the table of its three store addresses and capacity")
     var w = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    if call[].x.rows == 1:
+        # ONE ROW (audit-decisions, `_fit_one_row`): no graph was built; `graph_` is the empty 1 x 1 graph
+        var indptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table[0])
+        indptr[0] = 0
+        indptr[1] = 0
+        call[].out_cols = 0
+        return
     # n_neighbors as the fit used it over these training rows (`umap_neighbors_kept`, as `_config`)
     var cfg = UmapConfigWords(umap_neighbors_kept(w[0], call[].x.rows), w[1], w[2], _word_f64(w[3]), _word_f64(w[4]),
         _word_f64(w[5]), _word_f64(w[6]),
         w[7], _word_f64(w[8]), _word_f64(w[9]), w[10], w[11], _word_f64(w[12]), _word_f64(w[13]), _word_f64(w[14]))
     var target = UmapTargetWords(w[15], w[16], w[17], _word_f64(w[18]), w[19])
-    var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     call[].out_cols = umap_fit_graph_call(call[].route.entry.call, call[].x.data, call[].x.rows, call[].x.cols, cfg,
                                           target, w[20], table[0], table[1], table[2])
 

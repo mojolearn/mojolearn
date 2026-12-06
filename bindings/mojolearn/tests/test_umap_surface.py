@@ -171,6 +171,43 @@ class UMAPSurfaceTests(unittest.TestCase):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             self.assertEqual(fitted(3).fit(self.x)._n_neighbors, 3)
+        # umap-learn's class exactly (a plain UserWarning, not a subclass), raised once per fit
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            fitted(8).fit(self.x)
+        self.assertEqual([type(w.message) for w in caught if "n_neighbors is larger" in str(w.message)],
+                         [UserWarning])
+        # two rows: the graph needs each row and one other, so 2 is used (umap-learn uses 1); n_neighbors=2 is
+        # not truncated and does not warn
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            two = UMAP(n_neighbors=2, n_epochs=4, random_state=19, init="random",
+                       numeric_mode=self.mode).fit(self.x[:2])
+        self.assertEqual(two._n_neighbors, 2)
+
+    def test_one_row_as_umap_learn(self):
+        # umap-learn's UMAP.fit answers one row with zeros((1, n_components)) before it truncates, warns or
+        # builds a graph, and its transform refuses such a model in these words.
+        for kwargs in ({}, {"n_components": 3}, {"init": "random"}):
+            with self.subTest(kwargs=kwargs):
+                model = self.estimator(**kwargs)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error")
+                    layout = model.fit_transform(self.x[:1])
+                nc = kwargs.get("n_components", 2)
+                self.assertEqual(layout.shape, (1, nc))
+                np.testing.assert_array_equal(np.asarray(layout).view(np.uint32),
+                                              np.zeros((1, nc), dtype=np.float32).view(np.uint32))
+                self.assertEqual(model._n_neighbors, 3)
+                with self.assertRaisesRegex(ValueError, "fit with only a single data sample"):
+                    model.transform(self.x[:1])
+                indptr, indices, data = model.graph_
+                self.assertEqual(np.asarray(indptr).tolist(), [0, 0])
+                self.assertEqual((len(indices), len(data)), (0, 0))
+        # the curve is the one a fit of more rows uses (the same routine; no layout ran)
+        one = self.estimator().fit(self.x[:1])
+        many = self.estimator().fit(self.x)
+        self.assertEqual((one.a_, one.b_), (many.a_, many.b_))
 
 
 if __name__ == "__main__":
