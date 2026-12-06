@@ -27,8 +27,9 @@ Set(_FIELDS) == Set(_GENERATED_MODEL_FIELDS) ||
     error("Mojolearn: the model fields of src/runtime.jl $(_FIELDS) differ from MODEL_FIELDS of " *
           "tools/ops/adapter_templates/julia_template.py $(_GENERATED_MODEL_FIELDS): update the template and regenerate")
 
-export AbstractEstimator, Estimator, MojolearnError, attribute, fitted_digest, mojolearn_column, set_params!,
-       get_params, save_state, restore_state, SavedState
+export AbstractEstimator, Estimator, MojolearnError, attribute, fitted_digest, training_digest, mojolearn_column,
+       mojolearn_version, numeric_mode_used, vendor_used, set_params!, get_params, clone_model, save_model, load_model,
+       model_format, save_state, restore_state, SavedState
 
 function __init__()
     _load_library()
