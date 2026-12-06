@@ -561,10 +561,17 @@ def _parse(call: _Call) raises -> Int:
     return _mint(words^, base^, flags^, bounds^, targets^)
 
 
-def _with_values(slot: _Slot, values: List[Float64]) -> GPKernelStorage:
-    """The base kernel with its free entries taken from `values` in postfix
-    order (`gp_replace`'s walk, on the native table)."""
-    var kernel = slot[].base.copy()
+def _with_values(slot: _Slot, values: List[Float64], fitted: Bool = False) -> GPKernelStorage:
+    """The base kernel (`fitted`: the FITTED kernel_, the door's
+    log_marginal_likelihood kernel, `gp_with_free_values(kernel_, values)`)
+    with its free entries taken from `values` in postfix order (`gp_replace`'s
+    walk, on the native table). ONE body for both (lane LOOP-LINEAR: the
+    fitted form was a second copy of this walk, `_with_values_of`)."""
+    var kernel: GPKernelStorage
+    if fitted:
+        kernel = slot[].kernel.copy()
+    else:
+        kernel = slot[].base.copy()
     var pos = 0
     var offset = 0
     for i in range(len(slot[].targets)):  # driver-loop: over the kernel's postfix nodes
@@ -807,26 +814,6 @@ comptime GP_QUERY_SAMPLE = 2
 comptime GP_QUERY_LML = 3
 
 
-def _with_values_of(slot: _Slot, values: List[Float64]) -> GPKernelStorage:
-    """The FITTED kernel with its free entries taken from `values` in
-    postfix order (`gp_with_free_values(kernel_, values)` on the native
-    table: the door's log_marginal_likelihood kernel)."""
-    var kernel = slot[].kernel.copy()
-    var pos = 0
-    var offset = 0
-    for i in range(len(slot[].targets)):  # driver-loop: over the kernel's postfix nodes
-        var length = Int(kernel.lengths[i])
-        if slot[].targets[i] == 1:
-            kernel.parameters[i] = Float32(values[pos])
-            pos += 1
-        elif slot[].targets[i] == 2:
-            for j in range(length):  # driver-loop: over one node's length scales
-                kernel.scales[offset + j] = Float32(values[pos])
-                pos += 1
-        offset += length
-    return kernel^
-
-
 def _lml(slot: _Slot, call: _Call) raises:
     var free = Int(slot[].params[10])
     var count = call[].x.rows * call[].x.cols
@@ -848,7 +835,7 @@ def _lml(slot: _Slot, call: _Call) raises:
     _ = driver.theta(GPThetaRequest(call[].x.data, Int(params.unsafe_ptr()), count))
     if (route.flags & GP_CAP_GRADIENT) == 0:
         raise Error("ImportError: the connected GP provider does not support gpr_lml_grad")
-    var kernel = _with_values_of(slot, params)
+    var kernel = _with_values(slot, params, True)
     var gradient = List[Float64](length=max(count, 1), fill=0.0)
     var scalars = List[Float64](length=2, fill=0.0)
     var info = driver.gpr_gradient(GPRGradientRequest(_x_train_words(slot), slot[].y_fit,

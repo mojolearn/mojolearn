@@ -58,7 +58,7 @@ from core.xlinear_schema import xlinear_schema_finish
 
 comptime SCHEMA_ESTIMATOR_COUNT = 160
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 231369801489402573
+comptime SCHEMA_HASH = 478723978998431777
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_MANIFOLD_FIT_CURVE = 4503599627370496
@@ -375,6 +375,7 @@ comptime SCHEMA_TEXT_LASSO_TOL_KIND4: StaticString = "TypeError: float() argumen
 comptime SCHEMA_TEXT_LASSO_TOL_KIND5: StaticString = "TypeError: {estimator}: tol takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_LASSO_TOL_KIND6: StaticString = "TypeError: {estimator}: tol takes float, not an array"
 comptime SCHEMA_TEXT_LASSO_TOL_KIND7: StaticString = "TypeError: {estimator}: tol takes float, not a dict"
+comptime SCHEMA_TEXT_LASSO_FIT_MISSING_Y: StaticString = "TypeError: ElasticNet.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_CHOLESKY_JITTER_KIND2: StaticString = "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None"
 comptime SCHEMA_TEXT_CHOLESKY_JITTER_KIND3: StaticString = "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None"
 comptime SCHEMA_TEXT_CHOLESKY_JITTER_KIND5: StaticString = "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None"
@@ -1495,6 +1496,7 @@ comptime SCHEMA_TEXT_THETA_NUMERIC_MODE_KIND5: StaticString = "TypeError: foreca
 comptime SCHEMA_TEXT_THETA_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_THETA_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_THETA_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_THETA_FIT_MISSING_Y: StaticString = "TypeError: AutoTheta.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_THETA_METHOD_PREDICT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)"
 comptime SCHEMA_TEXT_THETA_ATTR_MODEL__PENDING: StaticString = "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
 comptime SCHEMA_TEXT_OPTIMIZEDTHETA_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -1544,6 +1546,7 @@ comptime SCHEMA_TEXT_OPTIMIZEDTHETA_NUMERIC_MODE_KIND5: StaticString = "TypeErro
 comptime SCHEMA_TEXT_OPTIMIZEDTHETA_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_OPTIMIZEDTHETA_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_OPTIMIZEDTHETA_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_OPTIMIZEDTHETA_FIT_MISSING_Y: StaticString = "TypeError: AutoTheta.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_OPTIMIZEDTHETA_METHOD_PREDICT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)"
 comptime SCHEMA_TEXT_OPTIMIZEDTHETA_ATTR_MODEL__PENDING: StaticString = "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
 comptime SCHEMA_TEXT_DYNAMICTHETA_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -1593,6 +1596,7 @@ comptime SCHEMA_TEXT_DYNAMICTHETA_NUMERIC_MODE_KIND5: StaticString = "TypeError:
 comptime SCHEMA_TEXT_DYNAMICTHETA_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_DYNAMICTHETA_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_DYNAMICTHETA_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_DYNAMICTHETA_FIT_MISSING_Y: StaticString = "TypeError: AutoTheta.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_DYNAMICTHETA_METHOD_PREDICT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)"
 comptime SCHEMA_TEXT_DYNAMICTHETA_ATTR_MODEL__PENDING: StaticString = "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
 comptime SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -1642,6 +1646,7 @@ comptime SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_NUMERIC_MODE_KIND5: StaticString = "T
 comptime SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_FIT_MISSING_Y: StaticString = "TypeError: AutoTheta.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_METHOD_PREDICT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)"
 comptime SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_ATTR_MODEL__PENDING: StaticString = "AttributeError: mojolearn core C API: model_ is not served yet (names of column 4 of block FAMILY+1: STM, OTM, DSTM, DOTM)"
 comptime SCHEMA_TEXT_ETS_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -1726,6 +1731,7 @@ comptime SCHEMA_TEXT_DAMPEDETS_NUMERIC_MODE_KIND5: StaticString = "TypeError: fo
 comptime SCHEMA_TEXT_DAMPEDETS_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_DAMPEDETS_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_DAMPEDETS_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_DAMPEDETS_FIT_MISSING_Y: StaticString = "TypeError: ETS.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_DAMPEDETS_METHOD_PREDICT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: predict(h) of a forecaster is not served yet (a forecaster's scalar arguments on mojolearn_member_call: open question Q4)"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -4584,6 +4590,7 @@ comptime SCHEMA_TEXT_MULTINOMIALNB_CLASS_PRIOR_NONNEG: StaticString = "mojolearn
 comptime SCHEMA_TEXT_MULTINOMIALNB_FIT_PRIOR_KIND5: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_MULTINOMIALNB_FIT_PRIOR_KIND6: StaticString = "TypeError: {estimator}: fit_prior takes bool, not an array"
 comptime SCHEMA_TEXT_MULTINOMIALNB_FIT_PRIOR_KIND7: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a dict"
+comptime SCHEMA_TEXT_MULTINOMIALNB_FIT_MISSING_Y: StaticString = "TypeError: _DiscreteNB.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_MULTINOMIALNB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_BERNOULLINB_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BERNOULLINB_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -4613,6 +4620,7 @@ comptime SCHEMA_TEXT_BERNOULLINB_CLASS_PRIOR_NONNEG: StaticString = "mojolearn: 
 comptime SCHEMA_TEXT_BERNOULLINB_FIT_PRIOR_KIND5: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_BERNOULLINB_FIT_PRIOR_KIND6: StaticString = "TypeError: {estimator}: fit_prior takes bool, not an array"
 comptime SCHEMA_TEXT_BERNOULLINB_FIT_PRIOR_KIND7: StaticString = "TypeError: {estimator}: fit_prior takes bool, not a dict"
+comptime SCHEMA_TEXT_BERNOULLINB_FIT_MISSING_Y: StaticString = "TypeError: _DiscreteNB.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_BERNOULLINB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_COMPLEMENTNB_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_COMPLEMENTNB_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -4641,6 +4649,7 @@ comptime SCHEMA_TEXT_COMPLEMENTNB_FIT_PRIOR_KIND7: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_COMPLEMENTNB_NORM_KIND5: StaticString = "TypeError: {estimator}: norm takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_COMPLEMENTNB_NORM_KIND6: StaticString = "TypeError: {estimator}: norm takes bool, not an array"
 comptime SCHEMA_TEXT_COMPLEMENTNB_NORM_KIND7: StaticString = "TypeError: {estimator}: norm takes bool, not a dict"
+comptime SCHEMA_TEXT_COMPLEMENTNB_FIT_MISSING_Y: StaticString = "TypeError: _DiscreteNB.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_COMPLEMENTNB_METHOD_PARTIAL_FIT_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"
 comptime SCHEMA_TEXT_CATEGORICALNB_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_CATEGORICALNB_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -5174,6 +5183,7 @@ comptime SCHEMA_TEXT_PLSCANONICAL_DEVICE_KIND5: StaticString = "TypeError: {esti
 comptime SCHEMA_TEXT_PLSCANONICAL_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_PLSCANONICAL_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_PLSCANONICAL_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_PLSCANONICAL_FIT_MISSING_Y: StaticString = "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'"
 comptime SCHEMA_TEXT_CCA_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_CCA_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_CCA_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -5211,6 +5221,7 @@ comptime SCHEMA_TEXT_CCA_DEVICE_KIND5: StaticString = "TypeError: {estimator}: d
 comptime SCHEMA_TEXT_CCA_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_CCA_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_CCA_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_CCA_FIT_MISSING_Y: StaticString = "TypeError: _PLS.fit() missing 1 required positional argument: 'Y'"
 comptime SCHEMA_TEXT_ROBUSTSCALER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_ROBUSTSCALER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_ROBUSTSCALER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -9487,6 +9498,7 @@ comptime SCHEMA_TEXT_POISSONREGRESSOR_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_POISSONREGRESSOR_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_POISSONREGRESSOR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_POISSONREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_POISSONREGRESSOR_FIT_MISSING_Y: StaticString = "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_GAMMAREGRESSOR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_GAMMAREGRESSOR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_GAMMAREGRESSOR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -9535,6 +9547,7 @@ comptime SCHEMA_TEXT_GAMMAREGRESSOR_DEVICE_KIND5: StaticString = "TypeError: {es
 comptime SCHEMA_TEXT_GAMMAREGRESSOR_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_GAMMAREGRESSOR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_GAMMAREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_GAMMAREGRESSOR_FIT_MISSING_Y: StaticString = "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_TWEEDIEREGRESSOR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_TWEEDIEREGRESSOR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_TWEEDIEREGRESSOR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -9599,6 +9612,7 @@ comptime SCHEMA_TEXT_TWEEDIEREGRESSOR_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_TWEEDIEREGRESSOR_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_TWEEDIEREGRESSOR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_TWEEDIEREGRESSOR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_TWEEDIEREGRESSOR_FIT_MISSING_Y: StaticString = "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_HUBERREGRESSOR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_HUBERREGRESSOR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_HUBERREGRESSOR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -10603,6 +10617,7 @@ comptime SCHEMA_TEXT_LABELPROPAGATION_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_LABELPROPAGATION_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_LABELPROPAGATION_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_LABELPROPAGATION_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_LABELPROPAGATION_FIT_MISSING_Y: StaticString = "TypeError: _LabelPropagationBase.fit() missing 1 required positional argument: 'y'"
 comptime SCHEMA_TEXT_LABELSPREADING_CPENDING: StaticString = "NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)"
 comptime SCHEMA_TEXT_LABELSPREADING_ALPHA_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
 comptime SCHEMA_TEXT_LABELSPREADING_ALPHA_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
@@ -11857,6 +11872,7 @@ def _estimator_1() -> SchemaEstimator:
     p11.text_read = 2
     e.params.append(p11^)
     var m0 = SchemaMethod("fit", 3, 0, 11, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_LASSO_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
@@ -14332,11 +14348,13 @@ def _estimator_10() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m3.query = 1
-    m3.size_rule = -1
+    m3.size_rule = 0
+    m3.size_op = 5
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 2
-    m4.size_rule = -1
+    m4.size_rule = 0
+    m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
     e.methods.append(m5^)
@@ -14564,11 +14582,13 @@ def _estimator_11() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m3.query = 1
-    m3.size_rule = -1
+    m3.size_rule = 0
+    m3.size_op = 5
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 2
-    m4.size_rule = -1
+    m4.size_rule = 0
+    m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
     e.methods.append(m5^)
@@ -15890,6 +15910,7 @@ def _estimator_16() -> SchemaEstimator:
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_THETA_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1280, 1, 0, 0)
     m1.c_pending = String(SCHEMA_TEXT_THETA_METHOD_PREDICT_CPENDING)
@@ -16050,6 +16071,7 @@ def _estimator_17() -> SchemaEstimator:
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_OPTIMIZEDTHETA_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1280, 1, 0, 0)
     m1.c_pending = String(SCHEMA_TEXT_OPTIMIZEDTHETA_METHOD_PREDICT_CPENDING)
@@ -16210,6 +16232,7 @@ def _estimator_18() -> SchemaEstimator:
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_DYNAMICTHETA_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1280, 1, 0, 0)
     m1.c_pending = String(SCHEMA_TEXT_DYNAMICTHETA_METHOD_PREDICT_CPENDING)
@@ -16370,6 +16393,7 @@ def _estimator_19() -> SchemaEstimator:
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1280, 1, 0, 0)
     m1.c_pending = String(SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_METHOD_PREDICT_CPENDING)
@@ -16664,6 +16688,7 @@ def _estimator_21() -> SchemaEstimator:
     p6.fold = 2
     e.params.append(p6^)
     var m0 = SchemaMethod("fit", 3, 0, 258, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_DAMPEDETS_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1280, 1, 0, 0)
     m1.c_pending = String(SCHEMA_TEXT_DAMPEDETS_METHOD_PREDICT_CPENDING)
@@ -22418,6 +22443,7 @@ def _estimator_37() -> SchemaEstimator:
     m4.query = 4
     m4.c_pending = String(SCHEMA_TEXT_SVC_METHOD_PREDICT_LOG_PROBA_CPENDING)
     m4.size_rule = 0
+    m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     e.methods.append(m5^)
@@ -26098,11 +26124,13 @@ def _estimator_50() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
-    m4.size_rule = -1
+    m4.size_rule = 0
+    m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
-    m5.size_rule = -1
+    m5.size_rule = 0
+    m5.size_op = 5
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26211,6 +26239,7 @@ def _estimator_51() -> SchemaEstimator:
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p4^)
     var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_MULTINOMIALNB_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 63, 0, -1, 0)
     m1.c_pending = String(SCHEMA_TEXT_MULTINOMIALNB_METHOD_PARTIAL_FIT_CPENDING)
@@ -26221,11 +26250,13 @@ def _estimator_51() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
-    m4.size_rule = -1
+    m4.size_rule = 0
+    m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
-    m5.size_rule = -1
+    m5.size_rule = 0
+    m5.size_op = 5
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26362,6 +26393,7 @@ def _estimator_52() -> SchemaEstimator:
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_BERNOULLINB_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 63, 0, -1, 0)
     m1.c_pending = String(SCHEMA_TEXT_BERNOULLINB_METHOD_PARTIAL_FIT_CPENDING)
@@ -26372,11 +26404,13 @@ def _estimator_52() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
-    m4.size_rule = -1
+    m4.size_rule = 0
+    m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
-    m5.size_rule = -1
+    m5.size_rule = 0
+    m5.size_op = 5
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26493,6 +26527,7 @@ def _estimator_53() -> SchemaEstimator:
     p5.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_COMPLEMENTNB_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("partial_fit", 11, 0, 63, 0, -1, 0)
     m1.c_pending = String(SCHEMA_TEXT_COMPLEMENTNB_METHOD_PARTIAL_FIT_CPENDING)
@@ -26503,11 +26538,13 @@ def _estimator_53() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
-    m4.size_rule = -1
+    m4.size_rule = 0
+    m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
-    m5.size_rule = -1
+    m5.size_rule = 0
+    m5.size_op = 5
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -26660,11 +26697,13 @@ def _estimator_54() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
-    m4.size_rule = -1
+    m4.size_rule = 0
+    m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
-    m5.size_rule = -1
+    m5.size_rule = 0
+    m5.size_op = 5
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
     m6.score = SCHEMA_SCORE_ACCURACY
@@ -28243,7 +28282,7 @@ def _estimator_62() -> SchemaEstimator:
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
-    var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2051, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
@@ -28402,6 +28441,7 @@ def _estimator_63() -> SchemaEstimator:
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_PLSCANONICAL_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
@@ -28538,6 +28578,7 @@ def _estimator_64() -> SchemaEstimator:
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
     var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_CCA_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
@@ -30815,11 +30856,11 @@ def _estimator_82() -> SchemaEstimator:
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
-    var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2051, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 3, 1, 0, 0)
     e.methods.append(m1^)
-    var m2 = SchemaMethod("fit_transform", 3, 9, 3, 1, 0, 0)
+    var m2 = SchemaMethod("fit_transform", 3, 9, 2051, 1, 0, 0)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
@@ -31933,11 +31974,11 @@ def _estimator_91() -> SchemaEstimator:
     p2_f1.word_const.append(0.0)
     p2.forms.append(p2_f1^)
     e.params.append(p2^)
-    var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2051, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
-    var m2 = SchemaMethod("fit_transform", 3, 9, 3, 1, 0, 0)
+    var m2 = SchemaMethod("fit_transform", 3, 9, 2051, 1, 0, 0)
     e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a0^)
@@ -32576,9 +32617,9 @@ def _estimator_92() -> SchemaEstimator:
     p24.value_stage = SCHEMA_STAGE_CALL
     p24.text_read = 1
     e.params.append(p24^)
-    var m0 = SchemaMethod("fit", 3, 0, 515, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2563, 0, -1, 0)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("partial_fit", 11, 0, 515, 0, -1, 0)
+    var m1 = SchemaMethod("partial_fit", 11, 0, 2563, 0, -1, 0)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 0, 0)
     e.methods.append(m2^)
@@ -33231,9 +33272,9 @@ def _estimator_93() -> SchemaEstimator:
     p24.value_stage = SCHEMA_STAGE_CALL
     p24.text_read = 1
     e.params.append(p24^)
-    var m0 = SchemaMethod("fit", 3, 0, 535, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2583, 0, -1, 0)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("partial_fit", 11, 0, 535, 0, -1, 0)
+    var m1 = SchemaMethod("partial_fit", 11, 0, 2583, 0, -1, 0)
     m1.c_pending = String(SCHEMA_TEXT_LSTMCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 2, 1)
@@ -33892,9 +33933,9 @@ def _estimator_94() -> SchemaEstimator:
     p24.value_stage = SCHEMA_STAGE_CALL
     p24.text_read = 1
     e.params.append(p24^)
-    var m0 = SchemaMethod("fit", 3, 0, 515, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2563, 0, -1, 0)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("partial_fit", 11, 0, 515, 0, -1, 0)
+    var m1 = SchemaMethod("partial_fit", 11, 0, 2563, 0, -1, 0)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 0, 0)
     e.methods.append(m2^)
@@ -34547,9 +34588,9 @@ def _estimator_95() -> SchemaEstimator:
     p24.value_stage = SCHEMA_STAGE_CALL
     p24.text_read = 1
     e.params.append(p24^)
-    var m0 = SchemaMethod("fit", 3, 0, 535, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2583, 0, -1, 0)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("partial_fit", 11, 0, 535, 0, -1, 0)
+    var m1 = SchemaMethod("partial_fit", 11, 0, 2583, 0, -1, 0)
     m1.c_pending = String(SCHEMA_TEXT_GRUCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 2, 1)
@@ -35217,9 +35258,9 @@ def _estimator_96() -> SchemaEstimator:
     p24.value_stage = SCHEMA_STAGE_CALL
     p24.text_read = 1
     e.params.append(p24^)
-    var m0 = SchemaMethod("fit", 3, 0, 515, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2563, 0, -1, 0)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("partial_fit", 11, 0, 515, 0, -1, 0)
+    var m1 = SchemaMethod("partial_fit", 11, 0, 2563, 0, -1, 0)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 0, 0)
     e.methods.append(m2^)
@@ -35881,9 +35922,9 @@ def _estimator_97() -> SchemaEstimator:
     p24.value_stage = SCHEMA_STAGE_CALL
     p24.text_read = 1
     e.params.append(p24^)
-    var m0 = SchemaMethod("fit", 3, 0, 535, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 2583, 0, -1, 0)
     e.methods.append(m0^)
-    var m1 = SchemaMethod("partial_fit", 11, 0, 535, 0, -1, 0)
+    var m1 = SchemaMethod("partial_fit", 11, 0, 2583, 0, -1, 0)
     m1.c_pending = String(SCHEMA_TEXT_RNNCLASSIFIER_METHOD_PARTIAL_FIT_CPENDING)
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 513, 1, 2, 1)
@@ -45156,6 +45197,7 @@ def _estimator_134() -> SchemaEstimator:
     p8.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p8^)
     var m0 = SchemaMethod("fit", 3, 0, 11, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_POISSONREGRESSOR_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
@@ -45309,6 +45351,7 @@ def _estimator_135() -> SchemaEstimator:
     p8.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p8^)
     var m0 = SchemaMethod("fit", 3, 0, 11, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_GAMMAREGRESSOR_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
@@ -45524,6 +45567,7 @@ def _estimator_136() -> SchemaEstimator:
     p10.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p10^)
     var m0 = SchemaMethod("fit", 3, 0, 11, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_TWEEDIEREGRESSOR_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
     e.methods.append(m1^)
@@ -49120,6 +49164,7 @@ def _estimator_156() -> SchemaEstimator:
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 23, 0, -1, 0)
+    m0.missing_y = String(SCHEMA_TEXT_LABELPROPAGATION_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
     e.methods.append(m1^)

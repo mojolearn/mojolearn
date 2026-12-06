@@ -35,9 +35,11 @@ fit(ridge(), houses, price)
 
 - A one-column table is one feature. A table with no rows is passed on and refused by the estimator in its own
   words ("Found array with 0 sample(s) ...").
-- A classifier's outcome `y` may be a factor, a character or logical vector, or numeric labels. A factor's levels are
-  the classes, in the factor's level order: `predict()` returns a factor with those levels, and the columns of
-  `predict_proba()` are named by them, in that order. Levels with no rows are dropped, as `droplevels()` would.
+- A classifier's outcome `y` may be a factor, a character or logical vector, or numeric labels. The classes are the
+  labels sorted as scikit-learn sorts them (`classes_`; text by code point, so `"B"` comes before `"a"`). A factor is
+  read as its labels: its classes follow that sorted order, not the factor's level order, and a level with no row is
+  not a class. `predict()` returns a factor whose levels are the classes, and the columns of `predict_proba()` are
+  named by them, in that order. A logical outcome is predicted back as `TRUE` / `FALSE`.
 
 ## Column names
 

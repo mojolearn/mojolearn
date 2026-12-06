@@ -49,7 +49,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 0
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 231369801489402573
+comptime FUNCTION_SCHEMA_HASH = 478723978998431777
 # The table index of each function (by its public path).
 # Every refusal text, once.
 

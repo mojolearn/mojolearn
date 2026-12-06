@@ -20,7 +20,9 @@ from core.member_families import MEMBER_FAMILY_FFT
 from mojo_api.member import Member
 from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
+    LinearDiscriminantAnalysis,
 )
+from mojo_api.function_conformance_generated import run_function_conformance, FUNCTION_CONFORMANCE_SCHEMA_HASH
 from core.member_schema_table import SCHEMA_HASH
 from core.member_route_rule import MEMBER_ROUTE_MODE
 
@@ -235,6 +237,90 @@ def core_admit_case() raises:
     _require(len(intercepts) == 2, "multi-target Ridge intercept_ holds " + String(len(intercepts)) + " values")
 
 
+# ---- ABI 9 amended (lane A2-R): TEXT labels, sizing by the core, the function conformance replay
+
+
+def text_labels_case() raises:
+    """Text labels go to the core as one packed TEXT buffer: classes_ in code point order (Python's sort of str: "B"
+    before "a"), predict returns the labels through the class index, score takes the text labels; a later fit on
+    numbers forgets the text classes."""
+    var n = 12
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var y = List[String]()
+    for i in range(n):  # small-loop(fixture rows)
+        x[i * 2] = Float32(i % 3) * Float32(10.0)
+        x[i * 2 + 1] = Float32(i % 2)
+        y.append(String("b") if i % 3 == 0 else (String("B") if i % 3 == 1 else String("a")))
+    var model = RandomForestClassifier(n_estimators=10, random_state=3)
+    model.fit(x, y, n, 2)
+    var classes = model.classes_text()
+    _require(len(classes) == 3 and classes[0] == "B" and classes[1] == "a" and classes[2] == "b",
+             "classes_ of a fit on text labels, in code point order")
+    var got = model.predict_text(x, n, 2)
+    var hits = 0
+    for i in range(n):  # small-loop(fixture rows)
+        _require(got[i] == "B" or got[i] == "a" or got[i] == "b", "text predict row " + String(i) + ": " + got[i])
+        if got[i] == y[i]:
+            hits += 1
+    var score = model.score(x, y, n, 2)
+    _require(score == Float64(hits) / Float64(n), "text score " + String(score) + " (predict matches " + String(hits)
+             + " of " + String(n) + ")")
+    var proba = model.predict_proba(x, n, 2)
+    _require(len(proba) == n * 3, "predict_proba of a text fit: one column per class, " + String(len(proba)))
+    # UTF-8 labels: "é" (bytes C3 A9) sorts after "z"
+    var u = List[String]()
+    for i in range(n):  # small-loop(fixture rows)
+        u.append(String("z") if i % 2 == 0 else String("é"))
+    var other = RandomForestClassifier(n_estimators=5, random_state=3)
+    other.fit(x, u, n, 2)
+    var uc = other.classes_text()
+    _require(len(uc) == 2 and uc[0] == "z" and uc[1] == "é", "classes_ of UTF-8 text labels")
+    # a fit on numeric labels forgets the text classes; predict_text is then refused in words
+    var labels = List[Float64](length=n, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        labels[i] = Float64(i % 2)
+    model.fit(x, labels, n, 2)
+    _require(len(model.classes_text()) == 0, "a numeric refit keeps no text classes")
+    var refused = False
+    try:
+        _ = model.predict_text(x, n, 2)
+    except error:
+        refused = String(error).byte_length() > 0
+    _require(refused, "predict_text after a numeric fit was not refused")
+
+
+def sizing_case() raises:
+    """THE TWO-CALL PROTOCOL: a query method sized by its schema rule (predict_log_proba as predict_proba), and a fit
+    output sized by asking the unfitted state (KMeans' fit_transform: n_clusters columns; was not offered: the
+    template guessed widths from X's columns only)."""
+    var n = 12
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var y = List[Int32](length=n, fill=0)
+    for i in range(n):  # small-loop(fixture rows)
+        x[i * 2] = Float32(i % 3) * Float32(10.0) + Float32(i) * Float32(0.1)
+        x[i * 2 + 1] = Float32(i % 2)
+        y[i] = Int32(i % 3)
+    var km = KMeans(n_clusters=3, random_state=7)
+    var distances = km.fit_transform(x, n, 2)
+    _require(len(distances) == n * 3, "KMeans fit_transform: n_clusters columns, " + String(len(distances)))
+    for i in range(len(distances)):  # small-loop(fixture outputs)
+        _require(distances[i] >= 0.0, "KMeans fit_transform distance " + String(i))
+    var lda = LinearDiscriminantAnalysis()
+    lda.fit(x, y, n, 2, 3)
+    var proba = lda.predict_proba(x, n, 2)
+    var log_proba = lda.predict_log_proba(x, n, 2)
+    _require(len(proba) == n * 3 and len(log_proba) == len(proba),
+             "predict_log_proba sized as predict_proba: " + String(len(log_proba)) + " of " + String(len(proba)))
+
+
+def function_case() raises:
+    """The public functions' conformance cases (capi/tests/function_conformance.json, inline), replayed through the
+    Mojo function call (mojo_api/functions.mojo)."""
+    _require(FUNCTION_CONFORMANCE_SCHEMA_HASH == SCHEMA_HASH, "function cases of another schema")
+    var replayed = run_function_conformance()
+    print("mojo_api_smoke: function conformance cases replayed: " + String(replayed))
+
+
 def unrouted_case() raises:
     """A family the core resolver does not route is refused at NEW in its words."""
     var words: List[Float64] = [0.0]
@@ -349,5 +435,10 @@ def main() raises:
     linear_case()
     forest_case()
     core_admit_case()
+    text_labels_case()
+    function_case()
     unrouted_case()
+    # last: its predict_log_proba part waits on the core's size rule for a query of another op's shape (a2-r RESULT,
+    # SHARED NEEDS 1); every other case has run before it
+    sizing_case()
     print("mojo_api_smoke: PASS")

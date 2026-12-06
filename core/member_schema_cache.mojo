@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE SCHEMA ESTIMATORS, BUILT ONCE PER BINARY (lane LOOP-SPINE, 2026-12-06).
+
+WHY. `schema_estimator(index)` (core/member_schema_table.mojo, generated) BUILDS the estimator every time it is
+called: an if-chain to the index, then every parameter, method, attribute and refusal text appended into a new
+`SchemaEstimator` (hundreds of `String` and `List` builds for a large estimator). Since the C library (lanes CAPI,
+CAPI-STATE, R1 READER-3) that build ran on the per-call path of a state: once per C attribute read (twice in the
+two-call sizing protocol), per fit AND per partial_fit step (`_fit_steps`), per nested estimator per fit stage of a
+META (`_nested_stage`), per call given keywords, per get_param / set_params, per sizing question of a RESULT method;
+and `schema_find(name)` (one `schema_estimator_name` if-chain and String per candidate, a quadratic walk of the
+table) ran once per C attribute read and per method / attribute description. The estimators never change while
+the process runs, so each is built ONCE here, at its first use, and every later use reads it by index:
+
+  schema_estimator_ref(index)    the estimator `index`, built at its first use in this binary and kept for the
+                                 process: one named-slot lookup, a scan of the section keys (one compare in a
+                                 process with one binary using it) and one acquire load per use
+  schema_find_cached(name)       the index of the estimator named `name` (-1 none): a compare per kept name (no
+                                 String build, no if-chain), the names built once with the section
+  schema_method_view_ref(i, m)   the keyword view of method m of estimator i (`schema_method_view`, the one body
+                                 of core/member_schema.mojo `schema_method_estimator`), kept the same way: a call or
+                                 a fit given keywords copied the method's params and every cond per call
+
+THE SECTIONS (one per BINARY, never shared across binaries). The slot is process-wide by name (core/shared_slot.mojo)
+and every binary that imports this module (the C library, each Python wheel unit that reads the schema, a Mojo API
+program) reads it. A built estimator holds Strings that may point into the read-only data of the binary that built
+it (a String made from a literal), so a binary reads ONLY the section it built: its key is the address of this
+module's key literal in that binary (`_binary_key`), distinct per loaded binary. Two binaries therefore never read
+each other's estimators, whatever their schema or compiler, and two copies of this code are safe: each owns its
+section's words, written under the slot's one lock word and published with a release store (a reader that sees the
+address sees the whole estimator). Nothing is ever freed (process lifetime, as the function plans of
+core/function_route.mojo). A key left by a binary that was unloaded stays unused (its address is not that of any
+live binary's literal unless the same library is loaded again at the same address, which builds the same table).
+
+Serial by nature: one build per estimator per binary, under the slot's lock.
+"""
+from std.atomic import Atomic, Ordering
+from std.memory import alloc
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_schema_types import SchemaEstimator
+from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name
+
+#: Sections: binaries of one process that read the schema (each Python wheel unit that reads it is one).
+comptime _SECTIONS = 1024
+comptime _KEY_TEXT = "MojolearnSchemaEstimatorCacheKey"
+
+comptime SchemaEstimatorPtr = MutPointer[SchemaEstimator, MutUntrackedOrigin]
+comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
+
+
+struct _Section(Movable):
+    """One binary's estimators: `estimators[i]` the address of estimator i (0 until its first use), written once
+    under the slot's lock and read with an acquire load; `names` the table's names, made with the section. Sized
+    once to the binary's table and never grown, so a reader indexes it with no lock."""
+    var estimators: List[Int64]
+    var names: List[String]
+    #: per estimator, the address of its method views' address words (one per method; 0 until the first view of
+    #: that estimator is asked), each view written once under the lock (`schema_method_view_ref`)
+    var views: List[Int64]
+
+    def __init__(out self):
+        self.estimators = List[Int64](length=max(SCHEMA_ESTIMATOR_COUNT, 1), fill=Int64(0))
+        self.views = List[Int64](length=max(SCHEMA_ESTIMATOR_COUNT, 1), fill=Int64(0))
+        self.names = List[String](capacity=SCHEMA_ESTIMATOR_COUNT)
+        for i in range(SCHEMA_ESTIMATOR_COUNT):  # driver-loop: over the table's names, once per binary
+            self.names.append(schema_estimator_name(i))
+
+
+struct SchemaEstimatorCache(Defaultable, Movable):
+    """`keys[s]`: the binary key of section s (0: free); `bases[s]` the address of its `_Section`, stored before
+    its key (release), so a reader that finds its key reads a published section. Sized at creation, never grown."""
+    var lock: List[Int64]
+    var keys: List[Int64]
+    var bases: List[Int64]
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        self.lock = List[Int64](length=1, fill=Int64(0))
+        self.keys = List[Int64](length=_SECTIONS, fill=Int64(0))
+        self.bases = List[Int64](length=_SECTIONS, fill=Int64(0))
+
+
+comptime _CACHE = SharedSlot[SchemaEstimatorCache, "MojolearnSchemaEstimatorCacheV1", 1]
+comptime _SectionPtr = MutPointer[_Section, MutUntrackedOrigin]
+
+
+@no_inline
+def _binary_key() -> Int64:
+    """This binary's key: the address of the key literal in its read-only data (module note, THE SECTIONS)."""
+    return Int64(Int(StaticString(_KEY_TEXT).unsafe_ptr()))
+
+
+def _section() raises -> _SectionPtr:
+    """This binary's section, made at its first use (under the slot's lock) and kept for the process."""
+    var cache = _CACHE.get_or_create_ptr()
+    var key = _binary_key()
+    var keys = rebind[_WordPtr](cache[].keys.unsafe_ptr())
+    var bases = rebind[_WordPtr](cache[].bases.unsafe_ptr())
+    for s in range(_SECTIONS):  # small-loop(the binaries of the process that read the schema: a handful)
+        var k = Atomic.load[ordering=Ordering.ACQUIRE](keys + s)
+        if k == key:
+            return _SectionPtr(unsafe_from_address=Int(Atomic.load[ordering=Ordering.ACQUIRE](bases + s)))
+        if k == 0:
+            break
+    var lock = rebind[_WordPtr](cache[].lock.unsafe_ptr())
+    var address = 0
+    shared_slot_lock(lock)
+    try:
+        var free = -1
+        for s in range(_SECTIONS):  # small-loop(the sections, once per binary under the lock)
+            var k = Atomic.load[ordering=Ordering.ACQUIRE](keys + s)
+            if k == key:
+                address = Int(Atomic.load[ordering=Ordering.ACQUIRE](bases + s))
+                break
+            if k == 0:
+                free = s
+                break
+        if address == 0:
+            if free < 0:
+                raise Error("RuntimeError: mojolearn core: more than " + String(_SECTIONS)
+                    + " binaries of this process read the estimator schema")
+            var made = alloc[_Section](1)
+            made.unsafe_write(_Section())
+            address = Int(made)
+            # the section is whole before its address, and its address before its key (release): a reader that
+            # finds the key reads a published section
+            Atomic.store[ordering=Ordering.RELEASE](bases + free, Int64(address))
+            Atomic.store[ordering=Ordering.RELEASE](keys + free, key)
+    finally:
+        shared_slot_unlock(lock)
+    return _SectionPtr(unsafe_from_address=address)
+
+
+def schema_estimator_ref(index: Int) raises -> SchemaEstimatorPtr:
+    """Estimator `index` of the schema table, built at its first use in this binary and kept for the process (module
+    note): the generated `schema_estimator(index)` without the build on every use. Read it in place
+    (`ref e = schema_estimator_ref(i)[]`); it is never written after its publication. An index outside the table is
+    refused in the table's own words."""
+    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:
+        _ = schema_estimator(index)  # raises the table's refusal
+        raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")
+    var section = _section()
+    var word = rebind[_WordPtr](section[].estimators.unsafe_ptr()) + index
+    var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    if address != 0:
+        return SchemaEstimatorPtr(unsafe_from_address=address)
+    var cache = _CACHE.get_or_create_ptr()
+    var lock = rebind[_WordPtr](cache[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+        if address == 0:
+            var built = schema_estimator(index)
+            var kept = alloc[SchemaEstimator](1)
+            kept.unsafe_write(built^)
+            address = Int(kept)
+            # everything the estimator holds is written before this release
+            Atomic.store[ordering=Ordering.RELEASE](word, Int64(address))
+    finally:
+        shared_slot_unlock(lock)
+    return SchemaEstimatorPtr(unsafe_from_address=address)
+
+
+def schema_find_cached(name: String) raises -> Int:
+    """The table index of the estimator named `name` (its Python class name), -1 when none: one compare per kept
+    name (module note)."""
+    var section = _section()
+    ref names = section[].names
+    for i in range(len(names)):  # small-loop(the table's names, once per name resolved)
+        if names[i] == name:
+            return i
+    return -1
+
+
+def schema_method_view(e: SchemaEstimator, which: Int) raises -> SchemaEstimator:
+    """THE ONE BODY of a method's keyword view (core/member_schema.mojo `schema_method_estimator` is its public name;
+    moved here so the kept views below build it without an import cycle): an estimator named as `e` whose parameters
+    are method `which`'s keyword parameters, whose `function` is the method's name and whose NEW words are the
+    method's option words; it keeps `e`'s conditions (a method param's cond indexes the estimator's table)."""
+    if which < 0 or which >= len(e.methods):
+        raise Error("ValueError: mojolearn core: " + e.name + " has no method " + String(which))
+    var view = SchemaEstimator(e.name.copy(), e.family, e.kind, e.methods[which].options)
+    view.function = e.methods[which].name.copy()
+    for k in range(len(e.methods[which].params)):  # small-loop(the method's keyword parameters)
+        view.params.append(e.methods[which].params[k].copy())
+    for k in range(len(e.conds)):  # small-loop(the estimator's cond nodes)
+        view.conds.append(e.conds[k].copy())
+    view.role = e.role
+    return view^
+
+
+def schema_method_view_ref(index: Int, which: Int) raises -> SchemaEstimatorPtr:
+    """The keyword view of method `which` of estimator `index` (`schema_method_view`), built at its first use in this
+    binary and kept for the process, read in place: a call or a fit given keywords read it per call (lane
+    LOOP-SPINE: it copied the method's params and every cond of the estimator per call)."""
+    var e = schema_estimator_ref(index)
+    if which < 0 or which >= len(e[].methods):
+        raise Error("ValueError: mojolearn core: " + e[].name + " has no method " + String(which))
+    var section = _section()
+    var head = rebind[_WordPtr](section[].views.unsafe_ptr()) + index
+    var words = Int(Atomic.load[ordering=Ordering.ACQUIRE](head))
+    if words != 0:
+        var found = Int(Atomic.load[ordering=Ordering.ACQUIRE](_WordPtr(unsafe_from_address=words) + which))
+        if found != 0:
+            return SchemaEstimatorPtr(unsafe_from_address=found)
+    var cache = _CACHE.get_or_create_ptr()
+    var lock = rebind[_WordPtr](cache[].lock.unsafe_ptr())
+    var address = 0
+    shared_slot_lock(lock)
+    try:
+        words = Int(Atomic.load[ordering=Ordering.ACQUIRE](head))
+        if words == 0:
+            var count = len(e[].methods)
+            var made = alloc[Int64](count)
+            for m in range(count):  # driver-loop: over one estimator's methods, once per binary
+                made[m] = Int64(0)
+            words = Int(made)
+            Atomic.store[ordering=Ordering.RELEASE](head, Int64(words))
+        var slot = _WordPtr(unsafe_from_address=words) + which
+        address = Int(Atomic.load[ordering=Ordering.ACQUIRE](slot))
+        if address == 0:
+            var built = schema_method_view(e[], which)
+            var kept = alloc[SchemaEstimator](1)
+            kept.unsafe_write(built^)
+            address = Int(kept)
+            Atomic.store[ordering=Ordering.RELEASE](slot, Int64(address))
+    finally:
+        shared_slot_unlock(lock)
+    return SchemaEstimatorPtr(unsafe_from_address=address)

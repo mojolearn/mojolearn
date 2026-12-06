@@ -59,14 +59,7 @@
 //   LocalOutlierFactor.predict: C path: AttributeError: predict is not available when novelty=False; use fit_predict
 //   LabelPropagation: C path: NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
 //   LabelSpreading: C path: NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)
-//   PCA.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   TruncatedSVD.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   LinearDiscriminantAnalysis.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
 //   GaussianProcessClassifier.log_marginal_likelihood_value_: C path: AttributeError: mojolearn core C API: log_marginal_likelihood_value_ is not served yet (the mean of column 0 of block FAMILY+11 over the binary fits: column_mean)
-//   Nystroem.fit_transform: Go runtime: a training output of shape [n,q] cannot be sized before the fit
-//   RBFSampler.fit_transform: Go runtime: a training output of shape [n,q] cannot be sized before the fit
-//   KMeans.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
-//   UMAP.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
 //   UMAP.input_copied_: C path: AttributeError: mojolearn core C API: input_copied_ is not served yet (a door record: whether the Python door copied X to C-order float32)
 //   UMAP.graph_: C path: AttributeError: mojolearn core C API: graph_ is not served yet (a CSR tuple of three arrays: spec 4.1 attribute forms)
 //   GaussianMixture.converged_: no typed accessor for dtype BOOL: read it with Attribute
@@ -80,52 +73,19 @@
 //   MLPClassifier.out_activation_: C path: AttributeError: mojolearn core C API: out_activation_ is not served yet (a name of SCALARS[4]: 0 identity, 1 logistic, 4 softmax)
 //   CategoricalNB.category_count_: C path: AttributeError: mojolearn core C API: category_count_ is not served yet (a list of per-feature arrays: block FAMILY+8 split by FAMILY+11's category counts)
 //   CategoricalNB.feature_log_prob_: C path: AttributeError: mojolearn core C API: feature_log_prob_ is not served yet (a list of per-feature arrays: block FAMILY+6 split by FAMILY+11's category counts)
-//   PolynomialFeatures.fit_transform: Go runtime: a training output of shape [n,p] cannot be sized before the fit
-//   SimpleImputer.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
-//   KBinsDiscretizer.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
-//   SplineTransformer.fit_transform: Go runtime: a training output of shape [n,p] cannot be sized before the fit
-//   OneHotEncoder.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
 //   RegressOut.transform: Go runtime: takes y on a TRANSFORM call (the C call reads y for a score only)
-//   HighlyVariableGenes.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
-//   VarianceThreshold.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
-//   SelectKBest.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
-//   SpectralEmbedding.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   TSNE.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   MiniBatchKMeans.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
-//   BisectingKMeans.fit_transform: Go runtime: a training output of shape [n,k] cannot be sized before the fit
 //   BayesianGaussianMixture.converged_: no typed accessor for dtype BOOL: read it with Attribute
-//   IncrementalPCA.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   NMF.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
 //   NMF.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//   GaussianRandomProjection.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   SparseRandomProjection.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   FastICA.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
 //   FastICA.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//   FactorAnalysis.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
 //   FactorAnalysis.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
-//   DictionaryLearning.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   MiniBatchDictionaryLearning.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   SparseCoder.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   SparsePCA.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   MiniBatchSparsePCA.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
 //   MinCovDet.raw_support_: no typed accessor for dtype BOOL: read it with Attribute
 //   MinCovDet.support_: no typed accessor for dtype BOOL: read it with Attribute
 //   EllipticEnvelope.raw_support_: no typed accessor for dtype BOOL: read it with Attribute
 //   EllipticEnvelope.support_: no typed accessor for dtype BOOL: read it with Attribute
-//   LatentDirichletAllocation.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   Isomap.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   LocallyLinearEmbedding.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   MDS.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   ClassicalMDS.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
 //   AlternatingLeastSquares.user_factors_: no accessor: its Go name UserFactors meets the attribute user_factors; read it with Attribute
 //   AlternatingLeastSquares.item_factors_: no accessor: its Go name ItemFactors meets the attribute item_factors; read it with Attribute
 //   AlternatingLeastSquares.fit_loop_: C path: AttributeError: mojolearn core C API: fit_loop_ is not served yet (a tuple of the iteration count and the loop's milliseconds, measured by the Python door)
 //   LogisticRegressionCV.Cs_: C path: AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)
-//   KernelPCA.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   PolynomialCountSketch.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   AdditiveChi2Sampler.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   SkewedChi2Sampler.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
-//   KNNImputer.fit_transform: Go runtime: a training output of shape [n,c] cannot be sized before the fit
 //   SVGP.precision_: no typed accessor for dtype text: read it with Attribute
 
 package mojolearn
@@ -134,7 +94,7 @@ package mojolearn
 // built from others.
 const abiVersion = 9
 
-const schemaHash int64 = 231369801489402573
+const schemaHash int64 = 478723978998431777
 
 // ElasticNet is Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.
 //
@@ -151,6 +111,15 @@ func (e *ElasticNet) base() *Model {
 // NewElasticNet makes a ElasticNet from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewElasticNet(opts ...Option) (*ElasticNet, error) {
 	m, err := newModel("ElasticNet", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &ElasticNet{m}, nil
+}
+
+// RestoreElasticNet makes a ElasticNet again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreElasticNet(s *SavedState) (*ElasticNet, error) {
+	m, err := restoreModel("ElasticNet", s)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +201,7 @@ func ElasticNetNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var elasticNetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var elasticNetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *ElasticNet) Fit(x, y Array, opts ...CallOption) error {
@@ -240,7 +209,7 @@ func (e *ElasticNet) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var elasticNetPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var elasticNetPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *ElasticNet) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -251,7 +220,7 @@ func (e *ElasticNet) Predict(x Array, opts ...CallOption) (*Matrix[float32], err
 	return out.(*Matrix[float32]), nil
 }
 
-var elasticNetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var elasticNetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *ElasticNet) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -295,6 +264,15 @@ func (e *Lasso) base() *Model {
 // NewLasso makes a Lasso from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLasso(opts ...Option) (*Lasso, error) {
 	m, err := newModel("Lasso", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Lasso{m}, nil
+}
+
+// RestoreLasso makes a Lasso again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLasso(s *SavedState) (*Lasso, error) {
+	m, err := restoreModel("Lasso", s)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +349,7 @@ func LassoNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var lassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var lassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *Lasso) Fit(x, y Array, opts ...CallOption) error {
@@ -379,7 +357,7 @@ func (e *Lasso) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var lassoPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var lassoPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *Lasso) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -390,7 +368,7 @@ func (e *Lasso) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return out.(*Matrix[float32]), nil
 }
 
-var lassoScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var lassoScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *Lasso) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -440,6 +418,15 @@ func NewCholesky(opts ...Option) (*Cholesky, error) {
 	return &Cholesky{m}, nil
 }
 
+// RestoreCholesky makes a Cholesky again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreCholesky(s *SavedState) (*Cholesky, error) {
+	m, err := restoreModel("Cholesky", s)
+	if err != nil {
+		return nil, err
+	}
+	return &Cholesky{m}, nil
+}
+
 // CholeskyJitter sets jitter: Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none. Default: None.
 func CholeskyJitter(v float64) Option {
 	return With("jitter", Float(v))
@@ -470,7 +457,7 @@ func CholeskyDeviceNone() Option {
 	return With("device", None())
 }
 
-var choleskyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var choleskyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *Cholesky) Fit(x Array, opts ...CallOption) error {
@@ -478,7 +465,7 @@ func (e *Cholesky) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var choleskySolveMethod = &methodInfo{name: "solve", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var choleskySolveMethod = &methodInfo{name: "solve", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Solve returns the Python method solve's output for X, one row per row of X.
 func (e *Cholesky) Solve(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -536,6 +523,15 @@ func (e *CNNClassifier) base() *Model {
 // NewCNNClassifier makes a CNNClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewCNNClassifier(inputShape []float64, opts ...Option) (*CNNClassifier, error) {
 	m, err := newModel("CNNClassifier", append([]Option{CNNClassifierInputShape(inputShape...)}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	return &CNNClassifier{m}, nil
+}
+
+// RestoreCNNClassifier makes a CNNClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreCNNClassifier(s *SavedState) (*CNNClassifier, error) {
+	m, err := restoreModel("CNNClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -647,22 +643,22 @@ func CNNClassifierDeviceNone() Option {
 	return With("device", None())
 }
 
-var cNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var cNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *CNNClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(cNNClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var cNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var cNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *CNNClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(cNNClassifierPredictMethod, x, opts)
 }
 
-var cNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var cNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *CNNClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -673,7 +669,7 @@ func (e *CNNClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-// Classes returns the fitted attribute classes_: Sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *CNNClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -715,6 +711,15 @@ func (e *DARTRegressor) base() *Model {
 // NewDARTRegressor makes a DARTRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDARTRegressor(opts ...Option) (*DARTRegressor, error) {
 	m, err := newModel("DARTRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &DARTRegressor{m}, nil
+}
+
+// RestoreDARTRegressor makes a DARTRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreDARTRegressor(s *SavedState) (*DARTRegressor, error) {
+	m, err := restoreModel("DARTRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -871,7 +876,7 @@ func DARTRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var dARTRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var dARTRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *DARTRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -879,7 +884,7 @@ func (e *DARTRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var dARTRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: true}
+var dARTRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *DARTRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64], error) {
@@ -890,7 +895,7 @@ func (e *DARTRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64], 
 	return out.(*Matrix[float64]), nil
 }
 
-var dARTRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var dARTRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *DARTRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -929,6 +934,15 @@ func (e *DARTClassifier) base() *Model {
 // NewDARTClassifier makes a DARTClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDARTClassifier(opts ...Option) (*DARTClassifier, error) {
 	m, err := newModel("DARTClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &DARTClassifier{m}, nil
+}
+
+// RestoreDARTClassifier makes a DARTClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreDARTClassifier(s *SavedState) (*DARTClassifier, error) {
+	m, err := restoreModel("DARTClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -1085,22 +1099,22 @@ func DARTClassifierDeviceNone() Option {
 	return With("device", None())
 }
 
-var dARTClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var dARTClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *DARTClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(dARTClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var dARTClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var dARTClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *DARTClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(dARTClassifierPredictMethod, x, opts)
 }
 
-var dARTClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var dARTClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *DARTClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
@@ -1111,7 +1125,7 @@ func (e *DARTClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float64]), nil
 }
 
-var dARTClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var dARTClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *DARTClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float64], error) {
@@ -1122,9 +1136,9 @@ func (e *DARTClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[
 	return out.(*Matrix[float64]), nil
 }
 
-var dARTClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var dARTClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *DARTClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(dARTClassifierScoreMethod, x, y, opts)
 }
@@ -1139,7 +1153,7 @@ func (e *DARTClassifier) NClasses() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_classes_")
 }
 
-// Classes returns the fitted attribute classes_: Class labels seen in `fit`. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels seen in `fit`. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *DARTClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -1166,6 +1180,15 @@ func (e *PCA) base() *Model {
 // NewPCA makes a PCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPCA(opts ...Option) (*PCA, error) {
 	m, err := newModel("PCA", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &PCA{m}, nil
+}
+
+// RestorePCA makes a PCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePCA(s *SavedState) (*PCA, error) {
+	m, err := restoreModel("PCA", s)
 	if err != nil {
 		return nil, err
 	}
@@ -1242,7 +1265,7 @@ func PCADeviceNone() Option {
 	return With("device", None())
 }
 
-var pCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var pCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *PCA) Fit(x Array, opts ...CallOption) error {
@@ -1250,7 +1273,7 @@ func (e *PCA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var pCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var pCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *PCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1261,7 +1284,18 @@ func (e *PCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return out.(*Matrix[float32]), nil
 }
 
-var pCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var pCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *PCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(pCAFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var pCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *PCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1317,7 +1351,7 @@ func (e *PCA) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var pCAInfo = &estimatorInfo{name: "PCA", fit: pCAFitMethod, methods: []*methodInfo{pCAFitMethod, pCATransformMethod, pCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "noise_variance_", "n_components_", "n_samples_", "n_features_in_"}}
+var pCAInfo = &estimatorInfo{name: "PCA", fit: pCAFitMethod, methods: []*methodInfo{pCAFitMethod, pCATransformMethod, pCAFitTransformMethod, pCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "noise_variance_", "n_components_", "n_samples_", "n_features_in_"}}
 
 // TruncatedSVD is Dimensionality reduction by truncated singular value decomposition.
 //
@@ -1334,6 +1368,15 @@ func (e *TruncatedSVD) base() *Model {
 // NewTruncatedSVD makes a TruncatedSVD from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTruncatedSVD(opts ...Option) (*TruncatedSVD, error) {
 	m, err := newModel("TruncatedSVD", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &TruncatedSVD{m}, nil
+}
+
+// RestoreTruncatedSVD makes a TruncatedSVD again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreTruncatedSVD(s *SavedState) (*TruncatedSVD, error) {
+	m, err := restoreModel("TruncatedSVD", s)
 	if err != nil {
 		return nil, err
 	}
@@ -1405,7 +1448,7 @@ func TruncatedSVDDeviceNone() Option {
 	return With("device", None())
 }
 
-var truncatedSVDFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var truncatedSVDFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *TruncatedSVD) Fit(x Array, opts ...CallOption) error {
@@ -1413,7 +1456,7 @@ func (e *TruncatedSVD) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var truncatedSVDTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var truncatedSVDTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *TruncatedSVD) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1424,7 +1467,18 @@ func (e *TruncatedSVD) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var truncatedSVDInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var truncatedSVDFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *TruncatedSVD) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(truncatedSVDFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var truncatedSVDInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *TruncatedSVD) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1465,7 +1519,7 @@ func (e *TruncatedSVD) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var truncatedSVDInfo = &estimatorInfo{name: "TruncatedSVD", fit: truncatedSVDFitMethod, methods: []*methodInfo{truncatedSVDFitMethod, truncatedSVDTransformMethod, truncatedSVDInverseTransformMethod}, attributes: []string{"components_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "n_components_", "n_features_in_"}}
+var truncatedSVDInfo = &estimatorInfo{name: "TruncatedSVD", fit: truncatedSVDFitMethod, methods: []*methodInfo{truncatedSVDFitMethod, truncatedSVDTransformMethod, truncatedSVDFitTransformMethod, truncatedSVDInverseTransformMethod}, attributes: []string{"components_", "explained_variance_", "explained_variance_ratio_", "singular_values_", "n_components_", "n_features_in_"}}
 
 // KernelDensity is Kernel density estimation.
 //
@@ -1482,6 +1536,15 @@ func (e *KernelDensity) base() *Model {
 // NewKernelDensity makes a KernelDensity from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKernelDensity(opts ...Option) (*KernelDensity, error) {
 	m, err := newModel("KernelDensity", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KernelDensity{m}, nil
+}
+
+// RestoreKernelDensity makes a KernelDensity again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreKernelDensity(s *SavedState) (*KernelDensity, error) {
+	m, err := restoreModel("KernelDensity", s)
 	if err != nil {
 		return nil, err
 	}
@@ -1558,7 +1621,7 @@ func KernelDensityDeviceNone() Option {
 	return With("device", None())
 }
 
-var kernelDensityFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kernelDensityFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *KernelDensity) Fit(x Array, opts ...CallOption) error {
@@ -1566,7 +1629,7 @@ func (e *KernelDensity) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var kernelDensityScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var kernelDensityScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *KernelDensity) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1577,7 +1640,7 @@ func (e *KernelDensity) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var kernelDensityScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kernelDensityScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X.
 func (e *KernelDensity) Score(x Array, opts ...CallOption) (float64, error) {
@@ -1611,6 +1674,15 @@ func (e *DBSCAN) base() *Model {
 // NewDBSCAN makes a DBSCAN from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDBSCAN(opts ...Option) (*DBSCAN, error) {
 	m, err := newModel("DBSCAN", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &DBSCAN{m}, nil
+}
+
+// RestoreDBSCAN makes a DBSCAN again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreDBSCAN(s *SavedState) (*DBSCAN, error) {
+	m, err := restoreModel("DBSCAN", s)
 	if err != nil {
 		return nil, err
 	}
@@ -1682,7 +1754,7 @@ func DBSCANDeviceNone() Option {
 	return With("device", None())
 }
 
-var dBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var dBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *DBSCAN) Fit(x Array, opts ...CallOption) error {
@@ -1690,7 +1762,7 @@ func (e *DBSCAN) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var dBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var dBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
 func (e *DBSCAN) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -1701,7 +1773,7 @@ func (e *DBSCAN) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error)
 	return out.(*Matrix[int32]), nil
 }
 
-var dBSCANPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var dBSCANPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *DBSCAN) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -1749,6 +1821,15 @@ func (e *LinearDiscriminantAnalysis) base() *Model {
 // NewLinearDiscriminantAnalysis makes a LinearDiscriminantAnalysis from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearDiscriminantAnalysis(opts ...Option) (*LinearDiscriminantAnalysis, error) {
 	m, err := newModel("LinearDiscriminantAnalysis", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LinearDiscriminantAnalysis{m}, nil
+}
+
+// RestoreLinearDiscriminantAnalysis makes a LinearDiscriminantAnalysis again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLinearDiscriminantAnalysis(s *SavedState) (*LinearDiscriminantAnalysis, error) {
+	m, err := restoreModel("LinearDiscriminantAnalysis", s)
 	if err != nil {
 		return nil, err
 	}
@@ -1810,22 +1891,22 @@ func LinearDiscriminantAnalysisDeviceNone() Option {
 	return With("device", None())
 }
 
-var linearDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var linearDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *LinearDiscriminantAnalysis) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(linearDiscriminantAnalysisFitMethod, x, y, opts)
 	return err
 }
 
-var linearDiscriminantAnalysisPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var linearDiscriminantAnalysisPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *LinearDiscriminantAnalysis) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(linearDiscriminantAnalysisPredictMethod, x, opts)
 }
 
-var linearDiscriminantAnalysisPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var linearDiscriminantAnalysisPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *LinearDiscriminantAnalysis) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1836,7 +1917,7 @@ func (e *LinearDiscriminantAnalysis) PredictProba(x Array, opts ...CallOption) (
 	return out.(*Matrix[float32]), nil
 }
 
-var linearDiscriminantAnalysisPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var linearDiscriminantAnalysisPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictLogProba returns the Python method predict_log_proba's output for X, one row per row of X.
 func (e *LinearDiscriminantAnalysis) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1847,7 +1928,7 @@ func (e *LinearDiscriminantAnalysis) PredictLogProba(x Array, opts ...CallOption
 	return out.(*Matrix[float32]), nil
 }
 
-var linearDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var linearDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictJointLogProba returns the Python method predict_joint_log_proba's output for X, one row per row of X.
 func (e *LinearDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1858,7 +1939,7 @@ func (e *LinearDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...CallO
 	return out.(*Matrix[float32]), nil
 }
 
-var linearDiscriminantAnalysisDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var linearDiscriminantAnalysisDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *LinearDiscriminantAnalysis) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1869,7 +1950,7 @@ func (e *LinearDiscriminantAnalysis) DecisionFunction(x Array, opts ...CallOptio
 	return out.(*Matrix[float32]), nil
 }
 
-var linearDiscriminantAnalysisTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var linearDiscriminantAnalysisTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *LinearDiscriminantAnalysis) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -1880,14 +1961,25 @@ func (e *LinearDiscriminantAnalysis) Transform(x Array, opts ...CallOption) (*Ma
 	return out.(*Matrix[float32]), nil
 }
 
-var linearDiscriminantAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var linearDiscriminantAnalysisFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: true, outDType: Float32, outDefault: Float32, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+func (e *LinearDiscriminantAnalysis) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(linearDiscriminantAnalysisFitTransformMethod, x, y, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var linearDiscriminantAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
+
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *LinearDiscriminantAnalysis) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(linearDiscriminantAnalysisScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *LinearDiscriminantAnalysis) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -1937,7 +2029,7 @@ func (e *LinearDiscriminantAnalysis) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var linearDiscriminantAnalysisInfo = &estimatorInfo{name: "LinearDiscriminantAnalysis", fit: linearDiscriminantAnalysisFitMethod, methods: []*methodInfo{linearDiscriminantAnalysisFitMethod, linearDiscriminantAnalysisPredictMethod, linearDiscriminantAnalysisPredictProbaMethod, linearDiscriminantAnalysisPredictLogProbaMethod, linearDiscriminantAnalysisPredictJointLogProbaMethod, linearDiscriminantAnalysisDecisionFunctionMethod, linearDiscriminantAnalysisTransformMethod, linearDiscriminantAnalysisScoreMethod}, attributes: []string{"classes_", "coef_", "intercept_", "means_", "priors_", "xbar_", "scalings_", "explained_variance_ratio_", "covariance_", "n_features_in_"}}
+var linearDiscriminantAnalysisInfo = &estimatorInfo{name: "LinearDiscriminantAnalysis", fit: linearDiscriminantAnalysisFitMethod, methods: []*methodInfo{linearDiscriminantAnalysisFitMethod, linearDiscriminantAnalysisPredictMethod, linearDiscriminantAnalysisPredictProbaMethod, linearDiscriminantAnalysisPredictLogProbaMethod, linearDiscriminantAnalysisPredictJointLogProbaMethod, linearDiscriminantAnalysisDecisionFunctionMethod, linearDiscriminantAnalysisTransformMethod, linearDiscriminantAnalysisFitTransformMethod, linearDiscriminantAnalysisScoreMethod}, attributes: []string{"classes_", "coef_", "intercept_", "means_", "priors_", "xbar_", "scalings_", "explained_variance_ratio_", "covariance_", "n_features_in_"}}
 
 // QuadraticDiscriminantAnalysis is Quadratic discriminant analysis classifier.
 //
@@ -1954,6 +2046,15 @@ func (e *QuadraticDiscriminantAnalysis) base() *Model {
 // NewQuadraticDiscriminantAnalysis makes a QuadraticDiscriminantAnalysis from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewQuadraticDiscriminantAnalysis(opts ...Option) (*QuadraticDiscriminantAnalysis, error) {
 	m, err := newModel("QuadraticDiscriminantAnalysis", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &QuadraticDiscriminantAnalysis{m}, nil
+}
+
+// RestoreQuadraticDiscriminantAnalysis makes a QuadraticDiscriminantAnalysis again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreQuadraticDiscriminantAnalysis(s *SavedState) (*QuadraticDiscriminantAnalysis, error) {
+	m, err := restoreModel("QuadraticDiscriminantAnalysis", s)
 	if err != nil {
 		return nil, err
 	}
@@ -2010,22 +2111,22 @@ func QuadraticDiscriminantAnalysisDeviceNone() Option {
 	return With("device", None())
 }
 
-var quadraticDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var quadraticDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *QuadraticDiscriminantAnalysis) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(quadraticDiscriminantAnalysisFitMethod, x, y, opts)
 	return err
 }
 
-var quadraticDiscriminantAnalysisPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var quadraticDiscriminantAnalysisPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *QuadraticDiscriminantAnalysis) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(quadraticDiscriminantAnalysisPredictMethod, x, opts)
 }
 
-var quadraticDiscriminantAnalysisPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var quadraticDiscriminantAnalysisPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *QuadraticDiscriminantAnalysis) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -2036,7 +2137,7 @@ func (e *QuadraticDiscriminantAnalysis) PredictProba(x Array, opts ...CallOption
 	return out.(*Matrix[float32]), nil
 }
 
-var quadraticDiscriminantAnalysisPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var quadraticDiscriminantAnalysisPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictLogProba returns the Python method predict_log_proba's output for X, one row per row of X.
 func (e *QuadraticDiscriminantAnalysis) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -2047,7 +2148,7 @@ func (e *QuadraticDiscriminantAnalysis) PredictLogProba(x Array, opts ...CallOpt
 	return out.(*Matrix[float32]), nil
 }
 
-var quadraticDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var quadraticDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictJointLogProba returns the Python method predict_joint_log_proba's output for X, one row per row of X.
 func (e *QuadraticDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -2058,7 +2159,7 @@ func (e *QuadraticDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...Ca
 	return out.(*Matrix[float32]), nil
 }
 
-var quadraticDiscriminantAnalysisDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var quadraticDiscriminantAnalysisDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *QuadraticDiscriminantAnalysis) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -2069,14 +2170,14 @@ func (e *QuadraticDiscriminantAnalysis) DecisionFunction(x Array, opts ...CallOp
 	return out.(*Matrix[float32]), nil
 }
 
-var quadraticDiscriminantAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var quadraticDiscriminantAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *QuadraticDiscriminantAnalysis) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(quadraticDiscriminantAnalysisScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *QuadraticDiscriminantAnalysis) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -2128,6 +2229,15 @@ func (e *ExtraTreesClassifier) base() *Model {
 // NewExtraTreesClassifier makes a ExtraTreesClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExtraTreesClassifier(opts ...Option) (*ExtraTreesClassifier, error) {
 	m, err := newModel("ExtraTreesClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &ExtraTreesClassifier{m}, nil
+}
+
+// RestoreExtraTreesClassifier makes a ExtraTreesClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreExtraTreesClassifier(s *SavedState) (*ExtraTreesClassifier, error) {
+	m, err := restoreModel("ExtraTreesClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -2269,22 +2379,22 @@ func ExtraTreesClassifierNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var extraTreesClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var extraTreesClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *ExtraTreesClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(extraTreesClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *ExtraTreesClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(extraTreesClassifierPredictMethod, x, opts)
 }
 
-var extraTreesClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var extraTreesClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *ExtraTreesClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -2295,9 +2405,9 @@ func (e *ExtraTreesClassifier) PredictProba(x Array, opts ...CallOption) (*Matri
 	return out.(*Matrix[float32]), nil
 }
 
-var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *ExtraTreesClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(extraTreesClassifierScoreMethod, x, y, opts)
 }
@@ -2312,7 +2422,7 @@ func (e *ExtraTreesClassifier) NClasses() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_classes_")
 }
 
-// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *ExtraTreesClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -2334,6 +2444,15 @@ func (e *ExtraTreesRegressor) base() *Model {
 // NewExtraTreesRegressor makes a ExtraTreesRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewExtraTreesRegressor(opts ...Option) (*ExtraTreesRegressor, error) {
 	m, err := newModel("ExtraTreesRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &ExtraTreesRegressor{m}, nil
+}
+
+// RestoreExtraTreesRegressor makes a ExtraTreesRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreExtraTreesRegressor(s *SavedState) (*ExtraTreesRegressor, error) {
+	m, err := restoreModel("ExtraTreesRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -2470,7 +2589,7 @@ func ExtraTreesRegressorNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var extraTreesRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var extraTreesRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *ExtraTreesRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -2478,7 +2597,7 @@ func (e *ExtraTreesRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *ExtraTreesRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -2489,7 +2608,7 @@ func (e *ExtraTreesRegressor) Predict(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float32]), nil
 }
 
-var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *ExtraTreesRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -2518,6 +2637,15 @@ func (e *RandomForestClassifier) base() *Model {
 // NewRandomForestClassifier makes a RandomForestClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomForestClassifier(opts ...Option) (*RandomForestClassifier, error) {
 	m, err := newModel("RandomForestClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &RandomForestClassifier{m}, nil
+}
+
+// RestoreRandomForestClassifier makes a RandomForestClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreRandomForestClassifier(s *SavedState) (*RandomForestClassifier, error) {
+	m, err := restoreModel("RandomForestClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -2669,9 +2797,9 @@ func RandomForestClassifierInferenceEngine(v string) Option {
 	return With("inference_engine", Str(v))
 }
 
-var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row. Its keyword options: RandomForestClassifierFitFeatureImportances.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RandomForestClassifierFitFeatureImportances.
 func (e *RandomForestClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(randomForestClassifierFitMethod, x, y, opts)
 	return err
@@ -2682,14 +2810,14 @@ func RandomForestClassifierFitFeatureImportances(v bool) CallOption {
 	return Keyword("feature_importances", Bool(v))
 }
 
-var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *RandomForestClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(randomForestClassifierPredictMethod, x, opts)
 }
 
-var randomForestClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var randomForestClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -2700,9 +2828,9 @@ func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Mat
 	return out.(*Matrix[float32]), nil
 }
 
-var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *RandomForestClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(randomForestClassifierScoreMethod, x, y, opts)
 }
@@ -2722,7 +2850,7 @@ func (e *RandomForestClassifier) NClasses() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_classes_")
 }
 
-// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *RandomForestClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -2754,6 +2882,15 @@ func (e *RandomForestRegressor) base() *Model {
 // NewRandomForestRegressor makes a RandomForestRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRandomForestRegressor(opts ...Option) (*RandomForestRegressor, error) {
 	m, err := newModel("RandomForestRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &RandomForestRegressor{m}, nil
+}
+
+// RestoreRandomForestRegressor makes a RandomForestRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreRandomForestRegressor(s *SavedState) (*RandomForestRegressor, error) {
+	m, err := restoreModel("RandomForestRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -2900,7 +3037,7 @@ func RandomForestRegressorInferenceEngine(v string) Option {
 	return With("inference_engine", Str(v))
 }
 
-var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RandomForestRegressorFitFeatureImportances.
 func (e *RandomForestRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -2913,7 +3050,7 @@ func RandomForestRegressorFitFeatureImportances(v bool) CallOption {
 	return Keyword("feature_importances", Bool(v))
 }
 
-var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *RandomForestRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -2924,7 +3061,7 @@ func (e *RandomForestRegressor) Predict(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *RandomForestRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -2968,6 +3105,15 @@ func (e *GaussianProcessRegressor) base() *Model {
 // NewGaussianProcessRegressor makes a GaussianProcessRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianProcessRegressor(opts ...Option) (*GaussianProcessRegressor, error) {
 	m, err := newModel("GaussianProcessRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &GaussianProcessRegressor{m}, nil
+}
+
+// RestoreGaussianProcessRegressor makes a GaussianProcessRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreGaussianProcessRegressor(s *SavedState) (*GaussianProcessRegressor, error) {
+	m, err := restoreModel("GaussianProcessRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -3044,7 +3190,7 @@ func GaussianProcessRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var gaussianProcessRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianProcessRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *GaussianProcessRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -3052,7 +3198,7 @@ func (e *GaussianProcessRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var gaussianProcessRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var gaussianProcessRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *GaussianProcessRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -3063,7 +3209,7 @@ func (e *GaussianProcessRegressor) Predict(x Array, opts ...CallOption) (*Matrix
 	return out.(*Matrix[float32]), nil
 }
 
-var gaussianProcessRegressorPredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var gaussianProcessRegressorPredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // PredictStd returns the Python method predict_std's output for X, one row per row of X.
 func (e *GaussianProcessRegressor) PredictStd(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -3074,7 +3220,7 @@ func (e *GaussianProcessRegressor) PredictStd(x Array, opts ...CallOption) (*Mat
 	return out.(*Matrix[float32]), nil
 }
 
-var gaussianProcessRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianProcessRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *GaussianProcessRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -3143,6 +3289,15 @@ func (e *GaussianProcessClassifier) base() *Model {
 // NewGaussianProcessClassifier makes a GaussianProcessClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianProcessClassifier(opts ...Option) (*GaussianProcessClassifier, error) {
 	m, err := newModel("GaussianProcessClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &GaussianProcessClassifier{m}, nil
+}
+
+// RestoreGaussianProcessClassifier makes a GaussianProcessClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreGaussianProcessClassifier(s *SavedState) (*GaussianProcessClassifier, error) {
+	m, err := restoreModel("GaussianProcessClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -3224,22 +3379,22 @@ func GaussianProcessClassifierDeviceNone() Option {
 	return With("device", None())
 }
 
-var gaussianProcessClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianProcessClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *GaussianProcessClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianProcessClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var gaussianProcessClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var gaussianProcessClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *GaussianProcessClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(gaussianProcessClassifierPredictMethod, x, opts)
 }
 
-var gaussianProcessClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianProcessClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *GaussianProcessClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
@@ -3250,14 +3405,14 @@ func (e *GaussianProcessClassifier) PredictProba(x Array, opts ...CallOption) (*
 	return out.(*Matrix[float64]), nil
 }
 
-var gaussianProcessClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianProcessClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *GaussianProcessClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianProcessClassifierScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: The class labels, in sorted order. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The class labels, in sorted order. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *GaussianProcessClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -3299,6 +3454,15 @@ func (e *AgglomerativeClustering) base() *Model {
 // NewAgglomerativeClustering makes a AgglomerativeClustering from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAgglomerativeClustering(opts ...Option) (*AgglomerativeClustering, error) {
 	m, err := newModel("AgglomerativeClustering", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &AgglomerativeClustering{m}, nil
+}
+
+// RestoreAgglomerativeClustering makes a AgglomerativeClustering again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreAgglomerativeClustering(s *SavedState) (*AgglomerativeClustering, error) {
+	m, err := restoreModel("AgglomerativeClustering", s)
 	if err != nil {
 		return nil, err
 	}
@@ -3370,7 +3534,7 @@ func AgglomerativeClusteringPredictionData(v bool) Option {
 	return With("prediction_data", Bool(v))
 }
 
-var agglomerativeClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var agglomerativeClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *AgglomerativeClustering) Fit(x Array, opts ...CallOption) error {
@@ -3378,7 +3542,7 @@ func (e *AgglomerativeClustering) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var agglomerativeClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var agglomerativeClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *AgglomerativeClustering) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -3389,7 +3553,7 @@ func (e *AgglomerativeClustering) FitPredict(x Array, opts ...CallOption) (*Matr
 	return out.(*Matrix[int32]), nil
 }
 
-var agglomerativeClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var agglomerativeClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *AgglomerativeClustering) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -3452,6 +3616,15 @@ func (e *IsolationForest) base() *Model {
 // NewIsolationForest makes a IsolationForest from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIsolationForest(opts ...Option) (*IsolationForest, error) {
 	m, err := newModel("IsolationForest", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &IsolationForest{m}, nil
+}
+
+// RestoreIsolationForest makes a IsolationForest again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreIsolationForest(s *SavedState) (*IsolationForest, error) {
+	m, err := restoreModel("IsolationForest", s)
 	if err != nil {
 		return nil, err
 	}
@@ -3543,7 +3716,7 @@ func IsolationForestDeviceNone() Option {
 	return With("device", None())
 }
 
-var isolationForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var isolationForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
@@ -3551,7 +3724,7 @@ func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var isolationForestScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var isolationForestScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *IsolationForest) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -3562,7 +3735,7 @@ func (e *IsolationForest) ScoreSamples(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var isolationForestDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var isolationForestDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *IsolationForest) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -3573,7 +3746,7 @@ func (e *IsolationForest) DecisionFunction(x Array, opts ...CallOption) (*Matrix
 	return out.(*Matrix[float32]), nil
 }
 
-var isolationForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var isolationForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *IsolationForest) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -3584,7 +3757,7 @@ func (e *IsolationForest) Predict(x Array, opts ...CallOption) (*Matrix[int32], 
 	return out.(*Matrix[int32]), nil
 }
 
-var isolationForestFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var isolationForestFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *IsolationForest) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -3627,6 +3800,15 @@ func (e *Nystroem) base() *Model {
 // NewNystroem makes a Nystroem from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNystroem(opts ...Option) (*Nystroem, error) {
 	m, err := newModel("Nystroem", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Nystroem{m}, nil
+}
+
+// RestoreNystroem makes a Nystroem again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreNystroem(s *SavedState) (*Nystroem, error) {
+	m, err := restoreModel("Nystroem", s)
 	if err != nil {
 		return nil, err
 	}
@@ -3688,7 +3870,7 @@ func NystroemNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *Nystroem) Fit(x Array, opts ...CallOption) error {
@@ -3696,11 +3878,22 @@ func (e *Nystroem) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var nystroemTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var nystroemTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *Nystroem) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nystroemTransformMethod, x, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var nystroemFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *Nystroem) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(nystroemFitTransformMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -3742,7 +3935,7 @@ func (e *Nystroem) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var nystroemInfo = &estimatorInfo{name: "Nystroem", fit: nystroemFitMethod, methods: []*methodInfo{nystroemFitMethod, nystroemTransformMethod}, attributes: []string{"components_", "component_indices_", "normalization_", "eigenvalues_", "eigenvectors_", "sweeps_", "n_features_in_"}}
+var nystroemInfo = &estimatorInfo{name: "Nystroem", fit: nystroemFitMethod, methods: []*methodInfo{nystroemFitMethod, nystroemTransformMethod, nystroemFitTransformMethod}, attributes: []string{"components_", "component_indices_", "normalization_", "eigenvalues_", "eigenvectors_", "sweeps_", "n_features_in_"}}
 
 // RBFSampler is Approximate the RBF kernel with random Fourier features.
 //
@@ -3759,6 +3952,15 @@ func (e *RBFSampler) base() *Model {
 // NewRBFSampler makes a RBFSampler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRBFSampler(opts ...Option) (*RBFSampler, error) {
 	m, err := newModel("RBFSampler", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &RBFSampler{m}, nil
+}
+
+// RestoreRBFSampler makes a RBFSampler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreRBFSampler(s *SavedState) (*RBFSampler, error) {
+	m, err := restoreModel("RBFSampler", s)
 	if err != nil {
 		return nil, err
 	}
@@ -3790,7 +3992,7 @@ func RBFSamplerNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *RBFSampler) Fit(x Array, opts ...CallOption) error {
@@ -3798,11 +4000,22 @@ func (e *RBFSampler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var rBFSamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var rBFSamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *RBFSampler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(rBFSamplerTransformMethod, x, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var rBFSamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *RBFSampler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(rBFSamplerFitTransformMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -3834,7 +4047,7 @@ func (e *RBFSampler) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var rBFSamplerInfo = &estimatorInfo{name: "RBFSampler", fit: rBFSamplerFitMethod, methods: []*methodInfo{rBFSamplerFitMethod, rBFSamplerTransformMethod}, attributes: []string{"random_weights_", "random_offset_", "sigma_", "scale_", "n_features_in_"}}
+var rBFSamplerInfo = &estimatorInfo{name: "RBFSampler", fit: rBFSamplerFitMethod, methods: []*methodInfo{rBFSamplerFitMethod, rBFSamplerTransformMethod, rBFSamplerFitTransformMethod}, attributes: []string{"random_weights_", "random_offset_", "sigma_", "scale_", "n_features_in_"}}
 
 // KernelRidge is Kernel ridge regression.
 //
@@ -3851,6 +4064,15 @@ func (e *KernelRidge) base() *Model {
 // NewKernelRidge makes a KernelRidge from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKernelRidge(opts ...Option) (*KernelRidge, error) {
 	m, err := newModel("KernelRidge", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KernelRidge{m}, nil
+}
+
+// RestoreKernelRidge makes a KernelRidge again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreKernelRidge(s *SavedState) (*KernelRidge, error) {
+	m, err := restoreModel("KernelRidge", s)
 	if err != nil {
 		return nil, err
 	}
@@ -3897,7 +4119,7 @@ func KernelRidgeNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var kernelRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kernelRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *KernelRidge) Fit(x, y Array, opts ...CallOption) error {
@@ -3905,7 +4127,7 @@ func (e *KernelRidge) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var kernelRidgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var kernelRidgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *KernelRidge) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -3916,7 +4138,7 @@ func (e *KernelRidge) Predict(x Array, opts ...CallOption) (*Matrix[float32], er
 	return out.(*Matrix[float32]), nil
 }
 
-var kernelRidgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kernelRidgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *KernelRidge) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -3965,6 +4187,15 @@ func (e *SVC) base() *Model {
 // NewSVC makes a SVC from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSVC(opts ...Option) (*SVC, error) {
 	m, err := newModel("SVC", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SVC{m}, nil
+}
+
+// RestoreSVC makes a SVC again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSVC(s *SavedState) (*SVC, error) {
+	m, err := restoreModel("SVC", s)
 	if err != nil {
 		return nil, err
 	}
@@ -4066,15 +4297,15 @@ func SVCNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var sVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *SVC) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sVCFitMethod, x, y, opts)
 	return err
 }
 
-var sVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *SVC) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -4085,14 +4316,14 @@ func (e *SVC) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], e
 	return out.(*Matrix[float32]), nil
 }
 
-var sVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var sVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *SVC) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(sVCPredictMethod, x, opts)
 }
 
-var sVCPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sVCPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *SVC) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
@@ -4103,14 +4334,14 @@ func (e *SVC) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error
 	return out.(*Matrix[float64]), nil
 }
 
-var sVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *SVC) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(sVCScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: The distinct labels, sorted ascending. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The distinct labels, sorted ascending. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *SVC) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -4188,6 +4419,15 @@ func NewSVR(opts ...Option) (*SVR, error) {
 	return &SVR{m}, nil
 }
 
+// RestoreSVR makes a SVR again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSVR(s *SavedState) (*SVR, error) {
+	m, err := restoreModel("SVR", s)
+	if err != nil {
+		return nil, err
+	}
+	return &SVR{m}, nil
+}
+
 // SVRKernel sets kernel: The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows. One of 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed', 'tanimoto', 'minmax'. Default: 'rbf'.
 func SVRKernel(v string) Option {
 	return With("kernel", Str(v))
@@ -4258,7 +4498,7 @@ func SVRNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var sVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *SVR) Fit(x, y Array, opts ...CallOption) error {
@@ -4266,7 +4506,7 @@ func (e *SVR) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var sVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var sVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *SVR) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -4277,7 +4517,7 @@ func (e *SVR) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return out.(*Matrix[float32]), nil
 }
 
-var sVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *SVR) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -4341,6 +4581,15 @@ func (e *KMeans) base() *Model {
 // NewKMeans makes a KMeans from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKMeans(opts ...Option) (*KMeans, error) {
 	m, err := newModel("KMeans", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KMeans{m}, nil
+}
+
+// RestoreKMeans makes a KMeans again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreKMeans(s *SavedState) (*KMeans, error) {
+	m, err := restoreModel("KMeans", s)
 	if err != nil {
 		return nil, err
 	}
@@ -4427,7 +4676,7 @@ func KMeansDeviceNone() Option {
 	return With("device", None())
 }
 
-var kMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *KMeans) Fit(x Array, opts ...CallOption) error {
@@ -4435,7 +4684,7 @@ func (e *KMeans) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var kMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var kMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *KMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -4446,7 +4695,7 @@ func (e *KMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	return out.(*Matrix[int32]), nil
 }
 
-var kMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var kMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
 func (e *KMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -4457,7 +4706,7 @@ func (e *KMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error)
 	return out.(*Matrix[int32]), nil
 }
 
-var kMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var kMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *KMeans) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -4468,7 +4717,18 @@ func (e *KMeans) Transform(x Array, opts ...CallOption) (*Matrix[float32], error
 	return out.(*Matrix[float32]), nil
 }
 
-var kMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+func (e *KMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(kMeansFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var kMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X.
 func (e *KMeans) Score(x Array, opts ...CallOption) (float64, error) {
@@ -4500,7 +4760,7 @@ func (e *KMeans) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var kMeansInfo = &estimatorInfo{name: "KMeans", fit: kMeansFitMethod, methods: []*methodInfo{kMeansFitMethod, kMeansPredictMethod, kMeansFitPredictMethod, kMeansTransformMethod, kMeansScoreMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_iter_", "n_features_in_"}}
+var kMeansInfo = &estimatorInfo{name: "KMeans", fit: kMeansFitMethod, methods: []*methodInfo{kMeansFitMethod, kMeansPredictMethod, kMeansFitPredictMethod, kMeansTransformMethod, kMeansFitTransformMethod, kMeansScoreMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_iter_", "n_features_in_"}}
 
 // LinearRegression is Ordinary least squares linear regression.
 //
@@ -4517,6 +4777,15 @@ func (e *LinearRegression) base() *Model {
 // NewLinearRegression makes a LinearRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearRegression(opts ...Option) (*LinearRegression, error) {
 	m, err := newModel("LinearRegression", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LinearRegression{m}, nil
+}
+
+// RestoreLinearRegression makes a LinearRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLinearRegression(s *SavedState) (*LinearRegression, error) {
+	m, err := restoreModel("LinearRegression", s)
 	if err != nil {
 		return nil, err
 	}
@@ -4548,7 +4817,7 @@ func LinearRegressionDeviceNone() Option {
 	return With("device", None())
 }
 
-var linearRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var linearRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *LinearRegression) Fit(x, y Array, opts ...CallOption) error {
@@ -4556,7 +4825,7 @@ func (e *LinearRegression) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var linearRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var linearRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *LinearRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -4605,6 +4874,15 @@ func NewRidge(opts ...Option) (*Ridge, error) {
 	return &Ridge{m}, nil
 }
 
+// RestoreRidge makes a Ridge again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreRidge(s *SavedState) (*Ridge, error) {
+	m, err := restoreModel("Ridge", s)
+	if err != nil {
+		return nil, err
+	}
+	return &Ridge{m}, nil
+}
+
 // RidgeAlpha sets alpha: Regularization strength, non-negative. Default: 1.0.
 func RidgeAlpha(v float64) Option {
 	return With("alpha", Float(v))
@@ -4645,7 +4923,7 @@ func RidgeDeviceNone() Option {
 	return With("device", None())
 }
 
-var ridgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var ridgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
@@ -4653,7 +4931,7 @@ func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var ridgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var ridgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *Ridge) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -4696,6 +4974,15 @@ func (e *LinearSVC) base() *Model {
 // NewLinearSVC makes a LinearSVC from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearSVC(opts ...Option) (*LinearSVC, error) {
 	m, err := newModel("LinearSVC", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LinearSVC{m}, nil
+}
+
+// RestoreLinearSVC makes a LinearSVC again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLinearSVC(s *SavedState) (*LinearSVC, error) {
+	m, err := restoreModel("LinearSVC", s)
 	if err != nil {
 		return nil, err
 	}
@@ -4772,15 +5059,15 @@ func LinearSVCNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var linearSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var linearSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *LinearSVC) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(linearSVCFitMethod, x, y, opts)
 	return err
 }
 
-var linearSVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var linearSVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *LinearSVC) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -4791,16 +5078,16 @@ func (e *LinearSVC) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var linearSVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var linearSVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *LinearSVC) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(linearSVCPredictMethod, x, opts)
 }
 
-var linearSVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var linearSVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *LinearSVC) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(linearSVCScoreMethod, x, y, opts)
 }
@@ -4830,7 +5117,7 @@ func (e *LinearSVC) Retcode() (float64, error) {
 	return attributeScalar[float64](e.base(), "retcode_")
 }
 
-// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *LinearSVC) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -4857,6 +5144,15 @@ func (e *LinearSVR) base() *Model {
 // NewLinearSVR makes a LinearSVR from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLinearSVR(opts ...Option) (*LinearSVR, error) {
 	m, err := newModel("LinearSVR", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LinearSVR{m}, nil
+}
+
+// RestoreLinearSVR makes a LinearSVR again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLinearSVR(s *SavedState) (*LinearSVR, error) {
+	m, err := restoreModel("LinearSVR", s)
 	if err != nil {
 		return nil, err
 	}
@@ -4928,7 +5224,7 @@ func LinearSVRNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var linearSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var linearSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *LinearSVR) Fit(x, y Array, opts ...CallOption) error {
@@ -4936,7 +5232,7 @@ func (e *LinearSVR) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var linearSVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var linearSVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *LinearSVR) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -4947,7 +5243,7 @@ func (e *LinearSVR) Predict(x Array, opts ...CallOption) (*Matrix[float32], erro
 	return out.(*Matrix[float32]), nil
 }
 
-var linearSVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var linearSVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *LinearSVR) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -5001,6 +5297,15 @@ func (e *LogisticRegression) base() *Model {
 // NewLogisticRegression makes a LogisticRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLogisticRegression(opts ...Option) (*LogisticRegression, error) {
 	m, err := newModel("LogisticRegression", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LogisticRegression{m}, nil
+}
+
+// RestoreLogisticRegression makes a LogisticRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLogisticRegression(s *SavedState) (*LogisticRegression, error) {
+	m, err := restoreModel("LogisticRegression", s)
 	if err != nil {
 		return nil, err
 	}
@@ -5082,15 +5387,15 @@ func LogisticRegressionDeviceNone() Option {
 	return With("device", None())
 }
 
-var logisticRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var logisticRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *LogisticRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(logisticRegressionFitMethod, x, y, opts)
 	return err
 }
 
-var logisticRegressionDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var logisticRegressionDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *LogisticRegression) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -5101,14 +5406,14 @@ func (e *LogisticRegression) DecisionFunction(x Array, opts ...CallOption) (*Mat
 	return out.(*Matrix[float32]), nil
 }
 
-var logisticRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int64, outVector: true}
+var logisticRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int64, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *LogisticRegression) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(logisticRegressionPredictMethod, x, opts)
 }
 
-var logisticRegressionPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var logisticRegressionPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *LogisticRegression) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
@@ -5119,9 +5424,9 @@ func (e *LogisticRegression) PredictProba(x Array, opts ...CallOption) (*Matrix[
 	return out.(*Matrix[float64]), nil
 }
 
-var logisticRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var logisticRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *LogisticRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(logisticRegressionScoreMethod, x, y, opts)
 }
@@ -5151,7 +5456,7 @@ func (e *LogisticRegression) Retcode() (float64, error) {
 	return attributeScalar[float64](e.base(), "retcode_")
 }
 
-// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *LogisticRegression) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -5178,6 +5483,15 @@ func (e *QNRegressor) base() *Model {
 // NewQNRegressor makes a QNRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewQNRegressor(opts ...Option) (*QNRegressor, error) {
 	m, err := newModel("QNRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &QNRegressor{m}, nil
+}
+
+// RestoreQNRegressor makes a QNRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreQNRegressor(s *SavedState) (*QNRegressor, error) {
+	m, err := restoreModel("QNRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -5264,7 +5578,7 @@ func QNRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var qNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var qNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *QNRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -5272,7 +5586,7 @@ func (e *QNRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var qNRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var qNRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *QNRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -5283,7 +5597,7 @@ func (e *QNRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], er
 	return out.(*Matrix[float32]), nil
 }
 
-var qNRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var qNRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *QNRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -5337,6 +5651,15 @@ func (e *UMAP) base() *Model {
 // NewUMAP makes a UMAP from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewUMAP(opts ...Option) (*UMAP, error) {
 	m, err := newModel("UMAP", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &UMAP{m}, nil
+}
+
+// RestoreUMAP makes a UMAP again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreUMAP(s *SavedState) (*UMAP, error) {
+	m, err := restoreModel("UMAP", s)
 	if err != nil {
 		return nil, err
 	}
@@ -5488,7 +5811,7 @@ func UMAPDeviceNone() Option {
 	return With("device", None())
 }
 
-var uMAPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var uMAPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: UMAPFitGraph.
 func (e *UMAP) Fit(x, y Array, opts ...CallOption) error {
@@ -5506,7 +5829,18 @@ func UMAPFitGraphNone() CallOption {
 	return Keyword("graph", None())
 }
 
-var uMAPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var uMAPFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+func (e *UMAP) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(uMAPFitTransformMethod, x, y, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var uMAPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *UMAP) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -5542,7 +5876,7 @@ func (e *UMAP) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var uMAPInfo = &estimatorInfo{name: "UMAP", fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPTransformMethod}, attributes: []string{"embedding_", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_"}}
+var uMAPInfo = &estimatorInfo{name: "UMAP", fit: uMAPFitMethod, methods: []*methodInfo{uMAPFitMethod, uMAPFitTransformMethod, uMAPTransformMethod}, attributes: []string{"embedding_", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_"}}
 
 // GaussianMixture is Gaussian mixture model fitted by expectation-maximization.
 //
@@ -5559,6 +5893,15 @@ func (e *GaussianMixture) base() *Model {
 // NewGaussianMixture makes a GaussianMixture from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianMixture(opts ...Option) (*GaussianMixture, error) {
 	m, err := newModel("GaussianMixture", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &GaussianMixture{m}, nil
+}
+
+// RestoreGaussianMixture makes a GaussianMixture again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreGaussianMixture(s *SavedState) (*GaussianMixture, error) {
+	m, err := restoreModel("GaussianMixture", s)
 	if err != nil {
 		return nil, err
 	}
@@ -5660,7 +6003,7 @@ func GaussianMixtureDeviceNone() Option {
 	return With("device", None())
 }
 
-var gaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *GaussianMixture) Fit(x Array, opts ...CallOption) error {
@@ -5668,7 +6011,7 @@ func (e *GaussianMixture) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var gaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var gaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *GaussianMixture) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -5679,7 +6022,7 @@ func (e *GaussianMixture) FitPredict(x Array, opts ...CallOption) (*Matrix[int32
 	return out.(*Matrix[int32]), nil
 }
 
-var gaussianMixturePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var gaussianMixturePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *GaussianMixture) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -5690,7 +6033,7 @@ func (e *GaussianMixture) Predict(x Array, opts ...CallOption) (*Matrix[int32], 
 	return out.(*Matrix[int32]), nil
 }
 
-var gaussianMixturePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var gaussianMixturePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *GaussianMixture) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -5701,7 +6044,7 @@ func (e *GaussianMixture) PredictProba(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var gaussianMixtureScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var gaussianMixtureScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *GaussianMixture) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -5712,7 +6055,7 @@ func (e *GaussianMixture) ScoreSamples(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var gaussianMixtureScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianMixtureScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X.
 func (e *GaussianMixture) Score(x Array, opts ...CallOption) (float64, error) {
@@ -5776,6 +6119,15 @@ func (e *MLPRegressor) base() *Model {
 // NewMLPRegressor makes a MLPRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMLPRegressor(opts ...Option) (*MLPRegressor, error) {
 	m, err := newModel("MLPRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &MLPRegressor{m}, nil
+}
+
+// RestoreMLPRegressor makes a MLPRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMLPRegressor(s *SavedState) (*MLPRegressor, error) {
+	m, err := restoreModel("MLPRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -5922,7 +6274,7 @@ func MLPRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var mLPRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var mLPRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *MLPRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -5930,7 +6282,7 @@ func (e *MLPRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var mLPRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var mLPRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several).
 func (e *MLPRegressor) PartialFit(x, y Array, opts ...CallOption) error {
@@ -5938,7 +6290,7 @@ func (e *MLPRegressor) PartialFit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var mLPRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var mLPRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *MLPRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -5949,7 +6301,7 @@ func (e *MLPRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], e
 	return out.(*Matrix[float32]), nil
 }
 
-var mLPRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var mLPRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *MLPRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -6013,6 +6365,15 @@ func (e *MLPClassifier) base() *Model {
 // NewMLPClassifier makes a MLPClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMLPClassifier(opts ...Option) (*MLPClassifier, error) {
 	m, err := newModel("MLPClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &MLPClassifier{m}, nil
+}
+
+// RestoreMLPClassifier makes a MLPClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMLPClassifier(s *SavedState) (*MLPClassifier, error) {
+	m, err := restoreModel("MLPClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -6159,22 +6520,22 @@ func MLPClassifierDeviceNone() Option {
 	return With("device", None())
 }
 
-var mLPClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var mLPClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *MLPClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(mLPClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var mLPClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var mLPClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *MLPClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(mLPClassifierPredictMethod, x, opts)
 }
 
-var mLPClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var mLPClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *MLPClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6185,14 +6546,14 @@ func (e *MLPClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var mLPClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var mLPClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *MLPClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(mLPClassifierScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *MLPClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -6260,6 +6621,15 @@ func NewGaussianNB(opts ...Option) (*GaussianNB, error) {
 	return &GaussianNB{m}, nil
 }
 
+// RestoreGaussianNB makes a GaussianNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreGaussianNB(s *SavedState) (*GaussianNB, error) {
+	m, err := restoreModel("GaussianNB", s)
+	if err != nil {
+		return nil, err
+	}
+	return &GaussianNB{m}, nil
+}
+
 // GaussianNBPriors sets priors: Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data. Default: None.
 func GaussianNBPriors(v ...float64) Option {
 	return With("priors", Numbers(v...))
@@ -6295,22 +6665,22 @@ func GaussianNBDeviceNone() Option {
 	return With("device", None())
 }
 
-var gaussianNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *GaussianNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianNBFitMethod, x, y, opts)
 	return err
 }
 
-var gaussianNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var gaussianNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *GaussianNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(gaussianNBPredictMethod, x, opts)
 }
 
-var gaussianNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var gaussianNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *GaussianNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6321,7 +6691,7 @@ func (e *GaussianNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32]
 	return out.(*Matrix[float32]), nil
 }
 
-var gaussianNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var gaussianNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictLogProba returns the Python method predict_log_proba's output for X, one row per row of X.
 func (e *GaussianNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6332,7 +6702,7 @@ func (e *GaussianNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var gaussianNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var gaussianNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictJointLogProba returns the Python method predict_joint_log_proba's output for X, one row per row of X.
 func (e *GaussianNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6343,14 +6713,14 @@ func (e *GaussianNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[
 	return out.(*Matrix[float32]), nil
 }
 
-var gaussianNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *GaussianNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianNBScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *GaussianNB) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -6408,6 +6778,15 @@ func NewMultinomialNB(opts ...Option) (*MultinomialNB, error) {
 	return &MultinomialNB{m}, nil
 }
 
+// RestoreMultinomialNB makes a MultinomialNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMultinomialNB(s *SavedState) (*MultinomialNB, error) {
+	m, err := restoreModel("MultinomialNB", s)
+	if err != nil {
+		return nil, err
+	}
+	return &MultinomialNB{m}, nil
+}
+
 // MultinomialNBAlpha sets alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
 func MultinomialNBAlpha(v float64) Option {
 	return With("alpha", Float(v))
@@ -6443,22 +6822,22 @@ func MultinomialNBDeviceNone() Option {
 	return With("device", None())
 }
 
-var multinomialNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var multinomialNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *MultinomialNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(multinomialNBFitMethod, x, y, opts)
 	return err
 }
 
-var multinomialNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var multinomialNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *MultinomialNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(multinomialNBPredictMethod, x, opts)
 }
 
-var multinomialNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var multinomialNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *MultinomialNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6469,7 +6848,7 @@ func (e *MultinomialNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var multinomialNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var multinomialNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictLogProba returns the Python method predict_log_proba's output for X, one row per row of X.
 func (e *MultinomialNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6480,7 +6859,7 @@ func (e *MultinomialNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var multinomialNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var multinomialNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictJointLogProba returns the Python method predict_joint_log_proba's output for X, one row per row of X.
 func (e *MultinomialNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6491,14 +6870,14 @@ func (e *MultinomialNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matr
 	return out.(*Matrix[float32]), nil
 }
 
-var multinomialNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var multinomialNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *MultinomialNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(multinomialNBScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *MultinomialNB) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -6551,6 +6930,15 @@ func NewBernoulliNB(opts ...Option) (*BernoulliNB, error) {
 	return &BernoulliNB{m}, nil
 }
 
+// RestoreBernoulliNB makes a BernoulliNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreBernoulliNB(s *SavedState) (*BernoulliNB, error) {
+	m, err := restoreModel("BernoulliNB", s)
+	if err != nil {
+		return nil, err
+	}
+	return &BernoulliNB{m}, nil
+}
+
 // BernoulliNBAlpha sets alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
 func BernoulliNBAlpha(v float64) Option {
 	return With("alpha", Float(v))
@@ -6596,22 +6984,22 @@ func BernoulliNBDeviceNone() Option {
 	return With("device", None())
 }
 
-var bernoulliNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var bernoulliNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *BernoulliNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(bernoulliNBFitMethod, x, y, opts)
 	return err
 }
 
-var bernoulliNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var bernoulliNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *BernoulliNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(bernoulliNBPredictMethod, x, opts)
 }
 
-var bernoulliNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var bernoulliNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *BernoulliNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6622,7 +7010,7 @@ func (e *BernoulliNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32
 	return out.(*Matrix[float32]), nil
 }
 
-var bernoulliNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var bernoulliNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictLogProba returns the Python method predict_log_proba's output for X, one row per row of X.
 func (e *BernoulliNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6633,7 +7021,7 @@ func (e *BernoulliNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float32]), nil
 }
 
-var bernoulliNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var bernoulliNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictJointLogProba returns the Python method predict_joint_log_proba's output for X, one row per row of X.
 func (e *BernoulliNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6644,14 +7032,14 @@ func (e *BernoulliNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix
 	return out.(*Matrix[float32]), nil
 }
 
-var bernoulliNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var bernoulliNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *BernoulliNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(bernoulliNBScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *BernoulliNB) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -6704,6 +7092,15 @@ func NewComplementNB(opts ...Option) (*ComplementNB, error) {
 	return &ComplementNB{m}, nil
 }
 
+// RestoreComplementNB makes a ComplementNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreComplementNB(s *SavedState) (*ComplementNB, error) {
+	m, err := restoreModel("ComplementNB", s)
+	if err != nil {
+		return nil, err
+	}
+	return &ComplementNB{m}, nil
+}
+
 // ComplementNBAlpha sets alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
 func ComplementNBAlpha(v float64) Option {
 	return With("alpha", Float(v))
@@ -6744,22 +7141,22 @@ func ComplementNBDeviceNone() Option {
 	return With("device", None())
 }
 
-var complementNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var complementNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *ComplementNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(complementNBFitMethod, x, y, opts)
 	return err
 }
 
-var complementNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var complementNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *ComplementNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(complementNBPredictMethod, x, opts)
 }
 
-var complementNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var complementNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *ComplementNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6770,7 +7167,7 @@ func (e *ComplementNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float3
 	return out.(*Matrix[float32]), nil
 }
 
-var complementNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var complementNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictLogProba returns the Python method predict_log_proba's output for X, one row per row of X.
 func (e *ComplementNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6781,7 +7178,7 @@ func (e *ComplementNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var complementNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var complementNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictJointLogProba returns the Python method predict_joint_log_proba's output for X, one row per row of X.
 func (e *ComplementNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6792,14 +7189,14 @@ func (e *ComplementNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matri
 	return out.(*Matrix[float32]), nil
 }
 
-var complementNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var complementNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *ComplementNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(complementNBScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *ComplementNB) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -6852,6 +7249,15 @@ func NewCategoricalNB(opts ...Option) (*CategoricalNB, error) {
 	return &CategoricalNB{m}, nil
 }
 
+// RestoreCategoricalNB makes a CategoricalNB again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreCategoricalNB(s *SavedState) (*CategoricalNB, error) {
+	m, err := restoreModel("CategoricalNB", s)
+	if err != nil {
+		return nil, err
+	}
+	return &CategoricalNB{m}, nil
+}
+
 // CategoricalNBAlpha sets alpha: Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused. Default: 1.0.
 func CategoricalNBAlpha(v float64) Option {
 	return With("alpha", Float(v))
@@ -6892,22 +7298,22 @@ func CategoricalNBDeviceNone() Option {
 	return With("device", None())
 }
 
-var categoricalNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var categoricalNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *CategoricalNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(categoricalNBFitMethod, x, y, opts)
 	return err
 }
 
-var categoricalNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var categoricalNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *CategoricalNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(categoricalNBPredictMethod, x, opts)
 }
 
-var categoricalNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var categoricalNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *CategoricalNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6918,7 +7324,7 @@ func (e *CategoricalNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var categoricalNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var categoricalNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictLogProba returns the Python method predict_log_proba's output for X, one row per row of X.
 func (e *CategoricalNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6929,7 +7335,7 @@ func (e *CategoricalNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var categoricalNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var categoricalNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictJointLogProba returns the Python method predict_joint_log_proba's output for X, one row per row of X.
 func (e *CategoricalNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -6940,14 +7346,14 @@ func (e *CategoricalNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matr
 	return out.(*Matrix[float32]), nil
 }
 
-var categoricalNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var categoricalNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *CategoricalNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(categoricalNBScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *CategoricalNB) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -6989,6 +7395,15 @@ func (e *NearestNeighbors) base() *Model {
 // NewNearestNeighbors makes a NearestNeighbors from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNearestNeighbors(opts ...Option) (*NearestNeighbors, error) {
 	m, err := newModel("NearestNeighbors", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &NearestNeighbors{m}, nil
+}
+
+// RestoreNearestNeighbors makes a NearestNeighbors again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreNearestNeighbors(s *SavedState) (*NearestNeighbors, error) {
+	m, err := restoreModel("NearestNeighbors", s)
 	if err != nil {
 		return nil, err
 	}
@@ -7050,7 +7465,7 @@ func NearestNeighborsDeviceNone() Option {
 	return With("device", None())
 }
 
-var nearestNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var nearestNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *NearestNeighbors) Fit(x Array, opts ...CallOption) error {
@@ -7085,6 +7500,15 @@ func (e *KNeighborsClassifier) base() *Model {
 // NewKNeighborsClassifier makes a KNeighborsClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKNeighborsClassifier(opts ...Option) (*KNeighborsClassifier, error) {
 	m, err := newModel("KNeighborsClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KNeighborsClassifier{m}, nil
+}
+
+// RestoreKNeighborsClassifier makes a KNeighborsClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreKNeighborsClassifier(s *SavedState) (*KNeighborsClassifier, error) {
+	m, err := restoreModel("KNeighborsClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -7151,22 +7575,22 @@ func KNeighborsClassifierDeviceNone() Option {
 	return With("device", None())
 }
 
-var kNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *KNeighborsClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(kNeighborsClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var kNeighborsClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var kNeighborsClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *KNeighborsClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(kNeighborsClassifierPredictMethod, x, opts)
 }
 
-var kNeighborsClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var kNeighborsClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *KNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7177,14 +7601,14 @@ func (e *KNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*Matri
 	return out.(*Matrix[float32]), nil
 }
 
-var kNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *KNeighborsClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(kNeighborsClassifierScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Sorted unique labels (one list per output for a 2-D `y`). Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Sorted unique labels (one list per output for a 2-D `y`). Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *KNeighborsClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -7216,6 +7640,15 @@ func (e *KNeighborsRegressor) base() *Model {
 // NewKNeighborsRegressor makes a KNeighborsRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKNeighborsRegressor(opts ...Option) (*KNeighborsRegressor, error) {
 	m, err := newModel("KNeighborsRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KNeighborsRegressor{m}, nil
+}
+
+// RestoreKNeighborsRegressor makes a KNeighborsRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreKNeighborsRegressor(s *SavedState) (*KNeighborsRegressor, error) {
+	m, err := restoreModel("KNeighborsRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -7282,7 +7715,7 @@ func KNeighborsRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var kNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *KNeighborsRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -7290,7 +7723,7 @@ func (e *KNeighborsRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var kNeighborsRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var kNeighborsRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *KNeighborsRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7301,7 +7734,7 @@ func (e *KNeighborsRegressor) Predict(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float32]), nil
 }
 
-var kNeighborsRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kNeighborsRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *KNeighborsRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -7335,6 +7768,15 @@ func (e *PLSRegression) base() *Model {
 // NewPLSRegression makes a PLSRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPLSRegression(opts ...Option) (*PLSRegression, error) {
 	m, err := newModel("PLSRegression", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &PLSRegression{m}, nil
+}
+
+// RestorePLSRegression makes a PLSRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePLSRegression(s *SavedState) (*PLSRegression, error) {
+	m, err := restoreModel("PLSRegression", s)
 	if err != nil {
 		return nil, err
 	}
@@ -7386,7 +7828,7 @@ func PLSRegressionDeviceNone() Option {
 	return With("device", None())
 }
 
-var pLSRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var pLSRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *PLSRegression) Fit(x, y Array, opts ...CallOption) error {
@@ -7394,7 +7836,7 @@ func (e *PLSRegression) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var pLSRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var pLSRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *PLSRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7405,7 +7847,7 @@ func (e *PLSRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], 
 	return out.(*Matrix[float32]), nil
 }
 
-var pLSRegressionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var pLSRegressionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *PLSRegression) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7416,7 +7858,7 @@ func (e *PLSRegression) Transform(x Array, opts ...CallOption) (*Matrix[float32]
 	return out.(*Matrix[float32]), nil
 }
 
-var pLSRegressionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var pLSRegressionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *PLSRegression) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7427,7 +7869,7 @@ func (e *PLSRegression) InverseTransform(x Array, opts ...CallOption) (*Matrix[f
 	return out.(*Matrix[float32]), nil
 }
 
-var pLSRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var pLSRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *PLSRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -7517,6 +7959,15 @@ func NewPLSCanonical(opts ...Option) (*PLSCanonical, error) {
 	return &PLSCanonical{m}, nil
 }
 
+// RestorePLSCanonical makes a PLSCanonical again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePLSCanonical(s *SavedState) (*PLSCanonical, error) {
+	m, err := restoreModel("PLSCanonical", s)
+	if err != nil {
+		return nil, err
+	}
+	return &PLSCanonical{m}, nil
+}
+
 // PLSCanonicalNComponents sets n_components: Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Default: 2.
 func PLSCanonicalNComponents(v int64) Option {
 	return With("n_components", Int(v))
@@ -7567,7 +8018,7 @@ func PLSCanonicalDeviceNone() Option {
 	return With("device", None())
 }
 
-var pLSCanonicalFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var pLSCanonicalFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *PLSCanonical) Fit(x, y Array, opts ...CallOption) error {
@@ -7575,7 +8026,7 @@ func (e *PLSCanonical) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var pLSCanonicalPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var pLSCanonicalPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *PLSCanonical) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7586,7 +8037,7 @@ func (e *PLSCanonical) Predict(x Array, opts ...CallOption) (*Matrix[float32], e
 	return out.(*Matrix[float32]), nil
 }
 
-var pLSCanonicalTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var pLSCanonicalTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *PLSCanonical) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7597,7 +8048,7 @@ func (e *PLSCanonical) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var pLSCanonicalInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var pLSCanonicalInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *PLSCanonical) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7608,7 +8059,7 @@ func (e *PLSCanonical) InverseTransform(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var pLSCanonicalScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var pLSCanonicalScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *PLSCanonical) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -7688,6 +8139,15 @@ func NewCCA(opts ...Option) (*CCA, error) {
 	return &CCA{m}, nil
 }
 
+// RestoreCCA makes a CCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreCCA(s *SavedState) (*CCA, error) {
+	m, err := restoreModel("CCA", s)
+	if err != nil {
+		return nil, err
+	}
+	return &CCA{m}, nil
+}
+
 // CCANComponents sets n_components: Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Default: 2.
 func CCANComponents(v int64) Option {
 	return With("n_components", Int(v))
@@ -7733,7 +8193,7 @@ func CCADeviceNone() Option {
 	return With("device", None())
 }
 
-var cCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var cCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *CCA) Fit(x, y Array, opts ...CallOption) error {
@@ -7741,7 +8201,7 @@ func (e *CCA) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var cCAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var cCAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *CCA) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7752,7 +8212,7 @@ func (e *CCA) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return out.(*Matrix[float32]), nil
 }
 
-var cCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var cCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *CCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7763,7 +8223,7 @@ func (e *CCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return out.(*Matrix[float32]), nil
 }
 
-var cCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var cCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *CCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7774,7 +8234,7 @@ func (e *CCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], e
 	return out.(*Matrix[float32]), nil
 }
 
-var cCAScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var cCAScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *CCA) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -7854,6 +8314,15 @@ func NewRobustScaler(opts ...Option) (*RobustScaler, error) {
 	return &RobustScaler{m}, nil
 }
 
+// RestoreRobustScaler makes a RobustScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreRobustScaler(s *SavedState) (*RobustScaler, error) {
+	m, err := restoreModel("RobustScaler", s)
+	if err != nil {
+		return nil, err
+	}
+	return &RobustScaler{m}, nil
+}
+
 // RobustScalerWithCentering sets with_centering: Subtract the median before scaling. Default: True.
 func RobustScalerWithCentering(v bool) Option {
 	return With("with_centering", Bool(v))
@@ -7899,7 +8368,7 @@ func RobustScalerDeviceNone() Option {
 	return With("device", None())
 }
 
-var robustScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var robustScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *RobustScaler) Fit(x Array, opts ...CallOption) error {
@@ -7907,7 +8376,7 @@ func (e *RobustScaler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var robustScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var robustScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *RobustScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7918,7 +8387,7 @@ func (e *RobustScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var robustScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var robustScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *RobustScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -7967,6 +8436,15 @@ func NewMaxAbsScaler(opts ...Option) (*MaxAbsScaler, error) {
 	return &MaxAbsScaler{m}, nil
 }
 
+// RestoreMaxAbsScaler makes a MaxAbsScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMaxAbsScaler(s *SavedState) (*MaxAbsScaler, error) {
+	m, err := restoreModel("MaxAbsScaler", s)
+	if err != nil {
+		return nil, err
+	}
+	return &MaxAbsScaler{m}, nil
+}
+
 // MaxAbsScalerCopy sets copy: Accepted for scikit-learn compatibility; transform always returns a new array. Default: True.
 func MaxAbsScalerCopy(v bool) Option {
 	return With("copy", Bool(v))
@@ -7992,7 +8470,7 @@ func MaxAbsScalerDeviceNone() Option {
 	return With("device", None())
 }
 
-var maxAbsScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var maxAbsScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *MaxAbsScaler) Fit(x Array, opts ...CallOption) error {
@@ -8000,7 +8478,7 @@ func (e *MaxAbsScaler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var maxAbsScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var maxAbsScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *MaxAbsScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8011,7 +8489,7 @@ func (e *MaxAbsScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var maxAbsScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var maxAbsScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *MaxAbsScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8065,6 +8543,15 @@ func NewBinarizer(opts ...Option) (*Binarizer, error) {
 	return &Binarizer{m}, nil
 }
 
+// RestoreBinarizer makes a Binarizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreBinarizer(s *SavedState) (*Binarizer, error) {
+	m, err := restoreModel("Binarizer", s)
+	if err != nil {
+		return nil, err
+	}
+	return &Binarizer{m}, nil
+}
+
 // BinarizerThreshold sets threshold: Values above this become 1. Default: 0.0.
 func BinarizerThreshold(v float64) Option {
 	return With("threshold", Float(v))
@@ -8085,7 +8572,7 @@ func BinarizerDeviceNone() Option {
 	return With("device", None())
 }
 
-var binarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var binarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *Binarizer) Fit(x Array, opts ...CallOption) error {
@@ -8093,7 +8580,7 @@ func (e *Binarizer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var binarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var binarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X. Its keyword options: BinarizerTransformCopy.
 func (e *Binarizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8114,7 +8601,7 @@ func BinarizerTransformCopyNone() CallOption {
 	return Keyword("copy", None())
 }
 
-var binarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var binarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *Binarizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8153,6 +8640,15 @@ func NewNormalizer(opts ...Option) (*Normalizer, error) {
 	return &Normalizer{m}, nil
 }
 
+// RestoreNormalizer makes a Normalizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreNormalizer(s *SavedState) (*Normalizer, error) {
+	m, err := restoreModel("Normalizer", s)
+	if err != nil {
+		return nil, err
+	}
+	return &Normalizer{m}, nil
+}
+
 // NormalizerNorm sets norm: Norm used for each row. One of 'l1', 'l2', 'max'. Default: 'l2'.
 func NormalizerNorm(v string) Option {
 	return With("norm", Str(v))
@@ -8173,7 +8669,7 @@ func NormalizerDeviceNone() Option {
 	return With("device", None())
 }
 
-var normalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var normalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *Normalizer) Fit(x Array, opts ...CallOption) error {
@@ -8181,7 +8677,7 @@ func (e *Normalizer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var normalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var normalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X. Its keyword options: NormalizerTransformCopy.
 func (e *Normalizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8202,7 +8698,7 @@ func NormalizerTransformCopyNone() CallOption {
 	return Keyword("copy", None())
 }
 
-var normalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var normalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *Normalizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8241,6 +8737,15 @@ func NewPolynomialFeatures(opts ...Option) (*PolynomialFeatures, error) {
 	return &PolynomialFeatures{m}, nil
 }
 
+// RestorePolynomialFeatures makes a PolynomialFeatures again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePolynomialFeatures(s *SavedState) (*PolynomialFeatures, error) {
+	m, err := restoreModel("PolynomialFeatures", s)
+	if err != nil {
+		return nil, err
+	}
+	return &PolynomialFeatures{m}, nil
+}
+
 // PolynomialFeaturesDegree sets degree (int|tuple: give a Value, such as Int, Float, Str, Dict or None): Largest degree, or `(min_degree, max_degree)`. Default: 2.
 func PolynomialFeaturesDegree(v Value) Option {
 	return With("degree", v)
@@ -8271,7 +8776,7 @@ func PolynomialFeaturesDeviceNone() Option {
 	return With("device", None())
 }
 
-var polynomialFeaturesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var polynomialFeaturesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *PolynomialFeatures) Fit(x Array, opts ...CallOption) error {
@@ -8279,11 +8784,22 @@ func (e *PolynomialFeatures) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var polynomialFeaturesTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var polynomialFeaturesTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *PolynomialFeatures) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(polynomialFeaturesTransformMethod, x, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var polynomialFeaturesFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *PolynomialFeatures) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(polynomialFeaturesFitTransformMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -8300,7 +8816,7 @@ func (e *PolynomialFeatures) NOutputFeatures() (float64, error) {
 	return attributeScalar[float64](e.base(), "n_output_features_")
 }
 
-var polynomialFeaturesInfo = &estimatorInfo{name: "PolynomialFeatures", fit: polynomialFeaturesFitMethod, methods: []*methodInfo{polynomialFeaturesFitMethod, polynomialFeaturesTransformMethod}, attributes: []string{"n_features_in_", "n_output_features_"}}
+var polynomialFeaturesInfo = &estimatorInfo{name: "PolynomialFeatures", fit: polynomialFeaturesFitMethod, methods: []*methodInfo{polynomialFeaturesFitMethod, polynomialFeaturesTransformMethod, polynomialFeaturesFitTransformMethod}, attributes: []string{"n_features_in_", "n_output_features_"}}
 
 // QuantileTransformer is Map each feature to a uniform or normal distribution through its quantiles.
 //
@@ -8317,6 +8833,15 @@ func (e *QuantileTransformer) base() *Model {
 // NewQuantileTransformer makes a QuantileTransformer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewQuantileTransformer(opts ...Option) (*QuantileTransformer, error) {
 	m, err := newModel("QuantileTransformer", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &QuantileTransformer{m}, nil
+}
+
+// RestoreQuantileTransformer makes a QuantileTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreQuantileTransformer(s *SavedState) (*QuantileTransformer, error) {
+	m, err := restoreModel("QuantileTransformer", s)
 	if err != nil {
 		return nil, err
 	}
@@ -8373,7 +8898,7 @@ func QuantileTransformerDeviceNone() Option {
 	return With("device", None())
 }
 
-var quantileTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var quantileTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *QuantileTransformer) Fit(x Array, opts ...CallOption) error {
@@ -8381,7 +8906,7 @@ func (e *QuantileTransformer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var quantileTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var quantileTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *QuantileTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8392,7 +8917,7 @@ func (e *QuantileTransformer) Transform(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var quantileTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var quantileTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *QuantileTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8403,7 +8928,7 @@ func (e *QuantileTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix
 	return out.(*Matrix[float32]), nil
 }
 
-var quantileTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var quantileTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *QuantileTransformer) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8457,6 +8982,15 @@ func NewPowerTransformer(opts ...Option) (*PowerTransformer, error) {
 	return &PowerTransformer{m}, nil
 }
 
+// RestorePowerTransformer makes a PowerTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePowerTransformer(s *SavedState) (*PowerTransformer, error) {
+	m, err := restoreModel("PowerTransformer", s)
+	if err != nil {
+		return nil, err
+	}
+	return &PowerTransformer{m}, nil
+}
+
 // PowerTransformerMethod sets method: `'box-cox'` requires strictly positive data (`ValueError` otherwise). One of 'yeo-johnson', 'box-cox'. Default: 'yeo-johnson'.
 func PowerTransformerMethod(v string) Option {
 	return With("method", Str(v))
@@ -8482,7 +9016,7 @@ func PowerTransformerDeviceNone() Option {
 	return With("device", None())
 }
 
-var powerTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var powerTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *PowerTransformer) Fit(x Array, opts ...CallOption) error {
@@ -8490,7 +9024,7 @@ func (e *PowerTransformer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var powerTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var powerTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *PowerTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8501,7 +9035,7 @@ func (e *PowerTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var powerTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var powerTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *PowerTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8512,7 +9046,7 @@ func (e *PowerTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var powerTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var powerTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *PowerTransformer) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8550,6 +9084,15 @@ func (e *SimpleImputer) base() *Model {
 // NewSimpleImputer makes a SimpleImputer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSimpleImputer(opts ...Option) (*SimpleImputer, error) {
 	m, err := newModel("SimpleImputer", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SimpleImputer{m}, nil
+}
+
+// RestoreSimpleImputer makes a SimpleImputer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSimpleImputer(s *SavedState) (*SimpleImputer, error) {
+	m, err := restoreModel("SimpleImputer", s)
 	if err != nil {
 		return nil, err
 	}
@@ -8606,7 +9149,7 @@ func SimpleImputerDeviceNone() Option {
 	return With("device", None())
 }
 
-var simpleImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var simpleImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *SimpleImputer) Fit(x Array, opts ...CallOption) error {
@@ -8614,11 +9157,22 @@ func (e *SimpleImputer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var simpleImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var simpleImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *SimpleImputer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(simpleImputerTransformMethod, x, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var simpleImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *SimpleImputer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(simpleImputerFitTransformMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -8635,7 +9189,7 @@ func (e *SimpleImputer) Statistics() ([]float32, error) {
 	return attributeVector[float32](e.base(), "statistics_")
 }
 
-var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod}, attributes: []string{"n_features_in_", "statistics_"}}
+var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", fit: simpleImputerFitMethod, methods: []*methodInfo{simpleImputerFitMethod, simpleImputerTransformMethod, simpleImputerFitTransformMethod}, attributes: []string{"n_features_in_", "statistics_"}}
 
 // KBinsDiscretizer is Bin continuous features into intervals.
 //
@@ -8652,6 +9206,15 @@ func (e *KBinsDiscretizer) base() *Model {
 // NewKBinsDiscretizer makes a KBinsDiscretizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKBinsDiscretizer(opts ...Option) (*KBinsDiscretizer, error) {
 	m, err := newModel("KBinsDiscretizer", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KBinsDiscretizer{m}, nil
+}
+
+// RestoreKBinsDiscretizer makes a KBinsDiscretizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreKBinsDiscretizer(s *SavedState) (*KBinsDiscretizer, error) {
+	m, err := restoreModel("KBinsDiscretizer", s)
 	if err != nil {
 		return nil, err
 	}
@@ -8718,7 +9281,7 @@ func KBinsDiscretizerDeviceNone() Option {
 	return With("device", None())
 }
 
-var kBinsDiscretizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kBinsDiscretizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *KBinsDiscretizer) Fit(x Array, opts ...CallOption) error {
@@ -8726,7 +9289,7 @@ func (e *KBinsDiscretizer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var kBinsDiscretizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var kBinsDiscretizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *KBinsDiscretizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8737,7 +9300,18 @@ func (e *KBinsDiscretizer) Transform(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var kBinsDiscretizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var kBinsDiscretizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+func (e *KBinsDiscretizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(kBinsDiscretizerFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var kBinsDiscretizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *KBinsDiscretizer) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8753,7 +9327,7 @@ func (e *KBinsDiscretizer) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var kBinsDiscretizerInfo = &estimatorInfo{name: "KBinsDiscretizer", fit: kBinsDiscretizerFitMethod, methods: []*methodInfo{kBinsDiscretizerFitMethod, kBinsDiscretizerTransformMethod, kBinsDiscretizerInverseTransformMethod}, attributes: []string{"n_features_in_"}}
+var kBinsDiscretizerInfo = &estimatorInfo{name: "KBinsDiscretizer", fit: kBinsDiscretizerFitMethod, methods: []*methodInfo{kBinsDiscretizerFitMethod, kBinsDiscretizerTransformMethod, kBinsDiscretizerFitTransformMethod, kBinsDiscretizerInverseTransformMethod}, attributes: []string{"n_features_in_"}}
 
 // SplineTransformer is Generate B-spline basis features for each feature.
 //
@@ -8770,6 +9344,15 @@ func (e *SplineTransformer) base() *Model {
 // NewSplineTransformer makes a SplineTransformer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSplineTransformer(opts ...Option) (*SplineTransformer, error) {
 	m, err := newModel("SplineTransformer", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SplineTransformer{m}, nil
+}
+
+// RestoreSplineTransformer makes a SplineTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSplineTransformer(s *SavedState) (*SplineTransformer, error) {
+	m, err := restoreModel("SplineTransformer", s)
 	if err != nil {
 		return nil, err
 	}
@@ -8826,7 +9409,7 @@ func SplineTransformerDeviceNone() Option {
 	return With("device", None())
 }
 
-var splineTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var splineTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *SplineTransformer) Fit(x Array, opts ...CallOption) error {
@@ -8834,11 +9417,22 @@ func (e *SplineTransformer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var splineTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var splineTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *SplineTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(splineTransformerTransformMethod, x, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var splineTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+func (e *SplineTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(splineTransformerFitTransformMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -8855,7 +9449,7 @@ func (e *SplineTransformer) NFeaturesOut() (float64, error) {
 	return attributeScalar[float64](e.base(), "n_features_out_")
 }
 
-var splineTransformerInfo = &estimatorInfo{name: "SplineTransformer", fit: splineTransformerFitMethod, methods: []*methodInfo{splineTransformerFitMethod, splineTransformerTransformMethod}, attributes: []string{"n_features_in_", "n_features_out_"}}
+var splineTransformerInfo = &estimatorInfo{name: "SplineTransformer", fit: splineTransformerFitMethod, methods: []*methodInfo{splineTransformerFitMethod, splineTransformerTransformMethod, splineTransformerFitTransformMethod}, attributes: []string{"n_features_in_", "n_features_out_"}}
 
 // OrdinalEncoder is Encode numeric categorical features as integer codes.
 //
@@ -8872,6 +9466,15 @@ func (e *OrdinalEncoder) base() *Model {
 // NewOrdinalEncoder makes a OrdinalEncoder from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOrdinalEncoder(opts ...Option) (*OrdinalEncoder, error) {
 	m, err := newModel("OrdinalEncoder", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &OrdinalEncoder{m}, nil
+}
+
+// RestoreOrdinalEncoder makes a OrdinalEncoder again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreOrdinalEncoder(s *SavedState) (*OrdinalEncoder, error) {
+	m, err := restoreModel("OrdinalEncoder", s)
 	if err != nil {
 		return nil, err
 	}
@@ -8938,7 +9541,7 @@ func OrdinalEncoderDeviceNone() Option {
 	return With("device", None())
 }
 
-var ordinalEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var ordinalEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *OrdinalEncoder) Fit(x Array, opts ...CallOption) error {
@@ -8946,7 +9549,7 @@ func (e *OrdinalEncoder) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var ordinalEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var ordinalEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *OrdinalEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8957,7 +9560,7 @@ func (e *OrdinalEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32
 	return out.(*Matrix[float32]), nil
 }
 
-var ordinalEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var ordinalEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *OrdinalEncoder) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -8968,7 +9571,7 @@ func (e *OrdinalEncoder) FitTransform(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float32]), nil
 }
 
-var ordinalEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var ordinalEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *OrdinalEncoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9001,6 +9604,15 @@ func (e *OneHotEncoder) base() *Model {
 // NewOneHotEncoder makes a OneHotEncoder from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOneHotEncoder(opts ...Option) (*OneHotEncoder, error) {
 	m, err := newModel("OneHotEncoder", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &OneHotEncoder{m}, nil
+}
+
+// RestoreOneHotEncoder makes a OneHotEncoder again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreOneHotEncoder(s *SavedState) (*OneHotEncoder, error) {
+	m, err := restoreModel("OneHotEncoder", s)
 	if err != nil {
 		return nil, err
 	}
@@ -9067,7 +9679,7 @@ func OneHotEncoderDeviceNone() Option {
 	return With("device", None())
 }
 
-var oneHotEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var oneHotEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *OneHotEncoder) Fit(x Array, opts ...CallOption) error {
@@ -9075,7 +9687,7 @@ func (e *OneHotEncoder) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var oneHotEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var oneHotEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *OneHotEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9086,7 +9698,18 @@ func (e *OneHotEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32]
 	return out.(*Matrix[float32]), nil
 }
 
-var oneHotEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var oneHotEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *OneHotEncoder) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(oneHotEncoderFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var oneHotEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *OneHotEncoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9102,7 +9725,7 @@ func (e *OneHotEncoder) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderInverseTransformMethod}, attributes: []string{"n_features_in_"}}
+var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", fit: oneHotEncoderFitMethod, methods: []*methodInfo{oneHotEncoderFitMethod, oneHotEncoderTransformMethod, oneHotEncoderFitTransformMethod, oneHotEncoderInverseTransformMethod}, attributes: []string{"n_features_in_"}}
 
 // Log1pTransformer is Apply `log(1 + x)` to every value.
 //
@@ -9119,6 +9742,15 @@ func (e *Log1pTransformer) base() *Model {
 // NewLog1pTransformer makes a Log1pTransformer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLog1pTransformer(opts ...Option) (*Log1pTransformer, error) {
 	m, err := newModel("Log1pTransformer", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Log1pTransformer{m}, nil
+}
+
+// RestoreLog1pTransformer makes a Log1pTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLog1pTransformer(s *SavedState) (*Log1pTransformer, error) {
+	m, err := restoreModel("Log1pTransformer", s)
 	if err != nil {
 		return nil, err
 	}
@@ -9145,7 +9777,7 @@ func Log1pTransformerDeviceNone() Option {
 	return With("device", None())
 }
 
-var log1pTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var log1pTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *Log1pTransformer) Fit(x Array, opts ...CallOption) error {
@@ -9153,7 +9785,7 @@ func (e *Log1pTransformer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var log1pTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var log1pTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *Log1pTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9164,7 +9796,7 @@ func (e *Log1pTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var log1pTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var log1pTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *Log1pTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9203,6 +9835,15 @@ func NewArcsinhTransformer(opts ...Option) (*ArcsinhTransformer, error) {
 	return &ArcsinhTransformer{m}, nil
 }
 
+// RestoreArcsinhTransformer makes a ArcsinhTransformer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreArcsinhTransformer(s *SavedState) (*ArcsinhTransformer, error) {
+	m, err := restoreModel("ArcsinhTransformer", s)
+	if err != nil {
+		return nil, err
+	}
+	return &ArcsinhTransformer{m}, nil
+}
+
 // ArcsinhTransformerCofactor sets cofactor: Every value is divided by `cofactor` before the arcsinh. Default: 5.0.
 func ArcsinhTransformerCofactor(v float64) Option {
 	return With("cofactor", Float(v))
@@ -9218,7 +9859,7 @@ func ArcsinhTransformerDeviceNone() Option {
 	return With("device", None())
 }
 
-var arcsinhTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var arcsinhTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *ArcsinhTransformer) Fit(x Array, opts ...CallOption) error {
@@ -9226,7 +9867,7 @@ func (e *ArcsinhTransformer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var arcsinhTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var arcsinhTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *ArcsinhTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9237,7 +9878,7 @@ func (e *ArcsinhTransformer) Transform(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var arcsinhTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var arcsinhTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *ArcsinhTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9248,7 +9889,7 @@ func (e *ArcsinhTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[
 	return out.(*Matrix[float32]), nil
 }
 
-var arcsinhTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var arcsinhTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *ArcsinhTransformer) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9281,6 +9922,15 @@ func (e *TotalCountNormalizer) base() *Model {
 // NewTotalCountNormalizer makes a TotalCountNormalizer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTotalCountNormalizer(opts ...Option) (*TotalCountNormalizer, error) {
 	m, err := newModel("TotalCountNormalizer", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &TotalCountNormalizer{m}, nil
+}
+
+// RestoreTotalCountNormalizer makes a TotalCountNormalizer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreTotalCountNormalizer(s *SavedState) (*TotalCountNormalizer, error) {
+	m, err := restoreModel("TotalCountNormalizer", s)
 	if err != nil {
 		return nil, err
 	}
@@ -9327,7 +9977,7 @@ func TotalCountNormalizerDeviceNone() Option {
 	return With("device", None())
 }
 
-var totalCountNormalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var totalCountNormalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *TotalCountNormalizer) Fit(x Array, opts ...CallOption) error {
@@ -9335,7 +9985,7 @@ func (e *TotalCountNormalizer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var totalCountNormalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var totalCountNormalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *TotalCountNormalizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9346,7 +9996,7 @@ func (e *TotalCountNormalizer) Transform(x Array, opts ...CallOption) (*Matrix[f
 	return out.(*Matrix[float32]), nil
 }
 
-var totalCountNormalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var totalCountNormalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *TotalCountNormalizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9395,6 +10045,15 @@ func NewClippedStandardScaler(opts ...Option) (*ClippedStandardScaler, error) {
 	return &ClippedStandardScaler{m}, nil
 }
 
+// RestoreClippedStandardScaler makes a ClippedStandardScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreClippedStandardScaler(s *SavedState) (*ClippedStandardScaler, error) {
+	m, err := restoreModel("ClippedStandardScaler", s)
+	if err != nil {
+		return nil, err
+	}
+	return &ClippedStandardScaler{m}, nil
+}
+
 // ClippedStandardScalerZeroCenter sets zero_center: Subtract each column's mean before scaling. Default: True.
 func ClippedStandardScalerZeroCenter(v bool) Option {
 	return With("zero_center", Bool(v))
@@ -9420,7 +10079,7 @@ func ClippedStandardScalerDeviceNone() Option {
 	return With("device", None())
 }
 
-var clippedStandardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var clippedStandardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *ClippedStandardScaler) Fit(x Array, opts ...CallOption) error {
@@ -9428,7 +10087,7 @@ func (e *ClippedStandardScaler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var clippedStandardScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var clippedStandardScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *ClippedStandardScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9439,7 +10098,7 @@ func (e *ClippedStandardScaler) Transform(x Array, opts ...CallOption) (*Matrix[
 	return out.(*Matrix[float32]), nil
 }
 
-var clippedStandardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var clippedStandardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *ClippedStandardScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9503,6 +10162,15 @@ func NewRegressOut(opts ...Option) (*RegressOut, error) {
 	return &RegressOut{m}, nil
 }
 
+// RestoreRegressOut makes a RegressOut again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreRegressOut(s *SavedState) (*RegressOut, error) {
+	m, err := restoreModel("RegressOut", s)
+	if err != nil {
+		return nil, err
+	}
+	return &RegressOut{m}, nil
+}
+
 // RegressOutDevice sets device: Where the transformer runs: `'cpu'`, a GPU, or None for the default device. One of 'gpu', 'cpu'. Default: None.
 func RegressOutDevice(v string) Option {
 	return With("device", Str(v))
@@ -9513,7 +10181,7 @@ func RegressOutDeviceNone() Option {
 	return With("device", None())
 }
 
-var regressOutFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var regressOutFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *RegressOut) Fit(x, y Array, opts ...CallOption) error {
@@ -9521,7 +10189,7 @@ func (e *RegressOut) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var regressOutFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var regressOutFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
 func (e *RegressOut) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9585,6 +10253,15 @@ func NewHighlyVariableGenes(opts ...Option) (*HighlyVariableGenes, error) {
 	return &HighlyVariableGenes{m}, nil
 }
 
+// RestoreHighlyVariableGenes makes a HighlyVariableGenes again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreHighlyVariableGenes(s *SavedState) (*HighlyVariableGenes, error) {
+	m, err := restoreModel("HighlyVariableGenes", s)
+	if err != nil {
+		return nil, err
+	}
+	return &HighlyVariableGenes{m}, nil
+}
+
 // HighlyVariableGenesFlavor sets flavor: `'seurat'` and `'cell_ranger'` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; `'seurat_v3'` expects raw counts and ranks genes by their variance after a loess fit of variance on mean. One of 'seurat', 'cell_ranger', 'seurat_v3'. Default: 'seurat'.
 func HighlyVariableGenesFlavor(v string) Option {
 	return With("flavor", Str(v))
@@ -9640,19 +10317,30 @@ func HighlyVariableGenesDeviceNone() Option {
 	return With("device", None())
 }
 
-var highlyVariableGenesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var highlyVariableGenesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *HighlyVariableGenes) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(highlyVariableGenesFitMethod, x, y, opts)
 	return err
 }
 
-var highlyVariableGenesTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var highlyVariableGenesTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *HighlyVariableGenes) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(highlyVariableGenesTransformMethod, x, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var highlyVariableGenesFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: true, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+func (e *HighlyVariableGenes) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(highlyVariableGenesFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -9709,7 +10397,7 @@ func (e *HighlyVariableGenes) HighlyVariableNbatches() ([]int32, error) {
 	return attributeVector[int32](e.base(), "highly_variable_nbatches_")
 }
 
-var highlyVariableGenesInfo = &estimatorInfo{name: "HighlyVariableGenes", fit: highlyVariableGenesFitMethod, methods: []*methodInfo{highlyVariableGenesFitMethod, highlyVariableGenesTransformMethod}, attributes: []string{"n_features_in_", "n_highly_variable_", "means_", "dispersions_", "dispersions_norm_", "variances_", "variances_norm_", "highly_variable_rank_", "highly_variable_", "highly_variable_nbatches_"}}
+var highlyVariableGenesInfo = &estimatorInfo{name: "HighlyVariableGenes", fit: highlyVariableGenesFitMethod, methods: []*methodInfo{highlyVariableGenesFitMethod, highlyVariableGenesTransformMethod, highlyVariableGenesFitTransformMethod}, attributes: []string{"n_features_in_", "n_highly_variable_", "means_", "dispersions_", "dispersions_norm_", "variances_", "variances_norm_", "highly_variable_rank_", "highly_variable_", "highly_variable_nbatches_"}}
 
 // StandardScaler is Standardize features by removing the mean and scaling to unit variance.
 //
@@ -9726,6 +10414,15 @@ func (e *StandardScaler) base() *Model {
 // NewStandardScaler makes a StandardScaler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewStandardScaler(opts ...Option) (*StandardScaler, error) {
 	m, err := newModel("StandardScaler", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &StandardScaler{m}, nil
+}
+
+// RestoreStandardScaler makes a StandardScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreStandardScaler(s *SavedState) (*StandardScaler, error) {
+	m, err := restoreModel("StandardScaler", s)
 	if err != nil {
 		return nil, err
 	}
@@ -9767,7 +10464,7 @@ func StandardScalerDeviceNone() Option {
 	return With("device", None())
 }
 
-var standardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var standardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *StandardScaler) Fit(x Array, opts ...CallOption) error {
@@ -9775,7 +10472,7 @@ func (e *StandardScaler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var standardScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var standardScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X. Its keyword options: StandardScalerTransformCopy.
 func (e *StandardScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9796,7 +10493,7 @@ func StandardScalerTransformCopyNone() CallOption {
 	return Keyword("copy", None())
 }
 
-var standardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var standardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
 func (e *StandardScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9807,7 +10504,7 @@ func (e *StandardScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float32]), nil
 }
 
-var standardScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var standardScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X. Its keyword options: StandardScalerInverseTransformCopy.
 func (e *StandardScaler) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9828,7 +10525,7 @@ func StandardScalerInverseTransformCopyNone() CallOption {
 	return Keyword("copy", None())
 }
 
-var standardScalerPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var standardScalerPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // PartialFit updates the model with one more batch on X (the Python method partial_fit). SampleWeight gives one weight per row.
 func (e *StandardScaler) PartialFit(x Array, opts ...CallOption) error {
@@ -9879,6 +10576,15 @@ func NewMinMaxScaler(opts ...Option) (*MinMaxScaler, error) {
 	return &MinMaxScaler{m}, nil
 }
 
+// RestoreMinMaxScaler makes a MinMaxScaler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMinMaxScaler(s *SavedState) (*MinMaxScaler, error) {
+	m, err := restoreModel("MinMaxScaler", s)
+	if err != nil {
+		return nil, err
+	}
+	return &MinMaxScaler{m}, nil
+}
+
 // MinMaxScalerFeatureRange sets feature_range: Target range `(min, max)`; both finite in float32, with `min < max` after rounding. Default: (0, 1).
 func MinMaxScalerFeatureRange(v ...float64) Option {
 	return With("feature_range", Numbers(v...))
@@ -9914,7 +10620,7 @@ func MinMaxScalerDeviceNone() Option {
 	return With("device", None())
 }
 
-var minMaxScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var minMaxScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *MinMaxScaler) Fit(x Array, opts ...CallOption) error {
@@ -9922,7 +10628,7 @@ func (e *MinMaxScaler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var minMaxScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var minMaxScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *MinMaxScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9933,7 +10639,7 @@ func (e *MinMaxScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var minMaxScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outCols: outColsX, outDType: Float32, outDefault: Float32, outVector: false}
+var minMaxScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *MinMaxScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9944,7 +10650,7 @@ func (e *MinMaxScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float3
 	return out.(*Matrix[float32]), nil
 }
 
-var minMaxScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var minMaxScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *MinMaxScaler) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -9955,7 +10661,7 @@ func (e *MinMaxScaler) InverseTransform(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var minMaxScalerPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var minMaxScalerPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // PartialFit updates the model with one more batch on X (the Python method partial_fit).
 func (e *MinMaxScaler) PartialFit(x Array, opts ...CallOption) error {
@@ -10021,6 +10727,15 @@ func NewVarianceThreshold(opts ...Option) (*VarianceThreshold, error) {
 	return &VarianceThreshold{m}, nil
 }
 
+// RestoreVarianceThreshold makes a VarianceThreshold again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreVarianceThreshold(s *SavedState) (*VarianceThreshold, error) {
+	m, err := restoreModel("VarianceThreshold", s)
+	if err != nil {
+		return nil, err
+	}
+	return &VarianceThreshold{m}, nil
+}
+
 // VarianceThresholdThreshold sets threshold: Columns with variance at or below this are removed. Default: 0.0.
 func VarianceThresholdThreshold(v float64) Option {
 	return With("threshold", Float(v))
@@ -10036,7 +10751,7 @@ func VarianceThresholdDeviceNone() Option {
 	return With("device", None())
 }
 
-var varianceThresholdFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var varianceThresholdFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *VarianceThreshold) Fit(x Array, opts ...CallOption) error {
@@ -10044,11 +10759,22 @@ func (e *VarianceThreshold) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var varianceThresholdTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var varianceThresholdTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *VarianceThreshold) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(varianceThresholdTransformMethod, x, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var varianceThresholdFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *VarianceThreshold) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(varianceThresholdFitTransformMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -10065,7 +10791,7 @@ func (e *VarianceThreshold) Variances() ([]float32, error) {
 	return attributeVector[float32](e.base(), "variances_")
 }
 
-var varianceThresholdInfo = &estimatorInfo{name: "VarianceThreshold", fit: varianceThresholdFitMethod, methods: []*methodInfo{varianceThresholdFitMethod, varianceThresholdTransformMethod}, attributes: []string{"n_features_in_", "variances_"}}
+var varianceThresholdInfo = &estimatorInfo{name: "VarianceThreshold", fit: varianceThresholdFitMethod, methods: []*methodInfo{varianceThresholdFitMethod, varianceThresholdTransformMethod, varianceThresholdFitTransformMethod}, attributes: []string{"n_features_in_", "variances_"}}
 
 // SelectKBest is Select the features with the `k` highest scores.
 //
@@ -10082,6 +10808,15 @@ func (e *SelectKBest) base() *Model {
 // NewSelectKBest makes a SelectKBest from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSelectKBest(opts ...Option) (*SelectKBest, error) {
 	m, err := newModel("SelectKBest", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SelectKBest{m}, nil
+}
+
+// RestoreSelectKBest makes a SelectKBest again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSelectKBest(s *SavedState) (*SelectKBest, error) {
+	m, err := restoreModel("SelectKBest", s)
 	if err != nil {
 		return nil, err
 	}
@@ -10108,7 +10843,7 @@ func SelectKBestDeviceNone() Option {
 	return With("device", None())
 }
 
-var selectKBestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var selectKBestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *SelectKBest) Fit(x, y Array, opts ...CallOption) error {
@@ -10116,11 +10851,22 @@ func (e *SelectKBest) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var selectKBestTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var selectKBestTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *SelectKBest) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(selectKBestTransformMethod, x, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var selectKBestFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+func (e *SelectKBest) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(selectKBestFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -10142,7 +10888,7 @@ func (e *SelectKBest) Pvalues() ([]float32, error) {
 	return attributeVector[float32](e.base(), "pvalues_")
 }
 
-var selectKBestInfo = &estimatorInfo{name: "SelectKBest", fit: selectKBestFitMethod, methods: []*methodInfo{selectKBestFitMethod, selectKBestTransformMethod}, attributes: []string{"n_features_in_", "scores_", "pvalues_"}}
+var selectKBestInfo = &estimatorInfo{name: "SelectKBest", fit: selectKBestFitMethod, methods: []*methodInfo{selectKBestFitMethod, selectKBestTransformMethod, selectKBestFitTransformMethod}, attributes: []string{"n_features_in_", "scores_", "pvalues_"}}
 
 // SGDClassifier is Linear classifier fitted by stochastic gradient descent.
 //
@@ -10159,6 +10905,15 @@ func (e *SGDClassifier) base() *Model {
 // NewSGDClassifier makes a SGDClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSGDClassifier(opts ...Option) (*SGDClassifier, error) {
 	m, err := newModel("SGDClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SGDClassifier{m}, nil
+}
+
+// RestoreSGDClassifier makes a SGDClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSGDClassifier(s *SavedState) (*SGDClassifier, error) {
+	m, err := restoreModel("SGDClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -10310,15 +11065,15 @@ func SGDClassifierDeviceNone() Option {
 	return With("device", None())
 }
 
-var sGDClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sGDClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *SGDClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sGDClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var sGDClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sGDClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *SGDClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -10329,14 +11084,14 @@ func (e *SGDClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[f
 	return out.(*Matrix[float32]), nil
 }
 
-var sGDClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var sGDClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *SGDClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(sGDClassifierPredictMethod, x, opts)
 }
 
-var sGDClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sGDClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *SGDClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -10347,9 +11102,9 @@ func (e *SGDClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var sGDClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sGDClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *SGDClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(sGDClassifierScoreMethod, x, y, opts)
 }
@@ -10379,7 +11134,7 @@ func (e *SGDClassifier) FitLoop() ([]float64, error) {
 	return attributeVector[float64](e.base(), "fit_loop_")
 }
 
-// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *SGDClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -10406,6 +11161,15 @@ func (e *SGDRegressor) base() *Model {
 // NewSGDRegressor makes a SGDRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSGDRegressor(opts ...Option) (*SGDRegressor, error) {
 	m, err := newModel("SGDRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SGDRegressor{m}, nil
+}
+
+// RestoreSGDRegressor makes a SGDRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSGDRegressor(s *SavedState) (*SGDRegressor, error) {
+	m, err := restoreModel("SGDRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -10542,7 +11306,7 @@ func SGDRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var sGDRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sGDRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *SGDRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -10550,7 +11314,7 @@ func (e *SGDRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var sGDRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var sGDRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *SGDRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -10561,7 +11325,7 @@ func (e *SGDRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], e
 	return out.(*Matrix[float32]), nil
 }
 
-var sGDRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sGDRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *SGDRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -10615,6 +11379,15 @@ func (e *Perceptron) base() *Model {
 // NewPerceptron makes a Perceptron from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPerceptron(opts ...Option) (*Perceptron, error) {
 	m, err := newModel("Perceptron", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Perceptron{m}, nil
+}
+
+// RestorePerceptron makes a Perceptron again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePerceptron(s *SavedState) (*Perceptron, error) {
+	m, err := restoreModel("Perceptron", s)
 	if err != nil {
 		return nil, err
 	}
@@ -10746,15 +11519,15 @@ func PerceptronDeviceNone() Option {
 	return With("device", None())
 }
 
-var perceptronFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var perceptronFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *Perceptron) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(perceptronFitMethod, x, y, opts)
 	return err
 }
 
-var perceptronDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var perceptronDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *Perceptron) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -10765,16 +11538,16 @@ func (e *Perceptron) DecisionFunction(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float32]), nil
 }
 
-var perceptronPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var perceptronPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *Perceptron) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(perceptronPredictMethod, x, opts)
 }
 
-var perceptronScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var perceptronScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *Perceptron) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(perceptronScoreMethod, x, y, opts)
 }
@@ -10804,7 +11577,7 @@ func (e *Perceptron) FitLoop() ([]float64, error) {
 	return attributeVector[float64](e.base(), "fit_loop_")
 }
 
-// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *Perceptron) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -10831,6 +11604,15 @@ func (e *PassiveAggressiveClassifier) base() *Model {
 // NewPassiveAggressiveClassifier makes a PassiveAggressiveClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPassiveAggressiveClassifier(opts ...Option) (*PassiveAggressiveClassifier, error) {
 	m, err := newModel("PassiveAggressiveClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &PassiveAggressiveClassifier{m}, nil
+}
+
+// RestorePassiveAggressiveClassifier makes a PassiveAggressiveClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePassiveAggressiveClassifier(s *SavedState) (*PassiveAggressiveClassifier, error) {
+	m, err := restoreModel("PassiveAggressiveClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -10952,15 +11734,15 @@ func PassiveAggressiveClassifierDeviceNone() Option {
 	return With("device", None())
 }
 
-var passiveAggressiveClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var passiveAggressiveClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *PassiveAggressiveClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(passiveAggressiveClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var passiveAggressiveClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var passiveAggressiveClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *PassiveAggressiveClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -10971,16 +11753,16 @@ func (e *PassiveAggressiveClassifier) DecisionFunction(x Array, opts ...CallOpti
 	return out.(*Matrix[float32]), nil
 }
 
-var passiveAggressiveClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var passiveAggressiveClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *PassiveAggressiveClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(passiveAggressiveClassifierPredictMethod, x, opts)
 }
 
-var passiveAggressiveClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var passiveAggressiveClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *PassiveAggressiveClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(passiveAggressiveClassifierScoreMethod, x, y, opts)
 }
@@ -11010,7 +11792,7 @@ func (e *PassiveAggressiveClassifier) FitLoop() ([]float64, error) {
 	return attributeVector[float64](e.base(), "fit_loop_")
 }
 
-// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *PassiveAggressiveClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -11037,6 +11819,15 @@ func (e *PassiveAggressiveRegressor) base() *Model {
 // NewPassiveAggressiveRegressor makes a PassiveAggressiveRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPassiveAggressiveRegressor(opts ...Option) (*PassiveAggressiveRegressor, error) {
 	m, err := newModel("PassiveAggressiveRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &PassiveAggressiveRegressor{m}, nil
+}
+
+// RestorePassiveAggressiveRegressor makes a PassiveAggressiveRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePassiveAggressiveRegressor(s *SavedState) (*PassiveAggressiveRegressor, error) {
+	m, err := restoreModel("PassiveAggressiveRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -11148,7 +11939,7 @@ func PassiveAggressiveRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var passiveAggressiveRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var passiveAggressiveRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *PassiveAggressiveRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -11156,7 +11947,7 @@ func (e *PassiveAggressiveRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var passiveAggressiveRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var passiveAggressiveRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *PassiveAggressiveRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -11167,7 +11958,7 @@ func (e *PassiveAggressiveRegressor) Predict(x Array, opts ...CallOption) (*Matr
 	return out.(*Matrix[float32]), nil
 }
 
-var passiveAggressiveRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var passiveAggressiveRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *PassiveAggressiveRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -11221,6 +12012,15 @@ func (e *SGDOneClassSVM) base() *Model {
 // NewSGDOneClassSVM makes a SGDOneClassSVM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSGDOneClassSVM(opts ...Option) (*SGDOneClassSVM, error) {
 	m, err := newModel("SGDOneClassSVM", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SGDOneClassSVM{m}, nil
+}
+
+// RestoreSGDOneClassSVM makes a SGDOneClassSVM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSGDOneClassSVM(s *SavedState) (*SGDOneClassSVM, error) {
+	m, err := restoreModel("SGDOneClassSVM", s)
 	if err != nil {
 		return nil, err
 	}
@@ -11312,7 +12112,7 @@ func SGDOneClassSVMNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var sGDOneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sGDOneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *SGDOneClassSVM) Fit(x Array, opts ...CallOption) error {
@@ -11320,7 +12120,7 @@ func (e *SGDOneClassSVM) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var sGDOneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var sGDOneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *SGDOneClassSVM) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -11331,7 +12131,7 @@ func (e *SGDOneClassSVM) DecisionFunction(x Array, opts ...CallOption) (*Matrix[
 	return out.(*Matrix[float32]), nil
 }
 
-var sGDOneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var sGDOneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *SGDOneClassSVM) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -11342,7 +12142,7 @@ func (e *SGDOneClassSVM) ScoreSamples(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float32]), nil
 }
 
-var sGDOneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var sGDOneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *SGDOneClassSVM) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -11400,6 +12200,15 @@ func (e *SpectralClustering) base() *Model {
 // NewSpectralClustering makes a SpectralClustering from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSpectralClustering(opts ...Option) (*SpectralClustering, error) {
 	m, err := newModel("SpectralClustering", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SpectralClustering{m}, nil
+}
+
+// RestoreSpectralClustering makes a SpectralClustering again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSpectralClustering(s *SavedState) (*SpectralClustering, error) {
+	m, err := restoreModel("SpectralClustering", s)
 	if err != nil {
 		return nil, err
 	}
@@ -11521,7 +12330,7 @@ func SpectralClusteringPredictionData(v bool) Option {
 	return With("prediction_data", Bool(v))
 }
 
-var spectralClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var spectralClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *SpectralClustering) Fit(x Array, opts ...CallOption) error {
@@ -11529,7 +12338,7 @@ func (e *SpectralClustering) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var spectralClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var spectralClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *SpectralClustering) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -11540,7 +12349,7 @@ func (e *SpectralClustering) FitPredict(x Array, opts ...CallOption) (*Matrix[in
 	return out.(*Matrix[int32]), nil
 }
 
-var spectralClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var spectralClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *SpectralClustering) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -11583,6 +12392,15 @@ func (e *SpectralEmbedding) base() *Model {
 // NewSpectralEmbedding makes a SpectralEmbedding from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSpectralEmbedding(opts ...Option) (*SpectralEmbedding, error) {
 	m, err := newModel("SpectralEmbedding", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SpectralEmbedding{m}, nil
+}
+
+// RestoreSpectralEmbedding makes a SpectralEmbedding again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSpectralEmbedding(s *SavedState) (*SpectralEmbedding, error) {
+	m, err := restoreModel("SpectralEmbedding", s)
 	if err != nil {
 		return nil, err
 	}
@@ -11659,12 +12477,23 @@ func SpectralEmbeddingVerbose(v bool) Option {
 	return With("verbose", Bool(v))
 }
 
-var spectralEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var spectralEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *SpectralEmbedding) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(spectralEmbeddingFitMethod, x, nil, opts)
 	return err
+}
+
+var spectralEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *SpectralEmbedding) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(spectralEmbeddingFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
 }
 
 // Embedding returns the fitted attribute embedding_: The spectral embedding of the training rows.
@@ -11677,7 +12506,7 @@ func (e *SpectralEmbedding) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var spectralEmbeddingInfo = &estimatorInfo{name: "SpectralEmbedding", fit: spectralEmbeddingFitMethod, methods: []*methodInfo{spectralEmbeddingFitMethod}, attributes: []string{"embedding_", "n_features_in_"}}
+var spectralEmbeddingInfo = &estimatorInfo{name: "SpectralEmbedding", fit: spectralEmbeddingFitMethod, methods: []*methodInfo{spectralEmbeddingFitMethod, spectralEmbeddingFitTransformMethod}, attributes: []string{"embedding_", "n_features_in_"}}
 
 // DecisionTreeClassifier is A single classification tree (CART).
 //
@@ -11694,6 +12523,15 @@ func (e *DecisionTreeClassifier) base() *Model {
 // NewDecisionTreeClassifier makes a DecisionTreeClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDecisionTreeClassifier(opts ...Option) (*DecisionTreeClassifier, error) {
 	m, err := newModel("DecisionTreeClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &DecisionTreeClassifier{m}, nil
+}
+
+// RestoreDecisionTreeClassifier makes a DecisionTreeClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreDecisionTreeClassifier(s *SavedState) (*DecisionTreeClassifier, error) {
+	m, err := restoreModel("DecisionTreeClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -11810,22 +12648,22 @@ func DecisionTreeClassifierNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *DecisionTreeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(decisionTreeClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *DecisionTreeClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(decisionTreeClassifierPredictMethod, x, opts)
 }
 
-var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -11836,9 +12674,9 @@ func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Mat
 	return out.(*Matrix[float32]), nil
 }
 
-var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *DecisionTreeClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(decisionTreeClassifierScoreMethod, x, y, opts)
 }
@@ -11853,7 +12691,7 @@ func (e *DecisionTreeClassifier) NClasses() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_classes_")
 }
 
-// Classes returns the fitted attribute classes_: Class labels seen in `fit`. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels seen in `fit`. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *DecisionTreeClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -11875,6 +12713,15 @@ func (e *DecisionTreeRegressor) base() *Model {
 // NewDecisionTreeRegressor makes a DecisionTreeRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDecisionTreeRegressor(opts ...Option) (*DecisionTreeRegressor, error) {
 	m, err := newModel("DecisionTreeRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &DecisionTreeRegressor{m}, nil
+}
+
+// RestoreDecisionTreeRegressor makes a DecisionTreeRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreDecisionTreeRegressor(s *SavedState) (*DecisionTreeRegressor, error) {
+	m, err := restoreModel("DecisionTreeRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -11991,7 +12838,7 @@ func DecisionTreeRegressorNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *DecisionTreeRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -11999,7 +12846,7 @@ func (e *DecisionTreeRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *DecisionTreeRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -12010,7 +12857,7 @@ func (e *DecisionTreeRegressor) Predict(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *DecisionTreeRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -12039,6 +12886,15 @@ func (e *TSNE) base() *Model {
 // NewTSNE makes a TSNE from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTSNE(opts ...Option) (*TSNE, error) {
 	m, err := newModel("TSNE", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &TSNE{m}, nil
+}
+
+// RestoreTSNE makes a TSNE again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreTSNE(s *SavedState) (*TSNE, error) {
+	m, err := restoreModel("TSNE", s)
 	if err != nil {
 		return nil, err
 	}
@@ -12120,12 +12976,23 @@ func TSNENumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *TSNE) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(tSNEFitMethod, x, nil, opts)
 	return err
+}
+
+var tSNEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *TSNE) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(tSNEFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
 }
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
@@ -12153,7 +13020,7 @@ func (e *TSNE) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var tSNEInfo = &estimatorInfo{name: "TSNE", fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod}, attributes: []string{"embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "n_features_in_"}}
+var tSNEInfo = &estimatorInfo{name: "TSNE", fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod, tSNEFitTransformMethod}, attributes: []string{"embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "n_features_in_"}}
 
 // MiniBatchKMeans is Mini-batch k-means clustering.
 //
@@ -12170,6 +13037,15 @@ func (e *MiniBatchKMeans) base() *Model {
 // NewMiniBatchKMeans makes a MiniBatchKMeans from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMiniBatchKMeans(opts ...Option) (*MiniBatchKMeans, error) {
 	m, err := newModel("MiniBatchKMeans", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &MiniBatchKMeans{m}, nil
+}
+
+// RestoreMiniBatchKMeans makes a MiniBatchKMeans again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMiniBatchKMeans(s *SavedState) (*MiniBatchKMeans, error) {
+	m, err := restoreModel("MiniBatchKMeans", s)
 	if err != nil {
 		return nil, err
 	}
@@ -12271,7 +13147,7 @@ func MiniBatchKMeansDeviceNone() Option {
 	return With("device", None())
 }
 
-var miniBatchKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var miniBatchKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *MiniBatchKMeans) Fit(x Array, opts ...CallOption) error {
@@ -12279,7 +13155,7 @@ func (e *MiniBatchKMeans) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var miniBatchKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var miniBatchKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
 func (e *MiniBatchKMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -12290,7 +13166,18 @@ func (e *MiniBatchKMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32
 	return out.(*Matrix[int32]), nil
 }
 
-var miniBatchKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var miniBatchKMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+func (e *MiniBatchKMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(miniBatchKMeansFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var miniBatchKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *MiniBatchKMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -12301,7 +13188,7 @@ func (e *MiniBatchKMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], 
 	return out.(*Matrix[int32]), nil
 }
 
-var miniBatchKMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var miniBatchKMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *MiniBatchKMeans) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -12312,7 +13199,7 @@ func (e *MiniBatchKMeans) Transform(x Array, opts ...CallOption) (*Matrix[float3
 	return out.(*Matrix[float32]), nil
 }
 
-var miniBatchKMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var miniBatchKMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X. SampleWeight gives one weight per row.
 func (e *MiniBatchKMeans) Score(x Array, opts ...CallOption) (float64, error) {
@@ -12354,7 +13241,7 @@ func (e *MiniBatchKMeans) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var miniBatchKMeansInfo = &estimatorInfo{name: "MiniBatchKMeans", fit: miniBatchKMeansFitMethod, methods: []*methodInfo{miniBatchKMeansFitMethod, miniBatchKMeansFitPredictMethod, miniBatchKMeansPredictMethod, miniBatchKMeansTransformMethod, miniBatchKMeansScoreMethod}, attributes: []string{"cluster_centers_", "counts_", "labels_", "inertia_", "n_steps_", "n_iter_", "n_features_in_"}}
+var miniBatchKMeansInfo = &estimatorInfo{name: "MiniBatchKMeans", fit: miniBatchKMeansFitMethod, methods: []*methodInfo{miniBatchKMeansFitMethod, miniBatchKMeansFitPredictMethod, miniBatchKMeansFitTransformMethod, miniBatchKMeansPredictMethod, miniBatchKMeansTransformMethod, miniBatchKMeansScoreMethod}, attributes: []string{"cluster_centers_", "counts_", "labels_", "inertia_", "n_steps_", "n_iter_", "n_features_in_"}}
 
 // BisectingKMeans is Bisecting k-means clustering.
 //
@@ -12371,6 +13258,15 @@ func (e *BisectingKMeans) base() *Model {
 // NewBisectingKMeans makes a BisectingKMeans from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBisectingKMeans(opts ...Option) (*BisectingKMeans, error) {
 	m, err := newModel("BisectingKMeans", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &BisectingKMeans{m}, nil
+}
+
+// RestoreBisectingKMeans makes a BisectingKMeans again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreBisectingKMeans(s *SavedState) (*BisectingKMeans, error) {
+	m, err := restoreModel("BisectingKMeans", s)
 	if err != nil {
 		return nil, err
 	}
@@ -12452,7 +13348,7 @@ func BisectingKMeansDeviceNone() Option {
 	return With("device", None())
 }
 
-var bisectingKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var bisectingKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *BisectingKMeans) Fit(x Array, opts ...CallOption) error {
@@ -12460,7 +13356,7 @@ func (e *BisectingKMeans) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var bisectingKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var bisectingKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
 func (e *BisectingKMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -12471,7 +13367,18 @@ func (e *BisectingKMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32
 	return out.(*Matrix[int32]), nil
 }
 
-var bisectingKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var bisectingKMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+func (e *BisectingKMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(bisectingKMeansFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var bisectingKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *BisectingKMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -12482,7 +13389,7 @@ func (e *BisectingKMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], 
 	return out.(*Matrix[int32]), nil
 }
 
-var bisectingKMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var bisectingKMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *BisectingKMeans) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -12493,7 +13400,7 @@ func (e *BisectingKMeans) Transform(x Array, opts ...CallOption) (*Matrix[float3
 	return out.(*Matrix[float32]), nil
 }
 
-var bisectingKMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var bisectingKMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X. SampleWeight gives one weight per row.
 func (e *BisectingKMeans) Score(x Array, opts ...CallOption) (float64, error) {
@@ -12520,7 +13427,7 @@ func (e *BisectingKMeans) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", fit: bisectingKMeansFitMethod, methods: []*methodInfo{bisectingKMeansFitMethod, bisectingKMeansFitPredictMethod, bisectingKMeansPredictMethod, bisectingKMeansTransformMethod, bisectingKMeansScoreMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_features_in_"}}
+var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", fit: bisectingKMeansFitMethod, methods: []*methodInfo{bisectingKMeansFitMethod, bisectingKMeansFitPredictMethod, bisectingKMeansFitTransformMethod, bisectingKMeansPredictMethod, bisectingKMeansTransformMethod, bisectingKMeansScoreMethod}, attributes: []string{"cluster_centers_", "labels_", "inertia_", "n_features_in_"}}
 
 // MeanShift is Mean shift clustering with a flat kernel.
 //
@@ -12537,6 +13444,15 @@ func (e *MeanShift) base() *Model {
 // NewMeanShift makes a MeanShift from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMeanShift(opts ...Option) (*MeanShift, error) {
 	m, err := newModel("MeanShift", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &MeanShift{m}, nil
+}
+
+// RestoreMeanShift makes a MeanShift again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMeanShift(s *SavedState) (*MeanShift, error) {
+	m, err := restoreModel("MeanShift", s)
 	if err != nil {
 		return nil, err
 	}
@@ -12613,7 +13529,7 @@ func MeanShiftDeviceNone() Option {
 	return With("device", None())
 }
 
-var meanShiftFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var meanShiftFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *MeanShift) Fit(x Array, opts ...CallOption) error {
@@ -12621,7 +13537,7 @@ func (e *MeanShift) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var meanShiftFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var meanShiftFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *MeanShift) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -12632,7 +13548,7 @@ func (e *MeanShift) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], err
 	return out.(*Matrix[int32]), nil
 }
 
-var meanShiftPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var meanShiftPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *MeanShift) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -12680,6 +13596,15 @@ func (e *OPTICS) base() *Model {
 // NewOPTICS makes a OPTICS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOPTICS(opts ...Option) (*OPTICS, error) {
 	m, err := newModel("OPTICS", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &OPTICS{m}, nil
+}
+
+// RestoreOPTICS makes a OPTICS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreOPTICS(s *SavedState) (*OPTICS, error) {
+	m, err := restoreModel("OPTICS", s)
 	if err != nil {
 		return nil, err
 	}
@@ -12796,7 +13721,7 @@ func OPTICSDeviceNone() Option {
 	return With("device", None())
 }
 
-var oPTICSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var oPTICSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *OPTICS) Fit(x Array, opts ...CallOption) error {
@@ -12804,7 +13729,7 @@ func (e *OPTICS) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var oPTICSFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var oPTICSFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *OPTICS) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -12867,6 +13792,15 @@ func (e *AffinityPropagation) base() *Model {
 // NewAffinityPropagation makes a AffinityPropagation from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAffinityPropagation(opts ...Option) (*AffinityPropagation, error) {
 	m, err := newModel("AffinityPropagation", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &AffinityPropagation{m}, nil
+}
+
+// RestoreAffinityPropagation makes a AffinityPropagation again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreAffinityPropagation(s *SavedState) (*AffinityPropagation, error) {
+	m, err := restoreModel("AffinityPropagation", s)
 	if err != nil {
 		return nil, err
 	}
@@ -12938,7 +13872,7 @@ func AffinityPropagationDeviceNone() Option {
 	return With("device", None())
 }
 
-var affinityPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var affinityPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *AffinityPropagation) Fit(x Array, opts ...CallOption) error {
@@ -12946,7 +13880,7 @@ func (e *AffinityPropagation) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var affinityPropagationFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var affinityPropagationFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *AffinityPropagation) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -12957,7 +13891,7 @@ func (e *AffinityPropagation) FitPredict(x Array, opts ...CallOption) (*Matrix[i
 	return out.(*Matrix[int32]), nil
 }
 
-var affinityPropagationPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var affinityPropagationPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *AffinityPropagation) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -13015,6 +13949,15 @@ func (e *BayesianGaussianMixture) base() *Model {
 // NewBayesianGaussianMixture makes a BayesianGaussianMixture from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBayesianGaussianMixture(opts ...Option) (*BayesianGaussianMixture, error) {
 	m, err := newModel("BayesianGaussianMixture", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &BayesianGaussianMixture{m}, nil
+}
+
+// RestoreBayesianGaussianMixture makes a BayesianGaussianMixture again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreBayesianGaussianMixture(s *SavedState) (*BayesianGaussianMixture, error) {
+	m, err := restoreModel("BayesianGaussianMixture", s)
 	if err != nil {
 		return nil, err
 	}
@@ -13151,7 +14094,7 @@ func BayesianGaussianMixtureDeviceNone() Option {
 	return With("device", None())
 }
 
-var bayesianGaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var bayesianGaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *BayesianGaussianMixture) Fit(x Array, opts ...CallOption) error {
@@ -13159,7 +14102,7 @@ func (e *BayesianGaussianMixture) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var bayesianGaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var bayesianGaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *BayesianGaussianMixture) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -13170,7 +14113,7 @@ func (e *BayesianGaussianMixture) FitPredict(x Array, opts ...CallOption) (*Matr
 	return out.(*Matrix[int32]), nil
 }
 
-var bayesianGaussianMixturePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var bayesianGaussianMixturePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *BayesianGaussianMixture) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -13181,7 +14124,7 @@ func (e *BayesianGaussianMixture) Predict(x Array, opts ...CallOption) (*Matrix[
 	return out.(*Matrix[int32]), nil
 }
 
-var bayesianGaussianMixturePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var bayesianGaussianMixturePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *BayesianGaussianMixture) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13192,7 +14135,7 @@ func (e *BayesianGaussianMixture) PredictProba(x Array, opts ...CallOption) (*Ma
 	return out.(*Matrix[float32]), nil
 }
 
-var bayesianGaussianMixtureScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var bayesianGaussianMixtureScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *BayesianGaussianMixture) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13203,7 +14146,7 @@ func (e *BayesianGaussianMixture) ScoreSamples(x Array, opts ...CallOption) (*Ma
 	return out.(*Matrix[float32]), nil
 }
 
-var bayesianGaussianMixtureScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var bayesianGaussianMixtureScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X.
 func (e *BayesianGaussianMixture) Score(x Array, opts ...CallOption) (float64, error) {
@@ -13263,6 +14206,15 @@ func NewIncrementalPCA(opts ...Option) (*IncrementalPCA, error) {
 	return &IncrementalPCA{m}, nil
 }
 
+// RestoreIncrementalPCA makes a IncrementalPCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreIncrementalPCA(s *SavedState) (*IncrementalPCA, error) {
+	m, err := restoreModel("IncrementalPCA", s)
+	if err != nil {
+		return nil, err
+	}
+	return &IncrementalPCA{m}, nil
+}
+
 // IncrementalPCANComponents sets n_components: Number of components to keep; None keeps `n_features`. Default: None.
 func IncrementalPCANComponents(v int64) Option {
 	return With("n_components", Int(v))
@@ -13313,7 +14265,7 @@ func IncrementalPCADeviceNone() Option {
 	return With("device", None())
 }
 
-var incrementalPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var incrementalPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *IncrementalPCA) Fit(x Array, opts ...CallOption) error {
@@ -13321,7 +14273,7 @@ func (e *IncrementalPCA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var incrementalPCAPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var incrementalPCAPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // PartialFit updates the model with one more batch on X (the Python method partial_fit).
 func (e *IncrementalPCA) PartialFit(x Array, opts ...CallOption) error {
@@ -13329,7 +14281,7 @@ func (e *IncrementalPCA) PartialFit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var incrementalPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var incrementalPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *IncrementalPCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13340,7 +14292,18 @@ func (e *IncrementalPCA) Transform(x Array, opts ...CallOption) (*Matrix[float32
 	return out.(*Matrix[float32]), nil
 }
 
-var incrementalPCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var incrementalPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *IncrementalPCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(incrementalPCAFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var incrementalPCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *IncrementalPCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13406,7 +14369,7 @@ func (e *IncrementalPCA) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var incrementalPCAInfo = &estimatorInfo{name: "IncrementalPCA", fit: incrementalPCAFitMethod, methods: []*methodInfo{incrementalPCAFitMethod, incrementalPCAPartialFitMethod, incrementalPCATransformMethod, incrementalPCAInverseTransformMethod}, attributes: []string{"components_", "singular_values_", "mean_", "var_", "explained_variance_", "explained_variance_ratio_", "n_components_", "n_samples_seen_", "noise_variance_", "batch_size_", "n_features_in_"}}
+var incrementalPCAInfo = &estimatorInfo{name: "IncrementalPCA", fit: incrementalPCAFitMethod, methods: []*methodInfo{incrementalPCAFitMethod, incrementalPCAPartialFitMethod, incrementalPCATransformMethod, incrementalPCAFitTransformMethod, incrementalPCAInverseTransformMethod}, attributes: []string{"components_", "singular_values_", "mean_", "var_", "explained_variance_", "explained_variance_ratio_", "n_components_", "n_samples_seen_", "noise_variance_", "batch_size_", "n_features_in_"}}
 
 // NMF is Non-negative matrix factorization `X ~ W @ H`.
 //
@@ -13423,6 +14386,15 @@ func (e *NMF) base() *Model {
 // NewNMF makes a NMF from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewNMF(opts ...Option) (*NMF, error) {
 	m, err := newModel("NMF", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &NMF{m}, nil
+}
+
+// RestoreNMF makes a NMF again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreNMF(s *SavedState) (*NMF, error) {
+	m, err := restoreModel("NMF", s)
 	if err != nil {
 		return nil, err
 	}
@@ -13519,7 +14491,7 @@ func NMFDeviceNone() Option {
 	return With("device", None())
 }
 
-var nMFFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var nMFFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *NMF) Fit(x Array, opts ...CallOption) error {
@@ -13527,7 +14499,18 @@ func (e *NMF) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var nMFTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var nMFFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *NMF) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(nMFFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var nMFTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *NMF) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13538,7 +14521,7 @@ func (e *NMF) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return out.(*Matrix[float32]), nil
 }
 
-var nMFInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var nMFInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *NMF) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13574,7 +14557,7 @@ func (e *NMF) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var nMFInfo = &estimatorInfo{name: "NMF", fit: nMFFitMethod, methods: []*methodInfo{nMFFitMethod, nMFTransformMethod, nMFInverseTransformMethod}, attributes: []string{"components_", "n_components_", "n_iter_", "reconstruction_err_", "fit_loop_", "n_features_in_"}}
+var nMFInfo = &estimatorInfo{name: "NMF", fit: nMFFitMethod, methods: []*methodInfo{nMFFitMethod, nMFFitTransformMethod, nMFTransformMethod, nMFInverseTransformMethod}, attributes: []string{"components_", "n_components_", "n_iter_", "reconstruction_err_", "fit_loop_", "n_features_in_"}}
 
 // GaussianRandomProjection is Reduce dimension with a Gaussian random matrix.
 //
@@ -13591,6 +14574,15 @@ func (e *GaussianRandomProjection) base() *Model {
 // NewGaussianRandomProjection makes a GaussianRandomProjection from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGaussianRandomProjection(opts ...Option) (*GaussianRandomProjection, error) {
 	m, err := newModel("GaussianRandomProjection", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &GaussianRandomProjection{m}, nil
+}
+
+// RestoreGaussianRandomProjection makes a GaussianRandomProjection again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreGaussianRandomProjection(s *SavedState) (*GaussianRandomProjection, error) {
+	m, err := restoreModel("GaussianRandomProjection", s)
 	if err != nil {
 		return nil, err
 	}
@@ -13642,7 +14634,7 @@ func GaussianRandomProjectionDeviceNone() Option {
 	return With("device", None())
 }
 
-var gaussianRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gaussianRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *GaussianRandomProjection) Fit(x Array, opts ...CallOption) error {
@@ -13650,7 +14642,7 @@ func (e *GaussianRandomProjection) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var gaussianRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var gaussianRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *GaussianRandomProjection) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13661,7 +14653,18 @@ func (e *GaussianRandomProjection) Transform(x Array, opts ...CallOption) (*Matr
 	return out.(*Matrix[float32]), nil
 }
 
-var gaussianRandomProjectionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var gaussianRandomProjectionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *GaussianRandomProjection) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(gaussianRandomProjectionFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var gaussianRandomProjectionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *GaussianRandomProjection) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13692,7 +14695,7 @@ func (e *GaussianRandomProjection) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var gaussianRandomProjectionInfo = &estimatorInfo{name: "GaussianRandomProjection", fit: gaussianRandomProjectionFitMethod, methods: []*methodInfo{gaussianRandomProjectionFitMethod, gaussianRandomProjectionTransformMethod, gaussianRandomProjectionInverseTransformMethod}, attributes: []string{"components_", "inverse_components_", "n_components_", "n_features_in_"}}
+var gaussianRandomProjectionInfo = &estimatorInfo{name: "GaussianRandomProjection", fit: gaussianRandomProjectionFitMethod, methods: []*methodInfo{gaussianRandomProjectionFitMethod, gaussianRandomProjectionTransformMethod, gaussianRandomProjectionFitTransformMethod, gaussianRandomProjectionInverseTransformMethod}, attributes: []string{"components_", "inverse_components_", "n_components_", "n_features_in_"}}
 
 // SparseRandomProjection is Reduce dimension with a sparse random matrix.
 //
@@ -13709,6 +14712,15 @@ func (e *SparseRandomProjection) base() *Model {
 // NewSparseRandomProjection makes a SparseRandomProjection from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSparseRandomProjection(opts ...Option) (*SparseRandomProjection, error) {
 	m, err := newModel("SparseRandomProjection", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SparseRandomProjection{m}, nil
+}
+
+// RestoreSparseRandomProjection makes a SparseRandomProjection again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSparseRandomProjection(s *SavedState) (*SparseRandomProjection, error) {
+	m, err := restoreModel("SparseRandomProjection", s)
 	if err != nil {
 		return nil, err
 	}
@@ -13770,7 +14782,7 @@ func SparseRandomProjectionDeviceNone() Option {
 	return With("device", None())
 }
 
-var sparseRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sparseRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *SparseRandomProjection) Fit(x Array, opts ...CallOption) error {
@@ -13778,7 +14790,7 @@ func (e *SparseRandomProjection) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var sparseRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sparseRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *SparseRandomProjection) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13789,7 +14801,18 @@ func (e *SparseRandomProjection) Transform(x Array, opts ...CallOption) (*Matrix
 	return out.(*Matrix[float32]), nil
 }
 
-var sparseRandomProjectionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sparseRandomProjectionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *SparseRandomProjection) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(sparseRandomProjectionFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var sparseRandomProjectionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *SparseRandomProjection) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13825,7 +14848,7 @@ func (e *SparseRandomProjection) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var sparseRandomProjectionInfo = &estimatorInfo{name: "SparseRandomProjection", fit: sparseRandomProjectionFitMethod, methods: []*methodInfo{sparseRandomProjectionFitMethod, sparseRandomProjectionTransformMethod, sparseRandomProjectionInverseTransformMethod}, attributes: []string{"components_", "inverse_components_", "n_components_", "density_", "n_features_in_"}}
+var sparseRandomProjectionInfo = &estimatorInfo{name: "SparseRandomProjection", fit: sparseRandomProjectionFitMethod, methods: []*methodInfo{sparseRandomProjectionFitMethod, sparseRandomProjectionTransformMethod, sparseRandomProjectionFitTransformMethod, sparseRandomProjectionInverseTransformMethod}, attributes: []string{"components_", "inverse_components_", "n_components_", "density_", "n_features_in_"}}
 
 // FastICA is Independent component analysis with the FastICA algorithm.
 //
@@ -13842,6 +14865,15 @@ func (e *FastICA) base() *Model {
 // NewFastICA makes a FastICA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFastICA(opts ...Option) (*FastICA, error) {
 	m, err := newModel("FastICA", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &FastICA{m}, nil
+}
+
+// RestoreFastICA makes a FastICA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreFastICA(s *SavedState) (*FastICA, error) {
+	m, err := restoreModel("FastICA", s)
 	if err != nil {
 		return nil, err
 	}
@@ -13933,7 +14965,7 @@ func FastICADeviceNone() Option {
 	return With("device", None())
 }
 
-var fastICAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var fastICAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *FastICA) Fit(x Array, opts ...CallOption) error {
@@ -13941,7 +14973,18 @@ func (e *FastICA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var fastICATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var fastICAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *FastICA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(fastICAFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var fastICATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *FastICA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13952,7 +14995,7 @@ func (e *FastICA) Transform(x Array, opts ...CallOption) (*Matrix[float32], erro
 	return out.(*Matrix[float32]), nil
 }
 
-var fastICAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var fastICAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *FastICA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -13993,7 +15036,7 @@ func (e *FastICA) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var fastICAInfo = &estimatorInfo{name: "FastICA", fit: fastICAFitMethod, methods: []*methodInfo{fastICAFitMethod, fastICATransformMethod, fastICAInverseTransformMethod}, attributes: []string{"components_", "mixing_", "whitening_", "mean_", "n_iter_", "fit_loop_", "n_features_in_"}}
+var fastICAInfo = &estimatorInfo{name: "FastICA", fit: fastICAFitMethod, methods: []*methodInfo{fastICAFitMethod, fastICAFitTransformMethod, fastICATransformMethod, fastICAInverseTransformMethod}, attributes: []string{"components_", "mixing_", "whitening_", "mean_", "n_iter_", "fit_loop_", "n_features_in_"}}
 
 // FactorAnalysis is Factor analysis: a linear Gaussian latent variable model.
 //
@@ -14010,6 +15053,15 @@ func (e *FactorAnalysis) base() *Model {
 // NewFactorAnalysis makes a FactorAnalysis from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewFactorAnalysis(opts ...Option) (*FactorAnalysis, error) {
 	m, err := newModel("FactorAnalysis", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &FactorAnalysis{m}, nil
+}
+
+// RestoreFactorAnalysis makes a FactorAnalysis again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreFactorAnalysis(s *SavedState) (*FactorAnalysis, error) {
+	m, err := restoreModel("FactorAnalysis", s)
 	if err != nil {
 		return nil, err
 	}
@@ -14101,7 +15153,7 @@ func FactorAnalysisDeviceNone() Option {
 	return With("device", None())
 }
 
-var factorAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var factorAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *FactorAnalysis) Fit(x Array, opts ...CallOption) error {
@@ -14109,7 +15161,18 @@ func (e *FactorAnalysis) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var factorAnalysisTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var factorAnalysisFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *FactorAnalysis) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(factorAnalysisFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var factorAnalysisTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *FactorAnalysis) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14120,7 +15183,7 @@ func (e *FactorAnalysis) Transform(x Array, opts ...CallOption) (*Matrix[float32
 	return out.(*Matrix[float32]), nil
 }
 
-var factorAnalysisScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var factorAnalysisScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *FactorAnalysis) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14131,7 +15194,7 @@ func (e *FactorAnalysis) ScoreSamples(x Array, opts ...CallOption) (*Matrix[floa
 	return out.(*Matrix[float32]), nil
 }
 
-var factorAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var factorAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X.
 func (e *FactorAnalysis) Score(x Array, opts ...CallOption) (float64, error) {
@@ -14163,7 +15226,7 @@ func (e *FactorAnalysis) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var factorAnalysisInfo = &estimatorInfo{name: "FactorAnalysis", fit: factorAnalysisFitMethod, methods: []*methodInfo{factorAnalysisFitMethod, factorAnalysisTransformMethod, factorAnalysisScoreSamplesMethod, factorAnalysisScoreMethod}, attributes: []string{"components_", "noise_variance_", "mean_", "n_iter_", "fit_loop_", "n_features_in_"}}
+var factorAnalysisInfo = &estimatorInfo{name: "FactorAnalysis", fit: factorAnalysisFitMethod, methods: []*methodInfo{factorAnalysisFitMethod, factorAnalysisFitTransformMethod, factorAnalysisTransformMethod, factorAnalysisScoreSamplesMethod, factorAnalysisScoreMethod}, attributes: []string{"components_", "noise_variance_", "mean_", "n_iter_", "fit_loop_", "n_features_in_"}}
 
 // DictionaryLearning is Learn a dictionary in which the data has a sparse representation.
 //
@@ -14180,6 +15243,15 @@ func (e *DictionaryLearning) base() *Model {
 // NewDictionaryLearning makes a DictionaryLearning from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewDictionaryLearning(opts ...Option) (*DictionaryLearning, error) {
 	m, err := newModel("DictionaryLearning", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &DictionaryLearning{m}, nil
+}
+
+// RestoreDictionaryLearning makes a DictionaryLearning again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreDictionaryLearning(s *SavedState) (*DictionaryLearning, error) {
+	m, err := restoreModel("DictionaryLearning", s)
 	if err != nil {
 		return nil, err
 	}
@@ -14331,7 +15403,7 @@ func DictionaryLearningDeviceNone() Option {
 	return With("device", None())
 }
 
-var dictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var dictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *DictionaryLearning) Fit(x Array, opts ...CallOption) error {
@@ -14339,7 +15411,18 @@ func (e *DictionaryLearning) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var dictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var dictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *DictionaryLearning) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(dictionaryLearningFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var dictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *DictionaryLearning) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14350,7 +15433,7 @@ func (e *DictionaryLearning) Transform(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var dictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var dictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *DictionaryLearning) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14381,7 +15464,7 @@ func (e *DictionaryLearning) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var dictionaryLearningInfo = &estimatorInfo{name: "DictionaryLearning", fit: dictionaryLearningFitMethod, methods: []*methodInfo{dictionaryLearningFitMethod, dictionaryLearningTransformMethod, dictionaryLearningInverseTransformMethod}, attributes: []string{"components_", "error_", "n_iter_", "n_features_in_"}}
+var dictionaryLearningInfo = &estimatorInfo{name: "DictionaryLearning", fit: dictionaryLearningFitMethod, methods: []*methodInfo{dictionaryLearningFitMethod, dictionaryLearningFitTransformMethod, dictionaryLearningTransformMethod, dictionaryLearningInverseTransformMethod}, attributes: []string{"components_", "error_", "n_iter_", "n_features_in_"}}
 
 // MiniBatchDictionaryLearning is Learn a sparse-coding dictionary from mini-batches.
 //
@@ -14398,6 +15481,15 @@ func (e *MiniBatchDictionaryLearning) base() *Model {
 // NewMiniBatchDictionaryLearning makes a MiniBatchDictionaryLearning from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMiniBatchDictionaryLearning(opts ...Option) (*MiniBatchDictionaryLearning, error) {
 	m, err := newModel("MiniBatchDictionaryLearning", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &MiniBatchDictionaryLearning{m}, nil
+}
+
+// RestoreMiniBatchDictionaryLearning makes a MiniBatchDictionaryLearning again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMiniBatchDictionaryLearning(s *SavedState) (*MiniBatchDictionaryLearning, error) {
+	m, err := restoreModel("MiniBatchDictionaryLearning", s)
 	if err != nil {
 		return nil, err
 	}
@@ -14559,7 +15651,7 @@ func MiniBatchDictionaryLearningDeviceNone() Option {
 	return With("device", None())
 }
 
-var miniBatchDictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var miniBatchDictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *MiniBatchDictionaryLearning) Fit(x Array, opts ...CallOption) error {
@@ -14567,7 +15659,18 @@ func (e *MiniBatchDictionaryLearning) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var miniBatchDictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var miniBatchDictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *MiniBatchDictionaryLearning) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(miniBatchDictionaryLearningFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var miniBatchDictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *MiniBatchDictionaryLearning) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14578,7 +15681,7 @@ func (e *MiniBatchDictionaryLearning) Transform(x Array, opts ...CallOption) (*M
 	return out.(*Matrix[float32]), nil
 }
 
-var miniBatchDictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var miniBatchDictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *MiniBatchDictionaryLearning) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14609,7 +15712,7 @@ func (e *MiniBatchDictionaryLearning) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var miniBatchDictionaryLearningInfo = &estimatorInfo{name: "MiniBatchDictionaryLearning", fit: miniBatchDictionaryLearningFitMethod, methods: []*methodInfo{miniBatchDictionaryLearningFitMethod, miniBatchDictionaryLearningTransformMethod, miniBatchDictionaryLearningInverseTransformMethod}, attributes: []string{"components_", "n_iter_", "n_steps_", "n_features_in_"}}
+var miniBatchDictionaryLearningInfo = &estimatorInfo{name: "MiniBatchDictionaryLearning", fit: miniBatchDictionaryLearningFitMethod, methods: []*methodInfo{miniBatchDictionaryLearningFitMethod, miniBatchDictionaryLearningFitTransformMethod, miniBatchDictionaryLearningTransformMethod, miniBatchDictionaryLearningInverseTransformMethod}, attributes: []string{"components_", "n_iter_", "n_steps_", "n_features_in_"}}
 
 // SparseCoder is Sparse coding against a fixed, precomputed dictionary.
 //
@@ -14626,6 +15729,15 @@ func (e *SparseCoder) base() *Model {
 // NewSparseCoder makes a SparseCoder from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSparseCoder(dictionary *Matrix[float64], opts ...Option) (*SparseCoder, error) {
 	m, err := newModel("SparseCoder", append([]Option{SparseCoderDictionary(dictionary)}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	return &SparseCoder{m}, nil
+}
+
+// RestoreSparseCoder makes a SparseCoder again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSparseCoder(s *SavedState) (*SparseCoder, error) {
+	m, err := restoreModel("SparseCoder", s)
 	if err != nil {
 		return nil, err
 	}
@@ -14707,7 +15819,7 @@ func SparseCoderDeviceNone() Option {
 	return With("device", None())
 }
 
-var sparseCoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sparseCoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *SparseCoder) Fit(x Array, opts ...CallOption) error {
@@ -14715,7 +15827,18 @@ func (e *SparseCoder) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var sparseCoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sparseCoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *SparseCoder) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(sparseCoderFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var sparseCoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *SparseCoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14726,7 +15849,7 @@ func (e *SparseCoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], 
 	return out.(*Matrix[float32]), nil
 }
 
-var sparseCoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sparseCoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *SparseCoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14752,7 +15875,7 @@ func (e *SparseCoder) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var sparseCoderInfo = &estimatorInfo{name: "SparseCoder", fit: sparseCoderFitMethod, methods: []*methodInfo{sparseCoderFitMethod, sparseCoderTransformMethod, sparseCoderInverseTransformMethod}, attributes: []string{"components_", "n_components_", "n_features_in_"}}
+var sparseCoderInfo = &estimatorInfo{name: "SparseCoder", fit: sparseCoderFitMethod, methods: []*methodInfo{sparseCoderFitMethod, sparseCoderFitTransformMethod, sparseCoderTransformMethod, sparseCoderInverseTransformMethod}, attributes: []string{"components_", "n_components_", "n_features_in_"}}
 
 // SparsePCA is Sparse principal component analysis.
 //
@@ -14769,6 +15892,15 @@ func (e *SparsePCA) base() *Model {
 // NewSparsePCA makes a SparsePCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSparsePCA(opts ...Option) (*SparsePCA, error) {
 	m, err := newModel("SparsePCA", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SparsePCA{m}, nil
+}
+
+// RestoreSparsePCA makes a SparsePCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSparsePCA(s *SavedState) (*SparsePCA, error) {
+	m, err := restoreModel("SparsePCA", s)
 	if err != nil {
 		return nil, err
 	}
@@ -14875,7 +16007,7 @@ func SparsePCADeviceNone() Option {
 	return With("device", None())
 }
 
-var sparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *SparsePCA) Fit(x Array, opts ...CallOption) error {
@@ -14883,7 +16015,18 @@ func (e *SparsePCA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var sparsePCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sparsePCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *SparsePCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(sparsePCAFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var sparsePCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *SparsePCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14894,7 +16037,7 @@ func (e *SparsePCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], er
 	return out.(*Matrix[float32]), nil
 }
 
-var sparsePCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var sparsePCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *SparsePCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -14935,7 +16078,7 @@ func (e *SparsePCA) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var sparsePCAInfo = &estimatorInfo{name: "SparsePCA", fit: sparsePCAFitMethod, methods: []*methodInfo{sparsePCAFitMethod, sparsePCATransformMethod, sparsePCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "n_components_", "n_iter_", "error_", "n_features_in_"}}
+var sparsePCAInfo = &estimatorInfo{name: "SparsePCA", fit: sparsePCAFitMethod, methods: []*methodInfo{sparsePCAFitMethod, sparsePCAFitTransformMethod, sparsePCATransformMethod, sparsePCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "n_components_", "n_iter_", "error_", "n_features_in_"}}
 
 // MiniBatchSparsePCA is Sparse principal component analysis fitted on mini-batches.
 //
@@ -14952,6 +16095,15 @@ func (e *MiniBatchSparsePCA) base() *Model {
 // NewMiniBatchSparsePCA makes a MiniBatchSparsePCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMiniBatchSparsePCA(opts ...Option) (*MiniBatchSparsePCA, error) {
 	m, err := newModel("MiniBatchSparsePCA", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &MiniBatchSparsePCA{m}, nil
+}
+
+// RestoreMiniBatchSparsePCA makes a MiniBatchSparsePCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMiniBatchSparsePCA(s *SavedState) (*MiniBatchSparsePCA, error) {
+	m, err := restoreModel("MiniBatchSparsePCA", s)
 	if err != nil {
 		return nil, err
 	}
@@ -15063,7 +16215,7 @@ func MiniBatchSparsePCADeviceNone() Option {
 	return With("device", None())
 }
 
-var miniBatchSparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var miniBatchSparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *MiniBatchSparsePCA) Fit(x Array, opts ...CallOption) error {
@@ -15071,7 +16223,18 @@ func (e *MiniBatchSparsePCA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var miniBatchSparsePCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var miniBatchSparsePCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *MiniBatchSparsePCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(miniBatchSparsePCAFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var miniBatchSparsePCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *MiniBatchSparsePCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -15082,7 +16245,7 @@ func (e *MiniBatchSparsePCA) Transform(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var miniBatchSparsePCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var miniBatchSparsePCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // InverseTransform returns the Python method inverse_transform's output for X, one row per row of X.
 func (e *MiniBatchSparsePCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -15118,7 +16281,7 @@ func (e *MiniBatchSparsePCA) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var miniBatchSparsePCAInfo = &estimatorInfo{name: "MiniBatchSparsePCA", fit: miniBatchSparsePCAFitMethod, methods: []*methodInfo{miniBatchSparsePCAFitMethod, miniBatchSparsePCATransformMethod, miniBatchSparsePCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "n_components_", "n_iter_", "n_features_in_"}}
+var miniBatchSparsePCAInfo = &estimatorInfo{name: "MiniBatchSparsePCA", fit: miniBatchSparsePCAFitMethod, methods: []*methodInfo{miniBatchSparsePCAFitMethod, miniBatchSparsePCAFitTransformMethod, miniBatchSparsePCATransformMethod, miniBatchSparsePCAInverseTransformMethod}, attributes: []string{"components_", "mean_", "n_components_", "n_iter_", "n_features_in_"}}
 
 // MinCovDet is Minimum covariance determinant: a robust covariance estimator.
 //
@@ -15135,6 +16298,15 @@ func (e *MinCovDet) base() *Model {
 // NewMinCovDet makes a MinCovDet from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMinCovDet(opts ...Option) (*MinCovDet, error) {
 	m, err := newModel("MinCovDet", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &MinCovDet{m}, nil
+}
+
+// RestoreMinCovDet makes a MinCovDet again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMinCovDet(s *SavedState) (*MinCovDet, error) {
+	m, err := restoreModel("MinCovDet", s)
 	if err != nil {
 		return nil, err
 	}
@@ -15191,7 +16363,7 @@ func MinCovDetDeviceNone() Option {
 	return With("device", None())
 }
 
-var minCovDetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var minCovDetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *MinCovDet) Fit(x Array, opts ...CallOption) error {
@@ -15199,7 +16371,7 @@ func (e *MinCovDet) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var minCovDetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var minCovDetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X.
 func (e *MinCovDet) Score(x Array, opts ...CallOption) (float64, error) {
@@ -15264,6 +16436,15 @@ func NewEllipticEnvelope(opts ...Option) (*EllipticEnvelope, error) {
 	return &EllipticEnvelope{m}, nil
 }
 
+// RestoreEllipticEnvelope makes a EllipticEnvelope again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreEllipticEnvelope(s *SavedState) (*EllipticEnvelope, error) {
+	m, err := restoreModel("EllipticEnvelope", s)
+	if err != nil {
+		return nil, err
+	}
+	return &EllipticEnvelope{m}, nil
+}
+
 // EllipticEnvelopeStorePrecision sets store_precision: Publish `precision_` (the precision is always computed). Default: True.
 func EllipticEnvelopeStorePrecision(v bool) Option {
 	return With("store_precision", Bool(v))
@@ -15319,7 +16500,7 @@ func EllipticEnvelopeDeviceNone() Option {
 	return With("device", None())
 }
 
-var ellipticEnvelopeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var ellipticEnvelopeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *EllipticEnvelope) Fit(x Array, opts ...CallOption) error {
@@ -15327,7 +16508,7 @@ func (e *EllipticEnvelope) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var ellipticEnvelopePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int32, outDefault: Int32, outVector: true}
+var ellipticEnvelopePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *EllipticEnvelope) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -15338,7 +16519,7 @@ func (e *EllipticEnvelope) Predict(x Array, opts ...CallOption) (*Matrix[int32],
 	return out.(*Matrix[int32]), nil
 }
 
-var ellipticEnvelopeFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int32, outDefault: Int32, outVector: true}
+var ellipticEnvelopeFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int32, outDefault: Int32, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
 func (e *EllipticEnvelope) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
@@ -15349,7 +16530,7 @@ func (e *EllipticEnvelope) FitPredict(x Array, opts ...CallOption) (*Matrix[int3
 	return out.(*Matrix[int32]), nil
 }
 
-var ellipticEnvelopeDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var ellipticEnvelopeDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *EllipticEnvelope) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -15360,7 +16541,7 @@ func (e *EllipticEnvelope) DecisionFunction(x Array, opts ...CallOption) (*Matri
 	return out.(*Matrix[float32]), nil
 }
 
-var ellipticEnvelopeScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var ellipticEnvelopeScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *EllipticEnvelope) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -15371,7 +16552,7 @@ func (e *EllipticEnvelope) ScoreSamples(x Array, opts ...CallOption) (*Matrix[fl
 	return out.(*Matrix[float32]), nil
 }
 
-var ellipticEnvelopeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var ellipticEnvelopeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *EllipticEnvelope) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -15435,6 +16616,15 @@ func (e *LatentDirichletAllocation) base() *Model {
 // NewLatentDirichletAllocation makes a LatentDirichletAllocation from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLatentDirichletAllocation(opts ...Option) (*LatentDirichletAllocation, error) {
 	m, err := newModel("LatentDirichletAllocation", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LatentDirichletAllocation{m}, nil
+}
+
+// RestoreLatentDirichletAllocation makes a LatentDirichletAllocation again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLatentDirichletAllocation(s *SavedState) (*LatentDirichletAllocation, error) {
+	m, err := restoreModel("LatentDirichletAllocation", s)
 	if err != nil {
 		return nil, err
 	}
@@ -15561,7 +16751,7 @@ func LatentDirichletAllocationDeviceNone() Option {
 	return With("device", None())
 }
 
-var latentDirichletAllocationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var latentDirichletAllocationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *LatentDirichletAllocation) Fit(x Array, opts ...CallOption) error {
@@ -15569,7 +16759,7 @@ func (e *LatentDirichletAllocation) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var latentDirichletAllocationTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var latentDirichletAllocationTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *LatentDirichletAllocation) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -15580,7 +16770,18 @@ func (e *LatentDirichletAllocation) Transform(x Array, opts ...CallOption) (*Mat
 	return out.(*Matrix[float32]), nil
 }
 
-var latentDirichletAllocationScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var latentDirichletAllocationFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *LatentDirichletAllocation) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(latentDirichletAllocationFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var latentDirichletAllocationScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X.
 func (e *LatentDirichletAllocation) Score(x Array, opts ...CallOption) (float64, error) {
@@ -15627,7 +16828,7 @@ func (e *LatentDirichletAllocation) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocation", fit: latentDirichletAllocationFitMethod, methods: []*methodInfo{latentDirichletAllocationFitMethod, latentDirichletAllocationTransformMethod, latentDirichletAllocationScoreMethod}, attributes: []string{"components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "bound_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_"}}
+var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocation", fit: latentDirichletAllocationFitMethod, methods: []*methodInfo{latentDirichletAllocationFitMethod, latentDirichletAllocationTransformMethod, latentDirichletAllocationFitTransformMethod, latentDirichletAllocationScoreMethod}, attributes: []string{"components_", "exp_dirichlet_component_", "n_iter_", "n_batch_iter_", "bound_", "doc_topic_prior_", "topic_word_prior_", "n_features_in_"}}
 
 // Isomap is Isomap embedding: kernel PCA on geodesic distances.
 //
@@ -15644,6 +16845,15 @@ func (e *Isomap) base() *Model {
 // NewIsomap makes a Isomap from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIsomap(opts ...Option) (*Isomap, error) {
 	m, err := newModel("Isomap", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Isomap{m}, nil
+}
+
+// RestoreIsomap makes a Isomap again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreIsomap(s *SavedState) (*Isomap, error) {
+	m, err := restoreModel("Isomap", s)
 	if err != nil {
 		return nil, err
 	}
@@ -15750,7 +16960,7 @@ func IsomapDeviceNone() Option {
 	return With("device", None())
 }
 
-var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *Isomap) Fit(x Array, opts ...CallOption) error {
@@ -15758,7 +16968,18 @@ func (e *Isomap) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var isomapTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var isomapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *Isomap) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(isomapFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var isomapTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *Isomap) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -15789,7 +17010,7 @@ func (e *Isomap) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var isomapInfo = &estimatorInfo{name: "Isomap", fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapTransformMethod}, attributes: []string{"embedding_", "dist_matrix_", "n_connected_components_", "n_features_in_"}}
+var isomapInfo = &estimatorInfo{name: "Isomap", fit: isomapFitMethod, methods: []*methodInfo{isomapFitMethod, isomapFitTransformMethod, isomapTransformMethod}, attributes: []string{"embedding_", "dist_matrix_", "n_connected_components_", "n_features_in_"}}
 
 // LocallyLinearEmbedding is Locally linear embedding.
 //
@@ -15806,6 +17027,15 @@ func (e *LocallyLinearEmbedding) base() *Model {
 // NewLocallyLinearEmbedding makes a LocallyLinearEmbedding from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLocallyLinearEmbedding(opts ...Option) (*LocallyLinearEmbedding, error) {
 	m, err := newModel("LocallyLinearEmbedding", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LocallyLinearEmbedding{m}, nil
+}
+
+// RestoreLocallyLinearEmbedding makes a LocallyLinearEmbedding again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLocallyLinearEmbedding(s *SavedState) (*LocallyLinearEmbedding, error) {
+	m, err := restoreModel("LocallyLinearEmbedding", s)
 	if err != nil {
 		return nil, err
 	}
@@ -15902,7 +17132,7 @@ func LocallyLinearEmbeddingDeviceNone() Option {
 	return With("device", None())
 }
 
-var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *LocallyLinearEmbedding) Fit(x Array, opts ...CallOption) error {
@@ -15910,7 +17140,18 @@ func (e *LocallyLinearEmbedding) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var locallyLinearEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var locallyLinearEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *LocallyLinearEmbedding) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(locallyLinearEmbeddingFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var locallyLinearEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *LocallyLinearEmbedding) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -15936,7 +17177,7 @@ func (e *LocallyLinearEmbedding) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", fit: locallyLinearEmbeddingFitMethod, methods: []*methodInfo{locallyLinearEmbeddingFitMethod, locallyLinearEmbeddingTransformMethod}, attributes: []string{"embedding_", "reconstruction_error_", "n_features_in_"}}
+var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", fit: locallyLinearEmbeddingFitMethod, methods: []*methodInfo{locallyLinearEmbeddingFitMethod, locallyLinearEmbeddingFitTransformMethod, locallyLinearEmbeddingTransformMethod}, attributes: []string{"embedding_", "reconstruction_error_", "n_features_in_"}}
 
 // MDS is Multidimensional scaling by SMACOF.
 //
@@ -15953,6 +17194,15 @@ func (e *MDS) base() *Model {
 // NewMDS makes a MDS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewMDS(opts ...Option) (*MDS, error) {
 	m, err := newModel("MDS", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &MDS{m}, nil
+}
+
+// RestoreMDS makes a MDS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreMDS(s *SavedState) (*MDS, error) {
+	m, err := restoreModel("MDS", s)
 	if err != nil {
 		return nil, err
 	}
@@ -16049,12 +17299,23 @@ func MDSDeviceNone() Option {
 	return With("device", None())
 }
 
-var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *MDS) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(mDSFitMethod, x, nil, opts)
 	return err
+}
+
+var mDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *MDS) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(mDSFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
 }
 
 // DissimilarityMatrix returns the fitted attribute dissimilarity_matrix_: Pairwise dissimilarities of the training rows.
@@ -16077,7 +17338,7 @@ func (e *MDS) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var mDSInfo = &estimatorInfo{name: "MDS", fit: mDSFitMethod, methods: []*methodInfo{mDSFitMethod}, attributes: []string{"dissimilarity_matrix_", "embedding_", "stress_", "n_features_in_"}}
+var mDSInfo = &estimatorInfo{name: "MDS", fit: mDSFitMethod, methods: []*methodInfo{mDSFitMethod, mDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "embedding_", "stress_", "n_features_in_"}}
 
 // ClassicalMDS is Classical (Torgerson) multidimensional scaling.
 //
@@ -16094,6 +17355,15 @@ func (e *ClassicalMDS) base() *Model {
 // NewClassicalMDS makes a ClassicalMDS from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewClassicalMDS(opts ...Option) (*ClassicalMDS, error) {
 	m, err := newModel("ClassicalMDS", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &ClassicalMDS{m}, nil
+}
+
+// RestoreClassicalMDS makes a ClassicalMDS again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreClassicalMDS(s *SavedState) (*ClassicalMDS, error) {
+	m, err := restoreModel("ClassicalMDS", s)
 	if err != nil {
 		return nil, err
 	}
@@ -16135,12 +17405,23 @@ func ClassicalMDSDeviceNone() Option {
 	return With("device", None())
 }
 
-var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *ClassicalMDS) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(classicalMDSFitMethod, x, nil, opts)
 	return err
+}
+
+var classicalMDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *ClassicalMDS) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(classicalMDSFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
 }
 
 // DissimilarityMatrix returns the fitted attribute dissimilarity_matrix_: Pairwise dissimilarities of the training rows.
@@ -16163,7 +17444,7 @@ func (e *ClassicalMDS) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var classicalMDSInfo = &estimatorInfo{name: "ClassicalMDS", fit: classicalMDSFitMethod, methods: []*methodInfo{classicalMDSFitMethod}, attributes: []string{"dissimilarity_matrix_", "eigenvalues_", "embedding_", "n_features_in_"}}
+var classicalMDSInfo = &estimatorInfo{name: "ClassicalMDS", fit: classicalMDSFitMethod, methods: []*methodInfo{classicalMDSFitMethod, classicalMDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "eigenvalues_", "embedding_", "n_features_in_"}}
 
 // AlternatingLeastSquares is Implicit-feedback matrix factorization by alternating least squares.
 //
@@ -16180,6 +17461,15 @@ func (e *AlternatingLeastSquares) base() *Model {
 // NewAlternatingLeastSquares makes a AlternatingLeastSquares from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAlternatingLeastSquares(opts ...Option) (*AlternatingLeastSquares, error) {
 	m, err := newModel("AlternatingLeastSquares", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &AlternatingLeastSquares{m}, nil
+}
+
+// RestoreAlternatingLeastSquares makes a AlternatingLeastSquares again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreAlternatingLeastSquares(s *SavedState) (*AlternatingLeastSquares, error) {
+	m, err := restoreModel("AlternatingLeastSquares", s)
 	if err != nil {
 		return nil, err
 	}
@@ -16251,7 +17541,7 @@ func AlternatingLeastSquaresDeviceNone() Option {
 	return With("device", None())
 }
 
-var alternatingLeastSquaresFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var alternatingLeastSquaresFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *AlternatingLeastSquares) Fit(x Array, opts ...CallOption) error {
@@ -16286,6 +17576,15 @@ func (e *PoissonRegressor) base() *Model {
 // NewPoissonRegressor makes a PoissonRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPoissonRegressor(opts ...Option) (*PoissonRegressor, error) {
 	m, err := newModel("PoissonRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &PoissonRegressor{m}, nil
+}
+
+// RestorePoissonRegressor makes a PoissonRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePoissonRegressor(s *SavedState) (*PoissonRegressor, error) {
+	m, err := restoreModel("PoissonRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -16347,7 +17646,7 @@ func PoissonRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var poissonRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var poissonRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *PoissonRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -16355,7 +17654,7 @@ func (e *PoissonRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var poissonRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var poissonRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *PoissonRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -16366,7 +17665,7 @@ func (e *PoissonRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32
 	return out.(*Matrix[float32]), nil
 }
 
-var poissonRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var poissonRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *PoissonRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -16410,6 +17709,15 @@ func (e *GammaRegressor) base() *Model {
 // NewGammaRegressor makes a GammaRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewGammaRegressor(opts ...Option) (*GammaRegressor, error) {
 	m, err := newModel("GammaRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &GammaRegressor{m}, nil
+}
+
+// RestoreGammaRegressor makes a GammaRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreGammaRegressor(s *SavedState) (*GammaRegressor, error) {
+	m, err := restoreModel("GammaRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -16471,7 +17779,7 @@ func GammaRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var gammaRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gammaRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *GammaRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -16479,7 +17787,7 @@ func (e *GammaRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var gammaRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var gammaRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *GammaRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -16490,7 +17798,7 @@ func (e *GammaRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var gammaRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var gammaRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *GammaRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -16534,6 +17842,15 @@ func (e *TweedieRegressor) base() *Model {
 // NewTweedieRegressor makes a TweedieRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewTweedieRegressor(opts ...Option) (*TweedieRegressor, error) {
 	m, err := newModel("TweedieRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &TweedieRegressor{m}, nil
+}
+
+// RestoreTweedieRegressor makes a TweedieRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreTweedieRegressor(s *SavedState) (*TweedieRegressor, error) {
+	m, err := restoreModel("TweedieRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -16605,7 +17922,7 @@ func TweedieRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var tweedieRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var tweedieRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *TweedieRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -16613,7 +17930,7 @@ func (e *TweedieRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var tweedieRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var tweedieRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *TweedieRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -16624,7 +17941,7 @@ func (e *TweedieRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32
 	return out.(*Matrix[float32]), nil
 }
 
-var tweedieRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var tweedieRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *TweedieRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -16668,6 +17985,15 @@ func (e *HuberRegressor) base() *Model {
 // NewHuberRegressor makes a HuberRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewHuberRegressor(opts ...Option) (*HuberRegressor, error) {
 	m, err := newModel("HuberRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &HuberRegressor{m}, nil
+}
+
+// RestoreHuberRegressor makes a HuberRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreHuberRegressor(s *SavedState) (*HuberRegressor, error) {
+	m, err := restoreModel("HuberRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -16724,7 +18050,7 @@ func HuberRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var huberRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var huberRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *HuberRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -16732,7 +18058,7 @@ func (e *HuberRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var huberRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var huberRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *HuberRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -16743,7 +18069,7 @@ func (e *HuberRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32],
 	return out.(*Matrix[float32]), nil
 }
 
-var huberRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var huberRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *HuberRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -16797,6 +18123,15 @@ func (e *BayesianRidge) base() *Model {
 // NewBayesianRidge makes a BayesianRidge from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewBayesianRidge(opts ...Option) (*BayesianRidge, error) {
 	m, err := newModel("BayesianRidge", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &BayesianRidge{m}, nil
+}
+
+// RestoreBayesianRidge makes a BayesianRidge again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreBayesianRidge(s *SavedState) (*BayesianRidge, error) {
+	m, err := restoreModel("BayesianRidge", s)
 	if err != nil {
 		return nil, err
 	}
@@ -16893,7 +18228,7 @@ func BayesianRidgeDeviceNone() Option {
 	return With("device", None())
 }
 
-var bayesianRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var bayesianRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *BayesianRidge) Fit(x, y Array, opts ...CallOption) error {
@@ -16901,7 +18236,7 @@ func (e *BayesianRidge) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var bayesianRidgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var bayesianRidgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *BayesianRidge) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -16912,7 +18247,7 @@ func (e *BayesianRidge) Predict(x Array, opts ...CallOption) (*Matrix[float32], 
 	return out.(*Matrix[float32]), nil
 }
 
-var bayesianRidgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var bayesianRidgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *BayesianRidge) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -16971,6 +18306,15 @@ func (e *ARDRegression) base() *Model {
 // NewARDRegression makes a ARDRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewARDRegression(opts ...Option) (*ARDRegression, error) {
 	m, err := newModel("ARDRegression", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &ARDRegression{m}, nil
+}
+
+// RestoreARDRegression makes a ARDRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreARDRegression(s *SavedState) (*ARDRegression, error) {
+	m, err := restoreModel("ARDRegression", s)
 	if err != nil {
 		return nil, err
 	}
@@ -17052,7 +18396,7 @@ func ARDRegressionDeviceNone() Option {
 	return With("device", None())
 }
 
-var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *ARDRegression) Fit(x, y Array, opts ...CallOption) error {
@@ -17060,7 +18404,7 @@ func (e *ARDRegression) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var aRDRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var aRDRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *ARDRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -17071,7 +18415,7 @@ func (e *ARDRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], 
 	return out.(*Matrix[float32]), nil
 }
 
-var aRDRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var aRDRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *ARDRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -17135,6 +18479,15 @@ func (e *Lars) base() *Model {
 // NewLars makes a Lars from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLars(opts ...Option) (*Lars, error) {
 	m, err := newModel("Lars", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Lars{m}, nil
+}
+
+// RestoreLars makes a Lars again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLars(s *SavedState) (*Lars, error) {
+	m, err := restoreModel("Lars", s)
 	if err != nil {
 		return nil, err
 	}
@@ -17216,7 +18569,7 @@ func LarsDeviceNone() Option {
 	return With("device", None())
 }
 
-var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *Lars) Fit(x, y Array, opts ...CallOption) error {
@@ -17224,7 +18577,7 @@ func (e *Lars) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var larsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var larsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *Lars) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -17235,7 +18588,7 @@ func (e *Lars) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return out.(*Matrix[float32]), nil
 }
 
-var larsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var larsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *Lars) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -17289,6 +18642,15 @@ func (e *LassoLars) base() *Model {
 // NewLassoLars makes a LassoLars from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLassoLars(opts ...Option) (*LassoLars, error) {
 	m, err := newModel("LassoLars", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LassoLars{m}, nil
+}
+
+// RestoreLassoLars makes a LassoLars again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLassoLars(s *SavedState) (*LassoLars, error) {
+	m, err := restoreModel("LassoLars", s)
 	if err != nil {
 		return nil, err
 	}
@@ -17380,7 +18742,7 @@ func LassoLarsDeviceNone() Option {
 	return With("device", None())
 }
 
-var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *LassoLars) Fit(x, y Array, opts ...CallOption) error {
@@ -17388,7 +18750,7 @@ func (e *LassoLars) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var lassoLarsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var lassoLarsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *LassoLars) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -17399,7 +18761,7 @@ func (e *LassoLars) Predict(x Array, opts ...CallOption) (*Matrix[float32], erro
 	return out.(*Matrix[float32]), nil
 }
 
-var lassoLarsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var lassoLarsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *LassoLars) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -17453,6 +18815,15 @@ func (e *QuantileRegressor) base() *Model {
 // NewQuantileRegressor makes a QuantileRegressor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewQuantileRegressor(opts ...Option) (*QuantileRegressor, error) {
 	m, err := newModel("QuantileRegressor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &QuantileRegressor{m}, nil
+}
+
+// RestoreQuantileRegressor makes a QuantileRegressor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreQuantileRegressor(s *SavedState) (*QuantileRegressor, error) {
+	m, err := restoreModel("QuantileRegressor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -17514,7 +18885,7 @@ func QuantileRegressorDeviceNone() Option {
 	return With("device", None())
 }
 
-var quantileRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var quantileRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *QuantileRegressor) Fit(x, y Array, opts ...CallOption) error {
@@ -17522,7 +18893,7 @@ func (e *QuantileRegressor) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var quantileRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var quantileRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *QuantileRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -17533,7 +18904,7 @@ func (e *QuantileRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float3
 	return out.(*Matrix[float32]), nil
 }
 
-var quantileRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var quantileRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *QuantileRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -17577,6 +18948,15 @@ func (e *RidgeClassifier) base() *Model {
 // NewRidgeClassifier makes a RidgeClassifier from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRidgeClassifier(opts ...Option) (*RidgeClassifier, error) {
 	m, err := newModel("RidgeClassifier", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &RidgeClassifier{m}, nil
+}
+
+// RestoreRidgeClassifier makes a RidgeClassifier again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreRidgeClassifier(s *SavedState) (*RidgeClassifier, error) {
+	m, err := restoreModel("RidgeClassifier", s)
 	if err != nil {
 		return nil, err
 	}
@@ -17658,15 +19038,15 @@ func RidgeClassifierDeviceNone() Option {
 	return With("device", None())
 }
 
-var ridgeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var ridgeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *RidgeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(ridgeClassifierFitMethod, x, y, opts)
 	return err
 }
 
-var ridgeClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var ridgeClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *RidgeClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -17677,16 +19057,16 @@ func (e *RidgeClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix
 	return out.(*Matrix[float32]), nil
 }
 
-var ridgeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var ridgeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *RidgeClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(ridgeClassifierPredictMethod, x, opts)
 }
 
-var ridgeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var ridgeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *RidgeClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(ridgeClassifierScoreMethod, x, y, opts)
 }
@@ -17701,7 +19081,7 @@ func (e *RidgeClassifier) Intercept() ([]float32, error) {
 	return attributeVector[float32](e.base(), "intercept_")
 }
 
-// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *RidgeClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -17728,6 +19108,15 @@ func (e *RidgeCV) base() *Model {
 // NewRidgeCV makes a RidgeCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewRidgeCV(opts ...Option) (*RidgeCV, error) {
 	m, err := newModel("RidgeCV", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &RidgeCV{m}, nil
+}
+
+// RestoreRidgeCV makes a RidgeCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreRidgeCV(s *SavedState) (*RidgeCV, error) {
+	m, err := restoreModel("RidgeCV", s)
 	if err != nil {
 		return nil, err
 	}
@@ -17804,7 +19193,7 @@ func RidgeCVDeviceNone() Option {
 	return With("device", None())
 }
 
-var ridgeCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var ridgeCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *RidgeCV) Fit(x, y Array, opts ...CallOption) error {
@@ -17812,7 +19201,7 @@ func (e *RidgeCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var ridgeCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var ridgeCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *RidgeCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -17823,7 +19212,7 @@ func (e *RidgeCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error)
 	return out.(*Matrix[float32]), nil
 }
 
-var ridgeCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var ridgeCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *RidgeCV) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -17877,6 +19266,15 @@ func (e *LassoCV) base() *Model {
 // NewLassoCV makes a LassoCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLassoCV(opts ...Option) (*LassoCV, error) {
 	m, err := newModel("LassoCV", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LassoCV{m}, nil
+}
+
+// RestoreLassoCV makes a LassoCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLassoCV(s *SavedState) (*LassoCV, error) {
+	m, err := restoreModel("LassoCV", s)
 	if err != nil {
 		return nil, err
 	}
@@ -17988,7 +19386,7 @@ func LassoCVDeviceNone() Option {
 	return With("device", None())
 }
 
-var lassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var lassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *LassoCV) Fit(x, y Array, opts ...CallOption) error {
@@ -17996,7 +19394,7 @@ func (e *LassoCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var lassoCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var lassoCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *LassoCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18007,7 +19405,7 @@ func (e *LassoCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error)
 	return out.(*Matrix[float32]), nil
 }
 
-var lassoCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var lassoCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *LassoCV) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -18066,6 +19464,15 @@ func (e *ElasticNetCV) base() *Model {
 // NewElasticNetCV makes a ElasticNetCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewElasticNetCV(opts ...Option) (*ElasticNetCV, error) {
 	m, err := newModel("ElasticNetCV", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &ElasticNetCV{m}, nil
+}
+
+// RestoreElasticNetCV makes a ElasticNetCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreElasticNetCV(s *SavedState) (*ElasticNetCV, error) {
+	m, err := restoreModel("ElasticNetCV", s)
 	if err != nil {
 		return nil, err
 	}
@@ -18182,7 +19589,7 @@ func ElasticNetCVDeviceNone() Option {
 	return With("device", None())
 }
 
-var elasticNetCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var elasticNetCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *ElasticNetCV) Fit(x, y Array, opts ...CallOption) error {
@@ -18190,7 +19597,7 @@ func (e *ElasticNetCV) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var elasticNetCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var elasticNetCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *ElasticNetCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18201,7 +19608,7 @@ func (e *ElasticNetCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], e
 	return out.(*Matrix[float32]), nil
 }
 
-var elasticNetCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var elasticNetCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
 func (e *ElasticNetCV) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -18265,6 +19672,15 @@ func (e *LogisticRegressionCV) base() *Model {
 // NewLogisticRegressionCV makes a LogisticRegressionCV from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLogisticRegressionCV(opts ...Option) (*LogisticRegressionCV, error) {
 	m, err := newModel("LogisticRegressionCV", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LogisticRegressionCV{m}, nil
+}
+
+// RestoreLogisticRegressionCV makes a LogisticRegressionCV again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLogisticRegressionCV(s *SavedState) (*LogisticRegressionCV, error) {
+	m, err := restoreModel("LogisticRegressionCV", s)
 	if err != nil {
 		return nil, err
 	}
@@ -18396,15 +19812,15 @@ func LogisticRegressionCVDeviceNone() Option {
 	return With("device", None())
 }
 
-var logisticRegressionCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var logisticRegressionCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *LogisticRegressionCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(logisticRegressionCVFitMethod, x, y, opts)
 	return err
 }
 
-var logisticRegressionCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var logisticRegressionCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *LogisticRegressionCV) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18415,14 +19831,14 @@ func (e *LogisticRegressionCV) DecisionFunction(x Array, opts ...CallOption) (*M
 	return out.(*Matrix[float32]), nil
 }
 
-var logisticRegressionCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var logisticRegressionCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *LogisticRegressionCV) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(logisticRegressionCVPredictMethod, x, opts)
 }
 
-var logisticRegressionCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var logisticRegressionCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *LogisticRegressionCV) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18433,9 +19849,9 @@ func (e *LogisticRegressionCV) PredictProba(x Array, opts ...CallOption) (*Matri
 	return out.(*Matrix[float32]), nil
 }
 
-var logisticRegressionCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var logisticRegressionCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *LogisticRegressionCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(logisticRegressionCVScoreMethod, x, y, opts)
 }
@@ -18460,7 +19876,7 @@ func (e *LogisticRegressionCV) NIter() (float64, error) {
 	return attributeScalar[float64](e.base(), "n_iter_")
 }
 
-// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *LogisticRegressionCV) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -18492,6 +19908,15 @@ func (e *IsotonicRegression) base() *Model {
 // NewIsotonicRegression makes a IsotonicRegression from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewIsotonicRegression(opts ...Option) (*IsotonicRegression, error) {
 	m, err := newModel("IsotonicRegression", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &IsotonicRegression{m}, nil
+}
+
+// RestoreIsotonicRegression makes a IsotonicRegression again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreIsotonicRegression(s *SavedState) (*IsotonicRegression, error) {
+	m, err := restoreModel("IsotonicRegression", s)
 	if err != nil {
 		return nil, err
 	}
@@ -18538,7 +19963,7 @@ func IsotonicRegressionNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var isotonicRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var isotonicRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *IsotonicRegression) Fit(x, y Array, opts ...CallOption) error {
@@ -18546,7 +19971,7 @@ func (e *IsotonicRegression) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var isotonicRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var isotonicRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *IsotonicRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18557,7 +19982,7 @@ func (e *IsotonicRegression) Predict(x Array, opts ...CallOption) (*Matrix[float
 	return out.(*Matrix[float32]), nil
 }
 
-var isotonicRegressionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var isotonicRegressionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *IsotonicRegression) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18568,7 +19993,7 @@ func (e *IsotonicRegression) Transform(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var isotonicRegressionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: false, outCols: outColsOne, outDType: Float32, outDefault: Float32, outVector: true}
+var isotonicRegressionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *IsotonicRegression) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18579,7 +20004,7 @@ func (e *IsotonicRegression) FitTransform(x, y Array, opts ...CallOption) (*Matr
 	return out.(*Matrix[float32]), nil
 }
 
-var isotonicRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var isotonicRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *IsotonicRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
@@ -18639,6 +20064,15 @@ func NewNearestCentroid(opts ...Option) (*NearestCentroid, error) {
 	return &NearestCentroid{m}, nil
 }
 
+// RestoreNearestCentroid makes a NearestCentroid again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreNearestCentroid(s *SavedState) (*NearestCentroid, error) {
+	m, err := restoreModel("NearestCentroid", s)
+	if err != nil {
+		return nil, err
+	}
+	return &NearestCentroid{m}, nil
+}
+
 // NearestCentroidMetric sets metric: Distance to the centroids: 'euclidean' or 'manhattan'. One of 'euclidean', 'manhattan'. Default: 'euclidean'.
 func NearestCentroidMetric(v string) Option {
 	return With("metric", Str(v))
@@ -18669,22 +20103,22 @@ func NearestCentroidDeviceNone() Option {
 	return With("device", None())
 }
 
-var nearestCentroidFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var nearestCentroidFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels, of any of the four element types (the core encodes them and keeps classes_).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
 func (e *NearestCentroid) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(nearestCentroidFitMethod, x, y, opts)
 	return err
 }
 
-var nearestCentroidPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: dtypeLabels, outDefault: Int32, outVector: true}
+var nearestCentroidPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: dtypeLabels, outDefault: Int32, outVector: true}
 
-// Predict returns the Python method predict's output for X, one row per row of X. The output is in the dtype of the labels the fit took: a *Matrix[float64] or a *Matrix[int64].
+// Predict returns the Python method predict's output for X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
 func (e *NearestCentroid) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(nearestCentroidPredictMethod, x, opts)
 }
 
-var nearestCentroidDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var nearestCentroidDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *NearestCentroid) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18695,7 +20129,7 @@ func (e *NearestCentroid) DecisionFunction(x Array, opts ...CallOption) (*Matrix
 	return out.(*Matrix[float32]), nil
 }
 
-var nearestCentroidPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var nearestCentroidPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // PredictProba returns the Python method predict_proba's output for X, one row per row of X.
 func (e *NearestCentroid) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18706,14 +20140,14 @@ func (e *NearestCentroid) PredictProba(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var nearestCentroidScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var nearestCentroidScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: true, outDType: Float64, outDefault: Float64, outVector: false}
 
-// Score returns the Python method score on X and y. y holds the class labels, of any of the four element types (the core encodes them and keeps classes_). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *NearestCentroid) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(nearestCentroidScoreMethod, x, y, opts)
 }
 
-// Classes returns the fitted attribute classes_: Class labels in sorted order. Its dtype is the labels' the fit took.
+// Classes returns the fitted attribute classes_: Class labels in sorted order. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *NearestCentroid) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
@@ -18760,6 +20194,15 @@ func (e *LocalOutlierFactor) base() *Model {
 // NewLocalOutlierFactor makes a LocalOutlierFactor from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewLocalOutlierFactor(opts ...Option) (*LocalOutlierFactor, error) {
 	m, err := newModel("LocalOutlierFactor", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &LocalOutlierFactor{m}, nil
+}
+
+// RestoreLocalOutlierFactor makes a LocalOutlierFactor again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreLocalOutlierFactor(s *SavedState) (*LocalOutlierFactor, error) {
+	m, err := restoreModel("LocalOutlierFactor", s)
 	if err != nil {
 		return nil, err
 	}
@@ -18826,7 +20269,7 @@ func LocalOutlierFactorDeviceNone() Option {
 	return With("device", None())
 }
 
-var localOutlierFactorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var localOutlierFactorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *LocalOutlierFactor) Fit(x Array, opts ...CallOption) error {
@@ -18834,7 +20277,7 @@ func (e *LocalOutlierFactor) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var localOutlierFactorDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var localOutlierFactorDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *LocalOutlierFactor) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18845,7 +20288,7 @@ func (e *LocalOutlierFactor) DecisionFunction(x Array, opts ...CallOption) (*Mat
 	return out.(*Matrix[float32]), nil
 }
 
-var localOutlierFactorScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var localOutlierFactorScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *LocalOutlierFactor) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -18898,6 +20341,15 @@ func (e *OneClassSVM) base() *Model {
 // NewOneClassSVM makes a OneClassSVM from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewOneClassSVM(opts ...Option) (*OneClassSVM, error) {
 	m, err := newModel("OneClassSVM", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &OneClassSVM{m}, nil
+}
+
+// RestoreOneClassSVM makes a OneClassSVM again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreOneClassSVM(s *SavedState) (*OneClassSVM, error) {
+	m, err := restoreModel("OneClassSVM", s)
 	if err != nil {
 		return nil, err
 	}
@@ -18964,7 +20416,7 @@ func OneClassSVMNumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var oneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var oneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
 func (e *OneClassSVM) Fit(x Array, opts ...CallOption) error {
@@ -18972,7 +20424,7 @@ func (e *OneClassSVM) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var oneClassSVMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outCols: outColsOne, outDType: Int64, outDefault: Int64, outVector: true}
+var oneClassSVMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, yLabels: false, outDType: Int64, outDefault: Int64, outVector: true}
 
 // FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
 func (e *OneClassSVM) FitPredict(x Array, opts ...CallOption) (*Matrix[int64], error) {
@@ -18983,7 +20435,7 @@ func (e *OneClassSVM) FitPredict(x Array, opts ...CallOption) (*Matrix[int64], e
 	return out.(*Matrix[int64]), nil
 }
 
-var oneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Int64, outDefault: Int64, outVector: true}
+var oneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Int64, outDefault: Int64, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *OneClassSVM) Predict(x Array, opts ...CallOption) (*Matrix[int64], error) {
@@ -18994,7 +20446,7 @@ func (e *OneClassSVM) Predict(x Array, opts ...CallOption) (*Matrix[int64], erro
 	return out.(*Matrix[int64]), nil
 }
 
-var oneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var oneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // DecisionFunction returns the Python method decision_function's output for X, one row per row of X.
 func (e *OneClassSVM) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -19005,7 +20457,7 @@ func (e *OneClassSVM) DecisionFunction(x Array, opts ...CallOption) (*Matrix[flo
 	return out.(*Matrix[float32]), nil
 }
 
-var oneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var oneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // ScoreSamples returns the Python method score_samples's output for X, one row per row of X.
 func (e *OneClassSVM) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -19073,6 +20525,15 @@ func (e *KernelPCA) base() *Model {
 // NewKernelPCA makes a KernelPCA from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKernelPCA(opts ...Option) (*KernelPCA, error) {
 	m, err := newModel("KernelPCA", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KernelPCA{m}, nil
+}
+
+// RestoreKernelPCA makes a KernelPCA again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreKernelPCA(s *SavedState) (*KernelPCA, error) {
+	m, err := restoreModel("KernelPCA", s)
 	if err != nil {
 		return nil, err
 	}
@@ -19194,7 +20655,7 @@ func KernelPCANumericModeNone() Option {
 	return With("numeric_mode", None())
 }
 
-var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *KernelPCA) Fit(x Array, opts ...CallOption) error {
@@ -19202,7 +20663,18 @@ func (e *KernelPCA) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var kernelPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var kernelPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *KernelPCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(kernelPCAFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var kernelPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *KernelPCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -19228,7 +20700,7 @@ func (e *KernelPCA) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCATransformMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "n_features_in_"}}
+var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", fit: kernelPCAFitMethod, methods: []*methodInfo{kernelPCAFitMethod, kernelPCAFitTransformMethod, kernelPCATransformMethod}, attributes: []string{"eigenvalues_", "eigenvectors_", "n_features_in_"}}
 
 // PolynomialCountSketch is Polynomial kernel approximation by Tensor Sketch.
 //
@@ -19245,6 +20717,15 @@ func (e *PolynomialCountSketch) base() *Model {
 // NewPolynomialCountSketch makes a PolynomialCountSketch from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewPolynomialCountSketch(opts ...Option) (*PolynomialCountSketch, error) {
 	m, err := newModel("PolynomialCountSketch", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &PolynomialCountSketch{m}, nil
+}
+
+// RestorePolynomialCountSketch makes a PolynomialCountSketch again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestorePolynomialCountSketch(s *SavedState) (*PolynomialCountSketch, error) {
+	m, err := restoreModel("PolynomialCountSketch", s)
 	if err != nil {
 		return nil, err
 	}
@@ -19281,7 +20762,7 @@ func PolynomialCountSketchRandomStateNone() Option {
 	return With("random_state", None())
 }
 
-var polynomialCountSketchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var polynomialCountSketchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *PolynomialCountSketch) Fit(x Array, opts ...CallOption) error {
@@ -19289,7 +20770,18 @@ func (e *PolynomialCountSketch) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var polynomialCountSketchTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var polynomialCountSketchFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *PolynomialCountSketch) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(polynomialCountSketchFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var polynomialCountSketchTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *PolynomialCountSketch) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -19315,7 +20807,7 @@ func (e *PolynomialCountSketch) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var polynomialCountSketchInfo = &estimatorInfo{name: "PolynomialCountSketch", fit: polynomialCountSketchFitMethod, methods: []*methodInfo{polynomialCountSketchFitMethod, polynomialCountSketchTransformMethod}, attributes: []string{"indexHash_", "bitHash_", "n_features_in_"}}
+var polynomialCountSketchInfo = &estimatorInfo{name: "PolynomialCountSketch", fit: polynomialCountSketchFitMethod, methods: []*methodInfo{polynomialCountSketchFitMethod, polynomialCountSketchFitTransformMethod, polynomialCountSketchTransformMethod}, attributes: []string{"indexHash_", "bitHash_", "n_features_in_"}}
 
 // AdditiveChi2Sampler is Approximate feature map for the additive chi2 kernel.
 //
@@ -19332,6 +20824,15 @@ func (e *AdditiveChi2Sampler) base() *Model {
 // NewAdditiveChi2Sampler makes a AdditiveChi2Sampler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewAdditiveChi2Sampler(opts ...Option) (*AdditiveChi2Sampler, error) {
 	m, err := newModel("AdditiveChi2Sampler", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &AdditiveChi2Sampler{m}, nil
+}
+
+// RestoreAdditiveChi2Sampler makes a AdditiveChi2Sampler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreAdditiveChi2Sampler(s *SavedState) (*AdditiveChi2Sampler, error) {
+	m, err := restoreModel("AdditiveChi2Sampler", s)
 	if err != nil {
 		return nil, err
 	}
@@ -19373,7 +20874,7 @@ func AdditiveChi2SamplerDeviceNone() Option {
 	return With("device", None())
 }
 
-var additiveChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var additiveChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *AdditiveChi2Sampler) Fit(x Array, opts ...CallOption) error {
@@ -19381,7 +20882,18 @@ func (e *AdditiveChi2Sampler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var additiveChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var additiveChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *AdditiveChi2Sampler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(additiveChi2SamplerFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var additiveChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *AdditiveChi2Sampler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -19397,7 +20909,7 @@ func (e *AdditiveChi2Sampler) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var additiveChi2SamplerInfo = &estimatorInfo{name: "AdditiveChi2Sampler", fit: additiveChi2SamplerFitMethod, methods: []*methodInfo{additiveChi2SamplerFitMethod, additiveChi2SamplerTransformMethod}, attributes: []string{"n_features_in_"}}
+var additiveChi2SamplerInfo = &estimatorInfo{name: "AdditiveChi2Sampler", fit: additiveChi2SamplerFitMethod, methods: []*methodInfo{additiveChi2SamplerFitMethod, additiveChi2SamplerFitTransformMethod, additiveChi2SamplerTransformMethod}, attributes: []string{"n_features_in_"}}
 
 // SkewedChi2Sampler is Approximate feature map for the skewed chi-squared kernel.
 //
@@ -19414,6 +20926,15 @@ func (e *SkewedChi2Sampler) base() *Model {
 // NewSkewedChi2Sampler makes a SkewedChi2Sampler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSkewedChi2Sampler(opts ...Option) (*SkewedChi2Sampler, error) {
 	m, err := newModel("SkewedChi2Sampler", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SkewedChi2Sampler{m}, nil
+}
+
+// RestoreSkewedChi2Sampler makes a SkewedChi2Sampler again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSkewedChi2Sampler(s *SavedState) (*SkewedChi2Sampler, error) {
+	m, err := restoreModel("SkewedChi2Sampler", s)
 	if err != nil {
 		return nil, err
 	}
@@ -19460,7 +20981,7 @@ func SkewedChi2SamplerDeviceNone() Option {
 	return With("device", None())
 }
 
-var skewedChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var skewedChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *SkewedChi2Sampler) Fit(x Array, opts ...CallOption) error {
@@ -19468,7 +20989,18 @@ func (e *SkewedChi2Sampler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var skewedChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var skewedChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *SkewedChi2Sampler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(skewedChi2SamplerFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var skewedChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *SkewedChi2Sampler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -19494,7 +21026,7 @@ func (e *SkewedChi2Sampler) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var skewedChi2SamplerInfo = &estimatorInfo{name: "SkewedChi2Sampler", fit: skewedChi2SamplerFitMethod, methods: []*methodInfo{skewedChi2SamplerFitMethod, skewedChi2SamplerTransformMethod}, attributes: []string{"random_weights_", "random_offset_", "n_features_in_"}}
+var skewedChi2SamplerInfo = &estimatorInfo{name: "SkewedChi2Sampler", fit: skewedChi2SamplerFitMethod, methods: []*methodInfo{skewedChi2SamplerFitMethod, skewedChi2SamplerFitTransformMethod, skewedChi2SamplerTransformMethod}, attributes: []string{"random_weights_", "random_offset_", "n_features_in_"}}
 
 // KNNImputer is Imputation of missing values from the nearest neighbors.
 //
@@ -19511,6 +21043,15 @@ func (e *KNNImputer) base() *Model {
 // NewKNNImputer makes a KNNImputer from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewKNNImputer(opts ...Option) (*KNNImputer, error) {
 	m, err := newModel("KNNImputer", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &KNNImputer{m}, nil
+}
+
+// RestoreKNNImputer makes a KNNImputer again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreKNNImputer(s *SavedState) (*KNNImputer, error) {
+	m, err := restoreModel("KNNImputer", s)
 	if err != nil {
 		return nil, err
 	}
@@ -19562,7 +21103,7 @@ func KNNImputerDeviceNone() Option {
 	return With("device", None())
 }
 
-var kNNImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var kNNImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X (the Python method fit).
 func (e *KNNImputer) Fit(x Array, opts ...CallOption) error {
@@ -19570,7 +21111,18 @@ func (e *KNNImputer) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var kNNImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: false}
+var kNNImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
+
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+func (e *KNNImputer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().fit(kNNImputerFitTransformMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
+var kNNImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: false}
 
 // Transform returns the Python method transform's output for X, one row per row of X.
 func (e *KNNImputer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -19586,7 +21138,7 @@ func (e *KNNImputer) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", fit: kNNImputerFitMethod, methods: []*methodInfo{kNNImputerFitMethod, kNNImputerTransformMethod}, attributes: []string{"n_features_in_"}}
+var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", fit: kNNImputerFitMethod, methods: []*methodInfo{kNNImputerFitMethod, kNNImputerFitTransformMethod, kNNImputerTransformMethod}, attributes: []string{"n_features_in_"}}
 
 // SVGP is Sparse variational Gaussian process regression with inducing points.
 //
@@ -19603,6 +21155,15 @@ func (e *SVGP) base() *Model {
 // NewSVGP makes a SVGP from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
 func NewSVGP(opts ...Option) (*SVGP, error) {
 	m, err := newModel("SVGP", opts)
+	if err != nil {
+		return nil, err
+	}
+	return &SVGP{m}, nil
+}
+
+// RestoreSVGP makes a SVGP again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back. It then predicts, scores and digests as the saved one did.
+func RestoreSVGP(s *SavedState) (*SVGP, error) {
+	m, err := restoreModel("SVGP", s)
 	if err != nil {
 		return nil, err
 	}
@@ -19664,7 +21225,7 @@ func SVGPDeviceNone() Option {
 	return With("device", None())
 }
 
-var sVGPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sVGPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
 func (e *SVGP) Fit(x, y Array, opts ...CallOption) error {
@@ -19672,7 +21233,7 @@ func (e *SVGP) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-var sVGPPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outCols: outColsNone, outDType: Float32, outDefault: Float32, outVector: true}
+var sVGPPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float32, outDefault: Float32, outVector: true}
 
 // Predict returns the Python method predict's output for X, one row per row of X.
 func (e *SVGP) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -19683,7 +21244,7 @@ func (e *SVGP) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	return out.(*Matrix[float32]), nil
 }
 
-var sVGPScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outCols: outColsNone, outDType: Float64, outDefault: Float64, outVector: false}
+var sVGPScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *SVGP) Score(x, y Array, opts ...CallOption) (float64, error) {

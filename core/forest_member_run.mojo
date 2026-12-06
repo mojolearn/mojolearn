@@ -739,6 +739,21 @@ def _argmax_rows[wide: Bool = False](src: Int, dst: Int, rows: Int, width: Int):
     host_parallelize(task, tasks)
 
 
+def _widen_codes(src: Int, dst: Int, rows: Int):
+    """The int32 class codes at `src` as int64 codes at `dst`, split over the host workers (lane LOOP-TREES: the
+    fused-labels route's MEMBER_I64 widening was one serial pass over the rows)."""
+    var tasks = host_predict_task_count_work(rows, rows)
+    var chunk = host_predict_chunk(rows, tasks)
+    var narrow = _I32P(unsafe_from_address=src)
+    var wide = _I64P(unsafe_from_address=dst)
+
+    def task(unit: Int) {imm narrow, imm wide, imm chunk, imm rows}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+            wide[i] = Int64(narrow[i])
+
+    host_parallelize(task, tasks)
+
+
 def _count_equal(left: Int, right: Int, rows: Int) -> Int:
     """The rows where two int32 code vectors agree: per-task counts, summed
     in task order (an integer count: any order gives the same value)."""
@@ -1557,10 +1572,8 @@ def _codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
         if wrote != x.rows:
             raise Error("RuntimeError: forest label prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
         if wide:
-            var codes = _I64P(unsafe_from_address=dst)
-            for i in range(x.rows):  # native data loop (the int32 labels widened once)
-                codes[i] = Int64(narrow[i])
-        _ = len(narrow)
+            _widen_codes(Int(narrow.unsafe_ptr()), dst, x.rows)
+        _ = len(narrow)  # read through its address by the widening above
         return
     var votes = List[Float32](length=x.rows * slot[].outputs, fill=0.0)
     _vote(slot, q, Int(votes.unsafe_ptr()))

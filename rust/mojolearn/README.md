@@ -68,8 +68,41 @@ Outputs are a `Matrix<T>` (one `Vec`, row-major), or written into your own buffe
 MatrixViewMut)`, in its element type and layout, with no allocation.
 
 Labels: a regressor takes numbers; a classifier takes numeric labels (`f32`, `f64`, `i32` or `i64`: the core keeps
-`classes_` and predicts the labels back) or class codes 0 .. classes-1 with `Target::codes`. Text labels are not taken
-yet: map them to numbers in your program.
+`classes_` and predicts the labels back), text labels, or class codes 0 .. classes-1 with `Target::codes`. Text labels
+are packed once into a `PackedText` and passed by reference; `classes_` is in Python's order (by code point) and a
+prediction gives `TextLabels`, which read each row's label from `classes_` without copying it:
+
+```rust,no_run
+# use mojolearn::{Labels, MatrixView, PackedText, RandomForestClassifier};
+# fn main() -> mojolearn::Result<()> {
+# let data = vec![0f32; 12]; let x = MatrixView::new(&data, 4, 3)?;
+let y = PackedText::new(&["cat", "cat", "dog", "dog"])?;
+let mut forest = RandomForestClassifier::builder().random_state(Some(1)).build()?;
+forest.fit(x, &y)?;
+if let Labels::Text(predicted) = forest.predict(x)? {
+    let first: Option<&str> = predicted.get(0);
+    println!("{first:?} {:?}", predicted.to_vec());
+}
+let accuracy = forest.score(x, &y)?;
+# Ok(()) }
+```
+
+## Saving a model
+
+`save_state()` gives the fitted state as plain data (its blocks, the parameters it was made with and, for a
+classifier, its `classes_`); `restore_state(&saved)` makes the fitted model again. `to_bytes()` / `from_bytes()` carry
+it to another process, on a machine of the same byte order, with a library of the same version.
+
+```rust,no_run
+# use mojolearn::{KMeans, MatrixView, SavedState};
+# fn main() -> mojolearn::Result<()> {
+# let data = vec![0f32; 12]; let x = MatrixView::new(&data, 4, 3)?;
+let mut model = KMeans::builder().n_clusters(2).build()?;
+model.fit(x)?;
+let bytes = model.save_state()?.to_bytes()?;
+let again = KMeans::restore_state(&SavedState::from_bytes(&bytes)?)?;
+# Ok(()) }
+```
 
 ## Errors
 
@@ -79,8 +112,9 @@ word as `ErrorKind` (`ValueError`, `TypeError`, `AttributeError`, ...). Nothing 
 ## Threads
 
 An estimator may move to another thread (`Send`) and is used from one thread at a time (never `Sync`). Families the
-core marks as free-threaded run on several threads at once; calls of other families are serialized by the crate, and
-so, for now, are constructions, attribute and method lookups and function calls.
+core marks as free-threaded run on several threads at once; the calls of any other family are serialized by the crate,
+one family at a time (two families run at once). Constructions, drops, attribute and method lookups and reading a
+function's description run on any thread at once; calls of the public functions are serialized.
 
 ## Devices and modes
 

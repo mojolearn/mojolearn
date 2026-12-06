@@ -1,0 +1,84 @@
+# mojolearn_capi
+
+Mojolearn for Python through the core's C library (`libmojolearn_core`), the same way the R, Julia, Rust, Go and C++
+packages reach it. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+
+```python
+import numpy as np
+import mojolearn_capi as ml
+
+X = np.random.default_rng(0).random((200, 3), dtype=np.float32)   # one row per sample, one column per feature
+model = ml.KMeans(n_clusters=3, random_state=7).fit(X)            # X goes to the core as it is: no copy
+labels = model.predict(X)                                         # int32 array, clusters numbered from 0
+centers = model.cluster_centers_                                  # (3, 3) float32 array
+model.fitted_digest()                                             # 64 hex digits, the same for this fit on every column
+ml.column()                                                       # {'device': 'cpu', 'vendor': 'cpu', 'numeric_mode': 'identical', ...}
+model.close()                                                     # optional: frees the native state now
+```
+
+This package is built beside the existing `mojolearn` package, under another import name, so both install in one
+environment and can be compared. It takes the name `mojolearn` only when the existing package is retired.
+
+## Install
+
+Build the core library (`tools/ops/capi_build.sh`), generate the package (`python3 tools/ops/gen_adapters.py --lang
+python`), then from the repository root:
+
+```bash
+pip install -e python_capi            # beside an installed mojolearn; nothing is replaced
+```
+
+The library is found at import through these variables:
+
+| variable | what it names |
+|---|---|
+| `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core.so` (Linux) or `.dylib` (macOS); default: the package's `lib/` directory |
+| `MOJOLEARN_RUNTIME_LIB_DIR` | the directory holding `libKGENCompilerRTShared` and `libAsyncRTMojoBindings` (the pixi environment's `lib`, `<repo>/.pixi/envs/default/lib`); default: `MOJOLEARN_LIB_DIR` |
+| `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU column, the default) or `mojolearn_core_<target>_<identical\|fast>` (a GPU column, `target` = `metal`, `sm_80`, `sm_89` or `gfx942`) |
+
+A missing library is refused at import with a message naming the variables. The package refuses a library of another
+C API version or estimator schema: regenerate it from the checkout the library was built from.
+
+Python 3.10 or later. No dependency: ctypes from the standard library. numpy is used when it is installed (outputs
+are numpy arrays; lists and other dtypes are converted once); without it, inputs are buffers (`array.array`,
+`memoryview`, any object with `__array_interface__`) and outputs are `mojolearn_capi.Array` objects.
+
+## What is served
+
+Every estimator and function the C library serves, with scikit-learn's names, signatures and defaults (taken from the
+core's schema), `get_params`, `set_params`, `clone`, pickling, `copy` / `deepcopy` and scikit-learn's tags. The list of
+what is not offered yet, with the reason for each, is at the top of `mojolearn_capi/_generated_estimators.py` and
+`_generated_functions.py`.
+
+- Arrays: X is passed by pointer when it is a dense float32, float64, int32 or int64 array in C or Fortran order;
+  anything else (a list, a DataFrame, another dtype, a strided view) is converted once by numpy.
+- Labels: numeric labels and str labels go to the core as they are; `classes_` and `predict` give them back.
+- Errors: the core's refusal is raised as the Python exception its text names (`ValueError`, `TypeError`,
+  `NotFittedError`, ...) with the core's text; `mojolearn_capi.core_text(e)` gives the whole text.
+- Warnings a fit leaves are raised as Python warnings of their class.
+- Threads: different estimators may be used from different threads; one estimator is used by one thread at a time
+  (the package locks it); a family the core does not mark as thread-safe runs one call at a time per process.
+- Lifetime: an estimator's native state is freed when the estimator is collected, or at once by `close()` (or a
+  `with` block).
+
+## Tests
+
+```bash
+MOJOLEARN_LIB_DIR=... MOJOLEARN_RUNTIME_LIB_DIR=... python -m pytest -n auto python_capi/tests
+```
+
+`test_conformance.py` replays the language-neutral conformance cases of every served estimator and function;
+`test_runtime.py` covers the runtime itself; `test_against_existing.py` runs when the existing `mojolearn` is importable
+too.
+
+## Comparing with the existing package
+
+Two halves:
+
+- `docs/plans/PYTHON_ADAPTER_PARITY.md` (written by `python3 tools/ops/python_adapter_parity.py`, by reading both
+  sources): one row per public name of the existing package, whether this package serves it, and every parameter,
+  method and attribute the existing class has that this package lacks. A family's hand-written door is retired only
+  when every row of that family is "yes" with nothing lacking.
+- `python_capi/tests/test_against_existing.py` (at run time): for every served estimator, both packages are fitted on
+  the conformance fixture and every output and fitted attribute must be byte-equal; a difference the existing package
+  has by a recorded defect is skipped with its number.

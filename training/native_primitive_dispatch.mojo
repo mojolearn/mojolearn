@@ -141,7 +141,11 @@ def _native_primitive_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             f.append(fp[i])
         if result == 0:
             raise Error("neural primitive ABI: null result")
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = native_primitive_operation(op, a, p, f)
+        # LOOP-NEURAL (2026-12-06): the body itself, not `native_primitive_operation`: `native_primitive_v1` already
+        # holds the device's lock, so the second level (one more named-slot lookup and a nested take on every
+        # primitive call, i.e. every layer call of a host-driven training step) is not paid.
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = _native_primitive_operation_body(
+            op, a, p, f)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

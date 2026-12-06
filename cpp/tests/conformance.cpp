@@ -7,8 +7,11 @@
 //     estimator is refused with the core's exact text at the stage Python refuses it (construct: the constructor;
 //     else: the fit);
 //   - an unknown fit keyword is refused in Python's words; numeric labels are encoded by the core and predicted back;
-//     a target axis; the column, the device and numeric_mode by the library's rule, the fitted digest;
-//   - an estimator the C path does not serve yet is refused by name.
+//     TEXT labels are encoded by the core in code-point order (classes_text()), predicted back as the texts and scored
+//     as texts; a target axis; the column, the device and numeric_mode by the library's rule, the fitted digest;
+//   - an estimator the C path does not serve yet is refused by name;
+//   - every served function's inline cases (capi/tests/function_conformance.json): the outputs by name to their
+//     tolerance (0: the same bits), the refusal texts, the unknown keyword, the same call twice.
 //
 //     mojolearn_cpp_conformance [shard count]      runs the cases whose index % count == shard (default: all)
 //
@@ -18,6 +21,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -157,6 +163,42 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                 }
             },
             est + ": numeric labels");
+
+        // TEXT labels (capi/mojolearn_core.h "THE LABELS RULE"): code 0 is "beta", code 1 "Alpha", so the core's order
+        // (Python's sorted str, by code point: "Alpha" < "beta") is the reverse of the codes'; predict answers the class
+        // index, which the runtime maps through classes_text(); score takes the texts
+        check::expect_ok(
+            __LINE__,
+            [&] {
+                std::vector<std::string> labels;
+                for (std::int64_t i = 0; i < c.fixture->n_codes; ++i) {
+                    labels.push_back(c.fixture->y_codes[i] == 0 ? "beta" : "Alpha");
+                }
+                const mojolearn::TextLabels packed(labels);
+                Estimator m(est, c.construct);
+                m.fit(X, packed);
+                CHECK(m.classes_text() == (std::vector<std::string>{"Alpha", "beta"}));
+                const std::vector<std::string> p = m.call_text("predict", X);
+                CHECK(static_cast<std::int64_t>(p.size()) == c.fixture->rows);
+                std::int64_t hits = 0;
+                bool only_labels = true;
+                for (std::size_t i = 0; i < p.size(); ++i) {
+                    only_labels = only_labels && (p[i] == "Alpha" || p[i] == "beta");
+                    hits += (i < labels.size() && p[i] == labels[i]) ? 1 : 0;
+                }
+                CHECK(only_labels);
+                const mojolearn::Matrix<std::int32_t> index = m.call<std::int32_t>("predict", X);
+                bool mapped = index.size() == static_cast<std::int64_t>(p.size());
+                for (std::int64_t i = 0; mapped && i < index.size(); ++i) {
+                    mapped = (index[i] == 0 ? "Alpha" : "beta") == p[static_cast<std::size_t>(i)];
+                }
+                CHECK(mapped);
+                if (c.score == Served::served) {
+                    const double s = m.call_number("score", X, packed);
+                    CHECK(std::fabs(s - static_cast<double>(hits) / static_cast<double>(p.size())) < 1e-9);
+                }
+            },
+            est + ": text labels");
     }
 
     // a target axis: the fit takes two targets; one prediction column per target where the estimator has a predict
@@ -262,6 +304,156 @@ void one_case(const Case &c, const mojolearn::Column &col) {
     }
 }
 
+// ---- the function cases ----
+
+template <class T>
+Input case_array(const T *data, const conformance::FunctionArray &a) {
+    if (a.cols > 0) return Input(data, a.rows, a.cols);
+    return Input(data, {a.rows});
+}
+
+Input function_input(const conformance::FunctionArray &a) {
+    switch (a.dtype) {
+    case MOJOLEARN_DTYPE_F32:
+        return case_array(static_cast<const float *>(a.data), a);
+    case MOJOLEARN_DTYPE_F64:
+        return case_array(static_cast<const double *>(a.data), a);
+    case MOJOLEARN_DTYPE_I32:
+        return case_array(static_cast<const std::int32_t *>(a.data), a);
+    default:
+        return case_array(static_cast<const std::int64_t *>(a.data), a);
+    }
+}
+
+/// Element k of an output array, as a double (its own dtype read as stored).
+double element(const mojolearn::AnyArray &a, std::int64_t k) {
+    switch (a.dtype()) {
+    case MOJOLEARN_DTYPE_F32:
+        return static_cast<double>(a.data<float>()[k]);
+    case MOJOLEARN_DTYPE_F64:
+        return a.data<double>()[k];
+    case MOJOLEARN_DTYPE_I32:
+        return static_cast<double>(a.data<std::int32_t>()[k]);
+    case MOJOLEARN_DTYPE_I64:
+        return static_cast<double>(a.data<std::int64_t>()[k]);
+    default:
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+}
+
+/// An expected value against the actual one: tolerance 0 is the same bits in the output's own precision (a float32
+/// output against the expected value rounded to float32); NaN matches NaN.
+bool matches(double expected, double actual, double tolerance, bool f32) {
+    if (std::isnan(expected)) return std::isnan(actual);
+    if (expected == actual) return true;
+    if (tolerance == 0.0) return f32 && static_cast<float>(expected) == static_cast<float>(actual);
+    return std::fabs(expected - actual) <= tolerance;
+}
+
+void expect_output(const mojolearn::Outputs &out, const conformance::FunctionExpect &x, const std::string &what) {
+    const mojolearn::Outputs::Entry &e = out.at(x.name);
+    if (!e.present) {
+        check::fail(__LINE__, what + ": output " + x.name + " is absent");
+        return;
+    }
+    if (e.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) {
+        CHECK(x.count == 1 && matches(x.values[0], e.number, x.tolerance, false));
+        return;
+    }
+    if (e.array.size() != x.count) {
+        check::fail(__LINE__, what + ": output " + x.name + " holds " + std::to_string(e.array.size()) + " values, the case " +
+                                  std::to_string(x.count));
+        return;
+    }
+    const bool f32 = e.array.dtype() == MOJOLEARN_DTYPE_F32;
+    bool same = true;
+    for (std::int64_t k = 0; k < x.count; ++k) same = same && matches(x.values[k], element(e.array, k), x.tolerance, f32);
+    if (same) {
+        check::pass();
+    } else {
+        check::fail(__LINE__, what + ": output " + x.name + " differs from the case's values");
+    }
+}
+
+/// Two calls' outputs: the same bits.
+bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
+    if (a.size() != b.size()) return false;
+    for (std::size_t k = 0; k < a.size(); ++k) {
+        const mojolearn::Outputs::Entry &x = a[k], &y = b[k];
+        if (x.present != y.present) return false;
+        if (x.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) {
+            if (std::memcmp(&x.number, &y.number, sizeof x.number) != 0) return false;
+            continue;
+        }
+        if (x.array.dtype() != y.array.dtype() || x.array.bytes() != y.array.bytes()) return false;
+        if (x.array.bytes() > 0 &&
+            std::memcmp(x.array.raw(), y.array.raw(), static_cast<std::size_t>(x.array.bytes())) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void function_entry(const conformance::FunctionEntry &f) {
+    const std::string path = f.function;
+    if (f.skip != nullptr) return;  // not served through the C library (the manifest's c_pending words)
+    std::unique_ptr<mojolearn::detail::FunctionTable> table;
+    check::expect_ok(__LINE__, [&] { table.reset(new mojolearn::detail::FunctionTable(f.function)); },
+                     path + ": found by its path");
+    if (!table) return;
+    // a case's arrays as the call takes them, by key (the case's own pointers: nothing copied)
+    struct Call {
+        std::vector<const char *> names;
+        std::vector<Input> arrays;
+    };
+    auto call_of = [](const conformance::FunctionCase &c) {
+        Call call;
+        for (const conformance::FunctionArray &a : c.arrays) {
+            call.names.push_back(a.key);
+            call.arrays.push_back(function_input(a));
+        }
+        return call;
+    };
+    auto run = [&](const Call &call, const Keywords &keywords) {
+        const mojolearn::detail::Pack values = mojolearn::detail::pack(keywords);
+        return table->call(call.names.data(), call.arrays.data(), call.arrays.size(), values);
+    };
+    for (std::size_t j = 0; j < f.cases.size(); ++j) {
+        const conformance::FunctionCase &c = f.cases[j];
+        const std::string what = path + " case " + std::to_string(j) + " (" + c.source + ")";
+        const Call call = call_of(c);
+        if (c.refusal != nullptr) {
+            check::expect_error(__LINE__, [&] { (void)run(call, c.values); }, c.refusal, what + ": its refusal");
+            continue;
+        }
+        mojolearn::Outputs out;
+        bool ran = false;
+        check::expect_ok(__LINE__, [&] { out = run(call, c.values); ran = true; }, what);
+        if (!ran) continue;
+        for (const conformance::FunctionExpect &x : c.expect) expect_output(out, x, what);
+        if (f.twice) {
+            check::expect_ok(__LINE__, [&] { CHECK(same_bits(out, run(call, c.values))); }, what + ": the same call twice");
+        }
+    }
+    // the unknown keyword and the schema's refusal, with the first case's arrays (the refusal is met after the arrays'
+    // keys: tools/ops/gen_function_schema.py `conformance_entry`)
+    const Call first = f.cases.empty() ? Call() : call_of(f.cases[0]);
+    const Keywords base = f.cases.empty() ? Keywords() : f.cases[0].values;
+    if (f.unknown_keyword != nullptr) {
+        Keywords bogus = base;
+        bogus.set("bogus", true);
+        check::expect_error(__LINE__, [&] { (void)run(first, bogus); }, f.unknown_keyword, path + ": an unknown keyword");
+    }
+    if (f.has_refusal && !f.cases.empty()) {
+        Keywords bad;
+        for (const auto &item : base.items()) {
+            if (item.first != f.refusal_param) bad.set(item.first, item.second);
+        }
+        bad.set(f.refusal_param, f.refusal_value);
+        check::expect_error(__LINE__, [&] { (void)run(first, bad); }, f.refusal_text, path + ": the schema's refusal");
+    }
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -304,5 +496,9 @@ int main(int argc, char **argv) {
                                   std::string(s.estimator) + ": refused by name (no route in this library)");
         }
     }
+
+    // the functions' inline cases, sharded as the estimators' (each function an independent unit)
+    const std::vector<conformance::FunctionEntry> functions = conformance::function_entries();
+    for (std::size_t k = shard; k < functions.size(); k += count) function_entry(functions[k]);
     return check::summary("conformance");
 }

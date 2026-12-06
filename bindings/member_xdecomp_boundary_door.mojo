@@ -4319,6 +4319,8 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
     var requested = _ipca_requested(fields, context, nk)
     var previous = 0
     var prior = PythonObject(None)
+    var provider = ipca_provider(connection)
+    var plan = MemberPlan()
     if ipca_reads_previous(seen):  # RUN
         # the old door's reads of the previous state, by name, in its order (AttributeError when one is missing)
         _ = _ipca_attr(model, fields, nk[].k_components_)
@@ -4328,8 +4330,16 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
         var held = _ipca_hold(model, fields, connection, context, _IPCA_READS_PARTIAL)
         previous = held.state
         prior = held.keeper  # the previous state stays alive through the partial fit
-    var provider = ipca_provider(connection)
-    var plan = _ipca_public_plan(model, fields, connection, provider, context)
+        # LOOP AUDIT (lane loop-decomp, 2026-12-06): the held state's plan IS the plan `_ipca_public_plan` answers
+        # here (the hold was looked up, or made, for this provider and context: kind IPCA), so it is moved out of
+        # the view as `lda_public_partial_fit` does. Every step after the first paid a second held-record read and
+        # a second plan copy (`member_held_route_plan`) for the same plan; the params are replaced below either way.
+        if held.plan.kind == XDECOMP_KIND_IPCA:
+            swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
+        else:
+            plan = _ipca_public_plan(model, fields, connection, provider, context)
+    else:
+        plan = _ipca_public_plan(model, fields, connection, provider, context)
     var params: List[Float64] = [Float64(XDECOMP_KIND_IPCA), Float64(requested), 0.0, -1.0]
     plan.params = params^
     var words = Array[Float64, XDECOMP_IPCA_PARTIAL_WORDS](fill=0.0)
