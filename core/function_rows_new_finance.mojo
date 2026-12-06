@@ -11,7 +11,8 @@ import line (WIRING LINES of ~/mojolearn-evidence/briefs-20261206/new-finance-RE
 row it returns).
 
 The second table, `mojolearn.portfolio.cvar.v1` (portfolio/cvar_fn_entry.mojo), answers the minimum-CVaR
-functions min_cvar, cvar_efficient_return and cvar_efficient_risk (core/schema/functions/portfolio_cvar.json): its
+functions min_cvar, cvar_efficient_return, cvar_efficient_risk and cvar_efficient_frontier (the last a batch of
+targets in one call; audit-new-finance) (core/schema/functions/portfolio_cvar.json): its
 entry expands the bounds and runs operation 3 of the portfolio family's table on its column, named at compile time
 (`portfolio_cvar_fn_v1[DEVICE]`), so it has no companion either."""
 from core.function_call import FunctionRoute
