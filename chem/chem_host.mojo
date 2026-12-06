@@ -15,7 +15,7 @@ from x_neighbors.fp_cells import FP, IP, BP
 from chem.graph import GL, UP, GC_OK, graph_check_item, graph_check_text, prepare_item
 from chem.scan import LP, CHEM_SCAN_BLOCK, scan_blocks, scan_part_item, scan_top_item, scan_fill_item
 from chem.smiles import (
-    SM_OK, smiles_body, smiles_status_text, aromatic_fix_item, implicit_h_item, aromaticity_item,
+    SM_OK, smiles_body, smiles_status_text, aromatic_fix_item, implicit_h_item, kekulize_item, aromaticity_item,
 )
 from chem.morgan import morgan_words_item, morgan_item
 from chem.paths import path_item
@@ -163,16 +163,21 @@ def host_read_smiles(text_addr: Int, offs_addr: Int, m: Int, who: String) raises
     var work = List[Int32](length=l.work_words(), fill=Int32(0))
     var pw = IP(unsafe_from_address=Int(work.unsafe_ptr()))
 
-    def finish_task(k: Int) {imm pg, imm pw, imm m, imm l}:
+    def finish_task(k: Int) {imm pg, imm pw, imm ps, imm m, imm l}:
         var lo = k * CHEM_HOST_GRAIN
         var hi = min(lo + CHEM_HOST_GRAIN, m)
         for i in range(lo, hi):  # the task's molecules in ascending order
             prepare_item(i, pg, pw, l)
             aromatic_fix_item(i, pg, pw, l)
             implicit_h_item(i, pg, pw, l)
+            kekulize_item(i, pg, pw, l, ps)
             aromaticity_item(i, pg, pw, l)
 
     host_parallelize(finish_task, _tasks(m))
+    bad = _first_refusal(ps, m, 4)
+    if bad >= 0:
+        raise Error("ValueError: " + who + ": SMILES " + String(bad) + " does not read: "
+                    + smiles_status_text(Int(stat[4 * bad])))
     _ = work^
     _ = stat^
     _ = none^

@@ -52,11 +52,12 @@ flip a threshold or argmax decision, which is why those decisions are made on th
 - `NumRotatableBonds` is RDKit's NonStrict pattern; RDKit's default (Strict) also excludes amide C-N, CF3 and t-butyl
   bonds.
 - `path_fingerprint` reads linear paths only (`branched_paths=True`, RDKit's default, is refused by name).
-- No kekulisation: aromatic rings are taken as written. A ring written in Kekule form is perceived aromatic as RDKit's
-  sanitisation does (RDKit's default model: fused systems of rings sharing one bond, subsets of up to six rings, the
-  bonds in exactly one ring of an aromatic subset marked, so azulene's fusion bond keeps its order). An aromatic
-  spelling of a system that is aromatic only as a whole (`c1ccc2cccc2cc1`) keeps its fusion bond aromatic, where RDKit
-  kekulises and re-perceives it. `include_chirality=True` is refused.
+- A molecule written aromatic is kekulised, then its aromaticity perceived, as RDKit's sanitisation does (RDKit's
+  default model over its ring set, the relevant cycles: fused systems of rings sharing one bond, subsets of up to six
+  rings, the bonds in exactly one ring of an aromatic subset marked, so azulene's fusion bond keeps its order, written
+  either way). A molecule written aromatic that has no Kekule structure is refused, as RDKit refuses it. Where
+  several Kekule structures exist RDKit picks one in canonical-rank order and Mojolearn in atom order; the record
+  differs only for a bond left non-aromatic whose order differs between those structures. `include_chirality=True` is refused.
 - `maxmin_pick(seed=None)` is reproducible (seed 0); RDKit's is not.
 
 ## Comparison to run later (not run)

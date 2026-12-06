@@ -33,7 +33,9 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from chem.graph import GL, elem_slot, ELEM_SLOTS, BOND_AROMATIC
+from chem.graph import GL, elem_slot, ELEM_SLOTS, BOND_AROMATIC, BOND_SINGLE, prepare_item
+from chem.smiles import _relevant_cycles
+from x_neighbors.fp_cells import IP
 from chem.chem_host import MolBatch, host_read_smiles, host_morgan, host_paths, host_descriptors
 from chem.descriptors import DESC_COUNT, D_MOLWT, D_HEAVY_MOLWT, D_HEAVY_ATOMS, D_HETERO, D_RINGS, D_VALENCE_E, D_TPSA
 from chem.descriptors import desc_name
@@ -179,18 +181,17 @@ def _same_molecule_pairs() -> List[String]:
 
 
 def _same_aromaticity() -> List[Int]:
-    """The pairs of `_same_molecule_pairs` compared on every column and fingerprint: all but azulene's. The reader
+    """The pairs of `_same_molecule_pairs` compared on every column and fingerprint: all of them. The reader
     perceives aromaticity as RDKit's sanitisation does (chem/smiles.mojo `aromaticity_item`), so a Kekulé spelling
     (pairs 2, 3 and 7 to 12) is the aromatic molecule (oracle-3, 2026-12-05; before, pairs 2 and 3 were left out
     because the reader kept Kekulé rings Kekulé, and pyridine's TPSA failed: 12.36, the [N](-*)=* fragment, against
     12.89)."""
-    # audit-o3 (2026-12-05): not pair 12, azulene. RDKit marks only the bonds in exactly one ring of an aromatic
-    # subset, so Kekule azulene (aromatic only as the fused pair) keeps its fusion bond single (the RDKit Book:
-    # "the fusing bonds here are not considered to be aromatic"), and RDKit reads c1ccc2cccc2cc1 the same way by
-    # kekulising it first; the reader takes an aromatic spelling as written (no kekulisation), so its fusion bond
-    # stays aromatic. Pair 12 is compared on the formula-level columns above; the Kekule side's perception is
-    # `test_chem_aromaticity_perception`'s.
-    var k: List[Int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    # Pair 12, azulene, too (lane audit-num, 2026-12-05; audit-o3 had left it out): RDKit marks only the bonds in
+    # exactly one ring of an aromatic subset, so Kekule azulene keeps its fusion bond single (the RDKit Book: "the
+    # fusing bonds here are not considered to be aromatic"), and RDKit reads c1ccc2cccc2cc1 the same way by
+    # kekulising it first; the reader now kekulises an aromatic spelling (chem/smiles.mojo `kekulize_item`), and the
+    # fusion bond is single in both of azulene's Kekule structures, so the two spellings give one record.
+    var k: List[Int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     return k^
 
 
@@ -277,6 +278,59 @@ def test_chem_aromaticity_perception() raises:
                     ends += 1
             require(ends == 2, "azulene: the non-aromatic bond " + String(e) + " is not the fusion bond")
     require(plain == 1, "azulene: " + String(plain) + " bonds not aromatic, RDKit's is 1 (the fusion bond)")
+
+
+def test_chem_azulene_aromatic_spelling() raises:
+    """c1ccc2cccc2cc1 read as RDKit reads it (lane audit-num, 2026-12-05): kekulised, then perceived, every atom
+    aromatic and every bond but the fusion bond, which is single (in both of azulene's Kekule structures), the
+    same words as the Kekule spelling's; and an aromatic spelling with no Kekule structure (c1cccc1: five atoms that
+    each need a double bond) is refused, as RDKit's "Can't kekulize"."""
+    var both: List[String] = ["c1ccc2cccc2cc1", "C1=CC=C2C=CC=C2C=C1"]
+    var b = _read(both)
+    var l = b.layout()
+    var na = Int(b.words[l.atom_ptr() + 1]) - Int(b.words[l.atom_ptr()])
+    var nb = Int(b.words[l.bond_ptr() + 1]) - Int(b.words[l.bond_ptr()])
+    var plain = 0
+    for e in range(Int(b.words[l.bond_ptr()]), Int(b.words[l.bond_ptr() + 1])):  # driver-loop: bonds
+        if Int(b.words[l.bt() + e]) != BOND_AROMATIC:
+            plain += 1
+            require(Int(b.words[l.bt() + e]) == BOND_SINGLE, "aromatic azulene: the fusion bond is not single")
+    require(plain == 1, "aromatic azulene: " + String(plain) + " bonds not aromatic, RDKit's is 1")
+    for a in range(Int(b.words[l.atom_ptr()]), Int(b.words[l.atom_ptr() + 1])):  # driver-loop: atoms
+        require(Int(b.words[l.arom() + a]) == 1, "aromatic azulene: atom " + String(a) + " is not aromatic")
+    require(na == Int(b.words[l.atom_ptr() + 2]) - Int(b.words[l.atom_ptr() + 1]) and
+            nb == Int(b.words[l.bond_ptr() + 2]) - Int(b.words[l.bond_ptr() + 1]), "azulene: two sizes")
+    var refused = False
+    try:
+        var bad: List[String] = ["c1cccc1"]
+        _ = _read(bad)
+    except e:
+        refused = String(e).find("kekulize") >= 0
+    require(refused, "c1cccc1 (no Kekule structure) was not refused")
+
+
+def test_chem_relevant_cycles() raises:
+    """The ring set is RDKit's symmetrised SSSR, the relevant cycles (lane audit-num, 2026-12-05), counted by hand:
+    cubane all six faces (cyclomatic number 5, every face a 4-ring, any five a basis); bicyclo[2.2.2]octane all
+    three 6-rings (any two a basis); norbornane its two 5-rings (the 6-ring is their sum); naphthalene its two
+    6-rings (the 10-ring is their sum); spiro[4.4]nonane two 5-rings."""
+    var p: List[String] = ["C12C3C4C1C5C2C3C45", "C1CC2CCC1CC2", "C1CC2CCC1C2", "c1ccc2ccccc2c1", "C1CCC2(C1)CCCC2"]
+    var count: List[Int] = [6, 3, 2, 2, 2]
+    var size: List[Int] = [4, 6, 5, 6, 5]
+    var b = _read(p)
+    var l = b.layout()
+    var work = List[Int32](length=l.work_words(), fill=Int32(0))
+    var pg = IP(unsafe_from_address=Int(b.words.unsafe_ptr()))
+    var pw = IP(unsafe_from_address=Int(work.unsafe_ptr()))
+    for m in range(len(p)):  # small-loop(five molecules)
+        prepare_item(m, pg, pw, l)
+        var rings = _relevant_cycles(pg, pw, l, Int(b.words[l.atom_ptr() + m]), Int(b.words[l.atom_ptr() + m + 1]),
+                                     Int(b.words[l.bond_ptr() + m]), Int(b.words[l.bond_ptr() + m + 1]))
+        require(len(rings) == count[m], p[m] + ": " + String(len(rings)) + " relevant cycles, want " + String(count[m]))
+        for r in range(len(rings)):  # small-loop(the rings)
+            require(len(rings[r]) == size[m], p[m] + ": a ring of " + String(len(rings[r])) + " bonds")
+    _ = work^
+    _ = b.words[0]  # the batch outlives the pointers into it
 
 
 def test_chem_fingerprint_invariants() raises:

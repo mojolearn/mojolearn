@@ -17,15 +17,17 @@ TWO PASSES, THE SAME FUNCTION: `smiles_body(fill=False)` counts a molecule's ato
 counts into offsets; `smiles_body(fill=True)` writes the atoms and bonds at those offsets. Then, per molecule, in
 this order: `graph_check_item`, `prepare_item` (adjacency, ring bonds), `aromatic_fix_item` (an aromatic bond that
 lies on no ring becomes single: the bond between two aromatic rings written without a symbol, as RDKit's
-sanitisation leaves it), `implicit_h_item` (the organic subset's hydrogens) and `aromaticity_item` (RDKit's
-aromaticity perception: a ring written in Kekule form that is aromatic in RDKit's default model is read aromatic).
+sanitisation leaves it), `implicit_h_item` (the organic subset's hydrogens), `kekulize_item` (the atoms written
+aromatic given single and double bonds, as RDKit's sanitisation kekulises; refused when impossible) and
+`aromaticity_item` (RDKit's aromaticity perception: a ring that is aromatic in RDKit's default model is read
+aromatic, however it was written).
 
 IMPLICIT HYDROGENS (OpenSMILES): an organic-subset atom takes the lowest normal valence at least its bond-order
 sum (an aromatic bond counts 1) and fills it with hydrogens; an aromatic atom counts one more bond (its share of the
 pi system) and uses its lowest normal valence only, so c in benzene has one H, n in pyridine and o / s in furan /
 thiophene none. Normal valences: B 3; C 4; N 3, 5; O 2; P 3, 5; S 2, 4, 6; F Cl Br I 1. Above the highest: none.
-An aromatic n with a hydrogen must be written [nH], as RDKit requires. No kekulisation is attempted: a ring marked
-aromatic is taken as given; a Kekule ring is perceived (`aromaticity_item`).
+An aromatic n with a hydrogen must be written [nH], as RDKit requires. A ring written aromatic is kekulised, then
+perceived (`kekulize_item`, `aromaticity_item`), as RDKit's sanitisation does.
 
 Integers only; each molecule's words are a pure function of its own text.
 """
@@ -59,6 +61,7 @@ comptime SM_WILDCARD = 16
 comptime SM_DUPLICATE_BOND = 17
 comptime SM_CHIRALITY = 18
 comptime SM_LONG = 19
+comptime SM_KEKULE = 20
 
 
 def smiles_status_text(code: Int) -> String:
@@ -101,6 +104,8 @@ def smiles_status_text(code: Int) -> String:
         return "only the chirality marks @ and @@ are read"
     if code == SM_LONG:
         return "the molecule has more than 2^31 - 1 atoms or bonds"
+    if code == SM_KEKULE:
+        return "the atoms written aromatic cannot be given alternating single and double bonds (can't kekulize)"
     return "not a SMILES string"
 
 
@@ -517,14 +522,160 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
         g[l.hs() + a] = Int32(h)
 
 
+# ------------------------------------------------------------------ kekulisation (RDKit's Kekulize, before perception)
+#
+# RDKit's sanitisation kekulises a molecule written aromatic (Code/GraphMol/Kekulize.cpp: markDbondCands, then
+# kekulizeWorker's search with backtracking), clears the aromatic flags and perceives aromaticity afresh, so an
+# aromatic spelling and a Kekule spelling of one molecule come out the same (lane audit-num, 2026-12-05: the reader
+# took an aromatic spelling as written, and azulene's fusion bond stayed aromatic where RDKit's is single).
+# - the candidates (markDbondCands): an atom written aromatic needs a double bond when the valence it reaches
+#   equals its bond-order sum plus 1, every aromatic bond counted 1 and its hydrogens counted (c of benzene: 3 + 1
+#   = 4; n of pyridine: 2 + 1 = 3; [nH], o, s: no); the valence is the element's first normal valence at or above
+#   that sum, shifted by the charge (an early element such as B, and C+, by the negated charge); an atom whose
+#   degree with hydrogens already reaches it takes none;
+# - every aromatic bond becomes single; a perfect matching of the candidates over the bonds between two candidates
+#   becomes the double bonds: the lowest unmatched candidate takes its first free candidate neighbour in bond order,
+#   over aromatic bonds only, backtracking on a dead end (a guard of KEK_BACKTRACKS steps back, then refused, where
+#   RDKit stops at its maxBackTracks); no matching refuses the molecule (RDKit: "Can't kekulize mol");
+# - the aromatic flags are cleared; `aromaticity_item` then perceives.
+# Not RDKit's: where several Kekule structures exist RDKit's search visits atoms in canonical-rank order, this one
+# in atom order. The perceived record is the same whenever perception marks the system's ring bonds aromatic or
+# every Kekule structure gives a left-over bond the same order (azulene's fusion bond is single in both of its
+# structures); a bond that is double in one structure, single in another and left non-aromatic can differ.
+
+comptime KEK_BACKTRACKS = 4096
+
+
+@always_inline
+def _kek_valence(z: Int, k: Int) -> Int:
+    """The k-th normal valence of an element written aromatic (Se as S), 0 past its last."""
+    if z == 34:
+        return _valence(16, k)
+    if z == 14:
+        return 4 if k == 0 else 0
+    return _valence(z, k)
+
+
+def kekulize_item(m: Int, g: IP, w: IP, l: GL, stat: IP):
+    """Molecule m's atoms written aromatic kekulised (the section comment above), after `implicit_h_item`, before
+    `aromaticity_item`; stat[4 m] = SM_KEKULE when no Kekule structure exists. Host only; integers only."""
+    var a0 = Int(g[l.atom_ptr() + m])
+    var a1 = Int(g[l.atom_ptr() + m + 1])
+    var b0 = Int(g[l.bond_ptr() + m])
+    var b1 = Int(g[l.bond_ptr() + m + 1])
+    var has_arom = False
+    for a in range(a0, a1):
+        if Int(g[l.arom() + a]) != 0:
+            has_arom = True
+            break
+    if not has_arom:
+        return
+    var n = a1 - a0
+    var need = List[Bool](length=n, fill=False)
+    for a in range(a0, a1):
+        if Int(g[l.arom() + a]) == 0:
+            continue
+        var sbo = Int(g[l.hs() + a])
+        var degree = Int(g[l.hs() + a])
+        for k in range(Int(w[l.nlo() + a]), Int(w[l.nhi() + a])):  # small-loop(degree <= MAX_DEGREE)
+            var t = Int(g[l.bt() + Int(w[l.nbond() + k])])
+            degree += 1
+            if t == BOND_DOUBLE:
+                sbo += 2
+            elif t == BOND_TRIPLE:
+                sbo += 3
+            else:
+                sbo += 1
+        var z = Int(g[l.z() + a])
+        var shift = Int(g[l.chg() + a])
+        if z == 5 or (z == 6 and shift > 0):
+            shift = -shift
+        var dv = -1
+        for k in range(3):  # small-loop(three valences at most)
+            var v = _kek_valence(z, k)
+            if v == 0:
+                break
+            dv = v + shift
+            if dv >= sbo:
+                break
+        if dv < 0 or degree >= dv:
+            continue
+        need[a - a0] = dv == sbo + 1
+    # every aromatic bond single; the matching over bonds between two candidates
+    var was_arom = List[Bool](length=b1 - b0, fill=False)
+    for e in range(b0, b1):
+        if Int(g[l.bt() + e]) == BOND_AROMATIC:
+            was_arom[e - b0] = True
+            g[l.bt() + e] = Int32(BOND_SINGLE)
+    var mate = List[Int](length=n, fill=-1)  # the bond matched at an atom
+    var stack_atom = List[Int]()
+    var stack_k = List[Int]()
+    var back = 0
+    var ok = True
+    var resume = False
+    while True:  # data-loop: the matching search, one choice or one step back per pass
+        var x = -1
+        var k = 0
+        if resume:
+            # retry the last choice's atom from its next neighbour
+            x = stack_atom[len(stack_atom) - 1]
+            k = stack_k[len(stack_k) - 1] + 1
+            var e_old = mate[x]
+            var o_old = Int(g[l.be() + e_old]) if Int(g[l.bb() + e_old]) == a0 + x else Int(g[l.bb() + e_old])
+            mate[x] = -1
+            mate[o_old - a0] = -1
+            _ = stack_atom.pop()
+            _ = stack_k.pop()
+            resume = False
+        else:
+            for i in range(n):  # the lowest unmatched candidate
+                if need[i] and mate[i] < 0:
+                    x = i
+                    break
+            if x < 0:
+                break  # every candidate matched
+            k = Int(w[l.nlo() + a0 + x])
+        var placed = False
+        while k < Int(w[l.nhi() + a0 + x]):  # small-loop(degree <= MAX_DEGREE)
+            var e = Int(w[l.nbond() + k])
+            var o = Int(w[l.natom() + k]) - a0
+            if was_arom[e - b0] and need[o] and mate[o] < 0 and o != x:
+                mate[x] = e
+                mate[o] = e
+                stack_atom.append(x)
+                stack_k.append(k)
+                placed = True
+                break
+            k += 1
+        if placed:
+            continue
+        # a dead end: step back to the last choice
+        if len(stack_atom) == 0 or back >= KEK_BACKTRACKS:
+            ok = False
+            break
+        back += 1
+        resume = True
+    if not ok:
+        stat[4 * m] = Int32(SM_KEKULE)
+        stat[4 * m + 1] = Int32(0)
+        return
+    for i in range(n):
+        if mate[i] >= 0:
+            g[l.bt() + mate[i]] = Int32(BOND_DOUBLE)
+    for a in range(a0, a1):
+        g[l.arom() + a] = Int32(0)
+
+
 # ------------------------------------------------------------------ aromaticity perception (RDKit's default model)
 #
 # RDKit's MolOps::setAromaticity, AROMATICITY_RDKIT (Code/GraphMol/Aromaticity.cpp: aromaticityHelper with no ring
 # size limits and fused systems on), written whole (audit-o3, 2026-12-05; lane oracle-3 tried single rings and fused
 # PAIRS only, and marked every bond of an aromatic ring):
-# - the rings: the molecule's smallest rings (`_smallest_ring`, one through each ring bond; RDKit reads its
-#   symmetrised SSSR); in that order each ring atom gets, at its first ring, its donor type (`_donor`) and whether
-#   it is a candidate (`_candidate`); a ring of candidates only is a candidate ring;
+# - the rings: RDKit's symmetrised SSSR, which is the relevant cycles (`_relevant_cycles`; FindRings.cpp
+#   symmetrizeSSSR answers RingInfo::atomRelevantCycles; lane audit-num, 2026-12-05: was one smallest ring per ring
+#   bond, which differs on cage-like and some bridged graphs), shortest first; in that order each ring atom gets, at
+#   its first ring, its donor type (`_donor`) and whether it is a candidate (`_candidate`); a ring of candidates
+#   only is a candidate ring;
 # - the fused systems: candidate rings of at most 24 bonds are linked when they share exactly one bond, and joined
 #   transitively (findAromaticFusedSystems);
 # - each system's subsets of 1, 2, ... min(rings, 6) rings, every size whole, stopping before a size once every ring
@@ -537,8 +688,8 @@ def implicit_h_item(m: Int, g: IP, w: IP, l: GL):
 #   fusion bond) keeps its order, as RDKit's (the RDKit Book: "the fusing bonds here are not considered to be
 #   aromatic"); a ring triple bond keeps its type (RDKit flags it aromatic and keeps the type; the graph record has
 #   no separate flag).
-# Not RDKit's: an atom written aromatic (or bonded aromatically) is taken as written and gives no candidate ring
-# (no kekulisation, docs/families/chem.md), and the rings are ordered by their first ring bond.
+# An atom written aromatic reaches this after `kekulize_item` (its flags cleared, its bonds single and double), as
+# in RDKit's sanitisation. Not RDKit's: the order of rings of one size (`_relevant_cycles`).
 
 
 @always_inline
@@ -576,8 +727,9 @@ comptime _DON_TWO = 2  # TwoElectronDonorType
 
 def _donor(g: IP, w: IP, l: GL, a: Int) -> Int:
     """Atom a's donor type (the electrons it gives a ring's pi system), RDKit's getAtomDonorTypeArom over
-    countAtomElec, read from the bonds as written and the hydrogens `implicit_h_item` gave them; _DON_NONE for an
-    atom written aromatic or bonded aromatically (taken as written)."""
+    countAtomElec, read from the bonds (after `kekulize_item`) and the hydrogens `implicit_h_item` gave them;
+    _DON_NONE for an atom still flagged aromatic or bonded aromatically (none after `kekulize_item`; kept for a
+    caller's graph)."""
     if Int(g[l.arom() + a]) != 0:
         return _DON_NONE
     var z = Int(g[l.z() + a])
@@ -654,58 +806,240 @@ def _candidate(g: IP, w: IP, l: GL, a: Int, donor: Int) -> Bool:
     return multiples <= 1
 
 
-def _smallest_ring(g: IP, w: IP, l: GL, a0: Int, e: Int, mut dist: List[Int], mut via: List[Int],
-                   mut queue: List[Int]) -> List[Int]:
-    """The bonds of a smallest ring through ring bond e of the molecule whose first atom is a0: a breadth-first
-    search over ring bonds from one end of e to the other without e, each atom's neighbours in ascending bond order
-    (so the ring is a pure function of the molecule). Empty when none is found."""
-    var u = Int(g[l.bb() + e])
-    var v = Int(g[l.be() + e])
-    for i in range(len(dist)):
-        dist[i] = -1
-    queue.clear()
-    dist[u - a0] = 0
-    via[u - a0] = -1
-    queue.append(u)
-    var head = 0
-    while head < len(queue) and dist[v - a0] < 0:
-        var x = queue[head]
-        head += 1
-        for k in range(Int(w[l.nlo() + x]), Int(w[l.nhi() + x])):  # small-loop(degree <= MAX_DEGREE)
-            var f = Int(w[l.nbond() + k])
-            if f == e or Int(w[l.rbond() + f]) == 0:
-                continue
-            var y = Int(w[l.natom() + k])
-            if dist[y - a0] >= 0:
-                continue
-            dist[y - a0] = dist[x - a0] + 1
-            via[y - a0] = f
-            queue.append(y)
-    var ring = List[Int]()
-    if dist[v - a0] < 0:
-        return ring^
-    ring.append(e)
-    var x = v
-    while x != u:
-        var f = via[x - a0]
-        ring.append(f)
-        x = Int(g[l.be() + f]) if Int(g[l.bb() + f]) == x else Int(g[l.bb() + f])
-    return ring^
+comptime _RC_PATH_CAP = 4096
+"""The most shortest paths `_relevant_cycles` enumerates from one root to one atom (a guard against a graph with
+exponentially many: a family past it keeps the paths found; RingDecomposerLib has none, no molecule reaches it)."""
 
 
-def _same_bonds(a: List[Int], b: List[Int]) -> Bool:
-    """Whether two rings (bond lists without repeats) hold the same bonds."""
-    if len(a) != len(b):
-        return False
+def _rc_paths(x: Int, r: Int, pv: List[List[Int]], pb: List[List[Int]], mut cur_v: List[Int], mut cur_b: List[Int],
+              mut out_v: List[List[Int]], mut out_b: List[List[Int]]):
+    """Every shortest path from local atom x back to the root r over the parent lists (pv: the parent atoms, pb: the
+    bonds to them, in discovery order), each as its atoms (x .. excluding r) and its bonds, appended in parent order
+    (so the enumeration is a pure function of the graph); stops at _RC_PATH_CAP paths."""
+    if len(out_v) >= _RC_PATH_CAP:
+        return
+    if x == r:
+        out_v.append(cur_v.copy())
+        out_b.append(cur_b.copy())
+        return
+    cur_v.append(x)
+    for i in range(len(pv[x])):  # small-loop(the atom's shortest-path parents)
+        cur_b.append(pb[x][i])
+        _rc_paths(pv[x][i], r, pv, pb, cur_v, cur_b, out_v, out_b)
+        _ = cur_b.pop()
+    _ = cur_v.pop()
+
+
+def _rc_disjoint(a: List[Int], b: List[Int]) -> Bool:
+    """Whether two paths' atoms (the root excluded) share none."""
     for i in range(len(a)):
-        var found = False
         for j in range(len(b)):
             if a[i] == b[j]:
-                found = True
-                break
-        if not found:
-            return False
+                return False
     return True
+
+
+def _rc_reduce(mut bits: List[UInt64], basis: List[List[UInt64]], pivots: List[Int]) -> Int:
+    """bits reduced over GF(2) by the basis rows (each with its pivot, the lowest set bit, rows in insertion order
+    and each reduced by the earlier ones): the lowest set bit left, or -1 when bits is in the span."""
+    for i in range(len(basis)):
+        var pw = pivots[i] // 64
+        if (bits[pw] >> UInt64(pivots[i] % 64)) & UInt64(1) != UInt64(0):
+            for k in range(len(bits)):
+                bits[k] = bits[k] ^ basis[i][k]
+    for k in range(len(bits)):
+        if bits[k] != UInt64(0):
+            var low = 0
+            while (bits[k] >> UInt64(low)) & UInt64(1) == UInt64(0):
+                low += 1
+            return k * 64 + low
+    return -1
+
+
+def _relevant_cycles(g: IP, w: IP, l: GL, a0: Int, a1: Int, b0: Int, b1: Int) -> List[List[Int]]:
+    """The relevant cycles of molecule's ring bonds (Vismara, "Union of all the minimum cycle bases of a graph",
+    Electron. J. Combin. 4 (1997)), each as its bond ids: the cycles that are not a GF(2) sum of shorter cycles, the
+    union of every minimum cycle basis. This is RDKit's ring set: MolOps::symmetrizeSSSR answers
+    RingInfo::atomRelevantCycles (RingDecomposerLib's relevant cycles; Code/GraphMol/FindRings.cpp, the default
+    since the legacy Figueras route became opt-in), which its sanitisation stores and setAromaticity reads.
+    Vismara's construction: for each root r (atoms in index order), a breadth-first search over ring bonds among the
+    atoms of lower index than r and r itself gives each atom its distance and ALL its shortest-path parents; a
+    prototype cycle has r as its highest atom: odd, a bond (y, z) with d(y) = d(z) joined to two shortest paths to r
+    that share only r; even, an atom p with two neighbours y < z at d(p) - 1, the same. Prototypes sorted by length
+    are reduced over GF(2) against every strictly shorter prototype: an independent one is relevant, and with it
+    every cycle of its family (every pair of shortest paths of the same r, y, z or p that share only r; they differ
+    by shorter cycles). Answered sorted by length, then by their sorted bond ids (RDKit's ring order is
+    RingDecomposerLib's; the perception reads the order only through an atom's first ring, its smallest here)."""
+    var n = a1 - a0
+    var nbw = max((b1 - b0 + 63) // 64, 1)
+    var fam_len = List[Int]()
+    var fam_bits = List[List[UInt64]]()
+    var fam_cycles = List[List[List[Int]]]()
+    var dist = List[Int](length=n, fill=-1)
+    for r in range(n):  # the roots, ascending
+        var has_ring = False
+        for k in range(Int(w[l.nlo() + a0 + r]), Int(w[l.nhi() + a0 + r])):  # small-loop(degree <= MAX_DEGREE)
+            if Int(w[l.rbond() + Int(w[l.nbond() + k])]) != 0:
+                has_ring = True
+        if not has_ring:
+            continue
+        # the search over ring bonds among the atoms up to r: distances and every shortest-path parent
+        for i in range(n):
+            dist[i] = -1
+        var pv = List[List[Int]](capacity=n)
+        var pb = List[List[Int]](capacity=n)
+        for _ in range(n):
+            pv.append(List[Int]())
+            pb.append(List[Int]())
+        var queue: List[Int] = [r]
+        dist[r] = 0
+        var head = 0
+        while head < len(queue):  # data-loop: the breadth-first search over atoms up to r
+            var x = queue[head]
+            head += 1
+            for k in range(Int(w[l.nlo() + a0 + x]), Int(w[l.nhi() + a0 + x])):  # small-loop(degree <= MAX_DEGREE)
+                var f = Int(w[l.nbond() + k])
+                if Int(w[l.rbond() + f]) == 0:
+                    continue
+                var y = Int(w[l.natom() + k]) - a0
+                if y > r:
+                    continue
+                if dist[y] < 0:
+                    dist[y] = dist[x] + 1
+                    queue.append(y)
+                if dist[y] == dist[x] + 1:
+                    pv[y].append(x)
+                    pb[y].append(f)
+        # the prototypes of this root: [y, z, closing bond(s)], odd ones (a bond y - z, y < z, at equal distance)
+        # then even ones (an atom q with two parents y < z)
+        var ends = List[List[Int]]()
+        var lens = List[Int]()
+        for y in range(r):
+            if dist[y] <= 0:
+                continue
+            for k in range(Int(w[l.nlo() + a0 + y]), Int(w[l.nhi() + a0 + y])):  # small-loop(degree <= MAX_DEGREE)
+                var f = Int(w[l.nbond() + k])
+                var z = Int(w[l.natom() + k]) - a0
+                if Int(w[l.rbond() + f]) == 0 or z <= y or z > r or dist[z] != dist[y]:
+                    continue
+                var e1: List[Int] = [y, z, f]
+                ends.append(e1^)
+                lens.append(2 * dist[y] + 1)
+        for q in range(r):
+            if dist[q] <= 1:
+                continue
+            for i in range(len(pv[q])):
+                for j in range(i + 1, len(pv[q])):
+                    var y = pv[q][i]
+                    var z = pv[q][j]
+                    var e2: List[Int] = [min(y, z), max(y, z), pb[q][i], pb[q][j]]
+                    ends.append(e2^)
+                    lens.append(2 * dist[q])
+        # each prototype's family: every pair of shortest paths to its two ends that share only r
+        for t in range(len(ends)):
+            var yv = List[List[Int]]()
+            var yb = List[List[Int]]()
+            var zv = List[List[Int]]()
+            var zb = List[List[Int]]()
+            var cv = List[Int]()
+            var cb = List[Int]()
+            _rc_paths(ends[t][0], r, pv, pb, cv, cb, yv, yb)
+            _rc_paths(ends[t][1], r, pv, pb, cv, cb, zv, zb)
+            var members = List[List[Int]]()
+            for i in range(len(yv)):
+                for j in range(len(zv)):
+                    if not _rc_disjoint(yv[i], zv[j]):
+                        continue
+                    var cyc = List[Int]()
+                    for k in range(len(yb[i])):
+                        cyc.append(yb[i][k])
+                    for k in range(len(zb[j])):
+                        cyc.append(zb[j][k])
+                    for k in range(2, len(ends[t])):
+                        cyc.append(ends[t][k])
+                    members.append(cyc^)
+            if len(members) == 0:
+                continue  # no two paths share only r: no cycle here
+            var bits = List[UInt64](length=nbw, fill=UInt64(0))
+            for k in range(len(members[0])):
+                var e = members[0][k] - b0
+                bits[e // 64] = bits[e // 64] | (UInt64(1) << UInt64(e % 64))
+            fam_len.append(lens[t])
+            fam_bits.append(bits^)
+            fam_cycles.append(members^)
+    # by length: a family is relevant when its prototype is independent of every strictly shorter prototype
+    var order = List[Int]()
+    for t in range(len(fam_len)):
+        order.append(t)
+    for i in range(1, len(order)):  # insertion sort by (length, index): stable, a pure function of the graph
+        var cur = order[i]
+        var j = i - 1
+        while j >= 0 and fam_len[order[j]] > fam_len[cur]:
+            order[j + 1] = order[j]
+            j -= 1
+        order[j + 1] = cur
+    var basis = List[List[UInt64]]()
+    var pivots = List[Int]()
+    var found = List[List[Int]]()
+    var i = 0
+    while i < len(order):  # data-loop: the length classes, shortest first
+        var length = fam_len[order[i]]
+        var hi = i
+        while hi < len(order) and fam_len[order[hi]] == length:
+            hi += 1
+        for t in range(i, hi):  # this class against the shorter ones only
+            var bits = fam_bits[order[t]].copy()
+            if _rc_reduce(bits, basis, pivots) >= 0:
+                for c in range(len(fam_cycles[order[t]])):
+                    found.append(fam_cycles[order[t]][c].copy())
+        for t in range(i, hi):  # then the class joins the basis
+            var bits = fam_bits[order[t]].copy()
+            var pivot = _rc_reduce(bits, basis, pivots)
+            if pivot >= 0:
+                basis.append(bits^)
+                pivots.append(pivot)
+        i = hi
+    # each cycle once (its sorted bonds), sorted by length then bonds
+    var keyed = List[List[Int]]()
+    for c in range(len(found)):
+        var ring = found[c].copy()
+        sort_ints(ring)
+        var dup = False
+        for k in range(len(keyed)):
+            if not _ring_less(keyed[k], ring) and not _ring_less(ring, keyed[k]):
+                dup = True
+                break
+        if not dup:
+            keyed.append(ring^)
+    for x in range(1, len(keyed)):  # insertion sort by (length, bonds)
+        var j = x
+        while j > 0 and _ring_less(keyed[j], keyed[j - 1]):
+            var tmp = keyed[j].copy()
+            keyed[j] = keyed[j - 1].copy()
+            keyed[j - 1] = tmp^
+            j -= 1
+    return keyed^
+
+
+def sort_ints(mut v: List[Int]):
+    """Ascending, in place (insertion sort: a ring's few bonds)."""
+    for i in range(1, len(v)):
+        var cur = v[i]
+        var j = i - 1
+        while j >= 0 and v[j] > cur:
+            v[j + 1] = v[j]
+            j -= 1
+        v[j + 1] = cur
+
+
+def _ring_less(a: List[Int], b: List[Int]) -> Bool:
+    """Shorter first, then the sorted bond ids lexicographically."""
+    if len(a) != len(b):
+        return len(a) < len(b)
+    for i in range(len(a)):
+        if a[i] != b[i]:
+            return a[i] < b[i]
+    return False
 
 
 def _shared_bonds(a: List[Int], b: List[Int]) -> Int:
@@ -769,27 +1103,8 @@ def aromaticity_item(m: Int, g: IP, w: IP, l: GL):
             any_pair = True
     if not any_pair:
         return
-    # the rings, each once, in the order of their first ring bond (a bond with a non-candidate end starts no
-    # search: every ring through it holds that atom)
-    var dist = List[Int](length=n, fill=-1)
-    var via = List[Int](length=n, fill=-1)
-    var queue = List[Int]()
-    var rings = List[List[Int]]()
-    for e in range(b0, b1):  # the molecule's ring bonds
-        if Int(w[l.rbond() + e]) == 0:
-            continue
-        if pre[Int(g[l.bb() + e]) - a0] != 1 or pre[Int(g[l.be() + e]) - a0] != 1:
-            continue
-        var ring = _smallest_ring(g, w, l, a0, e, dist, via, queue)
-        if len(ring) == 0:
-            continue
-        var known = False
-        for r in range(len(rings)):
-            if _same_bonds(rings[r], ring):
-                known = True
-                break
-        if not known:
-            rings.append(ring^)
+    # the rings: RDKit's symmetrised SSSR, the relevant cycles (`_relevant_cycles`), shortest first
+    var rings = _relevant_cycles(g, w, l, a0, a1, b0, b1)
     # donors and candidates at each atom's first ring (aromaticityHelper); the candidate rings
     var edon = List[Int](length=n, fill=_DON_NONE)
     var cand = List[Bool](length=n, fill=False)
