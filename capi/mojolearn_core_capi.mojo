@@ -571,13 +571,14 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept)
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
-        if len(kept) > 0:
-            # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
-            var handle = result_mint(-1, kept^)
-            if result != 0:
-                _put(result, handle)
-            else:
-                result_release(handle)  # the caller asked for no result: nothing kept
+        if len(kept) == 0:
+            return CAPI_OK
+        # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
+        var handle = result_mint(-1, kept^)
+        if result != 0:
+            _put(result, handle)
+        else:
+            result_release(handle)  # the caller asked for no result: nothing kept
         return CAPI_OK
     except error:
         return _refused(String(error))
