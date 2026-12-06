@@ -84,7 +84,8 @@ extern "C" {
 #define MOJOLEARN_CORE_ABI_VERSION 5
 /* 5 (2026-12-05, ONE BUMP TO STOP THE CHURN): methods and attributes BY NAME (mojolearn_estimator_method,
  * _attribute_info, _attribute: no adapter knows where an attribute is stored), EXACT INTEGERS
- * (mojolearn_estimator_new_named takes `integers`), mojolearn_core_schema_hash (an adapter generated from other
+ * (mojolearn_estimator_new_named takes `integers`) and number TUPLES (`tuples`, MOJOLEARN_VALUE_NUMBERS: lane
+ * AUDIT-GEN, before ABI 5 was first built), mojolearn_core_schema_hash (an adapter generated from other
  * schema data refuses at load). An adapter generated from capi/mojolearn_api.json calls only the generic
  * functions (new_named, member_fit, member_call, member_outputs, estimator_attribute, export / import, free), so
  * adding an estimator changes no signature. */
@@ -226,15 +227,17 @@ extern "C" {
 #define MOJOLEARN_FAMILY_COUNT 46
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
-/* A value is (kind, number, integer, text): INT reads `integer` (an exact int64; `number` when no integers are
- * given), FLOAT / BOOL read `number` (a bool is 0 or 1), TEXT reads `text` (UTF-8, NUL-terminated), NONE reads
- * neither (Python's None). Python's int / float / bool / str / None. */
+/* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers
+ * are given), FLOAT / BOOL read `number` (a bool is 0 or 1), TEXT reads `text` (UTF-8, NUL-terminated), NUMBERS
+ * reads `tuple` (integers[i] doubles: a tuple of numbers, MinMaxScaler's feature_range), NONE reads none of them
+ * (Python's None). Python's int / float / bool / str / tuple of floats / None. */
 
 #define MOJOLEARN_VALUE_INT 0
 #define MOJOLEARN_VALUE_FLOAT 1
 #define MOJOLEARN_VALUE_BOOL 2
 #define MOJOLEARN_VALUE_TEXT 3
 #define MOJOLEARN_VALUE_NONE 4
+#define MOJOLEARN_VALUE_NUMBERS 5
 
 /* ---- methods and attributes (core/member_schema_types.mojo SCHEMA_INPUT_* / _OUTPUT_* / _ROLE_*) ----- */
 /* A method's inputs, a mask: X (float32 rows x features), y (float32 targets; with Y_CODES int32 class codes
@@ -367,7 +370,8 @@ int64_t mojolearn_estimator_describe(const char *name, int64_t *family, int64_t 
 
 /* Parameter `index` of `name` (in the door's check order): its name into name_buf, its reading
  * (*reads: 0 ignored, 1 truthy, 2 number, 3 enum, 4 numeric mode, 5 device, 6 refused unless default,
- * 7 max_leaves, 8 max_features), its default as a value (*default_kind MOJOLEARN_VALUE_*, *default_number,
+ * 7 max_leaves, 8 max_features, 9 a tuple of numbers), its default as a value (a NUMBERS default reads as its kind
+ * only: the manifest capi/mojolearn_api.json carries its elements) (*default_kind MOJOLEARN_VALUE_*, *default_number,
  * the text into text_buf). Either buffer may be NULL; a buffer too short for its whole text (and NUL) is refused
  * and nothing is written (ABI 5). */
 int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_buf, int64_t name_cap,
@@ -377,16 +381,18 @@ int64_t mojolearn_estimator_param(const char *name, int64_t index, char *name_bu
 /* STAGES: each parameter's checks run where the Python surface raises them (capi/mojolearn_estimators.h
  * lists the stage per parameter): construct here; fit, fit_xy (after X and y) and fit_data (after the weights)
  * in mojolearn_member_fit of this state. */
-/* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], integers[i], texts[i]);
- * an INT value is integers[i], EXACT (an int64: a random_state above 2**53 keeps every bit), when integers is not
- * NULL, else numbers[i] (exact up to 2**53); a FLOAT or BOOL is numbers[i]; texts may be NULL when no value is
- * TEXT; every array is borrowed for the call. A parameter not given takes its default. A whole number a member
+/* NEW from named parameters: keys[i] is a parameter name, its value (kinds[i], numbers[i], integers[i], texts[i],
+ * tuples[i]); an INT value is integers[i], EXACT (an int64: a random_state above 2**53 keeps every bit), when
+ * integers is not NULL, else numbers[i] (exact up to 2**53); a FLOAT or BOOL is numbers[i]; a NUMBERS value is the
+ * integers[i] doubles at tuples[i] (integers is then required); texts may be NULL when no value is TEXT, tuples
+ * when none is NUMBERS; every array is borrowed for the call. A parameter not given takes its default. A whole number a member
  * reads as a float64 word (KMeans n_clusters, ...) is refused at its stage beyond 2**53 in magnitude, never
  * rounded. Refusals HERE: an unknown or repeated name (Python's TypeError words), then each construct-stage
  * check in the door's order; the fit stages refuse at mojolearn_member_fit (ABI 4). *family receives the member family, *state the new state (as mojolearn_member_new). */
 int64_t mojolearn_estimator_new_named(const char *name, int64_t n, const char *const *keys,
                                       const int64_t *kinds, const double *numbers, const int64_t *integers,
-                                      const char *const *texts, int64_t *family, int64_t *state);
+                                      const char *const *texts, const double *const *tuples, int64_t *family,
+                                      int64_t *state);
 
 /* ---- methods and attributes by name (core/member_schema_run.mojo; ABI 5) ----------------------- */
 /* Everything an adapter needs to know about a method or a fitted attribute is the core's: a dynamic language

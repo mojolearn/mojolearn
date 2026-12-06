@@ -15,7 +15,7 @@
  * Also: KMeans fit_predict (fit_output), fitted shapes, a LinearRegression save (export by index) and restore
  * (import) that predicts the same, and the admission's NaN refusal in the Python door's words.
  * Each family also exercises one refusal (a wrong column count) and checks that the error text arrives;
- * an unrouted family is refused at NEW with its text. named_case makes the six schema estimators BY NAME
+ * an unrouted family is refused at NEW with its text. named_case makes the schema estimators BY NAME
  * (mojolearn_estimator_new_named) and checks one refusal text per estimator against the Python door's words.
  * schema_case (ABI 5): the schema hash; methods and attributes by name (one attribute read per estimator, the
  * refusals of an unknown name, an unfitted state, a short buffer and another kind's state); exact integers (a
@@ -297,7 +297,7 @@ static void forest_case(void) {
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_FOREST, state));
 }
 
-/* ---- the six estimators BY NAME (the core schema, ABI 3) */
+/* ---- the schema estimators BY NAME (the core schema, ABI 3; MinMaxScaler: minmax_case) */
 
 #define EXPECT_TEXT(want)                                                                   \
     CHECK(strcmp(last_error(), (want)) == 0, "refusal text\n  got:  %s\n  want: %s", last_error(), (want))
@@ -323,7 +323,7 @@ static void named_case(void) {
         x[i * SD + 1] = (float)((i * 3) % 5) - 2.0f;
         x[i * SD + 2] = 10.0f + (float)((i % 2) * 4);
     }
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_SCALER, "StandardScaler family %lld", (long long)family);
     OK(mojolearn_member_fit(family, state, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0,
                             MOJOLEARN_OP_TRANSFORM, dst, SN, SD, MOJOLEARN_DTYPE_F32));
@@ -336,13 +336,13 @@ static void named_case(void) {
         int64_t kk[1] = {MOJOLEARN_VALUE_INT};
         double nn[1] = {1};
         /* ONE TIMING: Python checks it at fit, so creation succeeds and the fit refuses */
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 1, k, kk, nn, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         REFUSED(mojolearn_member_fit(family, state, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0,
                                      NULL, 0, 0, 0), "StandardScaler(with_mean=1).fit");
         EXPECT_TEXT("copy, with_mean and with_std must be bools");
         OK(mojolearn_member_free(family, state));
         /* infinity in X is refused as Python refuses it (the scaler core's own test) */
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
         float xi[SN * SD];
         memcpy(xi, x, sizeof xi);
         xi[4] = INFINITY;
@@ -356,7 +356,7 @@ static void named_case(void) {
         const char *k[2] = {"n_clusters", "random_state"};
         int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
         double nn[2] = {2, 7};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 2, k, kk, nn, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 2, k, kk, nn, NULL, NULL, NULL, &family, &state));
         enum { rows = 2 * KG };
         float kx[rows * KD];
         int32_t labels[rows];
@@ -372,7 +372,7 @@ static void named_case(void) {
         int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};
         double bnn[1] = {0};
         const char *bt[1] = {"cosine"};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, bk, bkk, bnn, NULL, bt, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, bk, bkk, bnn, NULL, bt, NULL, &family, &state));
         REFUSED(mojolearn_member_fit(family, state, kx, rows, KD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0,
                                      NULL, 0, 0, 0), "KMeans(metric='cosine').fit");
         EXPECT_TEXT("mojolearn: metric must be one of ['euclidean', 'l2_expanded', 'l2_sqrt_expanded'], got 'cosine'");
@@ -387,7 +387,7 @@ static void named_case(void) {
         const char *k[1] = {"fit_intercept"};
         int64_t kk[1] = {MOJOLEARN_VALUE_BOOL};
         double nn[1] = {1};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 1, k, kk, nn, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, lx, n, d, MOJOLEARN_DTYPE_F32, ly, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
                                 0, 0, NULL, 0, 0, 0));
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 1, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, 1,
@@ -397,7 +397,7 @@ static void named_case(void) {
         const char *bk[1] = {"alpha"};
         int64_t bkk[1] = {MOJOLEARN_VALUE_FLOAT};
         double bnn[1] = {1.0};
-        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 1, bk, bkk, bnn, NULL, NULL, &family, &state),
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 1, bk, bkk, bnn, NULL, NULL, NULL, &family, &state),
                 "LinearRegression(alpha=1.0)");
         EXPECT_TEXT("TypeError: LinearRegression.__init__() got an unexpected keyword argument 'alpha'");
     }
@@ -408,7 +408,7 @@ static void named_case(void) {
         const char *k[2] = {"alpha", "fit_intercept"};
         int64_t kk[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL};
         double nn[2] = {1.0, 0};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 2, k, kk, nn, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 2, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, rx, 3, 2, MOJOLEARN_DTYPE_F32, ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
                                 0, 0, NULL, 0, 0, 0));
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, rq, 1, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, rgot, 1,
@@ -416,7 +416,7 @@ static void named_case(void) {
         CHECK(fabs(rgot[0] - 0.875) <= 1e-5, "Ridge by name predicts %g (expected 0.875)", rgot[0]);
         OK(mojolearn_member_free(family, state));
         double bnn[1] = {-1.0};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 1, k, kk, bnn, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 1, k, kk, bnn, NULL, NULL, NULL, &family, &state));
         REFUSED(mojolearn_member_fit(family, state, rx, 3, 2, MOJOLEARN_DTYPE_F32, ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
                                      0, 0, NULL, 0, 0, 0), "Ridge(alpha=-1.0).fit");
         EXPECT_TEXT("alpha must be non-negative, got -1.0");
@@ -439,7 +439,7 @@ static void named_case(void) {
         int64_t kk[1] = {MOJOLEARN_VALUE_INT};
         double nn[1] = {10};
         int32_t codes[2] = {-1, -1};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 1, k, kk, nn, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fy, n, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 2, 0,
                                 0, NULL, 0, 0, 0));
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, codes, 2,
@@ -447,7 +447,7 @@ static void named_case(void) {
         CHECK(codes[0] == 0 && codes[1] == 1, "RandomForestClassifier by name predicts %d, %d", codes[0], codes[1]);
         OK(mojolearn_member_free(family, state));
         float values[2] = {0, 0};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, k, kk, nn, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fyr, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                                 0, NULL, 0, 0, 0));
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, values, 2,
@@ -457,13 +457,13 @@ static void named_case(void) {
         const char *ck[2] = {"oob_score", "bootstrap"};
         int64_t ckk[2] = {MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_BOOL};
         double cnn[2] = {1, 0};
-        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 2, ck, ckk, cnn, NULL, NULL, &family, &state),
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 2, ck, ckk, cnn, NULL, NULL, NULL, &family, &state),
                 "RandomForestClassifier(oob_score=True, bootstrap=False)");
         EXPECT_TEXT("oob_score=True requires bootstrap=True");   /* construct stage, as the Python constructor */
         const char *rk[1] = {"max_samples"};
         int64_t rkk[1] = {MOJOLEARN_VALUE_FLOAT};
         double rnn[1] = {1.5};
-        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, rk, rkk, rnn, NULL, NULL, &family, &state),
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, rk, rkk, rnn, NULL, NULL, NULL, &family, &state),
                 "RandomForestRegressor(max_samples=1.5)");
         EXPECT_TEXT("max_samples=1.5 is outside (0, 1]");
     }
@@ -539,7 +539,7 @@ static void schema_case(void) {
             x[i * SD + 1] = (float)((i * 3) % 5) - 2.0f;
             x[i * SD + 2] = 10.0f + (float)((i % 2) * 4);
         }
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
         REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_STANDARDSCALER, state, "mean_", NULL, 0, &r, &c, &t),
                 "mean_ of an unfitted StandardScaler");
         OK(mojolearn_member_fit(family, state, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, 0,
@@ -575,7 +575,7 @@ static void schema_case(void) {
         int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
         int64_t ii[2] = {KK, 7};
         double nn[2] = {0, 0};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 2, k, kk, nn, ii, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 2, k, kk, nn, ii, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, kx, rows, KD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0, NULL,
                                 0, 0, 0));
         OK(mojolearn_estimator_attribute(MOJOLEARN_EST_KMEANS, state, "cluster_centers_", centers, (int64_t)sizeof centers,
@@ -590,7 +590,7 @@ static void schema_case(void) {
                 "a KMeans state read as a StandardScaler");
         OK(mojolearn_member_free(family, state));
         int64_t zero[1] = {0};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, k, kk, nn, zero, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, k, kk, nn, zero, NULL, NULL, &family, &state));
         REFUSED(mojolearn_member_fit(family, state, kx, rows, KD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0,
                                      NULL, 0, 0, 0), "KMeans(n_clusters=0).fit");
         EXPECT_TEXT("ValueError: n_clusters must be at least 1, got 0");
@@ -598,7 +598,7 @@ static void schema_case(void) {
         /* INTEGERS STAY INTEGERS: n_clusters = 2**53 + 1 is not held by the member's float64 word: refused, never
            rounded, at its stage (fit) */
         int64_t big[1] = {9007199254740993LL};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, k, kk, nn, big, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, k, kk, nn, big, NULL, NULL, &family, &state));
         REFUSED(mojolearn_member_fit(family, state, kx, rows, KD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0,
                                      NULL, 0, 0, 0), "KMeans(n_clusters=2**53+1).fit");
         EXPECT_TEXT("ValueError: mojolearn core: n_clusters=9007199254740993 is not exactly representable: the member "
@@ -612,7 +612,7 @@ static void schema_case(void) {
         enum { n = 6, d = 2 };
         float lx[n * d] = {0, 0, 1, 0, 0, 1, 1, 1, 2, 1, 1, 3}, ly[n], coef[d];
         for (int i = 0; i < n; i++) ly[i] = 1.0f + 2.0f * lx[i * d] - 3.0f * lx[i * d + 1];
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 0, NULL, NULL, NULL, NULL, NULL, &family,
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
                                          &state));
         OK(mojolearn_member_fit(family, state, lx, n, d, MOJOLEARN_DTYPE_F32, ly, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                                 0, NULL, 0, 0, 0));
@@ -638,7 +638,7 @@ static void schema_case(void) {
         }
         double cq[d] = {2.0, 2.0}; /* one row: column-major is row-major */
         float cgot[1] = {0};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 0, NULL, NULL, NULL, NULL, NULL, &family,
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
                                          &state));
         OK(mojolearn_member_fit(family, state, cx, n, d, MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, cy, n, 1,
                                 MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, 0, NULL, 0, 0, 0));
@@ -652,7 +652,7 @@ static void schema_case(void) {
         const char *k[2] = {"alpha", "fit_intercept"};
         int64_t kk[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL};
         double nn[2] = {1.0, 0};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 2, k, kk, nn, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 2, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, rx, 3, 2, MOJOLEARN_DTYPE_F32, ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                                 0, NULL, 0, 0, 0));
         OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RIDGE, state, "coef_", rc, (int64_t)sizeof rc, &r, &c, &t));
@@ -676,20 +676,81 @@ static void schema_case(void) {
         int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
         int64_t ii[2] = {10, 9007199254740993LL};
         double nn[2] = {0, 0};
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 2, k, kk, nn, ii, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 2, k, kk, nn, ii, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fy, n, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 2, 0,
                                 0, NULL, 0, 0, 0));
         CHECK(attr_i64(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, state, "n_classes_") == 2, "RandomForestClassifier.n_classes_");
         CHECK(attr_i64(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, state, "n_features_in_") == d,
               "RandomForestClassifier.n_features_in_");
         OK(mojolearn_member_free(family, state));
-        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 2, k, kk, nn, ii, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 2, k, kk, nn, ii, NULL, NULL, &family, &state));
         OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fyr, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                                 0, NULL, 0, 0, 0));
         CHECK(attr_i64(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, state, "n_features_in_") == d,
               "RandomForestRegressor.n_features_in_");
         OK(mojolearn_member_free(family, state));
     }
+}
+
+/* ---- MinMaxScaler BY NAME: a tuple value (MOJOLEARN_VALUE_NUMBERS, feature_range), its checks at fit, attributes */
+
+static void minmax_case(void) {
+    enum { n = 4, d = 2 };
+    float x[n * d] = {0, 10, 1, 20, 2, 30, 3, 40}, z[n * d];
+    int64_t family = -1, state = 0, r = 0, c = 0, t = -1;
+    const char *k[1] = {"feature_range"};
+    int64_t kk[1] = {MOJOLEARN_VALUE_NUMBERS}, len2[1] = {2}, len3[1] = {3};
+    double nn[1] = {0.0}, range23[2] = {2.0, 3.0}, range11[2] = {1.0, 1.0}, range3[3] = {0.0, 1.0, 2.0};
+    const double *t23[1] = {range23}, *t11[1] = {range11}, *t3[1] = {range3};
+    /* the defaults: feature_range (0, 1) */
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    CHECK(family == MOJOLEARN_FAMILY_SCALER, "MinMaxScaler family %lld", (long long)family);
+    OK(mojolearn_member_free(family, state));
+    /* feature_range = (2, 3): transform maps each column's min to 2 and max to 3 */
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, kk, nn, len2, NULL, t23, &family, &state));
+    OK(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                            0, NULL, 0, 0, 0));
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                             MOJOLEARN_DTYPE_F32, z, n, d, MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(fabs(z[0] - 2.0) <= 1e-6 && fabs(z[1] - 2.0) <= 1e-6 && fabs(z[6] - 3.0) <= 1e-6 && fabs(z[7] - 3.0) <= 1e-6,
+          "MinMaxScaler(feature_range=(2, 3)).transform: [%g, %g ... %g, %g]", z[0], z[1], z[6], z[7]);
+    float dmax[d];
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_MINMAXSCALER, state, "data_max_", dmax, (int64_t)sizeof dmax, &r, &c,
+                                     &t));
+    CHECK(r == 1 && c == d && t == MOJOLEARN_DTYPE_F32 && dmax[0] == 3.0f && dmax[1] == 40.0f,
+          "MinMaxScaler.data_max_ [%g, %g]", dmax[0], dmax[1]);
+    CHECK(attr_i64(MOJOLEARN_EST_MINMAXSCALER, state, "n_features_in_") == d, "MinMaxScaler.n_features_in_");
+    REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_STANDARDSCALER, state, "mean_", NULL, 0, &r, &c, &t),
+            "a MinMaxScaler state read as a StandardScaler");
+    OK(mojolearn_member_free(family, state));
+    /* refused at FIT (Python's MinMaxScaler checks its configuration in fit), in the Python door's words */
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, kk, nn, len2, NULL, t11, &family, &state));
+    REFUSED(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                 0, 0, 0, NULL, 0, 0, 0), "MinMaxScaler(feature_range=(1, 1)).fit");
+    EXPECT_TEXT("feature_range must have lower < upper after Float32 conversion");
+    OK(mojolearn_member_free(family, state));
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, kk, nn, len3, NULL, t3, &family, &state));
+    REFUSED(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                 0, 0, 0, NULL, 0, 0, 0), "MinMaxScaler(feature_range=(0, 1, 2)).fit");
+    EXPECT_TEXT("feature_range must contain two numeric endpoints");
+    OK(mojolearn_member_free(family, state));
+    int64_t fk[1] = {MOJOLEARN_VALUE_FLOAT};
+    double half[1] = {0.5};
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, fk, half, NULL, NULL, NULL, &family, &state));
+    REFUSED(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                 0, 0, 0, NULL, 0, 0, 0), "MinMaxScaler(feature_range=0.5).fit");
+    EXPECT_TEXT("feature_range must be a reusable tuple, list or 1D array");
+    OK(mojolearn_member_free(family, state));
+    /* a tuple given where a parameter takes none: refused at that parameter's stage, never read as a number */
+    const char *ck[1] = {"clip"};
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, ck, kk, nn, len2, NULL, t23, &family, &state));
+    REFUSED(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                 0, 0, 0, NULL, 0, 0, 0), "MinMaxScaler(clip=(2, 3)).fit");
+    EXPECT_TEXT("clip must be a bool");
+    OK(mojolearn_member_free(family, state));
+    /* a NUMBERS value with no tuples array: the arguments are refused, nothing made */
+    REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, kk, nn, len2, NULL, NULL, &family, &state),
+            "a NUMBERS value without tuples");
 }
 
 /* ---- the language-neutral conformance cases (capi/tests/conformance.json as capi/tests/conformance.h) */
@@ -701,7 +762,7 @@ static void conformance_case(void) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
         int64_t family = -1, state = 0;
         /* the defaults */
-        OK(mojolearn_estimator_new_named(k->estimator, 0, NULL, NULL, NULL, NULL, NULL, &family, &state));
+        OK(mojolearn_estimator_new_named(k->estimator, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
         OK(mojolearn_member_free(family, state));
         /* the one refusal, at its stage, with the exact text */
         const char *keys[1] = {k->param};
@@ -710,12 +771,12 @@ static void conformance_case(void) {
         const char *texts[1] = {k->text};
         state = 0;
         if (k->stage == 0) {
-            REFUSED(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, texts, &family, &state),
+            REFUSED(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, texts, NULL, &family, &state),
                     k->estimator);
             EXPECT_TEXT(k->refusal);
             continue;
         }
-        OK(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, texts, &family, &state));
+        OK(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, texts, NULL, &family, &state));
         int64_t inputs = 0;
         OK(mojolearn_estimator_method(k->estimator, "fit", 0, NULL, 0, NULL, NULL, NULL, &inputs, NULL, NULL, NULL));
         const void *y = NULL;
@@ -751,6 +812,7 @@ int main(void) {
     forest_case();
     named_case();
     schema_case();
+    minmax_case();
     conformance_case();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);

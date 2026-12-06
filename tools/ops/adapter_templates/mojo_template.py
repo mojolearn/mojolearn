@@ -75,16 +75,15 @@ def init_text(e):
             star = True
         if mojo_type == MULTI or mojo_type.startswith(TUPLE_PREFIX):
             args.append("%s: Optional[%s] = None" % (p["name"], mojo_type))
-            unset.append("%s=%s" % (p["name"], json.dumps(p["default"])))
+            unset.append((p["name"], p["default"], mojo_type == MULTI))
             body.append("        if %s:" % p["name"])
             body.append("            keys.append(String(%s))" % json.dumps(p["name"]))
             if mojo_type == MULTI:
                 body.append("            values.append(%s.value().named())" % p["name"])
             else:
                 count = int(mojo_type[len(TUPLE_PREFIX):].count("Float64"))
-                body.append("            var given = %s.value().copy()" % p["name"])
                 body.append("            var numbers: List[Float64] = [%s]" % ", ".join(
-                    "given[%d]" % k for k in range(count)))
+                    "%s.value()[%d]" % (p["name"], k) for k in range(count)))
                 body.append("            values.append(named_numbers(numbers))")
             continue
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
@@ -93,8 +92,12 @@ def init_text(e):
     body.append("        self.member = Member(String(%s), keys^, values^)" % json.dumps(e["name"]))
     doc = "%s (the Python class's parameters, names, order and defaults" % e["doc"].rstrip(".")
     if unset:
-        doc += "; left None, %s takes the core's default (%s; `Value.none()` is Python's None)" % (
-            " / ".join(u.split("=")[0] for u in unset), ", ".join(unset))
+        shown = ", ".join("%s=%s" % (name, ("(%s)" % ", ".join(repr(v) for v in default))
+                                     if isinstance(default, list) else repr(default))
+                          for name, default, _ in unset)
+        doc += "; a parameter left None takes the core's default: %s" % shown
+        if any(multi for _, _, multi in unset):
+            doc += "; `Value.none()` is Python's None"
     return ["    def __init__(out self, %s) raises:" % ", ".join(args), '        """%s)."""' % doc] + body
 
 

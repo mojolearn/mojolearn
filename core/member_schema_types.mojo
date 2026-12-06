@@ -5,8 +5,10 @@ filled by core/member_schema_table.mojo, which tools/ops/gen_member_schema.py WR
 (the single source of truth; `--check` in tools/ops/merge_checks.sh as `schema`). Nothing here is edited per
 estimator: a family lane writes a JSON file and runs the generator.
 
-A VALUE crosses from a caller as (kind, number, text): SCHEMA_VALUE_INT / _FLOAT / _BOOL use `number` (a bool is
-0 / 1), _TEXT uses `text`, _NONE neither (capi/mojolearn_core.h MOJOLEARN_VALUE_* mirror these).
+A VALUE crosses from a caller as (kind, number, integer, text, numbers): SCHEMA_VALUE_INT uses `integer` (exact;
+`number` its float64 view), _FLOAT / _BOOL use `number` (a bool is 0 / 1), _TEXT uses `text`, _NUMBERS `numbers`
+(a fixed-length tuple of numbers: MinMaxScaler's feature_range; lane AUDIT-GEN), _NONE none of them
+(capi/mojolearn_core.h MOJOLEARN_VALUE_* mirror these).
 
 A PARAM's `kind_texts[k]` is the refusal text of a value of kind k ("" = the kind is accepted), the words the
 Python door raises for that type, with the placeholders {repr} {str} {type} {estimator} (core/member_schema.mojo
@@ -19,7 +21,8 @@ comptime SCHEMA_VALUE_FLOAT = 1
 comptime SCHEMA_VALUE_BOOL = 2
 comptime SCHEMA_VALUE_TEXT = 3
 comptime SCHEMA_VALUE_NONE = 4
-comptime SCHEMA_VALUE_KINDS = 5
+comptime SCHEMA_VALUE_NUMBERS = 5          # a tuple of numbers (Python's tuple / list of floats); lane AUDIT-GEN
+comptime SCHEMA_VALUE_KINDS = 6
 
 #: How an accepted value is read (core/member_schema.mojo `_param`).
 comptime SCHEMA_IGNORED = 0                # accepted (by its kind texts), packs nothing (copy, verbose, copy_x)
@@ -31,6 +34,9 @@ comptime SCHEMA_DEVICE = 5                 # device: None / 'cpu' / 'gpu' -> the
 comptime SCHEMA_REFUSE_UNLESS_DEFAULT = 6  # refused when truthy (`refuse_truthy`) or not None
 comptime SCHEMA_MAX_LEAVES = 7             # RandomForest max_leaves: None -> -1, -1 or a positive int
 comptime SCHEMA_MAX_FEATURES = 8           # RandomForest max_features: None / 'sqrt' / 'log2' / int count / fraction
+comptime SCHEMA_NUMBERS = 9                # a tuple of `length` numbers (`length_text`); `finite32_text`: each finite
+                                           # in float32 range; `increasing32_text`: strictly increasing after the
+                                           # float32 rounding; packed by SCHEMA_PACK_WORDS (`round32`: as float32)
 
 #: WHEN the Python surface raises a parameter's checks (core/schema/<family>.json "stage"; every adapter follows
 #: the same stages: core/member_schema.mojo `schema_check_stage`). An unknown parameter name is always refused at
@@ -46,6 +52,7 @@ comptime SCHEMA_PACK_WORD = 1              # words[index] = value
 comptime SCHEMA_PACK_WORD_BITS = 2         # words[index] = the bits of Int64(value) (a seed)
 comptime SCHEMA_PACK_SLOT = 3              # forest slot `index`: (int bits, value, 0) at slot_head + 3 * index
 comptime SCHEMA_PACK_APPEND_SLOT = 4       # a forest slot appended when the value is not 0 (count word + 1)
+comptime SCHEMA_PACK_WORDS = 5             # a tuple: words[index + k] = element k (rounded to float32 with `round32`)
 
 
 #: A METHOD's inputs (a mask), its output form and the role of its output (lane ADAPTER-GEN, 2026-12-05; capi
@@ -71,11 +78,13 @@ comptime SCHEMA_ATTR_SHAPE = 3             # entry `index` of the fitted shape (
 
 struct SchemaValue(Copyable, Movable):
     """A named value. `integer` is the EXACT value of an INT (and the 0 / 1 of a BOOL): an int64 travels whole
-    (lane ADAPTER-GEN item 2: a float64 alone rounds a whole number above 2**53); `number` is its float64 view."""
+    (lane ADAPTER-GEN item 2: a float64 alone rounds a whole number above 2**53); `number` is its float64 view.
+    `numbers` holds a NUMBERS value's elements (empty for every other kind: an empty List allocates nothing)."""
     var kind: Int
     var number: Float64
     var integer: Int64
     var text: String
+    var numbers: List[Float64]
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
@@ -86,6 +95,7 @@ struct SchemaValue(Copyable, Movable):
         if (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL) and number > -9.2e18 and number < 9.2e18:
             self.integer = Int64(Int(number))
         self.text = text^
+        self.numbers = List[Float64]()
 
     def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
         """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
@@ -93,6 +103,15 @@ struct SchemaValue(Copyable, Movable):
         self.number = Float64(Int(integer)) if kind == SCHEMA_VALUE_INT else number
         self.integer = integer
         self.text = text^
+        self.numbers = List[Float64]()
+
+    def __init__(out self, var numbers: List[Float64]):
+        """A NUMBERS value (a tuple of numbers), owning its elements."""
+        self.kind = SCHEMA_VALUE_NUMBERS
+        self.number = 0.0
+        self.integer = Int64(0)
+        self.text = String("")
+        self.numbers = numbers^
 
 
 struct SchemaParam(Copyable, Movable):
@@ -125,6 +144,11 @@ struct SchemaParam(Copyable, Movable):
     var stage: Int
     var c_refused: List[String]
     var c_refused_texts: List[String]
+    var length: Int
+    var length_text: String
+    var finite32_text: String
+    var increasing32_text: String
+    var round32: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -156,6 +180,11 @@ struct SchemaParam(Copyable, Movable):
         self.stage = SCHEMA_STAGE_FIT
         self.c_refused = List[String]()
         self.c_refused_texts = List[String]()
+        self.length = 0
+        self.length_text = String("")
+        self.finite32_text = String("")
+        self.increasing32_text = String("")
+        self.round32 = False
 
 
 struct SchemaMethod(Copyable, Movable):

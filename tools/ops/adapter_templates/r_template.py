@@ -64,6 +64,8 @@ def literal(value):
         return str(value)
     if isinstance(value, float):
         return repr(value)
+    if isinstance(value, list):
+        return "c(%s)" % ", ".join(literal(float(v)) for v in value)  # a tuple of numbers: an R double vector
     return json.dumps(value)
 
 

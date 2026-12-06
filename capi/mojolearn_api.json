@@ -1,13 +1,14 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 5,
-  "schema_hash": 79525200052854993,
+  "schema_hash": 676660330144741942,
   "value_kinds": {
     "int": 0,
     "float": 1,
     "bool": 2,
     "str": 3,
-    "None": 4
+    "None": 4,
+    "tuple": 5
   },
   "stages": {
     "construct": 0,
@@ -1418,6 +1419,220 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "Per-feature scale; None when `with_std=False`."
+        }
+      ]
+    },
+    {
+      "name": "MinMaxScaler",
+      "family": "SCALER",
+      "kind": 1,
+      "role": "transformer",
+      "doc": "Scale each feature to a given range.",
+      "params": [
+        {
+          "name": "feature_range",
+          "value": "tuple",
+          "default": [
+            0,
+            1
+          ],
+          "keyword_only": false,
+          "stage": "fit",
+          "doc": "Target range `(min, max)`; both finite in float32, with `min < max` after rounding.",
+          "length": 2
+        },
+        {
+          "name": "copy",
+          "value": "bool",
+          "default": true,
+          "keyword_only": true,
+          "stage": "fit",
+          "doc": "If False, transform in place when `X` is already a writable C-contiguous float32 buffer."
+        },
+        {
+          "name": "clip",
+          "value": "bool",
+          "default": false,
+          "keyword_only": true,
+          "stage": "fit",
+          "doc": "Clip transformed values to `feature_range`."
+        },
+        {
+          "name": "numeric_mode",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "fit",
+          "doc": "Numeric mode; None uses the library default.",
+          "choices": [
+            "fast",
+            "identical"
+          ]
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false
+            }
+          ],
+          "output": {
+            "form": "self",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          }
+        },
+        {
+          "name": "transform",
+          "op": "TRANSFORM",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false
+            }
+          ],
+          "output": {
+            "form": "rows",
+            "dtype": "F32",
+            "shape": "[n,d]",
+            "role": "values"
+          }
+        },
+        {
+          "name": "fit_transform",
+          "op": "FIT",
+          "fit_output": "TRANSFORM",
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false
+            }
+          ],
+          "output": {
+            "form": "rows",
+            "dtype": "F32",
+            "shape": "[n,d]",
+            "role": "values"
+          }
+        },
+        {
+          "name": "inverse_transform",
+          "op": "INVERSE_TRANSFORM",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false
+            }
+          ],
+          "output": {
+            "form": "rows",
+            "dtype": "F32",
+            "shape": "[n,d]",
+            "role": "values"
+          }
+        },
+        {
+          "name": "partial_fit",
+          "op": "PARTIAL_FIT",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false
+            }
+          ],
+          "output": {
+            "form": "self",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          }
+        }
+      ],
+      "attributes": [
+        {
+          "name": "n_features_in_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "I64",
+          "doc": "Number of features seen during `fit`."
+        },
+        {
+          "name": "n_samples_seen_",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "Number of rows processed."
+        },
+        {
+          "name": "data_min_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Per-feature minimum seen."
+        },
+        {
+          "name": "data_max_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Per-feature maximum seen."
+        },
+        {
+          "name": "data_range_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "`data_max_ - data_min_`."
+        },
+        {
+          "name": "scale_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Per-feature scale factor."
+        },
+        {
+          "name": "min_",
+          "shape": "[d]",
+          "rank": 1,
+          "dtype": "F32",
+          "doc": "Per-feature offset."
         }
       ]
     }

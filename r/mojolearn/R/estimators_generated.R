@@ -4,10 +4,10 @@
 # python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang r.
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "79525200052854993"
+.ml_schema_hash <- "676660330144741942"
 .ml_abi_version <- 5L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
-.ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L)
+.ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L)
 .ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L)
 .ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L)
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
@@ -38,7 +38,11 @@
   StandardScaler = list(r_class = "mojolearn_standard_scaler", role = "transformer",
     values = c(copy = "bool", with_mean = "bool", with_std = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]"), partial_fit = list(output = "self", shape = NULL)),
-    attributes = c("n_features_in_", "mean_", "var_", "scale_"))
+    attributes = c("n_features_in_", "mean_", "var_", "scale_")),
+  MinMaxScaler = list(r_class = "mojolearn_min_max_scaler", role = "transformer",
+    values = c(feature_range = "tuple", copy = "bool", clip = "bool", numeric_mode = "str|None", device = "str|None"),
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]"), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]"), partial_fit = list(output = "self", shape = NULL)),
+    attributes = c("n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_"))
 )
 
 #' Random forest classifier with cuML's defaults.
@@ -163,6 +167,19 @@ ridge <- function(alpha = 1.0, ..., solver = "auto", fit_intercept = TRUE, norma
 #' @return an unfitted model; `fit()` returns the fitted one.
 standard_scaler <- function(..., copy = TRUE, with_mean = TRUE, with_std = TRUE, numeric_mode = NULL, device = NULL) {
   .ml_model("StandardScaler", c(list(copy = copy, with_mean = with_mean, with_std = with_std, numeric_mode = numeric_mode, device = device), .ml_extra("standard_scaler", 0L, ...)))
+}
+
+#' Scale each feature to a given range.
+#'
+#' @param feature_range Target range `(min, max)`; both finite in float32, with `min < max` after rounding. (default c(0.0, 1.0))
+#' @param copy If False, transform in place when `X` is already a writable C-contiguous float32 buffer. (default TRUE)
+#' @param clip Clip transformed values to `feature_range`. (default FALSE)
+#' @param numeric_mode Numeric mode; None uses the library default. (default NULL)
+#' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. (default NULL)
+#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
+#' @return an unfitted model; `fit()` returns the fitted one.
+min_max_scaler <- function(feature_range = c(0.0, 1.0), ..., copy = TRUE, clip = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("MinMaxScaler", c(list(feature_range = feature_range, copy = copy, clip = clip, numeric_mode = numeric_mode, device = device), .ml_extra("min_max_scaler", 1L, ...)))
 }
 
 # ---- R's idiom (tools/ops/adapter_templates/r_template.py FIT_NOW, DISPATCH, ACCESSORS, COEF)

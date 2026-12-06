@@ -4,7 +4,7 @@ Title: R Adapter for the 'mojolearn' Core
 Version: 0.0.0.9000
 Authors@R: person("Andrew", "Hendel", role = c("aut", "cre", "cph"))
 Description: Fits and predicts with the estimators of the 'mojolearn' core
-    schema (StandardScaler, KMeans, LinearRegression, Ridge,
+    schema (StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge,
     RandomForestClassifier, RandomForestRegressor) through the core's flat C
     API ('libmojolearn_core', header 'mojolearn_core.h'): a small generic
     .Call() runtime and estimator functions generated from the core's

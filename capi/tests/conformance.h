@@ -17,7 +17,7 @@ typedef struct {
     const char *refusal;   /* the exact text */
 } mojolearn_conformance_case;
 
-#define MOJOLEARN_CONFORMANCE_HASH 79525200052854993LL
+#define MOJOLEARN_CONFORMANCE_HASH 676660330144741942LL
 #define MOJOLEARN_CONFORMANCE_ROWS 12
 #define MOJOLEARN_CONFORMANCE_COLS 3
 #define MOJOLEARN_CONFORMANCE_CLASSES 2
@@ -32,7 +32,8 @@ static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
     {"LinearRegression", "numeric_mode", 2, 1.0, 1, 0, 1, "numeric_mode must be fast, identical or None"},
     {"Ridge", "alpha", 3, 0.0, 0, "bogus", 2, "TypeError: '<' not supported between instances of 'str' and 'float'"},
     {"StandardScaler", "copy", 3, 0.0, 0, "bogus", 1, "copy, with_mean and with_std must be bools"},
+    {"MinMaxScaler", "copy", 3, 0.0, 0, "bogus", 1, "copy must be a bool"},
 };
-#define MOJOLEARN_CONFORMANCE_COUNT 6
+#define MOJOLEARN_CONFORMANCE_COUNT 7
 
 #endif /* MOJOLEARN_CONFORMANCE_H */

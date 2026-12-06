@@ -1,6 +1,6 @@
 {
   "family": "SCALER",
-  "source": "bindings/mojolearn/preprocessing.py StandardScaler.__init__ (copy=True, with_mean=True, with_std=True, numeric_mode=None, device=None); bindings/scaler_door_unpack.mojo:294 `_bool` (the three bools, checked at fit in the order copy, with_mean, with_std); bindings/scaler_lifecycle_unpack.mojo:28 (numeric_mode); bindings/scaler_standard_public_door.mojo:82 `_words`; core/scaler_member.mojo (NEW words)",
+  "source": "bindings/mojolearn/preprocessing.py StandardScaler.__init__ (copy=True, with_mean=True, with_std=True, numeric_mode=None, device=None); bindings/scaler_door_unpack.mojo:294 `_bool` (the three bools, checked at fit in the order copy, with_mean, with_std); bindings/scaler_lifecycle_unpack.mojo:28 (numeric_mode); bindings/scaler_standard_public_door.mojo:82 `_words`; core/scaler_member.mojo (NEW words); MinMaxScaler (lane AUDIT-GEN): bindings/mojolearn/preprocessing.py MinMaxScaler.__init__ (feature_range=(0, 1), *, copy=True, clip=False, numeric_mode=None, device=None); bindings/minmax_configuration_unpack.mojo:32 `_configuration` (checked at fit in the order copy, clip, numeric_mode, feature_range: bindings/minmax_metadata_unpack.mojo `_flag`, bindings/scaler_door_unpack.mojo `scaler_answered_mode`, bindings/minmax_metadata_pack.mojo `minmax_range_values`, bindings/scaler_native_run.mojo `minmax_range_plan`); bindings/scaler_minmax_public_door.mojo:82 `_words`; core/scaler_member.mojo (NEW words, blocks)",
   "estimators": [
     {
       "name": "StandardScaler",
@@ -185,6 +185,223 @@
           "shape": "[d]",
           "dtype": "F32",
           "doc": "Per-feature scale; None when `with_std=False`."
+        }
+      ]
+    },
+    {
+      "name": "MinMaxScaler",
+      "kind": 1,
+      "role": "transformer",
+      "python": "bindings/mojolearn/preprocessing.py",
+      "doc": "Scale each feature to a given range.",
+      "signature": [
+        "feature_range",
+        "*",
+        "copy",
+        "clip",
+        "numeric_mode",
+        "device"
+      ],
+      "words": 6,
+      "fixed": {
+        "0": 1.0,
+        "2": 0.0,
+        "5": 1.0
+      },
+      "params": [
+        {
+          "name": "copy",
+          "type": "ignored",
+          "default": true,
+          "kind_texts": [
+            "copy must be a bool",
+            "copy must be a bool",
+            "",
+            "copy must be a bool",
+            "copy must be a bool",
+            "copy must be a bool"
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "If False, transform in place when `X` is already a writable C-contiguous float32 buffer."
+        },
+        {
+          "name": "clip",
+          "type": "truthy",
+          "default": false,
+          "pack": {
+            "word": 1
+          },
+          "kind_texts": [
+            "clip must be a bool",
+            "clip must be a bool",
+            "",
+            "clip must be a bool",
+            "clip must be a bool",
+            "clip must be a bool"
+          ],
+          "stage": "fit",
+          "value": "bool",
+          "doc": "Clip transformed values to `feature_range`."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit",
+          "value": "str|None",
+          "doc": "Numeric mode; None uses the library default."
+        },
+        {
+          "name": "feature_range",
+          "type": "numbers",
+          "default": [
+            0,
+            1
+          ],
+          "length": 2,
+          "kind_texts": [
+            "feature_range must be a reusable tuple, list or 1D array",
+            "feature_range must be a reusable tuple, list or 1D array",
+            "feature_range must be a reusable tuple, list or 1D array",
+            "feature_range must be a reusable tuple, list or 1D array",
+            "feature_range must be a reusable tuple, list or 1D array",
+            ""
+          ],
+          "length_text": "feature_range must contain two numeric endpoints",
+          "finite_float32_text": "feature_range endpoints must be finite Float32 values",
+          "increasing_float32_text": "feature_range must have lower < upper after Float32 conversion",
+          "pack": {
+            "words": 3
+          },
+          "float32": true,
+          "stage": "fit",
+          "value": "tuple",
+          "doc": "Target range `(min, max)`; both finite in float32, with `min < max` after rounding."
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "transform",
+          "op": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,d]"
+        },
+        {
+          "name": "fit_transform",
+          "op": "FIT",
+          "fit_output": "TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,d]"
+        },
+        {
+          "name": "inverse_transform",
+          "op": "INVERSE_TRANSFORM",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,d]"
+        },
+        {
+          "name": "partial_fit",
+          "op": "PARTIAL_FIT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "self"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of features seen during `fit`."
+        },
+        {
+          "name": "n_samples_seen_",
+          "block": "SCALARS",
+          "at": 1,
+          "shape": "scalar",
+          "dtype": "F64",
+          "doc": "Number of rows processed."
+        },
+        {
+          "name": "data_min_",
+          "block": "FAMILY",
+          "row": 0,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature minimum seen."
+        },
+        {
+          "name": "data_max_",
+          "block": "FAMILY",
+          "row": 1,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature maximum seen."
+        },
+        {
+          "name": "data_range_",
+          "block": "FAMILY",
+          "row": 2,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "`data_max_ - data_min_`."
+        },
+        {
+          "name": "scale_",
+          "block": "FAMILY",
+          "row": 3,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature scale factor."
+        },
+        {
+          "name": "min_",
+          "block": "FAMILY",
+          "row": 4,
+          "shape": "[d]",
+          "dtype": "F32",
+          "doc": "Per-feature offset."
         }
       ]
     }
