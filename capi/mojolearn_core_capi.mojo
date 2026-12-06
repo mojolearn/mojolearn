@@ -21,11 +21,15 @@ nonzero; nothing raises across the C boundary.
 Lifetime (the header's rules): every caller buffer is read or written during the call only. After a FIT,
 a kind with MEMBER_BORROWS_FIT (its state would read the fit buffers later) is sent MEMBER_EXPORT_OWN once,
 so it copies them and the caller may free its arrays at once (core/member_abi.mojo THE LIFETIME RULE,
-`member_own`). The state handle is the family store's own (generation-checked) word.
+`member_own`).
 
-The route is re-derived per call from the family (compile-time entry names of the library's own column; KMeans asks
-its entry one metadata word): one public call, one resolution, no loop, nothing looked up per handle. Serial by
-nature: each export is one member operation; the member's own RUN is parallel inside as the family is.
+THE STATE HANDLE AND ITS ROUTE (lane PASS2-WIRE, 2026-12-06): the route of a state is resolved ONCE, when the state
+is made (`mojolearn_member_new`: the kind its NEW word 0 names; `mojolearn_estimator_new_named`: its schema
+estimator's kind, with the route words), and kept with it in core/member_state_table.mojo; the handle a caller holds is
+that table's opaque, generation-checked word. Every later call reads the entry back (`_entry`: no lock, no scan, no
+route resolution, no metadata call) and runs the member with the member's own state word (`entry.state`), the word the
+door's records and the named record are keyed by. Serial by nature: each export is one member operation; the member's
+own RUN is parallel inside as the family is.
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
@@ -46,7 +50,10 @@ from core.member_host_door import (
     member_host_release, member_host_labels_restore, member_host_digest, member_host_free, member_host_named_refusal,
 )
 from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
-from core.member_route_resolve import member_route, member_route_refusal, member_route_serves
+from core.member_route_resolve import (
+    member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
+)
+from core.member_state_table import MemberStatePtr, member_state_mint, member_state_at, member_state_release
 from core.member_route_rule import (
     MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE_DEFAULT,
     MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
@@ -66,12 +73,11 @@ from capi.capi_error import capi_error_set, capi_error_get
 # ---- helpers (not exported)
 
 
-def _plan(family: Int) raises -> MemberPlan:
-    """The family's plan on THIS library's column and mode (core/member_route_resolve.mojo `member_route`: the
-    compiled-in tables of the host or of one GPU vendor). A state is used with the library that made it, so every
-    call after NEW runs on the library's own device: the same compile-time names and compares as before ABI 7, no
-    per-handle table, no lookup."""
-    return member_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+def _entry(family: Int, handle: Int) raises -> MemberStatePtr:
+    """The live state `handle` of `family` and the plan it was made on (core/member_state_table.mojo
+    `member_state_at`: no lock, no scan, no route resolution; a stale or foreign handle refused in words). Replaces
+    lane CAPI's `_plan(family)`, which re-resolved the family's route on every call and could not know the kind."""
+    return member_state_at(family, handle)
 
 
 def _refused(var text: String) -> Int:
@@ -136,8 +142,9 @@ def mojolearn_core_column(device: Int, vendor: Int, mode: Int) abi("C") -> Int:
 
 @export
 def mojolearn_member_route_check(family: Int, device: Int, mode: Int) abi("C") -> Int:
-    # ABI 7: the numeric mode too (-1: the library's own), by the library's rule (core/member_route_rule.mojo)
-    var refusal = member_route_refusal(family, device, mode, -1)
+    # ABI 7: the numeric mode too (-1: the library's own), by the library's rule (core/member_route_rule.mojo); the
+    # check names no estimator, so a kind-dependent family's kind rule is skipped (MEMBER_ROUTE_KIND_ANY)
+    var refusal = member_route_refusal(family, MEMBER_ROUTE_KIND_ANY, device, mode, -1)
     if refusal.byte_length() > 0:
         return _refused(refusal^)
     return CAPI_OK
@@ -154,13 +161,27 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
         return _arguments("mojolearn_member_new: params is NULL with " + String(n_params) + " words")
     try:
         # the device the caller names (or MOJOLEARN_DEVICE_DEFAULT, the library's) is admitted against this library's
-        # column once, here; every later call of the state runs on that column (ABI 7)
-        var plan = member_route(family, device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        # column once, here; every later call of the state runs on that column (ABI 7). The route of the kind NEW
+        # word 0 names (a kind-dependent family), resolved ONCE and kept with the state (core/member_state_table.mojo)
+        var plan = member_route(family, member_route_new_kind(family, params, n_params), device,
+                                MEMBER_ROUTE_MODE_DEFAULT, -1)
         var call = MemberCall(plan.route)
         call.params = params
         call.param_count = n_params
         _ = member_call(plan.member, MEMBER_OP_NEW, call)
-        _put(state, call.state)
+        var made = call.state
+        var handle = 0
+        try:
+            handle = member_state_mint(plan.copy(), made)
+        except error:
+            # the table refused (full): the NEW state goes first, the table's words are returned
+            var free = MemberCall(plan.route, made)
+            try:
+                _ = member_call(plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass
+            raise error^
+        _put(state, handle)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -171,11 +192,13 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
     if state == 0:
         return CAPI_OK
     try:
-        var plan = _plan(family)
-        var call = MemberCall(plan.route, state)
-        _ = member_call(plan.member, MEMBER_OP_FREE, call)
-        capi_named_drop(family, state)
-        member_host_free(family, state)  # the labels and the schema record the core kept for it
+        var entry = _entry(family, state)
+        var made = entry[].state
+        var call = MemberCall(entry[].plan.route, made)
+        _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
+        capi_named_drop(family, made)
+        member_host_free(family, made)  # the labels and the schema record the core kept for it
+        member_state_release(state)  # the handle and its plan
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -196,9 +219,16 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
     if mask == 0:
         return CAPI_OK
     try:
-        var plan = _plan(family)
-        var call = MemberCall(plan.route, state)
-        _put(mask, member_call(plan.member, MEMBER_OP_CAPABILITIES, call))
+        if state == 0:
+            # the family's union mask (no state: any kind's route; once per such question)
+            var plan = member_route(family, MEMBER_ROUTE_KIND_ANY, MEMBER_ROUTE_DEVICE_DEFAULT,
+                                    MEMBER_ROUTE_MODE_DEFAULT, -1)
+            var whole = MemberCall(plan.route, 0)
+            _put(mask, member_call(plan.member, MEMBER_OP_CAPABILITIES, whole))
+            return CAPI_OK
+        var entry = _entry(family, state)
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        _put(mask, member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, call))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -212,8 +242,8 @@ def mojolearn_member_digest(family: Int, state: Int, buf: Int, cap: Int, length:
     if state == 0:
         return _arguments("mojolearn_member_digest: state is 0 (a fitted state)")
     try:
-        var plan = _plan(family)
-        var digest = member_host_digest(plan, state)
+        var entry = _entry(family, state)
+        var digest = member_host_digest(entry[].plan, entry[].state)
         _copy_name(digest, buf, cap, "the digest")  # a short buffer: refused, nothing written
         if length != 0:
             _put(length, digest.byte_length())
@@ -247,8 +277,10 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
     if fit_output != 0 and dst == 0:
         return _arguments("mojolearn_member_fit: fit_output " + String(fit_output) + " needs dst")
     try:
-        var plan = _plan(family)
-        var call = MemberCall(plan.route, state)
+        var entry = _entry(family, state)
+        ref plan = entry[].plan
+        var made = entry[].state
+        var call = MemberCall(plan.route, made)
         # x / y as the caller gave them (a dtype word may carry MOJOLEARN_LAYOUT_COLUMN_MAJOR): the core's door
         # casts a float64 / integer / column-major one once, where the Python door admits X (`member_host_cast`)
         call.x = _view(x, rows, cols, x_dtype)
@@ -275,7 +307,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
         # A state made BY NAME checks its fit stages here, where the Python fit raises them (one lookup per fit),
         # and its fit keywords (ABI 6).
-        var named = capi_named_get(family, state)
+        var named = capi_named_get(family, made)
         if len(named) > 0:
             member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values, fit.keys, fit.values)
         elif n_keywords > 0:
@@ -314,8 +346,9 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         return _arguments("mojolearn_member_call: flags is a method's query + 1 (0 none, at most "
             + String(CAPI_QUERY_MASK) + "), got " + String(flags))
     try:
-        var plan = _plan(family)
-        var call = MemberCall(plan.route, state)
+        var entry = _entry(family, state)
+        ref plan = entry[].plan
+        var call = MemberCall(plan.route, entry[].state)
         call.x = _view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
         call.y = _view(y, y_rows, y_cols, y_dtype)
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
@@ -339,9 +372,9 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, features: Int, ta
     if state == 0:
         return _arguments("mojolearn_member_outputs: state is 0 (ask a state made by mojolearn_member_new)")
     try:
-        var plan = _plan(family)
+        var entry = _entry(family, state)
         # the member's answer; a classifier fitted on numeric labels answers PREDICT in the labels' dtype (ABI 6)
-        var answer = member_host_outputs(plan, state, op, features, targets)
+        var answer = member_host_outputs(entry[].plan, entry[].state, op, features, targets)
         _put(out_cols, answer[0])
         if out_dtype != 0:
             _put(out_dtype, answer[1])
@@ -360,11 +393,11 @@ def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst
     if state == 0:
         return _arguments("mojolearn_member_export: state is 0 (make one with mojolearn_member_new)")
     try:
-        var plan = _plan(family)
-        var call = MemberCall(plan.route, state)
+        var entry = _entry(family, state)
+        var call = MemberCall(entry[].plan.route, entry[].state)
         call.block = block
         call.flags = flags
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
         var view = call.dst
         _put(rows, view.rows)
         _put(cols, view.cols)
@@ -401,17 +434,18 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_import: " + bad)
     try:
-        var plan = _plan(family)
-        var call = MemberCall(plan.route, state)
+        var entry = _entry(family, state)
+        var made = entry[].state
+        var call = MemberCall(entry[].plan.route, made)
         call.block = block
         call.flags = flags
         call.classes = classes
         # A block of 0 rows (an empty seen row, a 1 x 0 count block) keeps its width: the member reads the shape.
         call.x = MemberMatrix(src, rows, cols, dtype)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
         # the imported blocks replace the fit whose numeric labels the core kept for this state: those labels go
         # (an adapter that saved them hands them back with mojolearn_member_labels_restore; lane AUDIT-ADMIT)
-        member_host_release(family, state)
+        member_host_release(family, made)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -425,9 +459,9 @@ def mojolearn_member_labels_restore(family: Int, state: Int, labels: Int, count:
         return _arguments("mojolearn_member_labels_restore: labels must be a non-NULL array of count >= 1 values, "
             + "got count " + String(count))
     try:
-        var plan = _plan(family)
+        var entry = _entry(family, state)
         # the classes_ a save read (float64 or int64 words), given back to the imported classifier (lane AUDIT-ADMIT)
-        member_host_labels_restore(plan, state, dtype, labels, count)
+        member_host_labels_restore(entry[].plan, entry[].state, dtype, labels, count)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -459,10 +493,12 @@ def mojolearn_member_shape(family: Int, state: Int, features: Int, outputs: Int,
     if state == 0:
         return _arguments("mojolearn_member_shape: state is 0 (make one with mojolearn_member_new)")
     try:
-        var plan = _plan(family)
-        var probe = MemberCall(plan.route, state)
+        var entry = _entry(family, state)
+        ref plan = entry[].plan
+        var made = entry[].state
+        var probe = MemberCall(plan.route, made)
         var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
-        var shape = member_host_shape(plan, state, mask)
+        var shape = member_host_shape(plan, made, mask)
         _put(features, shape[0])
         _put(outputs, shape[1])
         _put(classes, shape[2])
@@ -698,8 +734,23 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
         var made = member_host_new_named(index, given.keys, given.values)
         var e = schema_estimator(index)
         capi_named_put(e.family, made.state, index, given.keys, given.values)
+        # the plan of this estimator's kind (with its route words) kept with the state: the caller's handle is the
+        # table's word, every later call reads the plan back
+        var handle = 0
+        try:
+            handle = member_state_mint(made.plan.copy(), made.state)
+        except error:
+            # the table refused (full): the NEW state and what the core kept for it go first
+            var free = MemberCall(made.plan.route, made.state)
+            try:
+                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass
+            capi_named_drop(e.family, made.state)
+            member_host_free(e.family, made.state)
+            raise error^
         _put(family, e.family)
-        _put(state, made.state)
+        _put(state, handle)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -788,8 +839,8 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         var which = schema_attribute_find(e, wanted)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
-        var plan = _plan(e.family)
-        var read = schema_attribute_read(plan, state, e, which)
+        var entry = _entry(e.family, state)
+        var read = schema_attribute_read(entry[].plan, entry[].state, e, which)
         _put(rows, read.rows)
         _put(cols, read.cols)
         _put(dtype, read.dtype)

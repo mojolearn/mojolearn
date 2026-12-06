@@ -10,7 +10,8 @@ admission, refusal texts and fixes every other adapter gets:
   route       core/member_route_resolve.mojo `member_route` (the compiled-in kernel tables of the binary's column: the
               CPU with -D MOJOLEARN_COLUMN_CPU, else the GPU of its accelerator target, in the binary's numeric mode;
               device= / numeric_mode= of a state made by name follow core/member_route_rule.mojo; the families it
-              routes: Scaler, KMeans, Linear, Forest; any other refused in words)
+              routes: its MEMBER_ROUTE_FAMILIES; any other refused in words), resolved ONCE per state with its kind
+              and kept in `Member.plan`
   digest      core/member_host_door.mojo `member_host_digest` (`Member.digest`: the fitted digest, ABI 7)
   admission   core/member_host_door.mojo `member_host_fit` / `member_host_apply` (the Python doors' words,
               core/member_host_surface.mojo `member_host_admit`), and THE LIFETIME RULE after a fit
@@ -40,7 +41,7 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY,
 )
 from std.collections import Optional
-from core.member_route_resolve import member_route
+from core.member_route_resolve import member_route, member_route_new_kind
 from core.member_host_door import (
     member_host_mask, member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named,
     member_host_outputs, member_host_release, member_host_digest, member_host_free,
@@ -261,7 +262,10 @@ struct Member(Movable):
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
         order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
-        var plan = member_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        # the route of the kind NEW word 0 names (a kind-dependent family), resolved once and kept in `self.plan`
+        var address = Int(params.unsafe_ptr()) if len(params) > 0 else 0
+        var plan = member_route(family, member_route_new_kind(family, address, len(params)),
+                                MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
         var new = MemberCall(plan.route)
         new.params = Int(params.unsafe_ptr()) if len(params) > 0 else 0
         new.param_count = len(params)

@@ -30,10 +30,11 @@
  *     no pointer into it after the call returns (a fit of a kind that would keep one, MEMBER_BORROWS_FIT,
  *     is made to copy its rows before mojolearn_member_fit returns). An output (dst) is written during
  *     the call only.
- *   - The STATE is an integer handle minted by mojolearn_member_new and OWNED BY THE CORE (the family's
- *     state store) until mojolearn_member_free. A handle that was freed, or that another family minted,
- *     is refused in words by the store's generation check; it is never a dangling pointer. Free each
- *     state exactly once (an R finalizer). A state may be used from one thread at a time.
+ *   - The STATE is an OPAQUE integer handle (never 0) minted by mojolearn_member_new or
+ *     mojolearn_estimator_new_named and OWNED BY THE CORE (its state table, which keeps the state's route,
+ *     resolved once when the state is made) until mojolearn_member_free. A handle that was freed, or that
+ *     another family minted, is refused in words by the table's generation check; it is never a dangling
+ *     pointer. Free each state exactly once (an R finalizer). A state may be used from one thread at a time.
  *   - mojolearn_member_export COPIES a fitted block into the caller's buffer: the copy is the caller's.
  *
  * DTYPES (MOJOLEARN_DTYPE_*). The members take: X float32; y float32 (a regressor's targets) or int32 class

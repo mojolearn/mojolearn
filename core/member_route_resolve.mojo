@@ -35,19 +35,42 @@ A GPU column's names are compiled only in a GPU build (`comptime if not MEMBER_R
 would elaborate the device kernels ("target 'unknown' is not supported"), as checks/native_tests/kmeans_member_scope.mojo
 guards them.
 
+THE OTHER FAMILIES (family wave pass 2, wired by lane PASS2-WIRE, 2026-12-06): each pass 2 lane's rows file names its
+families' entries the same way and answers with the same `MemberPlan`; `member_route` dispatches to it first:
+
+  core/member_route_rows_fam2a.mojo   Logistic, XLinear, Sgd, Cd, LinearSvm
+  core/member_route_rows_fam2b.mojo   KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp
+  core/member_route_rows_fam2c.mojo   Tree, ExtraTrees, Gbdt (CPU column only: its GBDT GPU guard), Dart, IsolationForest
+  core/member_route_rows_fam2d.mojo   Neighbors, XNeighbors, XCluster, Mixture, Density, Hdbscan, Hierarchy, Spectral
+  core/member_route_rows_fam2e.mojo   Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne
+  core/member_route_rows_fam2f.mojo   Prep, Select
+  core/member_route_rows_fam2g.mojo   Mlp, Sequence, Cnn, Forecast, ForecastSeq
+
+THE KIND (~/mojolearn-evidence/briefs-20261205/afam2-d-RESULT.md section 2): the route of Density (its entry),
+XCluster (its third slot), XNeighbors (KernelPCA's eigensolver, OneClassSVM's resident solve), Decomposition and
+XDecomp (each kind's provider and flags) depends on the estimator's kind, so `member_route` takes it: a state made by
+name passes its schema estimator's kind, a state made from raw NEW words the kind its NEW word 0 names
+(`member_route_new_kind`). MEMBER_ROUTE_KIND_NONE: none named (refused for a kind-dependent family);
+MEMBER_ROUTE_KIND_ANY: a question that names no estimator (the route check, the family's union capabilities). THE
+ROUTE IS RESOLVED ONCE, at the state's construction, and kept with the state (capi: core/member_state_table.mojo; the
+Mojo API: `Member.plan`); no later call resolves it again.
+
+THE ROUTE WORDS (spec C20): `member_route_words` writes the NEW words a member reads from its IMAGE (the Python doors
+read them from the loaded binding) into a construction by name's packed words, once, before NEW.
+
 Callers: the C library root (capi/mojolearn_core_capi.mojo) and the Mojo API (mojo_api/member.mojo, through
 core/member_host_door.mojo). An image that does not import this file compiles none of the tables it names.
 
 `MemberPlan.member.capabilities` is left 0 (no probe): a caller that wants the mask asks MEMBER_OP_CAPABILITIES
 itself. Resolution is a metadata operation with no independent numerical work to split: a handful of word writes
-and, for KMeans, one metadata call.
+and, for KMeans and a few pass 2 families, one metadata call of a compiled entry; once per state.
 """
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_COUNT,
-    member_family_name,
+    MEMBER_FAMILY_GBDT, member_family_name,
 )
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
@@ -84,16 +107,49 @@ from ensemble.forest_member import forest_member_v2
 from ensemble.mojolearn_rf_host_run import rf_host_forest_entry_native
 from ensemble.mojolearn_rf_gpu_run import rf_gpu_forest_entry_native
 from core.forest_fit_request import XF_OP_COUNT
+# The pass 2 families (module note)
+from core.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
+from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
+from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route, fam2c_route_refusal
+from core.member_route_rows_fam2d import (
+    fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
+)
+from core.member_route_rows_fam2e import (
+    fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
+)
+from core.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
+from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
-#: checks that every schema family is one of them (a schema family needs its row here).
-comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14)"
+#: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).
+#: Gbdt (16) is routed on the CPU column only (core/member_route_rows_fam2c.mojo THE GBDT GPU GUARD).
+comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43)"
+
+#: `member_route`'s kind when none is named (refused for a kind-dependent family) and when the question names no
+#: estimator (the route check, the family's union capabilities: the kind rule is skipped). The words of
+#: core/member_route_rows_fam2d.mojo FAM2D_KIND_NONE / FAM2D_KIND_ANY.
+comptime MEMBER_ROUTE_KIND_NONE = -1
+comptime MEMBER_ROUTE_KIND_ANY = -2
 
 
-def member_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
+def _own_serves(family: Int) -> Bool:
+    """The four families with their row in this file."""
+    return (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_LINEAR
+            or family == MEMBER_FAMILY_FOREST)
+
+
+@always_inline
+def _fam2e_kind(kind: Int) -> Int:
+    """The kind core/member_route_rows_fam2e.mojo is asked with: MEMBER_ROUTE_KIND_ANY is any kind's route (the
+    family's union capabilities read no kind slot: core/decomposition_member.mojo CAPABILITIES reads only
+    route.has_fourth, core/xdecomp_member.mojo `_capabilities` with state 0 answers the union), so kind 0's."""
+    return 0 if kind == MEMBER_ROUTE_KIND_ANY else kind
+
+
+def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request this library cannot route, or "" when it can (core/member_route_rule.mojo:
-    device -1 / DEVICE_INSTALL, mode -1 and vendor -1 are the library's own). No state, no call; the success path
-    builds nothing."""
+    device -1 / DEVICE_INSTALL, mode -1 and vendor -1 are the library's own; `kind` the estimator's,
+    MEMBER_ROUTE_KIND_NONE or MEMBER_ROUTE_KIND_ANY). No state, no call; the success path builds nothing."""
     if family < 0 or family >= MEMBER_FAMILY_COUNT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     var refusal = member_route_device_refusal(device)
@@ -105,26 +161,90 @@ def member_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> St
     refusal = member_route_mode_refusal(mode)
     if refusal.byte_length() > 0:
         return refusal^
-    if (family != MEMBER_FAMILY_SCALER and family != MEMBER_FAMILY_KMEANS and family != MEMBER_FAMILY_LINEAR
-            and family != MEMBER_FAMILY_FOREST):
+    if not member_route_serves(family):
+        if family == MEMBER_FAMILY_GBDT:
+            return fam2c_route_refusal(family, device, mode, vendor)  # the GBDT GPU guard's own words
         return ("NotImplementedError: mojolearn core: the " + member_family_name(family) + " member family ("
             + String(family) + ") has no route in this library (" + member_route_column_name() + "); routed: "
             + MEMBER_ROUTE_FAMILIES)
+    if fam2d_route_serves(family):
+        return fam2d_route_refusal(family, kind, device, mode, vendor)  # the kind rule
+    if fam2e_route_serves(family):
+        return fam2e_route_refusal(family, _fam2e_kind(kind), device, mode, vendor)  # the kind rule
     return String("")
 
 
 def member_route_serves(family: Int) -> Bool:
-    """Whether this library routes `family` on its column (the four families with a row on both columns)."""
-    return (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_LINEAR
-            or family == MEMBER_FAMILY_FOREST)
+    """Whether this library routes `family` on its column (the four families of this file and every pass 2 lane's)."""
+    return (_own_serves(family) or fam2a_route_serves(family) or fam2b_route_serves(family)
+            or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
+            or fam2f_route_serves(family) or fam2g_route_serves(family))
 
 
-def member_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    """The plan of a `family` member on this library's column: `plan.family`, `plan.member` (the family's member
-    entry, capabilities 0) and `plan.route` (its kernel entries, the library's mode and vendor words, the family's
-    row); params, devices, scope and pins are the caller's. Raises `member_route_refusal`'s words otherwise. The
-    route's mode is the library's (a `fast` an identical library answers runs the identical kernels)."""
-    var refusal = member_route_refusal(family, device, mode, vendor)
+def member_route_new_kind(family: Int, params: Int, count: Int) -> Int:
+    """The kind a state made from raw NEW words names (C `mojolearn_member_new`, the Mojo API's `Member(family,
+    params)`): NEW word 0 of a kind-dependent family (`params` the address of `count` float64 words; Density,
+    XCluster, XNeighbors: core/member_route_rows_fam2d.mojo `fam2d_new_kind`; Decomposition "[0] kind",
+    core/decomposition_member.mojo; XDecomp "[0] kind", core/xdecomp_member.mojo), else MEMBER_ROUTE_KIND_NONE.
+    One load, once per construction."""
+    if fam2d_route_serves(family):
+        return fam2d_new_kind(family, params, count)
+    if fam2e_route_needs_kind(family) and params != 0 and count >= 1:
+        return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)[])
+    return MEMBER_ROUTE_KIND_NONE
+
+
+def member_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[Float64]) raises:
+    """THE ROUTE WORDS (spec C20): the NEW words a member of (`family`, `kind`) reads from its IMAGE, written into a
+    construction by name's packed `words` once, before NEW (`plan` is `member_route`'s for the same family and
+    kind). The words may grow (a member's trailing image words): the caller takes `words`' address after this.
+    Families with no route word: nothing."""
+    if fam2d_route_serves(family):
+        fam2d_route_words(family, kind, plan, words)
+    elif fam2e_route_serves(family):
+        fam2e_route_words(family, kind, words)
+    elif fam2f_route_serves(family):
+        fam2f_route_words(family, kind, words)
+
+
+@always_inline
+def _with_kind(var plan: MemberPlan, kind: Int) -> MemberPlan:
+    if kind >= 0:
+        plan.kind = kind
+    return plan^
+
+
+def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """The plan of a `family` member of `kind` on this library's column: `plan.family`, `plan.kind` (when named),
+    `plan.member` (the family's member entry, capabilities 0) and `plan.route` (its kernel entries, the library's mode
+    and vendor words, the family's row, the kind's slots); params, devices, scope and pins are the caller's. Raises
+    `member_route_refusal`'s words otherwise. The route's mode is the library's (a `fast` an identical library
+    answers runs the identical kernels). ONCE PER STATE, at its construction (module note)."""
+    if fam2a_route_serves(family):
+        return _with_kind(fam2a_route(family, device, mode, vendor), kind)
+    if fam2b_route_serves(family):
+        return _with_kind(fam2b_route(family, device, mode, vendor), kind)
+    if fam2c_route_serves(family):
+        return _with_kind(fam2c_route(family, device, mode, vendor), kind)
+    if fam2d_route_serves(family):
+        return fam2d_route(family, kind, device, mode, vendor)
+    if fam2e_route_serves(family):
+        return fam2e_route_kind(family, _fam2e_kind(kind), device, mode, vendor)
+    if fam2f_route_serves(family):
+        return _with_kind(fam2f_route(family, device, mode, vendor), kind)
+    if fam2g_route_serves(family):
+        return _with_kind(fam2g_route(family, device, mode, vendor), kind)
+    return _with_kind(_own_route(family, device, mode, vendor), kind)
+
+
+def _own_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """The plan of one of this file's four families (Scaler, KMeans, Linear, Forest; module note), or the
+    resolver's refusal of any other family."""
+    var refusal = member_route_refusal(family, MEMBER_ROUTE_KIND_ANY, device, mode, vendor)
+    if refusal.byte_length() == 0 and not _own_serves(family):
+        refusal = ("NotImplementedError: mojolearn core: the " + member_family_name(family) + " member family ("
+            + String(family) + ") has no route in this library (" + member_route_column_name() + "); routed: "
+            + MEMBER_ROUTE_FAMILIES)
     if refusal.byte_length() > 0:
         raise Error(refusal)
     comptime m = MEMBER_ROUTE_MODE

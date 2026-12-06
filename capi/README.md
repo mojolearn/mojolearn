@@ -124,10 +124,12 @@ mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE
 - **Errors per thread, not per handle.** A refusal at `mojolearn_member_new` has no handle to hang the
   text on, and C callers know the errno / dlerror pattern. The text is kept in a small process-wide table
   keyed by `pthread_self` (`capi/capi_error.mojo`); the success path never touches it.
-- **The handle is the member's own state handle.** No wrapper object: the family's store already refuses
-  a freed or foreign handle in words (generation check), so a stale handle from R is an error text, not
-  a crash. The route is re-derived from the family on every call (compile-time names; KMeans asks its
-  host entry one metadata word), so no per-handle table exists in the library.
+- **The handle is the core's state-table word (lane PASS2-WIRE).** The route of a state depends on its
+  estimator's kind (Density, XCluster, XNeighbors, Decomposition, XDecomp), so it is resolved ONCE, when the
+  state is made, and kept with the state in `core/member_state_table.mojo`; every later call reads it back
+  with no lock, no scan and no route resolution. The handle stays an opaque integer: the table refuses a
+  freed or foreign handle in words (generation check), so a stale handle from R is an error text, not a
+  crash.
 - **Inputs are borrowed for the call only.** After a fit, a kind whose state would keep reading the fit
   buffers (`MEMBER_BORROWS_FIT`) is told to copy them (`MEMBER_EXPORT_OWN`), once per fit, so R may free
   or move its vectors after any call returns.
@@ -373,7 +375,9 @@ PREDICT: int32 codes (classifier) or float32 (regressor); PREDICT_PROBA float32 
 
 The core's process-wide state lives in named slots (`core/shared_slot.mojo`): the runtime keys them by
 NAME only, across every module in the process. This library and a Python image built from the same
-sources therefore SHARE every slot they both name (the member state stores, the kernel registries): a
-handle minted by one is valid in the other. Built from different sources with a changed slot layout,
+sources therefore SHARE every slot they both name (the member state stores, the kernel registries). A C
+handle is a word of the C library's own state table (`MojolearnMemberStateTableV1`, named by no image), so a
+Python image never sees it; two C libraries in one process share that table and a state keeps the plan of
+the library that made it. Built from different sources with a changed slot layout,
 the first touch of that slot stops the process (`mojolearn: mixed binary versions (<name>)`). The
 library's own slot (`MojolearnCapiLastErrorV1`) is named by no image. Not verified by a run.

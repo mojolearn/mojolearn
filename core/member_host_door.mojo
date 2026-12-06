@@ -105,7 +105,7 @@ from core.member_schema_types import (
     SCHEMA_SCORE_R2,
 )
 from core.member_schema_table import schema_estimator, schema_estimator_name
-from core.member_route_resolve import member_route
+from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 
 
@@ -848,7 +848,7 @@ def member_host_named_refusal(e: SchemaEstimator) -> String:
     if e.c_pending.byte_length() > 0:
         return e.c_pending.copy()
     if not e.routed or not member_route_serves(e.family):
-        var refusal = member_route_refusal(e.family, -1, -1, -1)
+        var refusal = member_route_refusal(e.family, e.kind, -1, -1, -1)
         if refusal.byte_length() == 0:
             refusal = ("NotImplementedError: mojolearn core: the " + member_family_name(e.family) + " member family ("
                 + String(e.family) + ") has no route in this library")
@@ -870,7 +870,12 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
         raise Error(refusal)
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
     var packed = schema_words_staged_on(e, keys, values)
-    var plan = member_route(e.family, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    # the route of THIS estimator's kind, resolved once here and kept with the state by the caller (the C library's
+    # state table, the Mojo API's `Member.plan`): no later call resolves it again
+    var plan = member_route(e.family, e.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    # the NEW words the member reads from its image (spec C20), once, before NEW: they may grow the words, so the
+    # address is taken after
+    member_route_words(e.family, e.kind, plan, packed.words)
     var call = MemberCall(plan.route)
     call.params = Int(packed.words.unsafe_ptr())
     call.param_count = len(packed.words)
