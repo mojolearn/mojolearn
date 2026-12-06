@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE ECG FUNCTIONS' ENTRY (lane NEW-BIOMED, 2026-12-06): one Python-free `NativeDescriptorCall` for the public
+functions of ecg/qrs.mojo, called through the C library's generic function call (core/schema/functions/
+biomed_ecg.json). `ecg_host_v1` is the CPU column's entry; `ecg_device_v1` (ecg/ecg_entry_device.mojo) the GPU
+column's, the same table name and request.
+
+THE OPERATIONS (ECG_OPERATIONS) and THE REQUEST (addresses borrowed until return; m lines; index tables int32,
+padded with -1 after each line's last index; statistics float64):
+  0 pan_tompkins_detect   a: 0 sig (m x n float32), 1 beats out (m x n), 2 counts out (m)
+                          i: 0 m, 1 n, 2 order                       f: 0 fs, 1 lowcut, 2 highcut
+  1 correct_peaks         a: 0 sig (m x n float32), 1 peak_inds (m x k), 2 corrected out (m x k)
+                          i: 0 m, 1 n, 2 k, 3 search_radius, 4 smooth_window_size, 5 peak_dir (0 up, 1 down,
+                          2 both, 3 compare)
+  2 compare_annotations   a: 0 ref_sample (m x a), 1 test_sample (m x b), 2 matching_sample_nums out (m x a),
+                          3 .. 10 the statistics out (m each): tp, fp, fn, sensitivity, positive_predictivity,
+                          false_positive_rate, mean_abs_error, mean_error
+                          i: 0 m, 1 a, 2 b, 3 window_width
+  3 calc_rr               a: 0 qrs_locs (m x k), 1 rr out (m x k float64, NaN padded), 2 counts out (m)
+                          i: 0 m, 1 k, 2 rr_units (0 samples, 1 seconds)
+                          f: 0 fs (0: None), 1 min_rr (0: None), 2 max_rr (-1: None): a bound applies when positive
+  4 calc_mean_hr          a: 0 rr (m x k float64, NaN padded), 1 mean heart rate out (m)
+                          i: 0 m, 1 k, 2 rr_units                                         f: as calc_rr
+  5 hrv_time_domain       a: 0 qrs_locs (m x k), 1 .. 6 the measures out (m each): mean_nn, sdnn, rmssd, sdsd,
+                          pnn50, mean_hr                                                  i: 0 m, 1 k     f: 0 fs
+Every refusal is the native error sink's text, in the public words.
+"""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from ecg.qrs import (
+    pt_design, pt_detect_host, correct_peaks_host, compare_host, rr_host, mean_hr_host, hrv_host,
+)
+from ecg.qrs_body import CMP_WORDS, HRV_WORDS
+
+comptime ECG_ABI = "mojolearn.ecg.v1"
+comptime ECG_OPERATIONS = "0 pan_tompkins_detect fs;1 correct_peaks -;2 compare_annotations -;3 calc_rr fs;4 calc_mean_hr fs;5 hrv_time_domain fs"
+comptime ECG_OPERATION_COUNT = 6
+comptime ECG_ADDRESSES = 11
+comptime ECG_INTS = 6
+comptime ECG_FLOATS = 3
+comptime ECG_OP_DETECT = 0
+comptime ECG_OP_CORRECT = 1
+comptime ECG_OP_COMPARE = 2
+comptime ECG_OP_RR = 3
+comptime ECG_OP_MEAN_HR = 4
+comptime ECG_OP_HRV = 5
+
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def ecg_blocks(a: _IntP, first: Int, count: Int) raises -> List[Int]:
+    """The output addresses a[first .. first + count) (each an m-word float64 buffer the call gives)."""
+    var out = List[Int](length=count, fill=0)
+    for j in range(count):  # small-loop(the statistics' output buffers)
+        if a[first + j] == 0:
+            raise Error("RuntimeError: ecg entry: an output buffer is missing")
+        out[j] = a[first + j]
+    return out^
+
+
+def ecg_check(operation: Int, q: _IntP, f: _F64P) raises:
+    """The refusals every column makes before its work (wfdb's and scipy's words where they have them)."""
+    if operation == ECG_OP_DETECT:
+        if q[0] < 1 or q[1] < 1:
+            raise Error("ValueError: pan_tompkins_detect: sig must hold at least one sample on each line")
+    elif operation == ECG_OP_COMPARE:
+        if q[3] < 1:
+            raise Error("ValueError: compare_annotations: window_width must be a positive number of samples")
+    elif operation == ECG_OP_RR or operation == ECG_OP_MEAN_HR or operation == ECG_OP_HRV:
+        var seconds = operation != ECG_OP_HRV and q[2] == 1
+        # fs converts samples to seconds: calc_rr needs it for rr_units='seconds', calc_mean_hr for 'samples'
+        var needs_fs = (operation == ECG_OP_HRV or (operation == ECG_OP_RR and seconds)
+                        or (operation == ECG_OP_MEAN_HR and not seconds))
+        if needs_fs and not (f[0] > 0.0):
+            raise Error("ValueError: fs must be a positive sampling frequency in Hz")
+        if operation != ECG_OP_HRV and q[2] != 0 and q[2] != 1:
+            raise Error("ValueError: rr_units must be 'samples' or 'seconds'")
+
+
+def ecg_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if na != ECG_ADDRESSES or np != ECG_INTS or nf != ECG_FLOATS or not aa or not pp or not ff or not result:
+            raise Error("RuntimeError: ecg entry: the request layout differs")
+        var a = _IntP(unsafe_from_address=aa)
+        var q = _IntP(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        ecg_check(operation, q, f)
+        if operation == ECG_OP_DETECT:
+            var design = pt_design(f[0], f[1], f[2], q[2], q[1])
+            pt_detect_host(a[0], q[0], q[1], f[0], design, a[1], a[2])
+        elif operation == ECG_OP_CORRECT:
+            correct_peaks_host(a[0], q[0], q[1], a[1], q[2], q[3], q[4], q[5], a[2])
+        elif operation == ECG_OP_COMPARE:
+            compare_host(q[0], a[0], q[1], a[1], q[2], q[3], a[2], ecg_blocks(a, 3, CMP_WORDS))
+        elif operation == ECG_OP_RR:
+            rr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] > 0.0, f[2], f[2] > 0.0, a[1], a[2])
+        elif operation == ECG_OP_MEAN_HR:
+            mean_hr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] > 0.0, f[2], f[2] > 0.0, a[1])
+        elif operation == ECG_OP_HRV:
+            hrv_host(q[0], a[0], q[1], f[0], ecg_blocks(a, 1, HRV_WORDS))
+        else:
+            raise Error("RuntimeError: unknown ecg operation " + String(operation))
+        _IntP(unsafe_from_address=result)[] = 0
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
