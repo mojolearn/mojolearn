@@ -1,0 +1,908 @@
+{
+  "family": "TREE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/_trees_decision_tree.py DecisionTreeClassifier / DecisionTreeRegressor.__init__ (the signatures; `forest_estimator` installs the native constructor, which checks only `device`: bindings/trees_constructor_native_pack.mojo:107 `trees_device_admit`); the fit's checks: bindings/member_tree_boundary_door.mojo:361 `forest_refresh` (bindings/trees_public_forest_door.mojo:515: `_check_mode` :244, `_check_engine` :269, then `_rf_derive` :444: `_rf_arguments` :410 (the splitter, max_leaf_nodes with splitter='best', the fixed single-tree arguments), `_criterion_code` :310, `_min_weight_fraction` :332, `_rf_base` :358 in its order), after X and y were admitted (bindings/trees_public_lifecycle_native_door.mojo:149-181); `_rf_config` :791 (the 16 RF slots, the DecisionTreeRegressor's image bin count) and `_rf_features` :741 (max_features, raised at fit_data, core/forest_config_run.mojo `forest_request`); core/forest_member_run.mojo (the 13 head words, FM_WORD_SLOTS); the Tree member is splitter='best' only (xtrees/tree_member.mojo)",
+  "estimators": [
+    {
+      "name": "DecisionTreeClassifier",
+      "kind": 0,
+      "role": "classifier",
+      "python": "bindings/mojolearn/_trees_decision_tree.py",
+      "doc": "A single classification tree (CART).",
+      "signature": [
+        "*",
+        "criterion",
+        "splitter",
+        "max_depth",
+        "min_samples_split",
+        "min_samples_leaf",
+        "min_weight_fraction_leaf",
+        "max_features",
+        "random_state",
+        "max_leaf_nodes",
+        "min_impurity_decrease",
+        "class_weight",
+        "ccp_alpha",
+        "monotonic_cst",
+        "n_bins",
+        "device",
+        "inference_engine",
+        "numeric_mode"
+      ],
+      "words": 13,
+      "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
+      "slots": {
+        "head": 13,
+        "count": 16,
+        "count_word": 12
+      },
+      "fixed": {
+        "0": 0.0,
+        "1": 0.0,
+        "4": 0.0,
+        "5": 1.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "10": 0.0,
+        "11": 0.0
+      },
+      "fixed_slots": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 1,
+        "5": -1,
+        "6": 0,
+        "11": 0,
+        "12": 1,
+        "14": 1,
+        "15": 4096
+      },
+      "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the tree is fitted and predicts."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "inference_engine",
+          "type": "enum",
+          "default": "auto",
+          "pack": {
+            "word": 9
+          },
+          "spellings": {
+            "auto": 0,
+            "sequential": 0,
+            "parallel_groves": 1
+          },
+          "fast_spellings": {
+            "auto": 1
+          },
+          "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+          "kind_texts": [
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "Prediction kernel."
+        },
+        {
+          "name": "splitter",
+          "type": "enum",
+          "default": "best",
+          "spellings": {
+            "best": 0,
+            "random": 1
+          },
+          "enum_text": "splitter must be 'best' or 'random', got {repr}",
+          "kind_texts": [
+            "splitter must be 'best' or 'random', got {repr}",
+            "splitter must be 'best' or 'random', got {repr}",
+            "splitter must be 'best' or 'random', got {repr}",
+            "",
+            "splitter must be 'best' or 'random', got {repr}"
+          ],
+          "c_refused": {
+            "random": "NotImplementedError: mojolearn core C API: splitter='random' is not supported yet (a splitter='random' tree fits on the ExtraTrees member; the Tree member grows splitter='best' trees)"
+          },
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree."
+        },
+        {
+          "name": "max_leaf_nodes",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "refuse_unless": {"param": "splitter", "spelling": "random"},
+          "default": null,
+          "refuse_text": "NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Grow best-first to at most this many leaves; supported only with splitter='random'."
+        },
+        {
+          "name": "criterion",
+          "type": "enum",
+          "default": "gini",
+          "pack": {
+            "word": 2
+          },
+          "spellings": {
+            "gini": 0,
+            "entropy": 1,
+            "log_loss": 1
+          },
+          "refused": {
+            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
+            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
+            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored."
+          },
+          "enum_text": "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+          "kind_texts": [
+            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+            "",
+            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "Split quality measure."
+        },
+        {
+          "name": "min_weight_fraction_leaf",
+          "type": "number",
+          "parse_text": "float",
+          "default": 0.0,
+          "pack": {
+            "append_slot": true
+          },
+          "kind_texts": [
+            "",
+            "",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead.",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead.",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          },
+          "max": {
+            "value": 0.5,
+            "inclusive": true,
+            "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          },
+          "stage": "fit_xy",
+          "nan_refused": true,
+          "value": "float",
+          "doc": "Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]."
+        },
+        {
+          "name": "ccp_alpha",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": 0.0,
+          "refuse_text": "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Only 0.0 is accepted; cost-complexity pruning is not implemented."
+        },
+        {
+          "name": "class_weight",
+          "type": "enum",
+          "default": null,
+          "spellings": {
+            "balanced": 0
+          },
+          "enum_text": "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+          "kind_texts": [
+            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "c_refused": {
+            "balanced": "NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)"
+          },
+          "value": "str|dict|None",
+          "doc": "Per-class weights, multiplied into sample_weight."
+        },
+        {
+          "name": "monotonic_cst",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "None",
+          "doc": "Only None is accepted."
+        },
+        {
+          "name": "max_depth",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 2147483647,
+          "pack": {
+            "slot": 4
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Maximum depth of the tree."
+        },
+        {
+          "name": "max_features",
+          "type": "max_features",
+          "default": null,
+          "pack": {
+            "word": 3
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "enum_text": "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count",
+          "max": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "max_features={str} is outside (0, 1]"
+          },
+          "count_text": "max_features={repr} is outside [1, {n_features}]",
+          "stage": "fit_data",
+          "value": "str|int|float|None",
+          "doc": "Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature."
+        },
+        {
+          "name": "n_bins",
+          "type": "number",
+          "truncate": true,
+          "default": 128,
+          "pack": {
+            "slot": 7
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Number of quantile bins per feature used for the split search."
+        },
+        {
+          "name": "min_samples_leaf",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {
+            "slot": 8
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Minimum number of rows in each leaf."
+        },
+        {
+          "name": "min_samples_split",
+          "type": "number",
+          "truncate": true,
+          "default": 2,
+          "pack": {
+            "slot": 9
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Minimum number of rows a node needs before it can be split."
+        },
+        {
+          "name": "min_impurity_decrease",
+          "type": "number",
+          "default": 0.0,
+          "pack": {
+            "slot": 10
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "A node is split only if the split decreases impurity by at least this much."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {
+            "slot": 13
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Seed for the random draws; None means seed 0."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:labels[n]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "I32[n]",
+          "role": "class_codes"
+        },
+        {
+          "name": "predict_proba",
+          "op": "PREDICT_PROBA",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,c]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:labels[n]"
+          ],
+          "output": "F64"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of features seen in `fit`."
+        },
+        {
+          "name": "n_classes_",
+          "shape_query": "classes",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of classes."
+        },
+        {
+          "name": "classes_",
+          "labels": true,
+          "shape": "[c]",
+          "dtype": "labels",
+          "doc": "Class labels seen in `fit`."
+        }
+      ]
+    },
+    {
+      "name": "DecisionTreeRegressor",
+      "kind": 1,
+      "role": "regressor",
+      "python": "bindings/mojolearn/_trees_decision_tree.py",
+      "doc": "A single regression tree (CART).",
+      "signature": [
+        "*",
+        "criterion",
+        "splitter",
+        "max_depth",
+        "min_samples_split",
+        "min_samples_leaf",
+        "min_weight_fraction_leaf",
+        "max_features",
+        "random_state",
+        "max_leaf_nodes",
+        "min_impurity_decrease",
+        "ccp_alpha",
+        "monotonic_cst",
+        "n_bins",
+        "device",
+        "inference_engine",
+        "numeric_mode"
+      ],
+      "words": 13,
+      "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
+      "slots": {
+        "head": 13,
+        "count": 16,
+        "count_word": 12
+      },
+      "fixed": {
+        "0": 1.0,
+        "1": 0.0,
+        "4": 0.0,
+        "5": 1.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "10": 0.0,
+        "11": 0.0
+      },
+      "fixed_slots": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 1,
+        "5": -1,
+        "6": 0,
+        "11": 0,
+        "12": 1,
+        "14": 1,
+        "15": 4096
+      },
+      "params": [
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct",
+          "value": "str|None",
+          "doc": "Where the tree is fitted and predicts."
+        },
+        {
+          "name": "numeric_mode",
+          "type": "mode",
+          "default": null,
+          "kind_texts": [
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "numeric_mode must be fast, identical or None",
+            "",
+            ""
+          ],
+          "enum_text": "numeric_mode must be fast, identical or None",
+          "stage": "fit_xy",
+          "value": "str|None",
+          "doc": "Numeric mode for this estimator."
+        },
+        {
+          "name": "inference_engine",
+          "type": "enum",
+          "default": "auto",
+          "pack": {
+            "word": 9
+          },
+          "spellings": {
+            "auto": 0,
+            "sequential": 0,
+            "parallel_groves": 1
+          },
+          "fast_spellings": {
+            "auto": 1
+          },
+          "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+          "kind_texts": [
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
+            "",
+            "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "Prediction kernel."
+        },
+        {
+          "name": "splitter",
+          "type": "enum",
+          "default": "best",
+          "spellings": {
+            "best": 0,
+            "random": 1
+          },
+          "enum_text": "splitter must be 'best' or 'random', got {repr}",
+          "kind_texts": [
+            "splitter must be 'best' or 'random', got {repr}",
+            "splitter must be 'best' or 'random', got {repr}",
+            "splitter must be 'best' or 'random', got {repr}",
+            "",
+            "splitter must be 'best' or 'random', got {repr}"
+          ],
+          "c_refused": {
+            "random": "NotImplementedError: mojolearn core C API: splitter='random' is not supported yet (a splitter='random' tree fits on the ExtraTrees member; the Tree member grows splitter='best' trees)"
+          },
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree."
+        },
+        {
+          "name": "max_leaf_nodes",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "refuse_unless": {"param": "splitter", "spelling": "random"},
+          "default": null,
+          "refuse_text": "NotImplementedError: max_leaf_nodes with splitter='best' is not implemented: best-first growth exists on the random splitter's builder (extratrees/, DEVIATIONS 466-469); pass splitter='random'. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Grow best-first to at most this many leaves; supported only with splitter='random'."
+        },
+        {
+          "name": "criterion",
+          "type": "enum",
+          "default": "squared_error",
+          "pack": {
+            "word": 2
+          },
+          "spellings": {
+            "squared_error": 2,
+            "mse": 2,
+            "poisson": 4,
+            "gamma": 5,
+            "inverse_gaussian": 6
+          },
+          "refused": {
+            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
+            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
+            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored."
+          },
+          "enum_text": "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+          "kind_texts": [
+            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+            "",
+            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+          ],
+          "stage": "fit_xy",
+          "value": "str",
+          "doc": "Split quality measure; 'mse' is the same as 'squared_error'."
+        },
+        {
+          "name": "min_weight_fraction_leaf",
+          "type": "number",
+          "parse_text": "float",
+          "default": 0.0,
+          "pack": {
+            "append_slot": true
+          },
+          "kind_texts": [
+            "",
+            "",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead.",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead.",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          },
+          "max": {
+            "value": 0.5,
+            "inclusive": true,
+            "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          },
+          "stage": "fit_xy",
+          "nan_refused": true,
+          "value": "float",
+          "doc": "Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]."
+        },
+        {
+          "name": "ccp_alpha",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": 0.0,
+          "refuse_text": "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "Only 0.0 is accepted; cost-complexity pruning is not implemented."
+        },
+        {
+          "name": "monotonic_cst",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "None",
+          "doc": "Only None is accepted."
+        },
+        {
+          "name": "max_depth",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 2147483647,
+          "pack": {
+            "slot": 4
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Maximum depth of the tree."
+        },
+        {
+          "name": "max_features",
+          "type": "max_features",
+          "default": null,
+          "pack": {
+            "word": 3
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "enum_text": "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count",
+          "max": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "max_features={str} is outside (0, 1]"
+          },
+          "count_text": "max_features={repr} is outside [1, {n_features}]",
+          "stage": "fit_data",
+          "value": "str|int|float|None",
+          "doc": "Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature."
+        },
+        {
+          "name": "n_bins",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 128,
+          "none_word": {"word": 6, "value": 1.0},
+          "pack": {
+            "slot": 7
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Number of quantile bins per feature used for the split search; None uses the numeric mode's default."
+        },
+        {
+          "name": "min_samples_leaf",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {
+            "slot": 8
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Minimum number of rows in each leaf."
+        },
+        {
+          "name": "min_samples_split",
+          "type": "number",
+          "truncate": true,
+          "default": 2,
+          "pack": {
+            "slot": 9
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "int",
+          "doc": "Minimum number of rows a node needs before it can be split."
+        },
+        {
+          "name": "min_impurity_decrease",
+          "type": "number",
+          "default": 0.0,
+          "pack": {
+            "slot": 10
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "stage": "fit_xy",
+          "value": "float",
+          "doc": "A node is split only if the split decreases impurity by at least this much."
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {
+            "slot": 13
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ],
+          "stage": "fit_xy",
+          "value": "int|None",
+          "doc": "Seed for the random draws; None means seed 0."
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n]"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64",
+          "doc": "Number of features seen in `fit`."
+        }
+      ]
+    }
+  ],
+  "stages": "device: construct (the native constructor's only check, bindings/trees_constructor_native_pack.mojo:107). Every other parameter: fit_xy (the fit runs `forest_refresh` after X and y were admitted, before the sample weights: bindings/trees_public_lifecycle_native_door.mojo:149-196, bindings/member_tree_boundary_door.mojo:361), in its order: numeric_mode, inference_engine, `_rf_arguments` (splitter, max_leaf_nodes with splitter='best'), criterion, min_weight_fraction_leaf, `_rf_base` (ccp_alpha, class_weight, monotonic_cst, then the int() / float() conversions); max_features: fit_data (`forest_request` raises its refusal after the finite test of X)."
+}
