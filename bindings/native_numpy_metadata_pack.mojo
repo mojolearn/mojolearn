@@ -70,3 +70,30 @@ def native_numpy_type(name: String, context: PythonObject) raises -> PythonObjec
         raise Error("TypeError: np." + name + " must remain NumPy's native type; Python callbacks cannot execute")
     py_setitem(context, key, dtype)
     return dtype
+
+
+def native_numpy_asarray(cache: PythonObject, modules: PythonObject) raises -> PythonObject:
+    """NumPy's C `asarray`, read from its extension module's own dictionary
+    (`numpy._core._multiarray_umath`, `numpy.core._multiarray_umath` on NumPy
+    1.x), never from the public `numpy` namespace: a rebinding of
+    `numpy.asarray` (a monkeypatch, a wrapper) is never called by a native
+    publication (no Python callback in RUN; lane TFIX2-OWNERS: the member view
+    PACK and the native-Array view read called `numpy.asarray` through the
+    live module on every publication). Resolved once per `cache` dictionary
+    (the caller's context) and kept under `native_numpy_asarray`; later calls
+    are one dictionary read. Refused unless it is a builtin function."""
+    var key = PythonObject("native_numpy_asarray")
+    var retained = py_get(cache, key)
+    if retained is not None:
+        return retained
+    var module_type = py_type(native_loaded_module("sys"))
+    var owner = py_get(modules, "numpy._core._multiarray_umath")
+    if owner is None:
+        owner = py_get(modules, "numpy.core._multiarray_umath")
+    if owner is None or py_type(owner) is not module_type:
+        raise Error("TypeError: a NumPy view of a native array requires NumPy's native extension")
+    var function = py_get(native_numpy_module_fields(owner), PythonObject("asarray"))
+    if function is None or py_type(function) is not py_type(native_loaded_module("builtins").len):
+        raise Error("TypeError: a NumPy view of a native array requires NumPy's native asarray")
+    py_setitem(cache, key, function)
+    return function

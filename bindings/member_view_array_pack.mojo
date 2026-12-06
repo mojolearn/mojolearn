@@ -9,7 +9,7 @@ estimator's held owner object.
     with no `_store` (as the x_prep mapped outputs,
     bindings/x_prep_native_owner_door.mojo `xprep_take`);
   * with NumPy connected (the context the estimator's old door read with
-    `classical_numpy`), returns `numpy.asarray` of that Array: a zero-copy
+    `classical_numpy`), returns NumPy's C `asarray` of that Array: a zero-copy
     ndarray whose base is the Array (its `__array_interface__` on Python
     3.10 / 3.11, its `__buffer__` exporter on 3.12+; python/mojolearn/_array.py
     module note), so the ndarray keeps the Array and through it the owner
@@ -32,6 +32,7 @@ from bindings.classical_arrays_door import classical_numpy
 from bindings.classical_keys_unpack import classical_keys
 from bindings.native_array_storage_admission_door import array_storage_admit
 from bindings.native_buffer_owner_pack import native_storage_allocate
+from bindings.native_numpy_metadata_pack import native_numpy_asarray
 from bindings.py_balanced import py_call, py_get, py_item, py_setattr
 
 
@@ -42,10 +43,10 @@ def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typ
     var array = member_view_native_array(pin, address, rows, cols, typestr, context)
     if not classical_numpy(context):
         return array
-    # NumPy as the estimator's old door read it: the context's module table.
+    # NumPy's C asarray from its extension module (resolved once per context, never the public namespace
+    # binding, which a monkeypatch can replace: no Python callback; lane TFIX2-OWNERS).
     var nk = classical_keys()
-    var numpy = py_get(py_item(context, nk[].k_modules), nk[].k_numpy)
-    return py_call(numpy.asarray, array)
+    return py_call(native_numpy_asarray(context, py_item(context, nk[].k_modules)), array)
 
 
 def member_view_native_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typestr: String,
