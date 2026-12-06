@@ -490,8 +490,12 @@ is_live <- function(model) {
                       X = X, y = y, sample_weight = sample_weight)
   .ml_warn_notices(state)  # ABI 9: the fit's warnings, as Python raises them at fit
   model$state <- state
-  # text labels: classes_ read ONCE here (TEXT, the core's order); predict maps each returned index through it
-  model$classes <- if (is.character(y)) .Call(C_ml_attribute, state, "classes_") else NULL
+  # text labels: classes_ read ONCE here (TEXT, the core's order); predict maps each returned index through it. Only
+  # an estimator that HAS classes_ (a classifier, LabelEncoder): HighlyVariableGenes' text batch labels are labels too
+  # (y:labels) but keep no classes_, and asking for one would refuse its fit (lane AUDIT-A2-R)
+  model$classes <- if (is.character(y) && "classes_" %in% .ml_estimators[[model$estimator]]$attributes) {
+    .Call(C_ml_attribute, state, "classes_")
+  } else NULL
   model$core_labels <- core_labels
   model$logical_labels <- logical_labels
   model$n_samples_fit <- nrow(X)
