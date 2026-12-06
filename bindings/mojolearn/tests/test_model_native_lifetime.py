@@ -31,7 +31,12 @@ def test_model_blocks_states_and_buffers_release(tmp_path, family):
         for i, layer in enumerate(state.layers):
             objects.append((f"layer state {i}", weakref.ref(layer)))
             buffer = layer.k_cache if model.kind == "transformer" else layer.conv_window
-            objects.append((f"layer state storage {i}", weakref.ref(buffer._store)))
+            # A state buffer is a VIEW of one native block (bindings/causal_state_storage_pack.mojo, lane LMS wave 6:
+            # `_store` None, `_pin` its CausalStateBuffer owner, `_mv` the raw memoryview of the block); was an
+            # Array over an array.array `_store`. The owner is a native type without weak references, so the
+            # block's memoryview, which only the views of that block hold, is the probe.
+            storage = buffer._store if buffer._store is not None else buffer._mv
+            objects.append((f"layer state storage {i}", weakref.ref(storage)))
         return objects
 
     references = allocate_and_drop()
