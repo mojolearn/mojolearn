@@ -227,7 +227,15 @@ def test_public_embedding_refuses_replaced_native_entries(monkeypatch, entry):
     # a float leaf still builds its index storage through it.
     if entry == 'array_type': ids = [2.0, 0, 2, 1]
     args = (source, ids, 4) if operation == 'embedding_backward' else (source, ids)
-    assert_refused(audit_native_call(getattr(T, operation), *args, numeric_mode='identical'), TypeError)
+    result = audit_native_call(getattr(T, operation), *args, numeric_mode='identical')
+    if entry in ('embedding_forward', 'embedding_backward'):
+        # The by-name entry cells are no longer connected: the host route runs the image's typed primitive table
+        # (59c9326b88, lane typed-core-L8 wave 4e, which removed the cells from the bridge), so a cell added under
+        # that name is never read, never called, and the call returns the kernel's result (TESTS_TO_UPDATE row 7's
+        # decision for a context cell nothing reads; this case expected the old by-name admission's TypeError).
+        assert_output(result, reference(operation, source, ids))
+    else:
+        assert_refused(result, TypeError)
     assert not calls
 
 
