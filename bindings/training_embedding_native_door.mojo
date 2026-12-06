@@ -430,9 +430,14 @@ def training_embedding_operation(operation: Int, where: PythonObject, values: Py
         # the arguments and the admitted `device` item (lane vdf-linalg; read by the router)
         if len(values) != (4 if backward else 3):
             raise Error("TypeError: invalid embedding argument envelope")
-        # lane typed-core-L8 wave 4e: the host route calls the image's typed primitive table (PRIM_EMBEDDING_*), so the
-        # by-name entry and its compiled-type check are no longer read here.
+        # lane typed-core-L8 wave 4e: the host route calls the image's typed primitive table (PRIM_EMBEDDING_*); the
+        # by-name entry is never called. Its admission is kept as the old door made it (lane TFIX2-OWNERS, as
+        # 98140b8af8 kept the index-cast cell's): a replaced entry is refused in the old words, at the old cost (one
+        # dictionary read and one type compare per call), before any argument is read.
         var nk = optimizer_keys()
+        var entry = py_item(entries, where)
+        if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
+            raise Error("TypeError: embedding requires its connected compiled entry")
         var input = values[0]
         if py_type(input) is py_item(context, nk[].k_device_class):
             # lane vdf-linalg2: a TrainDeviceArray weight / dy runs the device
