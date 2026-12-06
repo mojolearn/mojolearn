@@ -4,7 +4,7 @@ the door sequences"): the work bindings/medimg_door.mojo does between its UNPACK
 "mojolearn.medimg.v1" (medimg/plan.mojo), moved into core, Python-free: the refusals in the door's words and order,
 every length, code and word, the table operations, the per-volume packing of the outputs. The generic C function
 call reaches it through core/function_rows_f4.mojo; the Python door keeps its own sequence until the Python pass,
-which switches every `_mi_*` function to this entry (with an allocator that makes the new Array) and deletes them.
+which switches every `_mi_*` function to this entry and deletes them.
 
   0 compute_dice  1 compute_iou  2 get_confusion_matrix  3 compute_confusion_matrix_metric
   4 compute_volume_similarity  5 compute_hausdorff_distance  6 compute_average_surface_distance  7 label
@@ -15,34 +15,39 @@ which switches every `_mi_*` function to this entry (with an allocator that make
 THE REQUEST (descriptor; borrowed until return):
   addresses (MEDIMG_FN_ADDRESSES): 0 the first array (y_pred, confusion_matrix, label_image, img, input, fixed,
     image, first) and 1 the second (y, structure, moving, matrix, displacement_field, second), each C-order float32
-    (the call casts), 2 the medimg table of the column (the route row's companion), 3 the output allocator
-    (core/function_output_alloc.mojo), 4 list A (float64 words, count int 42: spacing | origin | shrink_factors |
-    standard_deviations | offset), 5 list B (count int 43: smoothing_sigmas | output_shape), 6 the third array
-    (demons' initial_displacement_field), 7 metric_name's UTF-8 bytes (count int 44)
-  ints (MEDIMG_FN_INTS): 0..8 / 9..17 / 18..26 the three arrays' shape packs (rank, 8 extents), 27
-    include_background, 28 ignore_empty, 29 directed, 30 symmetric, 31 distance_metric (0 'euclidean', 1
-    'chessboard', 2 'taxicab'), 32 return_num, 33 connectivity (FN_NONE_INT: None), 34 num_components, 35
-    iterations, 36 border_value, 37 metric (0 'mean_squares', 1 'correlation'), 38 number_of_iterations, 39 order,
-    40 mode (the IMG_MODE_* word), 41 prefilter, 42 43 44 the lists' and the text's counts
-  floats (MEDIMG_FN_FLOATS): 0 percentile (NaN: None), 1 background (None packs 0, skimage's), 2 learning_rate, 3 cval
-THE RESULT: label's component count (num); 0 otherwise.
-OUTPUTS (sized, core/function_output_alloc.mojo, in each function's schema order): the metrics' float32 arrays;
-label int64 labels; region_sizes int64 counts; the masks (largest component, fill holes, morphology) int32 0 / 1
-(the kernel's uint8 bytes widened once: SHARED NEED X4); register_*: matrix, offset, metric_values; demons the field;
+    (the call casts float64 / int32 / int64 / uint8 once, as the door's admission does), 2 the medimg table of the
+    column (the route row's companion), 3 reserved for the entry: its OWN copy of these words carries its FnResult
+    there (core/fn_entry_kit.mojo `fn_own_addresses`; the call lends 0), 4 list A (float64 words, count int 42:
+    spacing | origin | shrink_factors | standard_deviations | offset, lent by the array form of a union or a list),
+    5 list B (count int 43: smoothing_sigmas | output_shape), 6 the third array (demons'
+    initial_displacement_field), 7 metric_name's UTF-8 bytes (count int 44)
+  ints (MEDIMG_FN_INTS): 0 / 9 / 18 the three arrays' ranks (rank_pack) and 1..8 / 10..17 / 19..26 their extents
+    (extents_pack), 27 include_background, 28 ignore_empty, 29 directed, 30 symmetric, 31 distance_metric (0
+    'euclidean', 1 'chessboard', 2 'taxicab'), 32 return_num, 33 connectivity, 34 num_components, 35 iterations, 36
+    border_value, 37 metric (0 'mean_squares', 1 'correlation'), 38 number_of_iterations, 39 order, 40 mode (the
+    IMG_MODE_* word), 41 prefilter, 42 43 44 the lists' and the text's counts, 45 connectivity's absent-value flag
+    and 46 percentile's (`none_flag_word`: 0 None, else given; never an in-band sentinel), 47 spacing's form, 48
+    origin's form, 49 offset's form (the union's form word: 0 None, 1 one number, 2 a sequence; read by
+    `fn_word_int`: the VALUE KIND decides, never the length)
+  floats (MEDIMG_FN_FLOATS): 0 percentile, 1 background (None packs 0, skimage's), 2 learning_rate, 3 cval, 4
+    spacing given as one number, 5 origin / offset given as one number (request word 50 + j)
+THE RESULT WORD: the RESULT this entry mints (`entry_result`, core/fn_entry_kit.mojo FnResult): every output is an
+entry field, of Python's dtype: the metrics float32; label int64 labels and, with return_num, the rank-0 int64 num;
+region_sizes int64; the masks (largest component, fill holes, morphology) uint8 0 / 1 (Python's '<u1': the kernel's
+bytes are written straight into the field); register_*: matrix, offset, metric_values float32; demons the field;
 affine_transform / warp / compose float32.
 
 CARE: per call, as the door: the arrays cast once by the call, a few per-axis words, the door's table operations,
-the outputs allocated once. The confusion matrix's count words are converted in a loop over b x channels x 4 words
-(the door's own loop). State: none.
+each output allocated once and moved into the RESULT (no copy). The confusion matrix's count words are converted in
+a loop over b x channels x 4 words (the door's own loop). The entry copies the 8 address words once per call. State:
+none.
 """
-from std.math import isnan
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
-    FnArray, fn_array, fn_numbers, fn_table_call, fn_shape_text, fn_text, fn_widen_u8_i32, FN_NONE_INT, FnIntPtr,
-    FnF64Ptr,
+    FnArray, fn_array, fn_numbers, fn_table_call, fn_shape_text, fn_text, fn_given, fn_word_int, FnResult,
+    fn_result_alloc, fn_own_addresses, FN_F32, FN_I64, FN_U8, FnIntPtr, FnF64Ptr,
 )
-from core.function_output_alloc import fn_output_alloc
 from medimg.body import MI_MAX_RANK
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
@@ -62,8 +67,8 @@ comptime MEDIMG_FN_ABI = "mojolearn.medimg.functions.v1"
 comptime MEDIMG_FN_OPERATION_COUNT = 21
 comptime MEDIMG_FN_OPERATIONS = "0 compute_dice -;1 compute_iou -;2 get_confusion_matrix -;3 compute_confusion_matrix_metric -;4 compute_volume_similarity -;5 compute_hausdorff_distance -;6 compute_average_surface_distance -;7 label -;8 region_sizes -;9 get_largest_connected_component_mask -;10 binary_fill_holes -;11 binary_erosion -;12 binary_dilation -;13 binary_opening -;14 binary_closing -;15 register_rigid -;16 register_affine -;17 demons_registration -;18 affine_transform -;19 warp -;20 compose_displacement_fields -"
 comptime MEDIMG_FN_ADDRESSES = 8
-comptime MEDIMG_FN_INTS = 45
-comptime MEDIMG_FN_FLOATS = 4
+comptime MEDIMG_FN_INTS = 50
+comptime MEDIMG_FN_FLOATS = 6
 
 comptime _OP_DICE = 0
 comptime _OP_IOU = 1
@@ -116,10 +121,20 @@ comptime _Q_PREFILTER = 41
 comptime _Q_NA = 42
 comptime _Q_NB = 43
 comptime _Q_NTEXT = 44
+comptime _Q_CONNECTIVITY_GIVEN = 45
+comptime _Q_PERCENTILE_GIVEN = 46
+comptime _Q_SPACING_FORM = 47
+comptime _Q_ORIGIN_FORM = 48
+comptime _Q_OFFSET_FORM = 49
 comptime _F_PERCENTILE = 0
 comptime _F_BACKGROUND = 1
 comptime _F_LR = 2
 comptime _F_CVAL = 3
+comptime _F_SPACING_ONE = 4
+comptime _F_VALUE_ONE = 5
+#: a union's form word (module note): 0 None, 1 one number, 2 a sequence
+comptime _FORM_NUMBER = 1
+comptime _FORM_SEQUENCE = 2
 #: The kernels index with 32-bit words (bindings/medimg_door.mojo MI_MAX_ELEMENTS).
 comptime _MAX_ELEMENTS = 2147483647
 
@@ -241,7 +256,21 @@ def _padded(real: List[Int]) -> List[Int]:
 
 
 def _out(a: FnIntPtr, which: Int, var shape: List[Int]) raises -> Int:
-    return fn_output_alloc(a[_A_ALLOC], which, shape)
+    """Entry field `which` of the operation (`_fields`' order = the schema's outputs) of shape `shape`."""
+    return fn_result_alloc(a[_A_ALLOC], which, shape)
+
+
+def _fields(op: Int) -> FnResult:
+    """The operation's entry fields, in its schema's output order, with Python's dtypes (module note)."""
+    if op == _OP_LABEL:
+        return FnResult([String("labels"), String("num")], [FN_I64, FN_I64])
+    if op == _OP_REGION_SIZES:
+        return FnResult([String("out")], [FN_I64])
+    if op == _OP_LARGEST or op == _OP_FILL_HOLES or (op >= _OP_EROSION and op <= _OP_CLOSING):
+        return FnResult([String("out")], [FN_U8])
+    if op == _OP_RIGID or op == _OP_AFFINE_REG:
+        return FnResult([String("matrix"), String("offset"), String("metric_values")], [FN_F32, FN_F32, FN_F32])
+    return FnResult([String("out")], [FN_F32])
 
 
 # ---------------------------------------------------------------------------------------------------- overlap metrics
@@ -367,20 +396,23 @@ def _confusion_metric(a: FnIntPtr, q: FnIntPtr) raises:
 # ---------------------------------------------------------------------------------------------------- surface metrics
 
 
-def _spacing(a: FnIntPtr, q: FnIntPtr, rank: Int, where: String) raises -> List[Float64]:
-    """`_mi_spacing`: None (1 on every axis), one positive value for every spatial axis (a C scalar arrives as one
-    word), or one per spatial axis; padded at the front to MI_MAX_RANK axes with 1."""
+def _spacing(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rank: Int, where: String) raises -> List[Float64]:
+    """`_mi_spacing`: None (1 on every axis), ONE number (positive, for every spatial axis), or a sequence of one
+    per spatial axis; padded at the front to MI_MAX_RANK axes with 1. The union's form word says which: a sequence
+    of one value for two spatial axes is refused as the door refuses it (audit P3-F4: the lane broadcast any
+    one-element list)."""
     var y_out = List[Float64](length=MI_MAX_RANK, fill=1.0)
-    if a[_A_LA] == 0:
+    var form = fn_word_int(q, _Q_SPACING_FORM)
+    if form != _FORM_NUMBER and form != _FORM_SEQUENCE:
         return y_out^
-    var given = fn_numbers(a[_A_LA], q[_Q_NA])
-    if len(given) == 1:
-        var x = given[0]
+    if form == _FORM_NUMBER:
+        var x = f[_F_SPACING_ONE]
         if not (x > 0.0):
             raise Error("ValueError: " + where + ": spacing must be positive, got " + String(x))
         for k in range(rank):  # small-loop(rank <= MI_MAX_RANK)
             y_out[MI_MAX_RANK - rank + k] = x
         return y_out^
+    var given = fn_numbers(a[_A_LA], q[_Q_NA])
     if len(given) != rank:
         raise Error("ValueError: " + where + ": spacing must have one value per spatial axis (" + String(rank)
                     + "), got " + String(len(given)) + " (one spacing for every batch item is supported)")
@@ -405,7 +437,9 @@ def _surface(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hausdorff: Bool) raises:
     var directed = False
     var symmetric = False
     if hausdorff:
-        if not isnan(f[_F_PERCENTILE]):
+        # None by its absent-value flag (audit P3-F4: the lane read NaN as None, so percentile=NaN ran as the
+        # maximum where the door refuses it, bindings/medimg_door.mojo:445-449)
+        if fn_given(q, _Q_PERCENTILE_GIVEN):
             percentile = f[_F_PERCENTILE]
             if not (percentile >= 0.0 and percentile <= 100.0):
                 raise Error("ValueError: " + where + ": percentile should be a value between 0 and 100, get "
@@ -417,7 +451,7 @@ def _surface(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hausdorff: Bool) raises:
     var yt = FnArray(0, 0, List[Int]())
     _pair(a, q, where, yp, yt)
     var rank = yp.rank() - 2
-    var spacing = _spacing(a, q, rank, where)
+    var spacing = _spacing(a, q, f, rank, where)
     var b = yp.dims[0]
     var c = yp.dims[1]
     var c0 = _first_channel(include_background, c, where)
@@ -468,8 +502,9 @@ def _connectivity_offsets(rank: Int, connectivity: Int) -> List[Int]:
 
 
 def _connectivity(q: FnIntPtr, rank: Int, where: String) raises -> Int:
-    """`_mi_connectivity` (None: the full neighbourhood, `rank`)."""
-    if q[_Q_CONNECTIVITY] == FN_NONE_INT:
+    """`_mi_connectivity` (None: the full neighbourhood, `rank`; None by its absent-value flag, audit P3-F4: the lane
+    packed None as -2**63, so a caller giving that int got None's meaning where the door refuses it)."""
+    if not fn_given(q, _Q_CONNECTIVITY_GIVEN):
         return rank
     var c = q[_Q_CONNECTIVITY]
     if c < 1 or c > rank:
@@ -526,8 +561,9 @@ def _region_words(shape: List[Int], offsets: List[Int]) -> List[Int]:
     return ints^
 
 
-def _label(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
-    """`_mi_label` (skimage.measure.label): int64 labels (sized output 0); the count is the result word."""
+def _label(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
+    """`_mi_label` (skimage.measure.label): int64 labels (field 0) and, with return_num, the count (field 1, rank 0
+    int64: Python's (labels, num) tuple)."""
     var where = _where("label")
     var x = fn_array(a, q, _A_0, _Q_0, -1)
     _admit_image(x, "label_image", where)
@@ -537,7 +573,9 @@ def _label(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Int:
     var ints = _region_words(x.dims, _connectivity_offsets(rank, connectivity))
     ints.append(1)
     var y = _out(a, 0, x.dims.copy())
-    return _run(a, MI_OP_LABEL, [x.address, y], ints, [background])
+    var count = _run(a, MI_OP_LABEL, [x.address, y], ints, [background])
+    if q[_Q_RETURN_NUM] != 0:
+        _I64P(unsafe_from_address=_out(a, 1, List[Int]()))[] = Int64(count)
 
 
 def _region_sizes(a: FnIntPtr, q: FnIntPtr) raises:
@@ -552,14 +590,10 @@ def _region_sizes(a: FnIntPtr, q: FnIntPtr) raises:
 
 
 def _mask_run(a: FnIntPtr, op: Int, x: FnArray, ints: List[Int]) raises:
-    """A mask operation: the kernel writes uint8 bytes into a held buffer, widened once into the int32 sized
-    output 0 (SHARED NEED X4 removes the widening)."""
-    var n = x.count()
-    var bytes = List[UInt8](unsafe_uninit_length=max(n, 8))
-    _ = _run(a, op, [x.address, Int(bytes.unsafe_ptr())], ints, List[Float64]())
+    """A mask operation: the kernel writes its uint8 0 / 1 bytes straight into the uint8 field 0, the door's '<u1'
+    output (audit P3-F4: the lane held the bytes and widened them to int32 in a second pass)."""
     var y = _out(a, 0, x.dims.copy())
-    fn_widen_u8_i32(Int(bytes.unsafe_ptr()), y, n)
-    _ = len(bytes)  # read through its address above
+    _ = _run(a, op, [x.address, y], ints, List[Float64]())
 
 
 def _largest(a: FnIntPtr, q: FnIntPtr) raises:
@@ -577,27 +611,31 @@ def _largest(a: FnIntPtr, q: FnIntPtr) raises:
     _mask_run(a, MI_OP_LARGEST, x, ints)
 
 
-def _origin(a: FnIntPtr, q: FnIntPtr, where: String) raises:
-    """`_mi_origin`: 0, or one 0 per axis (a C scalar arrives as one word)."""
+def _origin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, where: String) raises:
+    """`_mi_origin`: one number (0), or a sequence of 0s (the union's form word says which)."""
+    if fn_word_int(q, _Q_ORIGIN_FORM) == _FORM_NUMBER:
+        if f[_F_VALUE_ONE] != 0.0:
+            raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
+        return
     var values = fn_numbers(a[_A_LA], q[_Q_NA])
     for k in range(len(values)):  # small-loop(one origin per axis)
         if values[k] != 0.0:
             raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
 
 
-def _fill_holes(a: FnIntPtr, q: FnIntPtr) raises:
+def _fill_holes(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_mi_fill_holes` (scipy.ndimage.binary_fill_holes). output is refused by the schema (None only)."""
     var where = _where("binary_fill_holes")
     var x = fn_array(a, q, _A_0, _Q_0, -1)
     _admit_image(x, "input", where)
     var rank = x.rank()
     var offsets = _structure_offsets(a, q, rank, where)
-    _origin(a, q, where)
+    _origin(a, q, f, where)
     var ints = _region_words(x.dims, offsets)
     _mask_run(a, MI_OP_FILL_HOLES, x, ints)
 
 
-def _morph(a: FnIntPtr, q: FnIntPtr, op: Int) raises:
+def _morph(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, op: Int) raises:
     """`_mi_morph` (binary_erosion / dilation / opening / closing). mask and output are refused by the schema
     (None only); brute_force is read and has no effect, as in the door."""
     var kind = MI_MORPH_ERODE
@@ -614,7 +652,7 @@ def _morph(a: FnIntPtr, q: FnIntPtr, op: Int) raises:
     var offsets = _structure_offsets(a, q, rank, where)
     var iterations = q[_Q_ITERATIONS]
     var border = 1 if q[_Q_BORDER] != 0 else 0
-    _origin(a, q, where)
+    _origin(a, q, f, where)
     var ints = _region_words(x.dims, offsets)
     ints.append(kind)
     ints.append(iterations)
@@ -787,13 +825,15 @@ def _affine_transform(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim) or (ndim + 1, "
                     + "ndim + 1)")
     if not homogeneous:
-        # offset: one value (a C scalar arrives as one word) or one per axis; an array offset is a list here too
-        var off = fn_numbers(a[_A_LA], q[_Q_NA])
-        if len(off) == 0:
-            off.append(0.0)  # the default (0.0) when the reader lends no list for it
-        if len(off) == 1:
+        # offset: ONE number for every axis, or a sequence (a list, tuple or 1-D array) of one per axis: the union's
+        # form word decides (audit P3-F4: the lane broadcast any one-element list, which the door refuses for
+        # rank > 1, bindings/medimg_door.mojo:990-1000)
+        var form = fn_word_int(q, _Q_OFFSET_FORM)
+        var off = fn_numbers(a[_A_LA], q[_Q_NA]) if form == _FORM_SEQUENCE else List[Float64]()
+        if form != _FORM_SEQUENCE:
+            var one = f[_F_VALUE_ONE] if form == _FORM_NUMBER else 0.0
             for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
-                words[rank * rank + i] = Float32(off[0])
+                words[rank * rank + i] = Float32(one)
         elif len(off) == rank:
             for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
                 words[rank * rank + i] = Float32(off[i])
@@ -893,10 +933,12 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         if (na != MEDIMG_FN_ADDRESSES or np != MEDIMG_FN_INTS or nf != MEDIMG_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: medimg function entry: the request layout differs")
-        var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
-        var word = 0
+        # the entry's fields and its own copy of the address words carrying them (core/fn_entry_kit.mojo)
+        var fields = _fields(operation)
+        var own = fn_own_addresses(aa, na, _A_ALLOC, Int(MutPointer(to=fields)))
+        var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         if operation == _OP_DICE or operation == _OP_IOU or operation == _OP_VOLSIM:
             _overlap_metric(a, q, operation)
         elif operation == _OP_CONFUSION:
@@ -906,15 +948,15 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         elif operation == _OP_HAUSDORFF or operation == _OP_AVERAGE:
             _surface(a, q, f, operation == _OP_HAUSDORFF)
         elif operation == _OP_LABEL:
-            word = _label(a, q, f)
+            _label(a, q, f)
         elif operation == _OP_REGION_SIZES:
             _region_sizes(a, q)
         elif operation == _OP_LARGEST:
             _largest(a, q)
         elif operation == _OP_FILL_HOLES:
-            _fill_holes(a, q)
+            _fill_holes(a, q, f)
         elif operation >= _OP_EROSION and operation <= _OP_CLOSING:
-            _morph(a, q, operation)
+            _morph(a, q, f, operation)
         elif operation == _OP_RIGID or operation == _OP_AFFINE_REG:
             _register(a, q, f, operation == _OP_RIGID)
         elif operation == _OP_DEMONS:
@@ -927,7 +969,9 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _compose(a, q)
         else:
             raise Error("RuntimeError: unknown medimg function " + String(operation))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        _ = len(own)  # `a` reads the entry's own address words up to here
+        # THE RESULT WORD: the RESULT of the fields this call allocated (entry_result)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

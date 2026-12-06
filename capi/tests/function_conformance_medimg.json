@@ -1,5 +1,5 @@
 {
-  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.medimg through the generic C function call (core/schema/functions/medimg.json). checks/oracle_fixtures has no medimg fixture of these inputs, so expectations are the definitions on exact inputs, by hand (the formulas are medimg/finish.mojo's, MONAI's / SimpleITK's / scipy's), and refusals the door's text with file:line. A (batch, channels, *spatial) volume is a rank-3 array: its 'shape' key is SHARED NEED X5 of p3-f4-RESULT.md (rows = the first extent, cols = the product of the others).",
+  "source": "lane P3-F4 FN-SIGNAL (2026-12-06): the conformance cases of mojolearn.medimg through the generic C function call (core/schema/functions/medimg.json). checks/oracle_fixtures has no medimg fixture of these inputs, so expectations are the definitions on exact inputs, by hand (the formulas are medimg/finish.mojo's, MONAI's / SimpleITK's / scipy's), and refusals the door's text with file:line. A (batch, channels, *spatial) volume is a rank-3 array: its 'shape' key is the case rank form (audit-p3-f6b SN-CASE-RANK; rows = the first extent, cols = the product of the others). Every expectation is a field of the RESULT the entry mints (entry_result). Audit P3-F4 added the last six cases: each fails on one defect it fixed (spacing / offset read by length, not kind; the missing cast_from of every array).",
   "cases": [
     {
       "function": "medimg.compute_dice",
@@ -139,6 +139,46 @@
       "fixture": "bindings/medimg_door.mojo:184-186 `_mi_admit` (a 2-D y_pred)",
       "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "data": [1, 0, 1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "data": [1, 0, 1, 0]}],
       "refusal": "ValueError: mojolearn.medimg.compute_dice: y_pred must have shape (batch, channels, *spatial) with 1 to 3 spatial axes, got 2 dimensions"
+    },
+    {
+      "function": "medimg.compute_hausdorff_distance",
+      "fixture": "the definition with ONE spacing number for every spatial axis (bindings/medimg_door.mojo:147-153): spatial (1, 2), y_pred's one voxel at (0, 0), y's at (0, 1); each is its own surface, one step along axis 1 apart, times spacing 2: both directions 2, the distance 2",
+      "values": [{"key": "include_background", "kind": "bool", "integer": 1}, {"key": "spacing", "kind": "float", "number": 2.0}],
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [0, 1]}],
+      "expect": [{"name": "out", "values": [2.0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.compute_hausdorff_distance",
+      "fixture": "bindings/medimg_door.mojo:154-157: a SEQUENCE of one spacing for two spatial axes is refused (the lane broadcast it as if one number had been given)",
+      "values": [{"key": "include_background", "kind": "bool", "integer": 1}, {"key": "spacing", "kind": "numbers", "tuple": [2.0]}],
+      "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [1, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 2, "shape": [1, 1, 1, 2], "data": [0, 1]}],
+      "refusal": "ValueError: mojolearn.medimg.compute_hausdorff_distance: spacing must have one value per spatial axis (2), got 1 (one spacing for every batch item is supported)"
+    },
+    {
+      "function": "medimg.affine_transform",
+      "fixture": "scipy.ndimage.affine_transform's definition with ONE offset number (bindings/medimg_door.mojo:992-995): output o reads input at o + 1, order 1, mode 'nearest' (index 4 clamps to 3): [1, 2, 3, 4] -> [2, 3, 4, 4]",
+      "values": [{"key": "order", "kind": "int", "integer": 1}, {"key": "offset", "kind": "float", "number": 1.0}, {"key": "mode", "kind": "str", "text": "nearest"}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}, {"key": "matrix", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}],
+      "expect": [{"name": "out", "values": [2, 3, 4, 4], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.affine_transform",
+      "fixture": "bindings/medimg_door.mojo:996-1000: a SEQUENCE of one offset for a 2-D input is refused (the lane broadcast it)",
+      "values": [{"key": "offset", "kind": "numbers", "tuple": [1.0]}],
+      "arrays": [{"key": "input", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}, {"key": "matrix", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 1]}],
+      "refusal": "RuntimeError: mojolearn.medimg.affine_transform: offset must have one value per axis"
+    },
+    {
+      "function": "medimg.get_largest_connected_component_mask",
+      "fixture": "the door casts any numeric array to float32 (bindings/medimg_door.mojo:492-516); a float64 img gives the float32 case's mask (the lane's arrays had no cast_from and refused it)",
+      "arrays": [{"key": "img", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 1, 0, 1]}],
+      "expect": [{"name": "out", "values": [1, 1, 0, 0], "tolerance": 0}]
+    },
+    {
+      "function": "medimg.label",
+      "fixture": "skimage.measure.label on an int32 image (cast once, as the door casts it), return_num False: labels only, the RESULT holds no 'num'; [2, 0, 2, 2] -> [1, 0, 2, 2]",
+      "arrays": [{"key": "label_image", "dtype": "I32", "rows": 4, "cols": 0, "data": [2, 0, 2, 2]}],
+      "expect": [{"name": "labels", "values": [1, 0, 2, 2], "tolerance": 0}]
     }
   ]
 }
