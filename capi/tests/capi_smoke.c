@@ -1266,6 +1266,21 @@ static void devices_case(void) {
     OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_GBDT, 0, NULL, &devices, &modes));
     CHECK(devices == 0 && modes == 0, "an unrouted family serves devices %lld modes %lld", (long long)devices,
           (long long)modes);
+    int64_t family = -1, length = 0;
+    if (column_mode == MOJOLEARN_MODE_FAST) {
+        /* a fast library's state has no digest, in `digest_`'s words (fast promises no identical bits) */
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                         &state));
+        OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_ROWS,
+                                MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                                MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+        char text[65];
+        REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "a digest of a fast library's state");
+        EXPECT_TEXT("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a "
+                    "fast model has no digest");
+        OK(mojolearn_member_free(family, state));
+        return;
+    }
     /* the fitted digest: a function of the fit (two equal fits, one digest), printed per estimator so the columns'
      * digests of one source can be compared (the release's verification compares them, not this test) */
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
@@ -1277,7 +1292,6 @@ static void devices_case(void) {
         printf("capi_smoke: digest %s %s\n", est, a);
     }
     /* the digest's refusals: a short buffer (nothing written), an unfitted state; the length alone with buf NULL */
-    int64_t family = -1, length = 0;
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     char small[8] = "unset";
     REFUSED(mojolearn_member_digest(family, state, small, (int64_t)sizeof small, &length), "an unfitted state");

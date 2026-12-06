@@ -367,7 +367,9 @@ int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *ma
  * numeric labels, its classes_, under its public class name. Nothing of the device or vendor is hashed: in
  * `identical` mode the same fit gives the same digest on every column. Written into buf with a NUL (cap >= 65);
  * *length 64 (each may be NULL: buf NULL answers the length alone). A buffer too short is refused, nothing written.
- * An unfitted state is refused in the member's words. */
+ * An unfitted state is refused in the member's words; a state of a FAST library is refused in `digest_`'s words (fast
+ * promises no identical bits). The digest FUNCTION is `digest_`'s; its FIELDS are not yet (`digest_` hashes the save
+ * schema's answer members under their saved names), so compare C digests with C digests until they are made one. */
 int64_t mojolearn_member_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
 
 /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a

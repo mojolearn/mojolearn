@@ -22,6 +22,7 @@ from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
 )
 from core.member_schema_table import SCHEMA_HASH
+from core.member_route_rule import MEMBER_ROUTE_MODE
 
 comptime _N = 8
 comptime _D = 3
@@ -316,6 +317,16 @@ def digest_case() raises:
     _require(text.byte_length() > 0, "an unfitted StandardScaler's digest was not refused")
     a.fit(x, _N, _D)
     b.fit(x, _N, _D)
+    comptime if MEMBER_ROUTE_MODE == 0:
+        # a fast binary's model has no digest, in digest_'s words (lane AUDIT-CAPIDEV)
+        var refused = String("")
+        try:
+            _ = a.digest()
+        except error:
+            refused = String(error)
+        _require(refused.startswith("AttributeError: digest_ exists in identical mode only"),
+                 "a fast StandardScaler's digest was not refused: " + refused)
+        return
     var da = a.digest()
     var db = b.digest()
     _require(da.byte_length() == 64, "StandardScaler digest length " + String(da.byte_length()))

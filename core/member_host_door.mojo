@@ -501,8 +501,8 @@ def _digest_block_name(block: Int) -> String:
 
 def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
     """THE FITTED DIGEST of a member state (lane CAPI-DEVICES, ABI 7: `mojolearn_member_digest`, the Mojo API's
-    `Member.digest`): 64 lowercase hex digits from core/fitted_digest.mojo `fitted_digest_hex`, the ONE digest
-    function `model.digest_` and `python -m mojolearn verify` use, over this state's fitted fields in NAME order
+    `Member.digest`): 64 lowercase hex digits from core/fitted_digest.mojo `fitted_digest_hex` (the digest function
+    `model.digest_` and `python -m mojolearn verify` use; their fields differ, below), over this state's fitted fields in NAME order
     under the public class name of its kind:
       * every block the state exports by index (MEMBER_BLOCK_BY_INDEX: exactly what a SAVE writes), named
         `_digest_block_name(name word)`, its dtype, its shape (rows, cols) and its bytes read in place through the
@@ -512,8 +512,20 @@ def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
         keeps them: they decide what PREDICT answers.
     Nothing of the route, device or vendor is hashed: the same fit gives the same digest on every column, and the
     `identical` contract is that it does. An unfitted state is refused by its export, in the member's words.
+    A state of a FAST library is refused in `digest_`'s own words (bindings/fitted_digest_door.mojo: fast promises
+    no identical bits; lane AUDIT-CAPIDEV); a `fast` an identical library answered ran the identical kernels and has
+    its digest.
+    NOT YET THE SAME STRING AS `model.digest_` (lane AUDIT-CAPIDEV, audit-capidev-RESULT.md "THE DIGEST"): the
+    function and the format are the same, the FIELDS are not: `digest_` hashes the class's save schema's answer
+    members under their saved names (bindings/mojolearn/_digest_fields.py `answer_steps`: the format tag, the
+    estimator name, the mode word, the answer parameters and the fitted arrays by attribute name), this the member's
+    exported blocks under `blockNNNNNN`. Identity across adapters is decided on ONE side's digest until the C side
+    hashes the same members (the change written in that RESULT).
     Once per digest read; never on a fit or a call. The block walk is serial by nature (a handful of exports); the
     hash is split over the host's cores inside `fitted_digest_hex`."""
+    if plan.route.mode == 0:
+        raise Error("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, "
+            + "so a fast model has no digest")
     var mask = member_host_mask(plan, state)
     var est = member_host_estimator(plan.family, mask)
     var probe = MemberCall(plan.route, state)
