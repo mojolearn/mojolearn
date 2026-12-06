@@ -89,6 +89,20 @@ def fitted_owns_store_any(value: PythonObject) raises -> Bool:
     return _fitted_slot(value, "_base") is None
 
 
+def fitted_frozen_slot(value: PythonObject) raises -> Bool:
+    """True when the native `_readonly` slot of `value` holds Python's True itself (an identity test: no
+    `__bool__` of whatever object a caller stored there runs). The caller has admitted `value`'s Array layout
+    (`fitted_is_freezable_any`, `fitted_owns_store_any`), so the read reaches the native slot only."""
+    return _fitted_slot(value, "_readonly") is PythonObject(True)
+
+
+def fitted_frozen_any(value: PythonObject) raises -> Bool:
+    """An exact admitted Array already frozen (`fitted_frozen_slot`); False for anything else."""
+    if not fitted_is_freezable_any(value):
+        return False
+    return fitted_frozen_slot(value)
+
+
 def fitted_freeze_any(value: PythonObject) raises -> Bool:
     var context = array_storage_context()
     if not _fitted_admit(value, context):
