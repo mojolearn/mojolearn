@@ -229,8 +229,21 @@ def _logistic_state(fields: PythonObject, context: PythonObject, plan: MemberPla
             objective = Float64(py=objective_source)
         if retcode_source is not None:
             retcode = Float64(Int(py=retcode_source))
-    var scalars: List[Float64] = [iterations, objective, retcode, Float64(Int(py=fields["n_features_in_"])),
-        Float64(len(classes_source))]
+    var classes = len(classes_source)
+    var features = Float64(0.0)
+    if query:
+        # The hold's miss imports `_w` as the old queries read it: by address, with its own layout. The old queries
+        # compared n_features_in_ to X only through `logistic_query_width_check` (bindings/logistic_native_door.mojo,
+        # every query, NumPy's comparison policy on any admitted metadata: a float, a NumPy scalar, a 0-d or
+        # one-element array, a native Array) and never converted it to an int; `Int(py=n_features_in_)` here refused
+        # those fields with Python's int() errors (lane TFIX2-OWNERS: "invalid literal for int()" on an Array, "cannot
+        # convert float infinity to integer" on float16 inf, "only 0-dimensional arrays ..." on a [[2]] array). The
+        # member's feature count is the weight block's: (features + intercept) * targets words.
+        var targets = logistic_fit_target_count(classes)
+        features = Float64(count // targets - (1 if plan.params[1] != 0.0 else 0))
+    else:
+        features = Float64(Int(py=fields["n_features_in_"]))
+    var scalars: List[Float64] = [iterations, objective, retcode, features, Float64(classes)]
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_FAMILY
