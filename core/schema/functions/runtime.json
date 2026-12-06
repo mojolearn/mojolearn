@@ -9,7 +9,7 @@
       "entry": {"table": "mojolearn.runtime.v1", "operation": 0, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string)."}]
     },
     {
       "name": "vendor", "python": "bindings/mojolearn/_native_backend_public.py vendor",
@@ -18,7 +18,7 @@
       "entry": {"table": "mojolearn.runtime.v1", "operation": 1, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string)."}]
     },
     {
       "name": "gpu_arch", "python": "bindings/mojolearn/_native_backend_public.py gpu_arch",
@@ -27,7 +27,7 @@
       "entry": {"table": "mojolearn.runtime.v1", "operation": 2, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string or null)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string or null)."}]
     },
     {
       "name": "gpu_arch_how", "python": "bindings/mojolearn/_native_backend_public.py gpu_arch_how",
@@ -36,7 +36,7 @@
       "entry": {"table": "mojolearn.runtime.v1", "operation": 3, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string or null)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the answer (a JSON string or null)."}]
     },
     {
       "name": "runtime_report", "python": "bindings/mojolearn/_native_backend_public.py runtime_report",
@@ -45,7 +45,7 @@
       "entry": {"table": "mojolearn.runtime.v1", "operation": 4, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the report (a JSON object)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the report (a JSON object)."}]
     },
     {
       "name": "numeric_profile", "python": "bindings/mojolearn/_numeric_profile.py default_profile",
@@ -63,7 +63,7 @@
          "doc": "Which default to return: 'inference' or 'training'.",
          "note": "bindings/numeric_profile_native_door.mojo `_use`: every value not in USES is refused with these words (`_passive` admits any plain value first)."}
       ],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the profile name (a JSON string)."}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the profile name (a JSON string)."}],
       "conformance": {"refusal": {"param": "use", "kind": "str", "value": "both", "text": "ValueError: mojolearn: use must be one of ('inference', 'training'), got 'both'"}}
     },
     {
@@ -88,7 +88,7 @@
          "note": "Lent to the entry as text (texts); its registry check and refusal texts are core/numeric_profile_table.mojo `np_canonical` / `np_available`."}
       ],
       "texts": [{"param": "name", "address": 1, "length": {"int": 1}}],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the previous default (a JSON string)."}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the previous default (a JSON string)."}],
       "conformance": {"refusal": {"param": "name", "kind": "int", "value": "3", "text": "TypeError: mojolearn: set_numeric_profile must be a profile name (an ordinary str)"}}
     },
     {
@@ -98,7 +98,7 @@
       "entry": {"table": "mojolearn.runtime.v1", "operation": 7, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the records (a JSON array)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the records (a JSON array)."}]
     },
     {
       "name": "numeric_profile_measured", "python": "bindings/mojolearn/_numeric_profile.py measured",
@@ -119,7 +119,7 @@
          "note": "C-only refusal of a non-str vendor (Python answers None for it: rows.get(5)); the lent text cannot tell None from a number. DOUBT in p3-f9-RESULT.md."}
       ],
       "texts": [{"param": "profile", "address": 1, "length": {"int": 1}}, {"param": "vendor", "address": 2, "length": {"int": 2}}],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "8192", "count": "result", "doc": "The JSON text of the rows (an object, or null)."}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "8192", "count": "result", "doc": "The JSON text of the rows (an object, or null)."}],
       "conformance": {"refusal": {"param": "profile", "kind": "None", "value": "", "text": "TypeError: mojolearn: numeric_profile must be a profile name (an ordinary str)"}}
     },
     {

@@ -54,7 +54,7 @@
         {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 23}},
         {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 31}},
         {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 39}},
-        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0.0","pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
       ],
       "params": [
         {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str)."},
@@ -74,7 +74,7 @@
         {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 23}},
         {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 31}},
         {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 39}},
-        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0.0","pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
       ],
       "params": [
         {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str)."},
@@ -94,7 +94,7 @@
         {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 23}},
         {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 31}},
         {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 39}},
-        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0.0","pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
       ],
       "params": [
         {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str)."},
@@ -114,7 +114,7 @@
         {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 23}},
         {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 31}},
         {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 39}},
-        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0.0","pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
       ],
       "params": [
         {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str)."},
@@ -134,7 +134,7 @@
         {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 23}},
         {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 31}},
         {"name": "sigma", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 39}},
-        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0.0","pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
       ],
       "params": [
         {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str)."},
@@ -154,7 +154,7 @@
         {"name": "K", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 15}},
         {"name": "t", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 23}},
         {"name": "r", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 31}},
-        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
+        {"name": "q", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0.0","pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 47}}
       ],
       "params": [
         {"name": "flag", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "TypeError: object of type 'NoneType' has no len()"], "stage": "construct", "value": "str", "doc": "'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str)."},

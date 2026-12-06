@@ -128,6 +128,7 @@
             "X:F32[n,d]"
           ],
           "output": "F32[n,d]",
+          "python_positional": ["copy"],
           "params": [
             {
               "name": "copy",
@@ -164,6 +165,7 @@
             "X:F32[n,d]"
           ],
           "output": "F32[n,d]",
+          "python_positional": ["copy"],
           "params": [
             {
               "name": "copy",

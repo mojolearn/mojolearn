@@ -75,7 +75,12 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  "dims", "result_object", "mismatch_text", "fixed", "mode_word",
                  # the F0 audit's contract table (p3-f0-audit-RESULT.md; lane RECONCILE): a shape symbol a param gives,
                  # a TEXT param lent by address, the element count of a value lent by address
-                 "dim_params", "texts", "aux_counts"}
+                 "dim_params", "texts", "aux_counts",
+                 # W2-GEN (the function audits' settled names, ONE spelling each): the entry mints the RESULT
+                 # (audit-p3-f3b SN2), the entry's size call (audit-p3-f6b SN-SIZE), a DICT lent with its text keys
+                 # (p3-f2b S-DICT), an INTEGERS value lent exact (audit-p3-f2a S-EXACT), a symbol chosen by a flag
+                 # (p3-f3a N7)
+                 "entry_result", "sizes", "aux_keys", "aux_exact", "dim_select"}
 FUNCTION_REQUIRED = ("name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs")
 ENTRY_KEYS = {"table", "operation", "host", "device", "layout", "addresses", "ints", "floats", "words"}
 #: core/function_call.mojo FUNCTION_LAYOUT_*
@@ -88,56 +93,112 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "cast_from", "min_rows", "inplace",
               # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
               # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
-              "order", "rank_pack", "mismatch_text"}
-#: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask
-ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "labels": 64}
+              "order", "rank_pack", "mismatch_text",
+              # W2-GEN (one spelling each): the eight ints receiving an any-rank array's extents (audit-p3-f3b SN1); a
+              # sparse descriptor taken (audit-p3-f7 R2-1 / audit-p3-f2a S-CSR: {"rule": "kernel" | "densify"});
+              # THE ARRAY LIST (audit-p3-f3a L1 + audit-p3-f6a N6' + audit-p3-f8 R2-F8e'); an optional array Python
+              # takes positionally with no default (audit-p3-f4 SN-NP); a C-only part of another argument (p3-f3a
+              # N3); a note (documentation)
+              "extents_pack", "sparse", "list", "named", "any_rank", "same_rows", "min_items", "max_items", "min_text",
+              "none_positional", "part_of", "note",
+              # W2-GEN (V6 validation: mcrisk's q=0.0, linprog's bounds=(0, None), pbpk_simulate's rate arrays): an
+              # optional array whose Python default is a value, not None (its text; the signature check compares it)
+              "default_python"}
+#: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
+#: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
+ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
+                    "U32": 512, "I8": 1024, "C64": 2048, "C128": 4096}
 #: the MEMBER dtype codes (core/member_abi.mojo) of a cast target and of an output
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
-#: an OUTPUT's dtypes: the four, and U8 (MEMBER_U8 4: bytes, a text's UTF-8 or a JSON document; lane P3-F9 SN 5, the
-#: FORMATS lane's SN 1; core/result_store.mojo `result_item_bytes` answers 1 for it, P3-F9 SN 6)
-OUTPUT_DTYPES = MEMBER_DTYPES + ("U8",)
+#: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
+#: be U8 (read unsigned: audit-p3-f4 MI-U8-CAST) or C128
+CAST_TARGETS = MEMBER_DTYPES + ("C64",)
+CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128")
+#: an OUTPUT's dtypes: the four, U8 (MEMBER_U8 4: bytes, a text's UTF-8 or a JSON document; lane P3-F9 SN 5, the
+#: FORMATS lane's SN 1; core/result_store.mojo `result_item_bytes` answers 1 for it, P3-F9 SN 6); W2-GEN: U32 (audit-p3-f6b
+#: SN-U32), I8 / BF16 (p3-f3a N1), C64 / C128 (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4), TEXT (W1C-CORE decision (a):
+#: a RESULT field of NUL-ended values; audit-p3-f8 R2-F8d', a data output's bound is then BYTES) and "as_item" (a
+#: per_item output of an ARRAY LIST takes its item's dtype: -1)
+OUTPUT_DTYPES = MEMBER_DTYPES + ("U8", "U32", "I8", "BF16", "C64", "C128", "TEXT", "as_item")
+#: the dtype code of each name (THE ONE dtype table; gen_member_schema.py DTYPE_CODES); "as_item" -1
+OUTPUT_CODES = {"U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11, "C128": 12, "as_item": -1}
 #: an output's "text" (lane P3-F9 SN 5): how an adapter decodes its U8 bytes ("json": a JSON document)
 OUTPUT_TEXTS = ("json",)
 #: core/function_call.mojo FUNCTION_RANK_MAX (ABI 9's array words: a rank 0-8 and a shape; lane RECONCILE)
 RANK_MAX = 8
 #: core/function_call.mojo FUNCTION_RANK_1_OR_2 ("[n] or [n,k]"): outside 0 .. RANK_MAX (it was 3, now a real rank)
 RANK_1_OR_2 = 12
+#: W2-GEN: FUNCTION_RANK_ANY ("[...]": any rank 0 .. RANK_MAX, the entry reads rank_pack / extents_pack; audit-p3-f3b SN1,
+#: used by f3b / f4 / f5) and FUNCTION_RANK_2_OR_3 ("[a,b] or [a,b,c]", audit-p3-f6a N5, which wrote 13: renumbered 14,
+#: one table; wiring-contracts.md W2-GEN / W2-CAPI)
+RANK_ANY = 13
+RANK_2_OR_3 = 14
 OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "elements", "bound", "count",
                "count_minus", "hidden", "doc",
                # the F0 audit (lane RECONCILE): the output exists only while a packed int param holds a value
                "when",
                # lane P3-F9 SN 5 (wired by W1C-GEN): a U8 output's text form, carried to the manifest
-               "text"}
+               "text",
+               # W2-GEN: a field of the RESULT the entry mints (audit-p3-f3b SN2); a list of fields <name>_0 ..
+               # (audit-p3-f4 S-SIG-1); one field per ARRAY LIST item (L1 / N6'); a CSR field (audit-p3-f7
+               # SN-RESULT); the axis a data output's count sizes (new-csp 2); rows + one more symbol (audit-new-biomed
+               # SN-1); an ARRAY output of another array's full shape (audit-p3-f3a S-SHAPE-OF); the position mark of
+               # decision (m)
+               "entry", "list", "per_item", "sparse", "count_axis", "bound_plus", "shape_of", "positions",
+               # audit-p3-f1b THE ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / _categories / _texts): the
+               # notices an I64 "result" word's bits stand for, left on the RESULT ("notices", "notice_categories")
+               "notices"}
+#: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
+#: 3 UndefinedMetricWarning)
+NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
 #: spec 4.2 / F0: before any array is read (construct, fit), after the shapes (fit_x, fit_xy), after the contents
 FUNCTION_STAGES = ("construct", "fit", "fit_x", "fit_xy", "fit_data")
-#: estimator-param keys that name NEW words or core functions an estimator has and a function does not
-ESTIMATOR_ONLY = ("pack_also", "none_flag_word", "none_flag_bit", "none_flag_value", "fresh_word")
+#: estimator-param keys that name NEW words or core functions an estimator has and a function does not (W2-GEN:
+#: none_flag_word / _bit / _value are a function param's too, audit-p3-f3b SN5 / audit-p3-f2b SN1: the request's int)
+ESTIMATOR_ONLY = ("pack_also", "fresh_word")
 #: the placeholders of the call surface's texts (core/function_call.mojo `_fill`); lane P3-F1 S1: the F0 audit's
-#: mismatch shapes
-SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expected_shape", "got_shape"}
+#: mismatch shapes; W2-GEN: {dtype_name} (p3-f3a N4) and {lengths} (an ARRAY LIST's rows, audit-p3-f8 R2-F8e')
+SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expected_shape", "got_shape", "dtype_name",
+                        "lengths"}
 CONFORMANCE_KEYS = {"refusal", "note"}
 REFUSAL_KEYS = {"param", "kind", "value", "text"}
 SYMBOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 #: "[]" (rank 0), "[a]" .. "[a,b,c,...]" (rank 1 .. RANK_MAX), or "[n] or [n,k]" (RANK_1_OR_2)
 SHAPE_RE = re.compile(r"^\[((?:[a-z][a-z0-9_]*)(?:,[a-z][a-z0-9_]*)*)?\]$")
 SHAPE_OR_RE = re.compile(r"^\[([a-z][a-z0-9_]*)\] or \[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*)\]$")
-#: "<count>", or "<symbol>[ * m][ // d][ + a]" (the F0 audit's divisor: rfft's "n // 2 + 1")
-BOUND_RE = re.compile(r"^(?:(\d+)|([a-z][a-z0-9_]*)(?: \* (\d+))?(?: // (\d+))?(?: \+ (\d+))?)$")
+#: W2-GEN: "[...]" (RANK_ANY) and "[a,b] or [a,b,c]" (RANK_2_OR_3)
+SHAPE_ANY_RE = re.compile(r"^\[\.\.\.\]$")
+SHAPE_OR3_RE = re.compile(r"^\[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*)\] or \[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*),"
+                          r"([a-z][a-z0-9_]*)\]$")
+#: "<count>", or "<symbol>[ * m][ // d][ + a]" (the F0 audit's divisor: rfft's "n // 2 + 1"); W2-GEN (audit-p3-f8
+#: R2-F8c): the multiplier may be a SYMBOL ("n * k": FunctionOutputSpec.bound_mul_dim)
+BOUND_RE = re.compile(r"^(?:(\d+)|([a-z][a-z0-9_]*)(?: \* (\d+|[a-z][a-z0-9_]*))?(?: // (\d+))?(?: \+ (\d+))?)$")
 PYTHON_FILE_RE = re.compile(r"^(bindings/mojolearn/[A-Za-z0-9_/]+\.py)(?: ([A-Za-z_][A-Za-z0-9_]*))?$")
 PUBLIC_PATH_RE = re.compile(r"^(mojolearn\.)?([a-z_][a-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
 CASE_FILE_KEYS = {"cases", "source", "note"}
 CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note"}
-CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple"}
-CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data"}
-CASE_EXPECT_KEYS = {"name", "values", "tolerance"}
+#: (W2-GEN: "texts" a list of texts, MOJOLEARN_VALUE_TEXTS: audit-p3-f4 S-SIG-CASE / audit-p3-f5 S7; "integers" exact
+#: int64 elements, MOJOLEARN_VALUE_INTEGERS: audit-p3-f6b SN-INTS)
+CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers"}
+#: (W2-GEN: "shape" the array's extents, rank 0 .. 8, rows / cols its flat view: audit-p3-f6b SN-CASE-RANK)
+CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data", "shape"}
+#: (W2-GEN: "text" a TEXT field's exact value (p3-f3a N10, audit-p3-f1b ONE LIST 5), "dtype" the field's dtype name
+#: (audit-p3-f4 S-SIG-CASE), "shape" its extents (audit-p3-f5 S7))
+CASE_EXPECT_KEYS = {"name", "values", "tolerance", "text", "dtype", "shape"}
 #: lane P3-W1B: a case's array elements plus expected values, at most (the cases travel inline in
 #: capi/tests/function_conformance.json, which every language's runner reads: small cases only)
 CASE_ELEMENTS_MAX = 4096
 #: MOJOLEARN_VALUE_* of a case value's kind (capi/mojolearn_core.h)
-CASE_KINDS = {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "numbers": 5}
-CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32_t", "%d"), "I64": ("int64_t", "%dLL")}
+CASE_KINDS = {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "numbers": 5, "integers": 11, "texts": 12}
+CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32_t", "%d"), "I64": ("int64_t", "%dLL"),
+                # W2-GEN (THE ONE dtype table): byte / 16-bit / unsigned codes as integers; a complex array's data is
+                # its (re, im) parts, 2 x the elements (C64 float parts, C128 double parts); TEXT its values (below)
+                "U8": ("uint8_t", "%d"), "BF16": ("uint16_t", "%d"), "U32": ("uint32_t", "%d"), "I8": ("int8_t", "%d"),
+                "C64": ("float", "%rf"), "C128": ("double", "%r"), "TEXT": ("uint8_t", "%d")}
+#: the MOJOLEARN_DTYPE_ code of a case dtype (the generated header writes the name; capi/mojolearn_core.h defines it)
+CASE_DTYPE_PARTS = {"C64": 2, "C128": 2}
 
 
 def member_schema():
@@ -235,6 +296,10 @@ def check_function(gen, f):
     if "result_object" in f and not isinstance(f["result_object"], bool):
         gen.problem(where, "result_object is true / false (a Python result object: every visible output kept in the "
                            "RESULT)")
+    if "entry_result" in f and f["entry_result"] is not True:
+        # audit-p3-f3b SN2 (W2-GEN, ONE spelling: F3a's {"address": k} form is converted): the entry mints the RESULT
+        gen.problem(where, "entry_result takes true (the entry mints the RESULT and returns its handle as the result "
+                           "word; every visible output \"entry\": true)")
     req = Request(gen, where, check_entry(gen, f, where))
     f["_request"] = req.facts
     check_dims(gen, f, where, req)
@@ -257,6 +322,15 @@ def check_function(gen, f):
                 gen.problem(w, "%s is an estimator param's (NEW words)" % key)
         for kind, index in gen.param_packs(p):
             req.take(kind, index, "param " + str(p.get("name")))
+        if "none_flag_word" in p:
+            # audit-p3-f3b SN5 / audit-p3-f2b SN1 (W2-GEN): the absent-value flag is an int slot of the request
+            req.take("word" if req.layout == "words" else "int", p["none_flag_word"],
+                     "param %s none_flag_word" % p.get("name"))
+        if "dst_of" in p:
+            # audit-p3-f3a S-DST-OF (W2-GEN): Python's out= is an ARRAY output's dst in every adapter
+            target = next((o for o in f["outputs"] if isinstance(o, dict) and o.get("name") == p["dst_of"]), None)
+            if target is None or target.get("kind") != "array":
+                gen.problem(w, "dst_of names an array output of %s (the caller's array is that output's dst)" % f["name"])
     check_fixed(gen, f, where, req)
     check_dim_params(gen, f, where, req)
     check_texts_lent(gen, f, where, req)
@@ -271,6 +345,18 @@ def check_function(gen, f):
         twice = sorted({n for n in items if items.count(n) > 1})
         if twice:
             gen.problem(where, "%s names appear twice: %s" % (what, twice))
+    # W2-GEN: the entry-minted RESULT (audit-p3-f3b SN2: every visible output "entry" exactly when "entry_result"), the
+    # entry's size call (audit-p3-f6b SN-SIZE), a DICT's text keys (p3-f2b S-DICT), an exact INTEGERS value (audit-p3-f2a
+    # S-EXACT), a symbol chosen by a flag (p3-f3a N7)
+    visible = [o for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+    if f.get("entry_result") and not all(o.get("entry") for o in visible):
+        gen.problem(where, "with entry_result every visible output is \"entry\": true (the entry mints the RESULT)")
+    if any(o.get("entry") for o in visible) and not f.get("entry_result"):
+        gen.problem(where, "an \"entry\" output is a field of the RESULT the entry mints: give \"entry_result\": true")
+    check_sizes(gen, f, where, req)
+    check_aux_keys(gen, f, where, req)
+    check_aux_exact(gen, f, where, req)
+    check_dim_select(gen, f, where, req)
     check_signature_names(gen, f, where)
     takes = any(isinstance(p, dict) and p.get("type") in ("estimator", "estimator_list") for p in f["params"])
     if f.get("takes_estimator", False) is not takes:
@@ -312,13 +398,16 @@ class Request:
             return
         space, size = self.space(kind)
         key = (space, index)
-        if key in self.used:
-            other, other_when = self.used[key]
+        # W2-GEN (audit-new-csp / NEW-SIGNAL: tfr_array_multitaper's six outputs on one address under int 8 equals 0 ..
+        # 5): every earlier taker of the word is kept, and the new one shares it only when its condition excludes each
+        # of theirs on the same int (equals v / not v, or equals two different values)
+        for other, other_when in self.used.get(key, []):
             shared = (when is not None and other_when is not None and when[0] == other_when[0]
-                      and when[1] == other_when[1] and when[2] != other_when[2])
+                      and ((when[1] == other_when[1] and when[2] != other_when[2])
+                           or (when[2] and other_when[2] and when[1] != other_when[1])))
             if not shared:
                 self.gen.problem(self.where, "%s and %s both go to %s word %d" % (other, who, space, index))
-        self.used[key] = (who, when)
+        self.used.setdefault(key, []).append((who, when))
         if size is not None and index >= size:
             self.gen.problem(self.where, "%s goes to %s word %d; the request has %d" % (who, space, index, size))
 
@@ -505,9 +594,17 @@ def check_fixed(gen, f, where, req):
 def shape_dims(shape):
     """(rank, [the symbol of each axis]) of an array / output shape (ABI 9 ranks, lane RECONCILE): "[]" (0, []),
     "[n]" (1, [n]), "[n,d]" (2, [n, d]), "[n,h,w,c]" (4, [n, h, w, c]) up to RANK_MAX axes, "[n] or [n,k]"
-    (RANK_1_OR_2, [n, k]); None when it is none of them."""
+    (RANK_1_OR_2, [n, k]), "[a,b] or [a,b,c]" (RANK_2_OR_3, [a, b, c]), "[...]" (RANK_ANY, []); None when it is none
+    of them."""
     if not isinstance(shape, str):
         return None
+    if SHAPE_ANY_RE.match(shape):
+        return RANK_ANY, []  # W2-GEN (audit-p3-f3b SN1): any rank; binds no symbol
+    m = SHAPE_OR3_RE.match(shape)
+    if m:
+        # W2-GEN (audit-p3-f6a N5): "[a,b] or [a,b,c]": rank 2 binds c to 1
+        a, b, a2, b2, c = m.groups()
+        return (RANK_2_OR_3, [a, b, c]) if (a, b) == (a2, b2) else None
     m = SHAPE_OR_RE.match(shape)
     if m:
         a, c, d = m.groups()
@@ -549,33 +646,85 @@ def check_array(gen, f, a, w, req):
         dtypes = []
     dims = shape_dims(a.get("shape"))
     if dims is None:
-        gen.problem(w, "shape is \"[]\", \"[n]\", \"[n,d]\", ... (at most %d axes) or \"[n] or [n,k]\" over the dims' "
-                       "symbols" % RANK_MAX)
+        gen.problem(w, "shape is \"[]\", \"[n]\", \"[n,d]\", ... (at most %d axes), \"[n] or [n,k]\", \"[a,b] or "
+                       "[a,b,c]\" or \"[...]\" (any rank) over the dims' symbols" % RANK_MAX)
     else:
         for sym in dims[1]:
             if sym not in (f.get("dims") or {}):
                 gen.problem(w, "shape names %r, not a symbol of dims" % sym)
+        if "text" in dtypes and not (dims[0] == 2 or (dims[0] == RANK_1_OR_2 and "labels" in dtypes)):
+            # audit-p3-f6b SN-TEXT: a TEXT array is rows values x cols bytes; a labels array may take TEXT too, its shape
+            # then "[m] or [m,t]" (audit-p3-f2a, audit-p3-f7 SN-TEXT)
+            gen.problem(w, "a text array's shape is \"[m,t]\" (values, bytes), or \"[m] or [m,t]\" beside labels")
+    if "text" in dtypes and "cast" in a:
+        gen.problem(w, "a text array is never cast (borrowed as given)")
     if "optional" in a and not isinstance(a["optional"], bool):
         gen.problem(w, "optional is true / false")
-    if "cast" in a and a["cast"] not in MEMBER_DTYPES:
-        gen.problem(w, "cast is the dtype the core casts any other array to once (%s)" % " / ".join(MEMBER_DTYPES))
+    if "cast" in a and a["cast"] not in CAST_TARGETS:
+        gen.problem(w, "cast is the dtype the core casts any other array to once (%s)" % " / ".join(CAST_TARGETS))
     # the F0 audit (core/function_call.mojo FunctionArraySpec cast_from / min_rows / inplace; lane RECONCILE)
     if "cast_from" in a:
         cf = a["cast_from"]
         if "cast" not in a:
             gen.problem(w, "cast_from goes with cast (the dtypes the core casts to it)")
-        if not isinstance(cf, list) or not cf or not set(cf) <= set(MEMBER_DTYPES) or len(set(cf)) != len(cf):
+        if not isinstance(cf, list) or not cf or not set(cf) <= set(CAST_SOURCES) or len(set(cf)) != len(cf):
             gen.problem(w, "cast_from is a nonempty list of %s (the dtypes cast; any other is refused with "
-                           "dtype_text)" % " / ".join(MEMBER_DTYPES))
+                           "dtype_text)" % " / ".join(CAST_SOURCES))
     if "min_rows" in a and (not gen._is_int(a["min_rows"]) or a["min_rows"] < 0):
         gen.problem(w, "min_rows is a row count (fewer rows refused with shape_text)")
     if "inplace" in a:
+        # (audit-p3-f3b SN3, W2-GEN: an inplace array may be optional: fft's out=None, written when given)
         if a["inplace"] is not True:
             gen.problem(w, "inplace takes true (the entry writes the caller's buffer)")
-        elif a.get("optional"):
-            gen.problem(w, "an inplace array is not optional")
         elif "cast" in a:
             gen.problem(w, "an inplace array is never cast (the entry writes the caller's own buffer): no cast")
+    if "extents_pack" in a:
+        # audit-p3-f3b SN1 (W2-GEN): ints k .. k + RANK_MAX - 1 receive the array's extents (0 past its rank)
+        k = int_target(gen, a["extents_pack"], w, req, "array %s extents_pack" % a.get("name"))
+        kind = "word" if req.layout == "words" else "int"
+        for j in range(1, RANK_MAX) if k >= 0 else ():
+            req.take(kind, k + j, "array %s extents_pack" % a.get("name"))
+    if "sparse" in a:
+        # audit-p3-f7 R2-1 / audit-p3-f2a S-CSR (W2-GEN, ONE spelling): a CSR descriptor is taken as given; the rule
+        # says what the entry does with it (its own kernel, or one densify)
+        sp = a["sparse"]
+        if not isinstance(sp, dict) or set(sp) != {"rule"} or sp["rule"] not in ("kernel", "densify"):
+            gen.problem(w, "sparse is {\"rule\": \"kernel\" | \"densify\"} (a CSR descriptor is taken as given)")
+    if "any_rank" in a and a["any_rank"] is not True:
+        gen.problem(w, "any_rank takes true")
+    if a.get("any_rank") and not a.get("list") and not ("rank_pack" in a and "extents_pack" in a):
+        # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
+        # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
+        gen.problem(w, "a plain any_rank array gives rank_pack and extents_pack (the entry reads its rank and extents)")
+    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text") if k in a]
+    if "list" in a or list_keys:
+        # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; W2-GEN)
+        if a.get("list") is not True:
+            gen.problem(w, "%s belong to an ARRAY LIST (\"list\": true)" % list_keys)
+        for key in ("named", "same_rows"):
+            if key in a and not isinstance(a[key], bool):
+                gen.problem(w, "%s is true / false" % key)
+        lo = a.get("min_items", 1)
+        if not gen._is_int(lo) or lo < 0 or (lo == 0 and not a.get("optional")):
+            gen.problem(w, "min_items is a count (0 only with \"optional\": true: no table when none is given)")
+        if "max_items" in a and (not gen._is_int(a["max_items"]) or not gen._is_int(lo) or a["max_items"] < lo):
+            gen.problem(w, "max_items is a count at least min_items")
+        if "min_text" in a:
+            gen.check_text(a["min_text"], w + " min_text", as_estimator(f), SURFACE_PLACEHOLDERS)
+        if a.get("inplace") or "rank_pack" in a or "extents_pack" in a:
+            gen.problem(w, "a list's items are not written in place and carry their own rank in the table")
+    if "default_python" in a and (not isinstance(a["default_python"], str) or not a.get("optional")):
+        gen.problem(w, "default_python is the Python default's text, on an optional array")
+    if "none_positional" in a and (a["none_positional"] is not True or not a.get("optional")):
+        # audit-p3-f4 SN-NP: Python takes it positionally with no default and accepts None
+        gen.problem(w, "none_positional takes true, on an optional array")
+    if "part_of" in a:
+        # p3-f3a N3: a C-only part of another argument's Python value (the codes' exponents): not in Python's signature
+        others = [x.get("name") for x in f["arrays"] if isinstance(x, dict) and x is not a]
+        if a["part_of"] not in others or not a.get("optional"):
+            gen.problem(w, "part_of names another array of the function, on an optional array")
+    if "note" in a and not isinstance(a["note"], str):
+        gen.problem(w, "note is text")
     if "order" in a:
         # audit-p3-f9 SN A3: the entry takes the matrix column-major (core/function_call.mojo column_major)
         if a["order"] not in ("C", "F"):
@@ -617,34 +766,85 @@ def check_output(gen, f, o, w, req, outs):
     elements, bound, count, count_minus, hidden."""
     if not gen._keys(o, OUTPUT_KEYS, w):
         return
-    if not isinstance(o.get("name"), str) or not re.match(r"^[a-z_][a-z0-9_]*$", o["name"]):
+    # (W2-GEN, audit-p3-f7 R2-4 / p3-f3a N2: Python's field names: "I", "F_stat", Q, R, U, S, Vh)
+    if not isinstance(o.get("name"), str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", o["name"]):
         gen.problem(w, "name is an identifier (the Python return / field name)")
     kind = o.get("kind")
     if kind not in gen.OUTPUT_KINDS:
         gen.problem(w, "kind %r (%s)" % (kind, " | ".join(gen.OUTPUT_KINDS)))
         return
-    if o.get("dtype") not in OUTPUT_DTYPES or (o.get("dtype") == "U8" and kind == "scalar"):
-        gen.problem(w, "dtype %r: the dtype the entry writes (%s; U8 an array or data output's)" % (
-            o.get("dtype"), " / ".join(OUTPUT_DTYPES)))
-    if "text" in o and (o["text"] not in OUTPUT_TEXTS or o.get("dtype") != "U8"):
+    dtype = o.get("dtype")
+    if dtype not in OUTPUT_DTYPES or (kind == "scalar" and dtype not in MEMBER_DTYPES) \
+            or (dtype in ("TEXT", "as_item") and kind != "data"):
+        gen.problem(w, "dtype %r: the dtype the entry writes (%s; a scalar one of %s; TEXT / as_item a data output's)"
+                    % (dtype, " / ".join(OUTPUT_DTYPES), " / ".join(MEMBER_DTYPES)))
+    if "text" in o and (o["text"] not in OUTPUT_TEXTS or dtype != "U8"):
         gen.problem(w, "text is %s, on a U8 output (how an adapter decodes its bytes)" % " / ".join(OUTPUT_TEXTS))
+    entry = o.get("entry")
+    if "entry" in o:
+        # audit-p3-f3b SN2 (W2-GEN): a field of the RESULT the entry mints: no buffer of the call's (a "when" stays as
+        # documentation of when the entry writes it: audit-p3-f7 SN-RESULT)
+        if entry is not True or kind != "data":
+            gen.problem(w, "entry takes true, on a data output (a field of the RESULT the entry mints)")
+        for key in ("pack", "result", "capacity", "bound", "count", "count_minus", "elements", "bound_plus",
+                    "count_axis"):
+            if key in o:
+                gen.problem(w, "an entry output has no %s (the entry sizes and mints the field)" % key)
+    for key in ("list", "sparse", "positions"):
+        if key in o and o[key] is not True:
+            gen.problem(w, "%s takes true" % key)
+    if ("list" in o or "sparse" in o) and not entry:
+        # audit-p3-f4 S-SIG-1 (fields <name>_0 ..), audit-p3-f7 SN-RESULT (NAME.indptr / .indices / .data / .shape)
+        gen.problem(w, "list / sparse are an entry output's (fields the entry mints)")
+    if "per_item" in o:
+        # THE ARRAY LIST's per-item outputs (audit-p3-f6a N6' / audit-p3-f8 R2-F8e'; audit-p3-f4 SN-PER-ITEM-NAMED: an
+        # entry output names its fields by the items' names)
+        lists = [x.get("name") for x in f["arrays"] if isinstance(x, dict) and x.get("list") is True]
+        if o["per_item"] not in lists or kind != "data":
+            gen.problem(w, "per_item names an ARRAY LIST (\"list\": true) of the function, on a data output")
+        if not entry and ("pack" in o or "capacity" in o):
+            gen.problem(w, "a per_item output's addresses and capacities are in its list's table (no pack / capacity)")
+    elif dtype == "as_item":
+        gen.problem(w, "dtype as_item is a per_item output's (its item's dtype)")
+    if "shape_of" in o:
+        # audit-p3-f3a S-SHAPE-OF: an ARRAY output of that array's full shape, any rank
+        if o["shape_of"] not in [x.get("name") for x in f["arrays"] if isinstance(x, dict)] or kind != "array" \
+                or "shape" in o or "bound" in o or "pack" not in o:
+            gen.problem(w, "shape_of names an array of the function, on an array output with a pack and no shape / "
+                           "bound of its own")
     shape = o.get("shape")
     if kind == "scalar" and shape is not None:
         gen.problem(w, "a scalar output has no shape (it goes to `values`)")
     dims = None
-    if shape is not None or kind == "array":
+    if shape is not None or (kind == "array" and "shape_of" not in o):
         dims = shape_dims(shape)
-        if dims is None or dims[0] == RANK_1_OR_2 or dims[0] == 0:
-            gen.problem(w, "an %s output's shape is \"[a]\", \"[a,b]\", ... (at most %d axes) over the dims' symbols"
-                        % (kind, RANK_MAX))
+        # (an entry output may be rank 0 "[]" or any rank "[...]": the entry decides its fields' shapes)
+        if dims is None or dims[0] in (RANK_1_OR_2, RANK_2_OR_3) or (dims[0] in (0, RANK_ANY) and not entry):
+            gen.problem(w, "an %s output's shape is \"[a]\", \"[a,b]\", ... (at most %d axes) over the dims' symbols "
+                           "(an entry output's may be \"[]\" or \"[...]\")" % (kind, RANK_MAX))
             dims = None
         else:
             for sym in dims[1]:
                 if sym not in (f.get("dims") or {}):
                     gen.problem(w, "shape names %r, not a symbol of dims" % sym)
+    if "count_axis" in o:
+        # new-csp SHARED NEED 2 f: the axis a data output's count sizes (0 the rows)
+        rank = dims[0] if dims is not None and dims[0] <= RANK_MAX else 0
+        if kind != "data" or not gen._is_int(o["count_axis"]) or not 0 <= o["count_axis"] < max(rank, 1):
+            gen.problem(w, "count_axis is the axis a data output's count sizes, 0 .. rank - 1")
+    if entry or "per_item" in o or "shape_of" in o:
+        return check_output_tail(gen, f, o, w, req, outs, kind, dims, entry)
     if ("pack" in o) == ("result" in o):
         gen.problem(w, "an output goes to its \"pack\" ({\"address\": k}) or to the entry's \"result\" word, one of "
                        "them")
+    check_output_tail(gen, f, o, w, req, outs, kind, dims, entry)
+
+
+def check_output_tail(gen, f, o, w, req, outs, kind, dims, entry):
+    """The rest of `check_output` (an output's pack, capacity, bound, count, when; W2-GEN: split so that an entry,
+    per-item or shape_of output skips the pack-or-result rule only)."""
+    if "pack" in o and "per_item" in o and not entry:
+        gen.problem(w, "a per_item output packs nothing (its list's table holds its address)")
     if "result" in o and o["result"] is not True:
         gen.problem(w, "result takes true")
     if "pack" in o:
@@ -660,7 +860,7 @@ def check_output(gen, f, o, w, req, outs):
         gen.problem(w, "elements is a count, of a scalar or hidden output")
     if "hidden" in o and o["hidden"] is not True:
         gen.problem(w, "hidden takes true")
-    if kind == "data":
+    if kind == "data" and not entry:
         if "bound" not in o:
             gen.problem(w, "a data output gives its \"bound\" (\"n + 1\": the rows it is allocated at)")
         if "count" not in o:
@@ -672,18 +872,46 @@ def check_output(gen, f, o, w, req, outs):
     if "bound" in o and kind not in ("data", "array"):
         gen.problem(w, "bound belongs to a data output (its rows' bound) or an array output (its rows from its first "
                        "symbol)")
+    symbols = f.get("dims") or {}
     if "bound" in o:
         m = BOUND_RE.match(o["bound"]) if isinstance(o["bound"], str) else None
+        mul = m.group(3) if m else None
         if not m:
-            gen.problem(w, "bound is \"<symbol>\", \"<symbol> * m // d + a\" or a count")
-        elif m.group(2) and m.group(2) not in (f.get("dims") or {}):
+            gen.problem(w, "bound is \"<symbol>\", \"<symbol> * m // d + a\" (m a count or a symbol) or a count")
+        elif m.group(2) and m.group(2) not in symbols:
             gen.problem(w, "bound names %r, not a symbol of dims" % m.group(2))
+        elif mul is not None and not mul.isdigit() and (mul not in symbols or kind != "data"):
+            # audit-p3-f8 R2-F8c: "n * k", a data output's rows (FunctionOutputSpec.bound_mul_dim)
+            gen.problem(w, "bound's multiplier %r is a count, or a symbol of dims on a data output" % mul)
         elif m.group(4) is not None and int(m.group(4)) < 1:
             gen.problem(w, "bound's divisor is at least 1")
         elif kind == "array" and (not m.group(2) or m.group(2) != axis_symbol(dims, 0)):
             # core/function_call.mojo `function_output_shape`: an ARRAY's rows are dims[dim0] * mul // div + add
             gen.problem(w, "an array output's bound names its shape's first symbol (rfft: shape \"[m]\", bound "
                            "\"m // 2 + 1\")")
+    if "notices" in o:
+        # audit-p3-f1b ONE LIST row 2: [{"bit": b, "category": user | runtime | undefined_metric, "text": ...}] on an
+        # I64 output of the entry's result word
+        ns = o["notices"]
+        if o.get("result") is not True or o.get("dtype") != "I64" or not isinstance(ns, list) or not ns:
+            gen.problem(w, "notices is a nonempty list, on an I64 \"result\": true output")
+        else:
+            bits = []
+            for k, n in enumerate(ns):
+                wn = "%s notices[%d]" % (w, k)
+                if not isinstance(n, dict) or set(n) != {"bit", "category", "text"} or not gen._is_int(n.get("bit")) \
+                        or not 0 <= n["bit"] < 63 or n.get("category") not in NOTICE_CATEGORIES or n["bit"] in bits:
+                    gen.problem(wn, "is {\"bit\": 0 .. 62 (once), \"category\": %s, \"text\"}"
+                                % " | ".join(NOTICE_CATEGORIES))
+                    continue
+                bits.append(n["bit"])
+                gen.check_text(n["text"], wn + " text", as_estimator(f), SURFACE_PLACEHOLDERS)
+    if "bound_plus" in o:
+        # audit-new-biomed SN-1: rows = the bound + the named symbol (FunctionOutputSpec.bound_dim2)
+        if kind != "data" or "bound" not in o:
+            gen.problem(w, "bound_plus belongs to a data output with a bound (its rows: bound + the named symbol)")
+        elif o["bound_plus"] not in symbols:
+            gen.problem(w, "bound_plus names %r, not a symbol of dims" % (o["bound_plus"],))
     if "when" in o:
         check_when(gen, f, o["when"], w, req)
     if "count" in o:
@@ -713,6 +941,9 @@ def param_int_slots(gen, f, req):
             for k, index in gen.param_packs(p):
                 if k == kind and gen._is_int(index):
                     out[index] = p.get("name")
+            if gen._is_int(p.get("none_flag_word")):
+                # W2-GEN (audit-p3-f3b SN5): a param's absent-value flag is a param's int too (dpss' window / windows)
+                out[p["none_flag_word"]] = p.get("name")
     return out
 
 
@@ -740,15 +971,28 @@ def check_dim_params(gen, f, where, req):
         gen.problem(where, "dim_params is {symbol: {\"%s\": k, \"fallback\": symbol}}" % kind)
         return
     slots = param_int_slots(gen, f, req)
+    # audit-p3-f6a N2 (W2-GEN): a dim_params int may also be a `fixed` int word or an `aux_counts` count int
+    for x in f.get("fixed", []) if isinstance(f.get("fixed"), list) else []:
+        if isinstance(x, dict) and gen._is_int(x.get(kind)):
+            slots[x[kind]] = "fixed"
+    for c in f.get("aux_counts", []) if isinstance(f.get("aux_counts"), list) else []:
+        if isinstance(c, dict) and isinstance(c.get("count"), dict) and gen._is_int(c["count"].get(kind)):
+            slots[c["count"][kind]] = "aux count"
     for sym, spec in dp.items():
         w = "%s dim_params %s" % (where, sym)
         if sym not in symbols:
             gen.problem(w, "%r is not a symbol of dims" % sym)
+        if isinstance(spec, dict) and set(spec) == {"fallback"}:
+            # audit-p3-f6a N4 (W2-GEN): a symbol of an OPTIONAL array that takes another symbol's value when absent
+            fb = spec.get("fallback")
+            if fb not in symbols or fb == sym:
+                gen.problem(w, "fallback %r is another symbol of dims" % (fb,))
+            continue
         if not isinstance(spec, dict) or not set(spec) <= {kind, "fallback"} or not gen._is_int(spec.get(kind)):
-            gen.problem(w, "is {\"%s\": k, \"fallback\": symbol or null}" % kind)
+            gen.problem(w, "is {\"%s\": k, \"fallback\": symbol or null} or {\"fallback\": symbol}" % kind)
             continue
         if spec[kind] not in slots:
-            gen.problem(w, "reads %s %d, which no param packs" % (kind, spec[kind]))
+            gen.problem(w, "reads %s %d, which no param, fixed word or aux count packs" % (kind, spec[kind]))
         fb = spec.get("fallback")
         if fb is not None and (fb not in symbols or fb == sym):
             gen.problem(w, "fallback %r is another symbol of dims" % (fb,))
@@ -766,9 +1010,14 @@ def check_texts_lent(gen, f, where, req):
     ik = "word" if req.layout == "words" else "int"
     for k, t in enumerate(lent):
         w = "%s texts[%d]" % (where, k)
-        if not isinstance(t, dict) or not set(t) <= {"param", at, "length"} or at not in t or "param" not in t:
-            gen.problem(w, "is {\"param\": name, \"%s\": k, \"length\": {\"%s\": j}}" % (at, ik))
+        # (W2-GEN, audit-p3-f2b SN5 S-TEXTCOUNT: "count": {"int": j} the item count of a TEXTS value, FunctionTextSpec
+        # count_slot)
+        if not isinstance(t, dict) or not set(t) <= {"param", at, "length", "count"} or at not in t or "param" not in t:
+            gen.problem(w, "is {\"param\": name, \"%s\": k, \"length\": {\"%s\": j}, \"count\": {\"%s\": i}}" % (
+                at, ik, ik))
             continue
+        if "count" in t:
+            int_target(gen, t["count"], w, req, "text %s count" % t.get("param"))
         p = names.get(t["param"])
         if p is None:
             gen.problem(w, "param %r is not a param of the function" % (t["param"],))
@@ -803,14 +1052,91 @@ def check_aux_counts(gen, f, where, req):
         int_target(gen, c["count"], w, req, "aux_counts[%d] count" % k)
 
 
+def check_sizes(gen, f, where, req):
+    """`sizes` (audit-p3-f6b SN-SIZE, W2-GEN): {"address": k}, a descriptor entry's size call (the entry decides the
+    dims only it can compute; FunctionLayout.sizes_slot)."""
+    if "sizes" not in f:
+        return
+    s = f["sizes"]
+    if req.layout != "descriptor" or not isinstance(s, dict) or set(s) != {"address"} or not gen._is_int(s["address"]) \
+            or s["address"] < 0:
+        gen.problem(where, "sizes is {\"address\": k} of a descriptor entry (its size call's dims block)")
+        return
+    req.take("address", s["address"], "sizes")
+
+
+def check_aux_keys(gen, f, where, req):
+    """`aux_keys` (p3-f2b S-DICT, W2-GEN): [{"address": k (a param's {"address": k} pack, a DICT), "keys": {"address":
+    j}, "length": {"int": l}}]: the dict's text keys joined by chr(31), their address and byte count."""
+    items = f.get("aux_keys", [])
+    if not isinstance(items, list):
+        gen.problem(where, "aux_keys is a list of {\"address\", \"keys\", \"length\"}")
+        return
+    lent = {index for p in f["params"] if isinstance(p, dict) for k, index in gen.param_packs(p) if k == "address"}
+    for k, c in enumerate(items):
+        w = "%s aux_keys[%d]" % (where, k)
+        if req.layout != "descriptor" or not isinstance(c, dict) or set(c) != {"address", "keys", "length"} \
+                or not gen._is_int(c.get("address")) or not isinstance(c.get("keys"), dict) \
+                or set(c["keys"]) != {"address"} or not gen._is_int(c["keys"]["address"]):
+            gen.problem(w, "is {\"address\": k, \"keys\": {\"address\": j}, \"length\": {\"int\": l}} (descriptor)")
+            continue
+        if c["address"] not in lent:
+            gen.problem(w, "address %d is no param's {\"address\": k} pack" % c["address"])
+        req.take("address", c["keys"]["address"], "aux_keys[%d] keys" % k)
+        int_target(gen, c["length"], w, req, "aux_keys[%d] length" % k)
+
+
+def check_aux_exact(gen, f, where, req):
+    """`aux_exact` (audit-p3-f2a S-EXACT, W2-GEN): [{"address": k, "flag": {"int": j}}]: a value lent at address k is
+    lent as its exact int64 elements when it is an INTEGERS value, int j set to 1 then."""
+    items = f.get("aux_exact", [])
+    if not isinstance(items, list):
+        gen.problem(where, "aux_exact is a list of {\"address\", \"flag\"}")
+        return
+    lent = {index for p in f["params"] if isinstance(p, dict) for k, index in gen.param_packs(p) if k == "address"}
+    for k, c in enumerate(items):
+        w = "%s aux_exact[%d]" % (where, k)
+        if req.layout != "descriptor" or not isinstance(c, dict) or set(c) != {"address", "flag"} \
+                or not gen._is_int(c.get("address")):
+            gen.problem(w, "is {\"address\": k, \"flag\": {\"int\": j}} (descriptor)")
+            continue
+        if c["address"] not in lent:
+            gen.problem(w, "address %d is no param's {\"address\": k} pack" % c["address"])
+        int_target(gen, c["flag"], w, req, "aux_exact[%d] flag" % k)
+
+
+def check_dim_select(gen, f, where, req):
+    """`dim_select` (p3-f3a N7, W2-GEN): {symbol: {"int": k, "of": [s0, s1]}}: the symbol is s1's value when the
+    param packed at int k is nonzero, else s0's (matmul's m with transpose_a)."""
+    ds = f.get("dim_select", {})
+    kind = "word" if req.layout == "words" else "int"
+    symbols = f.get("dims") or {}
+    if not isinstance(ds, dict):
+        gen.problem(where, "dim_select is {symbol: {\"%s\": k, \"of\": [s0, s1]}}" % kind)
+        return
+    slots = param_int_slots(gen, f, req)
+    for sym, spec in ds.items():
+        w = "%s dim_select %s" % (where, sym)
+        if sym not in symbols:
+            gen.problem(w, "%r is not a symbol of dims" % sym)
+        if not isinstance(spec, dict) or set(spec) != {kind, "of"} or not gen._is_int(spec.get(kind)) \
+                or not isinstance(spec.get("of"), list) or len(spec["of"]) != 2 \
+                or not all(s in symbols and s != sym for s in spec["of"]):
+            gen.problem(w, "is {\"%s\": k, \"of\": [two other symbols of dims]}" % kind)
+            continue
+        if spec[kind] not in slots:
+            gen.problem(w, "reads %s %d, which no param packs" % (kind, spec[kind]))
+
+
 def check_signature_names(gen, f, where):
-    """The JSON signature names exactly the arrays and the params (one "*" at most: keyword-only after it)."""
+    """The JSON signature names exactly the arrays and the params (one "*" at most: keyword-only after it). (W2-GEN: a
+    `part_of` array is a C-only part of another argument: not in Python's signature, p3-f3a N3.)"""
     sig = f["signature"]
     if not isinstance(sig, list) or not all(isinstance(x, str) for x in sig):
         gen.problem(where, "signature is the Python signature's names in order (\"*\": keyword-only after it)")
         return
     names = [x for x in sig if x != "*"]
-    given = [a.get("name") for a in f["arrays"] if isinstance(a, dict)] + \
+    given = [a.get("name") for a in f["arrays"] if isinstance(a, dict) and "part_of" not in a] + \
             [p.get("name") for p in f["params"] if isinstance(p, dict)]
     if sig.count("*") > 1 or sorted(names) != sorted(str(x) for x in given) or len(set(names)) != len(names):
         gen.problem(where, "signature %s names other values than the arrays and params" % sig)
@@ -886,32 +1212,71 @@ def manifest_function(gen, f):
             "devices": list(f["devices"]), "modes": list(f["modes"]), "c_pending": f.get("c_pending"),
             "signature": signature, "params": params,
             "arrays": [manifest_array(a) for a in f["arrays"]],
-            "outputs": [dict({"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),
-                              "rank": output_rank(o), "conditional": "when" in o},
-                             # lane P3-F9 SN 5: how an adapter decodes a U8 output's bytes ("json")
-                             **({"text": o["text"]} if "text" in o else {}))
-                        for o in f["outputs"] if not o.get("hidden")],
+            "outputs": [manifest_output(f, o) for o in f["outputs"] if not o.get("hidden")],
             "takes_estimator": bool(f.get("takes_estimator")), "result_object": bool(f.get("result_object")),
+            # W2-GEN (audit-p3-f3b SN2): every visible output is a field of the RESULT the entry mints
+            "entry_result": bool(f.get("entry_result")),
             "fixture": f.get("fixture")}
+
+
+def manifest_output(f, o):
+    """An output's manifest entry (W2-GEN: the entry / list / per-item / sparse / count-axis / shape-of / positions
+    marks the adapters read; rank "any" when the call decides it)."""
+    out = {"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),
+           "rank": output_rank(o), "conditional": "when" in o}
+    if "text" in o:
+        out["text"] = o["text"]  # lane P3-F9 SN 5: how an adapter decodes a U8 output's bytes ("json")
+    for key in ("entry", "list", "sparse", "positions"):
+        if o.get(key):
+            out[key] = True
+    for key in ("per_item", "count_axis", "shape_of"):
+        if key in o:
+            out[key] = o[key]
+    return out
 
 
 def manifest_array(a):
     """An array's manifest entry: its rank an int 0 .. RANK_MAX, or [1, 2] for "[n] or [n,k]" (the NN surface's
-    C54 form: docs/plans/C_LIBRARY_NN_SURFACE.md), `inplace` (the call writes the caller's buffer) and the dtypes
-    the core casts (`cast_from`, default all four when `cast` is given)."""
+    C54 form: docs/plans/C_LIBRARY_NN_SURFACE.md), [2, 3] for "[a,b] or [a,b,c]", "any" for "[...]" (W2-GEN),
+    `inplace` (the call writes the caller's buffer) and the dtypes the core casts (`cast_from`, default all four when
+    `cast` is given); W2-GEN: the ARRAY LIST marks, the sparse rule, none_positional, part_of."""
     rank = shape_dims(a["shape"])[0]
-    return {"name": a["name"], "role": a["role"], "dtypes": list(a["dtypes"]), "cast": a.get("cast"),
-            "cast_from": list(a.get("cast_from", MEMBER_DTYPES)) if "cast" in a else [],
-            "shape": a["shape"], "rank": [1, 2] if rank == RANK_1_OR_2 else rank,
-            "optional": bool(a.get("optional")), "inplace": bool(a.get("inplace")),
-            # audit-p3-f9 SN A3: R / Julia / Fortran-order callers pass their native matrices with no copy
-            "order": a.get("order", "C")}
+    out = {"name": a["name"], "role": a["role"], "dtypes": list(a["dtypes"]), "cast": a.get("cast"),
+           "cast_from": list(a.get("cast_from", MEMBER_DTYPES)) if "cast" in a else [],
+           "shape": a["shape"],
+           "rank": {RANK_1_OR_2: [1, 2], RANK_2_OR_3: [2, 3], RANK_ANY: "any"}.get(rank, rank),
+           "optional": bool(a.get("optional")), "inplace": bool(a.get("inplace")),
+           # audit-p3-f9 SN A3: R / Julia / Fortran-order callers pass their native matrices with no copy
+           "order": a.get("order", "C")}
+    if a.get("any_rank"):
+        out["any_rank"] = True
+    if a.get("list"):
+        out["list"] = True
+        out["named"] = bool(a.get("named"))
+        out["same_rows"] = a.get("same_rows", True)
+        out["min_items"] = a.get("min_items", 1)
+        if "max_items" in a:
+            out["max_items"] = a["max_items"]
+    if "sparse" in a:
+        out["sparse"] = dict(a["sparse"])
+    if a.get("none_positional"):
+        out["none_positional"] = True
+    if "default_python" in a:
+        out["default_python"] = a["default_python"]  # an adapter passes nothing for it: the C default is Python's
+    if "part_of" in a:
+        out["part_of"] = a["part_of"]
+    return out
 
 
 def output_rank(o):
-    if o["kind"] == "scalar" or o.get("shape") is None:
-        return 0 if o["kind"] == "scalar" else 1
-    return shape_dims(o["shape"])[0]
+    if o["kind"] == "scalar":
+        return 0
+    if o.get("shape") is None:
+        # (W2-GEN: an entry output with no shape, or a shape_of output: its rank is the call's)
+        # (and a per_item output's: its item's rank)
+        return "any" if o.get("entry") or "shape_of" in o or "per_item" in o else 1
+    rank = shape_dims(o["shape"])[0]
+    return "any" if rank == RANK_ANY else rank
 
 
 # ---- THE TABLE (core/function_schema_table.mojo; F0 SHARED NEEDS "R2")
@@ -929,14 +1294,36 @@ from core.member_schema_types import (
 %s
 )
 from core.function_call import (
-    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64,
-    FUNCTION_DTYPE_I32, FUNCTION_DTYPE_I64, FUNCTION_DTYPE_LABELS, FUNCTION_RANK_1_OR_2,
+    FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec,
+%s
 )
 '''
 
-#: the dtype mask words of core/function_call.mojo (F0's, imported by the table, never declared here)
+#: the dtype mask words of core/function_call.mojo (F0's, imported by the table, never declared here; W2-GEN: THE ONE
+#: dtype table's, imported only when some array names them: `function_imports`)
 ARRAY_DTYPE_NAMES = {"F32": "FUNCTION_DTYPE_F32", "F64": "FUNCTION_DTYPE_F64", "I32": "FUNCTION_DTYPE_I32",
-                     "I64": "FUNCTION_DTYPE_I64", "labels": "FUNCTION_DTYPE_LABELS"}
+                     "I64": "FUNCTION_DTYPE_I64", "labels": "FUNCTION_DTYPE_LABELS", "U8": "FUNCTION_DTYPE_U8",
+                     "text": "FUNCTION_DTYPE_TEXT", "BF16": "FUNCTION_DTYPE_BF16", "U32": "FUNCTION_DTYPE_U32",
+                     "I8": "FUNCTION_DTYPE_I8", "C64": "FUNCTION_DTYPE_C64", "C128": "FUNCTION_DTYPE_C128"}
+
+
+def function_imports(functions):
+    """The core/function_call.mojo words the table uses (W2-GEN: the four first dtypes, LABELS and RANK_1_OR_2 as
+    before; a newer dtype mask word or rank word only when an array or output names it, so a table without them
+    compiles against a core that has not declared them yet)."""
+    names = {"FUNCTION_DTYPE_F32", "FUNCTION_DTYPE_F64", "FUNCTION_DTYPE_I32", "FUNCTION_DTYPE_I64",
+             "FUNCTION_DTYPE_LABELS", "FUNCTION_RANK_1_OR_2"}
+    for f in functions:
+        for a in f["arrays"]:
+            names |= {ARRAY_DTYPE_NAMES[d] for d in a["dtypes"]}
+            names |= {ARRAY_DTYPE_NAMES[d] for d in a.get("cast_from", ())}
+            rank = shape_dims(a["shape"])[0]
+            if rank in (RANK_2_OR_3, RANK_ANY):
+                names.add(rank_word(rank))
+        if any(output_rank(o) == "any" for o in f["outputs"]):
+            names.add("FUNCTION_RANK_ANY")
+    names = sorted(names)
+    return "\n".join("    " + ", ".join(names[i:i + 4]) + "," for i in range(0, len(names), 4))
 
 
 def array_mask(dtypes):
@@ -1009,17 +1396,27 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.dim_slots.append(%d)" % (next(iter(pack.values())) if pack else -1))
     if f.get("dim_params"):
         # the F0 audit: a symbol a packed int param gives (else its fallback symbol's value); one entry per symbol
+        # (audit-p3-f6a N4: {"fallback": sym} alone gives slot -1 with the fallback)
         for sym in dims:
             spec = f["dim_params"].get(sym)
-            slot = next(x for key, x in spec.items() if key != "fallback") if spec else -1
+            slot = spec.get("word" if req["layout"] == "words" else "int", -1) if spec else -1
             fb = spec.get("fallback") if spec else None
             out.append("    lay.dim_param_slots.append(%d)" % slot)
             out.append("    lay.dim_fallback.append(%d)" % (dims.index(fb) if fb is not None else -1))
+    if f.get("dim_select"):
+        # p3-f3a N7 (W2-GEN; FunctionLayout.dim_select_slot / _first / _second, one entry per symbol, -1 none)
+        ik = "word" if req["layout"] == "words" else "int"
+        for sym in dims:
+            spec = f["dim_select"].get(sym)
+            out.append("    lay.dim_select_slot.append(%d)" % (spec[ik] if spec else -1))
+            out.append("    lay.dim_select_first.append(%d)" % (dims.index(spec["of"][0]) if spec else -1))
+            out.append("    lay.dim_select_second.append(%d)" % (dims.index(spec["of"][1]) if spec else -1))
     for k, a in enumerate(f["arrays"]):
         rank, symbols = shape_dims(a["shape"])
         v = "a%d" % k
         out.append("    var %s = FunctionArraySpec(String(%s), %s, %d, %s, %d)" % (
-            v, gen.mojo_str(a["name"]), array_mask(a["dtypes"]), abi[a["cast"]] if "cast" in a else -1,
+            v, gen.mojo_str(a["name"]), array_mask(a["dtypes"]),
+            gen.dtype_code(abi, a["cast"]) if "cast" in a else -1,
             rank_word(rank), next(iter(a["pack"].values()))))
         out.append("    %s.role = String(%s)" % (v, gen.mojo_str(a["role"])))
         if a.get("optional"):
@@ -1041,6 +1438,28 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.column_major = True" % v)  # audit-p3-f9 SN A3 (FunctionArraySpec.column_major)
         if "rank_pack" in a:
             out.append("    %s.rank_slot = %d" % (v, next(iter(a["rank_pack"].values()))))  # P3-F9 SN 7
+        if "extents_pack" in a:
+            out.append("    %s.extents_slot = %d" % (v, next(iter(a["extents_pack"].values()))))  # audit-p3-f3b SN1
+        if "sparse" in a:
+            out.append("    %s.sparse = True" % v)  # audit-p3-f7 R2-1 / audit-p3-f2a S-CSR
+        if a.get("any_rank"):
+            # p3-f3a N9 (W2-CORE's FunctionArraySpec.any_rank): a list's items carry their shape block; a plain array
+            # binds its declared shape's symbols only when the given rank equals it
+            out.append("    %s.any_rank = True" % v)
+        if a.get("list"):
+            # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; FunctionArraySpec, W2-CORE)
+            out.append("    %s.list = True" % v)
+            if a.get("named"):
+                out.append("    %s.named = True" % v)
+            if a.get("same_rows", True) is False:
+                out.append("    %s.same_rows = False" % v)
+            if a.get("min_items", 1) != 1:
+                out.append("    %s.min_items = %d" % (v, a["min_items"]))
+            if "max_items" in a:
+                out.append("    %s.max_items = %d" % (v, a["max_items"]))
+            if "min_text" in a:
+                out.append("    %s.min_text = %s" % (v, texts.add("%s_%s_MIN" % (tname, gen._what(a["name"])),
+                                                                  a["min_text"])))
         if "mismatch_text" in a:
             # lane P3-F1 S3 (FunctionArraySpec.mismatch_text / mismatch_dims / mismatch_texts)
             mt = a["mismatch_text"]
@@ -1057,14 +1476,19 @@ def layout_lines(gen, i, f, abi, texts):
     for k, o in enumerate(f["outputs"]):
         v = "o%d" % k
         dims_o = shape_dims(o["shape"]) if o.get("shape") is not None else None
-        out.append("    var %s = FunctionOutputSpec(String(%s), %d, %d, %d, %d)" % (
-            v, gen.mojo_str(o["name"]), gen.OUTPUT_KINDS[o["kind"]], abi[o["dtype"]], output_rank(o),
+        rank_o = output_rank(o)
+        out.append("    var %s = FunctionOutputSpec(String(%s), %d, %d, %s, %d)" % (
+            v, gen.mojo_str(o["name"]), gen.OUTPUT_KINDS[o["kind"]], output_code(gen, abi, o["dtype"]),
+            # (W2-GEN: a rank the call decides, an entry field's "[...]" or a shape_of output: FUNCTION_RANK_ANY)
+            "FUNCTION_RANK_ANY" if rank_o == "any" else str(rank_o),
             next(iter(o["pack"].values())) if "pack" in o else -1))
         if o.get("result"):
             out.append("    %s.from_result = True" % v)
+        if o.get("entry"):
+            out.append("    %s.by_entry = True" % v)  # audit-p3-f3b SN2 (FunctionOutputSpec.by_entry)
         if "capacity" in o:
             out.append("    %s.capacity_slot = %d" % (v, next(iter(o["capacity"].values()))))
-        if dims_o is not None:
+        if dims_o is not None and dims_o[0] != RANK_ANY:
             out += axes_lines(v, dims_o[1], dims)
         if "elements" in o:
             out.append("    %s.elements = %d" % (v, o["elements"]))
@@ -1076,12 +1500,32 @@ def layout_lines(gen, i, f, abi, texts):
                 if o["kind"] == "data":
                     # an ARRAY's rows come from its dim0 (`function_output_shape`), a DATA output's from bound_dim
                     out.append("    %s.bound_dim = %d" % (v, dims.index(m.group(2))))
-                if m.group(3):
+                if m.group(3) and m.group(3).isdigit():
                     out.append("    %s.bound_mul = %d" % (v, int(m.group(3))))
+                elif m.group(3):
+                    # audit-p3-f8 R2-F8c (FunctionOutputSpec.bound_mul_dim): "n * k", a symbol multiplier
+                    out.append("    %s.bound_mul_dim = %d" % (v, dims.index(m.group(3))))
                 if m.group(4):
                     out.append("    %s.bound_div = %d" % (v, int(m.group(4))))
                 if m.group(5):
                     out.append("    %s.bound_add = %d" % (v, int(m.group(5))))
+        if "bound_plus" in o:
+            # audit-new-biomed SN-1 (FunctionOutputSpec.bound_dim2): rows + dims[bound_dim2]
+            out.append("    %s.bound_dim2 = %d" % (v, dims.index(o["bound_plus"])))
+        if o.get("count_axis"):
+            out.append("    %s.count_axis = %d" % (v, o["count_axis"]))  # new-csp 2 (FunctionOutputSpec.count_axis)
+        if "per_item" in o:
+            # THE ARRAY LIST (FunctionOutputSpec.per_item: the list array's index; dtype -1 "as_item")
+            out.append("    %s.per_item = %d" % (v, [a["name"] for a in f["arrays"]].index(o["per_item"])))
+        if "shape_of" in o:
+            # audit-p3-f3a S-SHAPE-OF (FunctionOutputSpec.shape_of: the array's index)
+            out.append("    %s.shape_of = %d" % (v, [a["name"] for a in f["arrays"]].index(o["shape_of"])))
+        for j, n in enumerate(o.get("notices", [])):
+            # audit-p3-f1b ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / notice_categories / notice_texts)
+            out.append("    %s.notice_bits.append(%d)" % (v, n["bit"]))
+            out.append("    %s.notice_categories.append(%d)" % (v, NOTICE_CATEGORIES[n["category"]]))
+            out.append("    %s.notice_texts.append(String(%s))" % (v, texts.add("%s_%s_NOTICE%d" % (
+                tname, gen._what(o["name"]), j), n["text"])))
         if "when" in o:
             w = o["when"]
             slot = next(w[key] for key in ("int", "word") if key in w)
@@ -1112,20 +1556,49 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.takes_estimator = True")
     at = "word" if req["layout"] == "words" else "address"
     ik = "word" if req["layout"] == "words" else "int"
-    for t in f.get("texts", []):
+    for k, t in enumerate(f.get("texts", [])):
         # the F0 audit: a TEXT param lent by address (core/function_call.mojo FunctionTextSpec(param, slot, length))
-        out.append("    lay.texts.append(FunctionTextSpec(String(%s), %d, %d))" % (
-            gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
+        if "count" in t:
+            # audit-p3-f2b SN5 (FunctionTextSpec.count_slot): the item count of a TEXTS value
+            out.append("    var t%d = FunctionTextSpec(String(%s), %d, %d)" % (
+                k, gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
+            out.append("    t%d.count_slot = %d" % (k, t["count"][ik]))
+            out.append("    lay.texts.append(t%d^)" % k)
+        else:
+            out.append("    lay.texts.append(FunctionTextSpec(String(%s), %d, %d))" % (
+                gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
     for c in f.get("aux_counts", []):
         out.append("    lay.aux_count_index.append(%d)" % c["address"])
         out.append("    lay.aux_count_slot.append(%d)" % c["count"]["int"])
+    # W2-GEN: the entry-minted RESULT (audit-p3-f3b SN2), the size call (audit-p3-f6b SN-SIZE), a DICT's text keys
+    # (p3-f2b S-DICT), an exact INTEGERS value (audit-p3-f2a S-EXACT) (FunctionLayout fields, W2-CORE)
+    if f.get("entry_result"):
+        out.append("    lay.entry_result = True")
+    if "sizes" in f:
+        out.append("    lay.sizes_slot = %d" % f["sizes"]["address"])
+    for c in f.get("aux_keys", []):
+        out.append("    lay.aux_keys_index.append(%d)" % c["address"])
+        out.append("    lay.aux_keys_slot.append(%d)" % c["keys"]["address"])
+        out.append("    lay.aux_keys_length.append(%d)" % c["length"]["int"])
+    for c in f.get("aux_exact", []):
+        out.append("    lay.aux_exact_index.append(%d)" % c["address"])
+        out.append("    lay.aux_exact_slot.append(%d)" % c["flag"]["int"])
     out.append("    return lay^")
     return out
 
 
+def output_code(gen, abi, dtype):
+    """An output dtype's code (THE ONE dtype table: core/member_abi.mojo's MEMBER_ word when declared; "as_item" -1)."""
+    if dtype in abi:
+        return abi[dtype]
+    return OUTPUT_CODES[dtype]
+
+
 def rank_word(rank):
-    """An array spec's rank as the table writes it: the number, or F0's FUNCTION_RANK_1_OR_2 for "[n] or [n,k]"."""
-    return "FUNCTION_RANK_1_OR_2" if rank == RANK_1_OR_2 else str(rank)
+    """An array spec's rank as the table writes it: the number, or F0's FUNCTION_RANK_1_OR_2 for "[n] or [n,k]"
+    (W2-GEN: FUNCTION_RANK_2_OR_3, FUNCTION_RANK_ANY)."""
+    return {RANK_1_OR_2: "FUNCTION_RANK_1_OR_2", RANK_2_OR_3: "FUNCTION_RANK_2_OR_3",
+            RANK_ANY: "FUNCTION_RANK_ANY"}.get(rank, str(rank))
 
 
 def axes_lines(v, symbols, dims):
@@ -1162,7 +1635,8 @@ def mojo_text(gen, functions, abi, digest):
     for i, f in enumerate(functions):
         bodies += params_lines(gen, i, f, texts)
         bodies += layout_lines(gen, i, f, abi, texts)
-    out = [HEAD % gen.head_imports(), "comptime FUNCTION_SCHEMA_COUNT = %d" % len(functions),
+    out = [HEAD % (gen.head_imports(), function_imports(functions)),
+           "comptime FUNCTION_SCHEMA_COUNT = %d" % len(functions),
            "# The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).",
            "comptime FUNCTION_SCHEMA_HASH = %d" % digest,
            "# The table index of each function (by its public path)."]
@@ -1314,24 +1788,56 @@ def check_case(gen, c, w, paths):
     for v in c.get("values", []):
         if not gen._keys(v, CASE_VALUE_KEYS, w + " value") or v.get("kind") not in CASE_KINDS \
                 or not isinstance(v.get("key"), str):
-            gen.problem(w, "a value is {key, kind (%s), number | integer | text | tuple}" % " / ".join(CASE_KINDS))
+            gen.problem(w, "a value is {key, kind (%s), number | integer | text | tuple | texts | integers}"
+                        % " / ".join(CASE_KINDS))
             ok = False
         elif v["kind"] == "numbers" and not (isinstance(v.get("tuple"), list) and all(gen._is_num(x)
                                                                                      for x in v["tuple"])):
             gen.problem(w, "a numbers value gives its tuple")
             ok = False
+        elif v["kind"] == "texts" and not (isinstance(v.get("texts"), list) and all(isinstance(x, str)
+                                                                                   for x in v["texts"])):
+            # W2-GEN (audit-p3-f4 S-SIG-CASE): MOJOLEARN_VALUE_TEXTS
+            gen.problem(w, "a texts value gives its texts (a list of strings)")
+            ok = False
+        elif v["kind"] == "integers" and not (isinstance(v.get("integers"), list) and all(gen._is_int(x)
+                                                                                         for x in v["integers"])):
+            # W2-GEN (audit-p3-f6b SN-INTS): MOJOLEARN_VALUE_INTEGERS
+            gen.problem(w, "an integers value gives its integers (a list of ints)")
+            ok = False
     for a in c.get("arrays", []):
         if not gen._keys(a, CASE_ARRAY_KEYS, w + " array") or a.get("dtype") not in CASE_C_TYPES \
                 or not gen._is_int(a.get("rows")) or not gen._is_int(a.get("cols", 0)) \
                 or not isinstance(a.get("data"), list) or not isinstance(a.get("key"), str):
-            gen.problem(w, "an array is {key, dtype (F32 / F64 / I32 / I64), rows, cols (0: a vector), data}")
+            gen.problem(w, "an array is {key, dtype (%s), rows, cols (0: a vector), data, shape}"
+                        % " / ".join(CASE_C_TYPES))
             ok = False
-        elif len(a["data"]) != a["rows"] * max(a.get("cols", 0), 1):
-            gen.problem(w, "array %s holds %d elements, rows x cols is %d" % (a["key"], len(a["data"]),
-                                                                              a["rows"] * max(a.get("cols", 0), 1)))
+            continue
+        shape = a.get("shape")
+        if shape is not None and (not isinstance(shape, list) or len(shape) > RANK_MAX
+                                  or not all(gen._is_int(x) and x >= 0 for x in shape)):
+            # W2-GEN (audit-p3-f6b SN-CASE-RANK): the extents, rank 0 .. 8; rows / cols stay the flat view
+            gen.problem(w, "array %s's shape is a list of at most %d extents" % (a["key"], RANK_MAX))
+            ok = False
+        if a["dtype"] == "TEXT":
+            # audit-p3-f6b SN-TEXT: rows values; cols their UTF-8 bytes with each NUL
+            nbytes = sum(len(s.encode("utf-8")) + 1 for s in a["data"] if isinstance(s, str))
+            if not all(isinstance(s, str) for s in a["data"]) or len(a["data"]) != a["rows"] or a.get("cols") != nbytes:
+                gen.problem(w, "a TEXT array's data are its rows strings and its cols their bytes with each NUL (%d)"
+                            % nbytes)
+                ok = False
+            continue
+        parts = CASE_DTYPE_PARTS.get(a["dtype"], 1)
+        if len(a["data"]) != parts * a["rows"] * max(a.get("cols", 0), 1):
+            gen.problem(w, "array %s holds %d elements, rows x cols%s is %d" % (
+                a["key"], len(a["data"]), " x 2 (re, im)" if parts == 2 else "",
+                parts * a["rows"] * max(a.get("cols", 0), 1)))
             ok = False
         elif not all(gen._is_number_word(x) for x in a["data"]):
             gen.problem(w, "array %s's data are numbers (\"inf\" / \"-inf\" / \"nan\" for those)" % a["key"])
+            ok = False
+        elif a["dtype"] in ("I32", "I64", "U8", "U32", "I8", "BF16") and not all(gen._is_int(x) for x in a["data"]):
+            gen.problem(w, "array %s's data are integers (dtype %s)" % (a["key"], a["dtype"]))
             ok = False
     elements = sum(len(a.get("data") or []) for a in c.get("arrays", []) if isinstance(a, dict))
     elements += sum(len(x.get("values") or []) for x in c.get("expect", []) if isinstance(x, dict))
@@ -1342,9 +1848,21 @@ def check_case(gen, c, w, paths):
         ok = False
     for x in c.get("expect", []):
         if not gen._keys(x, CASE_EXPECT_KEYS, w + " expect") or not isinstance(x.get("name"), str) \
-                or not isinstance(x.get("values"), list) or not all(gen._is_number_word(v) for v in x["values"]) \
-                or not gen._is_num(x.get("tolerance", 0)):
-            gen.problem(w, "an expectation is {name, values, tolerance (0: the same bits)}")
+                or not isinstance(x.get("values", []), list) \
+                or not all(gen._is_number_word(v) for v in x.get("values", [])) \
+                or not gen._is_num(x.get("tolerance", 0)) or ("values" not in x and "text" not in x):
+            gen.problem(w, "an expectation is {name, values and / or text, tolerance (0: the same bits), dtype, shape}")
+            ok = False
+            continue
+        if "text" in x and not isinstance(x["text"], str):
+            gen.problem(w, "an expectation's text is the TEXT field's exact value")
+            ok = False
+        if "dtype" in x and x["dtype"] not in CASE_C_TYPES:
+            gen.problem(w, "an expectation's dtype is the field's dtype name (%s)" % " / ".join(CASE_C_TYPES))
+            ok = False
+        if "shape" in x and (not isinstance(x["shape"], list) or len(x["shape"]) > RANK_MAX
+                             or not all(gen._is_int(e) and e >= 0 for e in x["shape"])):
+            gen.problem(w, "an expectation's shape is a list of at most %d extents" % RANK_MAX)
             ok = False
     if c.get("refusal") is not None and not isinstance(c["refusal"], str):
         gen.problem(w, "refusal is the exact text, or null (the call succeeds)")
@@ -1357,9 +1875,25 @@ def check_case(gen, c, w, paths):
 def _c_number(gen, x, ctype):
     if isinstance(x, str):
         return {"inf": "INFINITY", "-inf": "(-INFINITY)", "nan": "NAN"}[x]
-    if ctype in ("int32_t", "int64_t"):
-        return ("%dLL" if ctype == "int64_t" else "%d") % int(x)
+    if ctype == "int64_t":
+        return "%dLL" % int(x)
+    if ctype in ("int32_t", "uint8_t", "uint16_t", "uint32_t", "int8_t", "char"):
+        return "%d" % int(x)
     return ("%rf" if ctype == "float" else "%r") % float(x)
+
+
+def _text_bytes(texts):
+    """The bytes of TEXT values back to back, each followed by its NUL (THE TEXT form, decision (a) / audit-p3-f6b
+    SN-TEXT), as C integers."""
+    out = []
+    for s in texts:
+        out += list(s.encode("utf-8")) + [0]
+    return out
+
+
+def _array_data(a):
+    """A case array's C elements: a TEXT array's bytes, else its data."""
+    return _text_bytes(a["data"]) if a["dtype"] == "TEXT" else a["data"]
 
 
 def cases_c_text(gen, cases, digest):
@@ -1378,24 +1912,39 @@ def cases_c_text(gen, cases, digest):
         values, arrays, expect = c.get("values", []), c.get("arrays", []), c.get("expect", [])
         fields = [cs(c["function"]), cs(c["fixture"]), str(len(values))]
         if values:
-            tuples = []
+            tuples, texts_c, counts = [], [], []
             for j, v in enumerate(values):
+                text = cs(v["text"]) if isinstance(v.get("text"), str) else "0"
+                count = int(v.get("integer", 0))
                 if v["kind"] == "numbers":
                     out.append("static const double %s_T%d[] = {%s};" % (p, j, ", ".join(
                         _c_number(gen, x, "double") for x in v["tuple"])))
                     tuples.append("%s_T%d" % (p, j))
+                    count = len(v["tuple"])
+                elif v["kind"] == "integers":
+                    # W2-GEN (MOJOLEARN_VALUE_INTEGERS 11): integers[i] the count, tuples[i] the int64 elements
+                    out.append("static const int64_t %s_T%d[] = {%s};" % (p, j, ", ".join(
+                        "%dLL" % x for x in v["integers"]) or "0"))
+                    tuples.append("(const double *)%s_T%d" % (p, j))
+                    count = len(v["integers"])
+                elif v["kind"] == "texts":
+                    # W2-GEN (MOJOLEARN_VALUE_TEXTS 12): integers[i] the count, texts[i] the values NUL-ended back to back
+                    out.append("static const char %s_X%d[] = {%s};" % (p, j, ", ".join(
+                        str(b) for b in _text_bytes(v["texts"])) or "0"))
+                    text = "%s_X%d" % (p, j)
+                    tuples.append("0")
+                    count = len(v["texts"])
                 else:
                     tuples.append("0")
+                texts_c.append(text)
+                counts.append(count)
             out += ["static const char *const %s_KEYS[] = {%s};" % (p, ", ".join(cs(v["key"]) for v in values)),
                     "static const int64_t %s_KINDS[] = {%s};" % (p, ", ".join(str(CASE_KINDS[v["kind"]])
                                                                             for v in values)),
                     "static const double %s_NUMBERS[] = {%s};" % (p, ", ".join(
                         _c_number(gen, v.get("number", 0.0), "double") for v in values)),
-                    "static const int64_t %s_INTEGERS[] = {%s};" % (p, ", ".join(
-                        "%dLL" % (len(v["tuple"]) if v["kind"] == "numbers" else int(v.get("integer", 0)))
-                        for v in values)),
-                    "static const char *const %s_TEXTS[] = {%s};" % (p, ", ".join(
-                        cs(v["text"]) if isinstance(v.get("text"), str) else "0" for v in values)),
+                    "static const int64_t %s_INTEGERS[] = {%s};" % (p, ", ".join("%dLL" % n for n in counts)),
+                    "static const char *const %s_TEXTS[] = {%s};" % (p, ", ".join(texts_c)),
                     "static const double *const %s_TUPLES[] = {%s};" % (p, ", ".join(tuples))]
             fields += ["%s_%s" % (p, k) for k in ("KEYS", "KINDS", "NUMBERS", "INTEGERS", "TEXTS", "TUPLES")]
         else:
@@ -1405,7 +1954,7 @@ def cases_c_text(gen, cases, digest):
             for j, a in enumerate(arrays):
                 ctype = CASE_C_TYPES[a["dtype"]][0]
                 out.append("static const %s %s_A%d[] = {%s};" % (ctype, p, j, ", ".join(
-                    _c_number(gen, x, ctype) for x in a["data"])))
+                    _c_number(gen, x, ctype) for x in _array_data(a)) or "0"))
             out += ["static const char *const %s_AKEYS[] = {%s};" % (p, ", ".join(cs(a["key"]) for a in arrays)),
                     "static const void *const %s_ARRAYS[] = {%s};" % (p, ", ".join(
                         "%s_A%d" % (p, j) for j in range(len(arrays)))),
@@ -1421,11 +1970,11 @@ def cases_c_text(gen, cases, digest):
         if expect:
             for j, x in enumerate(expect):
                 out.append("static const double %s_E%d[] = {%s};" % (p, j, ", ".join(
-                    _c_number(gen, v, "double") for v in x["values"]) or "0.0"))
+                    _c_number(gen, v, "double") for v in x.get("values", [])) or "0.0"))
             out += ["static const char *const %s_ENAMES[] = {%s};" % (p, ", ".join(cs(x["name"]) for x in expect)),
                     "static const double *const %s_EVALUES[] = {%s};" % (p, ", ".join(
                         "%s_E%d" % (p, j) for j in range(len(expect)))),
-                    "static const int64_t %s_ECOUNTS[] = {%s};" % (p, ", ".join("%dLL" % len(x["values"])
+                    "static const int64_t %s_ECOUNTS[] = {%s};" % (p, ", ".join("%dLL" % len(x.get("values", []))
                                                                               for x in expect)),
                     "static const double %s_ETOLS[] = {%s};" % (p, ", ".join(
                         _c_number(gen, x.get("tolerance", 0.0), "double") for x in expect))]
@@ -1433,6 +1982,32 @@ def cases_c_text(gen, cases, digest):
         else:
             fields += ["0"] * 4
         fields.append(cs(c["refusal"]) if c.get("refusal") else "0")
+        # W2-GEN (wiring-contracts.md W2-GEN A "Cases", W2-CAPI: function_smoke.c's struct gains these four, in this
+        # order): per array its rank and extents (audit-p3-f6b SN-CASE-RANK; NULL when no array gives "shape"), per
+        # expectation its exact TEXT (p3-f3a N10) and its MOJOLEARN_DTYPE_ code (-1 none; audit-p3-f4 S-SIG-CASE)
+        if any("shape" in a for a in arrays):
+            shapes = []
+            for j, a in enumerate(arrays):
+                if "shape" in a:
+                    out.append("static const int64_t %s_S%d[] = {%s};" % (p, j, ", ".join(
+                        "%dLL" % e for e in a["shape"]) or "0"))
+                    shapes.append("%s_S%d" % (p, j))
+                else:
+                    shapes.append("0")
+            out += ["static const int64_t %s_RANKS[] = {%s};" % (p, ", ".join(
+                        "%dLL" % (len(a["shape"]) if "shape" in a else (2 if a.get("cols", 0) else 1)) for a in arrays)),
+                    "static const int64_t *const %s_SHAPES[] = {%s};" % (p, ", ".join(shapes))]
+            fields += ["%s_RANKS" % p, "%s_SHAPES" % p]
+        else:
+            fields += ["0", "0"]
+        if any("text" in x or "dtype" in x for x in expect):
+            out += ["static const char *const %s_ETEXTS[] = {%s};" % (p, ", ".join(
+                        cs(x["text"]) if isinstance(x.get("text"), str) else "0" for x in expect)),
+                    "static const int64_t %s_EDTYPES[] = {%s};" % (p, ", ".join(
+                        "MOJOLEARN_DTYPE_" + x["dtype"] if "dtype" in x else "-1" for x in expect))]
+            fields += ["%s_ETEXTS" % p, "%s_EDTYPES" % p]
+        else:
+            fields += ["0", "0"]
         rows.append("    {%s}," % ", ".join(fields))
     out += ["", "static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {"]
     out += rows or ["    {0}, /* no case yet: MOJOLEARN_FUNCTION_CASE_COUNT is 0 */"]
@@ -1472,8 +2047,10 @@ def signature_problems(gen, functions):
                             "cannot state it" % f["_path"])
             continue
         names = [a.arg for a in args.args] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
-        if names != f["signature"]:
-            problems.append("%s: Python signature %s, schema %s" % (f["_path"], names, f["signature"]))
+        # (W2-GEN: a part_of array is a C-only part of another argument, p3-f3a N3: not in Python's signature)
+        expected = [n for n in f["signature"] if n not in {a["name"] for a in f["arrays"] if "part_of" in a}]
+        if names != expected:
+            problems.append("%s: Python signature %s, schema %s" % (f["_path"], names, expected))
             continue
         defaults = {}
         first = len(args.args) - len(args.defaults)
@@ -1485,8 +2062,24 @@ def signature_problems(gen, functions):
                 defaults[a.arg] = d
         consts = gen._module_constants(tree)
         for a in f["arrays"]:
+            if "part_of" in a:
+                continue
+            if "default_python" in a:
+                # (W2-GEN: an optional array whose Python default is a value: its text compared as Python reads it)
+                node = defaults.get(a["name"])
+                try:
+                    want = ast.dump(ast.parse(a["default_python"], mode="eval").body)
+                except SyntaxError:
+                    want = None
+                if node is None or want != ast.dump(node):
+                    problems.append("%s(%s): Python default %s, schema default_python %r" % (
+                        f["_path"], a["name"], ast.unparse(node) if node is not None else "none",
+                        a["default_python"]))
+                continue
             has_none = isinstance(defaults.get(a["name"]), ast.Constant) and defaults[a["name"]].value is None
-            if bool(a.get("optional")) != has_none:
+            if bool(a.get("optional")) != has_none and not (a.get("optional") and a.get("none_positional")
+                                                            and a["name"] not in defaults):
+                # (audit-p3-f4 SN-NP: an optional array Python takes positionally with no default, accepting None)
                 problems.append("%s(%s): optional %s, Python default %s" % (
                     f["_path"], a["name"], bool(a.get("optional")),
                     ast.unparse(defaults[a["name"]]) if a["name"] in defaults else "none"))

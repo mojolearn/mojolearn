@@ -1,6 +1,6 @@
 # Mojolearn for Go
 
-The Go package `mojolearn` gives Go programs the estimators and functions of the Mojolearn core library
+Beta. The Go package `mojolearn` gives Go programs the estimators and functions of the Mojolearn core library
 (`libmojolearn_core`) through its C interface, with cgo and the standard library only.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
@@ -62,8 +62,10 @@ first call returns an `ImportError` naming both.
 
 ## What is copied, and when
 
-- An input array (X, y, sample weights, an array or tuple parameter, a function's arrays) is passed where it is,
-  for the one call that reads it: the library keeps no pointer to it after the call returns. A float32 X is read as
+- An input array (X, y, sample weights, a method's array keyword, a function's arrays) is passed where it is,
+  for the one call that reads it: the library keeps no pointer to it after the call returns. An array or integers
+  value given to a constructor or `SetParams` is LENT instead: kept, not copied, for the model's life (the model
+  pins it until `Close` or until `SetParams` replaces it), so it is not changed meanwhile. A float32 X is read as
   it is; float64, int32 or int64 data is converted once inside the library, for that call. Nothing is copied on
   the Go side; the per-call allocations are the C copies of the names (strings), a few small argument lists (one
   word per named value given) and the output arrays.
@@ -78,7 +80,10 @@ first call returns an `ImportError` naming both.
   training output (`FitTransform`, `FitPredict`) is sized from the new X before the fit, so a refit on wider data is
   sized right.
 - A method whose outputs are known only after the call (a splitter's folds, `GetFeatureNamesOut`, a container's
-  `Items` and `At`) returns `Outputs`, each field copied once out of the library's result.
+  `Items` and `At`) returns `Outputs`, each field copied once out of the library's result; a method Python answers
+  with a tuple (`Kneighbors`) returns its parts, each copied once out of the result.
+- A function's `out=` option (`Dst`) has the library write that output into the caller's array: nothing allocated.
+- `NewTimes` converts datetimes once into int64 nanoseconds.
 - `Save` copies each fitted block (and a classifier's classes) once into Go bytes; `Restore<Estimator>` hands them
   back where they are. `MarshalBinary` / `WriteFile` give the model file the Python package's `save` writes, built
   by the library; `Load<Estimator>` / `Load<Estimator>File` read it back (one copy: the file's bytes).

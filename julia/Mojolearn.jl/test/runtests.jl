@@ -557,9 +557,8 @@ end
         @test length(made) == 1 && made[1] isa LinearRegression && made[1] !== inner
         foreach(close, made)
         close(twin)
-        # the class of a model the core hands back (a handle-valued attribute answers its family): the one nested model
-        # of that family the outer model was made with
-        @test Mojolearn._state_class(outer, inner.family) === :LinearRegression
+        # the class of a model the core hands back (ABI 11: mojolearn_estimator_class names the state's class; W2-GEN)
+        @test Mojolearn._state_class_name(inner.handle) === :LinearRegression
     end
 end
 

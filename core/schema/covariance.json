@@ -46,7 +46,7 @@
            {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
-        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]",
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true,
          "note": "query 2 is COV_QUERY_PRECISION (core/covariance_member.mojo): precision_ when stored, else pinvh(covariance_) (the same words)."}
       ],
       "attributes": [
@@ -102,7 +102,7 @@
            {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
-        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]"}
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
@@ -155,7 +155,7 @@
            {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
-        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]"}
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
@@ -205,7 +205,7 @@
            {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
-        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]"}
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},

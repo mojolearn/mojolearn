@@ -90,7 +90,14 @@ READ_CODES = {"SCHEMA_IGNORED": 0, "SCHEMA_TRUTHY": 1, "SCHEMA_NUMBER": 2, "SCHE
 READING_KEYS = {"estimator": {"roles", "needs", "role_text", "need_texts", "default_estimator", "fitted",
                               "prefit_when"},
                 "estimator_list": {"roles", "needs", "role_text", "need_texts", "named", "allow"},
-                "param_grid": {"distributions"}, "scorer": {"multi"}, "cv": set(), "program": set()}
+                # (W2-GEN, p3-f2a S8 / V3 validation: a function's cv param refuses a specification of another role in
+                # the class's words: core/member_schema.mojo reads p.est_roles on a CV param; its handle travels by the
+                # param's {"int": k} pack, audit-p3-f8 R1-F8a')
+                "param_grid": {"distributions"}, "scorer": {"multi"}, "cv": {"roles", "role_text"}, "program": set(),
+                # audit-p3-n-mixbayes R2-B / R1-B (W2-GEN): a hook whose value may be a specification's handle reads
+                # it itself (value.nested): its roles are emitted as an estimator's (`reading_lines`); the manifest
+                # says "reading": "hook" only for such a hook (`manifest_reading`)
+                "hook": {"roles"}}
 #: the values of `fitted` (C46) and `allow` (C47)
 FITTED = ("clone", "prefit")
 LIST_ALLOW = ("drop", "passthrough")
@@ -98,10 +105,14 @@ LIST_ALLOW = ("drop", "passthrough")
 NEEDS = ("fit", "predict", "predict_proba", "decision_function", "score", "transform", "inverse_transform",
          "partial_fit", "score_samples", "sample_weight", "classifier", "multi_output", "coef_",
          "feature_importances_", "export", "import", "return_std")
-STAGE_CODES = {"construct": 0, "fit": 1, "fit_xy": 2, "fit_data": 3, "fit_x": 4, "call": 5}
+STAGE_CODES = {"construct": 0, "fit": 1, "fit_xy": 2, "fit_data": 3, "fit_x": 4, "call": 5,
+               # audit-p3-n-geo S-A (W2-GEN; CORE's SCHEMA_STAGE_UNFITTED_CALL): checked at construction, its refusal
+               # is the state's call refusal until its first fit replaces it (VariogramModel's unfitted variogram)
+               "unfitted_call": 6}
 STAGES = {s: "SCHEMA_STAGE_" + s.upper() for s in STAGE_CODES}
 # the order in which a fit reaches the stages (C11: FIT -> X shape -> FIT_X -> ... -> FIT_XY -> FIT_DATA; call after)
-STAGE_ORDER = {"construct": 0, "fit": 1, "fit_x": 2, "fit_xy": 3, "fit_data": 4, "call": 5}
+# (unfitted_call reads the named values only, at construction: its order is construct's)
+STAGE_ORDER = {"construct": 0, "fit": 1, "fit_x": 2, "fit_xy": 3, "fit_data": 4, "call": 5, "unfitted_call": 0}
 PACKS = {"word": "SCHEMA_PACK_WORD", "word_bits": "SCHEMA_PACK_WORD_BITS", "slot": "SCHEMA_PACK_SLOT",
          "append_slot": "SCHEMA_PACK_APPEND_SLOT", "words": "SCHEMA_PACK_WORDS", "split32": "SCHEMA_PACK_SPLIT32",
          "word_and_bits": "SCHEMA_PACK_WORD_AND_BITS", "count_tail": "SCHEMA_PACK_COUNT_TAIL",
@@ -151,8 +162,23 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
 #: outputs' (core/function_call.mojo FUNCTION_OUTPUT_*: the order of spec 4.2 "kind")
 OUTPUT_KINDS = {"scalar": 0, "array": 1, "data": 2}
-METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc"}
-OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels")
+METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
+                      # W2-GEN: a RESULT output whose rank the call decides (audit-p3-n-geo S-B: "rank": "call"); the
+                      # 0-based position mark of decision (m) (audit-a3-r SN3: R / Julia convert at the boundary)
+                      "rank", "positions"}
+#: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
+OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
+#: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
+#: write when core/member_abi.mojo does not declare its MEMBER_ word yet (W2-CORE adds them; `dtype_code`)
+DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "text": 5, "F16": 6, "BF16": 7, "U32": 9,
+               "I8": 10, "C64": 11, "C128": 12, "ESTIMATOR": 13, "NONE": 14, "DATETIME_NS": 15}
+
+
+def dtype_code(abi, name):
+    """The dtype code of `name` (core/member_abi.mojo's MEMBER_<name> when declared, else THE ONE TABLE's)."""
+    if abi is not None and name in abi:
+        return abi[name]
+    return DTYPE_CODES[name]
 OUTPUT_FORMS = {"self": 0, "rows": 1, "scalar": 2,
                 # lane R1 D9: a method whose outputs are data-sized: kept in a RESULT (SCHEMA_OUTPUT_RESULT)
                 "result": 3}
@@ -169,7 +195,15 @@ SCORES = {"member": 0, "accuracy": 1, "r2": 2, "r2_weighted": 3}
 # C29 fixtures (lane cfix-shared: positive_y, one_feature, square and series beside shared and counts; their values
 # are `fixtures()`; lane AUDIT-CFIX: class_y): the code is the index of capi/tests/conformance.h
 # MOJOLEARN_CONFORMANCE_FIXTURES
-FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square": 4, "series": 5, "class_y": 6}
+FIXTURES = {"shared": 0, "counts": 1, "positive_y": 2, "one_feature": 3, "square": 4, "series": 5, "class_y": 6,
+            # W2-GEN (one numbering, in the order the lanes are listed): audit-p3-n-geo S-D (the two-dimensional
+            # kriging classes: X holds the x and y coordinates), audit-p3-n-nlme S1 (NONMEM records: ID, TIME; the
+            # dose column AMT goes through NonlinearMixedEffects' conformance_fit, decision (u)), audit-p3-n-prophet
+            # X4 (a forecaster's series with its time column)
+            "two_features": 7, "records": 8, "series_times": 9,
+            # audit-p3-n-seqss S3 (decision (u): "HMM symbols"): one column of small non-negative integer symbols
+            # (CategoricalHMM's X: the member requires one column, seqmc/seqmc_member.mojo:362)
+            "symbols": 10}
 # C29 skip kinds (lane cfix-shared): the conformance entry's "skip" word and its code in conformance.h `skip_kind`
 # (the C smoke and the R replay read the word or the code, never a text). c_pending / unrouted: refused by name at
 # NEW; no_refusal: served (every case runs) but no parameter refusal the generic case can state
@@ -200,7 +234,10 @@ ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 
                 "new_words": 17, "repeat": 18, "mode_text": 19,
                 # W1C-CORE's (wiring-contracts.md): whether the fit's input was copied by the core's cast (M-NB SN4:
                 # input_copied_), and a NEW state handle made from an export block's spec words (decision (d))
-                "fit_copied": 20, "state": 21}
+                "fit_copied": 20, "state": 21,
+                # W2-GEN (audit-p3-n-rand N-1; CORE's SCHEMA_ATTR_NONE): an attribute whose value is always Python's
+                # None (the copulas' nine): no block, nothing copied
+                "none": 22}
 ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW", "at": "SCHEMA_ATTR_BLOCK_AT",
                      "shape": "SCHEMA_ATTR_SHAPE", "lead": "SCHEMA_ATTR_BLOCK_LEAD", "labels": "SCHEMA_ATTR_LABELS",
                      "column": "SCHEMA_ATTR_COLUMN", "stride": "SCHEMA_ATTR_STRIDE", "columns": "SCHEMA_ATTR_COLUMNS",
@@ -210,10 +247,13 @@ ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW
                      "list": "SCHEMA_ATTR_LIST", "text_codes": "SCHEMA_ATTR_TEXT_CODES",
                      "new_words": "SCHEMA_ATTR_NEW_WORDS", "repeat": "SCHEMA_ATTR_REPEAT",
                      "mode_text": "SCHEMA_ATTR_MODE_TEXT", "fit_copied": "SCHEMA_ATTR_FIT_COPIED",
-                     "state": "SCHEMA_ATTR_STATE"}
+                     "state": "SCHEMA_ATTR_STATE", "none": "SCHEMA_ATTR_NONE"}
 #: pass 3 (lane R1 D12): a list attribute's keys: {"count": n} a fixed count, or {"count_at": i} the float64 word
 #: SCALARS[i]; "step" (item i is block + i * step, default 1); "dtypes" (item i's dtype, default the attribute's)
-LIST_KEYS = {"count", "count_at", "step", "dtypes"}
+LIST_KEYS = {"count", "count_at", "step", "dtypes",
+             # audit-p3-n-prophet X5 (W2-GEN): "cycle": true, item i's dtype is dtypes[i % len] (a dict's name, value
+             # items); "dtypes" may then name "text" (SCHEMA_DTYPE_TEXT 5)
+             "cycle"}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the fit's own label dtype (-1)
 # attribute "as": a float64 word handed to the adapter as an int64 or a bool. "I64" is MEMBER_I64; there is no
@@ -225,9 +265,14 @@ AS_DTYPES = {"I64": None, "BOOL": -2, "I32": None}
 #: (lane W1C-GEN: a dimension may be a count, MultiLabelBinarizer's "X:F32[n,1]", one label count a row)
 #: (audit-p3-m-xcl X3, W1C-CORE's SCHEMA_INPUT_Y_RAW: "y:batch[n,c]", a y handed to the member as the caller gave it:
 #: no float32 cast, no label encoding; F32 / F64 / I32 / I64 / TEXT)
-INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels|batch)\[([a-z0-9,]+)\](\??)$")
+#: (W2-GEN: "X:given[...]" an X handed to the member in the CALLER's dtype, read by a member answering
+#: MEMBER_X_AS_GIVEN: ProphetForecaster's datetime t, Pelt's float64 signal, survival's float64 times; audit-p3-n-prophet
+#: X4, THE ONE GENERAL PAIR; and "X:C64[...]" a complex64 X: the inverse SHT plans, audit-p3-n-sigspec G2. Neither sets a
+#: SCHEMA_INPUT bit: the member's mask decides the cast.)
+INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels|batch|given|C64)\[([a-z0-9,]+)\]"
+                      r"(\??)$")
 SCALAR_RE = re.compile(r"^(h|steps|start|end):(int|int\|None)$")
-OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels)(?:\[([a-z,]+)\])?$")
+OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels|C64)(?:\[([a-z,]+)\])?$")
 VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", "list",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3): a nested estimator, a list of them (named or not)
                "estimator", "estimator_list"}
@@ -238,7 +283,10 @@ MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.
 # carry text_read without being one of them: the forests' min_weight_fraction_leaf, FILE FIX "parse_text")
 TEXT_READ_TEXTS = {"int": "ValueError: invalid literal for int() with base 10: {repr}",
                    "float": "ValueError: could not convert string to float: {repr}"}
-TEXT_READ_DOOR_PARAMS = {"min_weight_fraction_leaf"}
+TEXT_READ_DOOR_PARAMS = {"min_weight_fraction_leaf",
+                         # audit-p3-n-sigspec G1 (W2-GEN): Pelt's pen, the signal door's float(pen) (its own TypeError
+                         # words for an unparsable str)
+                         "pen"}
 # C28: the one numeric_mode and one device wording
 MODE_TEXT = "ValueError: numeric_mode must be fast, identical or None"
 DEVICE_TEXT = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -276,7 +324,12 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # lane AUDIT-W1B: Python's own TypeError when fit(X) is called without y, for a class whose fit is
                   # INHERITED (Python names the defining class, `_GLMBase.fit()`, and its argument, `'Y'` for _PLS);
                   # without it the core says "<Estimator>.fit() missing 1 required positional argument: 'y'"
-                  "fit_missing_y"}
+                  "fit_missing_y",
+                  # W2-GEN (manifest only): the public submodules the class is also exported from (audit-a3-python
+                  # SN1: checked against the old layout while bindings/ exists); an estimator stated by a module-level
+                  # DEF (audit-p3-f8 R2-F8b: make_scorer); a constructor taking the data and fitting
+                  # (audit-p3-n-sigspec T1: WaveletPacket(data, ...))
+                  "modules", "python_def", "construct_input"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -301,6 +354,15 @@ PARAM_KEYS = {
     "hook_default",
     # W1C-CORE's (audit-p3-m-nbr 5): a call-stage param read only by the named methods (SchemaParam.call_ops)
     "call_methods",
+    # W2-GEN: a second stage the param's checks also run at (audit-p3-n-geo S-A); a count_tail list's columns word
+    # (audit-p3-n-mixbayes R2-A); the NEW word a DATETIMES value sets (audit-p3-n-prophet X3); the 0-based position
+    # mark (decision (m), audit-a3-r SN3; manifest only); a keyword taken through the Python def's **kwargs
+    # (audit-p3-f8 R2-F8b); a FUNCTION param that is an output's dst, Python's out= (audit-p3-f3a S-DST-OF; manifest
+    # only); an enum's spellings that are a function module's names (audit-p3-f8 R2-F8g)
+    "also_stage", "cols_word", "datetime_word", "positions", "kwarg", "dst_of", "spellings_of",
+    # W2-GEN (V1 validation, seqmc's 31): a text_read param whose unparsable-str text is the door's own words ("<Class>:
+    # <p> must be a number"), per param (TEXT_READ_DOOR_PARAMS is the by-name list of before)
+    "text_read_door",
     # spec C39 (afam1-e2 A4)
     "pack_also",
     # pack modifiers, beside "pack" (spec 0.8)
@@ -336,7 +398,22 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # (forecast_seq.json predict's X, forecast's X / X_future): the signature check skips them
                "python_unused",
                # lane AUDIT-W1B: a query sized before its call as this other method (query_size_rule)
-               "size_as"}
+               "size_as",
+               # W2-GEN: an X-less query whose dst is d x d, d its op's OUTPUTS width (audit-new-finance 2:
+               # get_precision; SCHEMA_SIZE_SQUARE); manifest only: Python's public name and the keywords it takes by
+               # position (audit-p3-n-mixbayes R2-F, audit-a3-python SN3), a nested dict result built from fields
+               # "a__b" (R2-J), the Python result object a method returns (STL's DecomposeResult: its attributes)
+               "size_square", "python_name", "python_positional", "nested_result", "result_object",
+               # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
+               # entry carries its own mark)
+               "positions",
+               # an input's Python argument name(s) ({"X": ["ID", "TIME"]}, {"y": "durations"}): the signature check reads
+               # them as data, the manifest lets an adapter take the keyword (audit-p3-n-surv G-2)
+               "input_names",
+               # V2 validation: a method Python spells as a MODULE def taking the estimator first (hdbscan's
+               # approximate_predict); a method the Python class does not have yet (GARCH.simulate: served in C, the
+               # Python pass adds it): the signature check reads the def / skips the method
+               "python_function", "python_pending"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -351,7 +428,12 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   "new_words", "repeat_rows_of", "mode_text", "shape_by_word",
                   # W1C-CORE's: the fit's copy flag (input_copied_, M-NB SN4) and a handle-valued attribute (decision
                   # (d): "state": true beside "block", a NEW state the caller owns)
-                  "fit_copied", "state"}
+                  "fit_copied", "state",
+                  # W2-GEN: always Python's None (audit-p3-n-rand N-1); a block of NUL-ended UTF-8 values (audit-p3-n-surv
+                  # SN-TEXT); a dtype each read answers (audit-p3-n-mixbayes R2-G); a state list of ANOTHER family and
+                  # the fitted blocks each item carries (audit-p3-n-surv SN-STATE); Python's composed object of other
+                  # attributes (audit-p3-n-seqss SN6; manifest only); the 0-based position mark (decision (m))
+                  "none", "text_block", "dtype_from_block", "state_family", "state_fitted", "compose", "positions"}
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
 # ab450870a9. AGENTS.md "remove what a change made unnecessary".)
@@ -361,7 +443,10 @@ COND_TESTS = {"in", "not_in", "codes", "not_codes", "truthy", "none", "differs_f
 # ---- placeholders (spec 0.10)
 PLACEHOLDER_RE = re.compile(r"\{([a-z_][a-z0-9_]*(?::[A-Za-z_][A-Za-z0-9_]*)?)\}")
 # {int}: str(int(v)) (spec C38, afam1-e2 A3; core/member_schema.mojo `schema_format_at`)
-EVERY_TEXT = {"repr", "str", "type", "estimator", "repr_float", "repr_int", "fixed6", "int"}
+EVERY_TEXT = {"repr", "str", "type", "estimator", "repr_float", "repr_int", "fixed6", "int",
+              # audit-p3-n-seqss SN3 (c) (W2-GEN): {method} the calling method's name, filled by the core on a no-fit
+              # state's call-stage refusal ("KalmanFilter.{method}: ...")
+              "method"}
 
 
 class SchemaError(Exception):
@@ -453,7 +538,10 @@ def value_words(v):
 #: numbers must agree (a SPARE number of core/member_families.mojo is the free slot W1 renames).
 PASS3_FAMILIES = {"SURVIVAL": 44, "SURVX": 45, "SEQMC": 46, "STATESPACE": 47, "MIXEDMODELS": 48, "BAYES": 49,
                   "NLME": 50, "GEOSTAT": 51, "COPULA": 52, "RANDSTREAM": 53, "CAUSAL": 54, "CONFORMAL": 55,
-                  "EXPLAIN": 56, "SPLIT": 57, "FORECAST_X": 58, "GRAPH": 59, "SIGNAL": 60, "FFT": 61}
+                  "EXPLAIN": 56, "SPLIT": 57, "FORECAST_X": 58, "GRAPH": 59, "SIGNAL": 60, "FFT": 61,
+                  # W2 (wiring-contracts.md W2-CAPI: NN0 reserved 62-72, so the next free numbers in the order the
+                  # brief lists the lanes: new-biomed, new-csp, new-finance)
+                  "BIOMED": 73, "SIGNAL_SPATIAL": 74, "COVARIANCE": 75}
 
 
 def family_numbers():
@@ -462,6 +550,18 @@ def family_numbers():
     text = FAMILIES.read_text()
     found = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", text, re.M)}
     return pass3_families(found)
+
+
+_FAMILY_CACHE = {}
+
+
+def family_of(name):
+    """MEMBER_FAMILY_<name>'s number (`family_numbers`, read once per run; raises SchemaError for an unknown name)."""
+    if not _FAMILY_CACHE:
+        _FAMILY_CACHE.update(family_numbers())
+    if name not in _FAMILY_CACHE:
+        raise SchemaError("MEMBER_FAMILY_%s is no family of core/member_families.mojo or the pass-3 list" % name)
+    return _FAMILY_CACHE[name]
 
 
 def pass3_families(found):
@@ -529,7 +629,7 @@ def core_words():
                 "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
                 "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
-                "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR,
+                "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
                 "SCHEMA_OUTPUT_SELF": OUTPUT_FORMS["self"], "SCHEMA_OUTPUT_ROWS": OUTPUT_FORMS["rows"],
                 "SCHEMA_OUTPUT_SCALAR": OUTPUT_FORMS["scalar"], "SCHEMA_ROLE_VALUES": ROLES["values"],
@@ -569,7 +669,8 @@ def function_ref(text, where, key):
     if ref is None:
         return None
     path = REPO / ref[0]
-    if not path.exists() or not re.search(r"^def %s\(" % re.escape(ref[1]), path.read_text(), re.M):
+    # (W2-GEN: a parametric entry `def covariance_fn_v1[DEVICE: Bool](` too)
+    if not path.exists() or not re.search(r"^def %s[\[(]" % re.escape(ref[1]), path.read_text(), re.M):
         problem(where, "%s %r: %s defines no `def %s(` (the READER lane writes it; merge it first)" % (
             key, text, ref[0], ref[1]))
         return None
@@ -992,7 +1093,9 @@ def check_param(e, p, j, where, ctx):
     if "matrix_words" in kinds or "aux" in kinds:
         if not accepts(p, "array"):
             problem(where, "matrix_words / aux pack an array value (type array or a union with an array form)")
-    if "address" in kinds and not (accepts(p, "array") or t in ("numbers", "number_list", "int_list")):
+    # (W2-GEN: a DICT lent by address with its text keys, p3-f2b S-DICT `aux_keys`: optimize's options)
+    if "address" in kinds and not (accepts(p, "array") or accepts(p, "dict")
+                                   or t in ("numbers", "number_list", "int_list")):
         # a FUNCTION param lent by address (pass 3, gen_function_schema.py: SCHEMA_PACK_AUX, read by the reader's
         # array and list paths, core/member_schema.mojo; lane RECONCILE)
         problem(where, "address packs an array or a list value (type array, a union with an array form, numbers, "
@@ -1008,9 +1111,36 @@ def check_param(e, p, j, where, ctx):
     for key in ("note",):
         if key in p and not isinstance(p[key], str):
             problem(where, "note is text")
-    for key in ("low_bits", "none_flag_word", "none_flag_bit", "fresh_word"):
+    for key in ("low_bits", "none_flag_word", "none_flag_bit", "fresh_word", "cols_word", "datetime_word"):
         if key in p and (not _is_int(p[key]) or p[key] < 0):
             problem(where, "%s takes a nonnegative integer" % key)
+    if "cols_word" in p and "count_tail" not in kinds:
+        # audit-p3-n-mixbayes R2-A: an array's columns beside its count (SchemaParam.cols_word)
+        problem(where, "cols_word goes with a count_tail pack (an array's columns beside its count)")
+    if "datetime_word" in p and (t != "number_list" or "count_tail" not in kinds):
+        # audit-p3-n-prophet X3: a DATETIMES value (MOJOLEARN_VALUE_DATETIMES) sets this NEW word to 1
+        problem(where, "datetime_word goes with a number_list packed count_tail (the NEW word a DATETIMES value sets)")
+    if "also_stage" in p and (p["also_stage"] not in STAGE_CODES or p["also_stage"] == stage):
+        # audit-p3-n-geo S-A: the param's checks also run at this second stage (SchemaParam.also_stage)
+        problem(where, "also_stage %r is another stage (%s)" % (p.get("also_stage"), " | ".join(STAGE_CODES)))
+    for key in ("positions", "kwarg"):
+        if key in p and p[key] is not True:
+            problem(where, "%s takes true" % key)
+    if "kwarg" in p and ctx["method"]:
+        problem(where, "kwarg is a constructor param's (a keyword the Python def takes through **kwargs)")
+    if "dst_of" in p and (not isinstance(p["dst_of"], str) or "pack" in p):
+        # audit-p3-f3a S-DST-OF: Python's out= of a function (the C caller gives it as the output's dst, never as a
+        # value): its output is checked by tools/ops/gen_function_schema.py
+        problem(where, "dst_of names a function output (the param packs nothing: the adapters pass it as that dst)")
+    if "spellings_of" in p:
+        # audit-p3-f8 R2-F8g: checked against the function schemas by `check_estimator_refs`
+        so = p["spellings_of"]
+        if t != "enum" or not isinstance(so, dict) or not set(so) <= {"functions", "also", "except"} \
+                or not isinstance(so.get("functions"), str) \
+                or not all(isinstance(so.get(k, []), list) and all(isinstance(x, str) for x in so.get(k, []))
+                           for k in ("also", "except")):
+            problem(where, "spellings_of is {\"functions\": <module>, \"also\": [names], \"except\": [names]}, on an "
+                           "enum")
     if "low_bits" in p and not 1 <= p.get("low_bits", 1) <= 64:
         problem(where, "low_bits is 1 .. 64")
     if ("none_flag_value" in p or "none_flag_bit" in p) and "none_flag_word" not in p:
@@ -1024,8 +1154,12 @@ def check_param(e, p, j, where, ctx):
         if not set(str(value).split("|")) & {"tuple", "list"}:
             problem(where, "a numbers param's value type includes tuple or list")
     if t in ("number_list", "int_list"):
-        if not set(str(value).split("|")) & {"list", "tuple"}:
-            problem(where, "a %s param's value type includes list (or tuple, a fixed length)" % t)
+        # (V2 validation, audit-p3-n-prophet R1-6: a TEXT packed as a count_tail list of its bytes: add_seasonality's
+        # name, value "str")
+        if not set(str(value).split("|")) & {"list", "tuple"} \
+                and not ("str" in str(value).split("|") and "count_tail" in kinds):
+            problem(where, "a %s param's value type includes list (or tuple, a fixed length), or str with a "
+                           "count_tail pack (a text's bytes)" % t)
         if "length" in p and (not _is_int(p["length"]) or p["length"] < -1):
             problem(where, "length is -1 (any) or a count")
     if "length" in p and t not in ("numbers", "number_list", "int_list"):
@@ -1105,7 +1239,8 @@ def check_param(e, p, j, where, ctx):
     if "text_read" in p:
         if p["text_read"] not in TEXT_READ_TEXTS:
             problem(where, "text_read %r (int | float)" % (p["text_read"],))
-        elif not wanted and "text_parsed_text" not in p and name not in TEXT_READ_DOOR_PARAMS:
+        elif not wanted and "text_parsed_text" not in p and name not in TEXT_READ_DOOR_PARAMS \
+                and p.get("text_read_door") is not True:
             problem(where, "text_read on a param whose str kind text is not int()'s / float()'s needs "
                            "text_parsed_text (C2)")
     if "fold" in p and p["fold"] not in ("lower", "strip_lower"):
@@ -1164,8 +1299,9 @@ def check_param(e, p, j, where, ctx):
             problem(where, "fit_only takes true, on a constructor param (fit checks it, partial_fit does not)")
     if "length_rule" in p and p["length_rule"] != "classes":
         problem(where, "length_rule is \"classes\"")
-    if "scalar_as_list" in p and p["scalar_as_list"] not in ("all", "float"):
-        problem(where, "scalar_as_list is all / float")
+    if "scalar_as_list" in p and p["scalar_as_list"] not in ("all", "float", "int"):
+        # ("int": audit-p3-n-rand R2-5 / R1-8, only an int is a one-element list)
+        problem(where, "scalar_as_list is all / float / int")
     if "element_min" in p and _keys(p["element_min"], RANGE_KEYS, where + " element_min"):
         check_range(p["element_min"], where + " element_min", e, value_place | {"element_type"})
     if "str_as_sequence" in p:
@@ -1202,11 +1338,11 @@ def check_param(e, p, j, where, ctx):
     # conds (C10, C39, C44): a method keyword has none (its conds would name the constructor's params and its
     # "@self" another list; the reader evaluates conds over the estimator's params only)
     if ctx["method"]:
+        # (audit-p3-n-rand R2-4: a method keyword may take a hook: load_state_dict's state, a copula's random_state)
         for key in ("read_when", "range_when", "relaxed_by", "when", "refuse_when", "pack_also", "requires_range",
-                    "hook", "prefit_when"):
+                    "prefit_when", "also_stage"):
             if key in p:
-                problem(where, "%s is a constructor param's (a method keyword takes no cond, pack_also or hook)"
-                        % key)
+                problem(where, "%s is a constructor param's (a method keyword takes no cond or pack_also)" % key)
     for k, entry in enumerate(p.get("pack_also", []) if isinstance(p.get("pack_also"), list) else []):
         w = "%s pack_also[%d]" % (where, k)
         if _keys(entry, PACK_ALSO_KEYS, w):
@@ -1284,8 +1420,8 @@ def check_param(e, p, j, where, ctx):
             flag_ref(f["fit_flag"], w, "fit_flag")
         if "integral_only" in f and f["integral_only"] is not True:
             problem(w, "integral_only takes true")
-    if "hook" in p and not ctx["method"]:
-        function_ref(p["hook"], where, "hook")
+    if "hook" in p:
+        function_ref(p["hook"], where, "hook")  # a method keyword's hook too (lane AUDIT-P3-N-RAND R2-4)
 
 
 #: every pass-3 reading key (READING_KEYS), each refused on another reading
@@ -1374,6 +1510,16 @@ def check_estimator_refs(estimators, functions=()):
             if not isinstance(p, dict):
                 continue
             where = "%s %s param %s" % (owner.get("_file"), owner.get("name"), p.get("name"))
+            so = p.get("spellings_of")
+            if isinstance(so, dict) and isinstance(so.get("functions"), str):
+                # audit-p3-f8 R2-F8g (W2-GEN): the spellings are the names of a function module's functions (scorer.json
+                # score_func: metrics), plus "also", less "except"; the codes and the table stay the JSON's
+                want = {f.get("name") for f in functions if f.get("_module") == so["functions"]}
+                want = (want | set(so.get("also") or [])) - set(so.get("except") or [])
+                got = set(p.get("spellings") or {})
+                if got != want:
+                    problem(where, "spellings_of %s: the spellings differ by %s (missing) / %s (extra)" % (
+                        so["functions"], sorted(want - got), sorted(got - want)))
             d = p.get("default_estimator")
             if not isinstance(d, dict) or not isinstance(d.get("name"), str):
                 continue
@@ -1489,6 +1635,14 @@ def check_estimator(e, file_doc):
             problem(where, "aux_lent names an estimator with an array param packed {\"aux\": k}")
     if "kwargs_names" in e:
         function_ref(e["kwargs_names"], where, "kwargs_names")
+    if "modules" in e and (not isinstance(e["modules"], list) or len(set(e["modules"])) != len(e["modules"])
+                           or not all(isinstance(x, str) and re.match(r"^[a-z_][a-z0-9_]*$", x) for x in e["modules"])):
+        problem(where, "modules lists the public submodules the class is also exported from, each once")
+    if "python_def" in e and (not isinstance(e["python_def"], str)
+                              or not re.match(r"^[a-z_][a-z0-9_]*$", e["python_def"])):
+        problem(where, "python_def is the module-level def that makes this estimator (make_scorer)")
+    if "construct_input" in e and e["construct_input"] != "data":
+        problem(where, "construct_input is \"data\" (the constructor takes the data and fits: WaveletPacket)")
     if "aux_slot" in e and (e["aux_slot"] != "eval_x" or not e.get("aux_lent")):
         problem(where, "aux_slot is \"eval_x\" (M-MANI SN3: the lent aux array in call.eval_x), beside aux_lent")
     if "finish" in e:
@@ -1507,8 +1661,10 @@ def check_estimator(e, file_doc):
         problem(where, "fixture %r (%s)" % (e["fixture"], " | ".join(FIXTURES)))
     # C29 (lane cfix-shared): a forecaster's fit takes no X and one series ("y:F32[s,o]"): its fixture is "series",
     # and "series" is a forecaster's only
-    if (e.get("role") == "forecaster") != (e.get("fixture") == "series"):
-        problem(where, "fixture \"series\" is the forecasters' (role forecaster) and theirs only (C29)")
+    if (e.get("role") == "forecaster") != (e.get("fixture") in ("series", "series_times")):
+        # (audit-p3-n-prophet X4: "series_times", the series with its time column, ProphetForecaster's)
+        problem(where, "fixture \"series\" / \"series_times\" is the forecasters' (role forecaster) and theirs only "
+                       "(C29)")
     if "conformance_construct" in e:
         check_conformance_construct(e, where)
     if "conformance_fit" in e:
@@ -1577,6 +1733,46 @@ def check_method(e, m, where):
         # (the class's own name is allowed: the defining class of a method shared by a base and its subclasses, as
         # forecast_seq.json's AutoTheta / ETS rows beside their subclasses')
         problem(w, "defined_in is the Python class that defines this method (an identifier)")
+    # W2-GEN (manifest only): Python's public name and positional keywords (audit-p3-n-mixbayes R2-F, audit-a3-python
+    # SN3), the nested dict result (R2-J), the result object (STL's DecomposeResult), the square size rule
+    # (audit-new-finance 2)
+    if "python_name" in m and (not isinstance(m["python_name"], str)
+                               or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", m["python_name"])):
+        problem(w, "python_name is the method's Python name (an identifier)")
+    own = [q.get("name") for q in m.get("params", []) if isinstance(q, dict)] if isinstance(m.get("params"), list) \
+        else []
+    pp = m.get("python_positional")
+    if "python_positional" in m and (not isinstance(pp, list) or not pp or not all(x in own for x in pp)
+                                     or len(set(pp)) != len(pp)):
+        problem(w, "python_positional lists the method's own keyword names Python takes by position, each once")
+    if "python_function" in m and (not isinstance(m["python_function"], str)
+                                   or not re.match(r"^[a-z_][a-z0-9_]*$", m["python_function"])):
+        problem(w, "python_function is the module-level def (taking the estimator first) Python spells this method as")
+    if "python_pending" in m and m["python_pending"] is not True:
+        problem(w, "python_pending takes true (the Python class has no such method yet)")
+    if "input_names" in m:
+        names_in = [str(s).split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
+        ina = m["input_names"]
+        ident = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+        if not isinstance(ina, dict) or not ina or not set(ina) <= set(names_in) or not all(
+                (isinstance(v, str) and ident.match(v)) or (isinstance(v, list) and v and all(
+                    isinstance(x, str) and ident.match(x) for x in v)) for v in ina.values()):
+            problem(w, "input_names is {<one of the method's inputs>: Python name or [names]}")
+    if "nested_result" in m and m["nested_result"] != "__":
+        problem(w, "nested_result is \"__\" (result[a][b] is field \"a__b\")")
+    if "result_object" in m:
+        ro = m["result_object"]
+        attrs = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
+        if (not isinstance(ro, dict) or set(ro) != {"class", "attributes"} or not isinstance(ro.get("class"), str)
+                or not isinstance(ro.get("attributes"), list) or not ro["attributes"]
+                or not all(x in attrs for x in ro["attributes"])):
+            problem(w, "result_object is {\"class\": <Python class>, \"attributes\": [attributes of %s]}" % e.get("name"))
+    if "positions" in m and (m["positions"] is not True or not isinstance(m.get("output"), str)
+                             or not OUTPUT_RE.match(m["output"]) or m["output"].startswith(("F32", "F64"))):
+        problem(w, "positions takes true, on a method whose one integer \"output\" holds positions (an \"outputs\" "
+                   "entry carries its own)")
+    if "size_square" in m and (m["size_square"] is not True or m.get("query") is None):
+        problem(w, "size_square takes true, on a query method (its dst is d x d, d its op's OUTPUTS width)")
     if not isinstance(m.get("inputs"), list):
         problem(w, "inputs is a list")
         return
@@ -1706,9 +1902,18 @@ def check_method_outputs(e, m, w, params):
             problem(wo, "a scalar output has no shape")
         if kind == "array" and not (isinstance(shape, str) and re.match(r"^\[[a-z0-9_,+*]+\]$", shape)):
             problem(wo, "an array output's shape is \"[a,b]\" (a rule over the inputs' sizes)")
-        if kind == "data" and shape is not None and not (isinstance(shape, str)
-                                                         and re.match(r"^\[[a-z0-9_,+*]+\]$", shape)):
-            problem(wo, "a data output's shape, when given, is \"[a,b]\"")
+        if kind == "data" and shape is not None and shape != "member" and not (
+                isinstance(shape, str) and re.match(r"^\[[a-z0-9_,+*]+\]$", shape)):
+            problem(wo, "a data output's shape, when given, is \"[a,b]\" or \"member\" (the member's rank)")
+        if shape == "member" and kind != "data":
+            # audit-p3-n-mixbayes R2-I: a RESULT field whose rank the member decides (MCMC group_by_chain, summary)
+            problem(wo, "shape \"member\" is a data output's (the member's rank, out_ranks -2)")
+        if "rank" in o and (o["rank"] != "call" or kind != "data" or "block" not in o):
+            # audit-p3-n-geo S-B: one word with "shape": "member" (out_ranks -2: the member's export decides the rank)
+            problem(wo, "\"rank\": \"call\" is a RESULT data output's (the member's export says the rank)")
+        if "positions" in o and o["positions"] is not True:
+            problem(wo, "positions takes true (0-based positions: decision (m))")
+        shape = None if shape == "member" else shape
         if isinstance(shape, str) and len(shape.strip("[]").split(",")) > 2:
             # lane RECONCILE: a member method's output is a member view or an export block (MemberMatrix: rows x
             # cols); ABI 9's ranks above 2 reach a method with the NN array block (C_LIBRARY_NN_SURFACE.md D2)
@@ -1737,9 +1942,13 @@ def output_words(m, abi):
     out = []
     for o in m.get("outputs", []):
         kind = o.get("kind", "array")
-        dtype = -1 if o["dtype"] == "labels" or abi is None else abi[o["dtype"]]
+        dtype = -1 if o["dtype"] == "labels" or abi is None else dtype_code(abi, o["dtype"])
         shape = o.get("shape")
-        rank = 0 if kind == "scalar" else (len(shape.strip("[]").split(",")) if shape else 1)
+        if o.get("rank") == "call" or shape == "member":
+            # W2-GEN (audit-p3-n-geo S-B, audit-p3-n-mixbayes R2-I; ONE word): -2, the member's export decides the rank
+            rank = -2
+        else:
+            rank = 0 if kind == "scalar" else (len(shape.strip("[]").split(",")) if shape else 1)
         block = _block_number(o["block"], abi) if "block" in o else -1
         out.append((o["name"], dtype, rank, block))
     return out
@@ -1752,12 +1961,43 @@ def check_attribute(e, a, where):
     if not a.get("doc"):
         problem(w, "no doc")
     sources = [k for k in ("block", "shape_query", "labels", "constant", "constant_text", "c_pending", "new_words",
-                           "mode_text", "fit_copied") if k in a]
+                           "mode_text", "fit_copied", "none") if k in a]
     if len(sources) != 1:
         problem(w, "exactly one source of block / shape_query / labels / constant / constant_text / c_pending / "
-                   "new_words / mode_text / fit_copied (spec 0.9; the last three pass 3 wave 1); got %s" % sources)
+                   "new_words / mode_text / fit_copied / none (spec 0.9; the last four pass 3 waves 1-2); got %s"
+                % sources)
     if "state" in a and "block" not in a:
         problem(w, "state (a NEW state handle made from an export block's spec words) goes with block")
+    for key in ("state_family", "state_fitted"):
+        # audit-p3-n-surv SN-STATE: a state list of ANOTHER family, each item carrying its fitted blocks
+        if key in a and not a.get("state"):
+            problem(w, "%s goes with \"state\": true" % key)
+    if "state_family" in a and not (isinstance(a["state_family"], str) and re.match(r"^[A-Z][A-Z0-9_]*$",
+                                                                                     a["state_family"])):
+        problem(w, "state_family is a MEMBER_FAMILY_ suffix (\"SURVIVAL\")")
+    elif "state_family" in a:
+        try:
+            family_of(a["state_family"])
+        except SchemaError as err:
+            problem(w, str(err))
+    if "state_fitted" in a and (not _is_int(a["state_fitted"]) or a["state_fitted"] < 0):
+        problem(w, "state_fitted is the count of fitted blocks each item carries after its spec block")
+    for key in ("none", "text_block", "dtype_from_block", "positions"):
+        if key in a and a[key] is not True:
+            problem(w, "%s takes true" % key)
+    if a.get("dtype_from_block") and "block" not in a:
+        problem(w, "dtype_from_block (each read answers its dtype: F64 / I64 / TEXT) goes with block")
+    if "compose" in a:
+        # audit-p3-n-seqss SN6: Python's object composed of other attributes and params (monitor_)
+        cp = a["compose"]
+        attrs = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
+        params = [x.get("name") for x in e.get("params", []) if isinstance(x, dict)]
+        if (not isinstance(cp, dict) or not set(cp) <= {"class", "fields", "params"} or "fields" not in cp
+                or not isinstance(cp.get("class"), str)
+                or not isinstance(cp["fields"], dict) or not all(v in attrs for v in cp["fields"].values())
+                or not isinstance(cp.get("params", {}), dict)
+                or not all(v in params for v in cp.get("params", {}).values())):
+            problem(w, "compose is {\"class\": <Python class>, \"fields\": {name: attribute}, \"params\": {name: param}}")
     if "repeat_rows_of" in a and ("block" not in a or "at" not in a):
         problem(w, "repeat_rows_of goes with block and at (element at of the block, once per row of that block)")
     modifiers = [k for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim", "part",
@@ -2235,6 +2475,9 @@ def method_words(m, abi):
             if name != "y":
                 raise SchemaError("only y is a raw batch (\"y:batch[...]\")")
             mask |= INPUT_BITS["y_raw"]
+        if dtype in ("given", "C64") and name != "X":
+            # W2-GEN (audit-p3-n-prophet X4, audit-p3-n-sigspec G2): only X is taken as given / complex64
+            raise SchemaError("only X is \"X:given[...]\" or \"X:C64[...]\"")
         if dtype in ("I32codes", "labels"):
             if name not in ("y", "classes"):
                 raise SchemaError("only y (and classes) hold class codes or labels")
@@ -2253,7 +2496,7 @@ def method_words(m, abi):
             raise SchemaError("outputs[0] has a dtype of %s" % " ".join(OUTPUT_DTYPES))
         kind0 = first.get("kind", "array")
         form = "scalar" if kind0 == "scalar" else ("result" if kind0 == "data" else "rows")
-        dtype = -1 if first["dtype"] == "labels" or abi is None else abi[first["dtype"]]
+        dtype = -1 if first["dtype"] == "labels" or abi is None else dtype_code(abi, first["dtype"])
         role = first.get("role", "values")
         if role not in ROLES:
             raise SchemaError("role %r (%s)" % (role, " | ".join(ROLES)))
@@ -2269,7 +2512,7 @@ def method_words(m, abi):
             raise SchemaError("output %r is self, a dtype or dtype[rows,cols] (labels[n]: the fit's labels)" % (
                 m.get("output"),))
         form = "rows" if found.group(2) else "scalar"
-        dtype = -1 if found.group(1) == "labels" or abi is None else abi[found.group(1)]
+        dtype = -1 if found.group(1) == "labels" or abi is None else dtype_code(abi, found.group(1))
     role = m.get("role", "values")
     if role not in ROLES:
         raise SchemaError("role %r (%s)" % (role, " | ".join(ROLES)))
@@ -2334,6 +2577,18 @@ def attribute_words(a, abi):
     if "c_pending" in a:
         extra["text"] = a["c_pending"]
         return ATTR_SOURCES["pending"], 0, 0, rank, dt(), extra
+    if "none" in a:
+        # audit-p3-n-rand N-1 (W2-GEN; SCHEMA_ATTR_NONE): always Python's None, fitted or not; a scalar, no block
+        if a["none"] is not True or rank != 0:
+            raise SchemaError("none takes true, on a scalar attribute (Python's None: nothing to read)")
+        return ATTR_SOURCES["none"], 0, 0, 0, (5 if dtype_name == "text" else dt()), extra
+    if a.get("text_block"):
+        # audit-p3-n-surv SN-TEXT (W2-GEN): the member's export block holds UTF-8 values, each NUL-ended (MEMBER_U8);
+        # the reader's U8-view branch answers them as the one TEXT form
+        if dtype_name != "text" or "text_codes" in a or "block" not in a or rank > 1:
+            raise SchemaError("text_block takes true, on a scalar or vector attribute of dtype \"text\" read from a "
+                              "block (no text_codes)")
+        return ATTR_SOURCES["block"], _block_number(a["block"], abi), 0, rank, 5, extra  # SCHEMA_DTYPE_TEXT
     if "new_words" in a:
         # lane M-XNB SN1: {"from": k, "count_at": i}: NEW words k .. k + words[i] - 1 (SCHEMA_ATTR_NEW_WORDS)
         spec = a["new_words"]
@@ -2370,6 +2625,11 @@ def attribute_words(a, abi):
             extra["list_count_at"] = spec.get("count_at", 0)
             extra["list_step"] = spec.get("step", 1)
             extra["list_dtypes"] = []
+            extra["list_cycle"] = False
+        if "state_family" in a:
+            # audit-p3-n-surv SN-STATE (W2-GEN; SchemaAttribute.state_family / state_fitted, W2-CORE)
+            extra["state_family"] = a["state_family"]
+            extra["state_fitted"] = int(a.get("state_fitted", 0))
         return ATTR_SOURCES["state"], _block_number(a.get("block"), abi), 0, rank, dt(), extra
     if "constant" in a or "constant_text" in a:
         if "constant_text" in a:
@@ -2389,7 +2649,9 @@ def attribute_words(a, abi):
             raise SchemaError("dtype \"text\" is a constant_text's, a c_pending attribute's or a whole block's of "
                               "codes (\"text_codes\")")
         names = a.get("text_codes")
-        if not (isinstance(names, list) and names and all(isinstance(x, str) and x for x in names)):
+        # (audit-p3-n-nlme S2: a code's text may be "": covariance_message_ is '' when the step succeeded; one at least
+        # is not)
+        if not (isinstance(names, list) and names and all(isinstance(x, str) for x in names) and any(names)):
             raise SchemaError("a text attribute of a block gives text_codes, the text of each code")
         if rank > 1:
             raise SchemaError("a text attribute is a scalar or a vector of texts")
@@ -2484,12 +2746,17 @@ def attribute_words(a, abi):
         if "step" in spec and (not _is_int(spec["step"]) or spec["step"] < 1):
             raise SchemaError("list.step is a positive block step")
         dtypes = spec.get("dtypes", [])
-        if not isinstance(dtypes, list) or not all(d in DTYPES[:5] for d in dtypes):
-            raise SchemaError("list.dtypes lists each item's dtype (%s)" % " ".join(DTYPES[:5]))
+        if not isinstance(dtypes, list) or not all(d in DTYPES[:5] or d == "text" for d in dtypes):
+            raise SchemaError("list.dtypes lists each item's dtype (%s text)" % " ".join(DTYPES[:5]))
+        if spec.get("cycle") is not None and (spec["cycle"] is not True or not dtypes):
+            # audit-p3-n-prophet X5: a dict's items (name, value, ...): item i's dtype is dtypes[i % len]
+            raise SchemaError("list.cycle is true and repeats list.dtypes (a dict's items: name, value)")
         extra["list_count"] = spec.get("count", 0)
         extra["list_count_at"] = spec.get("count_at", 0)
         extra["list_step"] = spec.get("step", 1)
-        extra["list_dtypes"] = [abi[d] if abi is not None else 0 for d in dtypes]
+        # ("text": SCHEMA_DTYPE_TEXT 5, a member-held TEXT item: audit-p3-n-prophet X5)
+        extra["list_dtypes"] = [(5 if d == "text" else abi[d]) if abi is not None else 0 for d in dtypes]
+        extra["list_cycle"] = spec.get("cycle") is True
         return ATTR_SOURCES["list"], block, 0, rank, dt(), extra
     return ATTR_SOURCES["block"], block, 0, rank, dt(), extra
 
@@ -2637,7 +2904,10 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         elif kind != "append_slot":
             lines.append("    %s.index = %d" % (v, index))
     for key, field in (("low_bits", "low_bits"), ("none_flag_word", "none_flag_word"),
-                       ("none_flag_bit", "none_flag_bit"), ("fresh_word", "fresh_word")):
+                       ("none_flag_bit", "none_flag_bit"), ("fresh_word", "fresh_word"),
+                       # W2-GEN: audit-p3-n-mixbayes R2-A (SchemaParam.cols_word), audit-p3-n-prophet X3
+                       # (SchemaParam.datetime_word)
+                       ("cols_word", "cols_word"), ("datetime_word", "datetime_word")):
         if key in p:
             lines.append("    %s.%s = %d" % (v, field, p[key]))
     if "none_flag_value" in p:
@@ -2706,6 +2976,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     lines.append("    %s.stage = %s" % (v, STAGES[p["stage"]]))
     value_stage = p.get("value_stage", p["stage"])
     lines.append("    %s.value_stage = %s" % (v, STAGES[value_stage]))
+    if "also_stage" in p:
+        # audit-p3-n-geo S-A (SchemaParam.also_stage, W2-CORE)
+        lines.append("    %s.also_stage = %s" % (v, STAGES[p["also_stage"]]))
     if "truncate_at" in p:
         lines.append("    %s.truncate_stage = %s" % (v, STAGES[p["truncate_at"]["stage"]]))
         lines.append("    %s.truncate_after = %d" % (v, names.index(p["truncate_at"]["after"])))
@@ -2860,7 +3133,7 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.element_min_inclusive = %s" % (v, "True" if r["inclusive"] else "False"))
         lines.append("    %s.element_min_text = %s" % (v, texts.add(const_name(e, p, "ELEMMIN"), r["text"])))
     if "scalar_as_list" in p:
-        lines.append("    %s.scalar_as_list = %d" % (v, {"all": 1, "float": 2}[p["scalar_as_list"]]))
+        lines.append("    %s.scalar_as_list = %d" % (v, {"all": 1, "float": 2, "int": 3}[p["scalar_as_list"]]))
     if p.get("dict_keys") == "text":
         lines.append("    %s.dict_text_keys = True" % v)
     # C34
@@ -2952,9 +3225,18 @@ def method_options(m):
     """The option word count of a method's keyword params: past the highest word any of its packs takes
     (METHOD_PACK_WIDTH: option 1, split32 2, count_tail 1, matrix_words 3) or a none_flag_word names (lanes M-GP R2-2,
     M-XDEC G1); 0 none."""
-    words = [k[1] + METHOD_PACK_WIDTH[k[0]] for q in m.get("params", []) for k in param_packs(q)
+    params = m.get("params", [])
+    words = [k[1] + METHOD_PACK_WIDTH[k[0]] for q in params for k in param_packs(q)
              if k[0] in METHOD_PACK_WIDTH and _is_int(k[1])]
-    words += [q["none_flag_word"] + 1 for q in m.get("params", []) if _is_int(q.get("none_flag_word"))]
+    words += [q["none_flag_word"] + 1 for q in params if _is_int(q.get("none_flag_word"))]
+    # audit-p3-n-mixbayes R2-A: an array keyword's columns word
+    words += [q["cols_word"] + 1 for q in params if _is_int(q.get("cols_word"))]
+    if any(k[0] == "count_tail" for q in params for k in param_packs(q)):
+        # audit-p3-n-autoarima B (ii): a method with a tail: the view's sink holds EVERY fixed word before any tail is
+        # appended (its union forms' words too), so a tail never lands on a later fixed word; a method without one
+        # keeps its old count (a member may check it)
+        words += [int(word) + 1 for q in params for f in (q.get("forms") or []) if isinstance(f, dict)
+                  for word in (f.get("words") or {}) if re.match(r"^\d+$", str(word))]
     return max(words or [0])
 
 
@@ -3112,6 +3394,14 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.list_step = %d" % (k, extra["list_step"]))
             for d in extra["list_dtypes"]:
                 body.append("    a%d.list_dtypes.append(%d)" % (k, d))
+            if extra.get("list_cycle"):
+                body.append("    a%d.list_cycle = True" % k)  # audit-p3-n-prophet X5 (SchemaAttribute.list_cycle)
+        if "state_family" in extra:
+            # audit-p3-n-surv SN-STATE (SchemaAttribute.state_family / state_fitted, W2-CORE)
+            body.append("    a%d.state_family = %d" % (k, family_of(extra["state_family"])))
+            body.append("    a%d.state_fitted = %d" % (k, extra["state_fitted"]))
+        if a.get("dtype_from_block"):
+            body.append("    a%d.dtype_from_block = True" % k)  # audit-p3-n-mixbayes R2-G (SchemaAttribute)
         body.append("    e.attributes.append(a%d^)" % k)
     emit_cond_table(out, e)
     out += body
@@ -3179,6 +3469,7 @@ def fit_takes_y(m):
 
 
 SIZE_UNKNOWN, SIZE_BASE, SIZE_SCALAR = -1, 0, 1  # core/member_schema_types.mojo SCHEMA_SIZE_* (lane P3-W1B)
+SIZE_SQUARE = 2  # audit-new-finance 2 (W2-GEN; core/member_schema_types.mojo SCHEMA_SIZE_SQUARE)
 SHAPE_RE = re.compile(r"\[([^\]]*)\]")
 
 
@@ -3194,6 +3485,11 @@ def query_size_rule(e, m):
     the same-op inference it replaces sized none of the eight predict_log_proba queries of op PREDICT (NB, LDA, QDA:
     their base was predict). The named method's shape must equal the query's (a typo check, not the rule)."""
     output = m.get("output")
+    if m.get("size_square") is True:
+        # audit-new-finance 2 (W2-GEN; SCHEMA_SIZE_SQUARE): d x d, d the OUTPUTS width of the method's own op
+        if "size_as" in m:
+            raise SchemaError("%s.%s: size_square and size_as are two rules" % (e["name"], m["name"]))
+        return SIZE_SQUARE, -1
     if not isinstance(output, str) or "outputs" in m:
         if "size_as" in m:
             raise SchemaError("%s.%s: size_as is for a query of one output" % (e["name"], m["name"]))
@@ -3428,6 +3724,13 @@ def manifest_input(spec):
 def manifest_param(p, keyword_only):
     entry = {"name": p["name"], "value": p["value"], "default": p.get("default"), "keyword_only": keyword_only,
              "stage": p["stage"], "doc": p["doc"]}
+    # W2-GEN (manifest only): 0-based positions (decision (m): R / Julia convert), a **kwargs keyword (R2-F8b), Python's
+    # out= of a function (S-DST-OF: the adapters pass the caller's array as that output's dst)
+    for key in ("positions", "kwarg"):
+        if p.get(key):
+            entry[key] = True
+    if "dst_of" in p:
+        entry["dst_of"] = p["dst_of"]
     if p["type"] == "numbers" or (p["type"] in ("number_list", "int_list") and "length" in p):
         entry["length"] = p.get("length", -1)
     if p.get("required"):
@@ -3448,7 +3751,8 @@ def manifest_reading(p):
     per-param roles / needs"): "reading" (estimator, estimator_list, param_grid, scorer, cv, program) and the keys an
     adapter generates from (roles, needs, fitted, default_estimator, named, allow, distributions, multi); no text."""
     t = p["type"]
-    if t not in READING_KEYS:
+    if t not in READING_KEYS or (t == "hook" and "roles" not in p):
+        # (a hook is a reading here only when it takes a specification's handle: "roles", audit-p3-n-mixbayes R2-B)
         return {}
     out = {"reading": t}
     for key in ("roles", "needs", "named", "allow", "distributions", "multi"):
@@ -3505,8 +3809,24 @@ def manifest_method(m):
         output = {"form": "rows" if found.group(2) else "scalar", "dtype": found.group(1),
                   "shape": ("[%s]" % found.group(2)) if found.group(2) else None}
     output["role"] = m.get("role", "values")
+    if m.get("positions"):
+        output["positions"] = True  # decision (m): 0-based positions (R / Julia convert)
+    # audit-p3-n-mixbayes R2-F / audit-a3-python SN3 (W2-GEN): the keywords Python takes by position follow the inputs
+    # in "positional" and are not keyword-only
+    by_position = list(m.get("python_positional") or [])
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
-           "positional": positional_order(m, inputs)}
+           "positional": positional_order(m, inputs) + by_position}
+    for key in ("python_name", "nested_result", "python_function"):
+        if key in m:
+            out[key] = m[key]
+    if "input_names" in m:
+        out["input_names"] = dict(m["input_names"])  # an input's Python keyword name(s) (audit-p3-n-surv G-2)
+    if by_position:
+        out["python_positional"] = by_position
+    if "result_object" in m:
+        # W2-GEN: the Python result object the method returns (STL fit's DecomposeResult): its attributes' reads
+        out["result_object"] = {"class": m["result_object"]["class"],
+                                "attributes": list(m["result_object"]["attributes"])}
     if "query" in m:
         out["query"] = m["query"]
     if m.get("score", "member") != "member":
@@ -3517,11 +3837,18 @@ def manifest_method(m):
         out["output_key"] = m["output_key"]
     if m.get("params"):
         # a method's KEYWORD parameters: keyword-only, in their order (C24: any method; fit_predict and
-        # fit_transform take the fit method's too, they pass theirs to fit)
-        out["params"] = [manifest_param(q, True) for q in m["params"]]
+        # fit_transform take the fit method's too, they pass theirs to fit); W2-GEN: but python_positional's
+        out["params"] = [manifest_param(q, q["name"] not in by_position) for q in m["params"]]
     if "outputs" in m:
-        out["outputs"] = [{"name": o["name"], "kind": o.get("kind", "array"), "dtype": o["dtype"],
-                           "shape": o.get("shape"), "role": o.get("role", "values")} for o in m["outputs"]]
+        out["outputs"] = []
+        for o in m["outputs"]:
+            item = {"name": o["name"], "kind": o.get("kind", "array"), "dtype": o["dtype"],
+                    "shape": o.get("shape"), "role": o.get("role", "values")}
+            if o.get("positions"):
+                item["positions"] = True  # decision (m): 0-based positions (R / Julia convert)
+            if o.get("rank") == "call" or o.get("shape") == "member":
+                item["rank"] = "call"  # the RESULT field's rank is the call's (mojolearn_result_shape)
+            out["outputs"].append(item)
     if m["op"] == "NAMES":
         out["outputs"] = [{"name": "names", "kind": "data", "dtype": "text", "shape": None, "role": "values"}]
     if m.get("second_in_weights"):
@@ -3537,12 +3864,151 @@ def manifest_method(m):
 
 
 #: the Python protocol method names a schema may serve, and the manifest's "protocol" word for each
-PROTOCOLS = {"__len__": "len", "__iter__": "iter", "__getitem__": "getitem"}
+PROTOCOLS = {"__len__": "len", "__iter__": "iter", "__getitem__": "getitem",
+             # audit-p3-n-sigspec T2 (W2-GEN): the SHT plans' __call__ (Python __call__, R $call(), Julia functor, C++
+             # operator(), Rust / Go call / Call)
+             "__call__": "call"}
+
+
+ARCHIVE_ENTRY = REPO / "core" / "archive_member_entry.mojo"
+_TAG_RE = re.compile(r'"(mojolearn[-.][A-Za-z0-9_.-]+)"')
+
+
+def model_formats():
+    """{class name: (model_file, model_format)} of core/archive_member_entry.mojo (W2-GEN; audit-a3-rust SN6,
+    audit-a3-python SN5): a class whose `_save_members` branch returns a save body is served (mojolearn_model_save);
+    its tag is `archive_class_format`'s (W2-CORE's, the tag the writer names) when that function exists, else the
+    first tag of the `_load_of` block naming the class. Read once per run (no import, no compile); {} when the file
+    is absent."""
+    if not ARCHIVE_ENTRY.exists():
+        return {}
+    text = ARCHIVE_ENTRY.read_text()
+
+    def body(fn):
+        found = re.search(r"^def %s\(.*?(?=^def |\Z)" % fn, text, re.M | re.S)
+        return found.group(0) if found else ""
+    served = set()
+    names = []
+    for line in body("_save_members").splitlines():
+        if re.match(r"^\s+if ", line):
+            names = re.findall(r'name == "(\w+)"', line)
+        elif re.match(r"^\s+or ", line) or re.match(r"^\s+name == ", line):
+            names += re.findall(r'name == "(\w+)"', line)
+        elif re.match(r"^\s+return archive_save_", line):
+            served.update(names)
+            names = []
+        elif re.match(r"^\s+raise ", line):
+            names = []
+    tags = {}
+    block_tag = None
+    for line in body("_load_of").splitlines():
+        if re.match(r"^    if tag", line):
+            found = _TAG_RE.search(line)
+            block_tag = found.group(1) if found else None
+        if block_tag:
+            for name in re.findall(r'saved [!=]= "(\w+)"', line) + re.findall(r'String\("(\w+)"\)', line):
+                tags.setdefault(name, block_tag)
+    names = []
+    for line in body("archive_class_format").splitlines():
+        if re.match(r"^\s+(el)?if ", line):
+            names = re.findall(r'name == "(\w+)"', line)
+        elif re.match(r"^\s+or ", line):
+            names += re.findall(r'name == "(\w+)"', line)
+        elif re.match(r"^\s+return ", line):
+            found = _TAG_RE.search(line)
+            for name in names:
+                tags[name] = found.group(1) if found else None
+            names = []
+    out = {}
+    for name in served | set(tags):
+        out[name] = (name in served, tags.get(name) if name in served else None)
+    return out
+
+
+def estimator_modules(e, layout):
+    """The public submodules estimator `e` is also importable from (manifest "modules"; audit-a3-python SN1): the
+    schema's "modules" when given (checked against the old package's layout while bindings/ exists: `old_layout`), else
+    the old layout's; [] when neither knows one (top level only)."""
+    found = sorted(m for m, names in layout.items() if e["name"] in names)
+    if "modules" in e:
+        return list(e["modules"])
+    return found
+
+
+def old_layout():
+    """{public submodule of the existing package: the public names it holds}, read (never imported) from
+    bindings/mojolearn: `__init__.py` `_LAZY_NAMES` (a None value is a submodule, '.<module>' a name living there),
+    the package's public module files and their static `__all__`, `_sklearn_modules.py` LAYOUT. Moved here from
+    tools/ops/adapter_templates/python_template.py (audit-a3-python SN1, W2-GEN): the manifest carries the result as
+    each estimator's "modules", so no template reads bindings/. Without bindings/mojolearn: {} (each estimator's schema
+    "modules" is then the record)."""
+    pkg = REPO / "bindings" / "mojolearn"
+
+    def literal(node):
+        try:
+            return ast.literal_eval(node)
+        except (ValueError, SyntaxError, TypeError):
+            return None
+
+    def assigned(tree, name):
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+                return literal(node.value)
+        return None
+    try:
+        lazy = assigned(ast.parse((pkg / "__init__.py").read_text()), "_LAZY_NAMES")
+    except (OSError, SyntaxError):
+        return {}
+    lazy = lazy if isinstance(lazy, dict) else {}
+    try:
+        sk = assigned(ast.parse((pkg / "_sklearn_modules.py").read_text()), "LAYOUT")
+    except (OSError, SyntaxError):
+        sk = None
+    sk = sk if isinstance(sk, dict) else {}
+
+    def static_all(path):
+        try:
+            tree = ast.parse(path.read_text())
+        except (OSError, SyntaxError):
+            return set()
+        names = set()
+        for node in tree.body:
+            value = None
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
+                value = node.value
+            elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name) and node.target.id == "__all__":
+                value = node.value
+            if value is None:
+                continue
+            found = literal(value)
+            if isinstance(found, (list, tuple)):
+                names |= {n for n in found if isinstance(n, str)}
+            elif isinstance(value, ast.Subscript):
+                names |= set(sk.get(literal(value.slice), ()))
+        return names
+    modules = [m for m, where in lazy.items() if where is None]
+    for path in sorted(pkg.iterdir()) if pkg.is_dir() else ():
+        stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
+        if stem and stem not in modules and stem != "__init__":
+            modules.append(stem)
+    layout = {}
+    for module in modules:
+        if module.startswith("_") or not module.isidentifier():
+            continue
+        names = {n for n, w in lazy.items() if w == "." + module}
+        names |= set(sk.get(module, ()))
+        for path in (pkg / (module + ".py"), pkg / module / "__init__.py"):
+            if path.is_file():
+                names |= static_all(path)
+        layout[module] = names
+    return layout
 
 
 def manifest_text(estimators, digest, functions=(), constants=()):
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-           "abi_version": abi_version(), "schema_hash": digest}
+           "abi_version": abi_version(), "schema_hash": digest,
+           # audit-a3-python SN2 (W2-GEN): the package version the adapters publish (outside the hashed body)
+           "package_version": package_version()}
     out.update(manifest_body(estimators, functions, constants))
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
@@ -3568,7 +4034,13 @@ def manifest_estimators(estimators):
                            "dict": 7, "estimator": 8, "estimator_list": 9,
                            # pass 3 wave 1 (decision (c), W1C-CAPI's MOJOLEARN_VALUE_INTEGERS / _TEXTS): exact int64
                            # arrays and text arrays as named values (wire kinds; the core decodes them)
-                           "integers": 11, "texts": 12},
+                           "integers": 11, "texts": 12,
+                           # W2 (W2-CAPI's MOJOLEARN_VALUE_DATETIMES / _CALLABLE): datetime64[ns] values; a callable
+                           # (refused by the core in the parameter's words, never by an adapter)
+                           "datetimes": 13, "callable": 14},
+           # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
+           # the elements are lent for the state's life (the adapter keeps them alive)
+           "value_flags": {"lent": 256},
            # C_LIBRARY_PASS3_SPEC.md 3.3: an ESTIMATOR_LIST's handle words for 'drop' and 'passthrough'
            "estimator_list_words": {"drop": -1, "passthrough": -2},
            "stages": dict(STAGE_CODES),
@@ -3583,6 +4055,8 @@ def manifest_estimators(estimators):
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
            "mode_codes": {"fast": 0, "identical": 1, "default": -1},
            "estimators": []}
+    layout = old_layout()
+    formats = model_formats()
     for e in estimators:
         by_name = {p["name"]: p for p in e["params"]}
         params = []
@@ -3605,6 +4079,16 @@ def manifest_estimators(estimators):
             entry["y_by_param"] = e["y_by_param"]
         if "kwargs_names" in e:
             entry["kwargs"] = True  # the constructor takes other names too (the core maps them: GBDT's aliases)
+        # W2-GEN: the public submodules (audit-a3-python SN1), the model file the core writes for this class
+        # (audit-a3-rust SN6, audit-a3-python SN5: mojolearn_model_save serves it; its tag or null), the module-level
+        # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)
+        entry["modules"] = estimator_modules(e, layout)
+        served, tag = formats.get(e["name"], (False, None))
+        entry["model_file"] = served
+        entry["model_format"] = tag
+        for key in ("python_def", "construct_input"):
+            if key in e:
+                entry[key] = e[key]
         for a, w in zip(e["attributes"], e["_attributes"]):
             attr = {"name": a["name"], "shape": a["shape"], "rank": w[3], "dtype": a["dtype"], "doc": a["doc"]}
             if "as" in a:
@@ -3624,6 +4108,16 @@ def manifest_estimators(estimators):
                 # mojolearn_estimator_attribute_info gives -2); "shapes" lists each possible shape
                 attr["shape_by_state"] = True
                 attr["shapes"] = list(a["shape_by_word"]["shapes"])
+            # W2-GEN (manifest only): always None (N-1), 0-based positions (decision (m)), Python's composed object
+            # (seqss SN6), a dtype each read answers (mixbayes R2-G), the family of a state list's items (surv SN-STATE)
+            for key in ("none", "positions", "dtype_from_block"):
+                if a.get(key):
+                    attr[key] = True
+            if "compose" in a:
+                attr["compose"] = {"class": a["compose"]["class"], "fields": dict(a["compose"]["fields"]),
+                                   "params": dict(a["compose"].get("params") or {})}
+            if "state_family" in a:
+                attr["state_family"] = a["state_family"]
             entry["attributes"].append(attr)
         out["estimators"].append(entry)
     return out
@@ -3718,7 +4212,23 @@ def fixtures():
             "one_feature": dict(common, cols=1, x=[shared[i * cols] for i in range(rows)]),
             "square": {"rows": 3, "cols": 3, "x": square, "y": [1.0, 2.0, 3.0], "y_codes": [0, 0, 1], "classes": 2},
             "series": dict(common, x=shared, y=series),
-            "class_y": dict(common, x=shared, y=[float(r // group) for r in range(rows)])}
+            "class_y": dict(common, x=shared, y=[float(r // group) for r in range(rows)]),
+            # W2-GEN: audit-p3-n-geo S-D: the shared X's first two columns with the shared y (the two-dimensional
+            # kriging classes' C refit: X holds the x and y coordinates)
+            "two_features": dict(common, cols=2, x=[shared[i * cols + j] for i in range(rows) for j in range(2)]),
+            # audit-p3-n-nlme S1: NONMEM records (ID, TIME) of five subjects at times 0, 1, 2, 4, 8; DV a
+            # one-compartment decline (a dose record's DV is not read); the dose column AMT is NonlinearMixedEffects'
+            # conformance_fit keyword (decision (u): one mechanism for what a fit needs beside the fixture)
+            "records": {"rows": 25, "cols": 2,
+                        "x": [v for s in range(5) for t in (0.0, 1.0, 2.0, 4.0, 8.0) for v in (float(s + 1), t)],
+                        "y": [0.0 if t == 0.0 else round(5.0 * (0.9 + 0.05 * s) * 2.718281828459045 ** (-0.1 * t), 4)
+                              for s in range(5) for t in (0.0, 1.0, 2.0, 4.0, 8.0)],
+                        "y_codes": [0] * 25, "classes": 2},
+            # audit-p3-n-prophet X4: the series with its time column (0, 1, ..., days as float64 numbers)
+            "series_times": dict(common, cols=1, x=[float(r) for r in range(rows)], y=series),
+            # audit-p3-n-seqss S3: symbols 0, 1, 2 in two regimes (the first group mostly 0 / 1, the second 1 / 2), so a
+            # two-state CategoricalHMM sees two emission patterns
+            "symbols": dict(common, cols=1, x=[0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 2.0, 2.0, 1.0, 2.0])}
 
 
 CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array")
@@ -4315,6 +4825,26 @@ def _class(tree, name):
     return next((n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == name), None)
 
 
+def _base_init(tree, cls):
+    """Does a base of `cls` (a class of the same module, transitively) define __init__? A base outside the module is
+    taken to define one (unknown), so only a class whose whole chain is in the module and has none is init-free."""
+    seen, todo = set(), list(cls.bases)
+    while todo:
+        b = todo.pop(0)
+        if not isinstance(b, ast.Name):
+            return True
+        if b.id == "object" or b.id in seen:
+            continue
+        seen.add(b.id)
+        base = _class(tree, b.id)
+        if base is None:
+            return True
+        if any(isinstance(x, ast.FunctionDef) and x.name == "__init__" for x in base.body):
+            return True
+        todo += list(base.bases)
+    return False
+
+
 def names_rule_problems(tree, cls, source, e, m):
     """Decision (a) (lane W1C-GEN): a NAMES method against the Python class's `get_feature_names_out =
     [_]names_rule([_]PREFIXED, "<attribute>", <axis>)` (bindings/mojolearn/_feature_names.py), found on the class,
@@ -4354,6 +4884,11 @@ def signature_problems(estimators):
     trees = {}
     for e in estimators:
         rel = e["python"]
+        if not rel or not rel.endswith(".py"):
+            # W2-GEN (audit-new-finance SN1, new-biomed SN1): a CORE-FIRST estimator has no Python class: "python" is
+            # "" or its public path ("mojolearn.CoxTimeVaryingFitter"); its reference is its schema's "source" (the
+            # oracle fixtures), not a def to read (without this `REPO / ""` is the repository directory)
+            continue
         if rel not in trees:
             path = REPO / rel
             if not path.exists():
@@ -4372,18 +4907,31 @@ def signature_problems(estimators):
             continue
         if "python_operator" in e:
             continue  # audit-p3-m-gp R2-4: Python spells it as an operator (gp_kernels.json Sum / Product)
+        if "python_def" in e:
+            # audit-p3-f8 R2-F8b (W2-GEN): an estimator stated by a module-level DEF (make_scorer): its arguments
+            # (those not taken through **kwargs: "kwarg": true) and defaults against the schema's signature
+            problems.extend(_def_problems(tree, e, consts))
+            continue
         source = _class(tree, e.get("init_from", e["name"]))
         if cls is None or source is None:
             problems.append("%s: no class %s (init_from %s) in %s" % (e["name"], e["name"], e.get("init_from", "-"),
                                                                      rel))
             continue
         init = next((b for b in source.body if isinstance(b, ast.FunctionDef) and b.name == "__init__"), None)
+        if init is None and not _base_init(tree, source):
+            # W2-GEN (V1 validation: mixedmodels' Independence / Exchangeable): no __init__ in the class or its bases in
+            # the module: object's, which takes no argument
+            init = ast.parse("def __init__(self):\n    pass\n").body[0]
         if init is None:
             problems.append("%s: class %s has no own __init__ in %s (init_from names the class that has it)" % (
                 e["name"], source.name, rel))
             continue
         args = init.args
         positional = args.args[1:]
+        if e.get("construct_input") == "data" and positional:
+            # V2 validation (audit-p3-n-sigspec T1): WaveletPacket(data, ...): the data is the constructor's input, not a
+            # parameter of the schema
+            positional = positional[1:]
         names = [a.arg for a in positional] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
         if (args.vararg is not None or args.kwarg is not None) and "c_pending" in e:
             continue  # an estimator the C path does not serve yet: its signature is settled by the pass that serves it
@@ -4430,15 +4978,30 @@ def signature_problems(estimators):
             if m.get("op") == "NAMES":
                 problems.extend(names_rule_problems(tree, cls, source, e, m))
                 continue
-            if not m.get("params"):
+            if not m.get("params") or m.get("python_pending"):
                 continue
+            # (W2-GEN, audit-p3-n-mixbayes R2-F: the Python method is the method's python_name: MCMC.run; V1 validation:
+            # a method its "defined_in" class defines, mixedmodels' _Results.conf_int / predict, is read there first; V2:
+            # a module-level def taking the estimator first, hdbscan's approximate_predict ("python_function"), is read
+            # as a method: its first argument stands for self)
+            py_name = m.get("python_name", m["name"])
             fn, seen, todo = None, set(), [cls, source]
+            if m.get("defined_in"):
+                todo.insert(0, _class(tree, m["defined_in"]))
+            if m.get("python_function"):
+                fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == m["python_function"]),
+                          None)
+                todo = []
+                if fn is None:
+                    problems.append("%s.%s: no module-level def %s in %s" % (e["name"], m["name"],
+                                                                             m["python_function"], rel))
+                    continue
             while todo and fn is None:  # the class, init_from, then their bases in this module (lane AUDIT-N-SPLIT R2-3)
                 n = todo.pop(0)
                 if n is None or n.name in seen:
                     continue
                 seen.add(n.name)
-                fn = next((b for b in n.body if isinstance(b, ast.FunctionDef) and b.name == m["name"]), None)
+                fn = next((b for b in n.body if isinstance(b, ast.FunctionDef) and b.name == py_name), None)
                 todo += [_class(tree, b.id) for b in n.bases if isinstance(b, ast.Name)]
             if fn is None:
                 problems.append("%s.%s: the schema gives it keywords; the Python class defines no such method" % (
@@ -4455,7 +5018,14 @@ def signature_problems(estimators):
             # self, one per schema input, are the data whatever Python calls them: AlternatingLeastSquares.fit's
             # user_items is the schema's X)
             inputs = [str(i).split(":")[0] for i in m.get("inputs", [])]
+            # (W2-GEN, "input_names": an input's Python argument name(s): NonlinearMixedEffects' X is Python's ID and
+            # TIME, CoxPHFitter's y is `durations`; audit-p3-n-surv G-2, V1 validation)
+            aliases = m.get("input_names") or {}
+            inputs = [n for i in inputs for n in ([aliases[i]] if isinstance(aliases.get(i), str)
+                                                   else (aliases.get(i) or [i]))]
             data = {"self", "y", "Y"} | set(inputs)
+            if m.get("python_function") and fn.args.args:
+                data.add(fn.args.args[0].arg)  # the module def's estimator argument stands for self
             undefaulted = fn.args.args[:len(fn.args.args) - len(fn.args.defaults)]
             # (orchestrator, first run on wave 1: only the inputs Python does NOT name are matched by position:
             # ARIMA.forecast(self, steps, exog=None) names its one input `exog`, so `steps` is a required keyword,
@@ -4501,6 +5071,49 @@ def signature_problems(estimators):
     return problems
 
 
+def _def_problems(tree, e, consts):
+    """audit-p3-f8 R2-F8b (W2-GEN): an estimator stated by a module-level def (`python_def`, make_scorer): the def's
+    arguments (positional, then "*" and the keyword-only ones) equal the schema's signature less the params taken
+    through **kwargs ("kwarg": true); the def takes **kwargs exactly when a param has "kwarg"; each default as a
+    class's."""
+    fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == e["python_def"]), None)
+    if fn is None:
+        return ["%s: no module-level def %s in %s" % (e["name"], e["python_def"], e["python"])]
+    by_name = {p["name"]: p for p in e["params"]}
+    args = fn.args
+    names = [a.arg for a in args.args] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
+    expected = [n for n in e["signature"] if n == "*" or not by_name[n].get("kwarg")]
+    if expected and expected[-1] == "*" and "*" not in names:
+        expected = expected[:-1]
+    out = []
+    if names != expected:
+        out.append("%s: Python def %s%s, schema %s (\"kwarg\" params taken out)" % (e["name"], e["python_def"], names,
+                                                                                  expected))
+        return out
+    if (args.kwarg is not None) != any(p.get("kwarg") for p in e["params"]):
+        out.append("%s: the def %s **kwargs exactly when a param has \"kwarg\"" % (
+            e["name"], "takes" if args.kwarg is not None else "takes no"))
+    defaults = {}
+    first = len(args.args) - len(args.defaults)
+    for i, a in enumerate(args.args):
+        if i >= first:
+            defaults[a.arg] = args.defaults[i - first]
+    for a, d in zip(args.kwonlyargs, args.kw_defaults):
+        if d is not None:
+            defaults[a.arg] = d
+    for name, node in defaults.items():
+        ok, shown = _default_matches(node, by_name[name], consts)
+        if not ok:
+            out.append("%s.%s: Python default %s, schema %r" % (e["name"], name, shown, by_name[name].get("default")))
+    for name, p in by_name.items():
+        if p.get("kwarg") or name in defaults:
+            continue
+        if not p.get("required"):
+            out.append("%s.%s: no default in Python: the schema states it with \"required\": true (C7)" % (e["name"],
+                                                                                                       name))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true")
@@ -4521,6 +5134,14 @@ def main():
     for problem_text in constant_problems(constants):
         print("CONSTANT %s" % problem_text)
         drift.append(problem_text)
+    # audit-a3-python SN1 (W2-GEN): a schema "modules" agrees with the old package's layout while bindings/ exists
+    layout = old_layout()
+    for e in estimators:
+        found = sorted(m for m, names in layout.items() if e["name"] in names)
+        if layout and "modules" in e and sorted(e["modules"]) != found:
+            text = "%s: schema modules %s, the old package's %s" % (e["name"], sorted(e["modules"]), found)
+            print("MODULES %s" % text)
+            drift.append(text)
     differ = 0
     for path, text in outputs.items():
         old = path.read_text() if path.exists() else None

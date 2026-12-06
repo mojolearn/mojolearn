@@ -82,7 +82,7 @@
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[q,d]", "dtype": "F32", "doc": "The basis rows."},
-        {"name": "component_indices_", "block": "FAMILY+1", "row": 0, "shape": "[q]", "dtype": "I32", "doc": "Indices of the basis rows in the training data."},
+        {"name": "component_indices_", "block": "FAMILY+1", "row": 0, "shape": "[q]", "dtype": "I32", "positions": true, "doc": "Indices of the basis rows in the training data."},
         {"name": "normalization_", "block": "FAMILY+2", "shape": "[q,q]", "dtype": "F32", "doc": "Inverse square root of the basis kernel matrix."},
         {"name": "eigenvalues_", "block": "FAMILY+3", "row": 0, "shape": "[q]", "dtype": "F32", "doc": "Absolute eigenvalues of the basis kernel matrix, descending."},
         {"name": "eigenvectors_", "block": "FAMILY+4", "shape": "[q,q]", "dtype": "F32", "doc": "Eigenvectors of the basis kernel matrix."},

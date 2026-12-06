@@ -1,6 +1,6 @@
 [package]
 name = "mojolearn"
-description = "Mojolearn from Rust: the estimators and functions of the Mojolearn core library"
+description = "Mojolearn from Rust (beta): the estimators and functions of the Mojolearn core library"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

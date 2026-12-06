@@ -306,7 +306,7 @@
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
       "attributes": [
-        {"name": "support_", "block": "FAMILY+2", "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors."},
+        {"name": "support_", "block": "FAMILY+2", "shape": "[s]", "dtype": "I32", "positions": true, "doc": "Indices of the support vectors."},
         {"name": "support_vectors_", "block": "FAMILY", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors."},
         {"name": "dual_coef_", "block": "FAMILY+1", "shape": "[1,s]", "dtype": "F32", "doc": "Coefficients of the support vectors in the decision function."},
         {"name": "intercept_", "block": "FAMILY+3", "at": 1, "negate": true, "shape": "[1]", "dtype": "F32", "doc": "Constant in the decision function (minus `offset_`)."},

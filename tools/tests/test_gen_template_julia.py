@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of the Julia template (tools/ops/adapter_templates/julia_template.py) for the manifest keys of lane
+W2-GEN (capi/mojolearn_api.json ABI 11): a tiny manifest dict per capability, the template's render or helpers called,
+the generated text checked for its form. No Julia, no build, no core.
+
+    python3 -m pytest -q tools/tests/test_gen_template_julia.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import julia_template as jt  # noqa: E402
+
+PKG = "julia/Mojolearn.jl/"
+
+
+def method(name, inputs=("X",), form="rows", op="PREDICT", outputs=None, **kw):
+    shapes = {"X": "[n,d]", "y": "[n]", "exog": "[n,e]", "lengths": "[s]"}
+    m = {"name": name, "op": op, "params": [],
+         "inputs": [{"name": i, "shape": shapes.get(i, "[n]")} for i in inputs],
+         "positional": [i for i in inputs if i in ("X", "y")],
+         "output": {"form": form, "dtype": "F32", "shape": "[n]", "role": "values"},
+         "outputs": outputs if outputs is not None else [{"name": name, "kind": "rows"}]}
+    m.update(kw)
+    return m
+
+
+def fit(**kw):
+    return method("fit", ("X", "y"), form="self", op="FIT", outputs=[], **kw)
+
+
+def estimator(name="Est", methods=None, params=None, attributes=None, **kw):
+    e = {"name": name, "doc": "An estimator.", "role": "regressor", "family": "LINEAR", "routed": True,
+         "devices": ["cpu"], "modes": ["identical"],
+         "params": params or [{"name": "alpha", "doc": "A number.", "value": "float", "default": 1.0,
+                               "keyword_only": False}],
+         "methods": methods if methods is not None else [fit(), method("predict")],
+         "attributes": attributes or [{"name": "coef_", "shape": "[d]", "rank": 1}]}
+    e.update(kw)
+    return e
+
+
+def manifest(estimators, functions=None, **kw):
+    m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
+         "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12},
+         "value_flags": {"lent": 256}, "inputs": {"y": 1}, "outputs": {"rows": 0, "result": 3}, "roles": {"values": 0},
+         "estimator_list_words": {"drop": -1, "passthrough": -2}, "classes_labels": -1,
+         "estimators": estimators, "functions": functions or [], "constants": []}
+    m.update(kw)
+    return m
+
+
+def render(man, conformance=None, function_conformance=None):
+    conf = conformance or {"schema_hash": 7, "fixture": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0],
+                                                         "y_codes": [0]}, "estimators": []}
+    return jt.render(man, conf, function_conformance)
+
+
+def estimators_text(man):
+    return render(man)[PKG + "src/estimators_generated.jl"]
+
+
+def test_constants_lent_version_abi():
+    text = render(manifest([estimator()]))[PKG + "src/constants_generated.jl"]
+    assert "const _ABI_VERSION = 11" in text
+    assert "const _VALUE_LENT = Int64(256)" in text
+    assert 'const _PACKAGE_VERSION = "0.9.2"' in text
+    old = manifest([estimator()])
+    del old["value_flags"]
+    assert "const _VALUE_LENT = Int64(0)" in render(old)[PKG + "src/constants_generated.jl"]
+
+
+def test_model_fields_carry_lent_and_no_estimator_name_list():
+    assert "lent" in jt.MODEL_FIELDS
+    text = estimators_text(manifest([estimator()]))
+    assert "_ESTIMATOR_NAMES" not in text
+    assert ":lent" in text
+
+
+def test_result_form_outputs_positions():
+    kn = method("kneighbors", outputs=[{"name": "distances", "kind": "rows"},
+                                       {"name": "indices", "kind": "rows", "positions": True}])
+    text = estimators_text(manifest([estimator(methods=[fit(), kn])]))
+    assert ('const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result, '
+            'outputs = String["distances", "indices"], positions = String["indices"])') in text
+    assert "kneighbors(model::Est, X; kwargs...) = _apply(model, _M_Est_kneighbors, X, nothing, nothing, kwargs)" in text
+
+
+def test_names_form_and_x_less_result():
+    names = method("get_feature_names_out", inputs=(), op="NAMES", form="result")
+    sample = method("sample", inputs=())
+    text = estimators_text(manifest([estimator(methods=[fit(), names, sample])]))
+    assert "_Method(\"Est\", \"get_feature_names_out\", :none, _NO_TYPES; call = :names" in text
+    assert "_Method(\"Est\", \"sample\", :one, _NO_TYPES; call = :result" in text
+
+
+def test_fit_without_x_keeps_fit_path():
+    ft = method("fit_transform", inputs=("y",), op="FIT")
+    assert jt.julia_call(ft) == ":core"
+    two = method("fit_transform", op="FIT", outputs=[{"name": "a", "kind": "rows"}, {"name": "b", "kind": "rows"}])
+    assert jt.julia_call(two) == ":result"
+    assert jt.julia_method_reason(two) is None
+
+
+def test_keyword_inputs_and_position_params():
+    m = method("predict", inputs=("X", "exog", "lengths"),
+               params=[{"name": "node", "value": "int", "positions": True}])
+    assert jt.julia_method_reason(m) is None
+    types = dict(jt.method_types(m))
+    assert types["exog"] == "array" and types["lengths"] == "integers|array"
+    assert 'position_params = String["node"]' in ", ".join(jt.slot_keywords({"name": "Est"}, m))
+
+
+def test_public_name_positional_keywords_and_result_object():
+    run = fit(python_name="run", python_positional=["rng_key"],
+              result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
+    text = estimators_text(manifest([estimator(methods=[run, method("predict")])]))
+    assert "function run! end" in text
+    assert ("run!(model::Est, X, y = nothing, rng_key = _UNSET; kwargs...) = "
+            "_result_object(model, _M_Est_fit, _fit!(model, _M_Est_fit, X, y, nothing, "
+            "_with_positional(kwargs, (rng_key = rng_key,))))") in text
+    assert 'result_object = String["observed", "trend"]' in text
+
+
+def test_attributes_none_positions_compose_model_file():
+    attrs = [{"name": "coef_", "shape": "[d]", "rank": 1}, {"name": "best_", "none": True, "shape": ""},
+             {"name": "support_", "shape": "[k]", "rank": 1, "positions": True},
+             {"name": "monitor_", "shape": "", "compose": {"class": "Monitor", "fields": {"n_iter": "n_iter_"},
+                                                          "params": {"tol": "tol"}}}]
+    params = [{"name": "cats", "doc": "Columns.", "value": "array|None", "default": None, "keyword_only": False,
+               "positions": True}]
+    text = estimators_text(manifest([estimator(attributes=attrs, params=params, model_file=False)]))
+    assert '"best_" => (-4, -1)' in text
+    assert '_positions(::Type{Estimator{:Est}}) = ("support_",)' in text
+    assert '_position_params(::Type{Estimator{:Est}}) = ("cats",)' in text
+    assert ('"monitor_" => (Pair{Symbol,String}[Symbol("n_iter") => "n_iter_"], '
+            'Pair{Symbol,String}[Symbol("tol") => "tol"])') in text
+    assert "_model_file(::Type{Estimator{:Est}}) = false" in text
+
+
+def test_call_protocol_and_construct_input():
+    call = method("__call__", form="result", protocol="call")
+    e = estimator(name="WaveletPacket", construct_input="data", methods=[fit(), call])
+    text = estimators_text(manifest([e]))
+    assert ("(model::WaveletPacket)(X = nothing; kwargs...) = _apply(model, _M_WaveletPacket___call__, X, nothing, "
+            "nothing, kwargs)") in text
+    assert ("(::Type{Estimator{:WaveletPacket}})(data; alpha = _UNSET, kwargs...) = _fit!(_construct("
+            "Estimator{:WaveletPacket}, (alpha = alpha,), kwargs), _M_WaveletPacket_fit, "
+            "data isa AbstractVector ? reshape(data, 1, :) : data, nothing, nothing, NamedTuple())") in text
+    assert "function fit! end" not in text           # no fit! of its own
+
+
+def test_function_slot_lists_positions_out():
+    f = {"path": "signal.stack", "module": "signal", "name": "stack", "doc": "Stacks.",
+         "signature": [{"name": "arrays", "array": True, "keyword_only": False},
+                       {"name": "out", "array": False, "keyword_only": True}],
+         "arrays": [{"name": "arrays", "dtypes": ["F64", "BF16"], "optional": False, "list": True, "named": True},
+                    {"name": "lengths", "dtypes": ["I64"], "optional": False, "part_of": "arrays"}],
+         "params": [{"name": "out", "doc": "Out.", "value": "array|None", "default": None, "dst_of": "stacked"}],
+         "outputs": [{"name": "stacked", "kind": "array"}, {"name": "order", "kind": "array", "positions": True}]}
+    text = render(manifest([estimator()], functions=[f]))[PKG + "src/functions_generated.jl"]
+    assert 'const _F_signal_stack = _Function("signal.stack", Dict{String,String}("out" => "array|None"); ' in text
+    assert ('lists = String["arrays"], named = String["arrays"], positions = String["order"], '
+            'dst_of = Dict{String,String}("out" => "stacked")') in text
+    assert "stack(arrays; out = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stack, " \
+           "(arrays = arrays,), (out = out,), kwargs)" in text
+    assert "LEFT: a C-only part of arrays" in text and "LEFT: BF16" in text
+
+
+def test_function_cases_new_forms_never_raise():
+    cases = [{"source": "rank3", "values": [{"key": "names", "kind": "texts", "texts": ["a", "b"]},
+                                            {"key": "idx", "kind": "integers", "integers": [1, 2]}],
+              "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 4, "shape": [2, 2, 2],
+                          "data": [1, 2, 3, 4, 5, 6, 7, 8]},
+                         {"key": "z", "dtype": "C64", "rows": 2, "cols": 0, "data": [1, 0, 2, 1]},
+                         {"key": "z", "dtype": "C64", "rows": 1, "cols": 0, "data": [3, 0]},
+                         {"key": "t", "dtype": "TEXT", "rows": 2, "cols": 0, "data": ["a", "b"]}],
+              "expect": [{"name": "y.a", "values": [], "tolerance": 0, "text": "abc", "dtype": "C64"}]},
+             {"source": "bf16", "arrays": [{"key": "x", "dtype": "BF16", "rows": 1, "cols": 0, "data": [1]}]}]
+    doc = {"functions": [{"function": "f.g", "unknown_keyword": "u", "cases": cases}]}
+    text, left = jt.function_cases_jl(doc)
+    assert 'Symbol("names") => String["a", "b"]' in text and 'Symbol("idx") => Int64[1, 2]' in text
+    assert "PermutedDimsArray(reshape(Float64[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], 2, 2, 2), (3, 2, 1,))" in text
+    assert ('Symbol("z") => Any[ComplexF32[complex(1.0, 0.0), complex(2.0, 1.0)], ComplexF32[complex(3.0, 0.0)]]'
+            in text)
+    assert 'Symbol("t") => String["a", "b"]' in text
+    assert 'text = "abc", dtype = "C64"' in text
+    assert any("bf16" in line and "BF16" in line for line in left)
+
+
+def test_member_conformance_new_fields_and_fixtures():
+    conf = {"schema_hash": 7,
+            "fixture": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0], "y_codes": [0]},
+            "fixtures": {"shared": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0], "y_codes": [0]},
+                         "series_times": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "times": [1, 2]}},
+            "estimators": [{"name": "Est", "fixture": "shared", "construct": [], "unknown_keyword": "u",
+                            "labels": False, "targets": 0, "fit_form": 4, "before_fit": "PARTIAL_FIT",
+                            "fit_keywords": [{"param": "n_iter", "kind": "int", "value": 2}]}]}
+    text = render(manifest([estimator()]), conformance=conf)[PKG + "test/conformance_generated.jl"]
+    assert 'fit_keywords = Pair{Symbol,Any}[Symbol("n_iter") => 2], before_fit = "PARTIAL_FIT"' in text
+    assert "fit_form = 4," in text
+    assert "times = [1, 2]" in text
+
+
+def test_never_raises_on_sparse_manifest():
+    bare = {"name": "Bare", "doc": "", "role": "spec", "params": [], "methods": [], "attributes": [], "devices": [],
+            "modes": []}
+    big_default = estimator(name="Big", params=[{"name": "seed", "doc": "Seed.", "value": "int", "default": 2 ** 70,
+                                                 "keyword_only": False}])
+    files = render(manifest([bare, big_default]))
+    assert "const Bare = Estimator{:Bare}" in files[PKG + "src/estimators_generated.jl"]
+    assert "default: the core's" in files[PKG + "src/estimators_generated.jl"]

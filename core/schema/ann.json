@@ -31,7 +31,7 @@
          "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
-           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Row ids of the neighbors (-1 in a padded slot)."}
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "params": [
            {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFPQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
@@ -41,7 +41,7 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
         {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `codes_` (n_lists + 1 values)."},
-        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "doc": "Original row ids, grouped by list."},
+        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "positions": true, "doc": "Original row ids, grouped by list."},
         {"name": "codebooks_", "block": "FAMILY+3", "shape": "[p,c]", "dtype": "F32", "doc": "The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len)."},
         {"name": "codes_", "block": "FAMILY+4", "shape": "[n,p]", "dtype": "I32", "doc": "Each row's sub-vector codes (copied from the device at the first read after a GPU fit)."},
         {"name": "n_candidates_", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "doc": "Set by `search`: how many indexed rows each query scanned."},
@@ -77,7 +77,7 @@
          "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
-           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Row ids of the neighbors (-1 in a padded slot)."}
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "params": [
            {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFSQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
@@ -87,7 +87,7 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
         {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `codes_` (n_lists + 1 values)."},
-        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "doc": "Original row ids, grouped by list."},
+        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "positions": true, "doc": "Original row ids, grouped by list."},
         {"name": "codes_", "block": "FAMILY+4", "shape": "[n,d]", "dtype": "I32", "doc": "Each row's quantized features."},
         {"name": "sq_vmin_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "doc": "Per-feature minimum of the quantizer."},
         {"name": "sq_delta_", "block": "FAMILY+7", "shape": "[d]", "dtype": "F32", "doc": "Per-feature step of the quantizer."},
@@ -120,7 +120,7 @@
          "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
-           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Row ids of the neighbors (-1 in a padded slot)."}
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "params": [
            {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFRaBitQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
@@ -130,7 +130,7 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."},
         {"name": "centers_", "block": "FAMILY", "shape": "[l,d]", "dtype": "F32", "doc": "Coarse quantizer centers."},
         {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `codes_` (n_lists + 1 values)."},
-        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "doc": "Original row ids, grouped by list."},
+        {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "positions": true, "doc": "Original row ids, grouped by list."},
         {"name": "codes_", "block": "FAMILY+4", "shape": "[n,w]", "dtype": "I32", "doc": "Each row's one-bit codes, packed 32 to a word."},
         {"name": "norms_", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "Each row's residual norm."},
         {"name": "ip_factors_", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Each row's inner-product correction factor."},
@@ -166,7 +166,7 @@
          "note": "lane M-NBR: the member form's search (x_ann/ann_member_form.mojo `ann_member_search`); Python names X `queries`",
          "outputs": [
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
-           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "doc": "Row ids of the neighbors."}
+           {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors."}
          ],
          "params": [
            {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: CagraIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}

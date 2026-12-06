@@ -51,6 +51,17 @@
 //     (SparseMatrix: the core's mojolearn_sparse descriptor, borrowed), a method's RESULT outputs by name (Outputs:
 //     several outputs, data-sized ones, text ones) for methods with or without X.
 //
+//   - ABI 11 (lane W2-GEN, template sub-lane T-CR): the class of a state the core minted (mojolearn_estimator_class:
+//     a loaded model, a clone, every handle of a handle-valued attribute is made a model of ITS class; nothing is named
+//     by the caller, nothing matched by family); get_feature_names_out (call_names: op MOJOLEARN_OP_NAMES, the RESULT's
+//     TEXT field "names"); every output of a several-output, keyword-sized or X-less method kept in a RESULT; LENT
+//     arrays (an ARRAY / INTEGERS value given to a constructor or set_params is passed with MOJOLEARN_VALUE_LENT and its
+//     buffer is held by the model, shared with no copy, until the state is freed or the value replaced); array-valued
+//     method keywords (exog, lengths, classes: detail::Named, borrowed for the call); the element types of the function
+//     arrays (std::uint8_t, std::uint32_t, std::int8_t, std::complex<float>, std::complex<double>) and datetime X
+//     (Input::datetimes: nanoseconds, converted once); a function output written into the caller's Output (out=); a
+//     None attribute (MOJOLEARN_DTYPE_NONE) read as nothing.
+//
 // THREADS: capi/mojolearn_core.h "THREADS", entry by entry, and no more.
 //   - This runtime takes ONE PROCESS-WIDE LOCK (ABI 10, decision (b): the core's registries a kind without
 //     MOJOLEARN_GIL_FREE touches are process-wide, not per family) for every call that names the state of such a kind
@@ -88,6 +99,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -119,8 +132,8 @@
 
 #include "mojolearn_core.h"
 
-static_assert(MOJOLEARN_CORE_ABI_VERSION == 10,
-              "mojolearn.hpp was written for the C API version 10 (capi/mojolearn_core.h): update the C++ runtime "
+static_assert(MOJOLEARN_CORE_ABI_VERSION == 11,
+              "mojolearn.hpp was written for the C API version 11 (capi/mojolearn_core.h): update the C++ runtime "
               "(cpp/include/mojolearn/mojolearn.hpp) with the header");
 
 namespace mojolearn {
@@ -222,16 +235,49 @@ using if_element = std::enable_if_t<is_element_v<T>, int>;
 template <class T>
 inline constexpr bool is_matrix_element_v = is_element_v<T> || std::is_same_v<T, std::uint8_t>;
 
+/// The MOJOLEARN_DTYPE_* of an element of a FUNCTION's array or output (ABI 11): every model element (dtype_word), and
+/// std::uint8_t (U8), std::uint32_t (U32), std::int8_t (I8), std::complex<float> (C64: re, im) and std::complex<double>
+/// (C128); -1 for another type. (The byte types are char types to dtype_word, which keeps a char from passing as a
+/// number; here they are named exactly.)
+template <class T>
+constexpr std::int64_t array_dtype() noexcept {
+    using U = std::remove_cv_t<T>;
+    if constexpr (dtype_word<U>() >= 0) {
+        return dtype_word<U>();
+    } else if constexpr (std::is_same_v<U, std::uint8_t>) {
+        return MOJOLEARN_DTYPE_U8;
+    } else if constexpr (std::is_same_v<U, std::uint32_t>) {
+        return MOJOLEARN_DTYPE_U32;
+    } else if constexpr (std::is_same_v<U, std::int8_t>) {
+        return MOJOLEARN_DTYPE_I8;
+    } else if constexpr (std::is_same_v<U, std::complex<float>>) {
+        return MOJOLEARN_DTYPE_C64;
+    } else if constexpr (std::is_same_v<U, std::complex<double>>) {
+        return MOJOLEARN_DTYPE_C128;
+    } else {
+        return -1;
+    }
+}
+
+template <class T>
+using if_array_element = std::enable_if_t<(array_dtype<T>() >= 0), int>;
+
 /// Bytes per element of a MOJOLEARN_DTYPE_* word (its layout bit ignored); 0 for an unknown word.
 inline std::int64_t element_size(std::int64_t dtype) noexcept {
     switch (dtype & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1)) {
     case MOJOLEARN_DTYPE_F32:
     case MOJOLEARN_DTYPE_I32:
+    case MOJOLEARN_DTYPE_U32:
         return 4;
     case MOJOLEARN_DTYPE_F64:
     case MOJOLEARN_DTYPE_I64:
+    case MOJOLEARN_DTYPE_C64:
+    case MOJOLEARN_DTYPE_DATETIME_NS:
         return 8;
+    case MOJOLEARN_DTYPE_C128:
+        return 16;
     case MOJOLEARN_DTYPE_U8:
+    case MOJOLEARN_DTYPE_I8:
     case MOJOLEARN_DTYPE_TEXT:
         return 1;
     case MOJOLEARN_DTYPE_F16:
@@ -720,10 +766,12 @@ public:
         shape_[1] = cols;
     }
 
-    /// An array of any rank (0 .. MOJOLEARN_FUNCTION_RANK_MAX), row-major (column-major is a rank-2 layout only).
-    template <class T, detail::if_element<T> = 0>
+    /// An array of any rank (0 .. MOJOLEARN_FUNCTION_RANK_MAX), row-major (column-major is a rank-2 layout only), of any
+    /// function element type (detail::array_dtype: the model elements, and std::uint8_t, std::uint32_t, std::int8_t,
+    /// std::complex<float>, std::complex<double>; ABI 11). A method that does not take the type refuses it in words.
+    template <class T, detail::if_array_element<T> = 0>
     Input(const T *data, std::initializer_list<std::int64_t> shape, Layout layout = Layout::row_major)
-        : data_(data), dtype_(detail::dtype_word<T>()), rank_(static_cast<std::int64_t>(shape.size())), layout_(layout) {
+        : data_(data), dtype_(detail::array_dtype<T>()), rank_(static_cast<std::int64_t>(shape.size())), layout_(layout) {
         if (shape.size() > static_cast<std::size_t>(MOJOLEARN_FUNCTION_RANK_MAX)) {
             throw Error("ValueError: mojolearn: an array has at most " + std::to_string(MOJOLEARN_FUNCTION_RANK_MAX) +
                         " axes, not " + std::to_string(shape.size()));
@@ -751,14 +799,46 @@ public:
         shape_[1] = m.cols();
     }
 
-    template <class T, class A, detail::if_element<T> = 0>
-    Input(const std::vector<T, A> &v) noexcept : data_(v.data()), dtype_(detail::dtype_word<T>()), rank_(1) {
+    template <class T, class A, detail::if_array_element<T> = 0>
+    Input(const std::vector<T, A> &v) noexcept : data_(v.data()), dtype_(detail::array_dtype<T>()), rank_(1) {
         shape_[0] = static_cast<std::int64_t>(v.size());
     }
 
-    template <class T, std::size_t N, detail::if_element<T> = 0>
-    Input(const std::array<T, N> &a) noexcept : data_(a.data()), dtype_(detail::dtype_word<T>()), rank_(1) {
+    template <class T, std::size_t N, detail::if_array_element<T> = 0>
+    Input(const std::array<T, N> &a) noexcept : data_(a.data()), dtype_(detail::array_dtype<T>()), rank_(1) {
         shape_[0] = static_cast<std::int64_t>(N);
+    }
+
+    /// DATETIMES (ABI 11, a datetime X of a method whose X is "given": Prophet's ds): the time points converted ONCE
+    /// into int64 nanoseconds since the epoch (MOJOLEARN_DTYPE_DATETIME_NS), held by this Input for the call; a vector
+    /// of `rows` values (cols 0) or a row-major rows x cols matrix. An int64 array is never read as nanoseconds: only
+    /// this form passes datetimes.
+    template <class Clock, class Duration>
+    static Input datetimes(const std::vector<std::chrono::time_point<Clock, Duration>> &values, std::int64_t cols = 0) {
+        auto ns = std::make_shared<std::vector<std::int64_t>>();
+        ns->reserve(values.size());
+        for (const auto &t : values) {
+            ns->push_back(static_cast<std::int64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count()));
+        }
+        Input in;
+        in.data_ = ns->data();
+        in.dtype_ = MOJOLEARN_DTYPE_DATETIME_NS;
+        const std::int64_t n = static_cast<std::int64_t>(ns->size());
+        if (cols > 0) {
+            if (n % cols != 0) {
+                throw Error("ValueError: mojolearn: " + std::to_string(n) + " datetimes are not rows of " +
+                            std::to_string(cols));
+            }
+            in.rank_ = 2;
+            in.shape_[0] = n / cols;
+            in.shape_[1] = cols;
+        } else {
+            in.rank_ = 1;
+            in.shape_[0] = n;
+        }
+        in.owned_ = std::shared_ptr<const void>(std::move(ns));
+        return in;
     }
 
 #if MOJOLEARN_CPP_HAS_SPAN
@@ -800,7 +880,8 @@ private:
     std::int64_t rank_ = -1;
     Layout layout_ = Layout::row_major;
     std::array<std::int64_t, MOJOLEARN_FUNCTION_RANK_MAX> shape_{};
-    std::shared_ptr<const TextLabels> owned_;  // the packed text labels this Input was made from (else empty)
+    // what this Input was converted into once and points at: the packed text labels, or the datetimes' nanoseconds
+    std::shared_ptr<const void> owned_;
 };
 
 /// A caller's writable matrix for an output: the core writes it in place, in its element type and layout (float32 /
@@ -907,7 +988,9 @@ public:
         return v;
     }
 
-    /// An array: `row_major` holds its elements row by row; `cols` its columns (0: a vector).
+    /// An array: `row_major` holds its elements row by row (moved in: no copy); `cols` its columns (0: a vector). Given to
+    /// a constructor or set_params it is LENT to the core (ABI 11, MOJOLEARN_VALUE_LENT): the model then shares this
+    /// buffer (no copy) until its state is freed or the value replaced.
     static Value array(std::vector<double> row_major, std::int64_t cols) {
         if (cols < 0 || (cols > 0 && static_cast<std::int64_t>(row_major.size()) % cols != 0)) {
             throw Error("ValueError: mojolearn: an array value of " + std::to_string(row_major.size()) +
@@ -917,7 +1000,7 @@ public:
         v.kind_ = MOJOLEARN_VALUE_ARRAY;
         v.integer_ = static_cast<std::int64_t>(row_major.size());
         v.number_ = static_cast<double>(cols);
-        v.numbers_ = std::move(row_major);
+        v.array_ = std::make_shared<std::vector<double>>(std::move(row_major));
         return v;
     }
 
@@ -935,7 +1018,7 @@ public:
         v.kind_ = MOJOLEARN_VALUE_INTEGERS;
         v.integer_ = static_cast<std::int64_t>(values.size());
         v.number_ = static_cast<double>(cols);
-        v.exact_ = std::move(values);
+        v.exact_ = std::make_shared<std::vector<std::int64_t>>(std::move(values));
         return v;
     }
 
@@ -1020,10 +1103,13 @@ public:
     std::int64_t integer() const noexcept { return integer_; }
     double number() const noexcept { return number_; }
     const std::string &text() const noexcept { return text_; }
-    const std::vector<double> &elements() const noexcept { return numbers_; }
+    /// A NUMBERS, ARRAY or DICT value's numbers.
+    const std::vector<double> &elements() const noexcept {
+        return kind_ == MOJOLEARN_VALUE_ARRAY && array_ ? *array_ : numbers_;
+    }
     const std::vector<std::int64_t> &handles() const noexcept { return handles_; }
     /// An INTEGERS value's exact elements.
-    const std::vector<std::int64_t> &exact() const noexcept { return exact_; }
+    const std::vector<std::int64_t> &exact() const noexcept { return exact_ ? *exact_ : handles_none(); }
     /// A TEXTS value's items, a list of estimators' names or a text-keyed dict's keys (else empty).
     std::vector<std::string> items() const {
         std::vector<std::string> out;
@@ -1044,14 +1130,22 @@ private:
     friend class detail::Pack;
     friend class Model;
 
+    static const std::vector<std::int64_t> &handles_none() noexcept {
+        static const std::vector<std::int64_t> none_items;
+        return none_items;
+    }
+
     std::int64_t kind_ = MOJOLEARN_VALUE_NONE;
     double number_ = 0.0;
     std::int64_t integer_ = 0;
     std::string text_;
     bool has_text_ = false;
-    std::vector<double> numbers_;
+    std::vector<double> numbers_;  // a NUMBERS or DICT value's numbers
     std::vector<std::int64_t> handles_;
-    std::vector<std::int64_t> exact_;  // an INTEGERS value's elements
+    // an ARRAY's and an INTEGERS value's elements, SHARED (ABI 11, decision (q)): a constructor or set_params lends them
+    // to the core, and the model keeps this buffer (not a copy) for its state's life; a copied Value shares it too
+    std::shared_ptr<const std::vector<double>> array_;
+    std::shared_ptr<const std::vector<std::int64_t>> exact_;
 };
 
 /// Keyword arguments by name, for a method (a fit's feature_importances, a transform's copy) or for an estimator made
@@ -1080,10 +1174,25 @@ using Grid = std::vector<GridDict>;
 
 namespace detail {
 
+/// One array-valued method keyword given as a method argument (exog, lengths, a partial fit's classes, a keyword Python
+/// takes by position: ABI 11), BORROWED for the call: its name and the caller's Value. A None value is not sent.
+struct Named {
+    const char *key;
+    const Value *value;
+};
+
+/// The buffers a constructor or set_params LENT to the core (MOJOLEARN_VALUE_LENT), by parameter name: a model holds
+/// them beside its state (shared, never copied) until the state is freed or the value replaced (ABI 11, decision (q)).
+using Lent = std::vector<std::pair<std::string, std::shared_ptr<const void>>>;
+
 /// The named values of one call as the C API takes them (keys, kinds, numbers, integers, texts, tuples, handles): one
-/// entry per value, with every string and number list BORROWED from the Values (which outlive the call).
+/// entry per value, with every string and number list BORROWED from the Values (which outlive the call). A pack made
+/// to LEND (a constructor's, set_params') or-s MOJOLEARN_VALUE_LENT into the kind of every ARRAY and INTEGERS value and
+/// keeps a share of its buffer (lent()), which the model then holds: the core may keep the pointer for the state's life.
 class Pack {
 public:
+    explicit Pack(bool lend = false) noexcept : lend_(lend) {}
+
     void reserve(std::size_t n) {
         keys_.reserve(n);
         kinds_.reserve(n);
@@ -1096,17 +1205,29 @@ public:
 
     void add(const char *key, const Value &v) {
         keys_.push_back(key);
-        kinds_.push_back(v.kind_);
+        std::int64_t kind = v.kind_;
         numbers_.push_back(v.number_);
         integers_.push_back(v.integer_);
         texts_.push_back(v.has_text_ ? v.text_.c_str() : nullptr);
         // an INTEGERS value's tuples[i] points at its int64 elements (capi/mojolearn_core.h MOJOLEARN_VALUE_INTEGERS:
-        // the C type of `tuples` is double**, the words are read as int64 by the core)
+        // the C type of `tuples` is double**, the words are read as int64 by the core); an ARRAY's at its shared doubles
         if (v.kind_ == MOJOLEARN_VALUE_INTEGERS) {
-            tuples_.push_back(v.exact_.empty() ? nullptr : reinterpret_cast<const double *>(v.exact_.data()));
+            tuples_.push_back(v.exact_ && !v.exact_->empty() ? reinterpret_cast<const double *>(v.exact_->data())
+                                                             : nullptr);
+            if (lend_ && v.exact_) {
+                kind |= MOJOLEARN_VALUE_LENT;
+                lent_.emplace_back(key, std::shared_ptr<const void>(v.exact_));
+            }
+        } else if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
+            tuples_.push_back(v.array_ && !v.array_->empty() ? v.array_->data() : nullptr);
+            if (lend_ && v.array_) {
+                kind |= MOJOLEARN_VALUE_LENT;
+                lent_.emplace_back(key, std::shared_ptr<const void>(v.array_));
+            }
         } else {
             tuples_.push_back(v.numbers_.empty() ? nullptr : v.numbers_.data());
         }
+        kinds_.push_back(kind);
         handles_.push_back(v.kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST && !v.handles_.empty() ? v.handles_.data()
                                                                                              : nullptr);
     }
@@ -1115,6 +1236,16 @@ public:
         reserve(keys_.size() + keywords.size());
         for (const auto &item : keywords.items()) add(item.first.c_str(), item.second);
     }
+
+    /// The method arguments that travel as keywords (detail::Named), each present (not None) one added, borrowed.
+    void add_named(std::initializer_list<Named> extra) {
+        for (const Named &n : extra) {
+            if (n.value != nullptr && n.value->kind() != MOJOLEARN_VALUE_NONE) add(n.key, *n.value);
+        }
+    }
+
+    /// The buffers this pack lent (a lending pack's ARRAY and INTEGERS values), by key.
+    const Lent &lent() const noexcept { return lent_; }
 
     std::int64_t size() const noexcept { return static_cast<std::int64_t>(keys_.size()); }
     const char *const *keys() const noexcept { return keys_.empty() ? nullptr : keys_.data(); }
@@ -1126,6 +1257,7 @@ public:
     const std::int64_t *const *handles() const noexcept { return handles_.empty() ? nullptr : handles_.data(); }
 
 private:
+    bool lend_ = false;
     std::vector<const char *> keys_;
     std::vector<std::int64_t> kinds_;
     std::vector<double> numbers_;
@@ -1133,12 +1265,24 @@ private:
     std::vector<const char *> texts_;
     std::vector<const double *> tuples_;
     std::vector<const std::int64_t *> handles_;
+    Lent lent_;
 };
 
-inline Pack pack(const Keywords &keywords) {
-    Pack p;
+/// A call's keywords and its keyword arguments (`extra`), packed once; `lend`: a constructor's or set_params' pack.
+inline Pack pack(const Keywords &keywords, std::initializer_list<Named> extra = {}, bool lend = false) {
+    Pack p(lend);
+    p.reserve(keywords.size() + extra.size());
     p.add_all(keywords);
+    p.add_named(extra);
     return p;
+}
+
+/// True when no keyword argument of `extra` is given (each None or absent).
+inline bool none_given(std::initializer_list<Named> extra) noexcept {
+    for (const Named &n : extra) {
+        if (n.value != nullptr && n.value->kind() != MOJOLEARN_VALUE_NONE) return false;
+    }
+    return true;
 }
 
 /// The method `method` of `estimator` as the core describes it (the generic Estimator's path: one lookup per call).
@@ -1197,11 +1341,15 @@ public:
     void *raw() noexcept { return bytes_.get(); }
     const void *raw() const noexcept { return bytes_.get(); }
 
+    /// Its elements as T (detail::array_dtype: a C64 output is std::complex<float>, a U8 one std::uint8_t, ...); another
+    /// element type is refused. A DATETIME_NS array is read as std::int64_t nanoseconds.
     template <class T>
     const T *data() const {
-        if (detail::dtype_word<T>() != dtype_) {
+        const std::int64_t want = detail::array_dtype<T>();
+        const bool ns = dtype_ == MOJOLEARN_DTYPE_DATETIME_NS && want == MOJOLEARN_DTYPE_I64;
+        if (want != dtype_ && !ns) {
             throw Error("TypeError: mojolearn: this array's elements are of dtype " + std::to_string(dtype_) +
-                        ", not " + std::to_string(detail::dtype_word<T>()));
+                        ", not " + std::to_string(want));
         }
         return reinterpret_cast<const T *>(bytes_.get());
     }
@@ -1250,6 +1398,15 @@ public:
             if (e.name == name) return e;
         }
         throw Error("KeyError: mojolearn: no output '" + std::string(name) + "'");
+    }
+
+    /// A NESTED output (a method whose Python result is a dict of dicts, the manifest's "nested_result": "__"): Python's
+    /// result[outer][inner], the field "outer__inner".
+    const Entry &at(std::string_view outer, std::string_view inner) const {
+        std::string key;
+        key.reserve(outer.size() + inner.size() + 2);
+        key.append(outer).append("__").append(inner);
+        return at(std::string_view(key));
     }
 
     double scalar(std::string_view name) const { return at(name).number; }
@@ -1335,8 +1492,21 @@ inline Outputs read_result(std::int64_t handle) {
     return out;
 }
 
+/// THE CLASS OF A STATE (ABI 11, mojolearn_estimator_class): the Python class name the core keeps for a state it made
+/// by name, loaded, cloned or handed out (the text buffer protocol: the length first, then exactly that buffer). A
+/// state call: under the caller's lock (capi/mojolearn_core.h "THREADS").
+inline std::string state_class(std::int64_t state) {
+    std::int64_t length = 0;
+    check(mojolearn_estimator_class(state, nullptr, 0, &length), "estimator_class");
+    std::string name(static_cast<std::size_t>(length < 0 ? 0 : length) + 1, '\0');
+    check(mojolearn_estimator_class(state, &name[0], length + 1, &length), "estimator_class");
+    name.resize(static_cast<std::size_t>(length < 0 ? 0 : length));
+    return name;
+}
+
 /// An adopted core state: a handle a core call minted for the caller (a clone, a load, a handle-valued attribute's
-/// item), with the estimator class it is made a model of. Move-only; it frees the state unless a model took it.
+/// item), with the estimator class the core answers for it (mojolearn_estimator_class). Move-only; it frees the state
+/// unless a model took it.
 struct Adopted {
     std::string estimator;
     std::int64_t family = -1;
@@ -1344,6 +1514,8 @@ struct Adopted {
     // a FITTED state (a model file's load, a handle-valued attribute's item; a clone is not): its model reads once
     // which labels classes_ holds (audit-a3-cpp: a loaded model fitted on text labels had no classes_text())
     bool fitted = false;
+    // a clone's share of the buffers its source lent to the core (the clone's state may keep the same pointers)
+    Lent lent;
 
     Adopted() noexcept = default;
     Adopted(std::string name, std::int64_t fam, std::int64_t handle, bool is_fitted = false) noexcept
@@ -1352,7 +1524,7 @@ struct Adopted {
     Adopted &operator=(const Adopted &) = delete;
     Adopted(Adopted &&other) noexcept
         : estimator(std::move(other.estimator)), family(other.family), state(std::exchange(other.state, 0)),
-          fitted(other.fitted) {}
+          fitted(other.fitted), lent(std::move(other.lent)) {}
     Adopted &operator=(Adopted &&other) noexcept {
         if (this != &other) {
             release_state();
@@ -1360,6 +1532,7 @@ struct Adopted {
             family = other.family;
             state = std::exchange(other.state, 0);
             fitted = other.fitted;
+            lent = std::move(other.lent);
         }
         return *this;
     }
@@ -1368,11 +1541,28 @@ struct Adopted {
     void release_state() noexcept {
         if (state != 0) (void)mojolearn_member_free(family, state);
         state = 0;
+        lent.clear();  // after the free: the state no longer reads them
     }
 };
 
-/// One mojolearn_model_load (defined with the model files, below; declared here for Model::restore).
-inline Adopted load_state(const void *bytes, std::int64_t length, std::string estimator);
+/// One mojolearn_model_load (defined with the model files, below; declared here for Model::restore): the state and
+/// its class (mojolearn_estimator_class); `expected` non-empty: a file of another class is refused in words.
+inline Adopted load_state(const void *bytes, std::int64_t length, const std::string &expected);
+
+/// Does model class M state whether the core serves its model file (a generated class's `has_model_file`, from the
+/// manifest's "model_file")? A class that says false has no mojolearn::load (refused when the program is compiled).
+template <class M, class = void>
+struct has_model_file_word : std::false_type {};
+template <class M>
+struct has_model_file_word<M, std::void_t<decltype(M::has_model_file)>> : std::true_type {};
+template <class M>
+constexpr bool loadable() noexcept {
+    if constexpr (has_model_file_word<M>::value) {
+        return M::has_model_file;
+    } else {
+        return true;
+    }
+}
 
 /// Does model class M name its Python class (a generated class's `python_class`)?
 template <class M, class = void>
@@ -1482,6 +1672,7 @@ public:
     void reset() noexcept {
         if (state_ != 0) (void)mojolearn_member_free(family_, state_);  // a refused free is ignored: never thrown
         state_ = 0;
+        lent_.clear();  // the buffers lent to the freed state (ABI 11), released after the free, never before
     }
 
     /// The identity digest of the fitted model: 64 lowercase hex digits over the fitted attributes that decide its
@@ -1515,10 +1706,18 @@ public:
     void set_params(const Keywords &params) {
         require();
         const std::unique_lock<std::mutex> lock = serial();
-        const detail::Pack p = detail::pack(params);
+        const detail::Pack p = detail::pack(params, {}, true);
         detail::check(mojolearn_estimator_set_params(state_, p.size(), p.keys(), p.kinds(), p.numbers(), p.integers(),
                                                      p.texts(), p.tuples(), p.handles()),
                       "estimator_set_params");
+        // ABI 11 (decision (q)): a value set again releases the buffer lent for it before; the new ARRAY / INTEGERS
+        // values' buffers are held from now on (shared, no copy). A scan of a handful of keys per set_params call.
+        for (const auto &item : params.items()) {
+            lent_.erase(std::remove_if(lent_.begin(), lent_.end(),
+                                       [&item](const auto &held) { return held.first == item.first; }),
+                        lent_.end());
+        }
+        lent_.insert(lent_.end(), p.lent().begin(), p.lent().end());
         // the state was made again: its kind (and so whether it is traced) may be another one; asked again, once
         gil_free_ = traced();
     }
@@ -1572,12 +1771,18 @@ public:
     template <class M = Estimator>
     M clone() {
         require();
-        std::int64_t family = -1, handle = 0;
+        detail::Adopted adopted;
         {
             const std::unique_lock<std::mutex> lock = serial();
+            std::int64_t family = -1, handle = 0;
             detail::check(mojolearn_estimator_clone(state_, &family, &handle), "estimator_clone");
+            adopted = detail::Adopted(std::string(), family, handle);  // owned now: a refusal below frees it
+            // ABI 11: the clone's class as the core keeps it (mojolearn_estimator_class), never assumed
+            adopted.estimator = detail::state_class(handle);
         }
-        return M(detail::Adopted(estimator_, family, handle));
+        // the clone's state may keep the pointers this state was lent: it holds the same buffers (shared, no copy)
+        adopted.lent = lent_;
+        return M(std::move(adopted));
     }
 
     /// THE MODEL FILE (capi/mojolearn_core.h "MODEL FILES", ABI 10): the bytes the Python package's `save` writes, built
@@ -1618,10 +1823,11 @@ public:
     AnyArray shaped_attribute(const char *name) {
         require();
         const std::unique_lock<std::mutex> lock = serial();
-        const std::vector<std::int64_t> shape = shape_of(name);
         std::int64_t rows = 0, cols = 0, dtype = 0;
         detail::check(mojolearn_estimator_attribute(estimator_, state_, name, nullptr, 0, -1, &rows, &cols, &dtype),
                       "attribute");
+        if (dtype == MOJOLEARN_DTYPE_NONE) return AnyArray();  // ABI 11: a None attribute (rows 0, cols 0): nothing
+        const std::vector<std::int64_t> shape = shape_of(name);
         AnyArray out(MOJOLEARN_DTYPE_F64, static_cast<std::int64_t>(shape.size()), shape.data());
         if (out.size() != detail::checked_count(rows, cols)) {
             throw Error("RuntimeError: mojolearn: " + std::string(name) + " holds " + std::to_string(rows * cols) +
@@ -1637,9 +1843,61 @@ public:
 
     /// A HANDLE-VALUED attribute (mojolearn_estimator_result; ABI 10 decision (d): a search's best_estimator_, a
     /// meta-estimator's estimators_, a GP's kernel_) as NEW models the caller owns, freed like any other: one model for an
-    /// attribute of rank 0, one per item for a list. `classes` names their estimator class (one for all items, or one
-    /// per item): the C library answers each state's member family, not its class (each is checked against that family).
-    std::vector<Estimator> estimators_attribute(const char *name, const std::vector<std::string> &classes);
+    /// attribute of rank 0, one per item for a list, each of ITS class as the core keeps it (ABI 11,
+    /// mojolearn_estimator_class; nothing named by the caller, nothing matched by family).
+    std::vector<Estimator> estimators_attribute(const char *name);
+
+    /// An attribute read AS STORED (ABI 11: an attribute whose dtype is the read's, F64, I64 or TEXT per call; a
+    /// composed or result object's field): an Outputs::Entry holding its array in the stored dtype and run-time rows x
+    /// cols (a vector cols 0), or its texts for a TEXT attribute; a None attribute (MOJOLEARN_DTYPE_NONE) is not present.
+    Outputs::Entry stored_attribute(const char *name) {
+        require();
+        const std::unique_lock<std::mutex> lock = serial();
+        Outputs::Entry e;
+        e.name = name;
+        e.kind = MOJOLEARN_OUTPUT_KIND_ARRAY;
+        std::int64_t rows = 0, cols = 0, dtype = 0;
+        detail::check(mojolearn_estimator_attribute(estimator_, state_, name, nullptr, 0, -1, &rows, &cols, &dtype),
+                      "attribute");
+        if (dtype == MOJOLEARN_DTYPE_NONE) return e;
+        e.present = true;
+        if (dtype == MOJOLEARN_DTYPE_TEXT) {
+            e.texts = split_texts(read_raw(name));
+            return e;
+        }
+        const std::int64_t shape[2] = {rows, cols};
+        e.array = AnyArray(dtype, cols == 0 ? 1 : 2, shape);
+        if (e.array.bytes() > 0) {
+            detail::check(mojolearn_estimator_attribute(estimator_, state_, name, e.array.raw(), e.array.bytes(), -1,
+                                                        &rows, &cols, &dtype),
+                          "attribute");
+        }
+        if (e.array.size() == 1 && dtype == MOJOLEARN_DTYPE_F64) e.number = e.array.data<double>()[0];
+        if (e.array.size() == 1 && dtype == MOJOLEARN_DTYPE_I64) {
+            e.number = static_cast<double>(e.array.data<std::int64_t>()[0]);
+        }
+        return e;
+    }
+
+    /// get_feature_names_out (ABI 11, op MOJOLEARN_OP_NAMES: answered by the core without a member call): ONE
+    /// mojolearn_member_call_named with no X, the keyword input_features (texts, a text, or None: not sent) and a RESULT
+    /// whose TEXT field "names" is read once, the RESULT freed.
+    std::vector<std::string> call_names(const Value &input_features, const Keywords &keywords = Keywords()) {
+        require();
+        const std::unique_lock<std::mutex> lock = serial();
+        const detail::Pack kw = detail::pack(keywords, {{"input_features", &input_features}});
+        double value = std::numeric_limits<double>::quiet_NaN();
+        detail::ResultGuard kept;
+        detail::check(mojolearn_member_call_named(family_, state_, MOJOLEARN_OP_NAMES, nullptr, 0, 0, MOJOLEARN_DTYPE_F32,
+                                                  nullptr, 0, 0, MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32,
+                                                  kw.size(), kw.keys(), kw.kinds(), kw.numbers(), kw.integers(),
+                                                  kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr,
+                                                  nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, 0, &value,
+                                                  &kept.handle),
+                      "call");
+        Outputs out = detail::read_result(kept.handle);
+        return out.texts("names");
+    }
 
     /// The warnings the last fit left, in the order Python raises them.
     const std::vector<Warning> &warnings() const noexcept { return warnings_; }
@@ -1895,6 +2153,9 @@ protected:
         // Is this kind traced (MOJOLEARN_GIL_FREE)? Asked ONCE here, so a call of a traced kind takes no lock and one of
         // any other kind takes the process lock (capi/mojolearn_core.h "THREADS"). A refusal frees the new state first
         // (a throw from here leaves no Model to destroy), after its text was read.
+        // ABI 11 (decision (q)): the ARRAY / INTEGERS values a lending pack (the generated Params' pack(), Estimator's
+        // construction) passed with MOJOLEARN_VALUE_LENT are held from here, shared, for the state's life
+        lent_ = values.lent();
         try {
             gil_free_ = traced();
         } catch (...) {
@@ -1904,10 +2165,10 @@ protected:
     }
 
     /// A model of a state the core minted for the caller (a clone, a model file's load, a handle-valued attribute's
-    /// item) as estimator class `estimator` (a string that outlives the model). The class must be the one the state
-    /// was made as (refused in words otherwise) and its member family the state's (the one check the adapter can make of
-    /// a class the caller named: mojolearn_estimator_describe, a schema read); then the state is this model's, and a
-    /// refusal frees it (the Adopted's destructor).
+    /// item) as estimator class `estimator` (a string that outlives the model). The class must be the one the core
+    /// answered for the state (mojolearn_estimator_class, ABI 11; refused in words otherwise) and its member family the
+    /// state's (mojolearn_estimator_describe, a schema read); then the state is this model's (with the buffers a clone
+    /// shares with its source), and a refusal frees it (the Adopted's destructor).
     void adopt(detail::Adopted &&adopted, const char *estimator) {
         detail::check_library();
         if (!adopted.estimator.empty() && adopted.estimator != estimator) {
@@ -1923,6 +2184,7 @@ protected:
         estimator_ = estimator;
         family_ = adopted.family;
         state_ = std::exchange(adopted.state, 0);
+        lent_ = std::move(adopted.lent);
         try {
             gil_free_ = traced();
             if (adopted.fitted) adopt_labels();
@@ -1979,12 +2241,14 @@ protected:
 
     /// FIT (flags 0) or PARTIAL_FIT (flags MOJOLEARN_OP_PARTIAL_FIT) on the state. A classifier's y (the method's
     /// MOJOLEARN_INPUT_Y_CODES) is the caller's labels, numbers or text, encoded by the core (MOJOLEARN_CLASSES_LABELS).
+    /// `extra`: the method's arguments that travel as keywords (ABI 11: a partial fit's classes, exog, lengths, a keyword
+    /// Python takes by position), borrowed for the call; a None one is not sent.
     void fit_with(const detail::Method &m, const Input &X, const Input &y, const Input &w, const Keywords &keywords,
-                  std::int64_t flags = 0, const Value *classes = nullptr) {
+                  std::int64_t flags = 0, std::initializer_list<detail::Named> extra = {}) {
         require();
         {
             const std::unique_lock<std::mutex> lock = serial();
-            fit_raw(m, X, y, w, labels_word(m, y), keywords, flags, nullptr, classes);
+            fit_raw(m, X, y, w, labels_word(m, y), keywords, flags, nullptr, extra);
         }
         report_warnings();
     }
@@ -1995,7 +2259,7 @@ protected:
     /// a refit on wider X is never sized by the last fit; or refused in the member's words).
     template <class T>
     Matrix<T> fit_output(const detail::Method &m, const Input &X, const Input &y, const Input &w,
-                         const Keywords &keywords) {
+                         const Keywords &keywords, std::initializer_list<detail::Named> extra = {}) {
         require();
         Matrix<T> result;
         {
@@ -2004,7 +2268,7 @@ protected:
                 output_extent(m.fit_output, MOJOLEARN_SIZE_FIT_OUTPUT, X, y, y.present() ? y.cols() : 0);
             result = Matrix<T>(size.rows, size.cols);
             const Output dst(result);
-            fit_raw(m, X, y, w, labels_word(m, y), keywords, 0, &dst);
+            fit_raw(m, X, y, w, labels_word(m, y), keywords, 0, &dst, extra);
         }
         report_warnings();
         return result;
@@ -2015,19 +2279,21 @@ protected:
     /// or refused in its words). y: a transform's y (a label transformer's text or numeric labels, RegressOut's
     /// covariates; ABI 10), else absent.
     template <class T>
-    Matrix<T> call_rows(const detail::Method &m, const Input &X, const Keywords &keywords, const Input &y = Input()) {
+    Matrix<T> call_rows(const detail::Method &m, const Input &X, const Keywords &keywords, const Input &y = Input(),
+                        std::initializer_list<detail::Named> extra = {}) {
         require();
         const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
         Matrix<T> result(size.rows, size.cols);
-        invoke(m, X, y, Input(), result.data(), size.rows, size.cols, detail::dtype_word<T>(), keywords, nullptr);
+        invoke(m, X, y, Input(), result.data(), size.rows, size.cols, detail::dtype_word<T>(), keywords, nullptr,
+               extra);
         return result;
     }
 
     /// One operation's rows output into the caller's view (in place when it is X's own buffer), which must have the
     /// rows and columns the core answers for this call.
     void call_into(const detail::Method &m, const Input &X, const Output &dst, const Keywords &keywords,
-                   const Input &y = Input()) {
+                   const Input &y = Input(), std::initializer_list<detail::Named> extra = {}) {
         require();
         const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
@@ -2036,20 +2302,22 @@ protected:
                         std::to_string(dst.cols()) + "; this output is " + std::to_string(size.rows) + " x " +
                         std::to_string(size.cols));
         }
-        invoke(m, X, y, Input(), dst.data(), dst.rows(), dst.cols(), dst.dtype(), keywords, nullptr);
+        invoke(m, X, y, Input(), dst.data(), dst.rows(), dst.cols(), dst.dtype(), keywords, nullptr, extra);
     }
 
     /// A method whose outputs are kept in a RESULT (capi/mojolearn_core.h MOJOLEARN_OUTPUT_RESULT: data-sized outputs
     /// such as a splitter's split or radius_neighbors, several outputs, text outputs; or a FIT method whose output width
     /// is known only after it, op MOJOLEARN_OP_FIT): ONE mojolearn_member_call_named with X and y as given (absent: NULL,
     /// a method without X), the RESULT's fields read by name, once each, and the RESULT freed. A fit through it forgets
-    /// the labels of the fit before and reads its warnings, as fit does.
-    Outputs call_result(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords) {
+    /// the labels of the fit before and reads its warnings, as fit does. ABI 11: with n_dst 0 and a RESULT the core keeps
+    /// EVERY output of a several-output, keyword-sized or X-less method there, sized by itself during the call.
+    Outputs call_result(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords,
+                        std::initializer_list<detail::Named> extra = {}) {
         require();
         Outputs out;
         {
             const std::unique_lock<std::mutex> lock = serial();
-            out = named_result(m, X, y, keywords);
+            out = named_result(m, X, y, keywords, extra);
         }
         if (m.op == MOJOLEARN_OP_FIT) report_warnings();
         return out;
@@ -2061,7 +2329,8 @@ protected:
     /// arrays of the dtypes given (the core converts once), returned by name.
     Outputs call_pair(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords,
                       const char *first_name, std::int64_t first_dtype, const char *second_name,
-                      std::int64_t second_dtype, bool second_as_first) {
+                      std::int64_t second_dtype, bool second_as_first,
+                      std::initializer_list<detail::Named> extra = {}) {
         require();
         const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, y.present() ? y.cols() : 0);
@@ -2079,7 +2348,7 @@ protected:
         const std::int64_t shape_b[2] = {size.rows, second_as_first ? size.cols : 0};
         a.array = AnyArray(first_dtype, first_rank, shape_a);
         b.array = AnyArray(second_dtype, second_rank, shape_b);
-        const detail::Pack kw = detail::pack(keywords);
+        const detail::Pack kw = detail::pack(keywords, extra);
         void *dsts[2] = {a.array.raw(), b.array.raw()};
         const std::int64_t ranks[2] = {first_rank, second_rank};
         const std::int64_t *shapes[2] = {shape_a, shape_b};
@@ -2099,24 +2368,25 @@ protected:
     /// One operation answering one number (score): y and sample_weight as the method takes them (a classifier fitted
     /// on text labels scores text labels).
     double call_scalar(const detail::Method &m, const Input &X, const Input &y, const Input &w,
-                       const Keywords &keywords) {
+                       const Keywords &keywords, std::initializer_list<detail::Named> extra = {}) {
         require();
         const std::unique_lock<std::mutex> lock = serial();
         double value = 0.0;
-        invoke(m, X, y, w, nullptr, 0, 0, 0, keywords, &value);
+        invoke(m, X, y, w, nullptr, 0, 0, 0, keywords, &value, extra);
         return value;
     }
 
     /// A classifier's labels output (predict) of a model fitted on TEXT labels, as those texts: the class index the
     /// core answers (int32, capi/mojolearn_core.h "THE LABELS RULE") mapped through classes_text() (an index lookup per
     /// row: the one label map, no search, no encoding).
-    std::vector<std::string> call_labels(const detail::Method &m, const Input &X, const Keywords &keywords) {
+    std::vector<std::string> call_labels(const detail::Method &m, const Input &X, const Keywords &keywords,
+                                         std::initializer_list<detail::Named> extra = {}) {
         require();
         if (labels_dtype_ != MOJOLEARN_DTYPE_TEXT) {
             throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
                         " model was not fitted on text labels: its predict answers its labels themselves");
         }
-        const Matrix<std::int32_t> index = call_rows<std::int32_t>(m, X, keywords);
+        const Matrix<std::int32_t> index = call_rows<std::int32_t>(m, X, keywords, Input(), extra);
         std::vector<std::string> labels;
         labels.reserve(static_cast<std::size_t>(index.size()));
         const std::size_t classes = classes_text_.size();
@@ -2140,6 +2410,8 @@ private:
         labels_dtype_ = other.labels_dtype_;
         warnings_ = std::move(other.warnings_);
         classes_text_ = std::move(other.classes_text_);
+        lent_ = std::move(other.lent_);
+        other.lent_.clear();
         other.family_ = -1;
         other.state_ = 0;
         other.gil_free_ = false;
@@ -2251,9 +2523,13 @@ private:
                       "estimator_get_param_items");
         texts.resize(static_cast<std::size_t>(texts_length > 0 ? texts_length : 0));
         v.integer_ = count;
-        v.numbers_ = std::move(numbers);
+        if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
+            v.array_ = std::make_shared<std::vector<double>>(std::move(numbers));
+        } else {
+            v.numbers_ = std::move(numbers);
+        }
         if (v.kind_ == MOJOLEARN_VALUE_INTEGERS) {
-            v.exact_ = std::move(integers);
+            v.exact_ = std::make_shared<std::vector<std::int64_t>>(std::move(integers));
         } else if (v.kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
             v.handles_ = std::move(integers);
         }
@@ -2272,8 +2548,9 @@ private:
     }
 
     /// One mojolearn_member_call_named whose outputs are a RESULT (call_result), under the caller's lock.
-    Outputs named_result(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords) {
-        const detail::Pack kw = detail::pack(keywords);
+    Outputs named_result(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords,
+                         std::initializer_list<detail::Named> extra = {}) {
+        const detail::Pack kw = detail::pack(keywords, extra);
         const bool fit = m.op == MOJOLEARN_OP_FIT;
         // a FIT through this call: the flags' query field is the method's *fit_output (capi/mojolearn_core.h ABI 10)
         const std::int64_t flags = fit ? m.fit_output : detail::query_flags(m) | x_steps(X);
@@ -2333,12 +2610,13 @@ private:
     /// The fit itself, under the caller's lock. A SUCCESSFUL FIT (flags 0) replaces the labels of the fit before: after
     /// a fit on labels it keeps their dtype, and after one on TEXT labels it reads classes_ ONCE (classes_text()); a
     /// successful PARTIAL fit on labels reads them only when the model has none of that dtype yet (its first call's
-    /// classes hold for the next ones); a refused fit changes nothing here. `classes`: a partial fit's `classes`
-    /// keyword (Python's classes=), joined to the keywords' pack (nothing copied).
+    /// classes hold for the next ones); a refused fit changes nothing here. `extra`: the method arguments that travel as
+    /// keywords (a partial fit's `classes`, exog, lengths: Python's classes= / exog= ...), joined to the keywords' pack
+    /// (nothing copied).
     void fit_raw(const detail::Method &m, const Input &X, const Input &y, const Input &w, std::int64_t classes,
-                 const Keywords &keywords, std::int64_t flags, const Output *dst, const Value *classes_value = nullptr) {
-        detail::Pack kw = detail::pack(keywords);
-        if (classes_value != nullptr && classes_value->kind() != MOJOLEARN_VALUE_NONE) kw.add("classes", *classes_value);
+                 const Keywords &keywords, std::int64_t flags, const Output *dst,
+                 std::initializer_list<detail::Named> extra = {}) {
+        const detail::Pack kw = detail::pack(keywords, extra);
         const bool out = dst != nullptr;
         detail::check(mojolearn_member_fit(family_, state_, X.data(), X.rows(), X.cols(), X.dtype(), y.data(), y.rows(),
                                            y.cols(), y.dtype(), w.data(), w.size(), w.dtype(), classes,
@@ -2379,16 +2657,17 @@ private:
     /// One mojolearn_member_call (no keywords, an X given) or mojolearn_member_call_named (keywords given, or a method
     /// called without X: the header's form of an X-less call).
     void invoke(const detail::Method &m, const Input &X, const Input &y, const Input &w, void *dst, std::int64_t rows,
-                std::int64_t cols, std::int64_t dst_dtype, const Keywords &keywords, double *value) {
+                std::int64_t cols, std::int64_t dst_dtype, const Keywords &keywords, double *value,
+                std::initializer_list<detail::Named> extra = {}) {
         const std::int64_t flags = detail::query_flags(m) | x_steps(X);
-        if (keywords.empty() && X.present()) {
+        if (keywords.empty() && detail::none_given(extra) && X.present()) {
             detail::check(mojolearn_member_call(family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(),
                                                 y.data(), y.rows(), y.cols(), y.dtype(), w.data(), w.size(), w.dtype(),
                                                 dst, rows, cols, dst_dtype, flags, value),
                           "call");
             return;
         }
-        const detail::Pack kw = detail::pack(keywords);
+        const detail::Pack kw = detail::pack(keywords, extra);
         void *dsts[1] = {dst};
         const std::int64_t rank = m.rank == 1 ? 1 : 2;
         const std::int64_t shape[2] = {rows, cols};
@@ -2454,6 +2733,7 @@ private:
     std::int64_t labels_dtype_ = -1;  // the y dtype of the last fit on labels (MOJOLEARN_DTYPE_TEXT: text); -1 none
     std::vector<Warning> warnings_;
     std::vector<std::string> classes_text_;  // classes_ of a fit on TEXT labels, read once after it
+    detail::Lent lent_;  // ABI 11: the buffers lent to this state (shared, no copy), released after its free
 };
 
 inline Value::Value(const Model &model) : kind_(MOJOLEARN_VALUE_ESTIMATOR), integer_(model.handle()) {}
@@ -2468,7 +2748,7 @@ inline Nested::Nested(std::string item_name, const Model &model)
 class Estimator : public Model {
 public:
     explicit Estimator(std::string name, const Keywords &params = Keywords()) : name_(std::move(name)) {
-        create(name_.c_str(), detail::pack(params));
+        create(name_.c_str(), detail::pack(params, {}, true));  // ARRAY / INTEGERS values lent (ABI 11)
     }
 
     // A move takes the name string too: both models point at their own one again (the moved-from one is empty).
@@ -2529,7 +2809,7 @@ private:
     std::string name_;
 };
 
-inline std::vector<Estimator> Model::estimators_attribute(const char *name, const std::vector<std::string> &classes) {
+inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
     require();
     std::vector<detail::Adopted> states;
     {
@@ -2560,19 +2840,14 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name, cons
             for (std::size_t k = 0; k < handles.size(); ++k) {
                 states.emplace_back(std::string(), families[k], handles[k], true);
             }
+            // ABI 11: each state's class as the core keeps it (mojolearn_estimator_class), read once per item under the
+            // same lock; every state is owned already, so a refused read frees them all (the Adopteds)
+            for (detail::Adopted &a : states) a.estimator = detail::state_class(a.state);
         }
-    }
-    if (classes.size() != 1 && classes.size() != states.size()) {
-        throw Error("ValueError: mojolearn: " + std::string(name) + " holds " + std::to_string(states.size()) +
-                    " estimators; name one class for all, or one per item (" + std::to_string(classes.size()) +
-                    " given)");
     }
     std::vector<Estimator> out;
     out.reserve(states.size());
-    for (std::size_t k = 0; k < states.size(); ++k) {
-        states[k].estimator = classes.size() == 1 ? classes[0] : classes[k];
-        out.emplace_back(std::move(states[k]));
-    }
+    for (std::size_t k = 0; k < states.size(); ++k) out.emplace_back(std::move(states[k]));
     return out;
 }
 
@@ -2580,31 +2855,37 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name, cons
 
 namespace detail {
 
-/// The estimator class a model file is loaded as: the one given, else M's own (a generated class); none is refused
-/// before any call (the C library answers a loaded state's family, not its class).
+/// The estimator class a model file must hold: the one given, else M's own (a generated class), else none (an
+/// Estimator takes the file's class as the core answers it: ABI 11, mojolearn_estimator_class). A generated class whose
+/// manifest says the core serves no model file for it (has_model_file false) has no load: refused at compile time.
 template <class M>
 std::string load_class(std::string given) {
+    static_assert(loadable<M>(), "mojolearn::load: the core serves no model file for this estimator class (the "
+                                 "manifest's model_file is false); save() keeps the block form (SavedModel)");
     if constexpr (has_python_class<M>::value) {
         if (given.empty()) given = M::python_class;
-    }
-    if (given.empty()) {
-        throw Error("TypeError: mojolearn: name the estimator class of the model (mojolearn::load<KMeans>(path), or "
-                    "mojolearn::load(path, \"KMeans\") for an Estimator): the C library answers a loaded state's "
-                    "family, not its class");
     }
     return given;
 }
 
 /// One mojolearn_model_load on the library's own column, under the process lock (a load runs the member's NEW and
-/// IMPORT of a kind not known before the call: capi/mojolearn_core.h "THREADS").
-inline Adopted load_state(const void *bytes, std::int64_t length, std::string estimator) {
+/// IMPORT of a kind not known before the call: capi/mojolearn_core.h "THREADS"), then the state's class read once
+/// under the same lock (ABI 11, mojolearn_estimator_class). A file of another class than `expected` (when given) is
+/// refused in words and its state freed.
+inline Adopted load_state(const void *bytes, std::int64_t length, const std::string &expected) {
     check_library();
-    std::int64_t family = -1, state = 0;
+    Adopted loaded;
     {
         const std::unique_lock<std::mutex> lock = serial_lock(false);
+        std::int64_t family = -1, state = 0;
         check(mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, &family, &state), "model_load");
+        loaded = Adopted(std::string(), family, state, true);  // owned now: a refusal below frees it
+        loaded.estimator = state_class(state);
     }
-    return Adopted(std::move(estimator), family, state, true);
+    if (!expected.empty() && loaded.estimator != expected) {
+        throw Error("TypeError: mojolearn: the model file holds a " + loaded.estimator + " model, not a " + expected);
+    }
+    return loaded;
 }
 
 inline std::vector<unsigned char> read_file(const std::string &path) {
@@ -2619,11 +2900,12 @@ inline std::vector<unsigned char> read_file(const std::string &path) {
 
 /// A fitted model from model file BYTES (the Python package's save, or Model::save_bytes): the core reads and checks
 /// them (its refusals in its words) and makes the state by name with the file's parameters. M: a generated class
-/// (KMeans; its own class), or Estimator with the class named in `estimator`.
+/// (KMeans: the file must hold one), or Estimator (the file's own class, as the core answers it; `estimator`, when
+/// given, must be that class).
 template <class M = Estimator>
 M load_bytes(const void *bytes, std::size_t length, std::string estimator = std::string()) {
-    std::string cls = detail::load_class<M>(std::move(estimator));
-    return M(detail::load_state(bytes, static_cast<std::int64_t>(length), std::move(cls)));
+    const std::string cls = detail::load_class<M>(std::move(estimator));
+    return M(detail::load_state(bytes, static_cast<std::int64_t>(length), cls));
 }
 
 template <class M = Estimator>
@@ -2634,10 +2916,9 @@ M load_bytes(const std::vector<unsigned char> &bytes, std::string estimator = st
 /// A fitted model from the model file at `path` (Python's load(path); a file the Python package saved loads here).
 template <class M = Estimator>
 M load(const std::string &path, std::string estimator = std::string()) {
-    std::string cls = detail::load_class<M>(std::move(estimator));
+    const std::string cls = detail::load_class<M>(std::move(estimator));
     const std::vector<unsigned char> bytes = detail::read_file(path);
-    return M(detail::load_state(bytes.empty() ? nullptr : bytes.data(), static_cast<std::int64_t>(bytes.size()),
-                                std::move(cls)));
+    return M(detail::load_state(bytes.empty() ? nullptr : bytes.data(), static_cast<std::int64_t>(bytes.size()), cls));
 }
 
 /// The format tag of model file bytes ("mojolearn-kmeans-1"), without loading (mojolearn_model_format: any thread).
@@ -2713,7 +2994,12 @@ public:
     /// data-sized one read from the RESULT by name and the RESULT freed. A function not traced (describe's flags
     /// without MOJOLEARN_GIL_FREE: every one today) runs one call at a time per process (capi/mojolearn_core.h
     /// "THREADS"): the lock is held over the sizing, the call and the RESULT reads.
-    Outputs call(const char *const *names, const Input *arrays, std::size_t n_arrays, const Pack &values) const {
+    /// `given` (ABI 11, a function parameter of the manifest's "dst_of": Python's out=): an output written into the
+    /// caller's Output instead of a new array (its element count must be the core's answer for the call; its dtype is
+    /// passed as the dst dtype, which the core converts to or refuses in words); that output is then present with no
+    /// array of its own (the caller's holds it). A null Output is not given.
+    Outputs call(const char *const *names, const Input *arrays, std::size_t n_arrays, const Pack &values,
+                 std::initializer_list<std::pair<const char *, const Output *>> given = {}) const {
         const std::unique_lock<std::mutex> lock = serial_lock(gil_free_);
         std::vector<const char *> keys;
         std::vector<const void *> data;
@@ -2755,6 +3041,24 @@ public:
             const std::int64_t *s = &out_shapes[k * MOJOLEARN_FUNCTION_RANK_MAX];
             dst_shapes[k] = s;
             if (e.kind != MOJOLEARN_OUTPUT_KIND_ARRAY || !e.present || (out_ranks[k] > 0 && s[0] < 0)) continue;
+            const Output *mine = nullptr;
+            for (const auto &g : given) {
+                if (g.second != nullptr && e.name == g.first) mine = g.second;
+            }
+            if (mine != nullptr) {
+                // out=: the caller's buffer, of exactly the element count the core answered (a scan of the one or two
+                // given outputs per call)
+                std::int64_t count = 1;
+                for (std::int64_t a = 0; a < out_ranks[k]; ++a) count = checked_count(count, s[a]);
+                if (count != checked_count(mine->rows(), mine->cols())) {
+                    throw Error("ValueError: mojolearn: out= for " + e.name + " holds " +
+                                std::to_string(mine->rows() * mine->cols()) + " elements; this output has " +
+                                std::to_string(count));
+                }
+                dsts[k] = mine->data();
+                out_dtypes[k] = mine->dtype();
+                continue;
+            }
             e.array = AnyArray(out_dtypes[k], out_ranks[k], s);
             dsts[k] = e.array.raw();
         }

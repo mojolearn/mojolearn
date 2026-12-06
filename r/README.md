@@ -1,7 +1,8 @@
-# r/: the R adapter (a runtime plus wrappers generated from data)
+# r/: the R adapter (a runtime plus wrappers generated from data) (beta)
 
-`r/mojolearn/` is an R source package that uses the mojolearn core through its flat C API
-(`capi/mojolearn_core.h` ABI 6, library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
+Mojolearn is beta. `r/mojolearn/` is an R source package that uses the Mojolearn core through its flat C API
+(`capi/mojolearn_core.h`, the interface version the wrappers were generated for: `.onLoad` refuses any other;
+library `libmojolearn_core`) and nothing else: no Python, no `reticulate`,
 no `Rcpp`, nothing from the Python adapter (`bindings/`). It is built the way every non-Python adapter is
 (capi/README.md "ADDING A LANGUAGE"):
 
@@ -26,8 +27,9 @@ generated from, the header's and the library's must agree), naming both.
 
 ## What the package offers
 
-Host CPU only. The estimators of the core schema: `standard_scaler()`, `min_max_scaler()`, `k_means()`,
-`linear_regression()`, `ridge()`, `random_forest_classifier()`, `random_forest_regressor()` (every parameter of
+The package runs on the column of the core library it is installed against. Every estimator and public function
+of the manifest the R runtime has a form for (the generated file's header lists each one left out, with its
+reason), for example `standard_scaler()`, `k_means()`, `ridge()`, `random_forest_classifier()` (every parameter of
 the Python class, same names, order and defaults; Python's keyword-only parameters come after `...`, so they are
 given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`), and every method the schema lists through generics: `fit`, `predict`,
 `transform`, `inverse_transform`, `predict_proba`, `fit_predict`, `fit_transform`, `score`, plus
@@ -35,6 +37,13 @@ given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`),
 `kmeans_fit(X, ...)` fits at once and keeps the training clusters in `$cluster` (as `stats::kmeans`),
 `random_forest("classifier" / "regressor", ...)` chooses the forest, `centers()` reads `cluster_centers_`,
 `coef()` is `stats::lm`'s `(Intercept)` then one per feature.
+
+Methods of several outputs (`kneighbors`, `predict(return_std = TRUE)`) return a named list in Python's tuple order;
+`get_feature_names_out` returns a character vector. Row, column and node positions (kneighbors' indices, a
+splitter's train / test rows, `support_`) count from 1, as R does, and a position parameter is given from 1; the
+core's "none" is `NA`. A method that returns a Python result object (STL's `fit`) returns a named list of its
+fields, the fitted model in its attribute `"model"`. An array-valued keyword (`exog`, `lengths`, `classes`) is
+given by name. Python's `out=` is not taken: R values are not written in place, the output is returned.
 
 Bioconductor (hand-written glue, `R/single_cell.R`): `sce_normalize()`, `sce_variable_genes()`, `sce_reduce()` and
 `sce_cluster()` take a `SingleCellExperiment` (the first two also a `SummarizedExperiment`), run the package's own

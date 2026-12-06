@@ -99,7 +99,7 @@
          "when": {"int": 3, "equals": 2}, "doc": "normalize='amplitude': the complex amplitude, (real, imaginary) interleaved, two values per frequency."}
       ],
       "fixed": [{"int": 7, "value": 0}],
-      "conformance": {"refusal": {"param": "frequency_unit", "kind": "text", "value": "hertz", "text": "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got 'hertz'"}}
+      "conformance": {"refusal": {"param": "frequency_unit", "kind": "str", "value": "hertz", "text": "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got 'hertz'"}}
     },
     {
       "name": "lombscargle_model",
@@ -213,7 +213,7 @@
         {"name": "fmax", "type": "number", "default": null, "default_number": "inf", "pack": {"float": 2},
          "kind_texts": ["", "", "", "TypeError: psd_array_multitaper: fmax must be a real number, got {repr}", "TypeError: psd_array_multitaper: fmax must be a real number, got None"],
          "stage": "construct", "value": "float", "doc": "The highest frequency kept (default: all)."},
-        {"name": "bandwidth", "type": "number", "default": null, "none": "nan", "pack": {"float": 3},
+        {"name": "bandwidth", "type": "number", "default": null, "none": "nan", "pack": {"float": 3}, "none_flag_word": 8,
          "kind_texts": ["", "", "", "NotImplementedError: psd_array_multitaper: bandwidth given as a window name is not served; pass a bandwidth in Hz or None", ""],
          "stage": "construct", "value": "float|None", "doc": "The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4)."},
         {"name": "adaptive", "type": "truthy", "default": false, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""],
@@ -244,7 +244,7 @@
         {"name": "psd", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 1}, "capacity": {"int": 9},
          "when": {"int": 5, "equals": 0}, "doc": "output='power': the estimate, (signals, frequencies)."},
         {"name": "spectra", "kind": "array", "dtype": "C64", "shape": "[s,k,f]", "pack": {"address": 1}, "capacity": {"int": 9},
-         "when": {"int": 5, "equals": 1}, "doc": "output='complex': the tapered spectra (complex64), (signals, tapers, frequencies)."},
+         "when": {"int": 5, "not": 0}, "doc": "output='complex': the tapered spectra (complex64), (signals, tapers, frequencies)."},
         {"name": "freqs", "kind": "array", "dtype": "F64", "shape": "[f]", "pack": {"address": 2}, "capacity": {"int": 10},
          "doc": "The frequencies of the estimate."},
         {"name": "weights", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 3}, "capacity": {"int": 11},
@@ -281,7 +281,7 @@
         {"name": "fmax", "type": "number", "default": null, "default_number": "inf", "pack": {"float": 2},
          "kind_texts": ["", "", "", "TypeError: multitaper_ftest: fmax must be a real number, got {repr}", "TypeError: multitaper_ftest: fmax must be a real number, got None"],
          "stage": "construct", "value": "float", "doc": "The highest frequency kept (default: all)."},
-        {"name": "bandwidth", "type": "number", "default": null, "none": "nan", "pack": {"float": 3},
+        {"name": "bandwidth", "type": "number", "default": null, "none": "nan", "pack": {"float": 3}, "none_flag_word": 8,
          "kind_texts": ["", "", "", "TypeError: multitaper_ftest: bandwidth must be a real number or None, got {repr}", ""],
          "stage": "construct", "value": "float|None", "doc": "The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4)."},
         {"name": "low_bias", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""],

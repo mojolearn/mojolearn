@@ -15,7 +15,9 @@
 #                              linked against it runs on that column (mojolearn::column() answers which)
 # Both library directories are written into the program as run-time search paths (rpath).
 cmake_minimum_required(VERSION 3.20)
-project(mojolearn_cpp LANGUAGES CXX)
+project(mojolearn_cpp
+        DESCRIPTION "Mojolearn for C++ (beta): a header-only C++17 adapter over the Mojolearn core library"
+        LANGUAGES CXX)
 
 set(MOJOLEARN_CAPI_DIR "$ENV{MOJOLEARN_CAPI_DIR}" CACHE PATH "the directory of mojolearn_core.h")
 set(MOJOLEARN_LIB_DIR "$ENV{MOJOLEARN_LIB_DIR}" CACHE PATH "the directory of libmojolearn_core")

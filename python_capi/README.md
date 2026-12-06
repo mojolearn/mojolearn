@@ -1,5 +1,7 @@
 # mojolearn_capi
 
+Mojolearn is in beta.
+
 Mojolearn for Python through the core's C library (`libmojolearn_core`), the same way the R, Julia, Rust, Go and C++
 packages reach it. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
@@ -59,7 +61,14 @@ what is not offered yet, with the reason for each, is at the top of `mojolearn_c
 - Threads: different estimators may be used from different threads; one estimator is used by one thread at a time
   (the package locks it); a family the core does not mark as thread-safe runs one call at a time per process.
 - Lifetime: an estimator's native state is freed when the estimator is collected, or at once by `close()` (or a
-  `with` block).
+  `with` block). An array given to a constructor or to `set_params` is lent to the core, not copied: the estimator
+  keeps it until it is freed or the value is replaced, so do not modify it in place meanwhile.
+- Model files: `save(path)` / `Class.load(path)` where the core writes a model file for the class;
+  `mojolearn_capi.load_model(path)` loads any model file as an estimator of its own class. Fitted attributes that are
+  estimators (`best_estimator_`, `kernel_`, `estimators_`) come back as estimators of their own class.
+- Methods with several outputs return a tuple (also readable by name); `STL(...).fit()` returns a
+  `DecomposeResult` with `observed`, `seasonal`, `trend`, `resid` and `weights`.
+- The package loads only a core library of C API version 11, the version it was generated for.
 
 ## Tests
 

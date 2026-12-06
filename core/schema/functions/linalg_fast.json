@@ -9,20 +9,20 @@
       "doc": "C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).",
       "signature": ["a", "b", "*", "bias", "residual", "activation", "transpose_a", "transpose_b", "out", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 19, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 19, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ra": null, "ca": null, "rb": null, "cb": null, "nb": null, "rr": null, "cr": null, "m": null, "n": null},
       "dim_select": {"m": {"int": 0, "of": ["ra", "ca"]}, "n": {"int": 1, "of": ["cb", "rb"]}},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand, float32."},
-        {"name": "b", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The right operand, float32."},
-        {"name": "bias", "role": "weights", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[nb]", "any_rank": true, "shape_pack": {"address": 17}, "pack": {"address": 5}, "dtype_pack": {"int": 10}, "doc": "n float32 values (any rank holding exactly n), required by every epilogue."},
-        {"name": "residual", "role": "x", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rr,cr]", "any_rank": true, "shape_pack": {"address": 18}, "pack": {"address": 6}, "dtype_pack": {"int": 11}, "doc": "An (m, n) float32 matrix added after the bias."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The left operand, float32."},
+        {"name": "b", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The right operand, float32."},
+        {"name": "bias", "role": "weights", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "pack": {"address": 5}, "dtype_pack": {"int": 10}, "doc": "n float32 values (any rank holding exactly n), required by every epilogue."},
+        {"name": "residual", "role": "x", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rr,cr]", "any_rank": true, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "pack": {"address": 6}, "dtype_pack": {"int": 11}, "doc": "An (m, n) float32 matrix added after the bias."}
       ],
       "params": [
         {"name": "activation", "type": "union", "default": null, "pack": {"int": 2}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"silu": 1, "gelu": 2}, "enum_text": "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}"}], "kind_texts": ["mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got {repr}", "", ""], "stage": "fit_data", "value": "str|None", "doc": "None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias."},
         {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand."},
         {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
-        {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_fused(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
+        {"name": "out", "dst_of": "product", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_fused(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -36,7 +36,7 @@
       "doc": "Whether this library carries the fused-epilogue GEMM (matmul_fused).",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 20, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 20, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "arrays": [],
       "params": [],
       "outputs": [
@@ -49,7 +49,7 @@
       "doc": "Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 21, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 21, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "arrays": [],
       "params": [],
       "outputs": [
@@ -62,15 +62,15 @@
       "doc": "Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).",
       "signature": ["x"],
       "devices": ["gpu"], "modes": ["fast"],
-      "entry": {"table": "mojolearn.linalg_fast.functions.v1", "operation": 0, "device": "gemm/linalg_fast_fn_entry.mojo linalg_fast_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg_fast.functions.v1", "operation": 0, "device": "gemm/linalg_fast_fn_entry.mojo linalg_fast_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "Float32 values of any shape."}
+        {"name": "x", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "Float32 values of any shape."}
       ],
       "params": [],
       "outputs": [
-        {"name": "bits", "kind": "entry", "dtype": "BF16", "doc": "The bfloat16 bits, x's shape."}
+        {"name": "bits", "kind": "data", "entry": true, "dtype": "BF16", "doc": "The bfloat16 bits, x's shape."}
       ]
     },
     {
@@ -79,15 +79,15 @@
       "doc": "Bfloat16 bits to float32 on the Apple fast GPU kernel.",
       "signature": ["bits"],
       "devices": ["gpu"], "modes": ["fast"],
-      "entry": {"table": "mojolearn.linalg_fast.functions.v1", "operation": 1, "device": "gemm/linalg_fast_fn_entry.mojo linalg_fast_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg_fast.functions.v1", "operation": 1, "device": "gemm/linalg_fast_fn_entry.mojo linalg_fast_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "bits", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "Bfloat16 bits of any shape."}
+        {"name": "bits", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "Bfloat16 bits of any shape."}
       ],
       "params": [],
       "outputs": [
-        {"name": "values", "kind": "entry", "dtype": "F32", "doc": "The float32 values, the bits' shape."}
+        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "The float32 values, the bits' shape."}
       ]
     },
     {
@@ -96,17 +96,17 @@
       "doc": "Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out"],
       "devices": ["gpu"], "modes": ["fast"],
-      "entry": {"table": "mojolearn.linalg_fast.functions.v1", "operation": 2, "device": "gemm/linalg_fast_fn_entry.mojo linalg_fast_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
+      "entry": {"table": "mojolearn.linalg_fast.functions.v1", "operation": 2, "device": "gemm/linalg_fast_fn_entry.mojo linalg_fast_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ra": null, "ca": null, "rb": null, "cb": null, "m": null, "n": null},
       "dim_select": {"m": {"int": 0, "of": ["ra", "ca"]}, "n": {"int": 1, "of": ["cb", "rb"]}},
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "The left operand: float32 or bfloat16 bits."},
-        {"name": "b", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "The right operand: bfloat16 bits."}
+        {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[ra,ca]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "The left operand: float32 or bfloat16 bits."},
+        {"name": "b", "role": "bits", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[rb,cb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "fast BF16: expected float32 or uint16 BF16 bits with native byte order", "doc": "The right operand: bfloat16 bits."}
       ],
       "params": [
         {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand."},
         {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
-        {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_bf16(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."}
+        {"name": "out", "dst_of": "product", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_bf16(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "Python's destination buffer: in C, the dst of the output product."}
       ],
       "outputs": [
         {"name": "product", "kind": "array", "dtype": "F32", "shape": "[m,n]", "pack": {"address": 9}, "doc": "The (m, n) float32 product."}

@@ -299,6 +299,11 @@ fn ffi<R>(lock: Option<&'static Lock>, call: impl FnOnce() -> R) -> R {
 
 static LOADED: OnceLock<Result<()>> = OnceLock::new();
 
+// This runtime is written for the C API version 11 (lane W2-GEN T-CR: mojolearn_estimator_class, MOJOLEARN_OP_NAMES
+// with a RESULT, MOJOLEARN_VALUE_LENT, the ABI 11 dtypes): a -sys crate of another header does not compile with it, and
+// a linked library of another version is refused at the first call (ensure_loaded).
+const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 11);
+
 /// Refuses, once per process, a library of another C API version or another estimator schema than the one this
 /// crate was generated from (every construction and function lookup asks; after the first it is one atomic load).
 pub(crate) fn ensure_loaded() -> Result<()> {
@@ -1379,9 +1384,13 @@ impl<T: Into<Value>> From<Option<T>> for Value {
 pub(crate) type Key = Cow<'static, CStr>;
 
 /// Named values: what a builder sets (only the parameters given are sent; the core applies the rest's defaults).
+///
+/// Each value is SHARED (an `Arc`), never copied by a clone: ABI 11 (decision (q)) lends a constructor's and
+/// set_params' ARRAY / INTEGERS values to the core for the state's life (MOJOLEARN_VALUE_LENT), so the estimator keeps
+/// its values, and a clone of it (whose state may keep the same pointers) shares them.
 #[derive(Clone, Debug, Default)]
 pub struct Params {
-    entries: Vec<(Key, Value)>,
+    entries: Vec<(Key, Arc<Value>)>,
     error: Option<Error>,
 }
 
@@ -1411,6 +1420,11 @@ impl Params {
     }
 
     fn put(&mut self, key: Key, value: Value) {
+        self.put_shared(key, Arc::new(value));
+    }
+
+    /// Sets a shared value (a set_params value kept by the estimator: the one the core was lent, no copy).
+    fn put_shared(&mut self, key: Key, value: Arc<Value>) {
         // a builder sets a handful of parameters once per construction: a scan, never per row
         if let Some(entry) = self.entries.iter_mut().find(|(k, _)| k.as_ref() == key.as_ref()) {
             entry.1 = value;
@@ -1491,6 +1505,9 @@ struct Packed<'v> {
     owned_bytes: Vec<Vec<u8>>,
     /// The use locks of the nested states these values pass (held for the call that reads them: [`lock_states`]).
     nested: Vec<&'v StateLock>,
+    /// A construction's or set_params' values (ABI 11, decision (q)): MOJOLEARN_VALUE_LENT is or-ed into the kind of
+    /// every ARRAY and INTEGERS value, whose buffer the estimator then keeps (its `params`) for the state's life.
+    lend: bool,
     _values: PhantomData<&'v Value>,
 }
 
@@ -1532,6 +1549,7 @@ impl<'v> Packed<'v> {
             owned_i64: Vec::new(),
             owned_bytes: Vec::new(),
             nested: Vec::new(),
+            lend: false,
             _values: PhantomData,
         }
     }
@@ -1544,6 +1562,28 @@ impl<'v> Packed<'v> {
             p.push(value)?;
         }
         Ok(p)
+    }
+
+    /// A construction's or set_params' values, LENT (ABI 11): the caller keeps `params` (its shared values) alive and
+    /// unmodified for the state's life (the estimator holds them).
+    fn lent_params(params: &'v Params) -> Result<Self> {
+        params.ready()?;
+        let mut p = Packed::empty();
+        p.lend = true;
+        for (key, value) in &params.entries {
+            p.keys.push(key.as_ptr());
+            p.push(value)?;
+        }
+        Ok(p)
+    }
+
+    /// The kind word of an ARRAY / INTEGERS value: with MOJOLEARN_VALUE_LENT in a lending pack.
+    fn lent_kind(&self, kind: i64) -> i64 {
+        if self.lend {
+            kind | sys::MOJOLEARN_VALUE_LENT
+        } else {
+            kind
+        }
     }
 
     fn values(values: &'v [Value]) -> Result<Self> {
@@ -1580,7 +1620,8 @@ impl<'v> Packed<'v> {
             }
             Value::Numbers(v) => self.row(sys::MOJOLEARN_VALUE_NUMBERS, 0.0, v.len() as i64, none, v.as_ptr(), ptr::null()),
             Value::Array { data, cols } => {
-                self.row(sys::MOJOLEARN_VALUE_ARRAY, *cols as f64, data.len() as i64, none, data.as_ptr(), ptr::null())
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_ARRAY);
+                self.row(kind, *cols as f64, data.len() as i64, none, or_null(data), ptr::null())
             }
             Value::Dict(Dict::Text(entries)) => {
                 let keys = joined(entries.iter().map(|(k, _)| k.as_str()), "a dict key")?;
@@ -1626,8 +1667,9 @@ impl<'v> Packed<'v> {
             Value::Integers { data, cols } => {
                 // "tuples[i] points at its int64 elements row-major" (header, MOJOLEARN_VALUE_INTEGERS): the tuple
                 // slot is typed `const double *` in the C prototype, so the int64 words travel through it as bytes
-                let p = data.as_ptr().cast::<f64>();
-                self.row(sys::MOJOLEARN_VALUE_INTEGERS, *cols as f64, data.len() as i64, none, p, ptr::null());
+                let p = or_null(data).cast::<f64>();
+                let kind = self.lent_kind(sys::MOJOLEARN_VALUE_INTEGERS);
+                self.row(kind, *cols as f64, data.len() as i64, none, p, ptr::null());
             }
             Value::Texts(items) => {
                 // "texts[i] points at that many NUL-ended UTF-8 values back to back": packed once (one copy)
@@ -2047,7 +2089,9 @@ impl Estimator {
 
     fn make(name: Key, params: Params) -> Result<Estimator> {
         ensure_loaded()?;
-        let packed = Packed::params(&params)?;
+        // ABI 11: ARRAY / INTEGERS values LENT (no copy): `params` moves into the estimator below and keeps them (a
+        // value's heap buffer does not move with it) until the state is freed
+        let packed = Packed::lent_params(&params)?;
         let (mut family, mut state) = (0i64, 0i64);
         // no family lock: "CONSTRUCTION and FREE ... may run on any thread at once: the state table takes its own
         // lock"; the nested states' use locks: "A nested handle given to a construction is read ... during the call"
@@ -2272,10 +2316,9 @@ impl Estimator {
     }
 
     /// A FITTED estimator of class `name` from a model file's bytes (mojolearn_model_load; any format this library
-    /// serves, a file the Python package saved included), on `device` (None: the library's column). The C entry
-    /// answers the state and its family, not its class, so the class is the caller's (the generated
-    /// `<Estimator>::load` passes its own): a family other than the class's is refused in words here, and a call of
-    /// another class of the same family is refused by the core in words. The reader's refusals are the core's.
+    /// serves, a file the Python package saved included), on `device` (None: the library's column). ABI 11: the
+    /// file's class is read from the core (mojolearn_estimator_class) and a file of another class than `name` is
+    /// refused in words ([`Estimator::load_any`] takes the file's own class). The reader's refusals are the core's.
     pub fn load(name: &str, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
         Estimator::load_named(Cow::Owned(c_string(name, "an estimator name")?), bytes, device)
     }
@@ -2332,6 +2375,38 @@ impl Estimator {
                 format!("the model file holds a state of family {family}, and {} is of family {expected}", est.name()),
             ));
         }
+        // ABI 11: the file's class as the core keeps it (mojolearn_estimator_class): a file of another class than the
+        // one asked for is refused in words (its state freed: `est` drops)
+        let class = est.state_class()?;
+        if class.as_c_str() != est.name.as_ref() {
+            return Err(Error::adapter(
+                "TypeError",
+                format!("the model file holds a {} model, not a {}", class.to_string_lossy(), est.name()),
+            ));
+        }
+        est.labels = est.labels_kept()?;
+        Ok(est)
+    }
+
+    /// A FITTED estimator of the class a model file holds (ABI 11: the class the core answers for the loaded state,
+    /// mojolearn_estimator_class; nothing named by the caller), on `device` (None: the library's column).
+    pub fn load_any(bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
+        ensure_loaded()?;
+        let device = match device {
+            None => sys::MOJOLEARN_DEVICE_DEFAULT,
+            Some(Device::Cpu) => sys::MOJOLEARN_DEVICE_CPU,
+            Some(Device::Gpu) => sys::MOJOLEARN_DEVICE_GPU,
+        };
+        let length = word(bytes.len(), "a model file's length")?;
+        let (mut family, mut state) = (0i64, 0i64);
+        // the kind is not known before the load: the process lock
+        let rc = ffi(kind_lock(false), || {
+            // SAFETY: as Estimator::load_named.
+            unsafe { sys::mojolearn_model_load(bytes.as_ptr().cast::<c_void>(), length, device, &mut family, &mut state) }
+        });
+        check("model_load", rc)?;
+        let mut est = Estimator::adopt(Cow::Borrowed(c""), family, state, Params::new(), false)?;
+        est.name = Cow::Owned(est.state_class()?);
         est.labels = est.labels_kept()?;
         Ok(est)
     }
@@ -2381,7 +2456,11 @@ impl Estimator {
             unsafe { sys::mojolearn_estimator_clone(state, &mut family, &mut clone) }
         });
         check("estimator_clone", rc)?;
-        Estimator::adopt(self.name.clone(), family, clone, self.params.clone(), self.params_known)
+        // the clone keeps this one's values SHARED (Arc clones, no copy): its state may keep the pointers this state
+        // was lent (ABI 11); its class is the one the core answers for it (mojolearn_estimator_class)
+        let mut est = Estimator::adopt(self.name.clone(), family, clone, self.params.clone(), self.params_known)?;
+        est.name = Cow::Owned(est.state_class()?);
+        Ok(est)
     }
 
     // ---- fit -----------------------------------------------------------------------------------------------------
@@ -2803,6 +2882,47 @@ impl Estimator {
         Ok(outputs)
     }
 
+    /// get_feature_names_out (ABI 11, op MOJOLEARN_OP_NAMES: answered by the core without a member call): one
+    /// mojolearn_member_call_named with no X, the keyword `input_features` (texts; None: not sent) and a RESULT whose
+    /// TEXT field "names" is read once (the RESULT freed).
+    pub fn get_feature_names_out<S: AsRef<str>>(&self, input_features: Option<&[S]>) -> Result<Vec<String>> {
+        let options = match input_features {
+            Some(names) => Options::new().keyword("input_features", Value::texts(names)),
+            None => Options::new(),
+        };
+        let mut value = f64::NAN;
+        let outputs = self.named_raw(sys::MOJOLEARN_OP_NAMES, 0, &View::none(), &YArg::none(), Some(&options), &mut value)?;
+        match outputs.get("names") {
+            Some(FunctionOutput::Texts(t)) => Ok(t.clone()),
+            _ => Err(Error::adapter("RuntimeError", "mojolearn core answered get_feature_names_out with no \"names\" texts")),
+        }
+    }
+
+    /// An attribute read AS STORED (ABI 11: one whose dtype is the read's, F64, I64 or TEXT per call; a composed or
+    /// result object's field): its texts for a TEXT attribute, else its array in the stored dtype and run-time shape
+    /// (rows x cols, a vector `[rows]`); a None attribute (MOJOLEARN_DTYPE_NONE) is `None`.
+    pub fn attribute_stored(&self, attribute: &str) -> Result<Option<FunctionOutput>> {
+        let key = c_string(attribute, "an attribute name")?;
+        self.attr_stored(&key)
+    }
+
+    pub(crate) fn attr_stored(&self, attribute: &CStr) -> Result<Option<FunctionOutput>> {
+        let (rows, cols, dtype) = self.attr_size(attribute)?;
+        if dtype == sys::MOJOLEARN_DTYPE_NONE {
+            return Ok(None);
+        }
+        if dtype == sys::MOJOLEARN_DTYPE_TEXT {
+            return self.attribute_text(attribute).map(|t| Some(FunctionOutput::Texts(t)));
+        }
+        let count = product(rows, cols.max(1))?;
+        let (data, p) = alloc_output(dtype, count)?;
+        if count > 0 {
+            self.attr_copy(attribute, p, count, element_size(dtype), -1)?;
+        }
+        let shape = if cols == 0 { vec![rows] } else { vec![rows, cols] };
+        Ok(Some(FunctionOutput::Array(NdArray { shape, data, dtype })))
+    }
+
     /// A FIT method whose outputs are a RESULT (ABI 10: RandomTreesEmbedding's fit_transform, its width known only
     /// after the fit): mojolearn_member_call_named with op MOJOLEARN_OP_FIT and the method's fit_output as the flags'
     /// query field; the fit is kept by the core as mojolearn_member_fit keeps it.
@@ -3191,15 +3311,13 @@ impl Estimator {
         let count = product(rows, cols)?;
         let (data, p) = alloc_output(dtype, count)?;
         self.attr_copy(attribute, p, count, element_size(dtype), -1)?;
-        Ok(NdArray { shape, data })
+        Ok(NdArray { shape, data, dtype })
     }
 
     /// A HANDLE-VALUED attribute (a search's `best_estimator_`, a meta-estimator's `estimators_`, a GP's `kernel_`) as
     /// NEW fitted estimators this caller owns (mojolearn_estimator_result, ABI 10; each freed when dropped): one for a
-    /// rank-0 attribute, one per item of a list attribute. The RESULT carries each state's handle and family, not its
-    /// class: each is named by the nested estimator this one was given for it (the one of its family; for a list,
-    /// the given list's estimators in order, 'drop' / 'passthrough' left out), else refused in words (every state of
-    /// the result is freed then).
+    /// rank-0 attribute, one per item of a list attribute, each of ITS class as the core keeps it (ABI 11,
+    /// mojolearn_estimator_class; a refusal frees every state of the result).
     pub fn attribute_estimators(&self, attribute: &str) -> Result<Vec<Estimator>> {
         let key = c_string(attribute, "an attribute name")?;
         self.attr_estimators(&key)
@@ -3238,52 +3356,38 @@ impl Estimator {
                 }
             }
         }
-        let given = self.given_nested();
-        let in_order: Vec<&StateRef> = given.iter().copied().filter(|s| s.family >= 0).collect();
-        let positional = in_order.len() == out.len() && in_order.iter().zip(&out).all(|(s, e)| s.family == e.family);
-        for (i, est) in out.iter_mut().enumerate() {
-            let name = if positional {
-                in_order.get(i).map(|s| s.name.clone())
-            } else {
-                // the one class of this family among the given nested estimators (several classes: ambiguous)
-                let mut of_family = given.iter().filter(|s| s.family == est.family).map(|s| &s.name);
-                match of_family.next() {
-                    Some(first) if of_family.all(|n| n == first) => Some(first.clone()),
-                    _ => None,
-                }
-            };
-            let Some(name) = name else {
-                return Err(Error::adapter(
-                    "NotImplementedError",
-                    format!(
-                        "{}.{}: the core answers a state of family {} with no class, and no single nested estimator of \
-                         that family was given to name it (capi/mojolearn_core.h mojolearn_estimator_result carries \
-                         handles and families only)",
-                        self.name(),
-                        attribute.to_string_lossy(),
-                        est.family
-                    ),
-                ));
-            };
-            est.name = name;
+        // ABI 11: each state of ITS class, as the core keeps it (mojolearn_estimator_class): one read per item, every
+        // state already owned (a refusal drops them all, each freed once). The family-only / given-nested matching of
+        // ABI 10 is gone with it.
+        for est in &mut out {
+            est.name = Cow::Owned(est.state_class()?);
             est.labels = est.labels_kept()?;
         }
         Ok(out)
     }
 
-    /// The nested estimators this one was given (its values: an estimator, the items of a list), in order.
-    fn given_nested(&self) -> Vec<&StateRef> {
-        let mut out = Vec::new();
-        for (_, v) in &self.params.entries {
-            match v {
-                Value::Estimator(Nested::State(s)) => out.push(s),
-                Value::EstimatorList { items, .. } => {
-                    out.extend(items.iter().filter_map(|n| if let Nested::State(s) = n { Some(s) } else { None }))
-                }
-                _ => {}
-            }
-        }
-        out
+    /// THE CLASS OF THIS STATE (ABI 11, mojolearn_estimator_class): the Python class name the core keeps for a state
+    /// made by name, loaded, cloned or handed out; the text buffer protocol (the length first, then exactly that
+    /// buffer), under this state's locks (a state call).
+    fn state_class(&self) -> Result<CString> {
+        let state = self.state;
+        let mut len = 0i64;
+        // SAFETY: buf NULL with cap 0 asks the length alone ("buf NULL asks the length"; "*length always written"); a
+        // live handle; len a live local.
+        let rc = self.locked(&[], || unsafe { sys::mojolearn_estimator_class(state, ptr::null_mut(), 0, &mut len) });
+        check("estimator_class", rc)?;
+        let size = text_size(len, "a class name")?;
+        let mut buf = zeroed::<u8>(size, "a class name")?;
+        let cap = word(size, "a class name's buffer")?;
+        // SAFETY: buf is len + 1 writable bytes and cap says so (a short buffer is refused, nothing written); len a live
+        // local (*length is always written).
+        let rc = self.locked(&[], || unsafe {
+            sys::mojolearn_estimator_class(state, buf.as_mut_ptr().cast::<c_char>(), cap, &mut len)
+        });
+        check("estimator_class", rc)?;
+        CStr::from_bytes_until_nul(&buf)
+            .map(CStr::to_owned)
+            .map_err(|_| Error::adapter("RuntimeError", "mojolearn core: estimator_class wrote a name with no NUL"))
     }
 
     // ---- scikit-learn's parameter calls (ABI 9) --------------------------------------------------------------------
@@ -3293,7 +3397,8 @@ impl Estimator {
     /// labels, fitted shape carried by the core, so this estimator's label form and `classes_` stay as they are);
     /// where the member refuses the carry it is refused in words and the state is left as it was.
     pub fn set_params(&mut self, params: &Params) -> Result<()> {
-        let packed = Packed::params(params)?;
+        // ABI 11: lent, as a construction's; the shared values are kept below (no copy of an array)
+        let packed = Packed::lent_params(params)?;
         let state = self.state;
         // a value may pass a nested estimator: its use lock is held with this state's
         let rc = self.locked(&packed.nested, || {
@@ -3313,10 +3418,12 @@ impl Estimator {
             }
         });
         check("estimator_set_params", rc)?;
+        drop(packed);
         // the state was made again from these values: keep them beside the construction's (a scan of a handful of
-        // values per set_params call, never per row)
+        // values per set_params call, never per row). Each is the caller's SHARED value (an Arc clone, no copy of its
+        // buffer), the one the core was lent; the value it replaces is released here, after the core let it go
         for (key, value) in &params.entries {
-            self.params.put(key.clone(), value.clone());
+            self.params.put_shared(key.clone(), Arc::clone(value));
         }
         Ok(())
     }
@@ -3450,7 +3557,7 @@ impl Estimator {
     /// default) this state's own use lock, the state that holds it. A scan of the handful of values kept, once per
     /// get_param of an estimator value.
     fn nested_ref(&self, handle: i64) -> StateRef {
-        let given = self.params.entries.iter().find_map(|(_, v)| match v {
+        let given = self.params.entries.iter().find_map(|(_, v)| match &**v {
             Value::Estimator(Nested::State(s)) if s.handle == handle => Some(s.clone()),
             _ => None,
         });
@@ -4150,6 +4257,149 @@ impl<'a> ArrayRef<'a> {
         // rank at most 8 (checked above): `as i64` is exact
         Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype: T::DTYPE, _borrow: PhantomData })
     }
+
+    /// ABI 11: a row-major array of any FUNCTION element type ([`ArrayElement`]: the four [`Element`]s, `u8`, `u32`,
+    /// `i8`, and complex64 / complex128 as `[f32; 2]` / `[f64; 2]` pairs), borrowed (no copy). A function that does not
+    /// take the type refuses it in the core's words.
+    pub fn of<T: ArrayElement>(data: &'a [T], shape: &[usize]) -> Result<Self> {
+        if shape.len() > 8 {
+            return Err(Error::adapter("ValueError", format!("an array has at most 8 axes; this one has {}", shape.len())));
+        }
+        let mut count = 1usize;
+        let mut extents = [0i64; 8];
+        for (slot, &e) in extents.iter_mut().zip(shape) {
+            count = product(count, e)?;
+            *slot = word(e, "an array's extent")?;
+        }
+        if count != data.len() {
+            return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?}", data.len())));
+        }
+        Ok(ArrayRef { data: data.as_ptr().cast::<c_void>(), rank: shape.len() as i64, shape: extents, dtype: T::ARRAY_DTYPE, _borrow: PhantomData })
+    }
+
+    /// ABI 11: datetimes as int64 nanoseconds ([`DateTimes`], converted once), a vector of their count.
+    pub fn datetimes(d: &'a DateTimes) -> Self {
+        let mut shape = [0i64; 8];
+        shape[0] = d.ns.len() as i64;
+        ArrayRef { data: d.ns.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_DATETIME_NS, _borrow: PhantomData }
+    }
+}
+
+mod sealed_array {
+    pub trait Sealed {}
+    impl Sealed for f32 {}
+    impl Sealed for f64 {}
+    impl Sealed for i32 {}
+    impl Sealed for i64 {}
+    impl Sealed for u8 {}
+    impl Sealed for u32 {}
+    impl Sealed for i8 {}
+    impl Sealed for [f32; 2] {}
+    impl Sealed for [f64; 2] {}
+}
+
+/// An element type of a FUNCTION's array (ABI 11): the model elements, `u8` (U8), `u32` (U32), `i8` (I8), `[f32; 2]`
+/// (C64: re, im) and `[f64; 2]` (C128).
+pub trait ArrayElement: Copy + fmt::Debug + Send + Sync + sealed_array::Sealed + 'static {
+    /// Its `MOJOLEARN_DTYPE_*` word.
+    const ARRAY_DTYPE: i64;
+}
+
+impl ArrayElement for f32 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_F32;
+}
+impl ArrayElement for f64 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_F64;
+}
+impl ArrayElement for i32 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_I32;
+}
+impl ArrayElement for i64 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_I64;
+}
+impl ArrayElement for u8 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_U8;
+}
+impl ArrayElement for u32 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_U32;
+}
+impl ArrayElement for i8 {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_I8;
+}
+impl ArrayElement for [f32; 2] {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_C64;
+}
+impl ArrayElement for [f64; 2] {
+    const ARRAY_DTYPE: i64 = sys::MOJOLEARN_DTYPE_C128;
+}
+
+/// DATETIMES (ABI 11: a datetime X of a method whose X is "given", Prophet's ds; a function's datetime array): the
+/// time points converted ONCE into int64 nanoseconds since the Unix epoch (MOJOLEARN_DTYPE_DATETIME_NS), owned here and
+/// borrowed by each call (`View::from(&datetimes)`, [`ArrayRef::datetimes`]). An `i64` slice is never read as
+/// nanoseconds: only this form passes datetimes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DateTimes {
+    ns: Vec<i64>,
+}
+
+impl DateTimes {
+    /// From system times (a time before the epoch is negative; one out of int64 nanoseconds is refused).
+    pub fn new(times: &[std::time::SystemTime]) -> Result<DateTimes> {
+        let mut ns = Vec::with_capacity(times.len());
+        for t in times {
+            let v = match t.duration_since(std::time::UNIX_EPOCH) {
+                Ok(d) => i64::try_from(d.as_nanos()).ok(),
+                Err(e) => i64::try_from(e.duration().as_nanos()).ok().map(|n| -n),
+            };
+            ns.push(v.ok_or_else(|| Error::adapter("OverflowError", "a datetime out of int64 nanoseconds"))?);
+        }
+        Ok(DateTimes { ns })
+    }
+
+    /// From int64 nanoseconds since the Unix epoch, as given (stated as datetimes).
+    pub fn from_nanoseconds(ns: Vec<i64>) -> DateTimes {
+        DateTimes { ns }
+    }
+
+    /// The number of time points.
+    pub fn len(&self) -> usize {
+        self.ns.len()
+    }
+
+    /// True when there are none.
+    pub fn is_empty(&self) -> bool {
+        self.ns.is_empty()
+    }
+}
+
+impl<'a> From<&'a DateTimes> for View<'a> {
+    /// A column of datetimes (rows x 1) as X of a method whose X is "given".
+    fn from(d: &'a DateTimes) -> View<'a> {
+        View {
+            data: or_null(&d.ns).cast::<c_void>(),
+            rows: d.ns.len() as i64,
+            cols: 1,
+            dtype: sys::MOJOLEARN_DTYPE_DATETIME_NS,
+            steps: 0,
+            _borrow: PhantomData,
+        }
+    }
+}
+
+impl<'a> View<'a> {
+    /// ABI 11: a complex64 matrix (`[re, im]` pairs, row-major, rows x cols) as X of a method whose X is "C64"
+    /// (borrowed, no copy).
+    pub fn complex64(data: &'a [[f32; 2]], rows: usize, cols: usize) -> Result<View<'a>> {
+        shape_check(data.len(), rows, cols, "View::complex64")?;
+        Ok(View {
+            data: or_null(data).cast::<c_void>(),
+            rows: word(rows, "X's rows")?,
+            cols: word(cols, "X's columns")?,
+            dtype: sys::MOJOLEARN_DTYPE_C64,
+            steps: 0,
+            _borrow: PhantomData,
+        })
+    }
 }
 
 impl<'a, T: Element> From<&'a [T]> for ArrayRef<'a> {
@@ -4221,12 +4471,63 @@ pub enum ArrayData {
 pub struct NdArray {
     shape: Vec<usize>,
     data: ArrayData,
+    /// Its element's MOJOLEARN_DTYPE_* word as the core gave it (ABI 11: U32, I8, C64, C128 and the half floats are
+    /// held as bytes in [`ArrayData::U8`]; DATETIME_NS as int64 nanoseconds in [`ArrayData::I64`]).
+    dtype: i64,
+}
+
+/// Decodes `bytes` (native order) as elements of N bytes each, one copy.
+fn decode<const N: usize, T>(bytes: &[u8], f: impl Fn([u8; N]) -> T) -> Vec<T> {
+    bytes.chunks_exact(N).map(|c| f(c.try_into().unwrap_or([0u8; N]))).collect()
 }
 
 impl NdArray {
     /// Its extents.
     pub fn shape(&self) -> &[usize] {
         &self.shape
+    }
+
+    /// Its element's `MOJOLEARN_DTYPE_*` word (`mojolearn_sys::MOJOLEARN_DTYPE_C64`, ...).
+    pub fn dtype(&self) -> i64 {
+        self.dtype
+    }
+
+    /// A complex64 array (dtype C64) as `[re, im]` pairs of f32 (one copy); None for another dtype.
+    pub fn complex64(&self) -> Option<Vec<[f32; 2]>> {
+        match (&self.data, self.dtype) {
+            (ArrayData::U8(b), sys::MOJOLEARN_DTYPE_C64) => Some(decode::<8, _>(b, |w| {
+                let (re, im) = w.split_at(4);
+                [f32::from_ne_bytes(re.try_into().unwrap_or([0; 4])), f32::from_ne_bytes(im.try_into().unwrap_or([0; 4]))]
+            })),
+            _ => None,
+        }
+    }
+
+    /// A complex128 array (dtype C128) as `[re, im]` pairs of f64 (one copy); None for another dtype.
+    pub fn complex128(&self) -> Option<Vec<[f64; 2]>> {
+        match (&self.data, self.dtype) {
+            (ArrayData::U8(b), sys::MOJOLEARN_DTYPE_C128) => Some(decode::<16, _>(b, |w| {
+                let (re, im) = w.split_at(8);
+                [f64::from_ne_bytes(re.try_into().unwrap_or([0; 8])), f64::from_ne_bytes(im.try_into().unwrap_or([0; 8]))]
+            })),
+            _ => None,
+        }
+    }
+
+    /// A uint32 array (dtype U32) as u32 (one copy); None for another dtype.
+    pub fn u32s(&self) -> Option<Vec<u32>> {
+        match (&self.data, self.dtype) {
+            (ArrayData::U8(b), sys::MOJOLEARN_DTYPE_U32) => Some(decode::<4, _>(b, u32::from_ne_bytes)),
+            _ => None,
+        }
+    }
+
+    /// An int8 array (dtype I8) as i8 (one copy); None for another dtype.
+    pub fn i8s(&self) -> Option<Vec<i8>> {
+        match (&self.data, self.dtype) {
+            (ArrayData::U8(b), sys::MOJOLEARN_DTYPE_I8) => Some(decode::<1, _>(b, i8::from_ne_bytes)),
+            _ => None,
+        }
     }
 
     /// Its elements, row-major.
@@ -4262,6 +4563,16 @@ impl Outputs {
     /// Output `name`.
     pub fn get(&self, name: &str) -> Option<&FunctionOutput> {
         self.items.iter().find(|(n, _)| n == name).map(|(_, o)| o)
+    }
+
+    /// A NESTED output (the manifest's "nested_result": "__"): Python's `result[outer][inner]`, the field
+    /// `"outer__inner"`.
+    pub fn nested(&self, outer: &str, inner: &str) -> Option<&FunctionOutput> {
+        self.items
+            .iter()
+            .find(|(n, _)| n.len() == outer.len() + 2 + inner.len() && n.starts_with(outer) && n.ends_with(inner)
+                && n.get(outer.len()..outer.len() + 2) == Some("__"))
+            .map(|(_, o)| o)
     }
 
     /// Output `name` as an array.
@@ -4385,8 +4696,17 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
         sys::MOJOLEARN_DTYPE_F32 => ArrayData::F32(zeroed(count, what)?),
         sys::MOJOLEARN_DTYPE_F64 => ArrayData::F64(zeroed(count, what)?),
         sys::MOJOLEARN_DTYPE_I32 => ArrayData::I32(zeroed(count, what)?),
-        sys::MOJOLEARN_DTYPE_I64 => ArrayData::I64(zeroed(count, what)?),
+        // a DATETIME_NS output is int64 nanoseconds ([`NdArray::dtype`] says which)
+        sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => ArrayData::I64(zeroed(count, what)?),
         sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT => ArrayData::U8(zeroed(count, what)?),
+        // ABI 11: U32, I8, C64, C128, F16, BF16 are held as their bytes (native order) in one U8 buffer the core writes
+        // once; [`NdArray::dtype`] names the element and the typed readers ([`NdArray::complex64`], ...) decode it
+        sys::MOJOLEARN_DTYPE_U32
+        | sys::MOJOLEARN_DTYPE_I8
+        | sys::MOJOLEARN_DTYPE_C64
+        | sys::MOJOLEARN_DTYPE_C128
+        | sys::MOJOLEARN_DTYPE_F16
+        | sys::MOJOLEARN_DTYPE_BF16 => ArrayData::U8(zeroed(product(count, element_size(dtype))?, what)?),
         other => {
             return Err(Error::adapter("NotImplementedError", format!("an output of dtype {other} has no Rust form in this crate yet")))
         }
@@ -4404,8 +4724,10 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
 
 fn element_size(dtype: i64) -> usize {
     match dtype {
-        sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_DTYPE_I64 => 8,
-        sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_I32 => 4,
+        sys::MOJOLEARN_DTYPE_C128 => 16,
+        sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_C64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => 8,
+        sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_I32 | sys::MOJOLEARN_DTYPE_U32 => 4,
+        sys::MOJOLEARN_DTYPE_F16 | sys::MOJOLEARN_DTYPE_BF16 => 2,
         _ => 1,
     }
 }
@@ -4483,7 +4805,7 @@ fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
     }
     let rank = whole(rank, "a result's rank")?.min(8);
     let shape = extents.iter().take(rank).map(|&e| whole(e, "a result's extent")).collect::<Result<Vec<usize>>>()?;
-    Ok(NdArray { shape, data })
+    Ok(NdArray { shape, data, dtype })
 }
 
 /// The values and arrays of one function call (the generated wrappers fill it).
@@ -4491,16 +4813,39 @@ fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
 pub(crate) struct FunctionCall<'a> {
     arrays: Vec<(Key, ArrayRef<'a>)>,
     params: Params,
+    /// ABI 11 (a parameter of the manifest's "dst_of", Python's out=): an output written into the caller's buffer
+    /// (output name, its pointer, its element count, its dtype), borrowed mutably for the call
+    outs: Vec<(&'static CStr, *mut c_void, usize, i64)>,
+    /// A refusal met while the call was built (a list item's name holding a NUL byte), answered by `run`
+    error: Option<Error>,
+    _out_borrow: PhantomData<&'a mut [u8]>,
 }
 
 impl<'a> FunctionCall<'a> {
     pub(crate) fn new() -> Self {
-        FunctionCall { arrays: Vec::new(), params: Params::new() }
+        FunctionCall { arrays: Vec::new(), params: Params::new(), outs: Vec::new(), error: None, _out_borrow: PhantomData }
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn array(&mut self, key: &'static CStr, array: ArrayRef<'a>) {
         self.arrays.push((Cow::Borrowed(key), array));
+    }
+
+    /// One item of a NAMED array list (ABI 11, the manifest's "named"): its key `"<list>.<name>"` (made once).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
+    pub(crate) fn array_named(&mut self, list: &str, name: &str, array: ArrayRef<'a>) {
+        match c_string(&format!("{list}.{name}"), "an array list item's name") {
+            Ok(key) => self.arrays.push((Cow::Owned(key), array)),
+            Err(e) => self.error = Some(e),
+        }
+    }
+
+    /// out= (ABI 11, the manifest's "dst_of"): output `output` is written into `dst` (its element count must be the
+    /// core's answer for the call; its element type is passed as the dst dtype, which the core takes or refuses in words);
+    /// that output is then not among the returned [`Outputs`] (the caller's buffer holds it).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
+    pub(crate) fn out<T: ArrayElement>(&mut self, output: &'static CStr, dst: &'a mut [T]) {
+        self.outs.push((output, dst.as_mut_ptr().cast::<c_void>(), dst.len(), T::ARRAY_DTYPE));
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
@@ -4513,6 +4858,9 @@ impl<'a> FunctionCall<'a> {
     }
 
     pub(crate) fn run(&self, cell: &FunctionCell) -> Result<Outputs> {
+        if let Some(e) = &self.error {
+            return Err(e.clone());
+        }
         let meta = cell.get()?;
         let packed = Packed::params(&self.params)?;
         // a value may pass a nested estimator (a function of a model): its use lock is held for the call, before the
@@ -4565,11 +4913,32 @@ impl<'a> FunctionCall<'a> {
         let mut dst_shapes: Vec<*const i64> = Vec::with_capacity(n_out);
         let mut shapes_out: Vec<Vec<usize>> = Vec::with_capacity(n_out);
         let mut n_scalars = 0usize;
+        let mut given_dtypes: Vec<Option<i64>> = Vec::with_capacity(n_out);
         let answered = meta.outputs.iter().zip(&out_ranks).zip(out_shapes.chunks_exact(rank_max)).zip(&out_dtypes);
-        for ((((_, kind), &rank), extents), &dtype) in answered {
+        for ((((name, kind), &rank), extents), &dtype) in answered {
             dst_shapes.push(extents.as_ptr());
             let extents = extents.get(..usize::try_from(rank).unwrap_or(0).min(rank_max)).unwrap_or_default();
             let known: Option<Vec<usize>> = extents.iter().map(|&e| usize::try_from(e).ok()).collect();
+            // out= (ABI 11): this output into the caller's buffer, of exactly the core's element count (a scan of the
+            // one or two given outputs per call)
+            let mine = self.outs.iter().find(|(o, _, _, _)| *o == name.as_c_str());
+            if let (Some(shape), Some(&(_, p, len, given))) = (&known, mine) {
+                if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 {
+                    let count = shape.iter().try_fold(1usize, |acc, &e| product(acc, e))?;
+                    if count != len {
+                        return Err(Error::adapter(
+                            "ValueError",
+                            format!("out= for {} holds {len} elements; this output has {count}", name.to_string_lossy()),
+                        ));
+                    }
+                    dsts.push(p);
+                    buffers.push(None);
+                    shapes_out.push(shape.clone());
+                    given_dtypes.push(Some(given));
+                    continue;
+                }
+            }
+            given_dtypes.push(None);
             match known {
                 Some(shape) if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 => {
                     let count = shape.iter().try_fold(1usize, |acc, &e| product(acc, e))?;
@@ -4586,6 +4955,12 @@ impl<'a> FunctionCall<'a> {
                     buffers.push(None);
                     shapes_out.push(Vec::new());
                 }
+            }
+        }
+        // out= outputs: the dst dtype is the caller's buffer's (the core converts to it or refuses in words)
+        for (slot, given) in out_dtypes.iter_mut().zip(&given_dtypes) {
+            if let Some(d) = given {
+                *slot = *d;
             }
         }
         let mut values = zeroed::<f64>(n_scalars, "the scalar outputs")?;
@@ -4631,8 +5006,11 @@ impl<'a> FunctionCall<'a> {
         check("function_call", rc)?;
         let mut items = Vec::with_capacity(n_out);
         let mut scalars = values.into_iter();
-        let outputs = meta.outputs.iter().zip(buffers).zip(shapes_out).zip(&out_dtypes);
-        for ((((name, kind), buffer), shape), &dtype) in outputs {
+        let outputs = meta.outputs.iter().zip(buffers).zip(shapes_out).zip(&out_dtypes).zip(&given_dtypes);
+        for (((((name, kind), buffer), shape), &dtype), given) in outputs {
+            if given.is_some() {
+                continue; // out=: written into the caller's buffer
+            }
             let shown = name.to_string_lossy().into_owned();
             if *kind == sys::MOJOLEARN_OUTPUT_KIND_SCALAR {
                 // every scalar keeps its place in `values`; one absent for these values answers dtype -1
@@ -4643,7 +5021,7 @@ impl<'a> FunctionCall<'a> {
                 continue;
             }
             match buffer {
-                Some(data) => items.push((shown, FunctionOutput::Array(NdArray { shape, data }))),
+                Some(data) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype }))),
                 None if result.0 != 0 && dtype >= 0 => {
                     // a TEXT field (ABI 10) as its texts, any other as an array
                     items.push((shown, read_field(result.0, name)?));

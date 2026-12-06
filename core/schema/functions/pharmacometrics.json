@@ -135,18 +135,18 @@
       "doc": "Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.",
       "signature": ["A", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 17, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 17, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), converted to float32 once."}
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), converted to float32 once."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "expm", "kind": "entry", "dtype": "F32", "doc": "exp(A) for every matrix, A's shape."}
+        {"name": "expm", "kind": "data", "entry": true, "dtype": "F32", "doc": "exp(A) for every matrix, A's shape."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -156,19 +156,19 @@
       "doc": "The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.",
       "signature": ["A", "B", "start", "stop", "num", "endpoint", "traceA", "*", "t", "u", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 18, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 16, "floats": 8},
-      "entry_result": {"address": 13},
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 18, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
       "aux_counts": [{"address": 14, "count": {"int": 15}}],
       "dims": {"n": null, "nb": null, "nu": null},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "shape_pack": {"address": 15}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), n up to 16."},
-        {"name": "B", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "shape_pack": {"address": 16}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): B of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n,) or (b, n): the initial state of each matrix."},
-        {"name": "u", "role": "x", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nu]", "any_rank": true, "shape_pack": {"address": 17}, "pack": {"address": 5}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): u of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "A constant input rate of B's shape; None is zero."}
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), n up to 16."},
+        {"name": "B", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): B of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n,) or (b, n): the initial state of each matrix."},
+        {"name": "u", "role": "x", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nu]", "any_rank": true, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "pack": {"address": 5}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): u of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "A constant input rate of B's shape; None is zero."}
       ],
       "params": [
         {"name": "start", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"20": 0}}, {"accept": "number", "words": {"16": "value", "20": 1}}, {"accept": "bool", "words": {"16": "value", "20": 1}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): start takes a number or None, got {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The first time of an evenly spaced grid."},
         {"name": "stop", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"21": 0}}, {"accept": "number", "words": {"17": "value", "21": 1}}, {"accept": "bool", "words": {"17": "value", "21": 1}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): stop takes a number or None, got {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The last time of the grid."},
-        {"name": "num", "type": "union", "default": null, "pack": {"int": 0}, "none": -9223372036854775808, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "The number of grid times."},
+        {"name": "num", "type": "union", "default": null, "pack": {"int": 0}, "none_flag_word": 70, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "The number of grid times."},
         {"name": "endpoint", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"22": 0}}, {"accept": "bool", "words": {"22": 1, "23": "value"}}, {"accept": "number", "words": {"22": 1, "23": "value"}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): endpoint takes a bool or None, got {repr}", ""], "stage": "fit_data", "value": "bool|None", "doc": "Whether stop is a grid time (None: True)."},
         {"name": "traceA", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "float|None", "doc": "Accepted for SciPy's signature; the result does not depend on it."},
         {"name": "t", "type": "union", "default": null, "pack": {"address": 14}, "forms": [{"accept": "none", "words": {"19": 0}}, {"accept": "number", "words": {"18": "value", "19": 1}}, {"accept": "array", "words": {"19": 2}}], "kind_texts": ["", "", "ValueError: expm_multiply: t must be a number or a 1-D array of times", "ValueError: expm_multiply: t must be a number or a 1-D array of times", ""], "stage": "fit_data", "value": "float|array|None", "doc": "The time, or a 1-D array of times, when no grid is given (None: 1)."},
@@ -176,7 +176,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "values", "kind": "entry", "dtype": "F32", "doc": "(n,) for one matrix and one time, (m, n) for several times, with a leading b for a stack."}
+        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "(n,) for one matrix and one time, (m, n) for several times, with a leading b for a stack."}
       ],
       "conformance": {"refusal": {"param": "num", "kind": "str", "value": "x", "text": "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got 'x'"}}
     }

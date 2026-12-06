@@ -1,6 +1,6 @@
 [package]
 name = "mojolearn-sys"
-description = "Raw C declarations of libmojolearn_core, the Mojolearn core library (generated from mojolearn_core.h)"
+description = "Raw C declarations of libmojolearn_core, the Mojolearn core library (beta; generated from mojolearn_core.h)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

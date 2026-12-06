@@ -20,7 +20,7 @@ use core::ffi::{CStr, c_char, c_void};
 pub const LINKED_LIBRARY: &str = env!("MOJOLEARN_LINKED_LIBRARY");
 
 /// The layout of THIS header's functions; bumped on any change of a signature or a meaning.
-pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 10;
+pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 11;
 /// The caller's fields of a `flags` word (ABI 8, above).
 pub const MOJOLEARN_QUERY_MASK: i64 = 65535;
 /// `#define MOJOLEARN_X_STEPS_SHIFT` of the header.
@@ -74,6 +74,20 @@ pub const MOJOLEARN_DTYPE_TEXT: i64 = 5;
 pub const MOJOLEARN_DTYPE_F16: i64 = 6;
 /// `#define MOJOLEARN_DTYPE_BF16` of the header.
 pub const MOJOLEARN_DTYPE_BF16: i64 = 7;
+/// ABI 11: an unsigned 32-bit element (8 is reserved, never used).
+pub const MOJOLEARN_DTYPE_U32: i64 = 9;
+/// ABI 11: a signed 8-bit element.
+pub const MOJOLEARN_DTYPE_I8: i64 = 10;
+/// ABI 11: a complex64 element (two float32: re, im).
+pub const MOJOLEARN_DTYPE_C64: i64 = 11;
+/// ABI 11: a complex128 element (two float64: re, im).
+pub const MOJOLEARN_DTYPE_C128: i64 = 12;
+/// ABI 11: an estimator handle (a handle-valued attribute's dtype).
+pub const MOJOLEARN_DTYPE_ESTIMATOR: i64 = 13;
+/// ABI 11: a None attribute (mojolearn_estimator_attribute answers rows 0, cols 0 and copies nothing).
+pub const MOJOLEARN_DTYPE_NONE: i64 = 14;
+/// ABI 11: int64 nanoseconds since the epoch (a datetime X of a method whose X is "given").
+pub const MOJOLEARN_DTYPE_DATETIME_NS: i64 = 15;
 /// ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
 /// array in place during the call (an optimizer step's parameters); it must then be float32, row-major.
 pub const MOJOLEARN_ARRAY_INOUT: i64 = 512;
@@ -343,8 +357,14 @@ pub const MOJOLEARN_FAMILY_GRAPH: i64 = 59;
 pub const MOJOLEARN_FAMILY_SIGNAL: i64 = 60;
 /// `#define MOJOLEARN_FAMILY_FFT` of the header.
 pub const MOJOLEARN_FAMILY_FFT: i64 = 61;
+/// ABI 11: `#define MOJOLEARN_FAMILY_BIOMED` of the header (62 .. 72 reserved).
+pub const MOJOLEARN_FAMILY_BIOMED: i64 = 73;
+/// ABI 11: `#define MOJOLEARN_FAMILY_SIGNAL_SPATIAL` of the header.
+pub const MOJOLEARN_FAMILY_SIGNAL_SPATIAL: i64 = 74;
+/// ABI 11: `#define MOJOLEARN_FAMILY_COVARIANCE` of the header.
+pub const MOJOLEARN_FAMILY_COVARIANCE: i64 = 75;
 /// `#define MOJOLEARN_FAMILY_COUNT` of the header.
-pub const MOJOLEARN_FAMILY_COUNT: i64 = 62;
+pub const MOJOLEARN_FAMILY_COUNT: i64 = 76;
 /// `#define MOJOLEARN_VALUE_INT` of the header.
 pub const MOJOLEARN_VALUE_INT: i64 = 0;
 /// `#define MOJOLEARN_VALUE_FLOAT` of the header.
@@ -392,6 +412,15 @@ pub const MOJOLEARN_VALUE_TENSORS: i64 = 10;
 pub const MOJOLEARN_VALUE_INTEGERS: i64 = 11;
 /// `#define MOJOLEARN_VALUE_TEXTS` of the header.
 pub const MOJOLEARN_VALUE_TEXTS: i64 = 12;
+/// ABI 11: datetimes, laid out as INTEGERS (integers[i] the count, numbers[i] the columns, tuples[i] the int64
+/// nanoseconds).
+pub const MOJOLEARN_VALUE_DATETIMES: i64 = 13;
+/// ABI 11: a callable (texts[i] its repr or NULL); the reader refuses it in the parameter's own words.
+pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
+/// ABI 11: a FLAG or-ed into kinds[i] of an ARRAY, INTEGERS or DATETIMES value: the elements are LENT for the state's
+/// life (until it is freed, set_params replaces the value, or a refit takes a new value); the adapter keeps the buffer
+/// alive and unmodified that long. On a call or function value it means "lent for the call".
+pub const MOJOLEARN_VALUE_LENT: i64 = 256;
 /// `#define MOJOLEARN_HANDLE_DROP` of the header.
 pub const MOJOLEARN_HANDLE_DROP: i64 = -1;
 /// `#define MOJOLEARN_HANDLE_PASSTHROUGH` of the header.
@@ -489,11 +518,33 @@ pub const MOJOLEARN_FUNCTION_DTYPE_I32: i64 = 4;
 pub const MOJOLEARN_FUNCTION_DTYPE_I64: i64 = 8;
 /// `#define MOJOLEARN_FUNCTION_DTYPE_LABELS` of the header.
 pub const MOJOLEARN_FUNCTION_DTYPE_LABELS: i64 = 64;
+/// ABI 11: the mask bit of a U8 array (1 << MOJOLEARN_DTYPE_U8).
+pub const MOJOLEARN_FUNCTION_DTYPE_U8: i64 = 16;
+/// ABI 11: the mask bit of a TEXT array.
+pub const MOJOLEARN_FUNCTION_DTYPE_TEXT: i64 = 32;
+/// ABI 11: the mask bit of a BF16 array.
+pub const MOJOLEARN_FUNCTION_DTYPE_BF16: i64 = 128;
+/// ABI 11: the mask bit of a U32 array.
+pub const MOJOLEARN_FUNCTION_DTYPE_U32: i64 = 512;
+/// ABI 11: the mask bit of an I8 array.
+pub const MOJOLEARN_FUNCTION_DTYPE_I8: i64 = 1024;
+/// ABI 11: the mask bit of a C64 array.
+pub const MOJOLEARN_FUNCTION_DTYPE_C64: i64 = 2048;
+/// ABI 11: the mask bit of a C128 array.
+pub const MOJOLEARN_FUNCTION_DTYPE_C128: i64 = 4096;
 /// The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
 /// answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2.
 pub const MOJOLEARN_FUNCTION_RANK_MAX: i64 = 8;
 /// `#define MOJOLEARN_FUNCTION_RANK_1_OR_2` of the header.
 pub const MOJOLEARN_FUNCTION_RANK_1_OR_2: i64 = 12;
+/// ABI 11: an array of any rank 0 .. 8 ("[...]": the ranked form).
+pub const MOJOLEARN_FUNCTION_RANK_ANY: i64 = 13;
+/// ABI 11: an array of rank 2 or 3 ("[a,b] or [a,b,c]").
+pub const MOJOLEARN_FUNCTION_RANK_2_OR_3: i64 = 14;
+/// ABI 11: a capability bit: the member takes X in the caller's dtype (pairs MEMBER_X_AS_GIVEN).
+pub const MOJOLEARN_X_AS_GIVEN: i64 = 34359738368;
+/// ABI 11: a capability bit: the member takes y in the caller's dtype (pairs MEMBER_Y_AS_GIVEN).
+pub const MOJOLEARN_Y_AS_GIVEN: i64 = 8589934592;
 /// mojolearn_function_outputs writes, per visible output, its rank, its dtype and MOJOLEARN_FUNCTION_RANK_MAX extents
 /// (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words).
 pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
@@ -3274,6 +3325,18 @@ extern "C" {
     /// nested estimators as the core cloned them at construction), *family its member family, *clone its handle (free it
     /// with mojolearn_member_free). What an adapter sizes a refit on, and remakes a state from.
     pub fn mojolearn_estimator_clone(state: i64, family: *mut i64, clone: *mut i64) -> i64;
+    /// ABI 11: the Python class name of a state made by name, loaded (mojolearn_model_load), cloned or handed out
+    /// (mojolearn_estimator_result), UTF-8 into buf with its NUL; the text buffer protocol (*length always written; a
+    /// short buffer refused, nothing written; buf NULL asks the length). A state of mojolearn_member_new is refused in
+    /// words. Reads the state's record: as a state call (THREADS).
+    pub fn mojolearn_estimator_class(state: i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// ABI 11: notice `index` (0, 1, ...) of a RESULT (a function's or a method's): its text into buf (the text buffer
+    /// protocol) and *category (1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning); past the end answers
+    /// *category -1 and *length 0 with rc 0 (the loop's end); a negative index refused.
+    pub fn mojolearn_result_notice(result: i64, index: i64, category: *mut i64, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// ABI 11: the model file format tag the core writes for class `estimator` ("" with *length 0: no format, a save is
+    /// refused in words); the text buffer protocol.
+    pub fn mojolearn_estimator_model_format(estimator: *const c_char, buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
     /// scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles
     /// takes them) replace or join the state's own and the state is made again from them (its construct-stage checks run
     /// again). The handle stays the same. A key that is not a parameter is refused as scikit-learn refuses it

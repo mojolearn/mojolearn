@@ -196,7 +196,7 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[k]", "dtype": "labels", "doc": "The distinct labels, sorted ascending."},
-        {"name": "support_", "block": "FAMILY", "row": 0, "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors in the training data."},
+        {"name": "support_", "block": "FAMILY", "row": 0, "shape": "[s]", "dtype": "I32", "positions": true, "doc": "Indices of the support vectors in the training data."},
         {"name": "support_vectors_", "block": "FAMILY+1", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255)."},
         {"name": "dual_coef_", "block": "FAMILY+2", "shape": "[c,s]", "dtype": "F32", "doc": "Dual coefficients, in scikit-learn's layout."},
         {"name": "intercept_", "block": "INTERCEPT", "row": 0, "shape": "[m]", "dtype": "F32", "doc": "Intercepts of the decision functions."},
@@ -352,7 +352,7 @@
         {"name": "score", "op": "SCORE", "score": "r2", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "support_", "block": "FAMILY", "row": 0, "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors in the training data."},
+        {"name": "support_", "block": "FAMILY", "row": 0, "shape": "[s]", "dtype": "I32", "positions": true, "doc": "Indices of the support vectors in the training data."},
         {"name": "support_vectors_", "block": "FAMILY+1", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255)."},
         {"name": "dual_coef_", "block": "FAMILY+2", "shape": "[c,s]", "dtype": "F32", "doc": "Dual coefficients."},
         {"name": "intercept_", "block": "INTERCEPT", "row": 0, "shape": "[m]", "dtype": "F32", "doc": "Intercept of the decision function."},

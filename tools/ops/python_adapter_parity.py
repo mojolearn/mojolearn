@@ -63,6 +63,92 @@ MODEL_FILE_METHODS = {"save", "load", "save_bytes", "load_bytes"}
 RUNTIME_ATTRIBUTES = {"digest_", "training_digest_"}
 
 
+# ---- the public module layout of the existing package (read, never imported). Lane W2-GEN moved it here from the
+# template, which reads the manifest's "modules" ONLY: this tool compares the generated layout against the old one.
+
+_LAYOUT_CACHE = []
+
+
+def _literal_or_none(node):
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, SyntaxError, TypeError):
+        return None
+
+
+def _static_all(path, sklearn_layout):
+    """The names a module's `__all__` lists statically: its list literals, `+=` of list literals and of
+    `_SKLEARN_LAYOUT["<module>"]` (bindings/mojolearn/_sklearn_modules.py LAYOUT)."""
+    try:
+        tree = ast.parse(path.read_text())
+    except (OSError, SyntaxError):
+        return set()
+    names = set()
+    for node in tree.body:
+        value = None
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
+            value = node.value
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name) and node.target.id == "__all__":
+            value = node.value
+        if value is None:
+            continue
+        found = _literal_or_none(value)
+        if isinstance(found, (list, tuple)):
+            names |= {n for n in found if isinstance(n, str)}
+        elif isinstance(value, ast.Subscript):
+            key = _literal_or_none(value.slice)
+            names |= set(sklearn_layout.get(key, ()))
+    return names
+
+
+def old_layout():
+    """{public submodule of the existing package: the public names it holds} (bindings/mojolearn/__init__.py
+    `_LAZY_NAMES`: a key whose value is None is a submodule, a name whose value is '.<submodule>' lives there; each
+    public module file's static `__all__`; _sklearn_modules.py LAYOUT). Read ONCE per run, never imported."""
+    if _LAYOUT_CACHE:
+        return _LAYOUT_CACHE[0]
+    layout = {}
+    try:
+        tree = ast.parse(INIT.read_text())
+    except (OSError, SyntaxError):
+        _LAYOUT_CACHE.append(layout)
+        return layout
+    lazy = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_LAZY_NAMES"
+                                                for t in node.targets):
+            found = _literal_or_none(node.value)
+            if isinstance(found, dict):
+                lazy = found
+    sk = {}
+    try:
+        sk_tree = ast.parse((PKG / "_sklearn_modules.py").read_text())
+        for node in sk_tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "LAYOUT" for t in node.targets):
+                found = _literal_or_none(node.value)
+                if isinstance(found, dict):
+                    sk = found
+    except (OSError, SyntaxError):
+        pass
+    modules = [m for m, where in lazy.items() if where is None]
+    # lane AUDIT-A3-PYTHON: the public module FILES too (naive_bayes.py, gaussian_process.py, tree/...)
+    for path in sorted(PKG.iterdir()) if PKG.is_dir() else ():
+        stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
+        if stem and stem not in modules and stem != "__init__":
+            modules.append(stem)
+    for module in modules:
+        if module.startswith("_") or not module.isidentifier():
+            continue
+        names = {n for n, w in lazy.items() if w == "." + module}
+        names |= set(sk.get(module, ()))
+        for path in (PKG / (module + ".py"), PKG / module / "__init__.py"):
+            if path.is_file():
+                names |= _static_all(path, sk)
+        layout[module] = names
+    _LAYOUT_CACHE.append(layout)
+    return layout
+
+
 # ---- the inventory (spec 1.4 - 1.6)
 
 
@@ -421,7 +507,8 @@ RULE = ("RETIRING A FAMILY'S HAND-WRITTEN DOOR (bindings/member_<family>_*_door.
 
 def served_rows(manifest):
     offered, left = python_template.python_offered(manifest)
-    est_names = {e["name"] for e in offered}
+    # lane W2-GEN: a class's maker function ("python_def": make_scorer) is a top-level name of the package too
+    est_names = python_template.package_names(offered)
     functions, fleft = python_template.python_functions(manifest, est_names)
     constants, cleft = python_template.python_constants(manifest, functions, est_names)
     return offered, left + fleft + cleft, functions, constants
@@ -436,8 +523,12 @@ def describe(rows, manifest, source, lanes):
     const_paths = {("%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]) for c in constants}
     modules = {f["module"].split(".")[0] for f in functions if f["module"]} | {
         c["module"].split(".")[0] for c in constants if c["module"]}
-    # lane AUDIT-A3-PYTHON: a public submodule holding an offered estimator is laid out too (generated MODULES)
-    modules |= {m for m, names in python_template.public_layout(manifest).items() if set(names) & set(by_offered)}
+    # lane AUDIT-A3-PYTHON: a public submodule holding an offered estimator is laid out too (generated MODULES, from
+    # the manifest's "modules" only: lane W2-GEN)
+    layout = python_template.public_layout(manifest)
+    modules |= {m for m, names in layout.items() if set(names) & set(by_offered)}
+    # lane W2-GEN: the maker functions (the manifest's "python_def"), by their bare name, served with their class
+    defs = {e["py_def"]: e["name"] for e in offered if e.get("py_def")}
     reasons = {}
     for est, member, why in left:
         reasons.setdefault(est, []).append((member, why))
@@ -462,16 +553,19 @@ def describe(rows, manifest, source, lanes):
             served = "no: %s" % (whole[0] if whole else "not offered")
         elif name in const_paths:
             served = "yes"
+        elif name.rsplit(".", 1)[-1] in defs:
+            served = "yes"  # a maker function (make_scorer): the generated def returns its class's estimator
         elif kind == "MOD":
             served = "yes (module)" if name in modules else "namespace: each adapter lays out its own; nothing in it " \
                                                             "is served yet"
             if name in modules:
                 # lane AUDIT-A3-PYTHON: a module counts as whole only when every name the old module holds is laid out
                 # in the generated one (never "yes" with nothing lacking because ONE of its names is served)
+                held = set(layout.get(name, ())) & set(by_offered)
                 laid = {f["name"] for f in functions if f["module"] == name} | {
-                    c["name"] for c in constants if c["module"] == name} | (
-                    set(python_template.public_layout(manifest).get(name, ())) & set(by_offered))
-                missing = sorted(set(python_template.old_layout().get(name, ())) - laid)
+                    c["name"] for c in constants if c["module"] == name} | held | {
+                    d for d, cls in defs.items() if cls in held}
+                missing = sorted(set(old_layout().get(name, ())) - laid)
                 if missing:
                     lacks.append("names not laid out in it: %s" % ", ".join(missing))
         elif kind == "AO":
@@ -496,7 +590,11 @@ def describe(rows, manifest, source, lanes):
             if e is not None:
                 offered_e = by_offered.get(est)
                 new_params = {p["name"] for p in e["params"]}
-                new_methods = {m["name"] for m in (offered_e["offered_methods"] if offered_e else [])}
+                # lane W2-GEN: each offered method by its PUBLIC name (python_name: MCMC's run; a protocol's dunder);
+                # RESULT and NAMES methods are offered (ABI 11) and so counted; a class whose constructor fits
+                # (construct_input) offers no fit
+                new_methods = {python_template.def_name(m) for m in (offered_e["offered_methods"] if offered_e else [])
+                               if not (m["name"] == "fit" and e.get("construct_input"))}
                 new_attrs = {a["name"] for a in (offered_e["offered_attributes"] if offered_e else [])}
                 # a member the manifest has and the adapter does not offer carries the offer rule's reason
                 why_of = {m: w for m, w in reasons.get(est, []) if m is not None}
@@ -537,22 +635,25 @@ def describe(rows, manifest, source, lanes):
                 # sample_weight): the method is there, that capability is not
                 arg_lack, kw_lack = [], []
                 for m in (offered_e["offered_methods"] if offered_e else []):
-                    old_args = method_args.get(m["name"])
+                    public = python_template.def_name(m)
+                    old_args = method_args.get(public)
                     if old_args is None:
                         continue
-                    # what the generated method's signature takes (python_template.method_lines)
-                    new_args = set(m.get("positional", ())) | {p["name"] for p in m.get("params", ())}
+                    # what the generated method's signature takes (python_template.method_lines: the positional
+                    # order with python_positional, the keywords, the array-valued inputs)
+                    new_positional = python_template.positional_order(m) if "positional" in m else []
+                    new_args = set(new_positional) | {p["name"] for p in m.get("params", ())} | set(
+                        python_template.keyword_inputs(m))
                     missing = [x for x in old_args if x not in new_args]
                     if missing:
-                        arg_lack.append("%s(%s)" % (m["name"], ", ".join(missing)))
+                        arg_lack.append("%s(%s)" % (public, ", ".join(missing)))
                     # lane AUDIT-A3-PYTHON: an argument the old method takes BY POSITION that is keyword-only here
                     # (split(X, y, groups), transform(X, copy)): a caller passing it by position breaks
-                    new_positional = list(m.get("positional", ()))
                     old_positional = list(getattr(old_args, "positional", ()))
                     moved = [x for i, x in enumerate(old_positional) if x in new_args and (
                         x not in new_positional or new_positional.index(x) != i)]
                     if moved:
-                        kw_lack.append("%s(%s)" % (m["name"], ", ".join(moved)))
+                        kw_lack.append("%s(%s)" % (public, ", ".join(moved)))
                 if arg_lack:
                     lacks.append("method arguments: %s" % "; ".join(arg_lack))
                 if kw_lack:

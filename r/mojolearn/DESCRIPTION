@@ -1,18 +1,18 @@
 Package: mojolearn
 Type: Package
-Title: R Adapter for the 'mojolearn' Core
+Title: R Adapter for the 'Mojolearn' Core (Beta)
 Version: 0.0.0.9000
 Authors@R: person("Andrew", "Hendel", email = "ajhendel@markovsilicon.com",
     role = c("aut", "cre", "cph"))
-Description: Fits and predicts with the estimators of the 'mojolearn' core
-    schema (StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge,
-    RandomForestClassifier, RandomForestRegressor) through the core's flat C
-    API ('libmojolearn_core', header 'mojolearn_core.h'): a small generic
-    .Call() runtime and estimator functions generated from the core's
-    manifest. No Python, no 'reticulate', no 'Rcpp': the package uses nothing
-    of the Python adapter. Host CPU only. Optional helpers take and return
-    a Bioconductor 'SingleCellExperiment' or 'SummarizedExperiment'
-    (installed separately; nothing is downloaded by default).
+Description: Beta. Fits, predicts and calls the estimators and functions of
+    the 'Mojolearn' core through its flat C API ('libmojolearn_core', header
+    'mojolearn_core.h'): a small generic .Call() runtime and estimator and
+    function wrappers generated from the core's manifest. No Python, no
+    'reticulate', no 'Rcpp': the package uses nothing of the Python adapter.
+    It runs on the column of the core library it is installed against (the
+    CPU, or a GPU build). Optional helpers take and return a Bioconductor
+    'SingleCellExperiment' or 'SummarizedExperiment' (installed separately;
+    nothing is downloaded by default).
 License: Apache License (== 2.0)
 Copyright: Andrew Hendel. The repository's NOTICE file (top level of the
     source repository) applies; see inst/NOTICE in a built tarball and

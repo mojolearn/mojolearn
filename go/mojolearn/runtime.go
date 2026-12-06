@@ -5,7 +5,7 @@
 // estimators_generated.go, functions_generated.go and constants_generated.go (python3 tools/ops/gen_adapters.py
 // --lang go). This file names no estimator, parameter, default, choice or attribute storage: the core makes each
 // model BY NAME from named values (its defaults, checks, refusal texts and stages), fits and calls it by operation,
-// and reads its attributes by name (capi/mojolearn_core.h, ABI 10). What stays here is Go's idiom only: Go values
+// and reads its attributes by name (capi/mojolearn_core.h, ABI 11). What stays here is Go's idiom only: Go values
 // sorted into the core's value kinds, the Matrix / Tensor views the core reads and writes in place, the handle with
 // Close and a finalizer, the core's refusal text as *Error.
 //
@@ -23,7 +23,10 @@
 //     array parameter a member lends as an auxiliary buffer is copied
 //     by the core at construction (docs/plans/C_LIBRARY_PASS3_SPEC.md 9.1 D11, core/member_host_door.mojo
 //     `_aux_copy`). So no entry borrows a Go buffer beyond its call, and this runtime never copies into C memory to
-//     outlive one.
+//     outlive one. THE ONE EXCEPTION (ABI 11, decision (q), MOJOLEARN_VALUE_LENT): an ARRAY / INTEGERS / DATETIMES
+//     value given to a constructor or SetParams is LENT for the state's life (no copy); the Model pins its buffer
+//     with a runtime.Pinner of its own (Go 1.21: C may keep a PINNED Go pointer until it is unpinned) and unpins it
+//     when the state is freed or SetParams replaces that value (Model.lent).
 //   - an argument that is an ARRAY OF POINTERS (a value's tuple, an estimator list's handles, a function's arrays,
 //     shapes and dsts) is Go memory holding Go pointers: each pointed-to buffer is pinned with runtime.Pinner for
 //     the call (Go 1.21: Go memory passed to C may hold PINNED Go pointers) and unpinned after it. Zero-copy too.
@@ -63,6 +66,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unsafe"
 )
 
@@ -86,12 +90,30 @@ const (
 	Boolean DType = C.MOJOLEARN_DTYPE_U8
 )
 
+// The element types of ABI 11 (one dtype table, capi/mojolearn_core.h MOJOLEARN_DTYPE_*): raw bytes (Uint8, the
+// same code as Boolean: a Matrix[uint8] holds any byte, Bools 0 or 1), unsigned 32-bit, signed 8-bit, complex
+// (complex64: two float32 parts; complex128: two float64), bfloat16 (BFloat16: the raw 16 bits) and datetimes
+// (Times: int64 nanoseconds since the Unix epoch).
+const (
+	Uint8      DType = C.MOJOLEARN_DTYPE_U8
+	BF16       DType = C.MOJOLEARN_DTYPE_BF16
+	Uint32     DType = C.MOJOLEARN_DTYPE_U32
+	Int8       DType = C.MOJOLEARN_DTYPE_I8
+	Complex64  DType = C.MOJOLEARN_DTYPE_C64
+	Complex128 DType = C.MOJOLEARN_DTYPE_C128
+	DatetimeNS DType = C.MOJOLEARN_DTYPE_DATETIME_NS
+)
+
 // dtypeLabels marks an output in the dtype of the class labels the model was fitted on (the core answers it).
 const dtypeLabels DType = -1
 
+// BFloat16 is one bfloat16 element as its raw 16 bits (the high half of the float32 of the same value): Go has no
+// bfloat16 arithmetic, so a BF16 array is carried, never computed on, here.
+type BFloat16 uint16
+
 // Number is the element type of a Matrix or a Tensor.
 type Number interface {
-	float32 | float64 | int32 | int64
+	float32 | float64 | int32 | int64 | uint8 | uint32 | int8 | complex64 | complex128 | BFloat16
 }
 
 func dtypeOf[T Number]() DType {
@@ -103,6 +125,18 @@ func dtypeOf[T Number]() DType {
 		return Float64
 	case int32:
 		return Int32
+	case uint8:
+		return Uint8
+	case uint32:
+		return Uint32
+	case int8:
+		return Int8
+	case complex64:
+		return Complex64
+	case complex128:
+		return Complex128
+	case BFloat16:
+		return BF16
 	default:
 		return Int64
 	}
@@ -373,6 +407,42 @@ func (b *Bools) view() (arrayView, error) {
 	return v, nil
 }
 
+// Times is a column of datetimes (an X or y of dtype "given": Prophet's ds): converted ONCE, by NewTimes, into int64
+// nanoseconds since the Unix epoch, passed as MOJOLEARN_DTYPE_DATETIME_NS (rows x 1). An int64 Matrix is never read as
+// nanoseconds: datetimes go only through Times.
+type Times struct {
+	ns []int64
+}
+
+// NewTimes converts t once into the nanoseconds the core reads (one pass; the only copy).
+func NewTimes(t []time.Time) *Times {
+	ns := make([]int64, len(t))
+	for i, v := range t {
+		ns[i] = v.UnixNano()
+	}
+	return &Times{ns: ns}
+}
+
+// DType returns DatetimeNS.
+func (t *Times) DType() DType { return DatetimeNS }
+
+// Shape returns {len, 1}.
+func (t *Times) Shape() []int { return []int{len(t.ns), 1} }
+
+// Nanoseconds returns the nanoseconds since the Unix epoch, shared with t.
+func (t *Times) Nanoseconds() []int64 { return t.ns }
+
+func (t *Times) view() (arrayView, error) {
+	if t == nil {
+		return arrayView{absent: true}, nil
+	}
+	v := arrayView{rows: int64(len(t.ns)), cols: 1, dtype: int64(DatetimeNS)}
+	if len(t.ns) > 0 {
+		v.ptr = unsafe.Pointer(unsafe.SliceData(t.ns))
+	}
+	return v, nil
+}
+
 // viewOf is the view of an optional array: a nil Array is the zero view (a NULL pointer, 0 rows).
 func viewOf(a Array) (arrayView, error) {
 	if a == nil {
@@ -384,18 +454,32 @@ func viewOf(a Array) (arrayView, error) {
 // newMatrixOf allocates the rows x cols Matrix of dtype dt the core writes (an output, an attribute, a result).
 func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 	var a Array
+	r, c := int(rows), int(cols)
 	switch dt {
 	case Float32:
-		a = NewMatrix[float32](int(rows), int(cols))
+		a = NewMatrix[float32](r, c)
 	case Float64:
-		a = NewMatrix[float64](int(rows), int(cols))
+		a = NewMatrix[float64](r, c)
 	case Int32:
-		a = NewMatrix[int32](int(rows), int(cols))
-	case Int64:
-		a = NewMatrix[int64](int(rows), int(cols))
+		a = NewMatrix[int32](r, c)
+	case Int64, DatetimeNS:
+		// a datetime output is its int64 nanoseconds (the caller makes time.Time of them with time.Unix(0, ns))
+		a = NewMatrix[int64](r, c)
+	case Uint8:
+		a = NewMatrix[uint8](r, c)
+	case Uint32:
+		a = NewMatrix[uint32](r, c)
+	case Int8:
+		a = NewMatrix[int8](r, c)
+	case Complex64:
+		a = NewMatrix[complex64](r, c)
+	case Complex128:
+		a = NewMatrix[complex128](r, c)
+	case BF16:
+		a = NewMatrix[BFloat16](r, c)
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
-			"mojolearn: an output of dtype %d (text or bytes) has no Go array type in this runtime", int64(dt)))
+			"mojolearn: an output of dtype %d (text) has no Go matrix type in this runtime", int64(dt)))
 	}
 	v, err := a.view()
 	return a, v, err
@@ -415,11 +499,23 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 		a = &Tensor[float64]{Extents: extents, Data: make([]float64, count)}
 	case Int32:
 		a = &Tensor[int32]{Extents: extents, Data: make([]int32, count)}
-	case Int64:
+	case Int64, DatetimeNS:
 		a = &Tensor[int64]{Extents: extents, Data: make([]int64, count)}
+	case Uint8:
+		a = &Tensor[uint8]{Extents: extents, Data: make([]uint8, count)}
+	case Uint32:
+		a = &Tensor[uint32]{Extents: extents, Data: make([]uint32, count)}
+	case Int8:
+		a = &Tensor[int8]{Extents: extents, Data: make([]int8, count)}
+	case Complex64:
+		a = &Tensor[complex64]{Extents: extents, Data: make([]complex64, count)}
+	case Complex128:
+		a = &Tensor[complex128]{Extents: extents, Data: make([]complex128, count)}
+	case BF16:
+		a = &Tensor[BFloat16]{Extents: extents, Data: make([]BFloat16, count)}
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
-			"mojolearn: an output of dtype %d (text or bytes) has no Go array type in this runtime", int64(dt)))
+			"mojolearn: an output of dtype %d (text) has no Go tensor type in this runtime", int64(dt)))
 	}
 	v, err := a.view()
 	return a, v, err
@@ -427,9 +523,11 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 
 func elemSize(dt int64) int64 {
 	switch dt {
-	case int64(Float64), int64(Int64):
+	case int64(Float64), int64(Int64), int64(Complex64), int64(DatetimeNS):
 		return 8
-	case int64(Text), int64(Boolean):
+	case int64(Complex128):
+		return 16
+	case int64(Text), int64(Boolean), int64(Int8):
 		return 1
 	case C.MOJOLEARN_DTYPE_F16, C.MOJOLEARN_DTYPE_BF16:
 		return 2
@@ -543,15 +641,21 @@ var (
 	libErr  error
 )
 
+// runtimeABI is the C API version this runtime is written against (ABI 11: mojolearn_estimator_class, the LENT
+// flag, the dtypes of one table, MOJOLEARN_OP_NAMES); a library, header or generated file of another is refused.
+const runtimeABI = 11
+
 // checkLibrary refuses, once per process, a library of another C API version or another estimator schema than
-// the header this package was built against and the manifest its wrappers were generated from.
+// this runtime, the header this package was built against and the manifest its wrappers were generated from.
 func checkLibrary() error {
 	libOnce.Do(func() {
 		abi := int64(C.mojolearn_core_abi_version())
-		if headerABI := int64(C.MOJOLEARN_CORE_ABI_VERSION); !(abi == headerABI && abi == abiVersion) {
+		if headerABI := int64(C.MOJOLEARN_CORE_ABI_VERSION); !(abi == runtimeABI && abi == headerABI &&
+			abi == abiVersion) {
 			libErr = newError("ImportError", fmt.Sprintf("mojolearn: libmojolearn_core has C API version %d, but "+
-				"this package was built against the header of version %d and generated for version %d: rebuild "+
-				"it against the library it loads", abi, int64(C.MOJOLEARN_CORE_ABI_VERSION), abiVersion))
+				"this runtime is written for version %d, built against the header of version %d and generated for "+
+				"version %d: rebuild it against the library it loads", abi, runtimeABI,
+				int64(C.MOJOLEARN_CORE_ABI_VERSION), abiVersion))
 			return
 		}
 		hash := int64(C.mojolearn_core_schema_hash())
@@ -670,6 +774,13 @@ func IntegerMatrix(m *Matrix[int64]) Value {
 // value is sent.
 func Texts(v ...string) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_TEXTS, integer: int64(len(v)), texts: v}
+}
+
+// TimesValue is a list of datetimes (MOJOLEARN_VALUE_DATETIMES: Prophet's changepoints / holidays dates), converted
+// once into int64 nanoseconds since the Unix epoch (laid out as INTEGERS: the count, the elements).
+func TimesValue(t ...time.Time) Value {
+	ns := NewTimes(t).ns
+	return Value{kind: C.MOJOLEARN_VALUE_DATETIMES, integer: int64(len(ns)), ints: ns}
 }
 
 // Classes is a partial fit's `classes` keyword (Python's partial_fit(X, y, classes=...)): every class the fits will
@@ -801,10 +912,98 @@ type Option struct {
 	key   string
 	value Value
 	grid  *gridEntry
+
+	// dstOf: a function's out= (Dst): the caller's array written as that output, never a named value
+	dstOf string
+	dst   Array
 }
 
-// With is the parameter named key with value v (the core refuses an unknown name in Python's words).
+// With is the parameter named key with value v (the core refuses an unknown name in Python's words). A name the
+// generated options do not spell (an alias a **kwargs parameter takes, as GradientBoosting's) passes through as given.
 func With(key string, v Value) Option { return Option{key: key, value: v} }
+
+// Dst is a function's out= argument (the manifest's "dst_of"): the core writes the output named output into a, the
+// caller's array (its dtype and element count must be the output's: refused in words otherwise), and the call
+// returns a as that output. No other buffer is allocated for it.
+func Dst(output string, a Array) Option { return Option{dstOf: output, dst: a} }
+
+// valueOptions sorts constructor / SetParams options into keys and values (a grid entry to grids when grids is not
+// nil); a Dst, which only a function takes, is refused in words.
+func valueOptions(what string, opts []Option, grids *[]*gridEntry) ([]string, []Value, error) {
+	keys := make([]string, 0, len(opts))
+	values := make([]Value, 0, len(opts))
+	for _, o := range opts {
+		if o.dstOf != "" {
+			return nil, nil, newError("TypeError", fmt.Sprintf("mojolearn: %s takes no out= array (Dst %q)", what,
+				o.dstOf))
+		}
+		if o.grid != nil {
+			if grids == nil {
+				return nil, nil, newError("TypeError", fmt.Sprintf("mojolearn: %s takes no ParamGrid", what))
+			}
+			*grids = append(*grids, o.grid)
+			continue
+		}
+		keys = append(keys, o.key)
+		values = append(values, o.value)
+	}
+	return keys, values, nil
+}
+
+// lendable: a value the core may keep for the state's life (decision (q)): an ARRAY, INTEGERS or DATETIMES value
+// with elements. Its elements are the caller's own slice (a contiguous array of the core's dtype: float64 or int64),
+// so nothing is copied to lend it.
+func (v Value) lendable() bool {
+	switch v.kind {
+	case C.MOJOLEARN_VALUE_ARRAY:
+		return len(v.tuple) > 0
+	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_DATETIMES:
+		return len(v.ints) > 0
+	}
+	return false
+}
+
+// lentValue is one lent value a Model keeps: the value (its slice referenced) and the pin that keeps its buffer in
+// place for the C library until the state is freed or the value replaced.
+type lentValue struct {
+	value Value
+	pin   *runtime.Pinner
+	index int // its position in the call that lent it
+}
+
+// lend marks every lendable value of p as MOJOLEARN_VALUE_LENT and pins its buffer with a pin of its own, before the
+// call that lends it: returns them by key (the caller keeps them on success and unpins them on failure).
+func lend(p *packed, keys []string, values []Value) map[string]*lentValue {
+	var out map[string]*lentValue
+	for i, v := range values {
+		if !v.lendable() {
+			continue
+		}
+		pin := new(runtime.Pinner)
+		if v.kind == C.MOJOLEARN_VALUE_ARRAY {
+			pin.Pin(&v.tuple[0])
+		} else {
+			pin.Pin(&v.ints[0])
+		}
+		p.kinds[i] |= C.MOJOLEARN_VALUE_LENT
+		if out == nil {
+			out = make(map[string]*lentValue)
+		}
+		if old, ok := out[keys[i]]; ok {
+			// a name given twice: the core reads the last, so the first is passed for the call only (not lent)
+			p.kinds[old.index] &^= C.MOJOLEARN_VALUE_LENT
+			old.pin.Unpin()
+		}
+		out[keys[i]] = &lentValue{value: v, pin: pin, index: i}
+	}
+	return out
+}
+
+func unpinAll(lent map[string]*lentValue) {
+	for _, l := range lent {
+		l.pin.Unpin()
+	}
+}
 
 type gridEntry struct {
 	dict       int
@@ -884,7 +1083,7 @@ func pack(keys []string, values []Value) (*packed, error) {
 			p.tuples[i] = (*C.double)(unsafe.Pointer(&v.tuple[0]))
 		}
 		switch v.kind {
-		case C.MOJOLEARN_VALUE_INTEGERS:
+		case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_DATETIMES:
 			// tuples[i] points at the int64 elements (the header's layout), numbers[i] the columns
 			if len(v.ints) > 0 {
 				p.pin.Pin(&v.ints[0])
@@ -1061,8 +1260,15 @@ type methodInfo struct {
 	noX        bool
 	result     bool
 
-	// opByCore: an operation the header gives no name for (op NAMES, get_feature_names_out): the core's number for
-	// it is read ONCE, from mojolearn_estimator_method, by the first call (callOp)
+	// outputs: the names of a RESULT method's outputs in Python's tuple order (ABI 11, call form "result": several
+	// outputs, X-less or keyword-sized rows): callTuple reads them by name; their C strings made once (outOnce)
+	outputs []string
+	outOnce sync.Once
+	outC    []*C.char
+
+	// opByCore: an operation the header gave no name for, read ONCE from mojolearn_estimator_method (callOp). ABI 11
+	// names every one (MOJOLEARN_OP_NAMES 64: opNames), so the generator sets it nowhere; kept while
+	// conformance_test.go (TestGeneratedMethodsMatchTheCore) still reads it.
 	opByCore bool
 	opOnce   sync.Once
 	opCore   int64
@@ -1098,7 +1304,21 @@ const (
 	opPartialFit       = C.MOJOLEARN_OP_PARTIAL_FIT
 	opPredictStd       = C.MOJOLEARN_OP_PREDICT_STD
 	opScoreSamples     = C.MOJOLEARN_OP_SCORE_SAMPLES
+
+	// get_feature_names_out (ABI 11): mojolearn_member_call_named only, its names a TEXT field "names" of a RESULT
+	opNames = C.MOJOLEARN_OP_NAMES
 )
+
+// outputNames is the C strings of md.outputs, made once per process.
+func (md *methodInfo) outputNames() []*C.char {
+	md.outOnce.Do(func() {
+		md.outC = make([]*C.char, len(md.outputs))
+		for i, n := range md.outputs {
+			md.outC[i] = C.CString(n)
+		}
+	})
+	return md.outC
+}
 
 // Warning is a warning a fit left, as Python raises it: its category ("UserWarning", "RuntimeWarning",
 // "UndefinedMetricWarning") and its text.
@@ -1131,6 +1351,10 @@ type Model struct {
 	labels  bool
 	text    bool
 	classes Labels
+
+	// lent: the constructor / SetParams values lent to the state (MOJOLEARN_VALUE_LENT, ABI 11 decision (q)), by
+	// name, each pinned until the state is freed (release) or SetParams replaces it
+	lent map[string]*lentValue
 }
 
 func (m *Model) base() *Model { return m }
@@ -1188,22 +1412,18 @@ func newModel(name string, opts []Option) (*Model, error) {
 	if err := checkLibrary(); err != nil {
 		return nil, err
 	}
-	keys := make([]string, 0, len(opts))
-	values := make([]Value, 0, len(opts))
 	var grids []*gridEntry
-	for _, o := range opts {
-		if o.grid != nil {
-			grids = append(grids, o.grid)
-			continue
-		}
-		keys = append(keys, o.key)
-		values = append(values, o.value)
+	keys, values, err := valueOptions(name, opts, &grids)
+	if err != nil {
+		return nil, err
 	}
 	p, err := pack(keys, values)
 	if err != nil {
 		return nil, err
 	}
 	defer p.free()
+	// an array value is LENT for the state's life (no copy): pinned now, kept by the model (ABI 11, decision (q))
+	lent := lend(p, keys, values)
 	cname := C.CString(name)
 	var family, state C.int64_t
 	// a construction takes no lock (adapterLock's rules)
@@ -1212,10 +1432,12 @@ func newModel(name string, opts []Option) (*Model, error) {
 			p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), &family, &state)
 	})
 	if err != nil {
+		unpinAll(lent)
 		C.free(unsafe.Pointer(cname))
 		return nil, err
 	}
 	m := wrapState(name, cname, int64(family), int64(state))
+	m.lent = lent
 	m.opts = append([]Option(nil), opts...)
 	for _, g := range grids {
 		if err := m.grid(g); err != nil {
@@ -1284,8 +1506,11 @@ func (m *Model) release() error {
 	if state == 0 {
 		return nil
 	}
-	// a free takes no lock (THE THREAD RULES: the state table locks itself)
-	return ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(family, state) })
+	// a free takes no lock (THE THREAD RULES: the state table locks itself); the lent buffers are unpinned after it
+	err := ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(family, state) })
+	unpinAll(m.lent)
+	m.lent = nil
+	return err
 }
 
 func (m *Model) finalize() { _ = m.release() }
@@ -1705,23 +1930,89 @@ func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outpu
 	if err := m.live(); err != nil {
 		return nil, err
 	}
+	result, err := m.callKeep(md, x, y, opts)
+	if err != nil {
+		return nil, err
+	}
+	if result == 0 {
+		return Outputs{}, nil
+	}
+	defer C.mojolearn_result_free(result)
+	return resultOutputs(result, nil)
+}
+
+// callTuple runs a method of call form "result" whose outputs Python returns as a TUPLE (ABI 11: several outputs, as
+// kneighbors' (distances, indices); a rows method without X or sized by its keywords, as sample or a forecaster's
+// predict): mojolearn_member_call_named with n_dst 0 and a RESULT, then each output of md.outputs read once by name,
+// in that order. An output the call did not give (return_distance=False) is nil.
+func (m *Model) callTuple(md *methodInfo, x, y Array, opts []CallOption) ([]Array, error) {
+	if m == nil {
+		return nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	result, err := m.callKeep(md, x, y, opts)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Array, len(md.outputs))
+	if result == 0 {
+		return out, nil
+	}
+	defer C.mojolearn_result_free(result)
+	present, err := resultNames(result)
+	if err != nil {
+		return nil, err
+	}
+	cnames := md.outputNames()
+	// driver-loop: over the method's outputs (one to a few)
+	for i, name := range md.outputs {
+		if !present[name] {
+			continue
+		}
+		if out[i], err = resultField(result, name, cnames[i]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// outputAs is one part of callTuple as the generated method's type (the manifest's dtype): nil stays nil (an output
+// the call did not give); another type is refused in words (the generated files and the library disagree).
+func outputAs[T Number](a Array, name string) (*Matrix[T], error) {
+	if a == nil {
+		return nil, nil
+	}
+	if m, ok := a.(*Matrix[T]); ok {
+		return m, nil
+	}
+	return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: output %s is %T, not *Matrix[%T]: regenerate the "+
+		"Go files from this library's schema", name, a, *new(T)))
+}
+
+// callKeep is the one call of callResult / callTuple (the caller holds m.mu): the RESULT handle the core keeps (0:
+// none), which the caller frees.
+func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64_t, error) {
 	// m.name is read under m.mu (WithEstimatorName writes it there); callOp takes no model lock
 	op, err := md.callOp(m.name)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	xv, err := viewOf(x)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	yv, err := viewOf(y)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	weight, keys, values := splitCall(opts)
 	wv, err := viewOf(weight)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	var pin runtime.Pinner
 	defer pin.Unpin()
@@ -1733,23 +2024,47 @@ func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outpu
 	}
 	var result C.int64_t
 	if err := m.callNamed(md, op, xv, yv, wv, keys, values, nil, false, flags, nil, &result); err != nil {
-		return nil, err
+		return 0, err
 	}
-	if result == 0 {
-		return Outputs{}, nil
-	}
-	defer C.mojolearn_result_free(result)
 	if op == opFit {
 		m.labels, m.text, m.classes = false, false, nil
 		if err := m.readWarnings(C.int64_t(m.state.Load())); err != nil {
-			return nil, err
+			if result != 0 {
+				C.mojolearn_result_free(result)
+			}
+			return 0, err
 		}
 	}
-	return resultOutputs(result)
+	return result, nil
 }
 
-// resultOutputs copies every field of a RESULT into Outputs, in the RESULT's order (a RESULT read takes no lock).
-func resultOutputs(result C.int64_t) (Outputs, error) {
+// resultReserved are the RESULT fields the core keeps beside the outputs (the notices of a call: ABI 11
+// mojolearn_result_notice reads them); they are no output.
+var resultReserved = map[string]bool{"notices": true, "notice_categories": true}
+
+// resultNames is the set of a RESULT's field names (one name read per field).
+func resultNames(result C.int64_t) (map[string]bool, error) {
+	var count C.int64_t
+	if err := ccall("result_count", func() C.int64_t { return C.mojolearn_result_count(result, &count) }); err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, int(count))
+	// driver-loop: over the RESULT's fields (a handful)
+	for i := C.int64_t(0); i < count; i++ {
+		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
+			return C.mojolearn_result_name(result, i, buf, capacity, length)
+		})
+		if err != nil {
+			return nil, err
+		}
+		out[name] = true
+	}
+	return out, nil
+}
+
+// resultOutputs copies every field of a RESULT into Outputs, in the RESULT's order (a RESULT read takes no lock),
+// less the reserved fields and the names in skip (a function's outputs already read).
+func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
 	var count C.int64_t
 	if err := ccall("result_count", func() C.int64_t { return C.mojolearn_result_count(result, &count) }); err != nil {
 		return nil, err
@@ -1762,6 +2077,9 @@ func resultOutputs(result C.int64_t) (Outputs, error) {
 		})
 		if err != nil {
 			return nil, err
+		}
+		if resultReserved[name] || skip[name] {
+			continue
 		}
 		cname := C.CString(name)
 		a, err := resultField(result, name, cname)
@@ -1823,6 +2141,10 @@ func (m *Model) attribute(name string) (Array, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	if dt == C.MOJOLEARN_DTYPE_NONE {
+		// an attribute that is Python's None (ABI 11: rows 0, cols 0, nothing copied): nil
+		return nil, nil
 	}
 	var out Array
 	var ptr unsafe.Pointer
@@ -1890,6 +2212,10 @@ func attributeAsLocked[T Number](m *Model, name string) (*Matrix[T], error) {
 	if err != nil {
 		return nil, err
 	}
+	if dt == C.MOJOLEARN_DTYPE_NONE {
+		// Python's None (ABI 11): nil
+		return nil, nil
+	}
 	out := NewMatrix[T](int(rows), int(cols))
 	if len(out.Data) == 0 {
 		return out, nil
@@ -1913,6 +2239,10 @@ func attributeScalar[T Number](m *Model, name string) (T, error) {
 	if err != nil {
 		return zero, err
 	}
+	if a == nil {
+		// Python's None where the accessor's type is a number: said in words, never a zero that reads as a value
+		return zero, newError("ValueError", fmt.Sprintf("mojolearn: attribute %s is None", name))
+	}
 	if len(a.Data) != 1 {
 		return zero, newError("ValueError", fmt.Sprintf("mojolearn: attribute %s is %d x %d, not one number", name,
 			a.Rows, a.Cols))
@@ -1923,7 +2253,8 @@ func attributeScalar[T Number](m *Model, name string) (T, error) {
 // attributeVector reads a vector attribute (the core answers it as 1 x n).
 func attributeVector[T Number](m *Model, name string) ([]T, error) {
 	a, err := attributeAs[T](m, name)
-	if err != nil {
+	if err != nil || a == nil {
+		// a nil slice for Python's None
 		return nil, err
 	}
 	return a.Data, nil
@@ -2099,10 +2430,50 @@ func ModelFormat(data []byte) (string, error) {
 	})
 }
 
+// estimatorClass is the Python class name of a state the core made by name, loaded or minted (ABI 11,
+// mojolearn_estimator_class, the text buffer protocol); it reads the state's record, so the caller holds the state
+// (a new one no other goroutine has yet, or m.mu).
+func estimatorClass(state C.int64_t) (string, error) {
+	return textOut("estimator_class", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
+		return C.mojolearn_estimator_class(state, buf, capacity, length)
+	})
+}
+
+// wrapClass is the Model of a state the core just made and handed over (a load, a clone, a handle-valued
+// attribute's item), named by ITS class (estimatorClass, read once here). On a refusal the state is freed.
+func wrapClass(family, state C.int64_t) (*Model, error) {
+	class, err := estimatorClass(state)
+	if err != nil {
+		_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(family, state) })
+		return nil, err
+	}
+	return wrapState(class, C.CString(class), int64(family), int64(state)), nil
+}
+
+// typed is m as the generated type of its class (*KMeans, ...; estimatorWrapper, estimators_generated.go), or m
+// itself for a class this package has no type for: type-switch on it.
+func typed(m *Model) Estimator {
+	if w := estimatorWrapper(m.name, m); w != nil {
+		return w
+	}
+	return m
+}
+
+// Load makes a fitted model from a model file's bytes (MarshalBinary, or the Python package's save) as the generated
+// type of the class the file holds (*KMeans, ...): type-switch on it, as Python's load returns an instance of its
+// class.
+func Load(data []byte) (Estimator, error) {
+	m, err := loadModel("", data)
+	if err != nil {
+		return nil, err
+	}
+	return typed(m), nil
+}
+
 // loadModel makes a fitted model of estimator from a model file's bytes (mojolearn_model_load, on the library's
 // column): the core reads and checks the file, the hyperparameters included. The generated Load<Estimator>
-// functions call it; a file of another family is refused here (the loaded state freed), one of another class of the
-// same family by the core at the first attribute read (until the header answers a state's class).
+// functions call it; a file of another class is refused here in words (ABI 11: the loaded state's class, read with
+// mojolearn_estimator_class) and the loaded state freed. estimator "" takes the file's class, whatever it is (Load).
 func loadModel(estimator string, data []byte) (*Model, error) {
 	if err := checkLibrary(); err != nil {
 		return nil, err
@@ -2122,25 +2493,18 @@ func loadModel(estimator string, data []byte) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	// the file's estimator must be the one asked for: the header answers the loaded state's FAMILY only (the class
-	// name of a state is SHARED NEED 1 of audit-a3-go), so a file of another family is refused here, once per load
-	// (mojolearn_estimator_describe reads the library's tables); a file of another class of the SAME family is not
-	// caught until the core answers the class
-	cname := C.CString(estimator)
-	var want, kind, nParams C.int64_t
-	err = ccall("estimator_describe", func() C.int64_t {
-		return C.mojolearn_estimator_describe(cname, &want, &kind, &nParams)
-	})
-	if err == nil && want != family {
-		err = newError("ValueError", fmt.Sprintf("mojolearn: this model file holds an estimator of member family %d, "+
-			"not a %s (family %d): load it with its own Load function", int64(family), estimator, int64(want)))
-	}
+	// the file's class must be the one asked for (ABI 11: the state's own class, one read; audit-a3-go SHARED NEED 1
+	// replaces the family check of ABI 10, which let a file of another class of the same family through)
+	m, err := wrapClass(family, state)
 	if err != nil {
-		C.free(unsafe.Pointer(cname))
-		_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(family, state) })
 		return nil, err
 	}
-	m := wrapState(estimator, cname, int64(family), int64(state))
+	if estimator != "" && m.name != estimator {
+		class := m.name
+		_ = m.Close()
+		return nil, newError("ValueError", fmt.Sprintf("mojolearn: this model file holds a %s, not a %s: load it "+
+			"with Load%s (or Load)", class, estimator, class))
+	}
 	// a loaded classifier on labels serves classes_ and predicts labels from the file (the core keeps them)
 	if err := m.afterLoad(); err != nil {
 		_ = m.Close()
@@ -2204,13 +2568,36 @@ func (m *Model) clone() (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	var cname *C.char
-	if m.cname != nil {
-		cname = C.CString(m.name)
+	// the clone named by ITS class, as the core answers it (ABI 11), not by the source's Go name
+	c, err := wrapClass(family, made)
+	if err != nil {
+		return nil, err
 	}
-	c := wrapState(m.name, cname, int64(family), int64(made))
 	c.opts = append([]Option(nil), m.opts...)
+	// the clone's parameters are the source's: its lent arrays stay pinned for the clone's life too
+	if len(m.lent) > 0 {
+		c.lent = make(map[string]*lentValue, len(m.lent))
+		for k, l := range m.lent {
+			pin := new(runtime.Pinner)
+			if l.value.kind == C.MOJOLEARN_VALUE_ARRAY {
+				pin.Pin(&l.value.tuple[0])
+			} else {
+				pin.Pin(&l.value.ints[0])
+			}
+			c.lent[k] = &lentValue{value: l.value, pin: pin, index: l.index}
+		}
+	}
 	return c, nil
+}
+
+// CloneEstimator returns scikit-learn's clone of any model as the generated type of its class (the generated
+// <Estimator>.Clone returns its own type).
+func (m *Model) CloneEstimator() (Estimator, error) {
+	c, err := m.clone()
+	if err != nil {
+		return nil, err
+	}
+	return typed(c), nil
 }
 
 // AttributeShape returns the run-time shape of a fitted attribute (mojolearn_estimator_attribute_shape, ABI 10): its
@@ -2259,7 +2646,8 @@ func attributeTensor[T Number](m *Model, name string) (*Tensor[T], error) {
 		return nil, err
 	}
 	flat, err := attributeAsLocked[T](m, name)
-	if err != nil {
+	if err != nil || flat == nil {
+		// nil for Python's None
 		return nil, err
 	}
 	shape, err := m.attributeShape(name)
@@ -2279,9 +2667,8 @@ func attributeTensor[T Number](m *Model, name string) (*Tensor[T], error) {
 
 // Estimators returns a handle-valued fitted attribute (a fitted kernel_, estimators_, best_estimator_; ABI 10
 // decision (d), mojolearn_estimator_result) as NEW models the caller owns and closes: one for a single estimator,
-// one per item for a list. The core names each state's family, not its class: a returned Model fits, calls,
-// digests and saves as any other, and its attributes are read through its EstimatorName when the caller gives it
-// (WithEstimatorName).
+// one per item for a list. Each is named by ITS class (ABI 11, mojolearn_estimator_class), so its attributes are
+// read by name as any model's; TypedEstimators gives them as their generated types.
 func (m *Model) Estimators(name string) ([]*Model, error) {
 	if m == nil {
 		return nil, nilModel()
@@ -2331,15 +2718,39 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 		return nil, err
 	}
 	out := make([]*Model, len(h.Data))
-	// driver-loop: over the attribute's states (one, or a list's items: one capability read each)
+	// driver-loop: over the attribute's states (one, or a list's items: one class and one capability read each)
 	for i := range h.Data {
-		out[i] = wrapState("", nil, f.Data[i], h.Data[i])
+		if out[i], err = wrapClass(C.int64_t(f.Data[i]), C.int64_t(h.Data[i])); err != nil {
+			// the wrapped ones are closed and the rest freed: none leaks (wrapClass freed its own)
+			for _, w := range out[:i] {
+				_ = w.Close()
+			}
+			for j := i + 1; j < len(h.Data); j++ {
+				fam, st := C.int64_t(f.Data[j]), C.int64_t(h.Data[j])
+				_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(fam, st) })
+			}
+			return nil, err
+		}
 	}
 	return out, nil
 }
 
-// WithEstimatorName names the class of a model Estimators returned (the core names its family only), so its
-// attributes can be read by name; it returns the model.
+// TypedEstimators is Estimators with each model as the generated type of its class (*KMeans, ...; a class this
+// package has no type for: the *Model): type-switch on them, as Python returns instances of their classes.
+func (m *Model) TypedEstimators(name string) ([]Estimator, error) {
+	models, err := m.Estimators(name)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Estimator, len(models))
+	for i, x := range models {
+		out[i] = typed(x)
+	}
+	return out, nil
+}
+
+// WithEstimatorName renames the class of a model, so its attributes are read under that name; it returns the
+// model. ABI 11 names every state's class itself (Estimators, Load, Clone), so this is never needed for them.
 func (m *Model) WithEstimatorName(name string) *Model {
 	if m == nil {
 		return nil
@@ -2366,27 +2777,38 @@ func (m *Model) SetParams(opts ...Option) error {
 	if err := m.live(); err != nil {
 		return err
 	}
-	keys := make([]string, 0, len(opts))
-	values := make([]Value, 0, len(opts))
-	for _, o := range opts {
-		if o.grid != nil {
-			return newError("TypeError", "mojolearn: SetParams takes no ParamGrid")
-		}
-		keys = append(keys, o.key)
-		values = append(values, o.value)
+	keys, values, err := valueOptions("SetParams", opts, nil)
+	if err != nil {
+		return err
 	}
 	p, err := pack(keys, values)
 	if err != nil {
 		return err
 	}
 	defer p.free()
+	// a new array value is lent for the state's life (ABI 11, decision (q)); the value it replaces is unpinned
+	lent := lend(p, keys, values)
 	state := C.int64_t(m.state.Load())
 	err = m.do("set_params", func() C.int64_t {
 		return C.mojolearn_estimator_set_params(state, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(),
 			p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr())
 	})
 	if err != nil {
+		unpinAll(lent)
 		return err
+	}
+	// every value given replaces its name's: a lent one it replaces is unpinned (the core no longer reads it)
+	for _, k := range keys {
+		if old, ok := m.lent[k]; ok {
+			old.pin.Unpin()
+			delete(m.lent, k)
+		}
+	}
+	for k, l := range lent {
+		if m.lent == nil {
+			m.lent = make(map[string]*lentValue)
+		}
+		m.lent[k] = l
 	}
 	// the options a SavedState keeps: the new ones after the old (the core reads the last of a name)
 	m.opts = append(append([]Option(nil), m.opts...), opts...)
@@ -2849,6 +3271,45 @@ func (o Outputs) Get(name string) (Output, bool) {
 	return Output{}, false
 }
 
+// Sub returns Python's result[a][b] of a method whose result nests (the manifest's "nested_result"): the field the
+// core keeps as "a__b".
+func (o Outputs) Sub(a, b string) (Output, bool) { return o.Get(a + "__" + b) }
+
+// Items returns the outputs of an ARRAY LIST output (the manifest's "list": fields name_0, name_1, ... in order).
+func (o Outputs) Items(name string) []Output {
+	var out []Output
+	for i := 0; ; i++ {
+		x, ok := o.Get(fmt.Sprintf("%s_%d", name, i))
+		if !ok {
+			return out
+		}
+		out = append(out, x)
+	}
+}
+
+// NamedArray is one item of a function's named ARRAY LIST (the manifest's "named": passed as "<list>.<name>").
+type NamedArray struct {
+	Name  string
+	Array Array
+}
+
+// appendList appends the items of a function's ARRAY LIST argument: the list's key once per item, in order (C
+// repeats the key; capi/mojolearn_core.h THE FUNCTIONS).
+func appendList(arrays []fnArray, name string, items []Array, rank int) []fnArray {
+	for _, a := range items {
+		arrays = append(arrays, fnArray{name, a, rank})
+	}
+	return arrays
+}
+
+// appendNamed appends the items of a function's named ARRAY LIST argument, each keyed "<list>.<name>".
+func appendNamed(arrays []fnArray, name string, items []NamedArray, rank int) []fnArray {
+	for _, a := range items {
+		arrays = append(arrays, fnArray{name + "." + a.Name, a.Array, rank})
+	}
+	return arrays
+}
+
 // function is one public function of the core: found ONCE by its path (its id, its outputs' names and kinds),
 // then called by id.
 type function struct {
@@ -2861,10 +3322,18 @@ type function struct {
 	cnames  []*C.char
 	kinds   []C.int64_t
 	scalars int
+
+	// lists: the function has an ARRAY LIST or per-item output (generated from the manifest): its RESULT's other
+	// fields are read too
+	lists bool
 }
 
 // rank1or2 is the manifest rank of an array that may be a vector or a matrix ("[n] or [n,k]").
 const rank1or2 = C.MOJOLEARN_FUNCTION_RANK_1_OR_2
+
+// rankAsGiven is the rank word of an array of any rank ("[...]") or of rank 2 or 3: a Matrix passed as rows x cols,
+// a Tensor of its own extents.
+const rankAsGiven = 2
 
 // fnArray is one array argument of a function: its name, the array (nil: absent) and its manifest rank (0 .. 8, or
 // rank1or2).
@@ -2923,9 +3392,17 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	}
 	keys := make([]string, 0, len(opts))
 	values := make([]Value, 0, len(opts))
+	var given map[string]Array // out= arrays by output name (Dst)
 	for _, o := range opts {
 		if o.grid != nil {
 			return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s takes no ParamGrid", f.path))
+		}
+		if o.dstOf != "" {
+			if given == nil {
+				given = make(map[string]Array)
+			}
+			given[o.dstOf] = o.dst
+			continue
 		}
 		keys = append(keys, o.key)
 		values = append(values, o.value)
@@ -3012,14 +3489,33 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			out[k].Absent = true
 			continue
 		}
-		// a data-sized output, and a TEXT or byte one (no Go matrix of it), are kept in the RESULT and read from it
-		if f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || (sranks[k] > 0 && s[0] < 0) || sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT ||
-			sdtypes[k] == C.MOJOLEARN_DTYPE_U8 {
+		// a data-sized output, and a TEXT one (no Go matrix of it), are kept in the RESULT and read from it
+		if f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || (sranks[k] > 0 && s[0] < 0) || sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT {
+			if _, ok := given[f.names[k]]; ok {
+				return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s's output %s is sized by its data: it "+
+					"takes no out= array", f.path, f.names[k]))
+			}
 			continue
 		}
 		var a Array
 		var dv arrayView
-		if sranks[k] <= 2 {
+		if dst, ok := given[f.names[k]]; ok {
+			// out= (ABI 11, "dst_of"): the caller's array is this output's dst; its dtype and element count are the
+			// output's (refused in words otherwise), its shape the core's
+			if dv, err = viewOf(dst); err != nil {
+				return nil, err
+			}
+			count := int64(1)
+			for _, e := range s[:sranks[k]] {
+				count *= int64(e)
+			}
+			if dv.absent || dv.dtype != int64(sdtypes[k]) || dv.rows*dv.cols != count {
+				return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s's out= array for %s has dtype %d and %d "+
+					"elements; the output has dtype %d and %d", f.path, f.names[k], dv.dtype, dv.rows*dv.cols,
+					int64(sdtypes[k]), count))
+			}
+			a = dst
+		} else if sranks[k] <= 2 {
 			rows, cols := int64(1), int64(1)
 			if sranks[k] >= 1 {
 				rows = int64(s[0])
@@ -3077,6 +3573,19 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		}
 		out[k].Array = a
 	}
+	if result != 0 && f.lists {
+		// an ARRAY LIST output or a per-item one (ABI 11: fields "<name>_0", ... or one per list item, counted by the
+		// RESULT): every field the outputs above did not read, after them, in the RESULT's order (Outputs.Items)
+		read := make(map[string]bool, nOut)
+		for _, n := range f.names {
+			read[n] = true
+		}
+		more, err := resultOutputs(result, read)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
 	return out, nil
 }
 
@@ -3094,30 +3603,13 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 	if err != nil {
 		return nil, err
 	}
-	if DType(dt) == Text || DType(dt) == Boolean {
+	if DType(dt) == Text {
 		// a TEXT field (get_feature_names_out's names, ABI 10): rows values, cols its BYTE count, copied as stored
-		// and split once into Labels; a U8 field: one byte 0 or 1 an element, straight into a []bool
-		var text []byte
-		var b *Bools
-		var ptr unsafe.Pointer
+		// and split once into Labels. A U8 field (ABI 11: raw bytes, not only 0 / 1) is a Matrix[uint8] below.
 		n := int64(cols)
-		if DType(dt) == Text {
-			text = make([]byte, n)
-			if n > 0 {
-				ptr = unsafe.Pointer(unsafe.SliceData(text))
-			}
-		} else {
-			width := int64(cols)
-			if width == 0 {
-				width = 1
-			}
-			n = int64(rows) * width
-			b = &Bools{Rows: int(rows), Cols: int(width), Data: make([]bool, n)}
-			if n > 0 {
-				ptr = unsafe.Pointer(unsafe.SliceData(b.Data))
-			}
-		}
-		if ptr != nil {
+		text := make([]byte, n)
+		if n > 0 {
+			ptr := unsafe.Pointer(unsafe.SliceData(text))
 			err = ccall("result_get", func() C.int64_t {
 				return C.mojolearn_result_get(result, cname, ptr, C.int64_t(n), -1, &rows, &cols, &dt)
 			})
@@ -3125,10 +3617,10 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 				return nil, err
 			}
 		}
-		if text != nil || b == nil {
-			return splitText(text), nil
-		}
-		return b, nil
+		return splitText(text), nil
+	}
+	if DType(dt) == C.MOJOLEARN_DTYPE_NONE {
+		return nil, nil
 	}
 	width := int64(cols)
 	if width == 0 {
