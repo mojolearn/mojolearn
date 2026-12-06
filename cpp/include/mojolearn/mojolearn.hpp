@@ -1018,8 +1018,10 @@ public:
         if (text == nullptr) throw Error("TypeError: mojolearn: a text parameter value is a null pointer");
         text_ = text;
     }
-    Value(std::string text) noexcept : kind_(MOJOLEARN_VALUE_TEXT), text_(std::move(text)), has_text_(true) {}
-    Value(std::string_view text) : kind_(MOJOLEARN_VALUE_TEXT), text_(text), has_text_(true) {}
+    // A text passed to the library is NUL-ended (`const char *`): one holding a NUL byte would be cut there in silence,
+    // so it is refused (the header's rule for every text value; the core cannot see the cut)
+    Value(std::string text) : kind_(MOJOLEARN_VALUE_TEXT), text_(std::move(text)), has_text_(true) { no_nul(text_); }
+    Value(std::string_view text) : kind_(MOJOLEARN_VALUE_TEXT), text_(text), has_text_(true) { no_nul(text_); }
 
     /// A nested estimator: the model's state handle. The core CLONES its settings when the outer model is made (as
     /// scikit-learn clones at fit), so the model may go away after; a model moved from or reset is refused by the core.
@@ -1129,6 +1131,7 @@ public:
             if (entries[k].first.find('\x1f') != std::string::npos) {
                 throw Error("ValueError: mojolearn: a dict key holds the unit separator (\\x1f)");
             }
+            no_nul(entries[k].first);
             if (k > 0) v.text_ += '\x1f';
             v.text_ += entries[k].first;
             v.numbers_.push_back(entries[k].second);
@@ -1204,6 +1207,13 @@ public:
 private:
     friend class detail::Pack;
     friend class Model;
+
+    static void no_nul(const std::string &text) {
+        if (text.find('\0') != std::string::npos) {
+            throw Error("ValueError: mojolearn: a text value holds a NUL byte, which a text passed to the library "
+                        "cannot hold");
+        }
+    }
 
     static const std::vector<std::int64_t> &handles_none() noexcept {
         static const std::vector<std::int64_t> none_items;
