@@ -13,6 +13,8 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.x_fft_door import x_fft_prepare, x_fft_finish, x_fft_python_error, x_fft_run_elsewhere, x_fft_sht_attach
@@ -29,7 +31,7 @@ def x_fft_run_binding(words: PythonObject, count: PythonObject) raises -> Python
     """RUN: the program of `count` Int64 words at address `words`. The build gate's probe (bindings/build_x_fft.sh); a
     door reaches another image through its `fft_native_api_v1` table instead."""
     var program = fft_program_read(Int(py=words), Int(py=count))
-    with GILReleased(Python()):
+    with DeviceWorkReleased():
         fft_run_device(program)
     return PythonObject(None)
 
@@ -50,7 +52,7 @@ def x_fft_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr
             if job.run_here:
                 var program = fft_program_read(job.words_addr(), len(job.words))
                 try:
-                    with GILReleased(Python()):
+                    with DeviceWorkReleased():
                         fft_run_device(program)
                 except released_error:
                     # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
