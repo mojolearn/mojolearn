@@ -1792,6 +1792,12 @@ def _param(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[SchemaVa
             # the "when" gates read another parameter: the default is checked under them too (lane AUDIT-READER)
             if _gates(e, p, value, finals, at, sink, validate):
                 return True
+            if p.hook_default and p.reads == SCHEMA_HOOK:
+                # a cross-parameter validator runs whatever was given, as Python's constructor / fit runs it over every
+                # value (sfix-gbdt, applied by lane SFIX-CORE: GBDT's R2-R36 sit on reg_alpha and were never checked
+                # when reg_alpha was not given; the staged packing ran the hook on the default and swallowed the
+                # refusal). Once per stage check; its words go to the check's thrown-away sink
+                schema_hook(p.hook, e, j, finals, sink.words, validate)
             return _rows_checks(e, p, value, finals, at, validate)
         return False
     var kind_read = _kind_phase(e, j, value, finals, at, validate and phase != _PHASE_VALUE and phase != _PHASE_TRUNC,

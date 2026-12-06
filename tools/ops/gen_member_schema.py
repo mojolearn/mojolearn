@@ -296,6 +296,9 @@ PARAM_KEYS = {
     # pass 3 wave 1 (wired by W1C-GEN): an ARRAY given as a vector refused (audit-p3-m-xnb SN2); a constructor param
     # fit checks and partial_fit does not (audit-p3-m-xdec S1)
     "ndim_text", "fit_only",
+    # sfix-gbdt (applied by SFIX-CORE): a hook that also VALIDATES its parameter's default (a cross-parameter
+    # validator: GBDT's learner)
+    "hook_default",
     # W1C-CORE's (audit-p3-m-nbr 5): a call-stage param read only by the named methods (SchemaParam.call_ops)
     "call_methods",
     # spec C39 (afam1-e2 A4)
@@ -2656,7 +2659,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                        ("text_of_any", "text_of_any"), ("int_code", "int_code"),
                        ("truthy_otherwise", "truthy_otherwise"), ("required", "required"),
                        ("python_pending", "python_pending"),
-                       ("fit_only", "fit_only")):  # audit-p3-m-xdec S1 (SchemaParam.fit_only, W1C-CORE)
+                       ("fit_only", "fit_only"),  # audit-p3-m-xdec S1 (SchemaParam.fit_only, W1C-CORE)
+                       ("hook_default", "hook_default")):  # sfix-gbdt (SchemaParam.hook_default)
         if p.get(key):
             lines.append("    %s.%s = True" % (v, field))
     if "_alias" in e and "_method" not in p and p["name"] in e["_alias"]["fixed"]:

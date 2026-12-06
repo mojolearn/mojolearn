@@ -575,6 +575,9 @@ struct SchemaParam(Copyable, Movable):
     # not a keyword of the alias (Python's signature has none), so a caller that names it is refused as an
     # unexpected keyword; its fixed value is the param's default
     var alias_fixed: Bool
+    # sfix-gbdt (applied by SFIX-CORE): "hook_default": the hook also runs, validating, when the parameter is NOT given
+    # (a cross-parameter validator that Python's constructor / fit runs over every value: GBDT's gbdt_learner_hook)
+    var hook_default: Bool
     # ---- lane R1 READER-3: the nested-estimator readings of C_LIBRARY_PASS3_SPEC.md 3.3 (C46-C51); every field
     # empty / False / -1 for every other reading (an empty List allocates nothing)
     var est_roles: List[Int]   # "roles": the SCHEMA_ESTIMATOR_* a nested estimator may have (empty: any)
@@ -717,6 +720,7 @@ struct SchemaParam(Copyable, Movable):
         self.req_increasing = False
         self.req_text = String("")
         self.alias_fixed = False
+        self.hook_default = False
         self.est_roles = List[Int]()
         self.est_role_text = String("")
         self.est_needs = List[String]()
