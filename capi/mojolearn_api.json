@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 8,
-  "schema_hash": 312068079616331631,
+  "schema_hash": 45256146062337634,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -11,7 +11,13 @@
     "tuple": 5,
     "list": 5,
     "array": 6,
-    "dict": 7
+    "dict": 7,
+    "estimator": 8,
+    "estimator_list": 9
+  },
+  "estimator_list_words": {
+    "drop": -1,
+    "passthrough": -2
   },
   "stages": {
     "construct": 0,
@@ -37,7 +43,8 @@
   "outputs": {
     "self": 0,
     "rows": 1,
-    "scalar": 2
+    "scalar": 2,
+    "result": 3
   },
   "roles": {
     "values": 0,
@@ -9292,10 +9299,10 @@
         {
           "name": "linkage",
           "value": "str",
-          "default": "single",
+          "default": "ward",
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "Merge criterion.",
+          "doc": "Merge criterion. Only 'single' can predict.",
           "choices": [
             "ward",
             "complete",
@@ -9352,7 +9359,7 @@
           "default": false,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "Keep a copy of the training rows so that `predict` and `save` work."
+          "doc": "Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit."
         }
       ],
       "methods": [
@@ -12824,7 +12831,7 @@
           "default": 15,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Size of the local neighborhood."
+          "doc": "Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused."
         },
         {
           "name": "n_components",
@@ -13165,6 +13172,14 @@
           "rank": 0,
           "dtype": "F64",
           "doc": "Curve parameter b the layout used (given, or derived from min_dist and spread)."
+        },
+        {
+          "name": "_n_neighbors",
+          "shape": "scalar",
+          "rank": 0,
+          "dtype": "F64",
+          "doc": "The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors.",
+          "as": "I64"
         },
         {
           "name": "n_features_in_",
@@ -31407,7 +31422,7 @@
           "default": false,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "Also fit the pseudo-inverse of the components."
+          "doc": "Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit."
         },
         {
           "name": "random_state",
@@ -31620,7 +31635,7 @@
           "default": false,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "Also fit the pseudo-inverse of the components."
+          "doc": "Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit."
         },
         {
           "name": "random_state",
@@ -41903,6 +41918,524 @@
           "doc": "Number of features seen at `fit`."
         }
       ]
+    }
+  ],
+  "functions": [],
+  "constants": [
+    {
+      "module": "chem",
+      "name": "DESCRIPTOR_NAMES",
+      "value": [
+        "MolWt",
+        "HeavyAtomMolWt",
+        "HeavyAtomCount",
+        "NumHeteroatoms",
+        "RingCount",
+        "NumHDonors",
+        "NumHAcceptors",
+        "NHOHCount",
+        "NOCount",
+        "NumRotatableBonds",
+        "TPSA",
+        "NumValenceElectrons"
+      ],
+      "doc": "The columns of molecular_descriptors, in order (RDKit's descriptor names)."
+    },
+    {
+      "module": "astro",
+      "name": "GM_EARTH",
+      "value": 398600441800000.0,
+      "doc": "The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84)."
+    },
+    {
+      "module": "astro",
+      "name": "J2_EARTH",
+      "value": 0.00108262668,
+      "doc": "The Earth's second zonal harmonic (EGM96, unnormalised)."
+    },
+    {
+      "module": "astro",
+      "name": "R_EARTH",
+      "value": 6378137.0,
+      "doc": "The WGS-84 equatorial radius (m)."
+    },
+    {
+      "module": "astro",
+      "name": "OMEGA_EARTH",
+      "value": 7.292115e-05,
+      "doc": "The Earth's rotation rate (rad / s, WGS-84)."
+    },
+    {
+      "module": "resample",
+      "name": "STATISTICS",
+      "value": {
+        "mean": 0,
+        "std": 1,
+        "quantile": 2,
+        "pearson": 3,
+        "diff_means": 4,
+        "trimmed_mean": 5
+      },
+      "doc": "Statistic names accepted by bootstrap and permutation_test, with their integer codes."
+    },
+    {
+      "module": "resample",
+      "name": "METHODS",
+      "value": {
+        "percentile": 0,
+        "basic": 1,
+        "bca": 2
+      },
+      "doc": "Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes."
+    },
+    {
+      "module": "resample",
+      "name": "ALTERNATIVES",
+      "value": {
+        "two-sided": 0,
+        "less": 1,
+        "greater": 2
+      },
+      "doc": "Alternative hypotheses accepted by bootstrap and permutation_test, with their codes."
+    },
+    {
+      "module": "resample",
+      "name": "INTEGRANDS",
+      "value": {
+        "const": 0,
+        "sum": 1,
+        "product": 2
+      },
+      "doc": "Integrands accepted by monte_carlo_integrate, with their codes."
+    },
+    {
+      "module": "linalg",
+      "name": "PROFILE_FAMILY",
+      "value": "mojolearn.identical.gemm.fp32",
+      "doc": "The identical GEMM profile family."
+    },
+    {
+      "module": "linalg",
+      "name": "PROFILE_VERSION",
+      "value": 1,
+      "doc": "The identical GEMM profile version."
+    },
+    {
+      "module": "linalg",
+      "name": "PROFILE",
+      "value": "mojolearn.identical.gemm.fp32.v1",
+      "doc": "The identical GEMM profile: its family and its version."
+    },
+    {
+      "module": "linalg",
+      "name": "PROFILE_BF16",
+      "value": "mojolearn.identical.gemm.bf16f32.v1",
+      "doc": "The bfloat16-weight low-bit profile."
+    },
+    {
+      "module": "linalg",
+      "name": "PROFILE_INT8",
+      "value": "mojolearn.identical.gemm.int8i32.v1",
+      "doc": "The int8-weight low-bit profile."
+    },
+    {
+      "module": "linalg",
+      "name": "PROFILE_INT15",
+      "value": "mojolearn.identical.gemm.int15i64.v1",
+      "doc": "The fifteen-bit profile."
+    },
+    {
+      "module": "linalg",
+      "name": "INT15_MAX_K",
+      "value": 65536,
+      "doc": "The largest contracted extent the fifteen-bit profile accepts."
+    },
+    {
+      "module": "linalg_fast",
+      "name": "EPILOGUES",
+      "value": [
+        [
+          null,
+          0
+        ],
+        [
+          "bias",
+          1
+        ],
+        [
+          "bias_residual",
+          2
+        ],
+        [
+          "bias_silu",
+          3
+        ],
+        [
+          "bias_gelu",
+          4
+        ]
+      ],
+      "doc": "The fused GEMM epilogues and their codes (None: no epilogue).",
+      "form": "pairs"
+    },
+    {
+      "module": "lowbit",
+      "name": "FORMATS",
+      "value": [
+        "float32",
+        "bfloat16",
+        "int8"
+      ],
+      "doc": "The weight formats a low-bit weight is stored in."
+    },
+    {
+      "module": "ensemble",
+      "name": "LOSSES",
+      "value": [
+        "MultiClass",
+        "MultiClassOneVsAll",
+        "RMSE",
+        "Logloss",
+        "CrossEntropy",
+        "Quantile",
+        "MAE",
+        "LogLinQuantile",
+        "MAPE",
+        "Poisson",
+        "Lq",
+        "Expectile",
+        "Tweedie",
+        "Huber",
+        "QueryRMSE",
+        "PairLogit",
+        "YetiRank",
+        "MultiRMSE",
+        "lambdarank",
+        "rank_xendcg",
+        "QuerySoftMax"
+      ],
+      "doc": "The loss names the gradient-boosting estimators accept."
+    },
+    {
+      "module": "ensemble",
+      "name": "MULTI_OUTPUT_LOSSES",
+      "value": [
+        "MultiClass",
+        "MultiClassOneVsAll"
+      ],
+      "doc": "The losses with one output per class."
+    },
+    {
+      "module": "ensemble",
+      "name": "MULTI_REGRESSION_LOSSES",
+      "value": [
+        "MultiRMSE"
+      ],
+      "doc": "The losses with one output per target."
+    },
+    {
+      "module": "ensemble",
+      "name": "BORDER_TYPES",
+      "value": [
+        "GreedyLogSum",
+        "Median",
+        "Uniform",
+        "UniformAndQuantiles",
+        "MaxLogSum",
+        "MinEntropy",
+        "GreedyMinEntropy"
+      ],
+      "doc": "The feature quantization border types."
+    },
+    {
+      "module": "ensemble",
+      "name": "BOOTSTRAP_TYPES",
+      "value": [
+        "Bayesian",
+        "Bernoulli",
+        "Poisson",
+        "No"
+      ],
+      "doc": "The row bootstrap types."
+    },
+    {
+      "module": "ensemble",
+      "name": "BOOSTING_TYPES",
+      "value": [
+        "Plain",
+        "Ordered"
+      ],
+      "doc": "The boosting schemes."
+    },
+    {
+      "module": "ensemble",
+      "name": "LEAF_ESTIMATION_GRADIENT",
+      "value": 0,
+      "doc": "The leaf estimation method code of Gradient."
+    },
+    {
+      "module": "ensemble",
+      "name": "LEAF_ESTIMATION_NEWTON",
+      "value": 1,
+      "doc": "The leaf estimation method code of Newton."
+    },
+    {
+      "module": "ensemble",
+      "name": "LEAF_ESTIMATION_EXACT",
+      "value": 2,
+      "doc": "The leaf estimation method code of Exact."
+    },
+    {
+      "module": "ensemble",
+      "name": "LEAF_ESTIMATION_SIMPLE",
+      "value": 3,
+      "doc": "The leaf estimation method code of Simple."
+    },
+    {
+      "module": "ensemble",
+      "name": "SCORE_FUNCTION_SOLAR_L2",
+      "value": 0,
+      "doc": "The split score function code of SolarL2."
+    },
+    {
+      "module": "ensemble",
+      "name": "SCORE_FUNCTION_COSINE",
+      "value": 1,
+      "doc": "The split score function code of Cosine."
+    },
+    {
+      "module": "ensemble",
+      "name": "SCORE_FUNCTION_NEWTON_L2",
+      "value": 2,
+      "doc": "The split score function code of NewtonL2."
+    },
+    {
+      "module": "ensemble",
+      "name": "SCORE_FUNCTION_NEWTON_COSINE",
+      "value": 3,
+      "doc": "The split score function code of NewtonCosine."
+    },
+    {
+      "module": "ensemble",
+      "name": "SCORE_FUNCTION_LOO_L2",
+      "value": 4,
+      "doc": "The split score function code of LOOL2."
+    },
+    {
+      "module": "ensemble",
+      "name": "SCORE_FUNCTION_SAT_L2",
+      "value": 5,
+      "doc": "The split score function code of SatL2."
+    },
+    {
+      "module": "ensemble",
+      "name": "SCORE_FUNCTION_L2",
+      "value": 6,
+      "doc": "The split score function code of L2."
+    },
+    {
+      "module": "ensemble",
+      "name": "SCORE_FUNCTIONS",
+      "value": [
+        "Cosine",
+        "L2",
+        "NewtonCosine",
+        "NewtonL2"
+      ],
+      "doc": "The split score function names the estimators accept."
+    },
+    {
+      "module": "ensemble",
+      "name": "GROW_POLICIES",
+      "value": [
+        "SymmetricTree",
+        "Depthwise",
+        "Lossguide"
+      ],
+      "doc": "The tree growing policies."
+    },
+    {
+      "module": "ensemble",
+      "name": "NAN_MODES",
+      "value": [
+        "Min",
+        "Max",
+        "Forbidden"
+      ],
+      "doc": "How a missing value is split."
+    },
+    {
+      "module": "ensemble",
+      "name": "OD_TYPES",
+      "value": [
+        "None",
+        "IncToDec",
+        "Iter"
+      ],
+      "doc": "The overfitting detector types."
+    },
+    {
+      "module": "models",
+      "name": "FAMILIES",
+      "value": {
+        "llama": [
+          "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)",
+          "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"
+        ],
+        "smollm": [
+          "bytelevel-bpe",
+          "alias of llama; SmolLM ships model_type llama"
+        ],
+        "mistral": [
+          "sentencepiece (refused) or bytelevel-bpe (v3 tekken)",
+          "sliding_window -> window"
+        ],
+        "qwen2": [
+          "bytelevel-bpe (Qwen 2 pattern)",
+          "qkv_bias True"
+        ],
+        "qwen3": [
+          "bytelevel-bpe (Qwen 2 pattern)",
+          "qk_norm True"
+        ],
+        "gemma": [
+          "sentencepiece (refused)",
+          "REFUSED: GeGLU, (1+w) norm, embedding scale"
+        ],
+        "gemma2": [
+          "sentencepiece (refused)",
+          "REFUSED: softcapping and the rest of gemma"
+        ],
+        "phi3": [
+          "sentencepiece (refused)",
+          "fused qkv_proj / gate_up_proj split by rows"
+        ],
+        "mamba": [
+          "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)",
+          "profile constants checked"
+        ],
+        "mamba2": [
+          "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)",
+          "profile constants checked"
+        ]
+      },
+      "doc": "model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families."
+    },
+    {
+      "module": "models",
+      "name": "PATTERNS",
+      "value": {
+        "gpt2": [
+          "'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s",
+          "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"
+        ],
+        "llama3": [
+          "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+        ],
+        "qwen2": [
+          "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+        ]
+      },
+      "doc": "Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical)."
+    },
+    {
+      "module": "models.config",
+      "name": "POSITION_CEILING",
+      "value": 8192,
+      "doc": "The absolute-position ceiling; a longer request is refused."
+    },
+    {
+      "module": "models.config",
+      "name": "INTERFACE_DEFAULTS",
+      "value": {
+        "n_kv_heads": null,
+        "head_dim": null,
+        "window": 0,
+        "rope_theta": 10000.0,
+        "rope_scaling": null,
+        "rope_dim": null,
+        "max_positions": 8192,
+        "qkv_bias": false,
+        "o_bias": false,
+        "norm": "rmsnorm",
+        "norm_eps": 1e-05,
+        "norm_bias": false,
+        "mlp": "swiglu",
+        "mlp_bias": false,
+        "qk_norm": false,
+        "attn_softcap": null
+      },
+      "doc": "The transformer interface's defaults: a keyword is passed only when the plan's value differs from this."
+    },
+    {
+      "module": "models.config",
+      "name": "FIXED_TODAY",
+      "value": {
+        "rope_theta": 10000.0,
+        "rope_scaling": null,
+        "rope_dim": null,
+        "max_positions": 8192,
+        "qkv_bias": false,
+        "o_bias": false,
+        "norm": "rmsnorm",
+        "norm_eps": 1e-06,
+        "norm_bias": false,
+        "mlp": "swiglu",
+        "mlp_bias": false,
+        "qk_norm": false,
+        "attn_softcap": null
+      },
+      "doc": "The value the transformer block fixes for an option it does not accept; an absent option is admitted only at this value."
+    },
+    {
+      "module": "models.safetensors",
+      "name": "DTYPES",
+      "value": {
+        "F32": [
+          "<f4",
+          "f",
+          4
+        ],
+        "F16": [
+          "<f2",
+          "e",
+          2
+        ],
+        "BF16": [
+          "<u2",
+          "H",
+          2
+        ],
+        "I32": [
+          "<i4",
+          "i",
+          4
+        ],
+        "I64": [
+          "<i8",
+          "q",
+          8
+        ]
+      },
+      "doc": "safetensors dtype name -> (array typestr, memoryview cast code, itemsize)."
+    },
+    {
+      "module": "models.safetensors",
+      "name": "INDEX_NAME",
+      "value": "model.safetensors.index.json",
+      "doc": "The file name of a sharded checkpoint's index."
+    },
+    {
+      "module": "models.safetensors",
+      "name": "SINGLE_NAME",
+      "value": "model.safetensors",
+      "doc": "The file name of a single-file checkpoint."
+    },
+    {
+      "module": "cross_vendor",
+      "name": "PROTOCOL",
+      "value": "mojolearn.cross-vendor.v1",
+      "doc": "The cross-vendor coordination protocol name and version."
     }
   ]
 }

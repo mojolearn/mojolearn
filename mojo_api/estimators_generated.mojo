@@ -147,7 +147,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 312068079616331631
+comptime MOJO_API_SCHEMA_HASH = 45256146062337634
 
 
 struct ElasticNet(Movable):
@@ -1994,7 +1994,7 @@ struct AgglomerativeClustering(Movable):
 
     var member: Member
 
-    def __init__(out self, n_clusters: Optional[Int] = 2, *, metric: String = "euclidean", connectivity: Optional[String] = None, linkage: String = "single", c: Int = 15, memory: Optional[String] = None, compute_full_tree: Optional[Value] = None, distance_threshold: Optional[Float64] = None, compute_distances: Bool = False, prediction_data: Bool = False) raises:
+    def __init__(out self, n_clusters: Optional[Int] = 2, *, metric: String = "euclidean", connectivity: Optional[String] = None, linkage: String = "ward", c: Int = 15, memory: Optional[String] = None, compute_full_tree: Optional[Value] = None, distance_threshold: Optional[Float64] = None, compute_distances: Bool = False, prediction_data: Bool = False) raises:
         """Hierarchical clustering by merging the closest pairs of clusters (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: compute_full_tree='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -3362,6 +3362,10 @@ struct UMAP(Movable):
     def b_(self) raises -> Float64:
         """Curve parameter b the layout used (given, or derived from min_dist and spread) (shape scalar, F64)."""
         return self.member.attribute_float(String("b_"))
+
+    def _n_neighbors(self) raises -> Int:
+        """The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors (shape scalar, I64)."""
+        return self.member.attribute_int(String("_n_neighbors"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""

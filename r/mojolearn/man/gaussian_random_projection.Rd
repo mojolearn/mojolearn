@@ -9,7 +9,7 @@ gaussian_random_projection(n_components = "auto", ..., eps = 0.1, compute_invers
 \arguments{
 \item{n_components}{Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps` (default "auto").}
 \item{eps}{Distortion bound of the 'auto' target dimension (default 0.1).}
-\item{compute_inverse_components}{Also fit the pseudo-inverse of the components (default FALSE).}
+\item{compute_inverse_components}{Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit (default FALSE).}
 \item{random_state}{Seed of the random matrix (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

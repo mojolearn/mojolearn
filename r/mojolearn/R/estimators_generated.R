@@ -104,12 +104,12 @@
 #   KNNImputer.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "312068079616331631"
+.ml_schema_hash <- "45256146062337634"
 .ml_abi_version <- 8L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
-.ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L)
+.ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L)
 .ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L)
-.ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L)
+.ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L, result = 3L)
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
 # `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).
 .ml_classes_labels <- -1L
@@ -248,7 +248,7 @@
   UMAP = list(r_class = "mojolearn_umap", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_neighbors = "int", n_components = "int", min_dist = "float", spread = "float", n_epochs = "int|None", random_state = "int", set_op_mix_ratio = "float", local_connectivity = "float", metric = "str", init = "str|array", learning_rate = "float", repulsion_strength = "float", negative_sample_rate = "int", a = "float|None", b = "float|None", metric_kwds = "dict|None", target_n_neighbors = "int", target_metric = "str", target_weight = "float", densmap = "bool", output_metric = "str", neighbors = "str", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE, params = c(graph = "array|None")), transform = list(output = "rows", shape = "[n,c]")),
-    attributes = c("embedding_", "a_", "b_", "n_features_in_", "input_copied_", "graph_")),
+    attributes = c("embedding_", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_")),
   GaussianMixture = list(r_class = "mojolearn_gaussian_mixture", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_components = "int", covariance_type = "str", tol = "float", reg_covar = "float", max_iter = "int", init_params = "str", random_state = "int", n_init = "int", warm_start = "bool", means_init = "array|None", weights_init = "array|None", precisions_init = "array|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,k]"), score_samples = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
@@ -1043,16 +1043,16 @@ gaussian_process_classifier <- function(kernel = NULL, ..., optimizer = NULL, n_
 #' @param n_clusters Number of clusters, between 1 and the number of samples; None with `distance_threshold`. (default 2)
 #' @param metric One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. (default "euclidean")
 #' @param connectivity 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. (default NULL)
-#' @param linkage Merge criterion. (default "single")
+#' @param linkage Merge criterion. Only 'single' can predict. (default "ward")
 #' @param c Kept for cuML compatibility, where it tunes the 'knn' graph; any value but 15 is refused. (default 15)
 #' @param memory Must be None. (default NULL)
 #' @param compute_full_tree With a connectivity matrix, whether to build the full tree or stop at n_clusters. (default "auto")
 #' @param distance_threshold Merge distance at or above which clusters are no longer merged. (default NULL)
 #' @param compute_distances Store the merge distances in `distances_` even without `distance_threshold`. (default FALSE)
-#' @param prediction_data Keep a copy of the training rows so that `predict` and `save` work. (default FALSE)
+#' @param prediction_data Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit. (default FALSE)
 #' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
 #' @return an unfitted model; `fit()` returns the fitted one.
-agglomerative_clustering <- function(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL, linkage = "single", c = 15, memory = NULL, compute_full_tree = "auto", distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE) {
+agglomerative_clustering <- function(n_clusters = 2, ..., metric = "euclidean", connectivity = NULL, linkage = "ward", c = 15, memory = NULL, compute_full_tree = "auto", distance_threshold = NULL, compute_distances = FALSE, prediction_data = FALSE) {
   .ml_model("AgglomerativeClustering", c(list(n_clusters = n_clusters, metric = metric, connectivity = connectivity, linkage = linkage, c = c, memory = memory, compute_full_tree = compute_full_tree, distance_threshold = distance_threshold, compute_distances = compute_distances, prediction_data = prediction_data), .ml_extra("agglomerative_clustering", 1L, ...)))
 }
 
@@ -1294,7 +1294,7 @@ qn_regressor <- function(..., loss = "squared_error", fit_intercept = TRUE, l1_s
 
 #' Uniform Manifold Approximation and Projection (UMAP) embedding.
 #'
-#' @param n_neighbors Size of the local neighborhood. (default 15)
+#' @param n_neighbors Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused. (default 15)
 #' @param n_components Embedding dimension. (default 2)
 #' @param min_dist Minimum distance between embedded points. (default 0.1)
 #' @param spread Scale of the embedded points. (default 1.0)
@@ -2299,7 +2299,7 @@ nmf <- function(n_components = "auto", ..., init = NULL, solver = "cd", beta_los
 #'
 #' @param n_components Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. (default "auto")
 #' @param eps Distortion bound of the 'auto' target dimension. (default 0.1)
-#' @param compute_inverse_components Also fit the pseudo-inverse of the components. (default FALSE)
+#' @param compute_inverse_components Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. (default FALSE)
 #' @param random_state Seed of the random matrix. (default NULL)
 #' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
 #' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
@@ -2315,7 +2315,7 @@ gaussian_random_projection <- function(n_components = "auto", ..., eps = 0.1, co
 #' @param density Share of nonzero entries in (0, 1]; 'auto' uses 1 / sqrt(n_features). (default "auto")
 #' @param eps Distortion bound of the 'auto' target dimension. (default 0.1)
 #' @param dense_output Accepted for scikit-learn compatibility; the projection is always dense. (default FALSE)
-#' @param compute_inverse_components Also fit the pseudo-inverse of the components. (default FALSE)
+#' @param compute_inverse_components Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. (default FALSE)
 #' @param random_state Seed of the random matrix. (default NULL)
 #' @param numeric_mode Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()). (default NULL)
 #' @param device Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
@@ -3123,3 +3123,82 @@ random_forest <- function(type = c("classifier", "regressor"), ...) {
 centers.mojolearn_model <- function(model, ...) attribute(model, "cluster_centers_")
 
 coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "intercept_")
+
+# ---- the public functions and constants, one environment per module (C_LIBRARY_PASS3_SPEC.md 4.5, 5.5)
+
+.ml_functions <- list(
+
+)
+
+chem <- new.env(parent = emptyenv())
+astro <- new.env(parent = emptyenv())
+resample <- new.env(parent = emptyenv())
+linalg <- new.env(parent = emptyenv())
+linalg_fast <- new.env(parent = emptyenv())
+lowbit <- new.env(parent = emptyenv())
+ensemble <- new.env(parent = emptyenv())
+models <- new.env(parent = emptyenv())
+models_config <- new.env(parent = emptyenv())
+models_safetensors <- new.env(parent = emptyenv())
+cross_vendor <- new.env(parent = emptyenv())
+
+chem$DESCRIPTOR_NAMES <- c("MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons")  # The columns of molecular_descriptors, in order (RDKit's descriptor names).
+astro$GM_EARTH <- 398600441800000.0  # The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
+astro$J2_EARTH <- 0.00108262668  # The Earth's second zonal harmonic (EGM96, unnormalised).
+astro$R_EARTH <- 6378137.0  # The WGS-84 equatorial radius (m).
+astro$OMEGA_EARTH <- 7.292115e-05  # The Earth's rotation rate (rad / s, WGS-84).
+resample$STATISTICS <- list("mean" = 0L, "std" = 1L, "quantile" = 2L, "pearson" = 3L, "diff_means" = 4L, "trimmed_mean" = 5L)  # Statistic names accepted by bootstrap and permutation_test, with their integer codes.
+resample$METHODS <- list("percentile" = 0L, "basic" = 1L, "bca" = 2L)  # Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes.
+resample$ALTERNATIVES <- list("two-sided" = 0L, "less" = 1L, "greater" = 2L)  # Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
+resample$INTEGRANDS <- list("const" = 0L, "sum" = 1L, "product" = 2L)  # Integrands accepted by monte_carlo_integrate, with their codes.
+linalg$PROFILE_FAMILY <- "mojolearn.identical.gemm.fp32"  # The identical GEMM profile family.
+linalg$PROFILE_VERSION <- 1L  # The identical GEMM profile version.
+linalg$PROFILE <- "mojolearn.identical.gemm.fp32.v1"  # The identical GEMM profile: its family and its version.
+linalg$PROFILE_BF16 <- "mojolearn.identical.gemm.bf16f32.v1"  # The bfloat16-weight low-bit profile.
+linalg$PROFILE_INT8 <- "mojolearn.identical.gemm.int8i32.v1"  # The int8-weight low-bit profile.
+linalg$PROFILE_INT15 <- "mojolearn.identical.gemm.int15i64.v1"  # The fifteen-bit profile.
+linalg$INT15_MAX_K <- 65536L  # The largest contracted extent the fifteen-bit profile accepts.
+linalg_fast$EPILOGUES <- list(list(NULL, 0L), list("bias", 1L), list("bias_residual", 2L), list("bias_silu", 3L), list("bias_gelu", 4L))  # The fused GEMM epilogues and their codes (None: no epilogue).
+lowbit$FORMATS <- c("float32", "bfloat16", "int8")  # The weight formats a low-bit weight is stored in.
+ensemble$LOSSES <- c("MultiClass", "MultiClassOneVsAll", "RMSE", "Logloss", "CrossEntropy", "Quantile", "MAE", "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit", "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax")  # The loss names the gradient-boosting estimators accept.
+ensemble$MULTI_OUTPUT_LOSSES <- c("MultiClass", "MultiClassOneVsAll")  # The losses with one output per class.
+ensemble$MULTI_REGRESSION_LOSSES <- c("MultiRMSE")  # The losses with one output per target.
+ensemble$BORDER_TYPES <- c("GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles", "MaxLogSum", "MinEntropy", "GreedyMinEntropy")  # The feature quantization border types.
+ensemble$BOOTSTRAP_TYPES <- c("Bayesian", "Bernoulli", "Poisson", "No")  # The row bootstrap types.
+ensemble$BOOSTING_TYPES <- c("Plain", "Ordered")  # The boosting schemes.
+ensemble$LEAF_ESTIMATION_GRADIENT <- 0L  # The leaf estimation method code of Gradient.
+ensemble$LEAF_ESTIMATION_NEWTON <- 1L  # The leaf estimation method code of Newton.
+ensemble$LEAF_ESTIMATION_EXACT <- 2L  # The leaf estimation method code of Exact.
+ensemble$LEAF_ESTIMATION_SIMPLE <- 3L  # The leaf estimation method code of Simple.
+ensemble$SCORE_FUNCTION_SOLAR_L2 <- 0L  # The split score function code of SolarL2.
+ensemble$SCORE_FUNCTION_COSINE <- 1L  # The split score function code of Cosine.
+ensemble$SCORE_FUNCTION_NEWTON_L2 <- 2L  # The split score function code of NewtonL2.
+ensemble$SCORE_FUNCTION_NEWTON_COSINE <- 3L  # The split score function code of NewtonCosine.
+ensemble$SCORE_FUNCTION_LOO_L2 <- 4L  # The split score function code of LOOL2.
+ensemble$SCORE_FUNCTION_SAT_L2 <- 5L  # The split score function code of SatL2.
+ensemble$SCORE_FUNCTION_L2 <- 6L  # The split score function code of L2.
+ensemble$SCORE_FUNCTIONS <- c("Cosine", "L2", "NewtonCosine", "NewtonL2")  # The split score function names the estimators accept.
+ensemble$GROW_POLICIES <- c("SymmetricTree", "Depthwise", "Lossguide")  # The tree growing policies.
+ensemble$NAN_MODES <- c("Min", "Max", "Forbidden")  # How a missing value is split.
+ensemble$OD_TYPES <- c("None", "IncToDec", "Iter")  # The overfitting detector types.
+models$FAMILIES <- list("llama" = c("bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)", "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"), "smollm" = c("bytelevel-bpe", "alias of llama; SmolLM ships model_type llama"), "mistral" = c("sentencepiece (refused) or bytelevel-bpe (v3 tekken)", "sliding_window -> window"), "qwen2" = c("bytelevel-bpe (Qwen 2 pattern)", "qkv_bias True"), "qwen3" = c("bytelevel-bpe (Qwen 2 pattern)", "qk_norm True"), "gemma" = c("sentencepiece (refused)", "REFUSED: GeGLU, (1+w) norm, embedding scale"), "gemma2" = c("sentencepiece (refused)", "REFUSED: softcapping and the rest of gemma"), "phi3" = c("sentencepiece (refused)", "fused qkv_proj / gate_up_proj split by rows"), "mamba" = c("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"), "mamba2" = c("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"))  # model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families.
+models$PATTERNS <- list("gpt2" = c("'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"), "llama3" = c("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"), "qwen2" = c("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"))  # Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
+models_config$POSITION_CEILING <- 8192L  # The absolute-position ceiling; a longer request is refused.
+models_config$INTERFACE_DEFAULTS <- list("n_kv_heads" = NULL, "head_dim" = NULL, "window" = 0L, "rope_theta" = 10000.0, "rope_scaling" = NULL, "rope_dim" = NULL, "max_positions" = 8192L, "qkv_bias" = FALSE, "o_bias" = FALSE, "norm" = "rmsnorm", "norm_eps" = 1e-05, "norm_bias" = FALSE, "mlp" = "swiglu", "mlp_bias" = FALSE, "qk_norm" = FALSE, "attn_softcap" = NULL)  # The transformer interface's defaults: a keyword is passed only when the plan's value differs from this.
+models_config$FIXED_TODAY <- list("rope_theta" = 10000.0, "rope_scaling" = NULL, "rope_dim" = NULL, "max_positions" = 8192L, "qkv_bias" = FALSE, "o_bias" = FALSE, "norm" = "rmsnorm", "norm_eps" = 1e-06, "norm_bias" = FALSE, "mlp" = "swiglu", "mlp_bias" = FALSE, "qk_norm" = FALSE, "attn_softcap" = NULL)  # The value the transformer block fixes for an option it does not accept; an absent option is admitted only at this value.
+models_safetensors$DTYPES <- list("F32" = list("<f4", "f", 4L), "F16" = list("<f2", "e", 2L), "BF16" = list("<u2", "H", 2L), "I32" = list("<i4", "i", 4L), "I64" = list("<i8", "q", 8L))  # safetensors dtype name -> (array typestr, memoryview cast code, itemsize).
+models_safetensors$INDEX_NAME <- "model.safetensors.index.json"  # The file name of a sharded checkpoint's index.
+models_safetensors$SINGLE_NAME <- "model.safetensors"  # The file name of a single-file checkpoint.
+cross_vendor$PROTOCOL <- "mojolearn.cross-vendor.v1"  # The cross-vendor coordination protocol name and version.
+
+lockEnvironment(chem, bindings = TRUE)
+lockEnvironment(astro, bindings = TRUE)
+lockEnvironment(resample, bindings = TRUE)
+lockEnvironment(linalg, bindings = TRUE)
+lockEnvironment(linalg_fast, bindings = TRUE)
+lockEnvironment(lowbit, bindings = TRUE)
+lockEnvironment(ensemble, bindings = TRUE)
+lockEnvironment(models, bindings = TRUE)
+lockEnvironment(models_config, bindings = TRUE)
+lockEnvironment(models_safetensors, bindings = TRUE)
+lockEnvironment(cross_vendor, bindings = TRUE)
