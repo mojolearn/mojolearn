@@ -1444,4 +1444,207 @@ parallel_gaussian_process (2), parallel_graph (2), parallel_preprocessing (2), p
 
 ---------------------------------------------------------------------------------------------------------------------
 
-<!-- PART8 -->
+## 4. FUNCTIONS (456)
+
+### 4.1 The count
+
+By module: section 1.7 (metrics 69 is the largest; 456 in all). By the state of their core entry (table 1.5):
+- an entry exists on both columns (E): metrics 68 (all but log_loss), astro 28, signal 26, medimg 21, mcrisk 20,
+  fft 18, neuralops 16, scorecard 10, pde 7, image 7, resample 5, pharmacometrics 5 (read_nmtran not), pharmadev 4,
+  portfolio 4, optimize 3, hdbscan 3, ann 3, host 3, graph 12 (the per-name coverage of `xn_native_v1` was not
+  established), linalg kernel functions 26 of 33 (qr, eigh, svdvals, svd, profile, require_identical, linalg.numeric_mode
+  are sequenced or answered by the door), the neural training primitives and functions 21 (training/host/
+  native_primitive_dispatch.mojo:74 and the sequence ops), lm_corpus 3, models 3;
+- a device entry and a host word RUN (Ed): survival 8, conformal 10, causal 9 (host R), bayes 4, chem 6, geostat 2;
+- RUN only, the door sequences it (R): log_loss, pharmacometrics.read_nmtran, stats 8, prep functions 8,
+  decomposition functions 7, linalg decompositions 7, manifold 2, model_selection 12, tsa 2, multi-GPU 42, runtime 10
+  (process state; digest has a core body), ensemble.catboost_auto_learning_rate.
+Sum: 316 (E) + 39 (Ed) + 101 (R) = 456.
+The function families of capi-family-brief-v2.md:205-220 (their "380" was the 0.9.1 snapshot's 382 functions less
+two) are this set.
+
+### 4.2 The generic C call (ABI 9)
+
+The proposal of capi-family-brief-v2.md:211-214 named the function on every call; resolving a name per call is a
+string hash per call (AGENTS.md "No refactor adds cost on a hot path"). The name is resolved once:
+
+```
+int64_t mojolearn_function_count(void);
+int64_t mojolearn_function_name(int64_t index, char *buf, int64_t cap, int64_t *length);  /* "metrics.r2_score" */
+int64_t mojolearn_function_find(const char *name, int64_t *function);                      /* once per name */
+int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
+                                    int64_t *devices, int64_t *modes);
+int64_t mojolearn_function_param(int64_t function, int64_t index, ...);   /* as mojolearn_estimator_param */
+int64_t mojolearn_function_array(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *dtypes,
+                                 int64_t *rank, int64_t *optional);       /* dtypes: a mask of accepted dtypes */
+int64_t mojolearn_function_output(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *kind,
+                                  int64_t *dtype, int64_t *rank);         /* kind: scalar, array, data-sized */
+int64_t mojolearn_function_outputs(int64_t function, <the named values and arrays of the call>,
+                                   int64_t *dst_rows, int64_t *dst_cols, int64_t *dst_dtypes);  /* sizes first */
+int64_t mojolearn_function_call(int64_t function,
+        int64_t n, const char *const *keys, const int64_t *kinds, const double *numbers, const int64_t *integers,
+        const char *const *texts, const double *const *tuples, const int64_t *const *handles,
+        int64_t n_arrays, const char *const *array_keys, const void *const *arrays,
+        const int64_t *rows, const int64_t *cols, const int64_t *dtypes,
+        int64_t n_dst, void *const *dsts, const int64_t *dst_rows, const int64_t *dst_cols, const int64_t *dst_dtypes,
+        double *values, int64_t n_values, int64_t *result);
+int64_t mojolearn_result_get(int64_t result, const char *name, void *dst, int64_t dst_bytes, int64_t dst_dtype,
+                             int64_t *rows, int64_t *cols, int64_t *dtype);   /* NULL dst: the size */
+int64_t mojolearn_result_count(int64_t result, int64_t *count);
+int64_t mojolearn_result_free(int64_t result);
+```
+
+Rules (the member rules of capi/mojolearn_core.h:27-79, the same words):
+- Named values are the estimator values (kinds 0-9, section 3.3) checked by the function's schema at its stages
+  (construct = before any array is read, then after the arrays' shapes, then after their contents), with the Python
+  function's refusal texts. An unknown keyword is refused with Python's TypeError words.
+- Arrays are borrowed for the call; a float64, integer or column-major array is cast once by the core
+  (`admitted_cast_f32`, core/admitted_input.mojo) when the function's array takes float32, as for X.
+- Scalar outputs go to `values` in the order of `mojolearn_function_output`. An array output whose shape follows from
+  the inputs (the schema's shape rule) is written into the caller's dst (sized by `mojolearn_function_outputs`), in
+  the dtype and layout the caller names; an output whose size depends on the data (roc_curve, unique labels,
+  connected components) is kept by the core in a RESULT handle (`*result`, else 0) and read by name. Result objects
+  of Python (BootstrapResult, OptimizeResult, PortfolioResult, OverlapResult, QPResult, QPInfo, PermutationTestResult,
+  MonteCarloResult) are RESULT handles whose fields are its outputs.
+- `device` and `numeric_mode` follow the library rule (capi/mojolearn_core.h:65-79); a function with no kernel on the
+  library's column is refused naming the library that serves it.
+- The call's cost over the entry it routes to: one table read by `function` (an index), the schema reader's pass over
+  the given values (once per call, as the Python door's UNPACK), one `entry_ref_call` (core/entry_table.mojo:203);
+  nothing per element.
+
+### 4.3 The schema file: core/schema/functions/<module>.json
+
+The estimator grammar (SCHEMA_READER_SPEC.md section 0) at the function level, with these keys (rule zero applies):
+
+| level | key | value |
+|---|---|---|
+| file | `module`, `functions` | the public module (`metrics`, `astro`, `` for top level) |
+| function | `name`, `python` (the public path), `doc`, `signature` (the Python signature text), `devices`, `modes` | as the estimator level |
+| function | `entry` | {"table": the entry's ABI name (e.g. `mojolearn.metrics.regression.v1`), "operation": the code, "host": "<file>.mojo <function>", "device": "<file>.mojo <function>", "layout": "descriptor" or "words"} |
+| function | `arrays` | list of {"name", "role" (x, y_true, y_pred, labels, weights, data, ...), "dtypes" (["F32", "F64", "I32", "I64", "labels"]), "shape" ("[n]", "[n,d]", "[n] or [n,k]"), "optional", "cast" (the core's cast target)} |
+| function | `params` | the param objects of the estimator grammar; `pack` targets the entry's request: {"int": k}, {"float": k}, {"address": k} (an array's address), {"word": k} for a words-layout entry |
+| function | `outputs` | list of {"name", "kind" ("scalar", "array", "data"), "dtype", "shape" (a rule over the input names: "[n]", "[k,k]" with k = the class count, ...)} |
+| function | `takes_estimator` | true for the 44 of section 3.6 (their ESTIMATOR params carry `roles` / `needs`) |
+| function | `fixture`, `conformance` | the oracle fixture (checks/oracle_fixtures/<family>/<name>.oracle, the file tools/oracle/endpoint_map.tsv names in its `oracle` column: 369 rows name one) |
+
+The generator (GEN, section 7 R2) checks `entry` against the entry file's machine-read lines (`<FAMILY>_OPERATIONS`,
+`_ADDRESSES`, `_INTS`, `_FLOATS`: docs/plans/PYTHON_OUT_OF_CORE.md:78-92; e.g. core/metrics_reg_entry.mojo:76-87) and
+refuses a pack index outside them.
+
+### 4.4 How the existing tables map onto it
+
+| entry form today | example | the function call routes to it by |
+|---|---|---|
+| a family descriptor entry, operation codes, fixed address / int / float counts | core/metrics_reg_entry.mojo:90 (18 codes :87), metrics_cls / cluster / curve / rank entries, the cluster table metrics/host/cluster_entry_host.mojo:189 | `entry.operation` and the pack indices; the C library compiles the host entry (CPU column) or the device entry (GPU column) in, as core/member_route_resolve.mojo does for members, in a new core/function_route.mojo |
+| a family descriptor entry over a WORDS request (operation 0 = RUN, a: the words' address, p: their count) | astro/host/native.mojo:28, medimg, optimize, portfolio, mixedmodels, image, pde, signal, fft, neuralops, statespace, randstreams, mcrisk, pharmadev, pkpd, pmx; device-only ones: survival, survx, causal, conformal, bayes, seqmc, geostat, chem | `layout: "words"`: the schema packs the family's request words (its words.mojo / request.mojo layout); for the Ed families a host typed entry over the existing `run_host(address, count)` is written first (one small file each) |
+| a RUN the door sequences (R) | x_prep/stats_tests_run.mojo, core/linalg_decomp_run.mojo, core/linalg_ops_kit_run.mojo, core/msel_split_run.mojo, spectral/diffmap_words.mojo, core/mcls_classify_run.mojo (log_loss) | a new typed entry per family in the convention of docs/plans/PYTHON_OUT_OF_CORE.md:34-106, holding the sequence the door holds today (the door keeps its own until the Python pass) |
+| a RUN module still under bindings/ | bindings/msel_cv_run.mojo, bindings/prep_markers_run.mojo | moved to core first (no file outside bindings/ may import bindings/: commit 9bcc888f24's fifth rule of tools/python_free_dirs.sh) |
+
+### 4.5 What the generator emits, and the conformance cases
+
+GEN reads core/schema/functions/*.json and writes: core/function_schema_table.mojo (the reader tables, as
+core/member_schema_table.mojo), the "functions" array of capi/mojolearn_api.json (name, params, arrays, outputs,
+devices, modes, `takes_estimator`), capi/mojolearn_functions.h (documentation of each function's keys, arrays and
+outputs; no symbol per function), each adapter's function wrappers (R: one R function per public function in its
+module's environment; Mojo: one function; later C++, Rust, Go, Julia), and capi/tests/function_conformance.json.
+
+A conformance case per function, replayed by a C runner (capi/tests/function_smoke.c) and by every adapter's runner:
+the oracle fixture's inputs, the call, the outputs compared to the fixture's stored expectations (the fixture's own
+tolerance or bits: values come from the fixture, never from our output); one refusal with its exact text (from the
+Python function's source, file:line in the schema); a data-sized output read through the RESULT handle; the same call
+twice, equal outputs. A function whose fixture does not exist gets property checks only (shapes, finiteness,
+determinism) and is listed as owing a fixture.
+
+---------------------------------------------------------------------------------------------------------------------
+
+## 5. NON-MEMBER FAMILIES AND MODELS
+
+### 5.1 Estimator-shaped families: into the member system (a state handle through the same C calls)
+
+Every class with state (NM, 147) becomes a member: a member entry (NEW / FIT / CALL / EXPORT / IMPORT / FREE,
+core/member_abi.mojo), a schema, a route row. Reasons: the handle, its lifetime, its refusals, digest, export /
+import and save / load then come for free and are the same in every language; a second handle surface would be a
+second mechanism (AGENTS.md "remove what a change made unnecessary"). Where a family already has a word entry, the
+member entry wraps it (the fit and predict operations are its RUN operations); nothing in its kernels changes, so its
+GPU and fast story is its entry's: both columns, both modes, as each SharedSlot name says.
+
+| member (new family, or kind of an existing one) | names | core entry it wraps | size |
+|---|---|---|---|
+| SURVIVAL (new) | KaplanMeierFitter, CoxPHFitter | survival/run.mojo:1049, survival/native_entry.mojo:15, survival/cox.mojo | M |
+| SURVX (new) | AalenJohansenFitter, FineGrayFitter, CauseSpecificCoxFitter, Weibull / Exponential / LogNormal / LogLogistic AFTFitter, RandomSurvivalForest | survx/native_entry.mojo:15, survx/reads.mojo:226, survx/rsf_host_native.mojo:40 | L |
+| SEQMC (new) | CategoricalHMM, GaussianHMM, ParticleFilter (model specifications as SPEC values, UserStateSpace a program) | seqmc/run.mojo:11, seqmc/native_entry.mojo:16 | M |
+| STATESPACE (new) | KalmanFilter, ExtendedKalmanFilter, UnscentedKalmanFilter, UnobservedComponents (Results = the state's attributes) | statespace/host_native_entry.mojo:19 | M |
+| MIXEDMODELS (new) | GEE, MixedLM, MixedGLM (families / covariance structures as enum or SPEC values; Results = attributes) | mixedmodels/host/native.mojo:88 | M |
+| BAYES (new) | MCMC (models and samplers as SPEC values; UserModel a program) | bayes/run.mojo:235 | M |
+| NLME (new) | NonlinearMixedEffects | nlme/fit.mojo, nlme/driver.mojo, nlme/unit_base_host.mojo:66 (a typed fit entry to write) | L |
+| GEOSTAT (new) | VariogramModel, SimpleKriging, OrdinaryKriging, UniversalKriging, OrdinaryKriging3D | geostat/run.mojo:1006 | M |
+| COPULA (new) | the five mcrisk copulas | mcrisk/host.mojo:20 (mcrisk/copula.mojo) | S |
+| RANDSTREAM (new) | RandomStream, Sobol, Halton (methods are draws: CALL operations with keywords) | randstreams/host_native_entry.mojo:16 | S |
+| CAUSAL (new) | LogisticRegressionPropensityModel, NearestNeighborMatch; META: IPWEstimator, DRLearner, SLearner, TLearner, XLearner | causal/ (a host typed entry to write; device causal/native_entry.mojo:15) | L |
+| CONFORMAL (new) | the four conformal META estimators | conformal/run.mojo:158 + the nested member | M |
+| EXPLAIN (new) | TreeExplainer, KernelExplainer, PermutationExplainer | xtrees glue; the nested model's member | M |
+| SPLIT (new; for `cv`) | the 15 splitters; ParameterGrid, ParameterSampler as a search's grid (3.3) | core/msel_split_run.mojo, core/msel_split_spec_run.mojo | M |
+| FORECAST (37) / FORECAST_SEQ (43) new kinds | ExponentialSmoothing, AutoARIMA, STL, VAR, CrostonClassic / Optimized / SBA, GARCH, ProphetForecaster | tsa/tsa_ops_host.mojo:28, arima/arima_ops_host.mojo:23, sequence/xseq_glue_host.mojo:20 | L |
+| XCLUSTER (25) new kinds | Harmony, SelfOrganizingMap, FlowSOM | x_cluster/harmony_host.mojo:12, x_cluster/flowsom_host.mojo:12 | M |
+| XNEIGHBORS (12) new kinds (or a GRAPH family) | PageRank, Louvain, Leiden, PAGA, PhenoGraph | x_neighbors/native_descriptor_host.mojo:1120 | M |
+| NEIGHBORS (11) new kinds | IVFPQIndex, CagraIndex, IVFSQIndex, IVFRaBitQIndex (with IVFIndex, 2.1) | x_ann/ops_entry_host.mojo:312 | L |
+| SPECTRAL (30) new kind | DiffusionMap | spectral/diffmap_words.mojo (an entry to write) | M |
+| PREP (35) kinds 18 / 19 | MultiLabelBinarizer (ragged label sets), Scrublet | x_prep label kernels; x_prep/host/scrublet_host.mojo:327 | M |
+| FOREST (14) / EXTRA_TREES (15) kind | RandomTreesEmbedding | xtrees/glue_runs.mojo:2116 | M |
+| FOREST / GBDT import constructors | HostForest, HostGBDT, ImportedTreeModel (predict-only states from a file: SCHEMA_READER_SPEC.md:1169) | ensemble/host_entry_table_forest.mojo:351, gbdt/gbdt_host_native_entry.mojo:265 | M |
+| SIGNAL (new), FFT (new) | signal.Pelt, signal.WaveletPacket; fft.RealSHT, InverseRealSHT, RealVectorSHT, InverseRealVectorSHT (plans kept per state) | signal/host/native_entry.mojo:17, x_fft/host/native_entry.mojo:18 | M |
+
+SPEC values: the CU specification classes (the six GP kernels, the eight mixedmodels families and covariance
+structures, the four bayes models and three samplers, the four seqmc models, PermutationMethod, MonteCarloMethod,
+the schedulers when given as `lr_schedule`) become schema estimators with no fit (role "spec"), made by
+`mojolearn_estimator_new_named` and passed as ESTIMATOR values: one mechanism, no second value grammar. Kernel algebra
+(scikit-learn's `k1 + k2`, `k1 * k2`): whether Mojolearn's kernels support it was not established by reading (Q7).
+
+### 5.2 The neural and language-model surface (NN 81 + LM 29): a design lane first
+
+Each of these already has Python-free entries (table 1.5 NN, LM), but the objects are not estimator-shaped:
+layers compose into models, optimizers and schedulers hold state that a trainer advances, sessions decode token by
+token, a captured `ops.Program` is the graph format the core runs (bindings/mojolearn/_bayes_usermodel.py:14-35: int
+words, float words, parameters). The member ABI fits the trainers (fit / predict) but not the graph building. The
+design (lane NN0) chooses between (a) a PROGRAM handle surface (mojolearn_program_new / _op / _capture / _run /
+_grad / _save / _load) over the autograd executor, with Sequential, the layers, UNet and LanguageModel as builders of
+programs, and optimizers / schedulers as SPEC values of a TRAINER member; and (b) members per block. Recommendation:
+(a), because ops.Program is already the language-neutral form the core runs and the user-callable form (5.3), and the
+fused blocks stay ops of that runtime (AGENTS.md:314-318). Sizes: NN0 design M; then NN1 program surface L, NN2
+layers / Sequential / optimizers / schedulers L, NN3 blocks and decode sessions (Mamba, Transformer) L, LM1 tokenizer
+and corpus M, LM2 byte LM trainers and inference M, LM3 Hugging Face models (CausalLM, checkpoints, safetensors, plans,
+catalog, generation) L. ParallelCausalLM and ParallelByteLanguageModelTrainer go with the multi-GPU pass.
+
+### 5.3 User-supplied callables
+
+Today every user function the product accepts is a CAPTURED OPS PROGRAM, not a Python function: bayes.UserModel
+(_bayes_usermodel.py:14-35), optimize.UserObjective (_optimize_usermodel.py:13), seqmc.UserStateSpace
+(_seqmc_pf.py:144); their doors lower the program inside the family's one call (bindings/bayes_usermodel_door.mojo,
+optimize_usermodel_door.mojo). That form is already language-neutral: a C caller passes the program (a saved file's
+path as TEXT, or a PROGRAM handle once 5.2 (a) exists) as a `"type": "program"` value. A C function pointer plus
+context is NOT proposed: the core makes no call into a foreign language (AGENTS.md:214-216), a host callback cannot run
+inside a device kernel (AGENTS.md:203-210), and a callback would not give the same bits in every language. Other
+callables the Python surface meets are refused or ignored there today: make_scorer (AO), MiniBatchSparsePCA's
+`callback` accepted and never called (afam1-e2-RESULT.md F3: to be refused in words). Q2 asks Andrew to confirm.
+
+### 5.4 Multi-GPU and mixed-vendor (PAR 53)
+
+The 42 functions take an estimator handle and a device list; the drivers are the doors (bindings/
+parallel_public_native_door.mojo, parallel_shard_native_door.mojo) over Python-free folds and merges
+(core/parallel_base_entry_host.mojo:25, ivf/parallel_ivf_entry_host.mojo:24). In C, one library is one column: several
+devices of that column are one library's (its process-lifetime contexts, capi/mojolearn_core.h:80-85), so these become
+function calls (section 4) whose driver moves into core (a new typed entry per group). Mixed-vendor execution
+(cross_vendor.Coordinator / Worker, `PROTOCOL`) needs two column libraries in one process coordinating: that
+coordination is product logic and cannot live in an adapter (AGENTS.md:222-225); its home is Q5. ParallelCausalLM
+uses worker processes today (pyout-w5-inventory.tsv row models.ParallelCausalLM: bindings/parallel_causal_native_run.mojo).
+Size L.
+
+### 5.5 What stays out of C
+
+The 10 AO names (each row of 1.6 says why), the 53 modules, and the 43 constants as symbols: a constant is data in the
+manifest (capi/mojolearn_api.json "constants": name, module, value) that each adapter's generator turns into its
+language's constant; `__version__` becomes `mojolearn_core_version(buf, cap, *length)` (W1).
+
+---------------------------------------------------------------------------------------------------------------------
+
+<!-- PART9 -->
