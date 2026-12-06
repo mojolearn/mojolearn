@@ -286,8 +286,39 @@ def minmax_case() raises:
              "MinMaxScaler(feature_range=(1, 1)).fit: " + text)
 
 
+def digest_case() raises:
+    """ABI 7 (lane CAPI-DEVICES): the fitted digest is 64 lowercase hex digits and a function of the fit (two equal
+    fits, one digest); an unfitted model is refused. Printed, so the columns' digests of one source can be compared
+    (the release's verification compares them, not this test)."""
+    var x = List[Float32](length=_N * _D, fill=0.0)
+    for i in range(_N):  # small-loop(fixture rows)
+        x[i * _D] = Float32(i) * Float32(0.5)
+        x[i * _D + 1] = Float32((i * 3) % 5) - Float32(2.0)
+        x[i * _D + 2] = Float32(10.0) + Float32((i % 2) * 4)
+    var a = StandardScaler()
+    var b = StandardScaler()
+    var text = String("")
+    try:
+        _ = a.digest()
+    except error:
+        text = String(error)
+    _require(text.byte_length() > 0, "an unfitted StandardScaler's digest was not refused")
+    a.fit(x, _N, _D)
+    b.fit(x, _N, _D)
+    var da = a.digest()
+    var db = b.digest()
+    _require(da.byte_length() == 64, "StandardScaler digest length " + String(da.byte_length()))
+    var digits = da.as_bytes()
+    for k in range(len(digits)):  # small-loop(the 64 digits of one digest)
+        var c = Int(digits[k])
+        _require((c >= 48 and c <= 57) or (c >= 97 and c <= 102), "StandardScaler digest " + da + " is not lowercase hex")
+    _require(da == db, "two equal StandardScaler fits gave digests " + da + " and " + db)
+    print("mojo_api_smoke: digest StandardScaler " + da)
+
+
 def main() raises:
     named_case()
+    digest_case()
     minmax_case()
     scaler_case()
     kmeans_case()
