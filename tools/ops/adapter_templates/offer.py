@@ -9,33 +9,67 @@ what it leaves out, with the reason, in its header. No estimator, parameter or m
 rules read the manifest only.
 """
 
-# inputs a runtime passes: X (rank 2), y, sample_weight
+# inputs a runtime passes as arrays of the call: X (rank 2; absent for an X-less method), y, sample_weight
 RUNTIME_INPUTS = {"X", "y", "sample_weight"}
+#: inputs a runtime passes as ARRAY-VALUED METHOD KEYWORDS of the call (W2 decision (m): exog, lengths and
+#: partial_fit's classes travel as named values of MOJOLEARN_VALUE_ARRAY / _INTEGERS / _TEXTS under the input's name)
+KEYWORD_INPUTS = {"exog", "lengths", "classes"}
+#: the call forms of an offered method (`call_form`); a template that cannot render a form leaves the method out
+#: with a LEFT line naming the form (fail soft, never a crash)
+CALL_FORMS = ("self", "rows", "scalar", "result", "names")
+
+
+def call_form(m):
+    """How a runtime calls an offered method (lane W2-GEN; the W2 decision (m) forms):
+    "self"   a fit / partial_fit: mojolearn_member_fit (X NULL for an X-less fit), returns the estimator;
+    "rows"   ONE rows output written into a dst the runtime sizes with mojolearn_member_outputs;
+    "scalar" one scalar answer;
+    "result" every output kept in a RESULT (mojolearn_member_call_named with n_dst 0 and result != NULL; ABI 11):
+             several outputs, data-sized ones, or rows whose count no X gives (X-less, keyword-sized: sample,
+             a forecaster's predict(h), kneighbors);
+    "names"  op NAMES (get_feature_names_out): call_named op MOJOLEARN_OP_NAMES 64, no X, RESULT field "names"."""
+    if m["op"] == "NAMES":
+        return "names"
+    form = m["output"]["form"]
+    if form == "self":
+        return "self"
+    outputs = m.get("outputs") or []
+    names = [i["name"] for i in m["inputs"]]
+    if form == "result" or len(outputs) > 1 or any(o["kind"] == "data" for o in outputs):
+        return "result"
+    if form == "rows" and "X" not in names:
+        return "result"
+    return form
 
 
 def method_reason(m):
-    """Why the method is not offered in this pass, or None (offered)."""
+    """Why the method is not offered in this pass, or None (offered). (W2-GEN: several, data-sized, X-less and
+    keyword-sized outputs are offered through the RESULT form, `call_form`; exog / lengths / classes as array
+    keywords, KEYWORD_INPUTS.)"""
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
-    outputs = m.get("outputs", [])
-    if len(outputs) > 1 or any(o["kind"] == "data" for o in outputs):
-        # pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6): several outputs and data-sized ones are read through
-        # mojolearn_member_call_named and RESULT handles (ABI 9, lane W1); the runtimes gain them with it
-        return "gives %s: the runtime reads several or data-sized outputs with ABI 9 (spec 2.6)" % ", ".join(
-            o["name"] for o in outputs)
-    names = [i["name"] for i in m["inputs"]]
     if any(i.get("scalar") for i in m["inputs"]):
         return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
             i["name"] for i in m["inputs"] if i.get("scalar"))
-    if "X" not in names:
-        return "takes no X (a y-only call): not offered in this pass (spec 3.2)"
-    other = [n for n in names if n not in RUNTIME_INPUTS]
+    names = [i["name"] for i in m["inputs"]]
+    other = [n for n in names if n not in RUNTIME_INPUTS and n not in KEYWORD_INPUTS]
     if other:
         return "takes %s: the runtime has no form for it in this pass" % ", ".join(other)
-    x = next(i for i in m["inputs"] if i["name"] == "X")
-    if x["shape"] and x["shape"].count(",") != 1:
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    if x is not None and x["shape"] and x["shape"].count(",") != 1:
         return "takes X of shape %s: the runtime passes a matrix only in this pass" % x["shape"]
     return None
+
+
+def public_name(m):
+    """The method's public name in every language (audit-p3-n-mixbayes R2-F: MCMC's fit is Python's `run`)."""
+    return m.get("python_name", m["name"])
+
+
+def positional_keywords(m):
+    """The method KEYWORDS Python takes by position, in order (manifest "python_positional"; audit-p3-n-mixbayes R2-F,
+    audit-a3-python SN3): an adapter takes them positionally after the inputs, before the keyword-only marker."""
+    return list(m.get("python_positional") or [])
 
 
 def estimator_reason(e):
@@ -54,6 +88,7 @@ def estimator_reason(e):
         # pass 3 (docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1): a SPEC value has no fit; it is made by name and passed to
         # another estimator's ESTIMATOR parameter, so its constructor is offered
         return None
+    # (the fit is found by its C name "fit"; its public name may differ: `public_name`, MCMC's run)
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
         return "no fit method"
@@ -149,6 +184,16 @@ def stated_value(kind, value):
         if isinstance(value, list):
             return value, None
         return None, "the stated value %r is no array" % (value,)
+    if kind == "texts":
+        # W2-GEN (audit-p3-f4 S-SIG-CASE, audit-p3-f5 S7): a list of texts, MOJOLEARN_VALUE_TEXTS 12
+        if isinstance(value, list) and all(isinstance(x, str) for x in value):
+            return list(value), None
+        return None, "the stated value %r is no list of texts" % (value,)
+    if kind == "integers":
+        # W2-GEN (audit-p3-f6b SN-INTS): exact int64 elements, MOJOLEARN_VALUE_INTEGERS 11
+        if isinstance(value, list) and all(isinstance(x, int) and not isinstance(x, bool) for x in value):
+            return list(value), None
+        return None, "the stated value %r is no list of integers" % (value,)
     return None, "a value of kind %r, which this adapter's case form does not have" % (kind,)
 
 
@@ -169,6 +214,10 @@ def stated_case_value(key, kind, value):
         out["text"] = v
     elif kind == "numbers":
         out["tuple"] = v
+    elif kind == "texts":
+        out["texts"] = v
+    elif kind == "integers":
+        out["integers"] = v
     elif kind == "array":
         return None, "an array value, which a function case passes as an array, not as a named value"
     return out, None

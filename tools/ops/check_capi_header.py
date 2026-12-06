@@ -79,7 +79,10 @@ SOURCES = {
 REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest", "mojolearn_member_used",
                     "mojolearn_model_save", "mojolearn_model_load", "mojolearn_model_format",
                     "mojolearn_estimator_clone", "mojolearn_estimator_attribute_shape", "mojolearn_estimator_result",
-                    "mojolearn_estimator_get_param_items")
+                    "mojolearn_estimator_get_param_items",
+                    # W2 (W2-CAPI's ABI 11 entries the templates call): a state's class, a RESULT's notices, a class's
+                    # model file format
+                    "mojolearn_estimator_class", "mojolearn_result_notice", "mojolearn_estimator_model_format")
 
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
 COMPTIME_RE = re.compile(r"^comptime[ \t]+(\w+)[ \t]*=[ \t]*(-?\d+)\b", re.M)
@@ -129,7 +132,10 @@ def mojo_name(define):
              "MOJOLEARN_LAYOUT_SPARSE": ("csr", "MEMBER_LAYOUT_SPARSE"),
              # lane SFIX-CORE (sfix-misc FOR SFIX-CORE 1): get_feature_names_out's operation is the schema's (decision
              # (a)), never sent to a member
-             "MOJOLEARN_OP_NAMES": ("schema", "SCHEMA_OP_NAMES")}
+             "MOJOLEARN_OP_NAMES": ("schema", "SCHEMA_OP_NAMES"),
+             # W2 (W2-CAPI's words, wired by W2-GEN): the LENT flag of decision (q) is a flag or-ed into a kind (the
+             # core has no SCHEMA_VALUE_ of it)
+             "MOJOLEARN_VALUE_LENT": ("capi", "CAPI_VALUE_LENT")}
     if define in named:
         return named[define]
     for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
@@ -151,7 +157,9 @@ def mojo_name(define):
                                 ("MOJOLEARN_CLASSES_", "labels", "MEMBER_CLASSES_")):
         if define.startswith(prefix):
             return key, target + define[len(prefix):]
-    if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE"):
+    if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE",
+                  # W2 (audit-p3-n-prophet, THE ONE GENERAL PAIR): the as-given capability bits
+                  "MOJOLEARN_X_AS_GIVEN", "MOJOLEARN_Y_AS_GIVEN"):
         return "abi", "MEMBER_" + define[len("MOJOLEARN_"):]
     if define == "MOJOLEARN_CORE_ABI_VERSION":
         return "capi", "CAPI_ABI_VERSION"
@@ -161,7 +169,8 @@ def mojo_name(define):
 MANIFEST = "capi/mojolearn_api.json"
 # The manifest's code tables (tools/ops/gen_member_schema.py `manifest_body`) and the header prefix of each; a key
 # whose header name is not its upper-cased spelling is in MANIFEST_SPELLINGS. "classes_labels" is one number.
-MANIFEST_TABLES = {"value_kinds": "MOJOLEARN_VALUE_", "estimator_list_words": "MOJOLEARN_HANDLE_",
+MANIFEST_TABLES = {"value_kinds": "MOJOLEARN_VALUE_", "value_flags": "MOJOLEARN_VALUE_",
+                   "estimator_list_words": "MOJOLEARN_HANDLE_",
                    "stages": "MOJOLEARN_STAGE_", "inputs": "MOJOLEARN_INPUT_", "outputs": "MOJOLEARN_OUTPUT_",
                    "roles": "MOJOLEARN_ROLE_", "scores": "MOJOLEARN_SCORE_", "device_codes": "MOJOLEARN_DEVICE_",
                    "mode_codes": "MOJOLEARN_MODE_"}
@@ -243,6 +252,9 @@ def main():
         if target is None:
             continue
         key, name = target
+        if define.startswith("MOJOLEARN_DTYPE_") and name not in values[key]:
+            # W2 (THE ONE dtype table; W2-CAPI): a dtype code the core declares no MEMBER_ word for is capi's CAPI_DTYPE_
+            key, name = "capi", "CAPI_DTYPE_" + define[len("MOJOLEARN_DTYPE_"):]
         if name not in values[key]:
             problems.append("%s: %s mirrors %s, which %s does not define" % (HEADER, define, name, SOURCES[key]))
         elif values[key][name] != value:
