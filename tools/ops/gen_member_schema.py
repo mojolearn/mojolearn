@@ -68,6 +68,13 @@ THE JSON (one file per family; core/schema/scaler.json is the smallest example, 
             by "|": "int|None"), "doc": one line (the Python docstring's first sentence)}
   an attribute also carries "doc" (one line).
   Texts take {repr} {str} {type} {estimator}.
+  ABI 7 (lane CAPI-DEVICES): the FILE carries "devices" (["cpu", "gpu"]: the columns its member family has kernels
+  for) and "modes" (["identical", "fast"]), the manifest's per-estimator "devices" / "modes" (the family needs its
+  route row in core/member_route_resolve.mojo first: MEMBER_ROUTE_FAMILIES); an estimator may carry "mode_word"
+  {"word": i, "identical": v, "fast": v} (the NEW word its member reads the run's numeric mode from: the staged path
+  writes the library's mode there); an enum param may carry "fast_spellings" {text: code} (a spelling whose meaning
+  follows the run's mode: inference_engine "auto" is "parallel_groves" in fast). The conformance cases gain "digest",
+  "device" and "mode" (`column_cases`), their texts read from the core's one-line constants.
 
 The families are independent units but there are four small files: serial by nature (well under a second).
 """
@@ -87,6 +94,9 @@ API_OUT = REPO / "capi" / "mojolearn_api.json"
 CONFORMANCE_OUT = REPO / "capi" / "tests" / "conformance.json"
 CONFORMANCE_C_OUT = REPO / "capi" / "tests" / "conformance.h"
 CAPI_ABI = REPO / "capi" / "capi_abi.mojo"
+ROUTE_RESOLVE = REPO / "core" / "member_route_resolve.mojo"
+ROUTE_RULE = REPO / "core" / "member_route_rule.mojo"
+DEVICE_ROUTE = REPO / "core" / "device_route.mojo"
 FAMILIES = REPO / "core" / "member_families.mojo"
 MEMBER_ABI = REPO / "core" / "member_abi.mojo"
 
@@ -253,6 +263,37 @@ def core_words_agree():
         raise SchemaError("core/member_labels.mojo MEMBER_CLASSES_LABELS is not %d" % CLASSES_LABELS)
 
 
+DEVICE_BITS = {"gpu": 1 << 0, "cpu": 1 << 1}       # 1 << DEVICE_* (core/device_route.mojo: GPU 0, CPU 1)
+MODE_BITS = {"fast": 1 << 0, "identical": 1 << 1}  # 1 << mode (checks/numerics.mojo: FAST 0, IDENTICAL 1)
+
+
+def family_serves(doc, name, fam):
+    """The family file's "devices" and "modes" (ABI 7, lane CAPI-DEVICES): the columns and numeric modes its member
+    family has kernels for, every estimator of the file alike (the manifest's per-estimator data). A family the core
+    resolver does not route (core/member_route_resolve.mojo MEMBER_ROUTE_FAMILIES) may not name any: its row there
+    comes first."""
+    devices = doc.get("devices")
+    modes = doc.get("modes")
+    if (not isinstance(devices, list) or not devices or any(d not in DEVICE_BITS for d in devices)
+            or len(set(devices)) != len(devices)):
+        raise SchemaError("%s: \"devices\" is a nonempty list of %s" % (name, " / ".join(DEVICE_BITS)))
+    if (not isinstance(modes, list) or not modes or any(m not in MODE_BITS for m in modes)
+            or len(set(modes)) != len(modes)):
+        raise SchemaError("%s: \"modes\" is a nonempty list of %s" % (name, " / ".join(MODE_BITS)))
+    routed = re.search(r'^comptime MEMBER_ROUTE_FAMILIES = "([^"]*)"', ROUTE_RESOLVE.read_text(), re.M)
+    if not routed or ("(%d)" % family_numbers()[fam]) not in routed.group(1):
+        raise SchemaError("%s: family %s has no route row in %s (MEMBER_ROUTE_FAMILIES)" % (
+            name, fam, ROUTE_RESOLVE.relative_to(REPO)))
+    return devices, modes
+
+
+def mask_of(names, bits):
+    out = 0
+    for n in names:
+        out |= bits[n]
+    return out
+
+
 def load():
     core_words_agree()
     families = family_numbers()
@@ -263,10 +304,12 @@ def load():
         fam = doc.get("family")
         if fam not in families:
             raise SchemaError("%s: family %r is not a MEMBER_FAMILY_ of core/member_families.mojo" % (path.name, fam))
+        serves = family_serves(doc, path.name, fam)
         for e in doc["estimators"]:
             e["_family"] = families[fam]
             e["_family_name"] = fam
             e["_file"] = path.name
+            e["_devices"], e["_modes"] = serves
             check(e)
             e["_methods"] = [method_words(m, abi) for m in e["methods"]]
             e["_attributes"] = [attribute_words(a, abi) for a in e["attributes"]]
@@ -315,6 +358,12 @@ def check(e):
     for a in e["attributes"]:
         if not a.get("doc"):
             raise SchemaError("%s: attribute %s: no doc" % (where, a["name"]))
+    if "mode_word" in e:
+        mw = e["mode_word"]
+        if (not isinstance(mw, dict) or set(mw) != {"word", "identical", "fast"} or not isinstance(mw["word"], int)
+                or not 0 <= mw["word"] < e["words"]):
+            raise SchemaError("%s: mode_word is {\"word\": a NEW word below \"words\", \"identical\": its value, "
+                              "\"fast\": its value}" % where)
     check_params(e, where, e["params"], "slots" in e, False)
     for m in e["methods"]:
         if m["op"] not in OPS or m.get("fit_output", "PREDICT") not in OPS:
@@ -382,6 +431,10 @@ def check_params(e, where, params, slots, method):
         if "count_text" in p and (p["type"] != "max_features" or p["stage"] != "fit_data"
                                   or "{n_features}" not in p["count_text"]):
             raise SchemaError("%s: %s: count_text is a fit_data max_features text with {n_features}" % (where, p["name"]))
+        if "fast_spellings" in p and (p["type"] != "enum"
+                                      or not set(p["fast_spellings"]) <= set(p.get("spellings", {}))):
+            raise SchemaError("%s: %s: fast_spellings re-code spellings of an enum (their meaning in a fast run)" % (
+                where, p["name"]))
 
 
 HEAD = '''# SPDX-License-Identifier: Apache-2.0
@@ -476,6 +529,9 @@ def mojo_param(lines, p, v_name, e, target="e.params"):
     for text, code in p.get("spellings", {}).items():
         lines.append("    " + v_name + ".spellings.append(%s)" % mojo_str(text))
         lines.append("    " + v_name + ".codes.append(%s)" % mojo_float(code))
+    for text, code in p.get("fast_spellings", {}).items():
+        lines.append("    " + v_name + ".fast_spellings.append(%s)" % mojo_str(text))
+        lines.append("    " + v_name + ".fast_codes.append(%s)" % mojo_float(code))
     for text, refusal in p.get("refused", {}).items():
         lines.append("    " + v_name + ".refused.append(%s)" % mojo_str(text))
         lines.append("    " + v_name + ".refused_texts.append(String(%s))" % const_name(e, p, "REFUSED_" + re.sub(r"[^A-Z0-9]", "_", text.upper())))
@@ -528,6 +584,12 @@ def mojo_text(estimators, digest):
         out.append("def _estimator_%d() -> SchemaEstimator:" % i)
         out.append('    """%s (core/schema/%s; MEMBER_FAMILY_%s, kind %d)."""' % (e["name"], e["_file"], e["_family_name"], e["kind"]))
         out.append("    var e = SchemaEstimator(%s, %d, %d, %d)" % (mojo_str(e["name"]), e["_family"], e["kind"], e["words"]))
+        out.append("    e.devices = %d" % mask_of(e["_devices"], DEVICE_BITS))
+        out.append("    e.modes = %d" % mask_of(e["_modes"], MODE_BITS))
+        if "mode_word" in e:
+            out.append("    e.mode_word = %d" % e["mode_word"]["word"])
+            out.append("    e.mode_identical = %s" % mojo_float(e["mode_word"]["identical"]))
+            out.append("    e.mode_fast = %s" % mojo_float(e["mode_word"]["fast"]))
         for word, value in sorted(e.get("fixed", {}).items(), key=lambda kv: int(kv[0])):
             out.append("    e.fixed_index.append(%d)" % int(word))
             out.append("    e.fixed_value.append(%s)" % mojo_float(value))
@@ -583,6 +645,10 @@ def c_text(estimators, digest):
         out.append("#define MOJOLEARN_EST_%s_FAMILY MOJOLEARN_FAMILY_%s" % (n, e["_family_name"]))
         out.append("#define MOJOLEARN_EST_%s_KIND %d" % (n, e["kind"]))
         out.append("#define MOJOLEARN_EST_%s_PARAMS %d" % (n, len(e["params"])))
+        # ABI 7: the columns (1 << MOJOLEARN_DEVICE_*) and numeric modes (1 << MOJOLEARN_MODE_*) its family has kernels
+        # for; a loaded library serves its own column of them (mojolearn_member_capabilities)
+        out.append("#define MOJOLEARN_EST_%s_DEVICES %d" % (n, mask_of(e["_devices"], DEVICE_BITS)))
+        out.append("#define MOJOLEARN_EST_%s_MODES %d" % (n, mask_of(e["_modes"], MODE_BITS)))
         out.append("/* %s parameters:" % e["name"])
         for p in e["params"]:
             out.append(" *   %-26s %-22s %-9s default %s" % (p["name"], p["type"], p["stage"], json.dumps(p.get("default"))))
@@ -668,6 +734,10 @@ def manifest_body(estimators):
            "outputs": OUTPUT_FORMS, "roles": ROLES,
            # `classes` of a fit whose y holds the caller's numeric labels (capi MOJOLEARN_CLASSES_LABELS; lane CORE-ADMIT)
            "classes_labels": CLASSES_LABELS,
+           # ABI 7 (lane CAPI-DEVICES): the device and numeric-mode words (capi MOJOLEARN_DEVICE_* / MOJOLEARN_MODE_*;
+           # "default" is None: the loaded library's own)
+           "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
+           "mode_codes": {"fast": 0, "identical": 1, "default": -1},
            "estimators": []}
     for e in estimators:
         by_name = {p["name"]: p for p in e["params"]}
@@ -688,6 +758,9 @@ def manifest_body(estimators):
             params.append(entry)
         out["estimators"].append({
             "name": e["name"], "family": e["_family_name"], "kind": e["kind"], "role": e["role"], "doc": e["doc"],
+            # ABI 7 (lane CAPI-DEVICES): the devices and numeric modes its family has kernels for (an adapter offers
+            # `device=` / `numeric_mode=` from them; each loaded library serves its own column and mode of them)
+            "devices": list(e["_devices"]), "modes": list(e["_modes"]),
             "params": params, "methods": [manifest_method(m) for m in e["methods"]],
             "attributes": [{"name": a["name"], "shape": a["shape"], "rank": w[3],
                             "dtype": a["dtype"], "doc": a["doc"]} for a, w in zip(e["attributes"], e["_attributes"])]})
@@ -751,12 +824,50 @@ def admit_cases(e):
     return out
 
 
+def core_text(path, name):
+    """A one-line `comptime NAME: StaticString = "..."` refusal text of a core file (the conformance cases replay the
+    core's own words: one source)."""
+    found = re.search(r'^comptime %s: StaticString = "((?:[^"\\]|\\.)*)"$' % name, path.read_text(), re.M)
+    if not found:
+        raise SchemaError("%s has no one-line comptime %s: StaticString" % (path.relative_to(REPO), name))
+    return found.group(1).replace('\\"', '"').replace("\\\\", "\\")
+
+
+def column_cases(e):
+    """The ABI 7 cases of an estimator (lane CAPI-DEVICES), replayed by every adapter on the library it loaded
+    (mojolearn_core_column says which column and mode):
+    "digest": true: a fit on the fixture (the defaults; y as the fit's inputs take it) gives 64 lowercase hex
+      digits, and a second state fitted the same way gives the SAME digest (the identity digest is a function of the
+      fit; that the CPU and every GPU column give the same digest for it is the release verification's check);
+    "device": the `device` parameter's case: on the CPU column `device='gpu'` is refused with `on_cpu`'s text, on a
+      GPU column `device='cpu'` with `on_gpu`'s, at the parameter's stage; None and the column's own device construct;
+    "mode": the `numeric_mode` parameter's case (an estimator that has one): on a FAST library
+      numeric_mode='identical' is refused with `on_fast`'s text; on an IDENTICAL library numeric_mode='fast' is
+      answered by the identical kernels (the fit runs) off macOS and refused with `on_identical_macos`'s text on
+      macOS; at the parameter's stage."""
+    out = {"digest": True}
+    device = next((p for p in e["params"] if p["type"] == "device"), None)
+    if device is not None:
+        out["device"] = {"param": device["name"], "stage": device["stage"],
+                         "on_cpu": {"value": "gpu", "text": core_text(DEVICE_ROUTE, "DEVICE_GPU_ABSENT_TEXT")},
+                         "on_gpu": {"value": "cpu", "text": core_text(ROUTE_RULE, "MEMBER_ROUTE_CPU_ELSEWHERE_TEXT")}}
+    mode = next((p for p in e["params"] if p["type"] == "mode"), None)
+    if mode is not None:
+        out["mode"] = {"param": mode["name"], "stage": mode["stage"],
+                       "on_fast": {"value": "identical",
+                                   "text": core_text(ROUTE_RULE, "MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT")},
+                       "on_identical_macos": {"value": "fast",
+                                              "text": core_text(ROUTE_RULE, "MEMBER_ROUTE_FAST_ELSEWHERE_TEXT")}}
+    return out
+
+
 def conformance_text(estimators, digest):
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
            "schema_hash": digest, "fixture": fixture(), "estimators": []}
     for e in estimators:
         entry = {"name": e["name"], "construct_defaults": True, "refusal": refusal_case(e)}
         entry.update(admit_cases(e))
+        entry.update(column_cases(e))
         out["estimators"].append(entry)
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
@@ -784,6 +895,15 @@ def conformance_c_text(estimators, digest):
            "    const char *unknown_keyword; /* ABI 6: the text of a fit given the keyword `bogus` */",
            "    int64_t labels;        /* ABI 6: 1 when the fit's y may be numeric labels (the codes x 10, float64) */",
            "    int64_t targets;       /* ABI 6: 2 when the fit's y has a target axis (y and 2 y) */",
+           "    int64_t digest;        /* ABI 7: 1: two equal fits give the same 64-hex mojolearn_member_digest */",
+           "    const char *device_param;  /* ABI 7: the device parameter (NULL: none), its stage, and the refusal */",
+           "    int64_t device_stage;      /*   of device='gpu' on the CPU column and of device='cpu' on a GPU one */",
+           "    const char *device_on_cpu;",
+           "    const char *device_on_gpu;",
+           "    const char *mode_param;    /* ABI 7: the numeric_mode parameter (NULL: none), its stage, the refusal */",
+           "    int64_t mode_stage;        /*   of 'identical' on a fast library and of 'fast' on an identical one on */",
+           "    const char *mode_on_fast;  /*   macOS (off macOS an identical library answers 'fast': the fit runs) */",
+           "    const char *mode_on_identical_macos;",
            "} mojolearn_conformance_case;", "",
            "#define MOJOLEARN_CONFORMANCE_HASH %dLL" % digest,
            "#define MOJOLEARN_CONFORMANCE_ROWS %d" % fx["rows"],
@@ -801,10 +921,18 @@ def conformance_c_text(estimators, digest):
         number = 1.0 if v is True else (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0)
         integer = int(v) if k == 0 else (1 if v is True else 0)
         a = admit_cases(e)
-        out.append("    {%s, %s, %d, %r, %d, %s, %d, %s, %s, %d, %d}," % (
+        col = column_cases(e)
+        dev = col.get("device")
+        mode = col.get("mode")
+        out.append("    {%s, %s, %d, %r, %d, %s, %d, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %d, %s, %s}," % (
             c_string(e["name"]), c_string(r["param"]), k, number, integer,
             c_string(v) if k == 3 else "0", stages[r["stage"]], c_string(r["text"]), c_string(a["unknown_keyword"]),
-            1 if a["labels"] else 0, a["targets"]))
+            1 if a["labels"] else 0, a["targets"], 1 if col["digest"] else 0,
+            c_string(dev["param"]) if dev else "0", stages[dev["stage"]] if dev else 0,
+            c_string(dev["on_cpu"]["text"]) if dev else "0", c_string(dev["on_gpu"]["text"]) if dev else "0",
+            c_string(mode["param"]) if mode else "0", stages[mode["stage"]] if mode else 0,
+            c_string(mode["on_fast"]["text"]) if mode else "0",
+            c_string(mode["on_identical_macos"]["text"]) if mode else "0"))
     out += ["};", "#define MOJOLEARN_CONFORMANCE_COUNT %d" % len(estimators), "",
             "#endif /* MOJOLEARN_CONFORMANCE_H */"]
     return "\n".join(out) + "\n"

@@ -35,7 +35,7 @@ Cost: once per construction (a few dozen parameters, no loop over data). Serial 
 """
 from std.memory import bitcast
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL
-from core.member_route_rule import member_route_mode_refusal
+from core.member_route_rule import member_route_mode_refusal, MEMBER_ROUTE_MODE
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.member_schema_types import (
     SchemaValue, SchemaParam, SchemaEstimator,
@@ -287,6 +287,12 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
                 if p.c_refused[k] == value.text:
                     _ = _refuse(validate, schema_format(p.c_refused_texts[k], value, e.name))
                     return
+            comptime if MEMBER_ROUTE_MODE == 0:
+                # a fast library: a spelling whose meaning follows the run's mode (lane CAPI-DEVICES)
+                for k in range(len(p.fast_spellings)):  # small-loop(the mode-following spellings of one parameter)
+                    if p.fast_spellings[k] == value.text:
+                        _put(e, p, words, p.fast_codes[k], _int64_of(p.fast_codes[k]))
+                        return
         for k in range(len(p.spellings)):  # small-loop(the spellings of one parameter)
             if p.spellings[k] == value.text:
                 _put(e, p, words, p.codes[k], _int64_of(p.codes[k]))
@@ -546,6 +552,10 @@ def schema_words_staged(index: Int, keys: List[String], values: List[SchemaValue
             _param(e, e.params[j], finals[j], finals, words, device, True, True)
         except:
             _param(e, e.params[j], e.params[j].default_value, finals, words, device, False, True)
+    # the run's mode word (lane CAPI-DEVICES): the library's mode, as the Python door writes the mode it admitted
+    # (a `fast` an identical library answers runs the identical kernels: the identical word)
+    if e.mode_word >= 0 and e.mode_word < len(words):
+        words[e.mode_word] = e.mode_identical if MEMBER_ROUTE_MODE == 1 else e.mode_fast
     return SchemaPacked(words^, device)
 
 
