@@ -16,9 +16,14 @@ layout the caller names (core/member_convert.mojo `member_convert`, row tasks ov
   result_copy(field, dst, dst_bytes, dst_dtype)   the field into the caller's buffer
   result_release(handle)               once per free (locked); a stale handle is a no-op
 
-THE HANDLE is opaque to every adapter: (generation << 32) | (slot + 1), never 0, as core/member_state_table.mojo's.
-A freed, stale or made-up handle is refused in words, never a dangling pointer. A result may be read from any
-thread; reading a result concurrently with its free stays the caller's contract (as for a member state).
+THE HANDLE is opaque to every adapter: (1 << 62) | (generation << 32) | (slot + 1), never 0. The tag bit 62 tells a
+result handle from a member state handle (core/member_state_table.mojo: (generation << 32) | (slot + 1), the same
+form without the tag; audit P3-F0-AUDIT: without it a state handle given as a result read whatever result held the
+same slot and generation), so the generation wraps below 2^30. A freed, stale, foreign or made-up handle is refused
+in words, never a dangling pointer. A result may be read from any thread; reading a result concurrently with its
+free stays the caller's contract (as for a member state). A read answers a pointer into the result's own heap
+block (allocated once at mint, never moved: a later mint allocates its own block and only appends chunk words),
+valid until that handle is freed.
 
 SHAPES (the function surface's rule, capi SHARED NEEDS in the lane's RESULT): `rows` x `cols` elements, row-major;
 `cols` 0 is a vector of `rows` elements (rank 1); a scalar is rank 0 (`rows` 1, `cols` 0). The element count is
@@ -43,6 +48,10 @@ comptime _CHUNK = 256
 #: The chunk words of the store, fixed at creation: at most _CHUNKS * _CHUNK (1,048,576) live results at once.
 comptime _CHUNKS = 4096
 comptime _INDEX_SPAN = 4294967296  # 2^32: the slot field of a handle
+#: Bit 62: every result handle carries it, no member state handle does (module note).
+comptime _RESULT_TAG = 4611686018427387904
+#: The generation wraps below 2^30, so the generation field never reaches the tag bit.
+comptime _GENERATION_WRAP = 1073741823
 #: Or-ed into a dst dtype word: the caller's buffer is column-major (core/member_host_door.mojo
 #: MEMBER_LAYOUT_COLUMN_MAJOR, capi MOJOLEARN_LAYOUT_COLUMN_MAJOR; the same word, restated so this light file
 #: imports no door).
@@ -159,11 +168,11 @@ def result_mint(function: Int, var arrays: List[ResultArray]) raises -> Int:
         var entry = _EntryPtr(unsafe_from_address=store[].addresses[index // _CHUNK]
             + (index % _CHUNK) * size_of[ResultEntry]())
         entry[].generation += 1
-        if entry[].generation >= 2147483647:
+        if entry[].generation >= _GENERATION_WRAP:
             entry[].generation = 1  # wraps far beyond any stale handle's lifetime
         entry[].address = Int(kept)
         entry[].live = True
-        return entry[].generation * _INDEX_SPAN + index + 1
+        return _RESULT_TAG + entry[].generation * _INDEX_SPAN + index + 1
     except error:
         kept.unsafe_deinit_pointee()
         kept.free()
@@ -174,11 +183,11 @@ def result_mint(function: Int, var arrays: List[ResultArray]) raises -> Int:
 
 def result_at(handle: Int) raises -> FunctionResultPtr:
     """The live result of `handle` (NO lock: the chunk words never move); a stale, freed or made-up handle is
-    refused in words. Every read."""
-    if handle <= 0:
+    refused in words (a handle without the result tag: a member state's, or made up). Every read."""
+    if handle <= _RESULT_TAG:
         raise _refused(handle)
     var index = handle % _INDEX_SPAN - 1
-    var generation = handle // _INDEX_SPAN
+    var generation = (handle - _RESULT_TAG) // _INDEX_SPAN
     if index < 0 or index >= _CHUNKS * _CHUNK:
         raise _refused(handle)
     var store = _STORE.get_or_create_ptr()
@@ -193,11 +202,12 @@ def result_at(handle: Int) raises -> FunctionResultPtr:
 
 def result_release(handle: Int):
     """Free `handle`'s result (its fields' bytes with it) and its slot for a later mint. Never raises; a handle that
-    is not live is left alone (a second free is a no-op). Once per free."""
-    if handle <= 0:
+    is not live is left alone (a second free is a no-op; a handle without the result tag is never a result's). Once
+    per free."""
+    if handle <= _RESULT_TAG:
         return
     var index = handle % _INDEX_SPAN - 1
-    var generation = handle // _INDEX_SPAN
+    var generation = (handle - _RESULT_TAG) // _INDEX_SPAN
     if index < 0 or index >= _CHUNKS * _CHUNK:
         return
     var address = 0
