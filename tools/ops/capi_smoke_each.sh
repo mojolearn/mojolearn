@@ -24,8 +24,12 @@ export -f one; export bin out
 # pass 3 wave 1 (wired by lane W1C-CAPI): one part per member lane (capi/tests/smoke_p3<lane>.h; `save` is lane S1's
 # model files, `digest` lane M-DIGEST's) and `abi10`, ABI 10's own entries (capi/tests/smoke_w1c.h)
 wave1="p3svm p3nb p3mix p3xnb p3fcst p3mani p3xdec p3gp p3mlpseq save p3prep p3gbdt p3split p3trees p3nbr p3xcl digest abi10"
+# pass 3, the second batch (wired by lane W2-CAPI): one part per lane (p3sv_audit is N-SURV's audit cases alone; p3surv
+# runs them too) and `abi11`, ABI 11's own entries (capi/tests/smoke_w2c.h)
+wave2="p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx p3prophet"
+wave2="$wave2 p3autoarima p3graph p3sigspec new_finance new_csp biomed abi11"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
-  echo "w1b"; for p in $wave1; do echo "$p"; done; } \
+  echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'
 total=$(wc -l < "$out/_rc.tsv" | tr -d ' ')
 clean=$(awk -F'\t' '$2 == 0 && $3 == 0' "$out/_rc.tsv" | wc -l | tr -d ' ')

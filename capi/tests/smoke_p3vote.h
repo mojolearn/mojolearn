@@ -34,7 +34,7 @@
  *               column predicts (scikit-learn's MultiOutputRegressor: one clone per column); its score is the uniform
  *               R^2 of its predict; (lane p3-e0b) MultiOutputClassifier over two labeled outputs lists each output's
  *               sorted classes and answers predict_proba; (audit-p3-e0b) its predict and score of two outputs are
- *               REFUSED in words until SHARED NEED F decodes each output with its own labels (never output 0's)
+ *               decoded and scored with its own labels (SHARED NEED F, applied in the second wiring pass)
  *   splitter    (lane p3-e0b) KFold as CalibratedClassifierCV's cv: fitted and predicting the groups, again after the
  *               splitter's handle is freed; calibrated_classifiers_ one base per fold
  *
@@ -630,28 +630,17 @@ static void pv_multi_case(void) {
                             NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
                             NULL, NULL, NULL, NULL));
     double got[PV_N * 2];
-    /* audit-p3-e0b: THE HOST DOOR'S DECODE GUARD. Until RESULT audit-p3-e0b SHARED NEED F (each output decoded and
-     * scored with its own labels in the host door) is applied, the host door decodes every column with output 0's
-     * labels ({10, 20} for column 1, whose labels are {-2, 3}): a silent wrong answer. The member refuses predict and
-     * score of several outputs in words instead (core/ensemble_member.mojo `_multi_decode_guard`). F's application
-     * replaces the two REFUSED blocks below by the expectation they guard:
-     *     OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, got, 2, MOJOLEARN_DTYPE_F64));
-     *     for (int i = 0; i < PV_N * 2; i++)
-     *         CHECK(got[i] == ylab[i], "MultiOutputClassifier cell %d: %g, expected %g", i, got[i], ylab[i]);
-     *     OK(score of (X, ylab)) == 1.0 (every row's every output right: np.mean(np.all(y == y_pred, axis=1)))
-     */
-    REFUSED(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, got, 2, MOJOLEARN_DTYPE_F64),
-            "MultiOutputClassifier.predict of two outputs before SHARED NEED F");
-    CHECK(strstr(last_error(), "MultiOutputClassifier.predict of 2 outputs is not served yet") != NULL,
-          "MultiOutputClassifier predict guard words: %s", last_error());
+    /* audit-p3-e0b SHARED NEED F (applied by lane W2-CORE: each output decoded and scored with its own labels in the
+     * host door, the member's `_multi_decode_guard` removed; F5's smoke side by W2-CAPI): predict answers every cell
+     * in its own output's labels ({10, 20} for column 0, {-2, 3} for column 1: a training fit of separable groups), and
+     * the score is 1.0 (every row's every output right: scikit-learn's np.mean(np.all(y == y_pred, axis=1))) */
+    OK(pv_call(family, state, MOJOLEARN_OP_PREDICT, PV_X, PV_N, PV_D, got, 2, MOJOLEARN_DTYPE_F64));
+    for (int i = 0; i < PV_N * 2; i++)
+        CHECK(got[i] == ylab[i], "MultiOutputClassifier cell %d: %g, expected %g", i, got[i], ylab[i]);
     double mscore = -1.0;
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, PV_X, PV_N, PV_D, MOJOLEARN_DTYPE_F32, ylab, PV_N,
-                                  2, MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0, &mscore),
-            "MultiOutputClassifier.score of two outputs before SHARED NEED F");
-    /* (the host door's label coding refuses the two-column y first today, core/member_labels.mojo `_vector`: "a
-     * MultiOutputClassifier member fits one target column"; the member's guard words if it reaches the member) */
-    CHECK(strstr(last_error(), "outputs is not served yet") != NULL || strstr(last_error(), "one target column") != NULL,
-          "MultiOutputClassifier score refusal words: %s", last_error());
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, PV_X, PV_N, PV_D, MOJOLEARN_DTYPE_F32, ylab, PV_N, 2,
+                             MOJOLEARN_DTYPE_F64, NULL, 0, 0, NULL, 0, 0, 0, 0, &mscore));
+    CHECK(mscore == 1.0, "MultiOutputClassifier score %.17g, expected 1.0 (every output of every row right)", mscore);
     /* predict_proba is not decoded by the host door (probabilities in each output's class order): served; each
      * output's block of two columns sums to one per row (GaussianNB's probabilities) */
     double proba[PV_N * 4];

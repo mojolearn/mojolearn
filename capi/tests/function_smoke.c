@@ -29,7 +29,10 @@
  *
  * THE GENERATED CASES (when present): capi/tests/function_conformance.h, written by tools/ops/gen_function_schema.py
  * from the function lanes' capi/tests/function_conformance_<lane>.json, is replayed case by case by `replay_case`
- * (the struct below is its contract: the lane P3-F0 RESULT, SHARED NEEDS for R2).
+ * (the struct below is its contract: the lane P3-F0 RESULT, SHARED NEEDS for R2). ABI 11 (lane W2-CAPI): every lane's
+ * case file is replayed, with the case forms the function audits added (an array's rank and extents above 2, an exact
+ * TEXT expectation, the field's dtype, a repeated key for an ARRAY LIST item, complex fields read as their parts, a
+ * RESULT field that is no visible output); without the generated header the part prints SKIP and why.
  *
  *   cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o build/capi/function_smoke capi/tests/function_smoke.c \
  *      -L build/capi -lmojolearn_core -Wl,-rpath,"$PWD/build/capi" -lm && build/capi/function_smoke
@@ -138,6 +141,14 @@ typedef struct {
     const int64_t *expect_counts;
     const double *expect_tolerances;
     const char *refusal;           /* NULL: the call succeeds; else it is refused with exactly this text */
+    /* ABI 11 (lane W2-CAPI, in W2-GEN's order: wiring-contracts.md "W2-GEN" A, Cases; a case without them leaves them
+       NULL, so a header generated before them still compiles and replays): */
+    const int64_t *ranks;          /* per array its rank (a case "shape" of rank 3 .. 8: audit-p3-f6b S-CASE-RANK), NULL:
+                                      every array is ranked from rows / cols */
+    const int64_t *const *shapes;  /* per array its extents, or NULL for an array ranked from rows / cols */
+    const char *const *etexts;     /* per expectation its exact TEXT (a TEXT field compared byte for byte up to its
+                                      first NUL: THE ONE LIST row 5), or NULL */
+    const int64_t *edtypes;        /* per expectation the field's MOJOLEARN_DTYPE_* the RESULT must answer, or -1 */
 } mojolearn_function_case;
 
 #if defined(__has_include)
@@ -178,6 +189,14 @@ static int64_t call_case(int64_t function, const mojolearn_function_case *c, dou
     CHECK(c->n_arrays <= FS_MAX_ARRAYS, "%s: %lld arrays, the runner holds %d", c->function, (long long)c->n_arrays,
           FS_MAX_ARRAYS);
     ranked(c->n_arrays, c->rows, c->cols, &r);
+    /* ABI 11: an array whose case gives its rank and extents (rank above 2, audit-p3-f6b S-CASE-RANK) is passed so; a
+       repeated key is an ARRAY LIST item (the core takes it in order), a TEXT array is [values, bytes] (rows / cols) */
+    for (int64_t i = 0; c->ranks != NULL && i < c->n_arrays && i < FS_MAX_ARRAYS; i++) {
+        if (c->shapes != NULL && c->shapes[i] != NULL) {
+            r.ranks[i] = c->ranks[i];
+            r.shapes[i] = c->shapes[i];
+        }
+    }
     return mojolearn_function_call(function, c->n_values, c->keys, c->kinds, c->numbers, c->integers, c->texts,
                                    c->tuples, NULL, c->n_arrays, c->array_keys, c->arrays, r.ranks, r.shapes,
                                    c->dtypes, 0, NULL, NULL, NULL, NULL, values, 64, result);
@@ -189,8 +208,10 @@ static double *read_output(int64_t function, const char *name, const double *val
                            int64_t *count) {
     int64_t kind = -1, scalar_at = -1;
     *count = 0;
-    if (output_index(function, name, &kind, &scalar_at) < 0) return NULL;
-    if (kind == MOJOLEARN_OUTPUT_KIND_SCALAR && scalar_at >= 0) {
+    /* a visible scalar comes from `values`; everything else is a RESULT field read by name (ABI 11: also a field that
+       is no visible output: an ARRAY LIST's per-item "<list>_<output>_<i>", an entry-minted "lin0.weight") */
+    if (output_index(function, name, &kind, &scalar_at) >= 0 && kind == MOJOLEARN_OUTPUT_KIND_SCALAR
+        && scalar_at >= 0) {
         double *one = malloc(sizeof(double));
         one[0] = values[scalar_at];
         *count = 1;
@@ -199,6 +220,8 @@ static double *read_output(int64_t function, const char *name, const double *val
     int64_t rows = 0, cols = 0, dtype = -1;
     if (mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype) != 0) return NULL;
     int64_t n = rows * (cols > 0 ? cols : 1);
+    /* ABI 11: a complex field is read into float64 as its (re, im) parts (the header's DTYPES: 2 x count) */
+    if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) n *= 2;
     double *buf = malloc(sizeof(double) * (size_t)(n > 0 ? n : 1));
     if (mojolearn_result_get(result, name, buf, (int64_t)sizeof(double) * n, MOJOLEARN_DTYPE_F64, &rows, &cols,
                              &dtype) != 0) {
@@ -233,6 +256,31 @@ static void replay_case(const mojolearn_function_case *c) {
     int64_t rc2 = call_case(function, c, again, &result2);
     CHECK(rc2 == 0, "%s (%s): the second call refused: %s", c->function, c->fixture, last_error());
     for (int64_t e = 0; e < c->n_expect; e++) {
+        if (c->edtypes != NULL && c->edtypes[e] >= 0) {
+            /* ABI 11: the field's dtype as the function's Python return has it (U8 / U32 / I8 / C64 / TEXT ...) */
+            int64_t r0 = 0, c0 = 0, t0 = -1;
+            int64_t got_kind = -1, at = -1;
+            if (!(output_index(function, c->expect_names[e], &got_kind, &at) >= 0
+                  && got_kind == MOJOLEARN_OUTPUT_KIND_SCALAR)) {
+                OK(mojolearn_result_get(result, c->expect_names[e], NULL, 0, -1, &r0, &c0, &t0));
+                CHECK(t0 == c->edtypes[e], "%s %s: dtype %lld, expected %lld (%s)", c->function, c->expect_names[e],
+                      (long long)t0, (long long)c->edtypes[e], c->fixture);
+            }
+        }
+        if (c->etexts != NULL && c->etexts[e] != NULL) {
+            /* ABI 11 (THE ONE LIST row 5): a TEXT field compared byte for byte up to its first NUL */
+            int64_t rows = 0, bytes = 0, dtype = -1;
+            OK(mojolearn_result_get(result, c->expect_names[e], NULL, 0, -1, &rows, &bytes, &dtype));
+            CHECK(dtype == MOJOLEARN_DTYPE_TEXT, "%s %s: dtype %lld, expected TEXT (%s)", c->function,
+                  c->expect_names[e], (long long)dtype, c->fixture);
+            char *text = calloc((size_t)(bytes > 0 ? bytes + 1 : 1), 1);
+            if (dtype == MOJOLEARN_DTYPE_TEXT && bytes > 0)
+                OK(mojolearn_result_get(result, c->expect_names[e], text, bytes, -1, &rows, &bytes, &dtype));
+            CHECK(strcmp(text, c->etexts[e]) == 0, "%s %s: text\n  got:  %s\n  want: %s\n  (%s)", c->function,
+                  c->expect_names[e], text, c->etexts[e], c->fixture);
+            free(text);
+            continue;
+        }
         int64_t count = 0, count2 = 0;
         double *got = read_output(function, c->expect_names[e], values, result, &count);
         double *got2 = rc2 == 0 ? read_output(function, c->expect_names[e], again, result2, &count2) : NULL;
@@ -516,8 +564,18 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "r2")) r2_case();
     if (!part || !strcmp(part, "roc")) roc_case();
 #ifdef HAVE_GENERATED_CASES
-    if (!part || !strcmp(part, "generated"))
+    /* EVERY capi/tests/function_conformance_<lane>.json (the generator writes them all into one header: metrics, f2a,
+       f2b, f3a, f3b, f6a, f6b, f9, graph, image, medimg, signal, neuralops, astro, pde, mcrisk, portfolio, optimize,
+       pharmadev, pharmacometrics, pharmacometrics_nmtran, model_selection, p3gbdt, biomed, new_csp, new_finance,
+       new_signal): one replay each, with the ABI 11 case forms (ranks above 2, texts, dtypes, lists) */
+    if (!part || !strcmp(part, "generated")) {
         for (int64_t i = 0; i < MOJOLEARN_FUNCTION_CASE_COUNT; i++) replay_case(&MOJOLEARN_FUNCTION_CASES[i]);
+        printf("function_smoke: replayed %lld generated cases\n", (long long)MOJOLEARN_FUNCTION_CASE_COUNT);
+    }
+#else
+    if (!part || !strcmp(part, "generated"))
+        printf("function_smoke: generated SKIP: capi/tests/function_conformance.h is not generated yet (RUN OWED: "
+               "python3 tools/ops/gen_function_schema.py)\n");
 #endif
     if (failures) {
         printf("function_smoke: %d FAILED\n", failures);
