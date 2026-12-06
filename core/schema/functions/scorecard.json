@@ -53,8 +53,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "n_features", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The number of features."},
-        {"name": "max_n_bins", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The bins' bound the tables are laid out by (the tables have max_n_bins + 3 columns)."},
+        {"name": "n_features", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of features."},
+        {"name": "max_n_bins", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The bins' bound the tables are laid out by (the tables have max_n_bins + 3 columns)."},
         {"name": "dtype", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Each feature's type, 'numerical' or 'categorical' (n_features values)."},
         {"name": "n_bins", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's number of bins (n_features,)."},
         {"name": "n_prebins", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Each feature's number of prebins (n_features,)."},
@@ -157,11 +157,11 @@
       ],
       "outputs": [
         {"name": "points", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The points, (n_features, max_n_bins + 3) in the columns of the binning tables."},
-        {"name": "factor", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The scaling factor."},
-        {"name": "offset", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The scaling offset."},
-        {"name": "min_log_odds", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The lowest log-odds over the bins."},
-        {"name": "max_log_odds", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The highest log-odds over the bins."},
-        {"name": "intercept_points", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The intercept term (intercept_based; else 0)."},
+        {"name": "factor", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The scaling factor."},
+        {"name": "offset", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The scaling offset."},
+        {"name": "min_log_odds", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The lowest log-odds over the bins."},
+        {"name": "max_log_odds", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The highest log-odds over the bins."},
+        {"name": "intercept_points", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The intercept term (intercept_based; else 0)."},
         {"name": "scaling_method", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The scaling_method as given: one value, or none for None."},
         {"name": "_points", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The points' words, (6 + max_n_bins + 3, n_features), column per feature: the points argument of scorecard_score."}
       ],
@@ -211,7 +211,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "psi", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The PSI."},
+        {"name": "psi", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The PSI."},
         {"name": "edges", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The interior edges (n_edges,)."},
         {"name": "expected_count", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Expected records per bin, the missing bin last (n_edges + 2,)."},
         {"name": "actual_count", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "Actual records per bin."},
@@ -338,21 +338,21 @@
         {"name": "pvalues", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Their p-values."},
         {"name": "_conf_int", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "conf_int() at alpha, (n_params, 2)."},
         {"name": "_cov_params", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "cov_params(), (n_params, n_params)."},
-        {"name": "_alpha", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The alpha of the stored intervals."},
+        {"name": "_alpha", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The alpha of the stored intervals."},
         {"name": "exog_names", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The parameters' names: 'const' with an intercept, then 'x1', 'x2', ... (n_params values)."},
-        {"name": "llf", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The log-likelihood."},
-        {"name": "llnull", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The constant-only model's log-likelihood."},
-        {"name": "llr", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The likelihood-ratio statistic."},
-        {"name": "llr_pvalue", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "Its p-value."},
-        {"name": "prsquared", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "McFadden's pseudo R-squared."},
-        {"name": "aic", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "Akaike's information criterion."},
-        {"name": "bic", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Bayesian information criterion."},
-        {"name": "df_model", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The model's degrees of freedom: the parameters less one (statsmodels' rank(exog) - 1)."},
-        {"name": "df_resid", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The residual degrees of freedom."},
-        {"name": "nobs", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The number of observations."},
-        {"name": "k_constant", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "1 with an intercept, else 0."},
+        {"name": "llf", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The log-likelihood."},
+        {"name": "llnull", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The constant-only model's log-likelihood."},
+        {"name": "llr", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The likelihood-ratio statistic."},
+        {"name": "llr_pvalue", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Its p-value."},
+        {"name": "prsquared", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "McFadden's pseudo R-squared."},
+        {"name": "aic", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Akaike's information criterion."},
+        {"name": "bic", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Bayesian information criterion."},
+        {"name": "df_model", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The model's degrees of freedom: the parameters less one (statsmodels' rank(exog) - 1)."},
+        {"name": "df_resid", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The residual degrees of freedom."},
+        {"name": "nobs", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of observations."},
+        {"name": "k_constant", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1 with an intercept, else 0."},
         {"name": "cov_type", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The covariance estimator as given (one value)."},
-        {"name": "penalized", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "1 for an L2-penalized fit, else 0."}
+        {"name": "penalized", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1 for an L2-penalized fit, else 0."}
       ],
       "conformance": {"refusal": {"param": "cov_type", "kind": "str", "value": "HC3", "text": "NotImplementedError: logistic_inference: cov_type 'HC3' is not supported"}}
     }

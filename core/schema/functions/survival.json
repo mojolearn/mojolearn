@@ -30,16 +30,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "test_statistic", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The chi-square statistic."},
-        {"name": "p_value", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "Its chi-square tail (float64)."},
-        {"name": "degrees_of_freedom", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "1."},
-        {"name": "t_0", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The truncation time as given (-1 for none)."},
-        {"name": "n_groups", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "2."},
+        {"name": "test_statistic", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The chi-square statistic."},
+        {"name": "p_value", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Its chi-square tail (float64)."},
+        {"name": "degrees_of_freedom", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1."},
+        {"name": "t_0", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The truncation time as given (-1 for none)."},
+        {"name": "n_groups", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "2."},
         {"name": "test_name", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "lifelines' test name: 'logrank_test', the weighting's name in place of 'logrank' ('Wilcoxon_test', 'Tarone-Ware_test', 'Peto_test', 'Flemington-Harrington_test'); one value."},
         {"name": "null_distribution", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'chi squared' (one value)."},
         {"name": "weightings", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The weightings as given: one value, or none for None."},
-        {"name": "p", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
-        {"name": "q", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
+        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
+        {"name": "q", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
       ],
       "conformance": {"refusal": {"param": "weightings", "kind": "str", "value": "gehan", "text": "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'"}}
     },
@@ -68,16 +68,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "test_statistic", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The chi-square statistic."},
-        {"name": "p_value", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "Its chi-square tail (float64)."},
-        {"name": "degrees_of_freedom", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The groups less one."},
-        {"name": "t_0", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The truncation time as given (-1 for none)."},
-        {"name": "n_groups", "kind": "scalar", "dtype": "I64", "entry": true, "doc": "The number of groups compared."},
+        {"name": "test_statistic", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The chi-square statistic."},
+        {"name": "p_value", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Its chi-square tail (float64)."},
+        {"name": "degrees_of_freedom", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The groups less one."},
+        {"name": "t_0", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The truncation time as given (-1 for none)."},
+        {"name": "n_groups", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of groups compared."},
         {"name": "test_name", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "lifelines' test name: 'multivariate_logrank_test', the weighting's name in place of 'logrank'; one value."},
         {"name": "null_distribution", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'chi squared' (one value)."},
         {"name": "weightings", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The weightings as given: one value, or none for None."},
-        {"name": "p", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
-        {"name": "q", "kind": "scalar", "dtype": "F64", "entry": true, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
+        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Fleming-Harrington p (that weighting only: the field is absent otherwise)."},
+        {"name": "q", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The Fleming-Harrington q (that weighting only: the field is absent otherwise)."}
       ],
       "conformance": {"refusal": {"param": "weightings", "kind": "str", "value": "gehan", "text": "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'"}}
     },
