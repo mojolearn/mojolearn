@@ -105,7 +105,19 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 8
+#define MOJOLEARN_CORE_ABI_VERSION 9
+/* 9 (2026-12-06, lane P3-W1, ONE BUMP for pass 3): nested estimators as STATE HANDLES (MOJOLEARN_VALUE_ESTIMATOR 8,
+ * _ESTIMATOR_LIST 9, MOJOLEARN_HANDLE_DROP / _PASSTHROUGH, the `handles` argument: mojolearn_estimator_new_with_handles,
+ * mojolearn_estimator_set_params / _get_param / _grid / _folds); mojolearn_member_call_named (a method's keywords, by
+ * name or in its order; several outputs; methods without X; data-sized outputs in a RESULT handle);
+ * mojolearn_estimator_method_output; list and text attributes (mojolearn_estimator_attribute_items / _item,
+ * MOJOLEARN_DTYPE_TEXT 5; mojolearn_estimator_attribute answers 5 for a text attribute); a fitted state's warnings as
+ * text (mojolearn_estimator_notice; MOJOLEARN_NOTICE_* in mojolearn_estimators.h); THE FUNCTIONS (mojolearn_function_*:
+ * every array and output of rank 0 .. 8 with its shape) and RESULT handles (mojolearn_result_*); the pass-3 family
+ * numbers 44 .. 61 (MOJOLEARN_FAMILY_COUNT 62; 44 and 45 were spares); MOJOLEARN_CAN_NOTICES; the neural surface's
+ * words, read from wave 2 on and refused in words before (MOJOLEARN_VALUE_TENSORS 10, MOJOLEARN_DTYPE_F16 6 / _BF16 7,
+ * MOJOLEARN_ARRAY_INOUT, a member method's array block); a state another state holds (a decode session's block) is
+ * freed when its last holder goes. Every ABI 8 function keeps its signature and meaning. */
 /* 8 (2026-12-06, lane SCHEMA-READER, ONE BUMP for all of it; docs/plans/SCHEMA_READER_SPEC.md 2.4): value kinds
  * MOJOLEARN_VALUE_ARRAY 6 and MOJOLEARN_VALUE_DICT 7 (their encoding below); MOJOLEARN_INPUT_CLASSES / _EXOG /
  * _LENGTHS / _NO_X / _X3 / _SCALARS; mojolearn_estimator_method answers `*query` (after *role); mojolearn_member_call's
@@ -192,6 +204,16 @@ extern "C" {
 #define MOJOLEARN_DTYPE_I32 2
 #define MOJOLEARN_DTYPE_I64 3
 #define MOJOLEARN_DTYPE_U8 4
+/* ABI 9: UTF-8 TEXT values, each followed by a NUL byte (a text attribute: its bytes are the values one after the
+ * other; core/member_schema_types.mojo SCHEMA_DTYPE_TEXT). */
+#define MOJOLEARN_DTYPE_TEXT 5
+/* ABI 9: half-precision words of the neural surface (float16, bfloat16: a session's tensors, a model's
+ * safetensors; wave 2). Refused in words by every call that does not read them. */
+#define MOJOLEARN_DTYPE_F16 6
+#define MOJOLEARN_DTYPE_BF16 7
+/* ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
+ * array in place during the call (an optimizer step's parameters); it must then be float32, row-major. */
+#define MOJOLEARN_ARRAY_INOUT 512
 /* Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
  * Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
  * X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
@@ -251,6 +273,8 @@ extern "C" {
 #define MOJOLEARN_CAN_SAMPLE_WEIGHT 4096
 #define MOJOLEARN_CAN_CLASSIFIER 524288
 #define MOJOLEARN_CAN_MULTI_OUTPUT 1048576
+/* ABI 9: a fit of this kind may leave warnings (mojolearn_estimator_notice reads them as text) */
+#define MOJOLEARN_CAN_NOTICES 134217728
 #define MOJOLEARN_BORROWS_FIT 67108864
 #define MOJOLEARN_GIL_FREE 268435456
 
@@ -345,6 +369,25 @@ extern "C" {
  * the n values. Both borrowed for the call. */
 #define MOJOLEARN_VALUE_ARRAY 6
 #define MOJOLEARN_VALUE_DICT 7
+/* ABI 9: A NESTED ESTIMATOR is a STATE HANDLE of this library (an estimator made by name: a meta-estimator's
+ * `estimator`, a search's base estimator, a splitter given as `cv`, a make_scorer specification). An ESTIMATOR value
+ * is integers[i], the handle (0 is refused; Python's None is MOJOLEARN_VALUE_NONE). An ESTIMATOR_LIST value is
+ * integers[i] the count n and handles[i] its n handles (int64: a handle has 64 bits, so it never travels as a double),
+ * each a handle or MOJOLEARN_HANDLE_DROP ('drop') / MOJOLEARN_HANDLE_PASSTHROUGH ('passthrough') where the parameter
+ * takes them; texts[i] the n names joined by "\x1f" for a list of (name, estimator) pairs, NULL for a plain list.
+ * The meta-estimator CLONES each nested estimator's settings when it is made, as scikit-learn clones at fit: the
+ * caller may free its nested handles at once, and a later change of a nested state does not reach the
+ * meta-estimator. A handle of another loaded library (another column or mode), a freed handle or a made-up one is
+ * refused in words. These values travel only through the calls that take `handles`
+ * (mojolearn_estimator_new_with_handles, mojolearn_member_call_named, mojolearn_function_call / _outputs,
+ * mojolearn_estimator_set_params); elsewhere they are refused in words. */
+#define MOJOLEARN_VALUE_ESTIMATOR 8
+#define MOJOLEARN_VALUE_ESTIMATOR_LIST 9
+/* ABI 9: n tensor ids of a neural session (integers[i] the count, handles[i] the ids): the neural surface's value
+ * kind, read from wave 2 on; refused in words before. */
+#define MOJOLEARN_VALUE_TENSORS 10
+#define MOJOLEARN_HANDLE_DROP -1
+#define MOJOLEARN_HANDLE_PASSTHROUGH -2
 
 /* ---- methods and attributes (core/member_schema_types.mojo SCHEMA_INPUT_* / _OUTPUT_* / _ROLE_*) ----- */
 /* A method's inputs, a mask: X (float32 rows x features), y (float32 targets; with Y_CODES int32 class codes
@@ -374,6 +417,28 @@ extern "C" {
 #define MOJOLEARN_ROLE_VALUES 0
 #define MOJOLEARN_ROLE_CLASS_CODES 1
 #define MOJOLEARN_ROLE_CLUSTER_LABELS 2
+
+/* ---- functions (core/function_call.mojo FUNCTION_*; ABI 9) ------------------------------------- */
+/* An output's kind (mojolearn_function_output *kind): one number (into `values`), an array whose shape the inputs
+ * give (into its dst, or kept in the RESULT when no dst is given), data whose size is known only after the call
+ * (kept in the RESULT). */
+#define MOJOLEARN_OUTPUT_KIND_SCALAR 0
+#define MOJOLEARN_OUTPUT_KIND_ARRAY 1
+#define MOJOLEARN_OUTPUT_KIND_DATA 2
+/* The dtypes an array of a function takes as given (mojolearn_function_array *dtypes, a mask); LABELS: any numeric
+ * dtype, read as labels. */
+#define MOJOLEARN_FUNCTION_DTYPE_F32 1
+#define MOJOLEARN_FUNCTION_DTYPE_F64 2
+#define MOJOLEARN_FUNCTION_DTYPE_I32 4
+#define MOJOLEARN_FUNCTION_DTYPE_I64 8
+#define MOJOLEARN_FUNCTION_DTYPE_LABELS 64
+/* The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
+ * answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2. */
+#define MOJOLEARN_FUNCTION_RANK_MAX 8
+#define MOJOLEARN_FUNCTION_RANK_1_OR_2 12
+/* mojolearn_function_outputs writes, per visible output, its rank, its dtype and MOJOLEARN_FUNCTION_RANK_MAX extents
+ * (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words). */
+#define MOJOLEARN_FUNCTION_SIZE_WORDS 10
 
 /* ---- info ------------------------------------------------------------------------------------- */
 
