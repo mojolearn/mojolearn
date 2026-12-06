@@ -250,7 +250,7 @@
       "doc": "Spectral embedding for non-linear dimensionality reduction.",
       "signature": ["n_components", "*", "affinity", "random_state", "n_neighbors", "gamma", "eigen_solver", "eigen_tol", "n_jobs", "verbose"],
       "words": 15,
-      "fixed": {"0": 1.0},
+      "fixed": {"0": 1.0, "7": -1.0, "12": 1.0, "13": 1.0},
       "params": [
         {
           "name": "affinity",

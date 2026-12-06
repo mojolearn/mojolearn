@@ -1,0 +1,91 @@
+{
+  "module": "",
+  "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 3 public ANN functions of the top-level module (refine, knn_graph, neighbors_graph: bindings/mojolearn/_ann_refine.py, _ann_knn_graph.py) through the generic C function call, on the typed entry core/graph_fn_entry.mojo (ops 12-14: the door's sequence on the column's ANN and UMAP operations entries).",
+  "note": "The four ANN index classes (IVFPQIndex, CagraIndex, IVFSQIndex, IVFRaBitQIndex) are estimators: lane M-NBR's (core/schema/ann.json is M-NBR's ESTIMATOR schema file; this file is core/schema/functions/ann.json, the functions only). X of knn_graph / neighbors_graph may be a CSR descriptor, made dense once as the door makes a SciPy X dense.",
+  "functions": [
+    {
+      "name": "refine",
+      "python": "bindings/mojolearn/_ann_refine.py",
+      "doc": "Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.",
+      "signature": ["dataset", "queries", "candidates", "k", "numeric_mode", "metric", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 12, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "m": {"int": 3}, "c": {"int": 4}, "k0": {"int": 5}, "k": null},
+      "dim_params": {"k": {"int": 6}},
+      "mismatch_text": "mojolearn refine: queries have {got} features, the dataset has {expected}",
+      "arrays": [
+        {"name": "dataset", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "Input dataset or queries contains NaN or infinity (refine).", "doc": "The indexed rows, read as float32."},
+        {"name": "queries", "role": "queries", "dtypes": ["F32"], "cast": "F32", "shape": "[m,d]", "pack": {"address": 1}, "finite_text": "Input dataset or queries contains NaN or infinity (refine).", "doc": "Query rows, read as float32."},
+        {"name": "candidates", "role": "ids", "dtypes": ["I32", "I64", "F32", "F64"], "shape": "[c,k0]", "pack": {"address": 2}, "dtype_pack": {"int": 0}, "doc": "Candidate row ids, (n_queries, n_candidates), int32 or int64 (int32 read in place); a float array is refused in the door's words; ids outside [0, n) are skipped."}
+      ],
+      "params": [
+        {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 6}, "kind_texts": ["", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}", "TypeError: mojolearn refine: k must be an int, got {type}"], "stage": "fit_data", "value": "int", "doc": "Number of neighbors to return per query."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "metric", "type": "enum", "default": "sqeuclidean", "pack": {"int": 7}, "spellings": {"sqeuclidean": 0, "euclidean": 1}, "enum_text": "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got {repr}", "kind_texts": ["TypeError: mojolearn refine: metric must be an exact native string", "TypeError: mojolearn refine: metric must be an exact native string", "TypeError: mojolearn refine: metric must be an exact native string", "", "TypeError: mojolearn refine: metric must be an exact native string"], "stage": "construct", "value": "str", "doc": "'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[m,k]", "pack": {"address": 5}, "capacity": {"int": 8}, "doc": "Exact distances, ascending; inf where a query has fewer than k valid candidates."},
+        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[m,k]", "pack": {"address": 6}, "capacity": {"int": 9}, "doc": "Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates."}
+      ],
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "inner_product", "text": "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"}}
+    },
+    {
+      "name": "knn_graph",
+      "python": "bindings/mojolearn/_ann_knn_graph.py",
+      "doc": "The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation.",
+      "signature": ["X", "n_neighbors", "*", "method", "n_lists", "n_probes", "random_state", "metric", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 13, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "k": null},
+      "dim_params": {"k": {"int": 3}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "Input X contains NaN or infinity (knn_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "exact", "pack": {"int": 4}, "spellings": {"exact": 0, "ivf": 1}, "enum_text": "ValueError: mojolearn knn_graph: method must be 'exact' or 'ivf', got {repr}", "kind_texts": ["TypeError: mojolearn knn_graph: method must be a string", "TypeError: mojolearn knn_graph: method must be a string", "TypeError: mojolearn knn_graph: method must be a string", "", "TypeError: mojolearn knn_graph: method must be a string"], "stage": "construct", "value": "str", "doc": "'exact' or 'ivf' (k-means lists, n_probes of them searched per row)."},
+        {"name": "metric", "type": "enum", "default": "sqeuclidean", "pack": {"int": 8}, "spellings": {"sqeuclidean": 0, "euclidean": 1}, "enum_text": "ValueError: mojolearn knn_graph: metric must be 'sqeuclidean' or 'euclidean', got {repr}", "kind_texts": ["TypeError: mojolearn knn_graph: metric must be a string", "TypeError: mojolearn knn_graph: metric must be a string", "TypeError: mojolearn knn_graph: metric must be a string", "", "TypeError: mojolearn knn_graph: metric must be a string"], "stage": "construct", "value": "str", "doc": "Squared euclidean distances or their roots; the neighbors are the same."},
+        {"name": "n_neighbors", "type": "number", "default": 15, "pack": {"int": 3}, "kind_texts": ["", "TypeError: mojolearn knn_graph: n_neighbors must be an int, got {type}", "TypeError: mojolearn knn_graph: n_neighbors must be an int, got {type}", "TypeError: mojolearn knn_graph: n_neighbors must be an int, got {type}", "TypeError: mojolearn knn_graph: n_neighbors must be an int, got {type}"], "stage": "fit_x", "value": "int", "doc": "Neighbors per row, in [1, n_samples - 1]."},
+        {"name": "n_lists", "type": "number", "default": null, "pack": {"int": 5}, "none": -1, "kind_texts": ["", "TypeError: mojolearn knn_graph: n_lists must be an int, got {type}", "TypeError: mojolearn knn_graph: n_lists must be an int, got {type}", "TypeError: mojolearn knn_graph: n_lists must be an int, got {type}", ""], "stage": "fit_x", "value": "int|None", "doc": "k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384]."},
+        {"name": "n_probes", "type": "number", "default": null, "pack": {"int": 6}, "none": -1, "kind_texts": ["", "TypeError: mojolearn knn_graph: n_probes must be an int, got {type}", "TypeError: mojolearn knn_graph: n_probes must be an int, got {type}", "TypeError: mojolearn knn_graph: n_probes must be an int, got {type}", ""], "stage": "fit_x", "value": "int|None", "doc": "Lists searched per row, at most n_lists; None: min(16, n_lists)."},
+        {"name": "random_state", "type": "number", "default": 0, "pack": {"int": 7}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: mojolearn knn_graph: random_state must be an int, got {type}", "TypeError: mojolearn knn_graph: random_state must be an int, got {type}", "TypeError: mojolearn knn_graph: random_state must be an int, got {type}", ""], "stage": "fit_x", "value": "int|None", "doc": "Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "array", "dtype": "F32", "shape": "[n,k]", "pack": {"address": 5}, "capacity": {"int": 9}, "doc": "Distance from each row to each of its neighbors, ascending."},
+        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[n,k]", "pack": {"address": 6}, "capacity": {"int": 10}, "doc": "Row ids of the neighbors (int32)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "hnsw", "text": "ValueError: mojolearn knn_graph: method must be 'exact' or 'ivf', got 'hnsw'"}}
+    },
+    {
+      "name": "neighbors_graph",
+      "python": "bindings/mojolearn/_ann_knn_graph.py",
+      "doc": "The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors graphs).",
+      "signature": ["X", "n_neighbors", "*", "method", "n_lists", "n_probes", "random_state", "set_op_mix_ratio", "local_connectivity", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 14, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "finite_text": "Input X contains NaN or infinity (neighbors_graph).", "doc": "The rows, read as float32 (a CSR X made dense once); must be finite."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "exact", "pack": {"int": 4}, "spellings": {"exact": 0, "ivf": 1}, "enum_text": "ValueError: mojolearn neighbors_graph: method must be 'exact' or 'ivf', got {repr}", "kind_texts": ["TypeError: mojolearn neighbors_graph: method must be a string", "TypeError: mojolearn neighbors_graph: method must be a string", "TypeError: mojolearn neighbors_graph: method must be a string", "", "TypeError: mojolearn neighbors_graph: method must be a string"], "stage": "construct", "value": "str", "doc": "'exact' or 'ivf' (the approximate search of knn_graph)."},
+        {"name": "n_neighbors", "type": "number", "default": 15, "pack": {"int": 3}, "kind_texts": ["", "TypeError: mojolearn neighbors_graph: n_neighbors must be an int, got {type}", "TypeError: mojolearn neighbors_graph: n_neighbors must be an int, got {type}", "TypeError: mojolearn neighbors_graph: n_neighbors must be an int, got {type}", "TypeError: mojolearn neighbors_graph: n_neighbors must be an int, got {type}"], "stage": "fit_x", "value": "int", "doc": "Neighborhood size counting the row itself, in [2, n_samples]."},
+        {"name": "n_lists", "type": "number", "default": null, "pack": {"int": 5}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: mojolearn neighbors_graph: n_lists must be an int, got {type}", "TypeError: mojolearn neighbors_graph: n_lists must be an int, got {type}", "TypeError: mojolearn neighbors_graph: n_lists must be an int, got {type}", ""], "stage": "fit_x", "value": "int|None", "doc": "k-means lists for 'ivf' (None or in [1, n_samples])."},
+        {"name": "n_probes", "type": "number", "default": null, "pack": {"int": 6}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: mojolearn neighbors_graph: n_probes must be an int, got {type}", "TypeError: mojolearn neighbors_graph: n_probes must be an int, got {type}", "TypeError: mojolearn neighbors_graph: n_probes must be an int, got {type}", ""], "stage": "fit_x", "value": "int|None", "doc": "Lists searched per row (None or >= 1, at most n_lists)."},
+        {"name": "random_state", "type": "number", "default": 0, "pack": {"int": 7}, "none": -9223372036854775808, "kind_texts": ["", "TypeError: mojolearn neighbors_graph: random_state must be an int, got {type}", "TypeError: mojolearn neighbors_graph: random_state must be an int, got {type}", "TypeError: mojolearn neighbors_graph: random_state must be an int, got {type}", ""], "stage": "fit_x", "value": "int|None", "doc": "Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows."},
+        {"name": "set_op_mix_ratio", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn neighbors_graph: set_op_mix_ratio must be a float, got {type}", "TypeError: mojolearn neighbors_graph: set_op_mix_ratio must be a float, got {type}", "TypeError: mojolearn neighbors_graph: set_op_mix_ratio must be a float, got {type}"], "stage": "fit_x", "value": "float|int", "doc": "Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1]."},
+        {"name": "local_connectivity", "type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn neighbors_graph: local_connectivity must be a float, got {type}", "TypeError: mojolearn neighbors_graph: local_connectivity must be a float, got {type}", "TypeError: mojolearn neighbors_graph: local_connectivity must be a float, got {type}"], "stage": "fit_x", "value": "float|int", "doc": "Nearest neighbors assumed locally connected (>= 0)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "distances", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "CSR of the euclidean distances from each row to its n_neighbors - 1 nearest other rows, ascending within a row (Python's (indptr int64, indices int32, data float32) tuple)."},
+        {"name": "connectivities", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,n]", "doc": "CSR of the symmetric fuzzy simplicial set (UMAP's graph_ for the same rows), columns ascending within a row."}
+      ],
+      "conformance": {"refusal": {"param": "set_op_mix_ratio", "kind": "str", "value": "half", "text": "TypeError: mojolearn neighbors_graph: set_op_mix_ratio must be a float, got str"}}
+    }
+  ]
+}
