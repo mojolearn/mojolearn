@@ -950,7 +950,7 @@ function _call!(m, h, s, xa, ya, wa, kw::_Named, out, oc, dst_dtype, flags, valu
                 result = Ref{Int64}(0)
                 GC.@preserve shape dsts ranks dtypes begin
                     shapes = Ptr{Int64}[pointer(shape)]
-                    GC.@preserve shapes _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
+                    GC.@preserve shapes begin _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
                         rc = ccall(_fp_member_call_named[], Int64,
                                    (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
                                     Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
@@ -963,7 +963,7 @@ function _call!(m, h, s, xa, ya, wa, kw::_Named, out, oc, dst_dtype, flags, valu
                                    tuples, handles, 0, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL, ndst, dsts, ranks,
                                    shapes, dtypes, flags, vp, result)
                         _check("call_named", rc)
-                    end
+                    end end
                 end
                 # an offered method has one output written into `out`; a RESULT it kept would be freed here
                 result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])
@@ -1373,7 +1373,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             kp = Ptr{UInt8}[pointer(k) for k in akeys]
             dp = Ptr{Cvoid}[_data_ptr(d) for d in adata]
             sp = Ptr{Int64}[pointer(s) for s in ashapes]
-            GC.@preserve kp dp sp _with_named(v) do n, keys, kinds, numbers, integers, texts, tuples, handles
+            GC.@preserve kp dp sp sshapes begin _with_named(v) do n, keys, kinds, numbers, integers, texts, tuples, handles
                 rc = ccall(_fp_function_outputs[], Int64,
                            (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
                             Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Ptr{Int64}},
@@ -1403,7 +1403,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                                aranks, sp, adtypes, no, op, dranks, shp, ddtypes, values_out, no, result)
                     _check("function_call", rc)
                 end
-            end
+            end end
         end
         try
             scalar = 0
