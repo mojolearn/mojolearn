@@ -196,6 +196,31 @@ static void p3xcl_partial(const float *fx) {
     OK(mojolearn_member_free(f2, s2));
 }
 
+/* audit M-XCL: rows x cols of BayesianGaussianMixture's covariance_type-shaped attributes, as the door's PACK shapes
+ * them (bindings/member_xcluster_public_door.mojo:1283-1310, mixture/mixture_door_run.mojo `mixture_by_type_shape`):
+ * covariances_ and precisions_cholesky_ (cov_r x cov_c), covariance_prior_, degrees_of_freedom_,
+ * weight_concentration_ */
+static void p3xcl_bgmm_shapes(int64_t state, int64_t cov_r, int64_t cov_c, int64_t prior_r, int64_t prior_c,
+                              int64_t dof_r, int64_t dof_c, int64_t wc_r, int64_t wc_c) {
+    const char *est = "BayesianGaussianMixture";
+    int64_t r = 0, c = 0;
+    p3xcl_shape(est, state, "covariances_", &r, &c);
+    CHECK(r == cov_r && c == cov_c, "%s.covariances_ is %lld x %lld, want %lld x %lld", est, (long long)r,
+          (long long)c, (long long)cov_r, (long long)cov_c);
+    p3xcl_shape(est, state, "precisions_cholesky_", &r, &c);
+    CHECK(r == cov_r && c == cov_c, "%s.precisions_cholesky_ is %lld x %lld, want %lld x %lld", est, (long long)r,
+          (long long)c, (long long)cov_r, (long long)cov_c);
+    p3xcl_shape(est, state, "covariance_prior_", &r, &c);
+    CHECK(r == prior_r && c == prior_c, "%s.covariance_prior_ is %lld x %lld, want %lld x %lld", est, (long long)r,
+          (long long)c, (long long)prior_r, (long long)prior_c);
+    p3xcl_shape(est, state, "degrees_of_freedom_", &r, &c);
+    CHECK(r == dof_r && c == dof_c, "%s.degrees_of_freedom_ is %lld x %lld, want %lld x %lld", est, (long long)r,
+          (long long)c, (long long)dof_r, (long long)dof_c);
+    p3xcl_shape(est, state, "weight_concentration_", &r, &c);
+    CHECK(r == wc_r && c == wc_c, "%s.weight_concentration_ is %lld x %lld, want %lld x %lld", est, (long long)r,
+          (long long)c, (long long)wc_r, (long long)wc_c);
+}
+
 /* ---- 2. the array parameters as the member's data words (core/xcluster_schema.mojo hooks) */
 static const double p3xcl_starts[6] = {0.0, 0.0, 0.0, 10.0, 10.0, 10.0};
 
@@ -272,7 +297,29 @@ static void p3xcl_arrays(const float *fx) {
         int64_t r = 0, c = 0;
         p3xcl_shape("BayesianGaussianMixture", state, "mean_prior_", &r, &c);
         CHECK(r * c == 3, "BayesianGaussianMixture.mean_prior_ holds %lld values", (long long)(r * c));
+        /* audit M-XCL: the five covariance_type-shaped attributes, SERVED in the door's PACK shapes
+         * (bindings/member_xcluster_public_door.mojo:1283-1310): 'full' and 'dirichlet_process' (the defaults) */
+        p3xcl_bgmm_shapes(state, 2, 9, 3, 3, 1, 2, 2, 2);
         p3xcl_attributes("BayesianGaussianMixture", state);
+        OK(mojolearn_member_free(family, state));
+    }
+    /* audit M-XCL: 'tied' (degrees_of_freedom_ a float, the covariances d x d) and 'spherical' with
+     * 'dirichlet_distribution' (one concentration row, the covariance prior a float, the covariances (k,)) */
+    p3xcl_params bt = {2, {"n_components", "covariance_type"}, {P3XCL_I, P3XCL_T}, {0, 0}, {2, 0}, {NULL, "tied"},
+                       {NULL, NULL}};
+    OK(p3xcl_new("BayesianGaussianMixture", &bt, &family, &state));
+    if (state) {
+        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
+        p3xcl_bgmm_shapes(state, 3, 3, 3, 3, 1, 1, 2, 2);
+        OK(mojolearn_member_free(family, state));
+    }
+    p3xcl_params bs = {3, {"n_components", "covariance_type", "weight_concentration_prior_type"},
+                       {P3XCL_I, P3XCL_T, P3XCL_T}, {0, 0, 0}, {2, 0, 0}, {NULL, "spherical", "dirichlet_distribution"},
+                       {NULL, NULL, NULL}};
+    OK(p3xcl_new("BayesianGaussianMixture", &bs, &family, &state));
+    if (state) {
+        OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, NULL, 0, 0, 0, 0, 0, NULL, 0, 0));
+        p3xcl_bgmm_shapes(state, 1, 2, 1, 1, 1, 2, 1, 2);
         OK(mojolearn_member_free(family, state));
     }
     /* a mean prior of another size: mixture/mixture_door_run.mojo `mixture_mean_prior_size` */
@@ -342,6 +389,58 @@ static void p3xcl_new_kinds(const float *fx) {
         CHECK(rc != 0, "Harmony: reference_values=5.0 matching no label was not refused");
         if (rc != 0) EXPECT_TEXT("ValueError: Harmony: reference_values matches no batch label");
         OK(mojolearn_member_free(family, state));
+    }
+    /* audit M-XCL: TEXT batches (W1b's form: NUL-ended values packed in one buffer, row-major), classes 0: one text
+     * covariate with a TEXT reference_values label (the door's py_contains of a str, bindings/harmony_native_door.mojo
+     * :100-129), the same reference absent from the labels, and two text covariates (refused before) */
+    {
+        static char one_text[P3XCL_ROWS * 3];
+        static char two_text[P3XCL_ROWS * 2 * 3];
+        int at = 0, at2 = 0;
+        for (int i = 0; i < P3XCL_ROWS; i++) {
+            one_text[at++] = 'g';
+            one_text[at++] = (char)('0' + MOJOLEARN_CONFORMANCE_Y_CODES[i]);
+            one_text[at++] = '\0';
+            two_text[at2++] = 'g';
+            two_text[at2++] = (char)('0' + MOJOLEARN_CONFORMANCE_Y_CODES[i]);
+            two_text[at2++] = '\0';
+            two_text[at2++] = 't';
+            two_text[at2++] = (char)('0' + (i % 2));
+            two_text[at2++] = '\0';
+        }
+        p3xcl_params ht = {3, {"n_clusters", "reference_values", "random_state"}, {P3XCL_I, P3XCL_T, P3XCL_I},
+                           {0, 0, 0}, {2, 0, 0}, {NULL, "g0", NULL}, {NULL, NULL, NULL}};
+        OK(p3xcl_new("Harmony", &ht, &family, &state));
+        if (state) {
+            OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, one_text, P3XCL_ROWS, 1, MOJOLEARN_DTYPE_TEXT, 0,
+                         0, NULL, 0, 0));
+            int64_t r = 0, c = 0;
+            p3xcl_shape("Harmony", state, "embedding_", &r, &c);
+            CHECK(r == P3XCL_ROWS && c == P3XCL_COLS, "Harmony(text batch).embedding_ is %lld x %lld", (long long)r,
+                  (long long)c);
+            OK(mojolearn_member_free(family, state));
+        }
+        p3xcl_params hx = {1, {"reference_values"}, {P3XCL_T}, {0}, {0}, {"zz"}, {NULL}};
+        OK(p3xcl_new("Harmony", &hx, &family, &state));
+        if (state) {
+            int64_t rc = p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, one_text, P3XCL_ROWS, 1,
+                                   MOJOLEARN_DTYPE_TEXT, 0, 0, NULL, 0, 0);
+            CHECK(rc != 0, "Harmony: reference_values='zz' matching no text label was not refused");
+            if (rc != 0) EXPECT_TEXT("ValueError: Harmony: reference_values matches no batch label");
+            OK(mojolearn_member_free(family, state));
+        }
+        p3xcl_params h2t = {2, {"n_clusters", "random_state"}, {P3XCL_I, P3XCL_I}, {0, 0}, {2, 0}, {NULL, NULL},
+                            {NULL, NULL}};
+        OK(p3xcl_new("Harmony", &h2t, &family, &state));
+        if (state) {
+            OK(p3xcl_fit(family, state, fx, P3XCL_ROWS, P3XCL_COLS, 0, two_text, P3XCL_ROWS, 2, MOJOLEARN_DTYPE_TEXT, 0,
+                         0, NULL, 0, 0));
+            int64_t r = 0, c = 0;
+            p3xcl_shape("Harmony", state, "R_", &r, &c);
+            CHECK(r == P3XCL_ROWS && c == 2, "Harmony(two text covariates).R_ is %lld x %lld", (long long)r,
+                  (long long)c);
+            OK(mojolearn_member_free(family, state));
+        }
     }
     /* SelfOrganizingMap(xdim=2, ydim=2, seed=1): four codes, predict maps the training rows as fit_predict did */
     p3xcl_params so = {3, {"xdim", "ydim", "seed"}, {P3XCL_I, P3XCL_I, P3XCL_I}, {0, 0, 0}, {2, 2, 1},

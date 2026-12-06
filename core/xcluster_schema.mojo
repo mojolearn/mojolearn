@@ -32,7 +32,7 @@ from core.member_schema_types import (
 from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_number_of, schema_hook_refuse, schema_text_format, schema_parse_float,
 )
-from core.cluster_member_words import member_words_append_f32
+from core.cluster_member_words import member_words_append_f32, member_words_append_text, member_words_byte_slots
 from cluster.cluster_fit_door_run import optics_minkowski_metric
 
 # the admission's hint for a rank below 2 (bindings/admitted_input_run.mojo:81 RESHAPE_HINT, after ". ")
@@ -50,7 +50,7 @@ def optics_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
                        validate: Bool) raises:
     """OPTICS metric (module note)."""
     ref p = e.params[at]
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     if value.kind != SCHEMA_VALUE_TEXT:
         _ = schema_hook_refuse(validate, schema_text_format(p.kind_texts[value.kind], value, e.name))
         return
@@ -172,7 +172,7 @@ def minibatch_init_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
     of starting centers word 2 = 0 and the data words [11] rows, [12] cols, [13..] (bindings/member_xcluster_boundary_
     door.mojo `_minibatch_admit`: the member then refuses a NaN, then the shape against n_clusters and X, at fit)."""
     ref p = e.params[at]
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     if value.kind == SCHEMA_VALUE_TEXT:
         if value.text == "k-means++":
             schema_word_put(words, p.index, 0.0)
@@ -192,7 +192,7 @@ def meanshift_seeds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     """MeanShift `seeds`: None packs nothing; an array the data words [6] rows, [7] cols, [8..] (bindings/
     member_xcluster_boundary_door.mojo `_meanshift_admit`: the member refuses a NaN, then a width other than X's,
     at fit, in `meanshift_fit_stage`'s words)."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     if value.kind == SCHEMA_VALUE_NONE:
         return
     if _matrix_refused(e, value, validate, "seeds"):
@@ -206,7 +206,7 @@ def affinity_preference_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVal
     isinstance(int, float)) mode 1 with the value in word 6, an array or a sequence of numbers mode 2 with its
     element count in word 8 and its float32 words from word 9 (bindings/member_xcluster_boundary_door.mojo
     `_affinity_admit`; the member refuses a count other than the rows at fit: `affinity_preference_rows`)."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     if value.kind == SCHEMA_VALUE_NONE:
         schema_word_put(words, 5, 0.0)
         schema_word_put(words, 6, 0.0)
@@ -244,7 +244,7 @@ def bgmm_mean_prior_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     """BayesianGaussianMixture `mean_prior`: None packs nothing; any array or number (the door's `_any_f32`: any
     rank, not empty) its element count in word 13 and its float32 words first after the head (the member refuses a
     size other than X's width at fit: `mixture_mean_prior_size`)."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     if value.kind == SCHEMA_VALUE_NONE:
         return
     var rank = _rank(value)
@@ -270,7 +270,7 @@ def bgmm_covariance_prior_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
     size x 1), 'spherical' a float (`read_float_like`: mode 3, 1 x 1); its float32 words after the mean prior's
     (words 14 .. 16; the member refuses its shape against X at fit). An unknown covariance_type packs nothing (that
     parameter's own check refuses it first, at its earlier stage)."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     if value.kind == SCHEMA_VALUE_NONE:
         return
     var ct_at = schema_param_index(e, "covariance_type")
@@ -291,7 +291,7 @@ def bgmm_covariance_prior_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
     var mode = 0
     var rows = 0
     var cols = 0
-    var packed = value.copy()
+    var spherical = 0.0  # 'spherical': float(value), packed as its one float32 (the other types pack `value` itself)
     if ct == 0 or ct == 1:
         if _matrix_refused(e, value, validate, "covariance_prior"):
             return
@@ -340,13 +340,18 @@ def bgmm_covariance_prior_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
         mode = 3
         rows = 1
         cols = 1
-        var one = List[Float64](length=1, fill=x)
-        packed = SchemaValue(one^)
+        spherical = x
     _bgmm_head(words)
     schema_word_put(words, _BG_HEAD + 1, Float64(mode))
     schema_word_put(words, _BG_HEAD + 2, Float64(rows))
     schema_word_put(words, _BG_HEAD + 3, Float64(cols))
-    _append_f32(words, packed)
+    if mode == 3:
+        # the door's `spherical.append(Float32(read_float_like(...)))` (bindings/member_xcluster_boundary_door.mojo:515)
+        var one: List[Float32] = [Float32(spherical)]
+        member_words_append_f32(words, Int(one.unsafe_ptr()), 1)
+        _ = len(one)  # read through the address above
+    else:
+        _append_f32(words, value)  # the value read in place (audit M-XCL: it was copied whole per pack)
 
 
 def bgmm_warm_start_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
@@ -355,7 +360,7 @@ def bgmm_warm_start_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     STATE'S OWN WARM START (x_cluster/xcluster_member.mojo `_bgmm_fit`: a refit of the same state resumes from its
     previous fit when X has that fit's width, with that fit's lower_bound_, as the door resumes from the model's
     `_warm`); falsy packs nothing (the door's head words when no prior is given either: none)."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     var truthy = False
     if value.kind == SCHEMA_VALUE_BOOL or value.kind == SCHEMA_VALUE_INT or value.kind == SCHEMA_VALUE_FLOAT:
         truthy = value.number != 0.0
@@ -369,6 +374,54 @@ def bgmm_warm_start_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         return
     _bgmm_head(words)
     schema_word_put(words, _BG_HEAD + 4, 2.0)
+
+
+# ---- Harmony (x_cluster kind 6): reference_values, numbers or one TEXT label (audit M-XCL)
+
+
+comptime _HM_REF_MODE_WORD = 17
+comptime _HM_WORDS = 20
+
+
+def harmony_reference_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                           validate: Bool) raises:
+    """Harmony `reference_values` (the door reads it once per fit: bindings/harmony_native_door.mojo:100-106, a
+    label is one value, a list / tuple / array several), into the member's words (x_cluster/xcluster_member.mojo
+    `_harmony_fit`): None word 17 = -1; one number (an int, a float, a bool) word 17 = 0 and the value in word 18; a
+    list of numbers word 17 = 1, its count in word 19 and its float64 values first in the tail (word 20 on: the union's
+    old count_tail form, unchanged); ONE TEXT label (audit M-XCL; was refused: W1b's text labels are the core's) word
+    17 = 2, its UTF-8 byte count in word 18, its bytes packed eight per word first in the tail and their word count in
+    word 19 (so theta's and lamb's tails follow it, as `_harmony_tail` reads them). The member matches a TEXT
+    reference against the TEXT classes of each covariate, a number against numeric classes (the door's py_contains).
+    A list of TEXT labels has no C value form yet (SHARED NEED: a texts value kind); any other kind is refused in the
+    reader's words. Once per pack and per fit stage check; no loop over data."""
+    ref value = finals[at]
+    if value.kind == SCHEMA_VALUE_NONE:
+        schema_word_put(words, _HM_REF_MODE_WORD, -1.0)
+        return
+    var rank = _rank(value)
+    if rank == 0:
+        schema_word_put(words, _HM_REF_MODE_WORD, 0.0)
+        schema_word_put(words, _HM_REF_MODE_WORD + 1, value.number)
+        return
+    if value.kind != SCHEMA_VALUE_TEXT and rank < 0:
+        _ = schema_hook_refuse(validate, _forms_text(e, "reference_values", value))
+        return
+    if len(words) != _HM_WORDS:
+        raise Error("RuntimeError: mojolearn core: Harmony's reference_values tail starts at word " + String(_HM_WORDS)
+            + ", the packed words hold " + String(len(words)))
+    if value.kind == SCHEMA_VALUE_TEXT:
+        var count = value.text.byte_length()
+        schema_word_put(words, _HM_REF_MODE_WORD, 2.0)
+        schema_word_put(words, _HM_REF_MODE_WORD + 1, Float64(count))
+        schema_word_put(words, _HM_REF_MODE_WORD + 2, Float64(member_words_byte_slots(count)))
+        member_words_append_text(words, value.text)
+        return
+    var count = len(value.numbers)
+    schema_word_put(words, _HM_REF_MODE_WORD, 1.0)
+    schema_word_put(words, _HM_REF_MODE_WORD + 2, Float64(count))
+    for k in range(count):  # small-loop(the reference values given, once per pack)
+        words.append(value.numbers[k])
 
 
 # ---- SelfOrganizingMap / FlowSOM (x_cluster kinds 7 / 8; lane M-XCL): the given codes and the importance weights
@@ -385,7 +438,7 @@ def som_codes_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
     `admit_f32(codes, 2, "codes")`) its rows and columns in words 24 / 25 and its float32 words first after the 27
     words (bindings/flowsom_native_door.mojo:203-213; the member refuses it with init other than False and a shape
     other than (xdim * ydim, n_features) at fit, in the door's order)."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     if value.kind == SCHEMA_VALUE_NONE:
         return
     if _matrix_refused(e, value, validate, "codes"):
@@ -404,7 +457,7 @@ def som_importance_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
     (the door's `admit_f32(importance, 1, "importance")`: 1-D, not empty) its count in word 26 and its float32 words
     after the codes' (the member refuses a count other than X's width or a weight that is not positive and finite
     at fit, bindings/flowsom_native_door.mojo:219-231)."""
-    var value = finals[at].copy()
+    ref value = finals[at]  # read in place (audit M-XCL: an array value was copied per fit stage check)
     if value.kind == SCHEMA_VALUE_NONE:
         return
     var rank = _rank(value)
