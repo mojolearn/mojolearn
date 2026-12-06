@@ -1593,8 +1593,9 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # 03f5cd3028 / 8f450eb77f), merged after the V2 bump; the name and the version move together.
 # V4 (pass 3 merge, 2026-12-06): the layout check saw the slot's layout change again with the device-lock and W1b
 # merges (W1b: MemberLabels gained `text`); the name and the version move together.
-# V5 (lane p3-e0b): EnsembleMemberSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights` (audit-p3-e1d SHARED NEED 7)
-# and `loop_words`, `feature_iota`, `stack_words` (the C attributes' views).
+# V5 (lane p3-e0b): EnsembleMemberSlot gained `rfe_door`, `rfe_door_at`, `rfe_weights` (audit-p3-e1d SHARED NEED 7),
+# `bag_targets` (a C Bagging's deviance target codes) and `loop_words`, `feature_iota`, `stack_words` (the C
+# attributes' views). (audit-p3-e0b: no layout change after V5; its decode guard reads the existing `flag`.)
 comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV5", 5]
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
