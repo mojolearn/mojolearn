@@ -634,12 +634,13 @@ def sequence_c_holdout(early: Bool, fraction: Float64, n_all: Int, partial: Bool
 
 
 def sequence_c_fit_words(raw: _F64P, held: Int, x_val: Int, y_val: Int, warm: Bool, resume: Bool,
-                         partial: Bool, class_weights: Int) -> List[Float64]:
+                         partial: Bool, class_weights: Int, weighted: Bool, sw_steps: Bool) -> List[Float64]:
     """The twenty option words of the public fit (module note, THE C FORM) from the schema's raw words `raw`, as
     the public door builds them (bindings/member_rnn_boundary_door.mojo `_rnn_public_fit` over
-    bindings/xseq_neural_native_door.mojo `rnn_field_options` and `RnnFieldOptions.plain`): no lengths, h_0 / c_0
-    or per-step weights (the C fit takes none); `class_weights` the address of the k float32 class weights (0: none;
-    the door's `plain` is False with them); `held` validation sequences at `x_val` / `y_val`, restored to the best
+    bindings/xseq_neural_native_door.mojo `rnn_field_options` and `RnnFieldOptions.plain`): no lengths or h_0 / c_0
+    (the C fit takes none); `class_weights` the address of the k float32 class weights (0: none); `weighted` sample
+    weights in `call.weights`, `sw_steps` one per step (word [17]); the door's `plain` is False with either (lane P3
+    M-MLPSEQ); `held` validation sequences at `x_val` / `y_val`, restored to the best
     epoch (the door's default `restore_best`); `warm` / `resume` decided by the caller against the state's own
     blocks."""
     var dirs = 2 if raw[0] != 0.0 else 1
@@ -647,13 +648,13 @@ def sequence_c_fit_words(raw: _F64P, held: Int, x_val: Int, y_val: Int, warm: Bo
     var no_bias = raw[2] == 0.0
     var early = raw[20] != 0.0
     var plain = (not seq_out and dirs == 1 and raw[13] == 0.0 and not no_bias and raw[14] == 0.0 and not early
-                 and raw[18] == 0.0 and held == 0 and not partial and class_weights == 0)
+                 and raw[18] == 0.0 and held == 0 and not partial and class_weights == 0 and not weighted)
     var patience = Float64(Int(raw[22])) if (early and held > 0) else 0.0
     var words: List[Float64] = [
         Float64(dirs), 1.0 if seq_out else 0.0, 1.0 if no_bias else 0.0, 0.0, Float64(class_weights), 0.0, 0.0,
         Float64(held),
         patience, 1.0 if held > 0 else 0.0, Float64(x_val), Float64(y_val), 0.0, raw[13], raw[14], raw[15],
-        1.0 if plain else 0.0, 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
+        1.0 if plain else 0.0, 1.0 if sw_steps else 0.0, 1.0 if warm else 0.0, 1.0 if resume else 0.0,
     ]
     return words^
 
@@ -665,8 +666,6 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     Once per fit: a few word reads and, for a classifier, one pass over the codes (`xseq_codes_f32`, as `_fit`)."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    if call[].weights.rows > 0:
-        raise Error("TypeError: an " + estimator + " member fits without sample weights")
     var raw = _F64P(unsafe_from_address=call[].params)
     # output="sequence" (lane P3 M-MLPSEQ, C_LIBRARY_PASS3_SPEC.md 2.4): one target row per STEP, n T rows in sequence
     # order (the door's target, bindings/xseq_neural_native_door.mojo `_rnn_target`): a regressor's y as (n T) x O
@@ -739,7 +738,26 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if not plan.all_one:
             swap(cw_words, plan.words)  # taken whole, the plan left destructible (AGENTS.md part 6)
     var cw_at = Int(cw_words.unsafe_ptr()) if len(cw_words) > 0 else 0
-    var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at)
+    # sample_weight (lane P3 M-MLPSEQ; the door's `_rnn_public_fit` :300-309): one weight per sequence, or with
+    # output="sequence" one per step (n x T); the held-out sequences' weights leave with them (validation is
+    # unweighted), so the training view is the first `cut` rows. Was refused on the C path.
+    var whole_w = call[].weights
+    var weighted = call[].weights.rows > 0
+    var sw_steps = False
+    var train_w = MemberMatrix()
+    if weighted:
+        _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
+        var w_rows = call[].weights.rows
+        var w_cols = call[].weights.cols
+        if seq_out and w_rows == n_all and w_cols == steps_t and steps_t > 1:
+            sw_steps = True
+            train_w = MemberMatrix(call[].weights.data, hold.cut, steps_t)
+        elif (w_rows == n_all and w_cols == 1) or (w_rows == 1 and w_cols == n_all):
+            train_w = MemberMatrix(call[].weights.data, hold.cut, 1)
+        else:
+            raise Error("ValueError: sample_weight must have shape (n_samples,)"
+                + (String(" or (n_samples, n_timesteps)") if seq_out else String("")))
+    var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at, weighted, sw_steps)
     var whole_x = call[].x
     var whole_y = call[].y
     var whole_params = call[].params
@@ -748,6 +766,7 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     train_x.steps = steps_t
     call[].x = train_x
     call[].y = MemberMatrix(target, hold.cut * rows_per, ycols)
+    call[].weights = train_w
     call[].params = Int(words.unsafe_ptr())
     call[].param_count = len(words)
     try:
@@ -755,6 +774,7 @@ def _fit_c(slot: _SlotP, call: _CallP, partial: Bool) raises:
     finally:
         call[].x = whole_x
         call[].y = whole_y
+        call[].weights = whole_w
         call[].params = whole_params
         call[].param_count = whole_count
     _ = len(codes)  # the float32 target and the words are read through the views above: alive past the fit
