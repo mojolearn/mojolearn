@@ -4,8 +4,9 @@ against the installed package (moved from tools/test_gp_svm_resident_state.py,
 whose source checks stay there).
 
 Per family: fit, predict twice (one upload), write a fitted array in place
-(NumPy's read-only error), replace it (the record is dropped; the predict
-still returns the same bits), refit (a new lease, one more upload) and delete
+(NumPy's read-only error), replace it (the old state's lease closes, the
+new state holds one, the field is re-pointed read-only; the predict still
+returns the same bits), refit (a new lease, one more upload) and delete
 the model (the live lease count falls). Skips where the device bindings are
 not built.
 """
