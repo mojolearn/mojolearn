@@ -29,8 +29,10 @@ skips it). Builds were lost on 2026-11-15 to defects these catch:
               by two images of one column, which aborts the process that loads both, as the mixture member table did
               on 2026-12-05; tools/entry_publish_allow.txt) and tools/admitted_addr_audit.py (ADDRLAST: an admitted
               buffer whose `.addr` / `.address` is its last named use inside a call, so its array may be freed
-              before the call reads it, as RandomSurvivalForest's fit outputs were; tools/admitted_addr_allow.txt).
-              Seconds.
+              before the call reads it, as RandomSurvivalForest's fit outputs were; tools/admitted_addr_allow.txt)
+              and tools/class_value_read_audit.py (CLASSREAD: a class constant read through the instance attribute
+              door, which needs layouts a family's bridge may never install, as `_mojolearn_member` was for XLinear,
+              Sgd and Lasso; tools/class_value_read_allow.txt). Seconds.
               Then the commit's tools/python_free_dirs.sh over the commit (no Mojo kernel, RUN module or non-boundary
               binding imports Python), as the pre-push hook runs it, so a commit pushed past the hook cannot build.
               Then the commit's tools/native_caller_audit.py over the commit's blobs (a registered native export or
@@ -229,11 +231,12 @@ def run_audits(tree, commit, workdir, git_root=ROOT):
     cancel32 = _child_tool(tree, commit, git_root, "tools/f32_cancel_lint.py", "CANCEL32")
     publish = _child_tool(tree, commit, git_root, "tools/entry_publish_audit.py", "PUBLISH")
     addrlast = _child_tool(tree, commit, git_root, "tools/admitted_addr_audit.py", "ADDRLAST")
+    classread = _child_tool(tree, commit, git_root, "tools/class_value_read_audit.py", "CLASSREAD")
     tables = block_tables_audit(tree, commit, git_root)
     gil = gil_region_audit(tree, commit, git_root)
     sabpatch = sabotage_patches_audit(tree, commit, git_root)
     return 1 if (errors or lastuse or pyfree or nativecall or mathlint or f64lint or hostguard or cancel32 or publish
-                 or addrlast or tables or gil or sabpatch) else 0
+                 or addrlast or classread or tables or gil or sabpatch) else 0
 
 
 def _child_tool(tree, commit, git_root, rel, tag):

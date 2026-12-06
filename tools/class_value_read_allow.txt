@@ -1,0 +1,3 @@
+# tools/class_value_read_audit.py: class value reads through the instance attribute door that are meant. One line each:
+# `<path>:<name>  # <reason>`. A line that matches nothing is printed as STALE.
+bindings/host_density_hash_native_pack.mojo:_HOST_ARRAYS  # the read is also the explicit host model's exact-class admission (an unconnected class is refused before hashing); it runs only in the composition context, which holds the host classes' layouts (classical_composition_door.mojo host_density_hash indexes them for the same model); the first test run's full log has no "not connected" refusal (lane PYFIX-E, 2026-12-05)
