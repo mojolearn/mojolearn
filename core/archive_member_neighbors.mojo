@@ -155,6 +155,12 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
     for c in range(count):  # small-loop(the saved classes)
         labels.append(plan.ints[7 + c])
     # the labels as codes (their places in the sorted labels), one walk of the n targets
+    # UNTRUSTED (lane AUDIT-P3-S1): a file whose targets name a label its class table does not list (or a table of
+    # no class) is refused in words; the search found a place for every value before, so such a target silently
+    # became the neighbouring class's code
+    if count < 1 and n > 0:
+        raise Error("ValueError: mojolearn: the model bytes hold " + String(n) + " KNeighborsClassifier targets "
+            + "and no saved class")
     var codes = List[Int](capacity=n)
     for i in range(n):  # small-loop(the n saved targets, once per load)
         var label = archive_i32(y, i)
@@ -166,6 +172,9 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
                 low = middle + 1
             else:
                 high = middle
+        if labels[low] != label:
+            raise Error("ValueError: mojolearn: the model bytes hold the KNeighborsClassifier target " + String(label)
+                + ", which the saved classes do not list")
         codes.append(low)
     load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 1, 1, n, MEMBER_I32, _i32_bytes(codes)))
     load.classes = count
