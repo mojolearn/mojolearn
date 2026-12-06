@@ -144,6 +144,7 @@ from core.member_labels import (
 from core.member_schema import (
     schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
     schema_words_on, SchemaAt, SchemaPacked, schema_cond_holds, schema_check_param,
+    SchemaGiven, schema_given, schema_check_given,
 )
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -517,10 +518,14 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # class count (fit_data), the fitted rows (the call stage)
     var at = SchemaAt()
     at.input_y = call.y.given()
+    var named_read = SchemaGiven()
+    var fit_read = SchemaGiven()
     if named >= 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT, True, at)
+        named_read = schema_given(e, keys, values)  # read once per fit (lane LOOP-SPINE: was per stage)
+        schema_check_given(e, named_read, SCHEMA_STAGE_FIT, True, at)
     if keywords:
-        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT, True, at)
+        fit_read = schema_given(fit_e, fit_keys, fit_values)
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT, True, at)
     # a META's nested estimators at each fit stage, after the META's own (lane RECONCILE; one length test otherwise)
     _nested_stage(record, SCHEMA_STAGE_FIT, at)
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
@@ -568,9 +573,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     at.n_samples = call.x.rows if call.x.rows > 0 else 0
     at.n_features = call.x.cols if call.x.cols > 0 else 0
     if named >= 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_X, True, at)
+        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_X, True, at)
     if keywords:
-        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_X, True, at)
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_X, True, at)
     _nested_stage(record, SCHEMA_STAGE_FIT_X, at)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core: a
@@ -607,9 +612,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     member_host_admit_settings(plan.family, kind, MEMBER_OP_FIT, call.x, est, settings, record.precomputed,
                                plan.route.mode, -1)
     if named >= 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_XY, True, at)
+        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_XY, True, at)
     if keywords:
-        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_XY, True, at)
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_XY, True, at)
     _nested_stage(record, SCHEMA_STAGE_FIT_XY, at)
     member_host_admit_after_xy(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, est, settings)
     # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
@@ -619,14 +624,14 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if call.classes > 0:
         at.classes = call.classes
     if named >= 0:
-        schema_check_at(e, keys, values, SCHEMA_STAGE_FIT_DATA, True, at)  # X's width: a max_features count
+        schema_check_given(e, named_read, SCHEMA_STAGE_FIT_DATA, True, at)  # X's width: a max_features count
     # the fit's flags (C19): the estimator's own and a union form's (packed at construction), and KernelRidge's
     # y-tested bit when its admission scanned y (spec C30)
     call.flags |= record.fit_flags  # 0 for a state not made by name
     call.flags |= kernel_family_fit_flags(plan.family)
     var options = List[Float64]()
     if keywords:
-        schema_check_at(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_DATA, True, at)
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT_DATA, True, at)
         options = schema_words_on(fit_e, fit_keys, fit_values).words.copy()
     _nested_stage(record, SCHEMA_STAGE_FIT_DATA, at)
     if len(record.fit_words) > 0:
@@ -689,7 +694,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         var fitted_at = at.copy()
         fitted_at.n_samples_fit = at.n_samples
         try:
-            schema_check_at(e, keys, values, SCHEMA_STAGE_CALL, True, fitted_at)
+            schema_check_given(e, named_read, SCHEMA_STAGE_CALL, True, fitted_at)
         except error:
             refusal = String(error)
     kept.refusal_set = True

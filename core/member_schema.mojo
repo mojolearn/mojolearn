@@ -1834,10 +1834,48 @@ def schema_check_at(e: SchemaEstimator, keys: List[String], values: List[SchemaV
     (right after the parameter `range_after` names, when it names one), Python's int() at `truncate_at`. `at`: what
     the stage knows of the data. A Python door calls `schema_check_on` at each point where it raises today, on one
     `schema_estimator` it built once for the construction / fit."""
-    var given = _given(e, keys, values)
+    var read = schema_given(e, keys, values)
     if stage == SCHEMA_STAGE_CONSTRUCT or stage < 0:
-        _missing(e, given)
+        _missing(e, read.given)
+    schema_check_given(e, read, stage, c_path, at)
+
+
+struct SchemaGiven(Movable, Defaultable):
+    """The named values matched to `e`'s parameters ONCE (lane LOOP-SPINE): `given[j]` the index of parameter j's
+    value (-1: not given), `finals[j]` its final value (given, else the default). A fit checks its four stages (and
+    the call stage) against one reading: `_given`'s String compares and `_finals`' copies of every value were made
+    again per stage, so per fit and per partial_fit step."""
+    var given: List[Int]
+    var finals: List[SchemaValue]
+
+    def __init__(out self):
+        self.given = List[Int]()
+        self.finals = List[SchemaValue]()
+
+    def __init__(out self, var given: List[Int], var finals: List[SchemaValue]):
+        self.given = given^
+        self.finals = finals^
+
+
+def schema_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> SchemaGiven:
+    """The named values read against `e` once (an unknown or repeated name refused in Python's words, as every stage
+    check refuses it); read by `schema_check_given` at each stage."""
+    var given = _given(e, keys, values)
     var finals = _finals(e, given, values)
+    return SchemaGiven(given^, finals^)
+
+
+def schema_check_missing(e: SchemaEstimator, read: SchemaGiven) raises:
+    """C7 on values already read: a required parameter that was not given (the construct stage's first check, as
+    `schema_check_at` makes it)."""
+    _missing(e, read.given)
+
+
+def schema_check_given(e: SchemaEstimator, read: SchemaGiven, stage: Int, c_path: Bool, at: SchemaAt) raises:
+    """`schema_check_at`'s checks of `stage` (-1: of every stage) on values already read (`schema_given`); a missing
+    required parameter is the construct stage's and is not checked here (`schema_check_at` checks it)."""
+    ref given = read.given
+    ref finals = read.finals
     var sink = _layout(e)
     var deferred = False
     for k in range(len(e.params)):  # small-loop(the estimator's parameters: any deferred value phase?)
