@@ -20,6 +20,17 @@ from mojolearn.model_selection import _Resident
 from mojolearn._verify_native_runtime import audit_native_call
 
 
+def _image_has_ranges():
+    # The x_prep image's range runner (the same probe as test_robust_scaler_native_transport.py `_ranges`).
+    from mojolearn import _backend
+    try:
+        binding = _backend.binding('_mojolearn_x_prep', _backend._DEFAULT_MODE)
+        binding.x_prep_run_ranges
+    except (AttributeError, ImportError):
+        return False
+    return True
+
+
 @pytest.mark.parametrize('estimator', ['MaxAbsScaler', 'RobustScaler'])
 @pytest.mark.parametrize('hook', ['descriptor', 'getattribute', 'finalizer'])
 def test_row_class_layout_is_refused_before_dictionary_or_lifecycle_hooks(estimator, hook, monkeypatch):
@@ -63,6 +74,12 @@ def test_row_class_layout_is_refused_before_dictionary_or_lifecycle_hooks(estima
 def test_host_rows_snapshot_survives_base_and_index_mutation(estimator, preexisting, monkeypatch, request):
     # The image's route (the host column materializes, a GPU image gathers on
     # the device; MOJOLEARN_ARENA_RANGES=0 deleted 2026-12-02).
+    # This is the host-materialization contract (the deleted switch selected it on every vendor: "GPU range gather
+    # has its own resident-base contract", test_*_scaler_native_transport.py). On an image with the range runner
+    # RobustScaler hands the live base and indices to the device gather and makes no host snapshot, so the
+    # contract tested here does not exist there; MaxAbsScaler still materializes on that image and keeps running.
+    if estimator == 'RobustScaler' and _image_has_ranges():
+        pytest.skip('RobustScaler gathers DeviceRows on the device on this image: no host snapshot path')
     calls = []
     def forbidden(*args):
         calls.append(True)

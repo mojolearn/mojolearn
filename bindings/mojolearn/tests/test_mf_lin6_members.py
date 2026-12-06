@@ -88,5 +88,11 @@ def test_fast_kernel_approx_member_equals_door(name, kwargs):
         door = est(numeric_mode="fast", **kwargs).fit(X)
     except RuntimeError as error:  # no fast kernel methods binding in this installation
         pytest.skip(str(error))
+    except ImportError as error:
+        # a wheel built without the fast tier: the loader's own refusal (mojolearn/_backend.py, "no binary for
+        # that tier"); any other ImportError is a failure
+        if "no binary for that tier" not in str(error):
+            raise
+        pytest.skip(str(error))
     member = _member(est(numeric_mode="fast", **kwargs), X)
     np.testing.assert_array_equal(np.asarray(member.transform(X)), np.asarray(door.transform(X)))

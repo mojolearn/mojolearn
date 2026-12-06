@@ -4055,7 +4055,12 @@ def _ipca_route_of(model: PythonObject, fields: PythonObject, connection: Int, c
     route.mode = ipca_mode(connection)
     route.vendor = ipca_vendor(connection) - 1
     route.entry = EntryRef(ipca_driver(connection).entry, entry_ref_word(route.mode, route.vendor, IPCA_NATIVE_COUNT))
-    route.flags = XDECOMP_ROUTE_RESIDENT if (ipca_resident(connection) and not classical_numpy(context)) else 0
+    # The arrays are published in the NumPy-free `output_context` (`_ipca_pack_views`), as the old door's `_f32`
+    # did: exact Arrays, freezable, so the old door adopted the fit's device copies with NumPy loaded too
+    # (lane TFIX3-B: wave 4i tested the caller's context here, so with NumPy loaded nothing was frozen or kept).
+    var nk = ipca_keys()
+    var output = py_item(context, nk[].k_output_context)
+    route.flags = XDECOMP_ROUTE_RESIDENT if (ipca_resident(connection) and not classical_numpy(output)) else 0
     return route^
 
 

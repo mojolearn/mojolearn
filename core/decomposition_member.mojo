@@ -580,13 +580,6 @@ def _rows_host(call: _Call, mut rows: _Rows) raises -> Int:
     return rows.x
 
 
-def _prefix(mut words: List[Float32], count: Int) -> List[Float32]:
-    var part = List[Float32](length=count, fill=0.0)
-    if count > 0:
-        unsafe_memcpy(dest=part.unsafe_ptr(), src=words.unsafe_ptr(), count=count)
-    return part^
-
-
 def _fit_checks(call: _Call, estimator: String) raises:
     _whole(call, estimator)
     if call[].x.home != MEMBER_HOME_DEVICE:  # a device-home X is a resident fold (`_rows_device`)
@@ -807,10 +800,15 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     _ = held^  # the gathered words live past the fit
     var keep = fitted.keep
     if keep != count:
-        slot[].components = _prefix(slot[].components, keep * cols)
-        slot[].variance = _prefix(slot[].variance, keep)
-        slot[].ratio = _prefix(slot[].ratio, keep)
-        slot[].singular = _prefix(slot[].singular, keep)
+        # A fraction or 'mle' kept the first `keep` of `count` components: the blocks are cut IN PLACE (same
+        # buffers, no allocation, no copy). The former `slot[].components = _prefix(slot[].components, n)` passed
+        # the field it assigned as the copy's `mut` source through this untracked slot pointer; the built image's
+        # kept blocks held the fit's words except their first 8 bytes, an allocator free-list link (components_
+        # [0, 0..1], AUDIT-T2OWNERS finding PCA): the copy read the old buffer after its free (lane TFIX3-B).
+        slot[].components.shrink(keep * cols)
+        slot[].variance.shrink(keep)
+        slot[].ratio.shrink(keep)
+        slot[].singular.shrink(keep)
     slot[].keep = keep
     slot[].features = cols
     slot[].fit_rows = rows

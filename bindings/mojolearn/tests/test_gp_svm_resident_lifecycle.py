@@ -90,6 +90,10 @@ class _ResidentLifecycle:
             self.assertIsNot(published, replacement, "the replaced field is re-pointed to the new state")
             self.assertFalse(np.asarray(published).flags.writeable, "the re-pointed field is read-only")
             np.testing.assert_array_equal(first, third)
+            # A published view pins its state (and so its lease) for as long as the caller holds it (the
+            # member-state design, TESTS_TO_UPDATE row 9): drop this test's own reference before the refit, or the
+            # imported state outlives it and the count below reads two leases.
+            del published
         # Refit: a new lease, one more upload. The model holds one lease again: the new one replaces its
         # record (live3 == live2 where the copies mirror arrays the public attribute is not).
         model.fit(X, y)

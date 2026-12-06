@@ -954,7 +954,7 @@ def _holder_init(args: PythonObject, reference: Bool) raises -> PythonObject:
         py_setitem(own, nk[].k_rows_per_shard, args[3])
     var pool = _pool_open(args[2], host)
     # PACK, once per holder: the native owner; `_pool` is a mirror for callers.
-    py_setitem(own, nk[].k__native, PythonObject(alloc=ParallelNeighborOwner(Int(py=py_call(b.id, args[0])), pool)))
+    py_setitem(own, nk[].k__native, PythonObject(alloc=ParallelNeighborOwner(Int(args[0]._obj_ptr), pool)))
     py_setitem(own, nk[].k__pool, pool)
     py_setitem(own, nk[].k_last_shards_, Python.list())
     return PythonObject(None)
@@ -1078,7 +1078,7 @@ def _reference_query(args: PythonObject) raises -> PythonObject:
     # tokens are released when the call ends, failed or not.
     var tokens = b.list()
     var token_base = (String("rs-") + String(external_call["getpid", Int32]()) + "-"
-                      + String(Int(py=py_call(b.id, blocks))) + "-")
+                      + String(Int(blocks._obj_ptr)) + "-")
     for r in range(n_ranges):  # driver-loop: one token per reference block
         _ = py_call(tokens.append, PythonObject(token_base + String(r)))
     var outputs = b.list()
@@ -1367,7 +1367,7 @@ def _parallel_queries(args: PythonObject) raises -> PythonObject:
         var held = owner_record.downcast_value_ptr[ParallelNeighborOwner]()
         held[].tokens += 1
         var counter = held[].tokens
-        token = String("nq-") + String(external_call["getpid", Int32]()) + "-" + String(Int(py=py_call(b.id, args[0]))) + "-" + String(counter)
+        token = String("nq-") + String(external_call["getpid", Int32]()) + "-" + String(Int(args[0]._obj_ptr)) + "-" + String(counter)
         # The key notices replaced attributes by identity only. A carried Array
         # written in place would leave the workers' copy stale, so every
         # carried Array is made read-only now (the forests' `trees_freeze`
@@ -1494,7 +1494,7 @@ def _ivf_from_index(args: PythonObject) raises -> PythonObject:
     py_setitem(own, nk[].k_metric_code_, py_item(fields, nk[].k_metric_code_))
     py_setitem(own, nk[].k_devices, devices)
     py_setitem(own, nk[].k_n_candidates_, PythonObject(None))
-    var owner_id = Int(py=py_call(b.id, obj))
+    var owner_id = Int(obj._obj_ptr)
     # The store token as one str, built once: every store and search request carries this object.
     var token = PythonObject(String("ivf-") + String(external_call["getpid", Int32]()) + "-" + String(owner_id))
     var requests = shard_wave()

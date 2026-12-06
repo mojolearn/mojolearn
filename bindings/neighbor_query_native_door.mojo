@@ -115,7 +115,7 @@ def _query_route(model: PythonObject, kind: PythonObject, group: String, context
             # CompiledBindingSnapshot (estimator_checked_mode -> xn_admit_checked), not the module:
             # the alias rows are keyed by the module (one pointer read; fast mode returns the module).
             module = xn_module(module)
-        var connected = py_get(context["neighbor_query_binding_aliases"], py_call(b.id, module))
+        var connected = py_get(context["neighbor_query_binding_aliases"], PythonObject(Int(module._obj_ptr)))
         if connected is None or connected[0] is not module:
             raise Error("ImportError: mojolearn: " + name + " is not connected to neighbor queries on this estimator's device")
         return connected[1]
@@ -131,7 +131,7 @@ def _query_route(model: PythonObject, kind: PythonObject, group: String, context
     if checked is None or py_type(checked) is not b.dict:
         checked = Python.dict()
         py_setitem(context, "neighbor_query_checked_routes", checked)
-    var key = Python.tuple(py_call(b.id, result), mode)
+    var key = Python.tuple(PythonObject(Int(result._obj_ptr)), mode)
     var seen = py_get(checked, key)
     if seen is not None and seen is result:
         return result
@@ -156,7 +156,7 @@ def _resident_owner(cached: PythonObject, context: PythonObject) raises -> Pytho
     var b = native_loaded_module("builtins")
     if py_type(cached) is not b.tuple or len(cached) != 3 or py_type(cached[1]) is not b.int:
         raise Error("TypeError: native resident state was replaced")
-    var connected = py_get(context["neighbor_query_binding_aliases"], py_call(b.id, cached[2]))
+    var connected = py_get(context["neighbor_query_binding_aliases"], PythonObject(Int(cached[2]._obj_ptr)))
     if connected is None or connected[0] is not cached[2]:
         raise Error("TypeError: resident binding must be an import-time connected native owner")
     classical_admit_value(cached[0], context)

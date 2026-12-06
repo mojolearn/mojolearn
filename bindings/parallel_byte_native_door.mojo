@@ -325,7 +325,7 @@ def _parallel_record(owner: PythonObject) raises -> PythonObject:
     var record = py_get(py_fields(owner), nk[].k__native)
     if record is None:
         raise Error("RuntimeError: parallel trainer is not initialized")
-    var owner_id = Int(py=py_call(p[].bi.id, owner))
+    var owner_id = Int(owner._obj_ptr)
     try:
         var rec = record.downcast_value_ptr[ParallelByteOwner]()
         if rec[].owner_id != owner_id:
@@ -772,7 +772,7 @@ def parallel_byte_init(owner: PythonObject, state: PythonObject, devices: Python
         pool_layers = Int(py=py_item(shape, nk[].k_dims)[7])
     byte_model_pool_admit(schedule, len(ids), pool_layers)
     var table = p[].modes[py_item(admitted, nk[].k_numeric_mode)]
-    var owner_id = Int(py=py_call(p[].bi.id, owner))
+    var owner_id = Int(owner._obj_ptr)
     var record = PythonObject(alloc=ParallelByteOwner(owner_id, schedule, table, pooled, device_ids^, ids,
                                                       count, shape, admitted))
     var shape_object = py_call(p[].bi.object.__new__, p[].shape_cls)

@@ -347,7 +347,7 @@ def _ann_key_entry(fields: PythonObject, name: String) raises -> PythonObject:
     var a = py_get(fields, PythonObject(name), PythonObject(None))
     if a is None:
         return Python.tuple(PythonObject("device"))
-    return Python.tuple(py_call(b.id, a), a._addr, py_call(b.tuple, a.shape))
+    return Python.tuple(PythonObject(Int(a._obj_ptr)), a._addr, py_call(b.tuple, a.shape))
 
 
 # ---------------------------------------------------------------- IVFIndex
@@ -630,7 +630,7 @@ def _pq_fit(model: PythonObject, args: PythonObject, context: PythonObject,
         var arrays = Python.tuple(_ann_key_entry(fields, "centers_"), _ann_key_entry(fields, "list_offsets_"),
                                   _ann_key_entry(fields, "list_indices_"), _ann_key_entry(fields, "codebooks_"),
                                   _ann_key_entry(fields, "codes_"))
-        var key = Python.tuple(arrays, py_call(b.id, binding))
+        var key = Python.tuple(arrays, PythonObject(Int(binding._obj_ptr)))
         py_setitem(fields, "_resident", Python.tuple(key, handle, binding))
         # p3-neighbors-cluster (hazard class A): read-only fitted Arrays.
         _ = fitted_freeze(fields["centers_"], context)

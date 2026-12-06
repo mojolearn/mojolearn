@@ -1001,7 +1001,7 @@ def pg_training_construct(owner: PythonObject, values: PythonObject, mode: Pytho
         var gid = List[Int]()
         var indices = Python.list()
         for k in range(len(plist)):  # driver-loop: over one group's parameter arrays (construction, once)
-            gid.append(Int(py=py_call(builtins.id, plist[k])))
+            gid.append(Int(plist[k]._obj_ptr))
             _ = py_call(indices.append, index)
             index += 1
         ids.append(gid^)

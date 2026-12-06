@@ -61,10 +61,14 @@ def test_resident_snapshot_counters_and_slot_lifetime_are_preserved(rows, monkey
         audit_native_call(model.fit, source).assert_native()
         second = scope.stats()['x_prep']
         assert (model.center_.tobytes(), model.scale_.tobytes()) == before
-        assert first == (2, 0) and second == (3, 1)
+        # X is the fit's one caller buffer: kept once, found again by the refit. The quantile fractions are the
+        # Prep member's own three program words (core/prep_member.mojo `_fit_robust`: a native list, record
+        # source -1), copied into the arena and never a scope entry; the old door passed a fresh fractions Array
+        # per fit, which the scope kept as a new entry each time (was: (2, 0), (3, 1) and initial + 3).
+        assert first == (1, 0) and second == (1, 1)
         # Per-call gather slots have already been freed; only cache uploads
         # remain. Scope cleanup is application/test control outside the call.
-        assert int(binding.x_prep_dev_live()) == initial + 3
+        assert int(binding.x_prep_dev_live()) == initial + 1
         if rows:
             # The device path made no host snapshot and never called the gather.
             assert not calls
@@ -85,13 +89,13 @@ def test_device_row_failure_releases_operation_slots_and_retains_scope_owner(res
         assert 'index out of range' in str(audit.exception)
         report = audit.report()
         assert not report['python_frames'] and not report['forbidden_native_calls']
-        # The operation's own slots (the gather) are released; what stays is what the scope cached before the
-        # run: every caller buffer the program reads, admitted in UNPACK ahead of the gather that failed
-        # (bindings/x_prep_native_owner_door.mojo `resident.slot`), the rows' base and the fitted vector here.
-        # The scope's own count is the readout (was: exactly one, the base).
-        cached = scope.stats()['x_prep'][0] if resident else 0
-        assert cached >= int(resident)
-        assert int(binding.x_prep_dev_live()) == initial + cached
+        # The operation's own slots are released and nothing else is kept: the Prep member checks the rows on the
+        # host before X's record takes a scope entry (core/prep_x_record.mojo `_gathered_record`: `_fold_rows_of`
+        # ahead of `_resident_of`), so the refused call opens no x_prep cache in the scope (the old door cached
+        # the base in UNPACK ahead of the device gather that failed: was `cached >= 1`).
+        cached = scope.stats().get('x_prep', (0, 0))[0] if resident else 0
+        assert cached == 0
+        assert int(binding.x_prep_dev_live()) == initial
     assert int(binding.x_prep_dev_live()) == initial
 
 

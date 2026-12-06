@@ -1337,7 +1337,10 @@ def admitted_snapshot(value: PythonObject, memo: PythonObject,
         # Exact scalar leaves retain their dtype inside containers. Pandas and
         # Torch retain their existing native materialization semantics.
         return value
-    var key = py_call(b.id, value)
+    # The alias memo's key is the object's address as a Python int, read natively: the same value `id()` gives,
+    # without calling the builtin (which raises the `builtins.id` audit event inside a native operation; lane TFIX3-B,
+    # test_native_parallel_cv_wire's hooked worker).
+    var key = PythonObject(Int(value._obj_ptr))
     var known = py_get(memo, key)
     if known is not None:
         return known
