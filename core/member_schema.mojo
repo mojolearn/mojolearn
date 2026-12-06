@@ -478,9 +478,9 @@ def _cond_leaf(e: SchemaEstimator, which: Int, finals: List[SchemaValue], at: Sc
         return numeric and at.n_samples >= 0 and number < Float64(at.n_samples)
     if op >= SCHEMA_COND_LT_PARAM and op <= SCHEMA_COND_GE_PARAM:
         var o = e.conds[which].other
-        if o < 0 or o >= len(finals) or not numeric:
+        if o < 0 or o >= len(finals) or o >= len(e.params) or not numeric:
             return False
-        var w = _cond_value(e, o, finals) if o < len(e.params) else finals[o].copy()
+        var w = _cond_value(e, o, finals)
         if not (w.kind == SCHEMA_VALUE_INT or w.kind == SCHEMA_VALUE_FLOAT or w.kind == SCHEMA_VALUE_BOOL):
             return False
         bound = w.number
