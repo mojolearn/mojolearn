@@ -9,7 +9,8 @@ Every case runs the door's RUN (bindings/dict_learning_run.mojo: `dl_sparse_enco
 host x_decomp image, built as checks/native_tests/oracle_linalg_dense.mojo builds it. The closed forms, with an
 orthonormal dictionary D = I (m atoms of width m), so that the Gram is I and X D^T = X:
   - threshold: code = sign(x) * max(|x| - alpha, 0), exact (inputs and alpha are multiples of 1/4);
-  - omp and lars with the nonzero budget m: code = X (least squares on I), within 1e-5 absolute;
+  - omp and lars with the nonzero budget m: code = X (least squares on I), within 1e-5 absolute, except lars on
+    a row with an exact |x| tie, pinned from scikit-learn (see `_encode_identity`);
   - SparseCoder's split_sign round trip: inverse(split_sign(code)) = code @ D for any code and D, within 1e-5;
   - the budget default int(min(max(m / 10, 1), kc)), the mini-batch plan ceil(n / batch) and n_iter_
     ceil(steps / per_pass) against their integer definitions.
@@ -96,6 +97,16 @@ def _encode_identity(algorithm: Int) raises:
                 want[i] = 0.0 if mag <= 0.0 else (mag if v >= 0.0 else -mag)
             else:
                 want[i] = v
+        if algorithm == 2:
+            # Row 3 ([-0.5, 1.25, -3.25, 0.5]) holds an exact tie |x| = 0.5. scikit-learn's lar path (lars_path,
+            # Gram mode) takes one tied atom per step: the step that adds the first moves the actives to their least
+            # squares, and the step that adds the second moves every active again along the original signs, so the
+            # code is not X there. Pinned from scikit-learn 1.9.1, sparse_encode(X, I, algorithm='lars',
+            # n_nonzero_coefs=4) row 3 (nfix-reg, 2026-12-05; omp on the same row gives X): the product's lar path
+            # (x_decomp/cells.mojo `lars_row`) is that path, ties to the lower atom.
+            var tied: List[Float64] = [-1.0, 1.75, -3.75, 0.5]
+            for j in range(_WIDTH):  # driver-loop: over the tied row's cells (a fixture)
+                want[3 * _WIDTH + j] = tied[j]
         _close(_words(kit, code), want, _ROWS * _WIDTH, 0.0 if algorithm == 4 else 1e-5,
                "sparse_encode algorithm " + String(algorithm))
     finally:
