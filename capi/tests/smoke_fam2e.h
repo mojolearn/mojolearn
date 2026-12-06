@@ -224,6 +224,19 @@ static void fam2e_attributes(const char *est, int64_t state) {
         char name[64];
         OK(mojolearn_estimator_attribute_info(est, NULL, a, name, sizeof name, NULL, NULL, NULL));
         int64_t r = 0, c = 0, t = -1;
+        /* a LIST attribute (pass 3, ABI 9: UMAP's graph_, lane M-MANI): every item read and checked finite */
+        int64_t items = -1;
+        if (mojolearn_estimator_attribute_items(est, state, name, &items) == 0 && items >= 0) {
+            for (int64_t i = 0; i < items; i++) {
+                OK(mojolearn_estimator_attribute_item(est, state, name, i, NULL, 0, -1, &r, &c, &t));
+                int64_t item_bytes = r * c * fam2e_size(t);
+                void *item = calloc((size_t)(item_bytes > 0 ? item_bytes : 1), 1);
+                OK(mojolearn_estimator_attribute_item(est, state, name, i, item, item_bytes, -1, &r, &c, &t));
+                CHECK(fam2e_finite(item, r * c, t), "%s.%s[%lld] not finite", est, name, (long long)i);
+                free(item);
+            }
+            continue;
+        }
         if (mojolearn_estimator_attribute(est, state, name, NULL, 0, -1, &r, &c, &t) != 0) {
             CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s refused: %s", est, name, last_error());
             continue;
@@ -383,9 +396,9 @@ static void smoke_fam2e(void) {
          {2, 3, 0}, {NULL, NULL, NULL}, 1, "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
         /* UMAP init='random': the start runs on the route's x_decomp images (route.second / third, words 24 .. 29);
          * n_components=40 is refused at construction (bindings/umap_parameters_native_door.mojo; fam1-e RESULT).
-         * UMAP's y is optional: this case fits SUPERVISED on the row numbers with target_metric='l2' (the C path
-         * serves an l2 / euclidean target; the default 'categorical' target stays with the Python door: lane
-         * cfix-e, the member's own refusal), the next one UNSUPERVISED (no y, the common use) */
+         * UMAP's y is optional: this case fits SUPERVISED on the row numbers with target_metric='l2' (the default
+         * 'categorical' target, labels encoded by the core, is smoke_p3mani's: pass 3, lane M-MANI), the next one
+         * UNSUPERVISED (no y, the common use) */
         {"UMAP", 5, {"n_neighbors", "n_epochs", "init", "random_state", "target_metric"},
          {FAM2E_I, FAM2E_I, FAM2E_T, FAM2E_I, FAM2E_T}, {5, 10, 0, 0, 0}, {NULL, NULL, "random", NULL, "l2"}, 0,
          "numeric_mode", "bogus", 0, FAM2E_MODE_TEXT},
