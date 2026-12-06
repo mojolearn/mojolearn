@@ -2137,8 +2137,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         # kept itself (its own outputs, a result word's notices) joins that RESULT, or is minted alone
         if word != 0:
             var minted = result_at(word)
-            for f in range(len(kept)):  # small-loop(the call's own kept fields: a handful)
-                minted[].arrays.append(kept[f].copy())
+            # lane AUDIT-W2-CORE: the call's own fields MOVE into the entry's RESULT (W2-CORE copied each field's bytes:
+            # a copy of every kept output array per call)
+            minted[].arrays.extend(kept^)
             result_notices_append(minted[].arrays, notice_texts, notice_categories)
             return word
     result_notices_append(kept, notice_texts, notice_categories)
