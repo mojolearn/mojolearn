@@ -79,6 +79,10 @@ from core.member_schema_types import (
     SCHEMA_FORM_WORD_VALUE, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_COUNT, SCHEMA_FORM_WORD_FRACTION,
     SCHEMA_FORM_WORD_CONSTANT,
 )
+from core.member_schema_text import (
+    schema_repr_text, schema_text_repr, schema_text_str, schema_text_type, schema_text_fill, schema_text_format,
+    schema_infinity, schema_parse_int, schema_parse_float, schema_characters,
+)
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name, schema_finish, schema_hook,
 )
@@ -131,104 +135,33 @@ def schema_find(name: String) -> Int:
     return -1
 
 
-def _repr_text(text: String) -> String:
-    """Python's repr of a str: single quotes, or double quotes when it holds a single quote and no double one; a
-    backslash and the chosen quote escaped."""
-    var quote = String("'")
-    if text.find("'") >= 0 and text.find('"') < 0:
-        quote = String('"')
-    var body = text.replace("\\", "\\\\")
-    if quote == "'":
-        body = body.replace("'", "\\'")
-    return quote + body + quote
+# The text readings live in core/member_schema_text.mojo (one body each, shared with the hook functions); these
+# are their public names, which the Python doors and the adapters import from here.
 
 
 def schema_repr(value: SchemaValue) -> String:
-    """Python's repr of the value (the {repr} of a refusal). A number with a nonempty `text` is a Python
-    door's value whose own display the door gave (its str(), or the repr of an object of another type): it is
-    used as it is, so both paths print what Python prints."""
-    if value.kind != SCHEMA_VALUE_TEXT and value.text.byte_length() > 0:
-        return value.text.copy()
-    if value.kind == SCHEMA_VALUE_INT:
-        return String(Int(value.integer))
-    if value.kind == SCHEMA_VALUE_FLOAT:
-        return String(value.number)
-    if value.kind == SCHEMA_VALUE_BOOL:
-        return String("True") if value.number != 0.0 else String("False")
-    if value.kind == SCHEMA_VALUE_TEXT:
-        return "'" + value.text + "'"
-    if value.kind == SCHEMA_VALUE_NUMBERS:
-        # Python's repr of a tuple of floats: (0.0, 1.0); one element (0.5,)
-        var shown = String("(")
-        for k in range(len(value.numbers)):  # small-loop(the elements of one tuple value, in a refusal text)
-            if k > 0:
-                shown += ", "
-            shown += String(value.numbers[k])
-        if len(value.numbers) == 1:
-            shown += ","
-        return shown + ")"
-    if value.kind == SCHEMA_VALUE_ARRAY:
-        # numpy's repr is the adapter's; the core prints the elements as nested lists (C5)
-        var shown = String("[")
-        var cols = value.cols
-        for k in range(len(value.numbers)):  # small-loop(the elements of one array value, in a refusal text)
-            if cols > 0 and k % cols == 0:
-                shown += ", [" if k > 0 else "["
-            elif k > 0:
-                shown += ", "
-            shown += String(value.numbers[k])
-            if cols > 0 and k % cols == cols - 1:
-                shown += "]"
-        return shown + "]"
-    if value.kind == SCHEMA_VALUE_DICT:
-        var n = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
-        var shown = String("{")
-        for k in range(n):  # small-loop(the entries of one dict value, in a refusal text)
-            if k > 0:
-                shown += ", "
-            if len(value.keys) > 0:
-                shown += _repr_text(value.keys[k]) + ": " + String(value.numbers[k])
-            else:
-                shown += String(value.numbers[k]) + ": " + String(value.numbers[n + k])
-        return shown + "}"
-    return String("None")
+    """Python's repr of the value (the {repr} of a refusal; core/member_schema_text.mojo `schema_text_repr`)."""
+    return schema_text_repr(value)
 
 
 def schema_str(value: SchemaValue) -> String:
     """Python's str of the value (the {str} of a refusal)."""
-    if value.kind == SCHEMA_VALUE_TEXT:
-        return value.text.copy()
-    return schema_repr(value)
+    return schema_text_str(value)
 
 
 def schema_type_name(value: SchemaValue) -> String:
-    if value.kind == SCHEMA_VALUE_INT:
-        return String("int")
-    if value.kind == SCHEMA_VALUE_FLOAT:
-        return String("float")
-    if value.kind == SCHEMA_VALUE_BOOL:
-        return String("bool")
-    if value.kind == SCHEMA_VALUE_TEXT:
-        return String("str")
-    if value.kind == SCHEMA_VALUE_NUMBERS:
-        return String("tuple")
-    if value.kind == SCHEMA_VALUE_ARRAY:
-        return String("ndarray")
-    if value.kind == SCHEMA_VALUE_DICT:
-        return String("dict")
-    return String("NoneType")
+    return schema_text_type(value)
 
 
 def schema_format(text: String, value: SchemaValue, estimator: String) -> String:
     """A refusal text with its placeholders filled."""
-    return schema_fill(text, schema_repr(value), schema_str(value), schema_type_name(value), estimator)
+    return schema_text_format(text, value, estimator)
 
 
 def schema_fill(text: String, repr_text: String, str_text: String, type_name: String, estimator: String) -> String:
     """A refusal text (a generated SCHEMA_TEXT_* constant) with its placeholders filled from displays a Python
     door already holds (Python's repr / str of the object): the door raises the schema's own text."""
-    return (text.replace("{repr}", repr_text).replace("{str}", str_text).replace("{type}", type_name)
-        .replace("{estimator}", estimator))
+    return schema_text_fill(text, repr_text, str_text, type_name, estimator)
 
 
 # ---- the placeholders of spec section 0.10 (C4)
@@ -373,186 +306,7 @@ def _finite(x: Float64) -> Bool:
 
 
 def _infinity() -> Float64:
-    var big = Float64(1.0e308)
-    return big * 10.0
-
-
-# ---- C2: Python's int() / float() of a str (the C path)
-
-
-struct _Parsed(Copyable, Movable):
-    var ok: Bool
-    var number: Float64
-    var integer: Int64
-    var overflow: Bool
-
-    def __init__(out self):
-        self.ok = False
-        self.number = 0.0
-        self.integer = Int64(0)
-        self.overflow = False
-
-
-def _is_space(b: UInt8) -> Bool:
-    """The ASCII whitespace str.strip() removes (spec Q2: Unicode whitespace is not stripped by the core)."""
-    return b == 32 or (b >= 9 and b <= 13)
-
-
-def _is_digit(b: UInt8) -> Bool:
-    return b >= 48 and b <= 57
-
-
-def _digits(bytes: List[UInt8], mut at: Int, mut kept: String) -> Int:
-    """Read digits with single underscores between digits from `at` (Python's numeric literal rule), appending the
-    digits to `kept`; the count of digits, or -1 for a misplaced underscore."""
-    var count = 0
-    while at < len(bytes):  # small-loop(the characters of one numeric string)
-        var b = bytes[at]
-        if _is_digit(b):
-            kept += chr(Int(b))
-            count += 1
-            at += 1
-        elif b == 95:  # "_"
-            if count == 0 or at + 1 >= len(bytes) or not _is_digit(bytes[at + 1]):
-                return -1
-            at += 1
-        else:
-            break
-    return count
-
-
-def _stripped(text: String) -> List[UInt8]:
-    var src = text.as_bytes()
-    var first = 0
-    var last = len(src)
-    while first < last and _is_space(src[first]):  # small-loop(the leading spaces of one string)
-        first += 1
-    while last > first and _is_space(src[last - 1]):  # small-loop(the trailing spaces of one string)
-        last -= 1
-    var bytes = List[UInt8](capacity=last - first)
-    for k in range(first, last):  # small-loop(the bytes of one numeric string)
-        bytes.append(src[k])
-    return bytes^
-
-
-def _parse_int(text: String) -> _Parsed:
-    """Python's int(text) for a str, base 10: strip, sign, digits with single underscores; no '.', no exponent."""
-    var parsed = _Parsed()
-    var bytes = _stripped(text)
-    var at = 0
-    var negative = False
-    if at < len(bytes) and (bytes[at] == 43 or bytes[at] == 45):
-        negative = bytes[at] == 45
-        at += 1
-    var kept = String("")
-    var count = _digits(bytes, at, kept)
-    if count <= 0 or at != len(bytes):
-        return parsed^
-    parsed.ok = True
-    var digits = kept.as_bytes()
-    var magnitude = UInt64(0)
-    for k in range(len(digits)):  # small-loop(the digits of one numeric string)
-        var d = UInt64(Int(digits[k]) - 48)
-        if magnitude > (UInt64(9223372036854775808) - d) // 10:
-            parsed.overflow = True
-            parsed.number = _infinity() if not negative else -_infinity()
-            return parsed^
-        magnitude = magnitude * 10 + d
-    if not negative and magnitude > UInt64(9223372036854775807):
-        parsed.overflow = True
-        parsed.number = _infinity()
-        return parsed^
-    var signed = Int64(0) - bitcast[DType.int64](magnitude) if negative else bitcast[DType.int64](magnitude)
-    parsed.integer = signed
-    parsed.number = Float64(Int(signed))
-    return parsed^
-
-
-def _lower_ascii(bytes: List[UInt8], first: Int) -> String:
-    var shown = String("")
-    for k in range(first, len(bytes)):  # small-loop(the letters of one special float word)
-        var b = Int(bytes[k])
-        shown += chr(b + 32 if b >= 65 and b <= 90 else b)
-    return shown
-
-
-def _parse_float(text: String) -> _Parsed:
-    """Python's float(text) for a str: strip, sign, then inf / infinity / nan in any case, or digits with single
-    underscores, an optional '.', an optional exponent; at least one mantissa digit."""
-    var parsed = _Parsed()
-    var bytes = _stripped(text)
-    var at = 0
-    var negative = False
-    if at < len(bytes) and (bytes[at] == 43 or bytes[at] == 45):
-        negative = bytes[at] == 45
-        at += 1
-    var word = _lower_ascii(bytes, at)
-    if word == "inf" or word == "infinity":
-        parsed.ok = True
-        parsed.number = -_infinity() if negative else _infinity()
-        return parsed^
-    if word == "nan":
-        parsed.ok = True
-        parsed.number = _infinity() - _infinity()
-        return parsed^
-    var kept = String("-") if negative else String("")
-    var whole = _digits(bytes, at, kept)
-    if whole < 0:
-        return parsed^
-    var fraction = 0
-    if at < len(bytes) and bytes[at] == 46:  # "."
-        kept += "."
-        at += 1
-        if at < len(bytes) and bytes[at] == 95:
-            return parsed^
-        fraction = _digits(bytes, at, kept)
-        if fraction < 0:
-            return parsed^
-    if whole + fraction == 0:
-        return parsed^
-    if at < len(bytes) and (bytes[at] == 101 or bytes[at] == 69):  # e / E
-        kept += "e"
-        at += 1
-        if at < len(bytes) and (bytes[at] == 43 or bytes[at] == 45):
-            kept += chr(Int(bytes[at]))
-            at += 1
-        if _digits(bytes, at, kept) <= 0:
-            return parsed^
-    if at != len(bytes):
-        return parsed^
-    try:
-        parsed.number = atof(kept)
-        parsed.ok = True
-    except:
-        parsed.ok = False
-    return parsed^
-
-
-# ---- C3: a str read as the sequence of its characters
-
-
-def _characters(text: String) -> List[String]:
-    """The characters (UTF-8 code points) of a str, each its own String."""
-    var bytes = text.as_bytes()
-    var parts = List[String]()
-    var at = 0
-    while at < len(bytes):  # small-loop(the characters of one str value)
-        var b = Int(bytes[at])
-        var width = 1
-        if b >= 0xF0:
-            width = 4
-        elif b >= 0xE0:
-            width = 3
-        elif b >= 0xC0:
-            width = 2
-        var one = List[UInt8](capacity=width)
-        for k in range(at, at + width):  # small-loop(the bytes of one character)
-            if k < len(bytes):
-                one.append(bytes[k])
-        parts.append(String(StringSlice(unsafe_from_utf8=Span(one))))
-        _ = len(one)
-        at += width
-    return parts^
+    return schema_infinity()
 
 
 # ---- conditions (C10)
@@ -781,7 +535,9 @@ def _number_checks(e: SchemaEstimator, c: SchemaCheck, value: SchemaValue, x: Fl
     if range_on and c.finite_text.byte_length() > 0 and not _finite(x):
         return _refuse(validate, schema_format_at(c.finite_text, value, e, finals, at))
     if c.integral_only and value.kind == SCHEMA_VALUE_FLOAT:
-        var text = c.kind_texts[SCHEMA_VALUE_FLOAT] if c.kind_texts[SCHEMA_VALUE_FLOAT].byte_length() > 0 else c.whole_text
+        var text = c.whole_text.copy()
+        if c.kind_texts[SCHEMA_VALUE_FLOAT].byte_length() > 0:
+            text = c.kind_texts[SCHEMA_VALUE_FLOAT].copy()
         return _refuse(validate, schema_format_at(text, value, e, finals, at))
     if range_on and c.nan_text.byte_length() > 0 and x != x:
         return _refuse(validate, schema_format_at(c.nan_text, value, e, finals, at))
@@ -867,16 +623,16 @@ def _sequence(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: Li
               validate: Bool) raises -> _Read:
     """C3: a str read as its characters: length, each character parsed by `seq_element`, then the numbers are the
     value (`seq_then` 0) or the str's kind text is raised (1)."""
-    var parts = _characters(value.text)
+    var parts = schema_characters(value.text)
     if p.seq_length >= 0 and len(parts) != p.seq_length:
         _ = _refuse(validate, schema_format_at(p.seq_length_text, value, e, finals, at))
         return _Read(False, False, value.copy())
     var numbers = List[Float64](capacity=len(parts))
     for k in range(len(parts)):  # small-loop(the characters of one str value)
-        var parsed = _parse_int(parts[k]) if p.seq_element == 1 else _parse_float(parts[k])
+        var parsed = schema_parse_int(parts[k]) if p.seq_element == 1 else schema_parse_float(parts[k])
         if not parsed.ok:
             var text = schema_format_at(p.seq_element_text, value, e, finals, at).replace(
-                "{char_repr}", _repr_text(parts[k]))
+                "{char_repr}", schema_repr_text(parts[k]))
             _ = _refuse(validate, text)
             return _Read(False, False, value.copy())
         numbers.append(parsed.number)
@@ -892,7 +648,7 @@ def _numeric_text(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
                   validate: Bool) raises -> _Read:
     """C2: a C path's str read by Python's int() / float(): parsed, it becomes the INT / FLOAT it reads as (its
     {repr} the str); unparsed, the str's kind text (int()'s / float()'s failure words)."""
-    var parsed = _parse_int(value.text) if p.text_read == 1 else _parse_float(value.text)
+    var parsed = schema_parse_int(value.text) if p.text_read == 1 else schema_parse_float(value.text)
     if not parsed.ok:
         _ = _refuse(validate, schema_format_at(p.kind_texts[SCHEMA_VALUE_TEXT], value, e, finals, at))
         return _Read(False, False, value.copy())
@@ -931,7 +687,8 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             value = p.default_value.copy()
         else:
             value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    if c_path and value.kind == SCHEMA_VALUE_TEXT:
+    # a HOOK reads its own str (PCA's 'mle', an ETS spec, a KDE name: the hook parses the rest, C16)
+    if c_path and value.kind == SCHEMA_VALUE_TEXT and p.reads != SCHEMA_HOOK:
         if p.seq_element > 0:
             var seq = _sequence(e, p, value, finals, at, validate)
             if not seq.ok:
@@ -948,7 +705,8 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         var listed = SchemaValue(one^)
         listed.text = schema_repr(value)
         value = listed^
-    if p.reads != SCHEMA_UNION and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS:
+    if (p.reads != SCHEMA_UNION and not (p.reads == SCHEMA_HOOK and value.kind == SCHEMA_VALUE_TEXT)
+            and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS):
         var kind_text = p.kind_texts[value.kind]
         if kind_text.byte_length() > 0 and not (p.text_of_any and value.kind != SCHEMA_VALUE_TEXT
                                                 and value.kind != SCHEMA_VALUE_NONE):
@@ -1097,7 +855,9 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                 word = p.none_number
             _put_at(sink, p.forms[i].word_index[k], word)
         return False
-    var text = p.kind_texts[value.kind] if value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS else String("")
+    var text = String("")
+    if value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS:
+        text = p.kind_texts[value.kind].copy()
     if text.byte_length() == 0:
         text = "TypeError: {estimator}: " + p.name + "={repr} is not one of the accepted forms"
     return _refuse(validate, schema_format_at(text, value, e, finals, at))
@@ -1183,7 +943,9 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
     if p.elem_nondecreasing:
         for k in range(1, n):  # small-loop(the elements of one list value)
             if numbers[k] < numbers[k - 1]:
-                var text = p.elem_text_no_repr if p.elem_text_no_repr.byte_length() > 0 else p.elem_text
+                var text = p.elem_text.copy()
+                if p.elem_text_no_repr.byte_length() > 0:
+                    text = p.elem_text_no_repr.copy()
                 return _refuse(validate, schema_format_at(text, value, e, finals, at))
     if p.sum_one_text.byte_length() > 0:
         var total = 0.0
@@ -1329,7 +1091,16 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
         var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
         refused = _union(e, p, value, finals, at, sink, validate, range_on)
     elif p.reads == SCHEMA_HOOK:
-        schema_hook(p.hook, e, j, finals, sink.words, validate)
+        # the param's own number checks first (a radius' range), then the hook reads and packs (C16): it gets the
+        # value the kind phase read through `finals[j]`
+        if validate and _is_number(value):
+            var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
+            if _number_checks(e, p, value, value.number, finals, at, validate, range_on, False):
+                return True
+        var read = finals.copy()
+        if j < len(read):
+            read[j] = value.copy()
+        schema_hook(p.hook, e, j, read, sink.words, validate)
     else:
         refused = _refuse(validate, "RuntimeError: mojolearn core: schema parameter " + p.name + " of " + e.name
             + " has reading " + String(p.reads))

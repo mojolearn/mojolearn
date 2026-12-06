@@ -103,8 +103,8 @@ def dart_schema_finish(kind: Int, mut words: List[Float64]) raises:
         raise Error("RuntimeError: mojolearn core: the DART schema packs " + String(DART_RAW_BAGGING_SEED + 1)
             + " raw words, got " + String(len(words)))
     var max_depth = Int(words[4])
-    var new = dart_new_words(kind, Int(words[1]), words[2], Int(words[3]), max_depth if max_depth > 0 else -1,
+    var made = dart_new_words(kind, Int(words[1]), words[2], Int(words[3]), max_depth if max_depth > 0 else -1,
                              Int(words[5]), words[6], Int(words[7]), words[8], Int(words[9]), words[10],
                              words[11] != 0.0, words[12] != 0.0, Int(words[13]), Int(words[14]), words[15],
                              words[16], words[17], words[18], Int(words[19]), Int(words[20]), Int(words[21]))
-    words = new^
+    words = made^
