@@ -34,7 +34,12 @@ test_that("a classifier fitted on numeric labels predicts them after save / rest
   back <- mojolearn_restore_state(mojolearn_save_state(m))
   expect_equal(as.vector(predict(back, q)), c(10, 20))
   expect_equal(as.vector(attribute(back, "classes_")), c(10, 20))
-  expect_equal(score(back, x, y), 1)
+  # score is the accuracy of the model's own predict (scikit-learn ClassifierMixin.score): a bootstrapped 10-tree
+  # forest need not fit every training row (the C smoke scored 0.95 on this fixture), so it is counted, not assumed 1
+  p <- as.vector(predict(back, x))
+  expect_true(all(p %in% c(10, 20)))
+  expect_equal(score(back, x, y), mean(p == y))
+  expect_gte(mean(p == y), 0.9)
 })
 
 test_that("RandomForest argument checks", {
