@@ -1205,3 +1205,19 @@ text, verbatim:
 
 - **One report row for every changed function:** who calls it, how often, what the old code did, and what an
   existing caller now pays. A change without a row does not merge.
+
+## 2026-12-05 (Andrew): only the orchestrator runs anything on the local machine, one job at a time
+
+The laptop crashed again on 2026-12-05 (window server watchdog, 16 GB exhausted): the Python suite was running on
+every core while lanes ran `tools/ops/merge_checks.sh` and generators, which their briefs allowed, and earlier briefs
+had allowed lanes single-process pytest. The rule now names scripts and checks, forbids exceptions by brief and
+limits the orchestrator to one job at a time. The old text, verbatim:
+
+- **No subagent ever uses the local machine (Andrew, 2026-11-27).** Only the orchestrator runs jobs on the laptop,
+  one at a time, so the laptop is never overwhelmed. A lane or any other subagent edits files and runs git in its
+  own worktree and nothing else there: no compile, build, test, verify, identity or Metal job, no timing, no
+  benchmark, data or docs-build script, no long-running or memory-heavy process, on any core count. Work that
+  needs a machine is queued for a box (`lq`) or handed to the orchestrator as RUN OWED. A brief never asks a
+  subagent for local execution and no subagent is given that ability. Cause: on 2026-11-27 lanes ran local jobs
+  beside the release's Apple record on the 16 GB laptop; the window server hung and every session and the
+  release run were killed.

@@ -10,6 +10,10 @@ Writes, from capi/mojolearn_api.json and capi/tests/conformance.json:
     r/mojolearn/NAMESPACE                            the exports and S3 registrations
     r/mojolearn/tests/testthat/helper-conformance_generated.R
                                                      the conformance cases as R data (test-conformance.R replays)
+    r/mojolearn/man/*.Rd                             THE MAN PAGES (lane CORE-ADMIT): one per exported function,
+                                                     the estimators' from the manifest's doc lines, the runtime's
+                                                     from RUNTIME_DOCS below (the runtime is hand-written R), so
+                                                     R CMD check finds every export and S3 method documented
 
 The runtime is hand-written and generic: r/mojolearn/R/model.R and r/mojolearn/src/mojolearn_glue.c. What this
 template knows is R's IDIOM only (the tables below): how a class name becomes an R function name, the two
@@ -108,10 +112,20 @@ def constructor(e):
     return "\n".join(out)
 
 
+def method_data(m):
+    """A method's data for the runtime: its output form and shape rule, and (the fit method) its keyword params'
+    value types (R/model.R `.ml_keywords`)."""
+    text = "%s = list(output = %s, shape = %s" % (m["name"], json.dumps(m["output"]["form"]), literal(m["output"]["shape"]))
+    if any(i["name"] == "y" and i["shape"].endswith(",t]") for i in m["inputs"]):
+        text += ", y_targets = TRUE"  # y may be a matrix, one column per target (R/model.R `.check_targets`)
+    if m.get("params"):
+        text += ", params = c(%s)" % ", ".join("%s = %s" % (q["name"], json.dumps(q["value"])) for q in m["params"])
+    return text + ")"
+
+
 def estimator_data(e):
     values = ", ".join("%s = %s" % (p["name"], json.dumps(p["value"])) for p in e["params"])
-    methods = ", ".join("%s = list(output = %s, shape = %s)" % (
-        m["name"], json.dumps(m["output"]["form"]), literal(m["output"]["shape"])) for m in e["methods"])
+    methods = ", ".join(method_data(m) for m in e["methods"])
     attrs = ", ".join(json.dumps(a["name"]) for a in e["attributes"])
     return ("  %s = list(r_class = %s, role = %s,\n    values = c(%s),\n    methods = list(%s),\n"
             "    attributes = c(%s))" % (e["name"], json.dumps("mojolearn_" + snake(e["name"])), json.dumps(e["role"]),
@@ -134,7 +148,9 @@ def generated_r(manifest):
            ".ml_value_kinds <- %s" % named_ints(manifest["value_kinds"]),
            ".ml_inputs <- %s" % named_ints(manifest["inputs"]),
            ".ml_outputs <- %s" % named_ints(manifest["outputs"]),
-           ".ml_roles <- %s" % named_ints(manifest["roles"]), "",
+           ".ml_roles <- %s" % named_ints(manifest["roles"]),
+           "# `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).",
+           ".ml_classes_labels <- %dL" % manifest["classes_labels"], "",
            "# Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'",
            "# output form and shape rule, its attributes.",
            ".ml_estimators <- list(",
@@ -204,14 +220,160 @@ def conformance_r(conformance):
             shown = "%dL" % value
         else:
             shown = literal(value)
-        cases.append("    list(estimator = %s, param = %s, value = %s, stage = %s,\n         text = %s)" % (
-            json.dumps(e["name"]), json.dumps(r["param"]), shown, json.dumps(r["stage"]), json.dumps(r["text"])))
+        cases.append("    list(estimator = %s, param = %s, value = %s, stage = %s,\n         text = %s,\n"
+                     "         unknown_keyword = %s, labels = %s, targets = %dL)" % (
+            json.dumps(e["name"]), json.dumps(r["param"]), shown, json.dumps(r["stage"]), json.dumps(r["text"]),
+            json.dumps(e["unknown_keyword"]), "TRUE" if e["labels"] else "FALSE", e["targets"]))
     out.append(",\n".join(cases))
     out.append("  ))")
     return "\n".join(out) + "\n"
 
 
+# ---- THE MAN PAGES (lane CORE-ADMIT): r/mojolearn/man/<name>.Rd
+
+# The runtime's exports (R/model.R, hand-written R): their usage must match the R formals exactly (R CMD check
+# codoc); each S3 method registered for a generic is documented with it. (name, title, description, usages
+# [(generic, class or None, formals)], arguments [(name, text)], value)
+RUNTIME_DOCS = [
+    ("fit", "Fit a model",
+     "Fits an unfitted model and returns the fitted one; the model given is unchanged. Further arguments are the "
+     "fit method's keywords by name (for a random forest, feature_importances = TRUE).",
+     [("fit", None, "model, ..."), ("fit", "mojolearn_model", "model, X, y = NULL, sample_weight = NULL, ...")],
+     [("model", "an unfitted model from one of the estimator functions."),
+      ("X", "a numeric matrix or data frame, one row per sample."),
+      ("y", "the targets: numbers for a regressor; a factor, character, logical or numeric vector of labels for a "
+            "classifier (numeric labels are encoded by the core and predicted back as numbers)."),
+      ("sample_weight", "optional numeric weights, one per row."),
+      ("...", "the fit method's keywords, by name.")],
+     "a new fitted model."),
+    ("fit_predict", "Fit, then predict the training rows in the same call", "As fit, returning the training rows' output.",
+     [("fit_predict", None, "model, ..."),
+      ("fit_predict", "mojolearn_model", "model, X, y = NULL, sample_weight = NULL, ...")],
+     [("model", "an unfitted model."), ("X", "the training data."), ("y", "the targets, where the estimator takes them."),
+      ("sample_weight", "optional weights, one per row."), ("...", "the fit method's keywords, by name.")],
+     "the training rows' output (cluster numbers from 1 for a clusterer)."),
+    ("fit_transform", "Fit, then transform the training rows in the same call",
+     "As fit, returning the transformed training rows.",
+     [("fit_transform", None, "model, ..."),
+      ("fit_transform", "mojolearn_model", "model, X, y = NULL, sample_weight = NULL, ...")],
+     [("model", "an unfitted model."), ("X", "the training data."), ("y", "ignored by a transformer."),
+      ("sample_weight", "optional weights, one per row."), ("...", "the fit method's keywords, by name.")],
+     "the transformed training rows, a matrix."),
+    ("predict_proba", "Predict class probabilities", "The probability of each class for each row of a fitted classifier.",
+     [("predict_proba", None, "model, ..."), ("predict_proba", "mojolearn_model", "model, X, ...")],
+     [("model", "a fitted classifier."), ("X", "the data."), ("...", "not used.")],
+     "a matrix, one column per class (named by the classes)."),
+    ("inverse_transform", "Map transformed data back to the original space",
+     "Undoes a fitted transformer's transform.",
+     [("inverse_transform", None, "model, ..."), ("inverse_transform", "mojolearn_model", "model, X, ...")],
+     [("model", "a fitted transformer."), ("X", "transformed data."), ("...", "not used.")],
+     "a matrix in the original units."),
+    ("score", "The estimator's default score on data", "Accuracy for a classifier; R^2 where the estimator serves it.",
+     [("score", None, "model, ..."), ("score", "mojolearn_model", "model, X, y = NULL, ...")],
+     [("model", "a fitted model."), ("X", "the data."), ("y", "the true targets or labels."), ("...", "not used.")],
+     "one number."),
+    ("centers", "Cluster centers of a fitted clustering model", "As stats::kmeans: the fitted cluster centers.",
+     [("centers", None, "model, ..."), ("centers", "mojolearn_model", "model, ...")],
+     [("model", "a fitted clustering model."), ("...", "not used.")],
+     "a matrix, one row per cluster."),
+    ("attribute", "A fitted attribute by its name",
+     "The fitted attribute of the Python estimator of the same name (coef_, cluster_centers_, n_features_in_, "
+     "classes_, ...); the core says where it is stored and refuses an unknown name.",
+     [("attribute", None, "model, name")],
+     [("model", "a fitted model."), ("name", "the attribute's name, one string.")],
+     "a number, a vector or a matrix."),
+    ("is_live", "Is the model's native state usable in this session?",
+     "FALSE for an unfitted model and for a model restored with readRDS() or load(): the core's state lives in "
+     "this process only.",
+     [("is_live", None, "model")], [("model", "a model.")], "TRUE or FALSE."),
+    ("mojolearn_save_state", "Save a fitted model's native state as plain R data",
+     "Every fitted block of the core's state is exported into raw vectors that saveRDS() writes like any R data.",
+     [("mojolearn_save_state", None, "model")], [("model", "a fitted model.")],
+     "a mojolearn_saved_state, for mojolearn_restore_state()."),
+    ("mojolearn_restore_state", "Bring back a model saved by mojolearn_save_state()",
+     "A new core state is made by name from the saved model's named values and every saved block is imported.",
+     [("mojolearn_restore_state", None, "saved"), ("print", "mojolearn_saved_state", "x, ...")],
+     [("saved", "the value mojolearn_save_state() returned."), ("x", "a saved state, to print."),
+      ("...", "not used.")],
+     "the fitted model."),
+    ("mojolearn_model", "Methods of a mojolearn model",
+     "predict() (a transformer's predict is its transform), transform(), coef() (as stats::coef of lm) and "
+     "print() of any model.",
+     [("predict", "mojolearn_model", "object, newdata, ..."), ("transform", "mojolearn_model", "`_data`, X, ..."),
+      ("coef", "mojolearn_model", "object, ..."), ("print", "mojolearn_model", "x, ...")],
+     [("object", "a fitted model."), ("newdata", "the data to predict."), ("_data", "a fitted transformer."),
+      ("X", "the data to transform."), ("x", "a model."), ("...", "not used.")],
+     "predict: a vector (labels as a factor, or as numbers when the fit took numeric labels) or a matrix; "
+     "transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly."),
+]
+
+
+def rd_text(text):
+    """Text inside an Rd macro: backslash, braces and percent escaped."""
+    return (text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}").replace("%", "\\%"))
+
+
+def rd_page(name, title, description, usages, arguments, value, aliases=()):
+    out = ["% GENERATED by tools/ops/gen_adapters.py --lang r (tools/ops/adapter_templates/r_template.py); do not edit.",
+           "\\name{%s}" % name]
+    seen = []
+    for alias in [name] + list(aliases) + [g if c is None else "%s.%s" % (g, c) for g, c, _ in usages]:
+        if alias not in seen:
+            seen.append(alias)
+            out.append("\\alias{%s}" % alias)
+    out.append("\\title{%s}" % rd_text(title))
+    out.append("\\description{%s}" % rd_text(description))
+    lines = []
+    for generic, cls, formals in usages:
+        lines.append(("%s(%s)" % (generic, formals)) if cls is None else ("\\method{%s}{%s}(%s)" % (generic, cls, formals)))
+    out.append("\\usage{\n%s\n}" % "\n".join(lines))
+    out.append("\\arguments{")
+    for arg, text in arguments:
+        out.append("\\item{%s}{%s}" % (arg, rd_text(text)))
+    out.append("}")
+    out.append("\\value{%s}" % rd_text(value))
+    return "\n".join(out) + "\n"
+
+
+def man_pages(manifest):
+    """r/mojolearn/man/<name>.Rd for every export: each estimator's constructor from the manifest's doc lines, R's
+    idiom aliases (FIT_NOW, DISPATCH) from theirs, the runtime's from RUNTIME_DOCS."""
+    by_name = {e["name"]: e for e in manifest["estimators"]}
+    pages = {}
+    for e in manifest["estimators"]:
+        name = snake(e["name"])
+        args = [(p["name"], "%s (default %s)." % (p["doc"].rstrip("."), literal(p["default"]))) for p in e["params"]]
+        if has_dots(e["params"]):
+            args.append(("...", "nothing positional: the parameters after it are given by name."))
+        pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core." % (
+            e["doc"].rstrip("."), e["name"]), [(name, None, signature(e["params"]))], args,
+            "an unfitted model; fit() returns the fitted one.")
+    for alias, spec in FIT_NOW.items():
+        e = by_name[spec["estimator"]]
+        args = [("X", "the training data.")] + [(p["name"], "%s (default %s)." % (p["doc"].rstrip("."),
+                                                                                 literal(p["default"])))
+                                               for p in e["params"]]
+        if has_dots(e["params"]):
+            args.append(("...", "nothing positional: the parameters after it are given by name."))
+        pages[alias] = rd_page(alias, spec["doc"].split(" (")[0].rstrip(":"), spec["doc"],
+                               [(alias, None, "X, " + signature(e["params"]))], args,
+                               "the fitted model, its training output in model$%s." % spec["field"])
+    for alias, spec in DISPATCH.items():
+        choices = ", ".join(json.dumps(c) for c, _ in spec["choices"])
+        pages[alias] = rd_page(alias, "A random forest", spec["doc"],
+                               [(alias, None, "%s = c(%s), ..." % (spec["argument"], choices))],
+                               [(spec["argument"], "which estimator: %s." % " or ".join(
+                                   "\"%s\" (%s)" % (c, est) for c, est in spec["choices"])),
+                                ("...", "the chosen estimator's arguments.")],
+                               "an unfitted model.")
+    for name, title, description, usages, arguments, value in RUNTIME_DOCS:
+        pages[name] = rd_page(name, title, description, usages, arguments, value)
+    return {"r/mojolearn/man/%s.Rd" % name: text for name, text in pages.items()}
+
+
 def render(manifest, conformance):
-    return {"r/mojolearn/R/estimators_generated.R": generated_r(manifest),
-            "r/mojolearn/NAMESPACE": namespace(manifest),
-            "r/mojolearn/tests/testthat/helper-conformance_generated.R": conformance_r(conformance)}
+    out = {"r/mojolearn/R/estimators_generated.R": generated_r(manifest),
+           "r/mojolearn/NAMESPACE": namespace(manifest),
+           "r/mojolearn/tests/testthat/helper-conformance_generated.R": conformance_r(conformance)}
+    out.update(man_pages(manifest))
+    return out

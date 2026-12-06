@@ -40,6 +40,13 @@
  * codes 0 .. classes-1 (a classifier); sample weights float32; outputs float32 (transform, regression predict,
  * predict_proba) or int32 (cluster labels, class codes). Ask mojolearn_member_outputs for an output's width and
  * dtype before allocating it.
+ * WHAT THE CORE CONVERTS (ABI 6, lane CORE-ADMIT): sample weights of MOJOLEARN_DTYPE_F64 (weights_dtype), cast once
+ * like X; a classifier's y as the caller's NUMERIC labels (classes = MOJOLEARN_CLASSES_LABELS: float32 / float64 /
+ * int32 / int64 labels, encoded by the core, which keeps the sorted classes as the attribute "classes_", writes
+ * PREDICT as labels and takes SCORE's y as labels); and every OUTPUT in the dtype and layout the caller names in
+ * dst_dtype: float64 for a float output, int64 for an integer one (or the labels' dtype), or-ed with
+ * MOJOLEARN_LAYOUT_COLUMN_MAJOR for a column-major dst (an R matrix), written once by the core over the host's cores.
+ * A float32 / int32 row-major dst is written by the member itself, as before.
  * FLOAT64, INTEGER AND COLUMN-MAJOR X (ABI 5): an X of MOJOLEARN_DTYPE_F64 / _I32 / _I64, or any X whose dtype
  * word carries MOJOLEARN_LAYOUT_COLUMN_MAJOR (an R or Julia matrix as it is), and a float64 or column-major float
  * y, are cast by the core ONCE per call into dense row-major float32 (core/member_host_door.mojo `member_host_cast`
@@ -81,7 +88,17 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 5
+#define MOJOLEARN_CORE_ABI_VERSION 6
+/* 6 (2026-12-05, lane CORE-ADMIT, ONE BUMP for all of it): mojolearn_member_fit takes `weights_dtype` (float64
+ * weights cast once by the core: no adapter converts them) and the fit method's KEYWORDS by name (n_keywords,
+ * keywords, kinds, numbers, integers, texts, tuples: the same named values as mojolearn_estimator_new_named, checked
+ * by the schema at their stages; RandomForest's feature_importances=True, so feature_importances_ is served);
+ * `classes` may be MOJOLEARN_CLASSES_LABELS (numeric labels the core encodes: "classes_", labels predicted and
+ * scored); every output is written in the dtype and layout the caller names (dst_dtype: float64 / int64, or-ed with
+ * MOJOLEARN_LAYOUT_COLUMN_MAJOR); mojolearn_member_outputs answers the labels' dtype for such a classifier;
+ * MOJOLEARN_INPUT_Y_LABELS; an attribute's dtype -1 is the labels' own (classes_); mojolearn_estimator_attribute
+ * takes `dst_dtype` (an attribute in the caller's dtype and layout). R glue: weights, outputs, attributes and
+ * numeric labels go between R and the core as R holds them, with no copy loop of its own. */
 /* 5 (2026-12-05, ONE BUMP TO STOP THE CHURN): methods and attributes BY NAME (mojolearn_estimator_method,
  * _attribute_info, _attribute: no adapter knows where an attribute is stored), EXACT INTEGERS
  * (mojolearn_estimator_new_named takes `integers`) and number TUPLES (`tuples`, MOJOLEARN_VALUE_NUMBERS: lane
@@ -118,6 +135,10 @@ extern "C" {
  * X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
  * `member_host_cast`: after a named state's fit-stage checks, where the Python door admits X). */
 #define MOJOLEARN_LAYOUT_COLUMN_MAJOR 256
+/* `classes` of mojolearn_member_fit (ABI 6): y holds the caller's NUMERIC class labels (float32, float64, int32 or
+ * int64), which the core encodes (core/member_labels.mojo MEMBER_CLASSES_LABELS). A language's text labels (R
+ * factors, strings) stay the language's: it passes int32 codes and their class count instead. */
+#define MOJOLEARN_CLASSES_LABELS -1
 
 /* ---- operations (core/member_abi.mojo MEMBER_OP_*) -------------------------------------------- */
 
@@ -246,6 +267,8 @@ extern "C" {
 #define MOJOLEARN_INPUT_Y 2
 #define MOJOLEARN_INPUT_Y_CODES 4
 #define MOJOLEARN_INPUT_WEIGHTS 8
+/* y may also be the caller's numeric labels (classes = MOJOLEARN_CLASSES_LABELS); the core encodes them (ABI 6) */
+#define MOJOLEARN_INPUT_Y_LABELS 16
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0
@@ -291,25 +314,35 @@ int64_t mojolearn_member_free(int64_t family, int64_t state);
 int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask);
 
 /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
- * transformer or a clusterer); weights is weights_len float32 sample weights (NULL / 0: none);
- * classes is a classifier's class count (y holds codes 0 .. classes-1), 0 otherwise; flags 0 (the
- * member's own MEMBER_* fit flags, for a caller that documents them). fit_output 0, or the operation
- * whose output for the training rows the fit also writes into dst (dst_rows x dst_cols of dst_dtype) in
- * the same call: MOJOLEARN_OP_PREDICT (KMeans labels, LinearRegression / Ridge predictions) or
- * MOJOLEARN_OP_TRANSFORM (the scalers); a family without the form refuses it (the forests). Every
- * buffer is borrowed for the call only. A refit replaces the state's fitted words. */
+ * transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
+ * _F64, cast once by the core; NULL / 0: none); classes is a classifier's class count (y holds int32 codes
+ * 0 .. classes-1), MOJOLEARN_CLASSES_LABELS (y holds the caller's numeric labels: the core encodes them, ABI 6), 0
+ * otherwise; flags 0 (the member's own MEMBER_* fit flags, for a caller that documents them). fit_output 0, or the
+ * operation whose output for the training rows the fit also writes into dst (dst_rows x dst_cols of dst_dtype, in
+ * that dtype and layout: "DTYPES") in the same call: MOJOLEARN_OP_PREDICT (KMeans labels, LinearRegression / Ridge
+ * predictions) or MOJOLEARN_OP_TRANSFORM (the scalers); a family without the form refuses it (the forests). The
+ * fit method's KEYWORDS (ABI 6; a state made by mojolearn_estimator_new_named only, n_keywords 0 otherwise):
+ * keywords[i] a keyword name with its value (kinds[i], numbers[i], integers[i], texts[i], tuples[i]) as in
+ * mojolearn_estimator_new_named (each array may be NULL when n_keywords is 0; texts / tuples when no value needs
+ * them); an unknown keyword is refused with Python's words ("<Name>.fit() got an unexpected keyword argument ..."),
+ * every value at its stage. Every buffer is borrowed for the call only. A refit replaces the state's fitted words. */
 int64_t mojolearn_member_fit(int64_t family, int64_t state,
                              const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
                              const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
-                             const float *weights, int64_t weights_len,
+                             const void *weights, int64_t weights_len, int64_t weights_dtype,
                              int64_t classes, int64_t flags,
-                             int64_t fit_output, void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype);
+                             int64_t fit_output, void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype,
+                             int64_t n_keywords, const char *const *keywords, const int64_t *kinds,
+                             const double *numbers, const int64_t *integers, const char *const *texts,
+                             const double *const *tuples);
 
 /* One operation over a fitted state: op is MOJOLEARN_OP_PREDICT, _PREDICT_PROBA, _DECISION, _SCORE,
  * _TRANSFORM, _INVERSE_TRANSFORM, _PREDICT_STD or _SCORE_SAMPLES (NEW, FREE, FIT, OUTPUTS, EXPORT and
  * IMPORT have their own functions and are refused here). x as for fit; y only for SCORE (else NULL /
- * 0); dst is dst_rows x dst_cols of dst_dtype, written by the call (NULL / 0 for SCORE); *value
- * receives SCORE's value (value may be NULL for every other op). flags 0. */
+ * 0; the labels themselves for a classifier fitted on numeric labels: a label the fit did not see is a miss);
+ * dst is dst_rows x dst_cols of dst_dtype (its dtype and layout as the caller wants them: "DTYPES"; a classifier
+ * fitted on numeric labels predicts the labels), written by the call (NULL / 0 for SCORE); *value receives SCORE's
+ * value (value may be NULL for every other op). flags 0. */
 int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
                               const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
                               const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
@@ -318,7 +351,8 @@ int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
 
 /* The output of `op` for this fitted state before allocating it: *out_cols the columns per row
  * (rows = the x rows of the call), *out_dtype its MOJOLEARN_DTYPE_* (-1: the member does not say; the
- * family's documented dtype holds). features / targets: the x and y widths of the coming call. */
+ * family's documented dtype holds; a classifier fitted on numeric labels: PREDICT's labels' dtype, float64 or
+ * int64). features / targets: the x and y widths of the coming call. */
 int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int64_t features,
                                  int64_t targets, int64_t *out_cols, int64_t *out_dtype);
 
@@ -410,19 +444,23 @@ int64_t mojolearn_estimator_method(const char *estimator, const char *method, in
                                    int64_t *inputs, int64_t *output, int64_t *output_dtype, int64_t *role);
 
 /* Fitted attribute `attribute` of `estimator` (by name; or by index as above): its name, *count the estimator's
- * attribute count, *rank (0 a scalar, 1 a vector, 2 a matrix) and *dtype (MOJOLEARN_DTYPE_*); a name_buf too
+ * attribute count, *rank (0 a scalar, 1 a vector, 2 a matrix) and *dtype (MOJOLEARN_DTYPE_*; -1: the dtype of the
+ * fit's labels, "classes_", which mojolearn_estimator_attribute answers per state); a name_buf too
  * short for the whole name is refused, nothing written. */
 int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *attribute, int64_t index,
                                            char *name_buf, int64_t name_cap, int64_t *count, int64_t *rank,
                                            int64_t *dtype);
 
-/* READ fitted attribute `attribute` (e.g. "cluster_centers_", "coef_", "n_features_in_") of a fitted `state` of
- * `estimator` (its family's state; of that estimator's own kind, else refused): *rows, *cols, *dtype receive its
- * shape (a scalar is 1 x 1; a vector 1 x n); with dst != NULL it is COPIED into dst, dense row-major, which must
- * hold dst_bytes >= rows * cols * element size (else refused, nothing written). Call with dst NULL to size, then
- * again to copy (as mojolearn_member_export). An unfitted state is refused in the member's words. */
+/* READ fitted attribute `attribute` (e.g. "cluster_centers_", "coef_", "n_features_in_", "classes_") of a fitted
+ * `state` of `estimator` (its family's state; of that estimator's own kind, else refused): *rows, *cols, *dtype
+ * receive its shape and stored dtype (a scalar is 1 x 1; a vector 1 x n); with dst != NULL it is COPIED into dst:
+ * dst_dtype -1 as stored, dense row-major, dst_bytes >= rows * cols * element size; else in the dtype dst_dtype
+ * names (MOJOLEARN_DTYPE_F32 / _F64 / _I32 / _I64, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR for a column-major
+ * matrix; ABI 6), dst_bytes >= rows * cols of that dtype (else refused, nothing written). Call with dst NULL to
+ * size, then again to copy (as mojolearn_member_export). An unfitted state is refused in the member's words. */
 int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, const char *attribute, void *dst,
-                                      int64_t dst_bytes, int64_t *rows, int64_t *cols, int64_t *dtype);
+                                      int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols,
+                                      int64_t *dtype);
 
 #ifdef __cplusplus
 }

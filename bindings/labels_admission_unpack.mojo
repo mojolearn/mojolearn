@@ -67,6 +67,7 @@ from bindings.labels_descriptor_boundary_door import (
 )
 from core.admitted_f32_plan import admitted_x_shape_refuse, admitted_target_present
 from core.admitted_refusals import admitted_finite_wording
+from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
 from core.hotpath_impl import HpStat
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from bindings.labels_admission_run import (
@@ -584,11 +585,9 @@ def admission_check_y_op(y: PythonObject, est: String, flags: Int, x_rows: Int, 
                     x_bad = False  # X's own admission refuses it at its usual stage
             if x_bad:
                 raise Error(admitted_finite_wording(est))
-            raise Error("Input y contains NaN or infinity (" + est + ").")
+            raise Error(admitted_finite_wording(est, "y"))
         if (flags & ADMISSION_Y_CLASSIFIER) != 0 and not _admission_integral(view, typestr, context):
-            raise Error(
-                "Unknown label type: continuous. Maybe you are trying to fit a classifier, "
-                + "which expects discrete classes on a regression target with continuous values.")
+            raise Error(LABELS_CONTINUOUS_WORDS)  # the core's text (core/label_storage_impl.mojo; lane CORE-ADMIT)
         _ = view
     if x_rows >= 0 and y_rows >= 0 and x_rows != y_rows:
         raise Error("Found input variables with inconsistent numbers of samples: ["

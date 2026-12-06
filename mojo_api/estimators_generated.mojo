@@ -17,13 +17,15 @@ from core.member_abi import (
     MEMBER_OP_SCORE_SAMPLES,
 )
 from core.member_schema_types import SchemaValue
+from core.member_labels import MEMBER_CLASSES_LABELS
 from mojo_api.member import (
-    Member, Value, f32_matrix, i32_matrix, weights_matrix, out_matrix, apply_float32, apply_int32,
+    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
+    apply_int32, apply_float64,
     named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, named_numbers,
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 676660330144741942
+comptime MOJO_API_SCHEMA_HASH = 930939959379253546
 
 
 struct RandomForestClassifier(Movable):
@@ -82,17 +84,49 @@ struct RandomForestClassifier(Movable):
         values.append(named_text(inference_engine))
         self.member = Member(String("RandomForestClassifier"), keys^, values^)
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if feature_importances:
+            fit_keys.append(String("feature_importances"))
+            fit_values.append(named_bool(feature_importances.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if feature_importances:
+            fit_keys.append(String("feature_importances"))
+            fit_values.append(named_bool(feature_importances.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, feature_importances: Optional[Bool] = None) raises:
+        """`fit`: X, y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if feature_importances:
+            fit_keys.append(String("feature_importances"))
+            fit_values.append(named_bool(feature_importances.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
+        """`fit`: X, y, sample_weight -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if feature_importances:
+            fit_keys.append(String("feature_importances"))
+            fit_values.append(named_bool(feature_importances.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
         return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict_proba`: X -> F32[n,c]."""
@@ -101,6 +135,10 @@ struct RandomForestClassifier(Movable):
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"))
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -113,6 +151,10 @@ struct RandomForestClassifier(Movable):
     def n_classes_(self) raises -> Int:
         """Number of classes (shape scalar, I64)."""
         return self.member.attribute_int(String("n_classes_"))
+
+    def classes_(self) raises -> List[Float64]:
+        """Class labels in sorted order (numbers by value, strings by code point) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
 
 
 struct RandomForestRegressor(Movable):
@@ -169,13 +211,23 @@ struct RandomForestRegressor(Movable):
         values.append(named_text(inference_engine))
         self.member = Member(String("RandomForestRegressor"), keys^, values^)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if feature_importances:
+            fit_keys.append(String("feature_importances"))
+            fit_values.append(named_bool(feature_importances.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if feature_importances:
+            fit_keys.append(String("feature_importances"))
+            fit_values.append(named_bool(feature_importances.value()))
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -347,9 +399,9 @@ struct Ridge(Movable):
         """The fitted coefficients, one row per target for a 2-D `y` (shape [t,d], F32)."""
         return self.member.attribute_f32(String("coef_"))
 
-    def intercept_(self) raises -> Float64:
-        """The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False (shape scalar, F64)."""
-        return self.member.attribute_float(String("intercept_"))
+    def intercept_(self) raises -> List[Float64]:
+        """The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False (shape [t], F64)."""
+        return self.member.attribute_f64(String("intercept_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""

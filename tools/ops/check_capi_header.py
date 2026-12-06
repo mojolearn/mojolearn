@@ -17,6 +17,7 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_VALUE_<N>    == SCHEMA_VALUE_<N>    core/member_schema_types.mojo
     MOJOLEARN_INPUT_<N> / _OUTPUT_<N> / _ROLE_<N> == SCHEMA_INPUT_<N> / ... core/member_schema_types.mojo
     MOJOLEARN_LAYOUT_<N>   == MEMBER_LAYOUT_<N>   core/member_host_door.mojo (the cast's layout flag)
+    MOJOLEARN_CLASSES_<N>  == MEMBER_CLASSES_<N>  core/member_labels.mojo (numeric labels the core encodes)
     MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
     MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == SCHEMA_HASH core/member_schema_table.mojo
 
@@ -43,6 +44,7 @@ SOURCES = {
     "capi": "capi/capi_abi.mojo",
     "schema": "core/member_schema_types.mojo",
     "door": "core/member_host_door.mojo",
+    "labels": "core/member_labels.mojo",
 }
 
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
@@ -74,7 +76,8 @@ def mojo_name(define):
                                 ("MOJOLEARN_INPUT_", "schema", "SCHEMA_INPUT_"),
                                 ("MOJOLEARN_OUTPUT_", "schema", "SCHEMA_OUTPUT_"),
                                 ("MOJOLEARN_ROLE_", "schema", "SCHEMA_ROLE_"),
-                                ("MOJOLEARN_LAYOUT_", "door", "MEMBER_LAYOUT_")):
+                                ("MOJOLEARN_LAYOUT_", "door", "MEMBER_LAYOUT_"),
+                                ("MOJOLEARN_CLASSES_", "labels", "MEMBER_CLASSES_")):
         if define.startswith(prefix):
             return key, target + define[len(prefix):]
     if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE"):

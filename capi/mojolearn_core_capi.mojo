@@ -30,11 +30,15 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
-    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_OP_IMPORT,
+    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
     MEMBER_IMPORT_DONE,
 )
+from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
-from core.member_host_door import member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named
+from core.member_host_door import (
+    member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named, member_host_outputs,
+    member_host_release,
+)
 from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
 from core.member_route_resolve import member_route_host, member_route_refusal
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -142,6 +146,7 @@ def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
         var call = MemberCall(plan.route, state)
         _ = member_call(plan.member, MEMBER_OP_FREE, call)
         capi_named_drop(family, state)
+        member_host_release(family, state)  # the labels the core kept for it (lane CORE-ADMIT)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -163,15 +168,21 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int) abi("C") -
 @export
 def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                          y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
-                         classes: Int, flags: Int, fit_output: Int, dst: Int, dst_rows: Int, dst_cols: Int,
-                         dst_dtype: Int) abi("C") -> Int:
+                         weights_dtype: Int, classes: Int, flags: Int, fit_output: Int, dst: Int, dst_rows: Int,
+                         dst_cols: Int, dst_dtype: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int,
+                         integers: Int, texts: Int, tuples: Int) abi("C") -> Int:
     if state == 0:
         return _arguments("mojolearn_member_fit: state is 0 (make one with mojolearn_member_new)")
+    if classes < 0 and classes != MEMBER_CLASSES_LABELS:
+        return _arguments("mojolearn_member_fit: classes is a class count, 0, or MOJOLEARN_CLASSES_LABELS, got "
+            + String(classes))
     var bad = _bad_matrix("x", x, rows, cols)
     if bad.byte_length() == 0:
         bad = _bad_matrix("y", y, y_rows, y_cols)
     if bad.byte_length() == 0:
         bad = _bad_matrix("weights", weights, weights_len, 1)
+    if bad.byte_length() == 0 and weights_len > 0 and weights_dtype != MEMBER_F32 and weights_dtype != MEMBER_F64:
+        bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
     if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
@@ -185,19 +196,26 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # casts a float64 / integer / column-major one once, where the Python door admits X (`member_host_cast`)
         call.x = _view(x, rows, cols, x_dtype)
         call.y = _view(y, y_rows, y_cols, y_dtype)
-        call.weights = _view(weights, weights_len, 1, MEMBER_F32)
-        call.classes = classes
+        # float32 or float64 weights as the caller holds them (ABI 6: the core casts float64 once)
+        call.weights = _view(weights, weights_len, 1, weights_dtype)
+        call.classes = classes  # MOJOLEARN_CLASSES_LABELS: y holds numeric labels the core encodes (ABI 6)
         call.flags = flags
         call.fit_output = fit_output
         if fit_output != 0:
-            call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
+            call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)  # written in the dtype and layout named (ABI 6)
+        var fit = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, "mojolearn_member_fit")
+        if fit.refusal.byte_length() > 0:
+            return _arguments(fit.refusal)
         # Admission (the estimator named by the kind's mask), FIT, then THE LIFETIME RULE: the caller's arrays
         # are borrowed for this call only, so a kind whose fitted state still reads them copies them now. One
         # copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
-        # A state made BY NAME checks its fit stages here, where the Python fit raises them (one lookup per fit).
+        # A state made BY NAME checks its fit stages here, where the Python fit raises them (one lookup per fit),
+        # and its fit keywords (ABI 6).
         var named = capi_named_get(family, state)
         if len(named) > 0:
-            member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values)
+            member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values, fit.keys, fit.values)
+        elif n_keywords > 0:
+            return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
         else:
             member_host_fit(plan, call)
         return CAPI_OK
@@ -250,14 +268,11 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, features: Int, ta
         return _arguments("mojolearn_member_outputs: state is 0 (ask a state made by mojolearn_member_new)")
     try:
         var plan = _plan(family, DEVICE_CPU)
-        var call = MemberCall(plan.route, state)
-        call.flags = op
-        call.x.cols = features
-        call.y.cols = targets
-        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
-        _put(out_cols, call.out_cols)
+        # the member's answer; a classifier fitted on numeric labels answers PREDICT in the labels' dtype (ABI 6)
+        var answer = member_host_outputs(plan, state, op, features, targets)
+        _put(out_cols, answer[0])
         if out_dtype != 0:
-            _put(out_dtype, call.out_dtype)
+            _put(out_dtype, answer[1])
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -470,6 +485,71 @@ def mojolearn_estimator_param(name: Int, index: Int, name_buf: Int, name_cap: In
         return _refused(String(error))
 
 
+struct _Named(Movable):
+    """A caller's named values (keys and the core's values), or the library's refusal of the arguments
+    (`refusal`, the `_arguments` text without its prefix; "" when they are well formed)."""
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var refusal: String
+
+    def __init__(out self, var keys: List[String], var values: List[SchemaValue]):
+        self.keys = keys^
+        self.values = values^
+        self.refusal = String("")
+
+    @staticmethod
+    def refused(var text: String) -> _Named:
+        var out = _Named(List[String](), List[SchemaValue]())
+        out.refusal = text^
+        return out^
+
+
+def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int,
+             what: String) -> _Named:
+    """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, and a fit's
+    keywords: ABI 6), each copied once: (kinds[i], numbers[i], integers[i], texts[i], tuples[i]). Arguments the
+    library refuses come back as `refusal` (the caller returns them as `_arguments`: CAPI_ARGUMENTS)."""
+    if n < 0 or (n > 0 and (keys == 0 or kinds == 0 or numbers == 0)):
+        return _Named.refused(what + ": keys, kinds and numbers must hold n = "
+            + String(n) + " values")
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    var number_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
+    var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
+    var named = List[String](capacity=n)
+    var values = List[SchemaValue](capacity=n)
+    for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
+        named.append(_c_text(key_words[i]))
+        var kind = Int(kind_words[i])
+        var text = String("")
+        if kind == SCHEMA_VALUE_TEXT:
+            if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] == 0:
+                return _Named.refused(what + ": " + named[i] + " is TEXT with no text")
+            text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+        if kind == SCHEMA_VALUE_NUMBERS:
+            # a tuple of numbers (ABI 5): integers[i] doubles at tuples[i], copied once
+            if integers == 0 or tuples == 0:
+                return _Named.refused(what + ": " + named[i]
+                    + " is NUMBERS: integers (its length) and tuples (its doubles) must not be NULL")
+            var count = Int(integer_words[i])
+            var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
+            if count < 0 or count > 4096 or (count > 0 and at == 0):
+                return _Named.refused(what + ": " + named[i] + " is NUMBERS of length "
+                    + String(count) + " at " + (String("NULL") if at == 0 else String("its tuple"))
+                    + " (0 .. 4096 doubles)")
+            var elements = List[Float64](capacity=count)
+            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
+            for k in range(count):  # small-loop(the elements of one tuple value, once per call)
+                elements.append(src[k])
+            values.append(SchemaValue(elements^))
+        elif kind == SCHEMA_VALUE_INT and integers != 0:
+            # INTEGERS STAY INTEGERS (ABI 5): the exact int64, never its float64 view
+            values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
+        else:
+            values.append(SchemaValue(kind, number_words[i], text^))
+    return _Named(named^, values^)
+
+
 @export
 def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                                   tuples: Int, family: Int, state: Int) abi("C") -> Int:
@@ -480,46 +560,15 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
             + " values")
     try:
         var index = _estimator_index(name)
-        var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
-        var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
-        var number_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
-        var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
-        var named = List[String](capacity=n)
-        var values = List[SchemaValue](capacity=n)
-        for i in range(n):  # small-loop(the caller's named parameters, once per construction)
-            named.append(_c_text(key_words[i]))
-            var kind = Int(kind_words[i])
-            var text = String("")
-            if kind == SCHEMA_VALUE_TEXT:
-                if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] == 0:
-                    return _arguments("mojolearn_estimator_new_named: " + named[i] + " is TEXT with no text")
-                text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
-            if kind == SCHEMA_VALUE_NUMBERS:
-                # a tuple of numbers (ABI 5): integers[i] doubles at tuples[i], copied once
-                if integers == 0 or tuples == 0:
-                    return _arguments("mojolearn_estimator_new_named: " + named[i]
-                        + " is NUMBERS: integers (its length) and tuples (its doubles) must not be NULL")
-                var count = Int(integer_words[i])
-                var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
-                if count < 0 or count > 4096 or (count > 0 and at == 0):
-                    return _arguments("mojolearn_estimator_new_named: " + named[i] + " is NUMBERS of length "
-                        + String(count) + " at " + (String("NULL") if at == 0 else String("its tuple")) + " (0 .. 4096 doubles)")
-                var elements = List[Float64](capacity=count)
-                var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
-                for k in range(count):  # small-loop(the elements of one tuple value, once per construction)
-                    elements.append(src[k])
-                values.append(SchemaValue(elements^))
-            elif kind == SCHEMA_VALUE_INT and integers != 0:
-                # INTEGERS STAY INTEGERS (ABI 5): the exact int64, never its float64 view
-                values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
-            else:
-                values.append(SchemaValue(kind, number_words[i], text^))
+        var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, "mojolearn_estimator_new_named")
+        if given.refusal.byte_length() > 0:
+            return _arguments(given.refusal)
         # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
         # words are packed without refusing; the fit stages are checked by mojolearn_member_fit. One copy of these
         # steps, shared with the Mojo adapter (core/member_host_door.mojo `member_host_new_named`).
-        var made = member_host_new_named(index, named, values)
+        var made = member_host_new_named(index, given.keys, given.values)
         var e = schema_estimator(index)
-        capi_named_put(e.family, made.state, index, named, values)
+        capi_named_put(e.family, made.state, index, given.keys, given.values)
         _put(family, e.family)
         _put(state, made.state)
         return CAPI_OK
@@ -595,8 +644,8 @@ def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: In
 
 
 @export
-def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, dst: Int, dst_bytes: Int, rows: Int,
-                                  cols: Int, dtype: Int) abi("C") -> Int:
+def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, dst: Int, dst_bytes: Int,
+                                  dst_dtype: Int, rows: Int, cols: Int, dtype: Int) abi("C") -> Int:
     if rows == 0 or cols == 0 or dtype == 0:
         return _arguments("mojolearn_estimator_attribute: rows, cols and dtype must not be NULL")
     if state == 0:
@@ -615,7 +664,7 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         _put(cols, read.cols)
         _put(dtype, read.dtype)
         if dst != 0:
-            schema_attribute_copy(read, dst, dst_bytes)
+            schema_attribute_copy(read, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
         return CAPI_OK
     except error:
         return _refused(String(error))

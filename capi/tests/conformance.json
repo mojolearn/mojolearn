@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 676660330144741942,
+  "schema_hash": 930939959379253546,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -82,7 +82,10 @@
         "value": null,
         "stage": "construct",
         "text": "criterion=None is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
-      }
+      },
+      "unknown_keyword": "TypeError: RandomForestClassifier.fit() got an unexpected keyword argument 'bogus'",
+      "labels": true,
+      "targets": 0
     },
     {
       "name": "RandomForestRegressor",
@@ -93,7 +96,10 @@
         "value": null,
         "stage": "construct",
         "text": "criterion=None is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
-      }
+      },
+      "unknown_keyword": "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0
     },
     {
       "name": "KMeans",
@@ -104,7 +110,10 @@
         "value": null,
         "stage": "fit",
         "text": "TypeError: mojolearn core C API: init is a name or an int code, got None"
-      }
+      },
+      "unknown_keyword": "TypeError: KMeans.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0
     },
     {
       "name": "LinearRegression",
@@ -115,7 +124,10 @@
         "value": true,
         "stage": "fit",
         "text": "numeric_mode must be fast, identical or None"
-      }
+      },
+      "unknown_keyword": "TypeError: LinearRegression.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0
     },
     {
       "name": "Ridge",
@@ -126,7 +138,10 @@
         "value": "bogus",
         "stage": "fit_xy",
         "text": "TypeError: '<' not supported between instances of 'str' and 'float'"
-      }
+      },
+      "unknown_keyword": "TypeError: Ridge.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 2
     },
     {
       "name": "StandardScaler",
@@ -137,7 +152,10 @@
         "value": "bogus",
         "stage": "fit",
         "text": "copy, with_mean and with_std must be bools"
-      }
+      },
+      "unknown_keyword": "TypeError: StandardScaler.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0
     },
     {
       "name": "MinMaxScaler",
@@ -148,7 +166,10 @@
         "value": "bogus",
         "stage": "fit",
         "text": "copy must be a bool"
-      }
+      },
+      "unknown_keyword": "TypeError: MinMaxScaler.fit() got an unexpected keyword argument 'bogus'",
+      "labels": false,
+      "targets": 0
     }
   ]
 }

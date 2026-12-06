@@ -37,7 +37,9 @@ MEMBER_OP_NEW parameters (Float64 words):
       `MEMBER_BLOCK_FEATURE_IMPORTANCES`. The admission writes 0; a caller
       that reads importances (recursive elimination, selection from a
       model) sets it to 1 in `plan.params` before `member_new`. RF layout
-      only: the ExtraTrees fit computes none (a 1 there is refused).
+      only: the ExtraTrees fit computes none (a 1 there is refused). One fit
+      asks it with MEMBER_FIT_OPTIONS and option word FM_OPTION_IMPORTANCES
+      (the schema's fit keyword `feature_importances`; lane CORE-ADMIT).
   [11] 1: every fit also computes the out-of-bag outputs (the estimator's
       `oob_score=True`: `oob_decision_function_` or `oob_prediction_`, and
       `oob_score_`), in the same fit body the estimator's own fit runs
@@ -173,7 +175,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY,
+    MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
 )
 from xtrees.ops import tree_shape
 from core.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
@@ -191,6 +193,9 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 #: MEMBER_OP_NEW word positions (module docstring), shared by every caller
 comptime FM_WORD_IMPORTANCES = 10
+#: THE FIT OPTION WORDS (lane CORE-ADMIT): a FIT with MEMBER_FIT_OPTIONS reads `call.params` as these words for
+#: that one fit (`_fit`); a caller without the flag hands none (every caller before it).
+comptime FM_OPTION_IMPORTANCES = 0
 comptime FM_WORD_OOB = 11
 comptime FM_WORD_SLOTS = 12
 comptime FM_HEAD = 13
@@ -1184,6 +1189,16 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("TypeError: a " + estimator + " member reads every column (no column index)")
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
+    # THE FIT OPTIONS (lane CORE-ADMIT; MEMBER_FIT_OPTIONS with the caller's option words): word FM_OPTION_IMPORTANCES
+    # 1 = this fit also computes the feature importances (the estimator's `fit(..., feature_importances=True)`,
+    # given by name through the schema's fit keywords: core/member_host_door.mojo `member_host_fit_named`). The NEW
+    # word FM_WORD_IMPORTANCES still asks it for every fit of the state (its other callers); either one asks.
+    var importances = slot[].importances
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > FM_OPTION_IMPORTANCES:
+        if _F64P(unsafe_from_address=call[].params)[FM_OPTION_IMPORTANCES] != 0.0:
+            if slot[].et:
+                raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
+            importances = True
     _dense(call[].x, MEMBER_F32, "X", estimator)
     if call[].y.cols != 1:
         raise Error("ValueError: a " + estimator + " member fits one target column")
@@ -1297,7 +1312,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # tree-ID shard and any X that is not C-order float32 column-major) gets the column-major entry on its words,
     # no second copy.
     var thin = rows <= 1 or cols <= 1
-    var column_major = x_f_order or (not on_device and (thin or (not slot[].et and (weighted or slot[].importances
+    var column_major = x_f_order or (not on_device and (thin or (not slot[].et and (weighted or importances
                                                                                     or slot[].oob))))
     var x_cols = List[Float32]()
     var x_addr = x_rows_addr
@@ -1316,7 +1331,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # (no slot copy is allocated for them).
     var to_caller = (call[].flags & FM_FLAG_FIT_DST) != 0
     var imp = List[Float32]()
-    if slot[].importances and not to_caller:
+    if importances and not to_caller:
         imp = List[Float32](length=cols, fill=0.0)
     # The out-of-bag outputs the estimator's oob fit writes (zero-filled, as
     # its `admitted_array` destinations): rows x classes (classifier) or rows
@@ -1335,16 +1350,16 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # THE FIT LOOP WORDS (FM_FLAG_FIT_LOOP): the image writes them here, as into the door's frame words.
     var loop_words = List[Int](length=2, fill=-1)
     var asks_loop = (call[].flags & FM_FLAG_FIT_LOOP) != 0
-    var imp_addr = Int(imp.unsafe_ptr()) if slot[].importances else 0
+    var imp_addr = Int(imp.unsafe_ptr()) if importances else 0
     var oob_addr = Int(oob_out.unsafe_ptr()) if slot[].oob else 0
     if to_caller:
         _dense(call[].dst, MEMBER_I64, "the fit output destinations", estimator)
         if call[].dst.rows * call[].dst.cols != 2:
             raise Error("ValueError: mojolearn: the fit output destinations are two words")
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
-        imp_addr = Int(words[0]) if slot[].importances else 0
+        imp_addr = Int(words[0]) if importances else 0
         oob_addr = Int(words[1]) if slot[].oob else 0
-        if (slot[].importances and imp_addr == 0) or (slot[].oob and oob_addr == 0):
+        if (importances and imp_addr == 0) or (slot[].oob and oob_addr == 0):
             raise Error("ValueError: mojolearn: a requested fit output has no destination")
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
                         oob=oob_addr,
@@ -1405,7 +1420,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(sizes.meta[2]))
     finally:
         xf_export_release(key, handle)
-    if slot[].importances and not to_caller:
+    if importances and not to_caller:
         slot[].imp = imp^
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
     if slot[].oob:

@@ -18,6 +18,8 @@ from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.metrics_native_support_door import metric_float, metric_is_real, metric_is_integral, metric_warn
 from bindings.classical_warnings_unpack import COLUMN_WARNING, _warning_category
 from bindings.label_integer_storage_unpack import labels_integer_storage, labels_float_storage
+from core.label_storage_impl import LABELS_FLOAT_NONFINITE, LABELS_FLOAT_CONTINUOUS, LABELS_CONTINUOUS_WORDS
+from core.admitted_refusals import admitted_finite_wording
 from bindings.label_input_sources_unpack import labels_storage_source, labels_list_integer_storage, labels_text_storage
 from bindings.native_typed_context_pack import native_typed_context
 from bindings.native_loaded_module_door import NativeModules
@@ -335,10 +337,12 @@ def lda_native_labels(value: PythonObject, context: PythonObject, fitting: Bool 
             var shape = labels_shape_of(source, context)
             if len(shape) == 2 and shape[1] == 1:
                 metric_warn(COLUMN_WARNING, _warning_category(context), context)
-            if float_refusal == 1:
-                raise Error("Input y contains NaN or infinity (" + name + ").")
-            if float_refusal == 2:
-                raise Error("Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values.")
+            # the core's texts (core/admitted_refusals.mojo, core/label_storage_impl.mojo): the core's own label
+            # admission (core/member_labels.mojo, the C / R / Mojo path) raises the same (lane CORE-ADMIT)
+            if float_refusal == LABELS_FLOAT_NONFINITE:
+                raise Error(admitted_finite_wording(name, "y"))
+            if float_refusal == LABELS_FLOAT_CONTINUOUS:
+                raise Error(LABELS_CONTINUOUS_WORDS)
         return
     # An exact flat list/tuple of exact ints (or bools): every label is admitted
     # and the float loop below never fires for it (its first label is

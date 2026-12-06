@@ -692,14 +692,21 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ### Lanes
 
-- **No subagent ever uses the local machine (Andrew, 2026-11-27).** Only the orchestrator runs jobs on the laptop,
-  one at a time, so the laptop is never overwhelmed. A lane or any other subagent edits files and runs git in its
-  own worktree and nothing else there: no compile, build, test, verify, identity or Metal job, no timing, no
-  benchmark, data or docs-build script, no long-running or memory-heavy process, on any core count. Work that
-  needs a machine is queued for a box (`lq`) or handed to the orchestrator as RUN OWED. A brief never asks a
-  subagent for local execution and no subagent is given that ability. Cause: on 2026-11-27 lanes ran local jobs
-  beside the release's Apple record on the 16 GB laptop; the window server hung and every session and the
-  release run were killed.
+- **Only the orchestrator runs anything on the local machine (Andrew, 2026-11-27; tightened 2026-12-05).** The
+  laptop has 16 GB and is shared with every session. Only the orchestrator starts a process on it, and it runs
+  ONE job at a time: one compile, or one test run, or one check run, never two together, and it does not start
+  a job while another session's job is running there. A lane or any other subagent reads and edits files and
+  runs git (and `rg` / `grep`) in its own worktree and nothing else: no compile, build, import of `mojolearn`,
+  pytest, native check, verify, identity or Metal job, no timing or benchmark, no generator, checker,
+  `tools/ops/merge_checks.sh`, data or docs-build script, no Python or shell script of any size, on any core
+  count. No brief grants an exception ("single-process", "small", "read-only" and "--check" included) and no
+  subagent is given that ability; only Andrew, naming the lane and its limit, can. Work that needs a machine is
+  queued for a box (`lq`) or handed to the orchestrator as RUN OWED with the exact command; the orchestrator
+  runs the merge checks and generators itself at the merge. A laptop test run takes its worker count from the
+  memory measured per worker and what is free, not from the core count alone. Cause: on 2026-11-27 lanes ran
+  local jobs beside the release's Apple record; on 2026-12-05 the test suite on every core ran while lanes ran
+  the merge checks and generators their briefs allowed. Both times the window server hung and the machine went
+  down with every session.
 - **Code, then queue.** A lane writes code, commits and pushes. It never ssh-es to, rents, extends or releases a
   box.
 - **We do not compile individual lanes (Andrew, 2026-11-27; replaces the 2026-10-07 and 2026-11-09 wording).** The

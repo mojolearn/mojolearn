@@ -9,7 +9,10 @@ core knows where it is stored).
 
 Mojo's idiom (the only per-language knowledge here): a value type becomes a Mojo type (VALUE_TYPES); a parameter
 whose only values are ones a Mojo program cannot hold (an array, None alone) is not offered and takes its default;
-data is a row-major `List[Float32]` with its (rows, cols), class codes a `List[Int32]` with their class count.
+data is a row-major `List[Float32]` with its (rows, cols), class codes a `List[Int32]` with their class count. Lane
+CORE-ADMIT: a method whose y may be NUMERIC labels (the manifest's input "labels") gets the overloads taking them as
+a `List[Float64]` (the core encodes them; `predict_labels` returns them), and the fit method's keyword params are
+keyword-only `Optional[...] = None` arguments (None: not given) of every fit form.
 """
 import json
 
@@ -101,7 +104,23 @@ def init_text(e):
     return ["    def __init__(out self, %s) raises:" % ", ".join(args), '        """%s)."""' % doc] + body
 
 
-def data_args(m, weighted):
+def keyword_args(m, fit_params):
+    """The fit keywords as keyword-only arguments (`Optional[T] = None`: not given) and the body lines that turn
+    the given ones into named values (`fit_keys`, `fit_values`)."""
+    args = []
+    body = ["        var fit_keys = List[String]()", "        var fit_values = List[SchemaValue]()"]
+    for q in fit_params:
+        mojo_type, helper = param_type(q)
+        if mojo_type is None or mojo_type == MULTI or mojo_type.startswith(TUPLE_PREFIX) or mojo_type.startswith("Optional["):
+            raise ValueError("fit keyword %s: value type %s has no Mojo form here" % (q["name"], q["value"]))
+        args.append("%s: Optional[%s] = None" % (q["name"], mojo_type))
+        body.append("        if %s:" % q["name"])
+        body.append("            fit_keys.append(String(%s))" % json.dumps(q["name"]))
+        body.append("            fit_values.append(%s(%s.value()))" % (helper, q["name"]))
+    return args, body
+
+
+def data_args(m, weighted, labels=False):
     """The method's data arguments and the views they make (X, y, sample_weight, classes, targets). `weighted`:
     the overload that takes sample_weight (no default: a `List[Float32]()` default would be a call as a default
     argument value, AGENTS.md part 6; the overload without it passes no weights)."""
@@ -112,7 +131,11 @@ def data_args(m, weighted):
     tail = []
     if "y" in names:
         y = names["y"]
-        if y["class_codes"]:
+        if y["class_codes"] and labels:
+            args.append("y: List[Float64]")
+            y_view = 'labels_matrix(y, rows, "y")'
+            classes = "MEMBER_CLASSES_LABELS"
+        elif y["class_codes"]:
             args.append("y: List[Int32]")
             y_view = 'i32_matrix(y, rows, "y")'
         else:
@@ -121,7 +144,7 @@ def data_args(m, weighted):
             if y["shape"].endswith(",t]"):
                 tail.append("targets: Int = 1")
     args += ["rows: Int", "cols: Int"]
-    if "y" in names and names["y"]["class_codes"]:
+    if "y" in names and names["y"]["class_codes"] and not labels:
         args.append("classes: Int")
         classes = "classes"
     w_view = "MemberMatrix()"
@@ -140,19 +163,31 @@ def out_cols(shape):
     raise ValueError("a fit output of shape %s cannot be sized before the fit" % shape)
 
 
-def method_text(m):
-    """One method; a method taking sample_weight is two overloads (with and without it)."""
+def method_text(m, fit_params):
+    """One method; a method taking sample_weight is two overloads (with and without it); a method whose y may be
+    numeric labels has both again with `y: List[Float64]` (the core encodes them), and a predict of class codes a
+    `predict_labels` beside it; a fit form takes the fit method's keywords."""
     takes_weights = any(i["name"] == "sample_weight" for i in m["inputs"])
+    takes_labels = any(i["name"] == "y" and i.get("labels") for i in m["inputs"])
     out = []
-    for weighted in ([False, True] if takes_weights else [False]):
-        if out:
-            out.append("")
-        out += _method_variant(m, weighted)
+    for labels in ([False, True] if takes_labels else [False]):
+        for weighted in ([False, True] if takes_weights else [False]):
+            if out:
+                out.append("")
+            out += _method_variant(m, weighted, labels, fit_params if m["op"] == "FIT" else [])
+    if m["output"]["role"] == "class_codes" and m["op"] == "PREDICT":
+        out += ["", "    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
+                '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""'
+                % m["name"],
+                "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"]]
     return out
 
 
-def _method_variant(m, weighted):
-    args, y_view, w_view, classes = data_args(m, weighted)
+def _method_variant(m, weighted, labels, fit_params):
+    args, y_view, w_view, classes = data_args(m, weighted, labels)
+    kw_args, kw_body = keyword_args(m, fit_params) if fit_params else ([], [])
+    if kw_args:
+        args = args + ["*"] + kw_args
     op = "MEMBER_OP_" + m["op"]
     x_view = 'f32_matrix(x, rows, cols, "X")'
     form = m["output"]["form"]
@@ -162,9 +197,14 @@ def _method_variant(m, weighted):
                                              "self" if form == "self" else (m["output"]["dtype"] + (
                                                  m["output"]["shape"] or "")))
     if m["op"] == "FIT" and m["fit_output"] is None:
+        if kw_args:
+            return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
+                    ["        self.member.fit(%s, %s, %s, %s, fit_keys, fit_values)" % (x_view, y_view, w_view, classes)])
         return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
                 "        self.member.fit(%s, %s, %s, %s)" % (x_view, y_view, w_view, classes)]
     if m["op"] == "FIT":
+        if kw_args:
+            raise ValueError("%s: fit keywords on a fit output method: not generated yet" % m["name"])
         return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
                 "        var out = List[%s](length=rows * %s, fill=%s)" % (elem, out_cols(m["output"]["shape"]),
                                                                        "0.0" if elem == "Float32" else "0"),
@@ -183,6 +223,11 @@ def _method_variant(m, weighted):
 
 
 def attribute_text(a):
+    if a["dtype"] == "labels":
+        # the classes of a fit on numeric labels, float64 or int64 as stored: read as float64 values
+        return ["    def %s(self) raises -> List[Float64]:" % a["name"],
+                '        """%s (shape %s, the labels\' dtype; as float64)."""' % (a["doc"].rstrip("."), a["shape"]),
+                "        return self.member.attribute_as_f64(String(%s))" % json.dumps(a["name"])]
     if a["rank"] == 0 and a["dtype"] in ("I64", "I32"):
         ret, call = "Int", "attribute_int"
     elif a["rank"] == 0:
@@ -216,8 +261,10 @@ def render(manifest, conformance):
            "    MEMBER_OP_SCORE_SAMPLES,",
            ")",
            "from core.member_schema_types import SchemaValue",
+           "from core.member_labels import MEMBER_CLASSES_LABELS",
            "from mojo_api.member import (",
-           "    Member, Value, f32_matrix, i32_matrix, weights_matrix, out_matrix, apply_float32, apply_int32,",
+           "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
+           "    apply_int32, apply_float64,",
            "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,"
            + (" named_numbers," if any(p["value"] == "tuple" for e in manifest["estimators"] for p in e["params"]) else ""),
            ")",
@@ -229,9 +276,10 @@ def render(manifest, conformance):
                 '    """%s"""' % e["doc"].rstrip("."),
                 "", "    var member: Member", ""]
         out += init_text(e)
+        fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         for m in e["methods"]:
             out.append("")
-            out += method_text(m)
+            out += method_text(m, fit_params)
         for a in e["attributes"]:
             out.append("")
             out += attribute_text(a)

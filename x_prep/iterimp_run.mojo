@@ -74,6 +74,7 @@ Python import (tools/python_free_dirs.sh)."""
 from std.math import isfinite, floor
 from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
+from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.prep_encode_prog_run import (
@@ -100,7 +101,7 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 #: scikit-learn's classifier target refusal (sklearn/utils/multiclass.py
 #: `check_classification_targets`), the words a classifier's own fit raises
 #: for a float target with a non-integral value.
-comptime II_CONTINUOUS_WORDS = "Unknown label type: continuous. Maybe you are trying to fit a classifier, which expects discrete classes on a regression target with continuous values."
+comptime II_CONTINUOUS_WORDS = LABELS_CONTINUOUS_WORDS  # the one text: core/label_storage_impl.mojo (lane CORE-ADMIT)
 
 # x_prep stage codes (_expansion_prep._OPS).
 comptime OP_EIGH = 18

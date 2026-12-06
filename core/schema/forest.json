@@ -376,6 +376,7 @@
             "inclusive": true,
             "text": "max_features={str} is outside (0, 1]"
           },
+          "count_text": "max_features={repr} is outside [1, {n_features}]",
           "stage": "fit_data",
           "value": "str|int|float|None",
           "doc": "Features considered per split: a name, a count in [1, n_features], a fraction in (0, 1], or None for all features."
@@ -578,10 +579,31 @@
           "op": "FIT",
           "inputs": [
             "X:F32[n,d]",
-            "y:I32codes[n]",
+            "y:labels[n]",
             "sample_weight:F32[n]?"
           ],
-          "output": "self"
+          "output": "self",
+          "params": [
+            {
+              "name": "feature_importances",
+              "type": "truthy",
+              "default": false,
+              "kind_texts": [
+                "",
+                "",
+                "",
+                "",
+                "",
+                ""
+              ],
+              "pack": {
+                "option": 0
+              },
+              "stage": "fit",
+              "value": "bool",
+              "doc": "Also compute `feature_importances_` during this fit."
+            }
+          ]
         },
         {
           "name": "predict",
@@ -605,7 +627,7 @@
           "op": "SCORE",
           "inputs": [
             "X:F32[n,d]",
-            "y:I32codes[n]"
+            "y:labels[n]"
           ],
           "output": "F64"
         }
@@ -631,6 +653,13 @@
           "shape": "scalar",
           "dtype": "I64",
           "doc": "Number of classes."
+        },
+        {
+          "name": "classes_",
+          "labels": true,
+          "shape": "[c]",
+          "dtype": "labels",
+          "doc": "Class labels in sorted order (numbers by value, strings by code point)."
         }
       ]
     },
@@ -987,6 +1016,7 @@
             "inclusive": true,
             "text": "max_features={str} is outside (0, 1]"
           },
+          "count_text": "max_features={repr} is outside [1, {n_features}]",
           "stage": "fit_data",
           "value": "str|int|float|None",
           "doc": "Features considered per split: a name, a count, a fraction in (0, 1], or None for all features."
@@ -1192,7 +1222,28 @@
             "y:F32[n]",
             "sample_weight:F32[n]?"
           ],
-          "output": "self"
+          "output": "self",
+          "params": [
+            {
+              "name": "feature_importances",
+              "type": "truthy",
+              "default": false,
+              "kind_texts": [
+                "",
+                "",
+                "",
+                "",
+                "",
+                ""
+              ],
+              "pack": {
+                "option": 0
+              },
+              "stage": "fit",
+              "value": "bool",
+              "doc": "Also compute `feature_importances_` during this fit."
+            }
+          ]
         },
         {
           "name": "predict",

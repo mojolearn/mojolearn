@@ -14,7 +14,7 @@ from core.member_schema_types import (
 
 comptime SCHEMA_ESTIMATOR_COUNT = 7
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 676660330144741942
+comptime SCHEMA_HASH = 930939959379253546
 # The table index of each estimator (a door names its estimator by it: no name search).
 comptime SCHEMA_INDEX_RANDOMFORESTCLASSIFIER = 0
 comptime SCHEMA_INDEX_RANDOMFORESTREGRESSOR = 1
@@ -80,6 +80,7 @@ comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_LEAVES_ENUM: StaticString = "max
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_KIND5: StaticString = "TypeError: {estimator}: max_features takes str or int or float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_HIGH: StaticString = "max_features={str} is outside (0, 1]"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_ENUM: StaticString = "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_COUNT: StaticString = "max_features={repr} is outside [1, {n_features}]"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_BINS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_BINS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_N_BINS_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
@@ -162,6 +163,7 @@ comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_LEAVES_ENUM: StaticString = "max_
 comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_KIND5: StaticString = "TypeError: {estimator}: max_features takes str or int or float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_HIGH: StaticString = "max_features={str} is outside (0, 1]"
 comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_ENUM: StaticString = "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count"
+comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_COUNT: StaticString = "max_features={repr} is outside [1, {n_features}]"
 comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_BINS_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_BINS_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_RANDOMFORESTREGRESSOR_N_BINS_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
@@ -584,6 +586,7 @@ def _estimator_0() -> SchemaEstimator:
     p14.high_inclusive = True
     p14.high_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_HIGH)
     p14.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_ENUM)
+    p14.count_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MAX_FEATURES_COUNT)
     p14.stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p14^)
     # n_bins
@@ -699,13 +702,23 @@ def _estimator_0() -> SchemaEstimator:
     p24.enum_text = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_DEVICE_ENUM)
     p24.stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p24^)
-    e.methods.append(SchemaMethod("fit", 3, 0, 15, 0, -1, 0))
+    var m0 = SchemaMethod("fit", 3, 0, 31, 0, -1, 0)
+    m0.options = 1
+    # fit.feature_importances
+    var m0_p0 = SchemaParam("feature_importances", SCHEMA_TRUTHY)
+    m0_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m0_p0.pack = SCHEMA_PACK_WORD
+    m0_p0.index = 0
+    m0_p0.stage = SCHEMA_STAGE_FIT
+    m0.params.append(m0_p0^)
+    e.methods.append(m0^)
     e.methods.append(SchemaMethod("predict", 4, 0, 1, 1, 2, 1))
     e.methods.append(SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0))
-    e.methods.append(SchemaMethod("score", 7, 0, 7, 2, 1, 0))
+    e.methods.append(SchemaMethod("score", 7, 0, 23, 2, 1, 0))
     e.attributes.append(SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3))
     e.attributes.append(SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0))
     e.attributes.append(SchemaAttribute("n_classes_", 3, 0, 2, 0, 3))
+    e.attributes.append(SchemaAttribute("classes_", 5, 0, 0, 1, -1))
     return e^
 
 
@@ -913,6 +926,7 @@ def _estimator_1() -> SchemaEstimator:
     p13.high_inclusive = True
     p13.high_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_HIGH)
     p13.enum_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_ENUM)
+    p13.count_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_MAX_FEATURES_COUNT)
     p13.stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p13^)
     # n_bins
@@ -1028,7 +1042,16 @@ def _estimator_1() -> SchemaEstimator:
     p23.enum_text = String(SCHEMA_TEXT_RANDOMFORESTREGRESSOR_DEVICE_ENUM)
     p23.stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p23^)
-    e.methods.append(SchemaMethod("fit", 3, 0, 11, 0, -1, 0))
+    var m0 = SchemaMethod("fit", 3, 0, 11, 0, -1, 0)
+    m0.options = 1
+    # fit.feature_importances
+    var m0_p0 = SchemaParam("feature_importances", SCHEMA_TRUTHY)
+    m0_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m0_p0.pack = SCHEMA_PACK_WORD
+    m0_p0.index = 0
+    m0_p0.stage = SCHEMA_STAGE_FIT
+    m0.params.append(m0_p0^)
+    e.methods.append(m0^)
     e.methods.append(SchemaMethod("predict", 4, 0, 1, 1, 0, 0))
     e.attributes.append(SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3))
     e.attributes.append(SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0))
@@ -1125,6 +1148,7 @@ def _estimator_2() -> SchemaEstimator:
     p6.low = 1.0
     p6.low_inclusive = True
     p6.low_text = String(SCHEMA_TEXT_KMEANS_N_CLUSTERS_LOW)
+    p6.range_after = 8
     p6.stage = SCHEMA_STAGE_FIT_XY
     e.params.append(p6^)
     # max_iter
@@ -1313,7 +1337,7 @@ def _estimator_4() -> SchemaEstimator:
     e.methods.append(SchemaMethod("fit", 3, 0, 11, 0, -1, 0))
     e.methods.append(SchemaMethod("predict", 4, 0, 1, 1, 0, 0))
     e.attributes.append(SchemaAttribute("coef_", 0, 1, 0, 2, 0))
-    e.attributes.append(SchemaAttribute("intercept_", 2, 4, 0, 0, 1))
+    e.attributes.append(SchemaAttribute("intercept_", 4, 4, 0, 1, 1))
     e.attributes.append(SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3))
     return e^
 
