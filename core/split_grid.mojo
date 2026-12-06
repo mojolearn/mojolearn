@@ -25,6 +25,7 @@ this. No Python object; no state. Serial by nature: metadata over a handful of e
 over the candidates (the door's odometer), each row written once.
 """
 from core.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
+from core.member_schema_text import schema_repr_text
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -64,8 +65,10 @@ def _grid_ranks(dicts: List[Int], keys: List[String]) raises -> List[Int]:
             if f == e or dicts[f] != dicts[e]:
                 continue
             if keys[f] == keys[e]:
-                raise Error("ValueError: mojolearn core C API: parameter grid dict " + String(dicts[e]) + " names "
-                            + keys[e] + " twice")
+                # the words lane E1c's search used (core/meta_admit_search.mojo `_grid_candidates`), one text for
+                # both callers of this body (lane AUDIT-N-SPLIT MERGE NOTE)
+                raise Error("ValueError: mojolearn core C API: grid " + String(dicts[e]) + " names "
+                            + schema_repr_text(keys[e]) + " twice")
             if _text_less(keys[f], keys[e]):
                 ranks[e] += 1
     return ranks^

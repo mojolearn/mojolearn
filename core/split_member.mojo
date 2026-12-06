@@ -41,17 +41,22 @@ SPLIT_KIND_GRID 20, SPLIT_KIND_SAMPLER 21, SPLIT_KIND_PERMUTATION 22, SPLIT_KIND
   TRANSFORM  split (RESULT: export blocks FAMILY train, FAMILY+1 train_ends, FAMILY+2 test, FAMILY+3 test_ends, the
              layout of mojolearn_estimator_folds), a grid's __iter__ and (query 0) __getitem__ (FAMILY+4 dict,
              FAMILY+5 choices: candidates x grid entries, -1 for an entry of another dict)
-  SCORE      get_n_splits, a grid's __len__ (call.value)
+  SCORE      get_n_splits (RESULT: export block FAMILY+6, one int64 `n_splits`, exact to 2**63 - 1; call.value
+             holds its double too), a grid's __len__ (call.value)
   EXPORT     those blocks and MEMBER_BLOCK_NOTICES (StratifiedKFold's least-populated-class warning, the sampler's
              small-space warning: read with mojolearn_estimator_notice after the call)
-x is read for its row count only; y (float32, float64, int32 or int64) holds a stratified splitter's labels; a
-splitter's call words carry `groups` ([0] given, [1] count, then the values as float64: core/schema/split.json).
+x is read for its row count only; y (float32, float64, int32, int64, or TEXT: NUL-ended UTF-8 labels coded by
+core/member_labels.mojo `member_labels_encode_text`, the Python door's str-label encoder) holds a stratified
+splitter's labels; a splitter's call words carry `groups` ([0] given, [1] count, then the values as float64; a
+NEGATIVE count: TEXT groups, minus their byte count, then the UTF-8 bytes of the labels joined by chr(31), one per
+word: core/schema/split.json, SHARED NEED R1-6 of lane AUDIT-N-SPLIT).
 
-WHAT IS NOT SERVED (refused in words, never different): a TEXT y or text groups (the C call takes TEXT y only for
-SCORE of a fit on text labels: c_pending, RESULT); a float32 2-D y of StratifiedShuffleSplit whose values are not
-whole numbers below 2**24 (its joined-row text is NumPy's float32 str, which the core does not print: c_pending);
-get_n_splits above 2**53 (a double's exact range). Python yields LeaveOneOut / LeavePOut / the group-out splits
-lazily; the C form holds them all (the same rows).
+WHAT IS NOT SERVED (refused in words, never different): a float32 2-D y of StratifiedShuffleSplit whose values are
+not whole numbers below 2**24 (its joined-row text is NumPy's float32 str, which the core does not print:
+c_pending); get_n_splits past 2**63 - 1 (Python's int is unbounded; the RESULT field is an int64), and a shuffle
+splitter's get_n_splits of a non-integral n_splits (Python answers the float as stored). Python yields LeaveOneOut
+/ LeavePOut / the group-out splits lazily; the C form holds them all (the same rows), refused in words when their
+row count passes an int64.
 
 SECOND BINARY: compiled into the C library only (it reads the C state table and lane E0's META rows); its state store
 is a process slot by name, `MojolearnSplitMemberStoreV1`, of which a second copy in another C library is a second
@@ -85,8 +90,9 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.label_encode import host_unique_inverse, LABEL_KIND_F64
+from core.member_labels import MEMBER_LABELS_TEXT, member_labels_encode_text
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SPLIT_LEAST
-from core.member_schema_text import schema_float_repr
+from core.member_schema_text import schema_float_repr, schema_repr_text, schema_parse_int
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
@@ -146,17 +152,27 @@ comptime SPLIT_BLOCK_TEST = MEMBER_BLOCK_FAMILY + 2
 comptime SPLIT_BLOCK_TEST_ENDS = MEMBER_BLOCK_FAMILY + 3
 comptime SPLIT_BLOCK_DICT = MEMBER_BLOCK_FAMILY + 4
 comptime SPLIT_BLOCK_CHOICES = MEMBER_BLOCK_FAMILY + 5
-comptime SPLIT_BLOCK_COUNT = 7
+#: get_n_splits' answer as ONE int64 (lane AUDIT-N-SPLIT: a RESULT field, exact past 2**53; was the call's double)
+comptime SPLIT_BLOCK_N_SPLITS = MEMBER_BLOCK_FAMILY + 6
+comptime SPLIT_BLOCK_COUNT = 8
 
 #: The sampler's small-space warning (bindings/msel_candidates_door.mojo:132-135: a UserWarning), a notice triple
 #: (code, the grid's size, n_iter). SHARED NEED (RESULT R1-4): the owner of core/member_notices.mojo /
-#: core/member_notice_text.mojo adds this code and its text; this constant must equal the number it assigns.
-comptime SPLIT_NOTICE_SAMPLER_SPACE = 21
+#: core/member_notice_text.mojo adds this code and its text; this constant must equal the number it assigns. 22, not
+#: 21: lane M-HDB claimed 21 for HDBSCAN's "no defined clusters" notice first (MERGE NOTE of
+#: audit-p3-n-split-RESULT.md).
+comptime SPLIT_NOTICE_SAMPLER_SPACE = 22
+
+#: word 2 (SPLIT_W_K_BAD) of LeavePOut's p and LeavePGroupsOut's n_groups (core/schema/split.json): the kind Python
+#: stores as given and meets only at split / get_n_splits (lane AUDIT-N-SPLIT: refused there, no longer at NEW)
+comptime _BAD_FLOAT = 1
+comptime _BAD_TEXT = 2
+comptime _BAD_NONE = 3
+comptime _INT64_MAX = 9223372036854775807
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _EXACT = 9007199254740992  # 2**53
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -415,6 +431,23 @@ def split_spec_of_handle(handle: Int) raises -> MselSplitSpec:
                     + " state, which is not a splitter")
     var kind = Int(words[SPLIT_W_KIND])
     var spec = split_spec_of_words(words, meta_route_entries().split)
+    if (kind == MSEL_SPEC_LPO or kind == MSEL_SPEC_LPGO) and Int(words[SPLIT_W_K_BAD]) >= _BAD_TEXT:
+        # The Python admission reads p / n_groups with int() (bindings/msel_split_spec_unpack.mojo:107-110): a numeric
+        # str is its int, any other str and None are refused in int()'s words (the door's split compares them first:
+        # `_lpo_split_check`, `_lpgo_split_check`). Lane AUDIT-N-SPLIT: they were refused at NEW.
+        var name = String("p") if kind == MSEL_SPEC_LPO else String("n_groups")
+        var none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        var given = _value_of(entry[].record.keys, entry[].record.values, name, none)
+        if given.kind != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: int() argument must be a string, a bytes-like object or a real number, not "
+                        + "'NoneType'")
+        var parsed = schema_parse_int(given.text)
+        if not parsed.ok:
+            raise Error("ValueError: invalid literal for int() with base 10: " + schema_repr_text(given.text))
+        if parsed.overflow:
+            raise Error("OverflowError: mojolearn core C API: " + name + "=" + schema_repr_text(given.text)
+                        + " is past an int64")
+        spec.k = Int(parsed.integer)
     if split_seed_fresh(words):
         spec.seed = MselSeed(_entropy_seed(), False)  # once, as the Python admission's msel_seed reads os.urandom
     if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
@@ -599,6 +632,7 @@ struct SplitMemberSlot(Copyable, Movable, Defaultable):
     var choices: List[Int64]
     var choice_cols: Int
     var notices: List[Float64]
+    var n_splits: List[Int64]  # get_n_splits' one int64 (block SPLIT_BLOCK_N_SPLITS)
 
     def __init__(out self):
         self.generation = 0
@@ -615,6 +649,7 @@ struct SplitMemberSlot(Copyable, Movable, Defaultable):
         self.choices = List[Int64]()
         self.choice_cols = 0
         self.notices = List[Float64]()
+        self.n_splits = List[Int64]()
 
 
 struct SplitMemberStore(Defaultable, Movable):
@@ -699,16 +734,74 @@ def _groups_given(call: _CallPtr) -> Bool:
     return call[].params != 0 and call[].param_count >= 2 and _F64P(unsafe_from_address=call[].params)[0] != 0.0
 
 
-def _groups(call: _CallPtr) raises -> MselGroupCodes:
-    """`groups` (option word 1 its count, then its values as float64) as sorted-order codes (the door's label codes of
-    groups, bindings/msel_split_unpack.mojo `msel_label_codes` over np.unique). Not given: `given` False."""
+def _text_groups(at: Int, size: Int, mut classes_text: String) raises -> MselGroupCodes:
+    """TEXT groups (module note): `size` UTF-8 bytes of the labels joined by chr(31), one per float64 word at `at`,
+    as sorted-order codes by the Python door's str-label encoder (core/member_labels.mojo `member_labels_encode_text`:
+    code-point order, as np.unique sorts str labels: one body with the TEXT y of a fit). `values` the class ranks (for
+    the count); `classes_text` the classes as Python prints a list of str (the group-out refusals' words). Once per
+    call; the byte copy is serial by nature (the NUL boundaries), the encode runs across the host's workers."""
+    var out = MselGroupCodes()
+    out.given = True
+    var w = _F64P(unsafe_from_address=at)
+    var packed = List[UInt8](capacity=size + 1)
+    var n = 1 if size > 0 else 0
+    for k in range(size):  # native input marshaling: the bytes of the groups' text, once per call
+        var b = Int(w[k])
+        if b == 31:
+            packed.append(UInt8(0))  # the unit separator between two labels: a NUL ends the first
+            n += 1
+        else:
+            packed.append(UInt8(b))
+    packed.append(UInt8(0))
+    out.n = n
+    if n == 0:
+        classes_text = String("[]")
+        return out^
+    var codes = List[Int32]()
+    var labels = member_labels_encode_text(MemberMatrix(Int(packed.unsafe_ptr()), n, 1, MEMBER_LABELS_TEXT), "groups",
+                                           codes)
+    _ = len(packed)  # read through its address by the encoder above
+    out.codes = codes^
+    var m = labels.count()
+    out.values = List[Int](capacity=m)
+    classes_text = String("[")
+    for c in range(m):  # small-loop(the distinct groups: their ranks and the refusal words)
+        out.values.append(c)
+        if c > 0:
+            classes_text += ", "
+        var item = labels.text_item(c)
+        _ = item.pop()  # its NUL
+        var one = String(StringSlice(unsafe_from_utf8=Span(item)))  # the form of core/native_json_value.mojo:460
+        _ = len(item)  # read through the span above
+        classes_text += schema_repr_text(one)
+    classes_text += "]"
+    return out^
+
+
+def _groups(call: _CallPtr, mut classes_text: String) raises -> MselGroupCodes:
+    """`groups` (option word 1 its count, then its values as float64; a negative count: TEXT groups, `_text_groups`)
+    as sorted-order codes (the door's label codes of groups, bindings/msel_split_unpack.mojo `msel_label_codes` over
+    np.unique). Not given: `given` False. `classes_text`: the classes as the refusal words print them, set for TEXT
+    groups only ("": `MselGroupCodes.text`)."""
+    classes_text = String("")
     if not _groups_given(call):
         return MselGroupCodes()
     var w = _F64P(unsafe_from_address=call[].params)
     var count = Int(w[1])
-    if count < 0 or 2 + count > call[].param_count:
+    if count < 0:
+        if 2 - count > call[].param_count:
+            raise Error("member ABI: a SPLIT call's text groups words are short")
+        return _text_groups(call[].params + 16, -count, classes_text)
+    if 2 + count > call[].param_count:
         raise Error("member ABI: a SPLIT call's groups words are short")
     return _value_codes(call[].params + 16, count, "groups")
+
+
+def _classes_words(groups: MselGroupCodes, classes_text: String) -> String:
+    """The groups' classes as a refusal prints them: the TEXT form `_text_groups` made, else the numeric ids."""
+    if classes_text.byte_length() > 0:
+        return classes_text.copy()
+    return groups.text()
 
 
 def _dense(view: MemberMatrix, what: String) raises:
@@ -728,16 +821,20 @@ def _y_at(y: MemberMatrix, i: Int) -> Float64:
 
 
 def _y_kind(y: MemberMatrix, name: String) raises:
-    if y.dtype != MEMBER_F32 and y.dtype != MEMBER_F64 and y.dtype != MEMBER_I32 and y.dtype != MEMBER_I64:
-        raise Error("NotImplementedError: mojolearn core C API: " + name + ".split reads y as float32, float64, int32 "
-                    + "or int64 labels; text labels are c_pending (the C call takes a TEXT y only for SCORE of a fit"
-                    + " on text labels)")
+    if (y.dtype != MEMBER_F32 and y.dtype != MEMBER_F64 and y.dtype != MEMBER_I32 and y.dtype != MEMBER_I64
+            and y.dtype != MEMBER_LABELS_TEXT):
+        raise Error("TypeError: mojolearn core C API: " + name + ".split reads y as float32, float64, int32, int64 or"
+                    + " TEXT labels, got dtype " + String(y.dtype))
     _dense(y, "y")
 
 
 def _multi_output_refusal(y: MemberMatrix) raises:
     """`_strat_multi_output_refusal` (bindings/msel_split_door.mojo:1161-1204): scikit-learn's type_of_target of a 2-D
-    numeric y of several columns. Refusal path only."""
+    numeric y of several columns (TEXT labels: 'multiclass-multioutput', the door's rule for str items). Refusal path
+    only."""
+    if y.dtype == MEMBER_LABELS_TEXT:
+        raise Error("ValueError: Supported target types are: ('binary', 'multiclass'). Got 'multiclass-multioutput' "
+                    + "instead.")
     var integral = True
     var seen = List[Float64]()
     for i in range(y.rows * y.cols):  # small-loop(the target's values: refusal path only)
@@ -759,7 +856,14 @@ def _multi_output_refusal(y: MemberMatrix) raises:
 
 def _y_codes(y: MemberMatrix, n: Int) raises -> MselTargetCodes:
     """A 1-D y's n labels as sorted-order codes (np.unique's inverse: core/msel_split_spec_run.mojo
-    `msel_target_codes_run`, the widen and the encoder across the host's workers), from y in its own dtype."""
+    `msel_target_codes_run`, the widen and the encoder across the host's workers), from y in its own dtype. TEXT
+    labels: core/member_labels.mojo `member_labels_encode_text` (the Python door's str-label encoder: code-point
+    order, np.unique's order of str labels; lane AUDIT-N-SPLIT, was refused)."""
+    if y.dtype == MEMBER_LABELS_TEXT:
+        var out = MselTargetCodes()
+        var labels = member_labels_encode_text(y, "y", out.codes)
+        out.m = labels.count()
+        return out^
     if y.dtype == MEMBER_F32:
         return msel_target_codes_run(y.data, n, 0, 0)
     var given = MSEL_GIVEN_F64 if y.dtype == MEMBER_F64 else (MSEL_GIVEN_I32 if y.dtype == MEMBER_I32 else MSEL_GIVEN_I64)
@@ -773,6 +877,9 @@ def _joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
     float64 repr: c_pending otherwise). The rows' texts are built across the host's workers."""
     var n = y.rows
     var cols = y.cols
+    if y.dtype == MEMBER_LABELS_TEXT:
+        raise Error("NotImplementedError: mojolearn core C API: " + name + " takes TEXT labels as one column (the C "
+                    + "call's TEXT y is y_rows labels x 1); a 2-D TEXT y is c_pending")
     if y.dtype == MEMBER_F32:
         for i in range(n * cols):  # small-loop(a float32 target's values: the c_pending test, once per split)
             var v = _y_at(y, i)
@@ -872,10 +979,19 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("The 'y' parameter should not be None.")
         _y_kind(y, name)
     var groups = MselGroupCodes()
+    var classes_text = String("")
     if msel_spec_grouped(kind):
         if not _groups_given(call):
             raise Error("The 'groups' parameter should not be None.")
-        groups = _groups(call)
+        groups = _groups(call, classes_text)
+    if kind == MSEL_SPEC_LPO:
+        _lpo_split_check(words, n)
+    elif kind == MSEL_SPEC_LPGO:
+        _lpgo_split_check(words, groups, classes_text, n)
+    elif kind == MSEL_SPEC_LOGO and classes_text.byte_length() > 0 and groups.m() <= 1:
+        # TEXT groups: msel_spec_sides' words with the classes as Python prints str labels
+        raise Error("The groups parameter contains fewer than 2 unique groups (" + classes_text + "). "
+                    + "LeaveOneGroupOut expects at least 2.")
     if slot[].fresh:
         slot[].spec.seed = MselSeed(_entropy_seed(), False)  # the door's os.urandom(8), per split call
     if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
@@ -909,50 +1025,144 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
     _flatten(sides.test, slot[].test, slot[].test_ends)
 
 
-def _comb(n: Int, k_in: Int, name: String) raises -> Int:
-    """n choose k in exact integers (0 outside [0, n]: the door's `_comb`), refused past 2**53 (the C value is a
-    double)."""
+def _gcd(a: Int, b: Int) -> Int:
+    var x = a
+    var y = b
+    while y != 0:  # small-loop(Euclid's steps over two small factors)
+        var t = x % y
+        x = y
+        y = t
+    return x
+
+
+def _comb_exact(n: Int, k_in: Int) -> Int:
+    """n choose k in exact int64 (0 outside [0, n]: the door's `_comb`, Python's math.comb), -1 past 2**63 - 1. Step i
+    is C(n - k + i, i) itself: its divisor is cancelled against c first (g = gcd(c, i), and i / g divides the factor),
+    so no step overflows unless its binomial, and so the answer, does (lane AUDIT-N-SPLIT: c * f overflowed before
+    the division near 2**62, and the double answer stopped at 2**53)."""
     if k_in < 0 or k_in > n:
         return 0
     var k = min(k_in, n - k_in)
     var c = 1
     for i in range(1, k + 1):  # small-loop(k factors of one binomial)
-        var f = n - k + i
-        if c > (1 << 62) // f:
-            raise Error("OverflowError: mojolearn core C API: " + name + ".get_n_splits is more than 2**53 splits, "
-                        + "which the C value (a double) does not hold exactly")
-        c = c * f // i
-    if c > _EXACT:
-        raise Error("OverflowError: mojolearn core C API: " + name + ".get_n_splits is more than 2**53 splits, which "
-                    + "the C value (a double) does not hold exactly")
+        var g = _gcd(c, i)
+        var f = (n - k + i) // (i // g)
+        var a = c // g
+        if f != 0 and a > _INT64_MAX // f:
+            return -1
+        c = a * f
     return c
 
 
-def _n_splits(slot: _SlotPtr, call: _CallPtr) raises -> Float64:
-    """`<splitter>.get_n_splits(X, y, groups)` (bindings/msel_split_door.mojo `msel_n_splits` :1289-1322)."""
+def _comb(n: Int, k: Int, name: String) raises -> Int:
+    """`_comb_exact`, refused in words past 2**63 - 1 (Python's int is unbounded; the C answer is one int64)."""
+    var c = _comb_exact(n, k)
+    if c < 0:
+        raise Error("OverflowError: mojolearn core C API: " + name + ".get_n_splits is past 2**63 - 1 splits, which "
+                    + "the C answer (an int64 RESULT field) does not hold; Python's int answers it")
+    return c
+
+
+def _lpo_split_check(words: List[Float64], n: Int) raises:
+    """LeavePOut.split's reading of a p Python stored as given (bindings/msel_split_door.mojo `msel_lpo_split`
+    :767-772: `n <= p` with p as stored, then int(p)), after X's row count, in its words; then the C form's own bound:
+    every split held at once (Python yields them lazily) must have its rows addressable in int64 words."""
+    var bad = Int(words[SPLIT_W_K_BAD])
+    if bad == _BAD_TEXT:
+        raise Error("TypeError: '<=' not supported between instances of 'int' and 'str'")
+    if bad == _BAD_NONE:
+        raise Error("TypeError: '<=' not supported between instances of 'int' and 'NoneType'")
+    var p = Int(words[SPLIT_W_K])
+    if bad == _BAD_FLOAT and Float64(n) <= words[SPLIT_W_K]:
+        raise Error("p=" + schema_float_repr(words[SPLIT_W_K]) + " must be strictly less than the number of samples="
+                    + String(n))
+    if p < 1 or p >= n:
+        return  # the plan's own refusals and its one split (msel_plan_leave_p_out)
+    var count = _comb_exact(n, p)
+    if count < 0 or count > _INT64_MAX // max(n, 1):
+        raise Error("OverflowError: mojolearn core C API: LeavePOut(p=" + String(p) + ").split of " + String(n)
+                    + " rows makes more splits than the C form holds (their rows pass 2**63 - 1 int64 words); Python "
+                    + "yields them one at a time (a lazy C form is c_pending)")
+
+
+def _lpgo_split_check(words: List[Float64], groups: MselGroupCodes, classes_text: String, n: Int) raises:
+    """LeavePGroupsOut.split's reading of an n_groups Python stored as given (bindings/msel_split_door.mojo
+    `msel_lpgo_split` :888-899: `n_groups >= m` first, then operator.index), after the groups are coded, in its
+    words; TEXT groups print their classes as str (msel_spec_sides prints numeric ids). Groups of another row count
+    than X: msel_spec_sides' refusal comes first, as the door's label coding refuses them first."""
+    if groups.n != n:
+        return
+    var bad = Int(words[SPLIT_W_K_BAD])
+    var m = groups.m()
+    if bad == _BAD_TEXT:
+        raise Error("TypeError: '>=' not supported between instances of 'str' and 'int'")
+    if bad == _BAD_NONE:
+        raise Error("TypeError: '>=' not supported between instances of 'NoneType' and 'int'")
+    var shown = String(Int(words[SPLIT_W_K]))
+    if bad == _BAD_FLOAT:
+        shown = schema_float_repr(words[SPLIT_W_K])
+    if words[SPLIT_W_K] >= Float64(m) and (bad == _BAD_FLOAT or classes_text.byte_length() > 0):
+        raise Error("The groups parameter contains fewer than (or equal to) n_groups (" + shown
+                    + ") numbers of unique groups (" + _classes_words(groups, classes_text) + ").")
+    if bad == _BAD_FLOAT:
+        raise Error("TypeError: 'float' object cannot be interpreted as an integer")
+
+
+def _comb_of_stored(words: List[Float64], n: Int, name: String) raises -> Int:
+    """get_n_splits' `_comb(n, k)` of a p / n_groups Python stored as given (bindings/msel_split_door.mojo :1346-1350:
+    `k < 0 or k > n` -> 0, else math.comb), in its words."""
+    var bad = Int(words[SPLIT_W_K_BAD])
+    if bad == _BAD_TEXT:
+        raise Error("TypeError: '<' not supported between instances of 'str' and 'int'")
+    if bad == _BAD_NONE:
+        raise Error("TypeError: '<' not supported between instances of 'NoneType' and 'int'")
+    var k = words[SPLIT_W_K]
+    if k < 0.0 or k > Float64(n):
+        return 0
+    if bad == _BAD_FLOAT:
+        raise Error("TypeError: 'float' object cannot be interpreted as an integer")
+    return _comb(n, Int(k), name)
+
+
+def _n_splits(slot: _SlotPtr, call: _CallPtr) raises -> Int:
+    """`<splitter>.get_n_splits(X, y, groups)` (bindings/msel_split_door.mojo `msel_n_splits` :1289-1322), as one
+    exact int64."""
     var kind = slot[].kind
     ref words = slot[].words
     var name = split_kind_name(kind)
     if kind == MSEL_SPEC_LOO:
         if not call[].x.given():
             raise Error(_X_NONE)
-        return Float64(call[].x.rows)
+        return call[].x.rows
     if kind == MSEL_SPEC_LPO:
         if not call[].x.given():
             raise Error(_X_MISSING)
-        return Float64(_comb(call[].x.rows, Int(words[SPLIT_W_K]), name))
+        return _comb_of_stored(words, call[].x.rows, name)
     if kind == MSEL_SPEC_LOGO or kind == MSEL_SPEC_LPGO:
         if not _groups_given(call):
             raise Error("The 'groups' parameter should not be None.")
-        var m = _groups(call).m()
+        var classes_text = String("")
+        var m = _groups(call, classes_text).m()
         if kind == MSEL_SPEC_LOGO:
-            return Float64(m)
-        return Float64(_comb(m, Int(words[SPLIT_W_K]), name))
+            return m
+        return _comb_of_stored(words, m, name)
     if kind == MSEL_SPEC_PREDEFINED:
-        return Float64(len(slot[].spec.wants))
+        return len(slot[].spec.wants)
     if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
-        return Float64(_repeated_folds(words) * Int(words[SPLIT_W_REPEATS]))
-    return words[SPLIT_W_K]  # the stored n_splits, as given (`sp.field("n_splits")`)
+        var per = _repeated_folds(words)
+        var repeats = Int(words[SPLIT_W_REPEATS])
+        if repeats > 0 and per > _INT64_MAX // repeats:
+            raise Error("OverflowError: mojolearn core C API: " + name + ".get_n_splits is past 2**63 - 1 splits, "
+                        + "which the C answer (an int64 RESULT field) does not hold; Python's int answers it")
+        return per * repeats
+    # the stored n_splits, as given (`sp.field("n_splits")`): an int for the KFold family and TimeSeriesSplit
+    # (`msel_check_splits`), as given for the shuffle family (whose split reads int() of it)
+    var stored = words[SPLIT_W_K]
+    if stored != floor(stored) or isnan(stored) or isinf(stored):
+        raise Error("TypeError: mojolearn core C API: " + name + ".get_n_splits answers an int64; n_splits="
+                    + schema_float_repr(stored) + " is kept as given and Python's get_n_splits returns it unchanged "
+                    + "(split reads int() of it): pass an int")
+    return Int(stored)
 
 
 # ---------------------------------------------------------------- ParameterGrid / ParameterSampler
@@ -1044,6 +1254,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].dicts.unsafe_ptr()), 1, len(slot[].dicts), MEMBER_I64)
     elif block == SPLIT_BLOCK_CHOICES:
         call[].dst = MemberMatrix(Int(slot[].choices.unsafe_ptr()), len(slot[].dicts), slot[].choice_cols, MEMBER_I64)
+    elif block == SPLIT_BLOCK_N_SPLITS:
+        call[].dst = MemberMatrix(Int(slot[].n_splits.unsafe_ptr()), 1, len(slot[].n_splits), MEMBER_I64)
     elif block == MEMBER_BLOCK_NOTICES:
         call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
                                   MEMBER_NOTICE_WORDS, MEMBER_F64)
@@ -1090,7 +1302,10 @@ def _split_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_TRANSFORM and _is_grid(kind):
         _grid_iter(slot, call)
     elif operation == MEMBER_OP_SCORE and split_is_splitter(kind):
-        call[].value = _n_splits(slot, call)
+        var count = _n_splits(slot, call)
+        var one: List[Int64] = [Int64(count)]
+        slot[].n_splits = one^  # the RESULT field `n_splits` (exact int64)
+        call[].value = Float64(count)
     elif operation == MEMBER_OP_SCORE and _is_grid(kind):
         call[].value = _grid_len(slot, call)
     else:
