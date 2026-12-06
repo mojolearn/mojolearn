@@ -23,11 +23,15 @@ KINDS (NEW word 0): 0 RealSHT, 1 InverseRealSHT, 2 RealVectorSHT, 3 InverseRealV
                InverseRealSHT       lmax * mmax complex (2 per value) -> nlat * nlon real words
                RealVectorSHT        2 * nlat * nlon (theta, phi)      -> 2 * lmax * mmax complex (spheroidal, toroidal)
                InverseRealVectorSHT 2 * lmax * mmax complex           -> 2 * nlat * nlon (theta, phi)
-             the rows are Python's batch (its leading axes, flattened); a complex value is its float32 (re, im)
-             pair: the C library has no complex dtype, so a complex64 array's own bytes ARE this X / dst, and `pairs`
-             (accepted, a bool as Python checks it) changes nothing in the words (Python: the complex64 result's view
-             or the float32 pairs of the same bytes). One program, one entry call; dst is rows x the output words.
-  OUTPUTS    TRANSFORM: the output words per row (from the state, or from the NEW words: the same sizes)
+             the rows are Python's batch (its leading axes, flattened). COMPLEX VALUES in Python's forms (audit
+             N-SIGSPEC, the C interface's complex dtypes MOJOLEARN_DTYPE_C64 / _C128 of audit-p3-f3b SN4): a
+             forward transform writes complex64 (a C64 dst, lmax * mmax values a row per plane) or, with
+             pairs=True, float32 (re, im) pairs (an F32 dst of twice the columns); an inverse transform reads C64
+             (C128 narrowed once), or with pairs=True float32 pairs, and refuses a real X without pairs and a
+             forward one a complex X in the door's words (`_transform`). The words are the same interleaved
+             float32 pairs in every form. One program, one entry call.
+  OUTPUTS    TRANSFORM: Python's default form per row (from the state, or from the NEW words: the same sizes): a
+             forward transform C64 and its complex count, an inverse one F32 and its real words
   EXPORT     SCALARS [nlat, nlon, lmax, mmax, csphase] (lmax / mmax RESOLVED: Python sets the object's lmax / mmax
              attributes to them), FAMILY [grid code], FAMILY + 1 [norm code] (the attributes grid / norm, as text)
   FREE       the lease released (FFT_OP_SHT_LEASE_CLOSE); the table goes with the slot
@@ -47,8 +51,9 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_IGNORES_Y, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, member_call_from_spans, member_unsupported,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
 )
+from core.member_convert import member_convert
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
@@ -68,6 +73,12 @@ comptime _WORDS = 8
 comptime SHT_BLOCK_GRID = MEMBER_BLOCK_FAMILY
 comptime SHT_BLOCK_NORM = MEMBER_BLOCK_FAMILY + 1
 comptime _SCALARS = 5
+#: THE COMPLEX DTYPES of the C interface (the orchestrator's decision, audit-p3-f3b SHARED NEED SN4:
+#: capi MOJOLEARN_DTYPE_C64 9 / _C128 10, core/member_abi.mojo MEMBER_C64 / MEMBER_C128; interleaved (re, im) pairs,
+#: a view's cols counting COMPLEX values). The wiring lane imports MEMBER_C64 / MEMBER_C128 in these constants' place
+#: (one line); x_fft/fn_entry.mojo FFT_FN_DTYPE_C64 is the same word.
+comptime _C64 = 9
+comptime _C128 = 10
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -285,30 +296,89 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         shared_slot_unlock(lock)
 
 
+@always_inline
+def _dense(view: MemberMatrix, dtype: Int) -> Bool:
+    """A dense row-major host view of `dtype` (MemberMatrix.dense_host, for the complex dtypes too)."""
+    return view.dense_host(dtype)
+
+
 def _transform(slot: _Slot, call: _Call) raises:
-    """`__call__(x)` (bindings/x_fft_door.mojo `_sht_apply`'s words: op, input, output, table, batch, nlat, nlon, lmax,
-    mmax, scale bits, lease): one field per row of X (module note), one program, one entry call."""
-    var name = fft_sht_name(_inverse(slot[].kind), _vector(slot[].kind))
+    """`__call__(x, *, pairs=False)` (bindings/x_fft_door.mojo `_sht_apply`'s words: op, input, output, table, batch,
+    nlat, nlon, lmax, mmax, scale bits, lease): one field per row of X (module note), one program, one entry call.
+    COMPLEX VALUES as Python takes and returns them (the door's `_admit_input` / `_output`; audit N-SIGSPEC, on the
+    complex dtypes of audit-p3-f3b SN4): a forward transform takes real X (float32 after the core's cast; a complex X
+    refused in the door's words) and writes complex64 coefficients (a MEMBER_C64 dst, rows x the complex count), or
+    with pairs=True their float32 (re, im) pairs (an F32 dst, twice the columns); an inverse transform takes complex64
+    coefficients (C64 X as given, C128 X narrowed once to complex64 as the door converts it), or with pairs=True
+    float32 pairs (a real X without pairs refused in the door's words), and writes real float32 fields. The kernel
+    reads and writes the same interleaved words in every form."""
+    var inverse = _inverse(slot[].kind)
+    var vector = _vector(slot[].kind)
+    var name = fft_sht_name(inverse, vector)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a " + name + " member reads X whole: no row or column index")
-    if call[].x.home == MEMBER_HOME_DEVICE or not call[].x.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + name + " member reads X as a dense host float32 view, one field per row")
-    var words_in = slot[].words_in()
+    if call[].x.home == MEMBER_HOME_DEVICE:
+        raise Error("TypeError: a " + name + " member reads X as a dense host view, one field per row")
+    var pairs = False
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
+        pairs = _Words(unsafe_from_address=call[].params)[0] != 0.0  # option word [0]: pairs (core/schema/fft.json)
+    var words_in = slot[].words_in()    # float32 words a row (a complex value: 2)
     var words_out = slot[].words_out()
-    if call[].x.cols != words_in:
-        var tail = ("(" + String(slot[].lmax) + ", " + String(slot[].mmax) + ") complex values") if _inverse(
-            slot[].kind) else ("(" + String(slot[].nlat) + ", " + String(slot[].nlon) + ")")
-        if _vector(slot[].kind):
+    var x_dtype = call[].x.dtype
+    var x_complex = x_dtype == _C64 or x_dtype == _C128
+    var x_words = call[].x.cols * 2 if x_complex else call[].x.cols
+    var narrowed = List[Float32]()  # a complex128 X narrowed once to complex64 (inverse only)
+    var x_data = call[].x.data
+    if not inverse:
+        if x_complex:
+            # the door's `_admit_input` with _WANT_REAL (bindings/x_fft_door.mojo:207-209)
+            var shown = String("'<c8'") if x_dtype == _C64 else String("'<c16'")
+            raise Error("TypeError: mojolearn.fft." + name + ": a is complex (" + shown
+                        + "); this transform takes real input (numpy refuses it too); pass the real part")
+        if not _dense(call[].x, MEMBER_F32):
+            raise Error("TypeError: a " + name + " member reads X as a dense host float32 view, one field per row")
+    elif x_complex:
+        if not _dense(call[].x, x_dtype):
+            raise Error("TypeError: a " + name + " member reads complex X as a dense row-major host view")
+        if x_dtype == _C128 and call[].x.rows * call[].x.cols > 0:
+            # complex128 -> complex64 pairs, once, over row tasks (the door's `admitted_typed_c(pv, "<f4")`)
+            narrowed = List[Float32](unsafe_uninit_length=call[].x.rows * x_words)
+            member_convert(x_data, MEMBER_F64, x_words, Int(narrowed.unsafe_ptr()), MEMBER_F32, call[].x.rows,
+                           x_words, False)
+            x_data = Int(narrowed.unsafe_ptr())
+    else:
+        if not _dense(call[].x, MEMBER_F32):
+            raise Error("TypeError: a " + name + " member reads X as a dense host float32 view, one field per row")
+        if not pairs:
+            # the door's `_admit_input` with _WANT_COMPLEX_ONLY and pairs False (bindings/x_fft_door.mojo:227-230)
+            raise Error("TypeError: mojolearn.fft." + name + ": a is real ('<f4'); this transform takes complex "
+                        + "coefficients (complex64), or float32 (re, im) pairs with pairs=True")
+    if x_words != words_in:
+        var tail = ("(" + String(slot[].lmax) + ", " + String(slot[].mmax) + ") complex values") if inverse else (
+            "(" + String(slot[].nlat) + ", " + String(slot[].nlon) + ")")
+        if vector:
             tail = "2 x " + tail
-        raise Error("ValueError: mojolearn.fft." + name + ": each row of X is one field of " + tail + ": "
-                    + String(words_in) + " float32 words, got " + String(call[].x.cols))
+        var wanted = String(words_in) + " float32 words"
+        if x_complex:
+            wanted = String(words_in // 2) + " complex64 values"
+        raise Error("ValueError: mojolearn.fft." + name + ": each row of X is one field of " + tail + ": " + wanted
+                    + ", got " + String(call[].x.cols))
     var batch = call[].x.rows
-    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != batch or call[].dst.cols != words_out:
-        raise Error("TypeError: a " + name + " member writes a dense host float32 " + String(batch) + " x "
-                    + String(words_out) + " output")
-    var scale = fft_sht_scale(_inverse(slot[].kind), slot[].nlon)
+    if inverse or pairs:
+        if not _dense(call[].dst, MEMBER_F32) or call[].dst.rows != batch or call[].dst.cols != words_out:
+            var form = String(" output")
+            if not inverse:
+                form = String(" output (the (re, im) pairs of pairs=True)")
+            raise Error("TypeError: a " + name + " member writes a dense host float32 " + String(batch) + " x "
+                        + String(words_out) + form)
+    elif not _dense(call[].dst, _C64) or call[].dst.rows != batch or call[].dst.cols != words_out // 2:
+        # Python returns complex64 coefficients without pairs (the door's `_output`: '<c8')
+        raise Error("TypeError: mojolearn.fft." + name + ": the coefficients are complex64: dst is a dense host "
+                    + "complex64 (MOJOLEARN_DTYPE_C64) " + String(batch) + " x " + String(words_out // 2)
+                    + " view, or with pairs=True float32 (re, im) pairs, " + String(batch) + " x " + String(words_out))
+    var scale = fft_sht_scale(inverse, slot[].nlon)
     var words: List[Int64] = [
-        Int64(fft_sht_op(_inverse(slot[].kind), _vector(slot[].kind))), Int64(call[].x.data), Int64(call[].dst.data),
+        Int64(fft_sht_op(inverse, vector)), Int64(x_data), Int64(call[].dst.data),
         Int64(Int(slot[].table.unsafe_ptr())), Int64(batch), Int64(slot[].nlat), Int64(slot[].nlon),
         Int64(slot[].lmax), Int64(slot[].mmax), Int64(Int(bitcast[DType.uint32](scale))), Int64(slot[].lease),
     ]  # FFT_SHT_WORDS of them (x_fft/fft_plan.mojo: `fft_program_read` refuses another count)
@@ -317,6 +387,7 @@ def _transform(slot: _Slot, call: _Call) raises:
     var f: Array[Float64, 0] = []
     _ = native_descriptor_call_fixed(call[].route.entry.call, FFT_OP_RUN_WORDS, a, p, f)
     _ = len(words)  # read by the entry through its address above
+    _ = len(narrowed)  # read through x_data by the entry above
 
 
 def _export(slot: _Slot, call: _Call) raises:
@@ -367,8 +438,13 @@ def _sht_member(operation: Int, address: Int) raises -> Int:
         call[].out_cols = 1
         call[].classes = 0
         if call[].flags == MEMBER_OP_TRANSFORM:
+            # Python's default form (pairs=False): a forward transform's complex64 coefficients (C64, the complex
+            # count a row), an inverse transform's float32 fields; pairs=True's float32 pairs are twice the C64 count
+            var kind = -1
             if call[].state != 0:
-                call[].out_cols = _Slot(unsafe_from_address=_lookup(call[].state, False))[].words_out()
+                var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+                kind = held[].kind
+                call[].out_cols = held[].words_out()
             elif call[].params != 0:
                 var plan = _plan_of(_Words(unsafe_from_address=call[].params), call[].param_count)
                 var sized = ShtMemberSlot()
@@ -377,8 +453,12 @@ def _sht_member(operation: Int, address: Int) raises -> Int:
                 sized.nlon = plan.nlon
                 sized.lmax = plan.lmax
                 sized.mmax = plan.mmax
+                kind = plan.kind
                 call[].out_cols = sized.words_out()
             call[].out_dtype = MEMBER_F32
+            if kind >= 0 and not _inverse(kind):
+                call[].out_cols = call[].out_cols // 2
+                call[].out_dtype = _C64
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_TRANSFORM:
