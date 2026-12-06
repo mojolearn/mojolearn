@@ -36,7 +36,7 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"},
         {"name": "variances_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Variance of each column."}
       ]
     },
@@ -87,7 +87,7 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"},
         {"name": "scores_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Score of each column."},
         {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column, when ``score_func`` returns them."}
       ]

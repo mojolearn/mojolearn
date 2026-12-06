@@ -65,12 +65,8 @@
         {"name": "var_", "block": "FAMILY+1", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed variance of each feature per class."},
         {"name": "epsilon_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Value added to the variances."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
-      ],
-      "digest": {
-        "refused": "AttributeError: GaussianNB has no digest_ through the C library yet: its digest_ hashes every public fitted attribute and the private _const and _raw_var arrays the Python door keeps (bindings/mojolearn/_digest_fields.py EXTRA_BY_NAME), and the C blocks of _const and _raw_var (their dtype, shape and bytes) are not traced into the core schema",
-        "note": "spec C45 (lane CAPI-STATE): owed: read bindings/prep_classify_native_door.mojo's GaussianNB pack for _const / _raw_var (and the public attributes' dtypes: classes_ as a list, epsilon_ a float), map each to a member block or attribute, then replace this refusal with members."
-      }
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"}
+      ]
     },
     {
       "name": "MultinomialNB",
@@ -139,7 +135,7 @@
         {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Sum of each feature per class."},
         {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed log probability of each feature given the class."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"}
       ]
     },
     {
@@ -220,7 +216,7 @@
         {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Number of rows per class in which each feature is 1."},
         {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed log probability that each feature is 1 given the class."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"}
       ]
     },
     {
@@ -296,7 +292,7 @@
         {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Sum of each feature per class."},
         {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Class weights computed from the complement counts."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"}
       ]
     },
     {
@@ -381,7 +377,7 @@
         {"name": "feature_log_prob_", "block": "FAMILY+13", "list": {"count_at": 0, "step": 2}, "shape": "[k,c]", "dtype": "F32", "doc": "Per feature, the (n_classes, n_categories) smoothed log probabilities."},
         {"name": "n_categories_", "block": "FAMILY+11", "row": 0, "as": "I64", "shape": "[d]", "dtype": "F64", "doc": "Number of categories of each feature."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "numeric_mode_", "c_pending": "AttributeError: mojolearn core C API: numeric_mode_ is not served yet (the library's numeric mode as a text attribute: owed, one reader source over the state's route mode, lane M-NB's SHARED NEED; this family's NEW words carry no mode word)", "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"}
       ]
     }
   ],

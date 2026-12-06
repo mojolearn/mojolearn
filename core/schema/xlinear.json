@@ -482,12 +482,12 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
-        {"name": "C_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The chosen C (the Cs entry nearest the best)."},
+        {"name": "C_", "block": "SCALARS", "at": 0, "repeat_rows_of": "COEF", "shape": "[t]", "dtype": "F64", "doc": "The chosen C (the Cs entry nearest the best), once per row of `coef_`."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of iterations of the final fit."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "scores_", "block": "FAMILY+6", "shape": "[f,m]", "dtype": "F32", "doc": "The held-out accuracy of each fold and C (one table every class label shares)."},
-        {"name": "Cs_", "c_pending": "AttributeError: mojolearn core C API: Cs_ is not served yet (derived: the C grid the fit ran, the schema words 7..)","shape": "[m]", "dtype": "F64", "doc": "The grid of C values searched."}
+        {"name": "Cs_", "new_words": {"from": 7, "count_at": 6}, "shape": "[m]", "dtype": "F64", "doc": "The grid of C values searched."}
       ]
     },
     {

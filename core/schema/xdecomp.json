@@ -999,7 +999,8 @@
       "words": 15,
       "fixed": {"0": 15.0},
       "params": [
-        {"name": "learning_method", "type": "enum", "default": "batch", "pack": {"word": 4},
+        {"name": "learning_method", "type": "enum", "default": "batch", "pack": {"word": 4}, "fit_only": true,
+         "note": "fit_only (lane AUDIT-P3-M-XDEC S1, applied by W1C-GEN): Python's partial_fit never checks it (bindings/member_xdecomp_boundary_door.mojo:3971-4029)",
          "spellings": {"batch": 0, "online": 1},
          "enum_text": "learning_method must be 'batch' or 'online'",
          "kind_texts": ["learning_method must be 'batch' or 'online'", "learning_method must be 'batch' or 'online'", "learning_method must be 'batch' or 'online'", "", "learning_method must be 'batch' or 'online'"],

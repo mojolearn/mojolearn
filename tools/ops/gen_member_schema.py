@@ -178,9 +178,11 @@ SKIP_KINDS = {"c_pending": 1, "unrouted": 2, "no_refusal": 3,
               # pass 3 (lanes E1a / E1c, wired by W1C-GEN): a META estimator, made from nested estimators' state
               # handles, which a generic case cannot construct: its lane's smoke covers it (capi/tests/smoke_p3*.h)
               "nested": 5,
-              # lane W1C-GEN (M-GBDT's HostGBDT): an estimator with no fit method, made from a saved model's fields
-              # (required construct values a generic case does not have): its lane's smoke covers it
-              "no_fit": 6}
+              # lane W1C-GEN: a case the generic replay cannot run: no fit method (HostGBDT, made from a saved model's
+              # fields), a required constructor value conformance_construct does not give
+              # (ExperimentalTwoLevelFeatureFreq's sources) or a required fit keyword (OrderedRMSE's permutation): its
+              # lane's smoke covers it
+              "own_smoke": 6}
 # the most construct values a conformance case passes (capi/tests/capi_smoke.c CONFORMANCE_MAX_NAMED less the case's
 # one value)
 CONSTRUCT_MAX = 8
@@ -218,7 +220,8 @@ DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the f
 # Prep member's `_hvg_i32_block`), served as the int32 words they are: MEMBER_I32, the same 4 bytes relabelled (no
 # copy, no conversion; core/member_schema_run.mojo `_converted`). Only on a dtype "F32" attribute.
 AS_DTYPES = {"I64": None, "BOOL": -2, "I32": None}
-INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels)\[([a-z,]+)\](\??)$")
+#: (lane W1C-GEN: a dimension may be a count, MultiLabelBinarizer's "X:F32[n,1]", one label count a row)
+INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels)\[([a-z0-9,]+)\](\??)$")
 SCALAR_RE = re.compile(r"^(h|steps|start|end):(int|int\|None)$")
 OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels)(?:\[([a-z,]+)\])?$")
 VALUE_PARTS = {"bool", "int", "float", "str", "None", "array", "dict", "tuple", "list",
@@ -255,6 +258,9 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   # W1C-CORE's (M-MANI SN3): the aux array a transformer's member reads lent in call.eval_x
                   # ("eval_x"; SchemaEstimator.aux_eval_x)
                   "aux_slot",
+                  # lane W1C-GEN (validation of M-GBDT): the core function that maps the Python class's **kwargs
+                  # (GradientBoosting's **aliases, the other libraries' names): the signature check accepts **kwargs
+                  "kwargs_names",
                   # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 D11): the member reads the C path's aux lending of
                   # its array params packed {"aux": k} (false: such a value is refused at construction, as before)
                   "aux_lent",
@@ -314,6 +320,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # W1C-CORE's: a method reading y whose SECOND output is lent as call.weights (audit-p3-m-xdec S2, PLS
                # transform with y); the names form of get_feature_names_out (decision (a), op "NAMES")
                "second_in_weights", "names",
+               # lane W1C-GEN: the Python method's arguments the C form leaves out because Python never reads them
+               # (forecast_seq.json predict's X, forecast's X / X_future): the signature check skips them
+               "python_unused",
                # lane AUDIT-W1B: a query sized before its call as this other method (query_size_rule)
                "size_as"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
@@ -1465,6 +1474,8 @@ def check_estimator(e, file_doc):
             problem(where, "aux_lent takes true (pass 3, lane R1 D11)")
         elif not any(k[0] == "aux" for q in e["params"] if isinstance(q, dict) for k in param_packs(q)):
             problem(where, "aux_lent names an estimator with an array param packed {\"aux\": k}")
+    if "kwargs_names" in e:
+        function_ref(e["kwargs_names"], where, "kwargs_names")
     if "aux_slot" in e and (e["aux_slot"] != "eval_x" or not e.get("aux_lent")):
         problem(where, "aux_slot is \"eval_x\" (M-MANI SN3: the lent aux array in call.eval_x), beside aux_lent")
     if "finish" in e:
@@ -1535,10 +1546,15 @@ def check_method(e, m, where):
         check_text(m["c_pending"], w + " c_pending", e)
     if "output_key" in m and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", str(m["output_key"])):
         problem(w, "output_key is an identifier")
+    if "python_unused" in m and (not isinstance(m["python_unused"], list) or not m["python_unused"]
+                                 or not all(isinstance(x, str) and re.match(r"^[A-Za-z_]\w*$", x)
+                                            for x in m["python_unused"])):
+        problem(w, "python_unused lists the Python argument names the C form leaves out (Python never reads them)")
     if "defined_in" in m and (not isinstance(m["defined_in"], str)
-                              or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", m["defined_in"])
-                              or m["defined_in"] == e.get("name")):
-        problem(w, "defined_in is the Python class that defines this inherited method (another class's name)")
+                              or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", m["defined_in"])):
+        # (the class's own name is allowed: the defining class of a method shared by a base and its subclasses, as
+        # forecast_seq.json's AutoTheta / ETS rows beside their subclasses')
+        problem(w, "defined_in is the Python class that defines this method (an identifier)")
     if not isinstance(m.get("inputs"), list):
         problem(w, "inputs is a list")
         return
@@ -2504,8 +2520,16 @@ def _what(text):
 
 
 def const_name(e, p, what):
-    """SCHEMA_TEXT_<ESTIMATOR>_<PARAM>_<WHAT>; a method keyword's PARAM is <METHOD>_<PARAM> (`_method`)."""
-    name = (p["_method"] + "_" + p["name"]) if "_method" in p else p["name"]
+    """SCHEMA_TEXT_<ESTIMATOR>_<PARAM>_<WHAT>; a method keyword's PARAM is <METHOD>_<PARAM> (`_method`). Lane W1C-GEN:
+    a param whose name differs from a sibling's only in case (functions/tsa.json kpss_test's d and D) is marked
+    _CAP_ for its upper-case letters, so the two never share a constant (every other name is unchanged: the Python
+    doors import these constants by name)."""
+    name = p["name"]
+    siblings = [q.get("name") for q in (target_params(e, p) if "_method" in p else e.get("params", []))
+                if isinstance(q, dict)]
+    if name != name.lower() and any(s != name and isinstance(s, str) and s.upper() == name.upper() for s in siblings):
+        name = "".join(("CAP_" + c) if c.isupper() else c for c in name)
+    name = (p["_method"] + "_" + name) if "_method" in p else name
     return "SCHEMA_TEXT_%s_%s_%s" % (c_name(e["name"]), _what(name), what)
 
 
@@ -3538,6 +3562,8 @@ def manifest_estimators(estimators):
             entry["fixture"] = e["fixture"]
         if "y_by_param" in e:
             entry["y_by_param"] = e["y_by_param"]
+        if "kwargs_names" in e:
+            entry["kwargs"] = True  # the constructor takes other names too (the core maps them: GBDT's aliases)
         for a, w in zip(e["attributes"], e["_attributes"]):
             attr = {"name": a["name"], "shape": a["shape"], "rank": w[3], "dtype": a["dtype"], "doc": a["doc"]}
             if "as" in a:
@@ -3749,16 +3775,21 @@ def skip_reason(e):
         # pass 3 (lanes E1a SHARED NEED 2 / E1c SHARED NEED 3, one text serving both): a META made from nested
         # state handles (its smoke_p3*.h covers it)
         return "nested"
-    if not any(m.get("name") == "fit" for m in e.get("methods", [])):
-        # lane W1C-GEN (M-GBDT's HostGBDT): no fit to replay; made from a saved model's fields
-        return "no_fit"
+    fit = next((m for m in e.get("methods", []) if m.get("name") == "fit"), None)
+    given = set(e.get("conformance_construct") or {})
+    if (fit is None
+            or any(p.get("required") and p.get("name") not in given for p in e.get("params", []))
+            or any(q.get("required") for q in fit.get("params", []))):
+        # lane W1C-GEN: no fit to replay (HostGBDT), or a required value the generic case has no form for
+        # (ExperimentalTwoLevelFeatureFreq's sources, OrderedRMSE.fit's permutation)
+        return "own_smoke"
     return None
 
 
 #: the skip kinds whose case is the whole skip (no refusal, keyword, digest or column case is generated): the two the
-#: library refuses by name at NEW, a SPEC value (pass 3) that has no fit, a META made from nested handles, an
-#: estimator with no fit method
-WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "no_fit")
+#: library refuses by name at NEW, a SPEC value (pass 3) that has no fit, a META made from nested handles, a case the
+#: generic replay cannot run
+WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")
 
 
 def admit_cases(e):
@@ -3895,13 +3926,14 @@ def conformance_c_text(estimators, digest):
            "    const char *mode_on_fast;  /*   with its identical kernels: the fit runs, on every platform) */",
            "    int64_t fixture;           /* ABI 8 (C29): MOJOLEARN_CONFORMANCE_FIXTURES[fixture], the case's data */",
            "    const char *skip;          /* ABI 8 (C29): NULL, or the skip KIND word (c_pending, unrouted, no_refusal, spec,",
-           "                                  nested, no_fit) */",
+           "                                  nested, own_smoke) */",
            "    int64_t skip_kind;         /* C29 (lane cfix-shared): MOJOLEARN_CONFORMANCE_SKIP_* (0: none). C_PENDING /",
            "                                  UNROUTED: the library refuses the estimator by name at NEW (the whole",
            "                                  case); NO_REFUSAL: served, every case runs but the refusal (param NULL);",
            "                                  SPEC (pass 3): a specification value with no fit, no case of its own;",
-           "                                  NESTED: a META made from nested state handles; NO_FIT: no fit method",
-           "                                  (HostGBDT): both whole skips, their lanes' smokes cover them */",
+           "                                  NESTED: a META made from nested state handles; OWN_SMOKE: no fit method or",
+           "                                  a required value the generic case has no form for: both whole skips,",
+           "                                  their lanes' smokes cover them */",
            "    int64_t construct_count;   /* C29 (lane cfix-shared): conformance_construct, the values EVERY construct",
            "                                  of the cases passes (beside the case's own one value), in the form",
            "                                  mojolearn_estimator_new_named takes (MOJOLEARN_VALUE_* kinds; a NUMBERS /",
@@ -4178,7 +4210,8 @@ def signature_problems(estimators):
         names = [a.arg for a in positional] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
         if (args.vararg is not None or args.kwarg is not None) and "c_pending" in e:
             continue  # an estimator the C path does not serve yet: its signature is settled by the pass that serves it
-        if args.vararg is not None or args.kwarg is not None:
+        if args.vararg is not None or (args.kwarg is not None and "kwargs_names" not in e):
+            # (lane W1C-GEN: **kwargs is stated by "kwargs_names", the core function mapping them)
             problems.append("%s.__init__ takes *args / **kwargs: the schema cannot state it" % e["name"])
         pending = {p["name"] for p in e["params"] if p.get("python_pending")}
         added = list(e.get("added_at_import", []))
@@ -4238,20 +4271,38 @@ def signature_problems(estimators):
             defaulted = fn.args.args[len(fn.args.args) - len(fn.args.defaults):] if fn.args.defaults else []
             # lane AUDIT-N-SPLIT R2-2: a required positional argument after self that is no data input
             # (ParameterGrid.__getitem__(self, ind)) is a required keyword (None: "required" in the schema)
-            data = {"self", "y", "Y"} | {str(i).split(":")[0] for i in m.get("inputs", [])}
+            # (lane W1C-GEN: a data argument is matched by NAME or by POSITION: the first undefaulted arguments after
+            # self, one per schema input, are the data whatever Python calls them: AlternatingLeastSquares.fit's
+            # user_items is the schema's X)
+            inputs = [str(i).split(":")[0] for i in m.get("inputs", [])]
+            data = {"self", "y", "Y"} | set(inputs)
             undefaulted = fn.args.args[:len(fn.args.args) - len(fn.args.defaults)]
-            py_kw = {a.arg: None for a in undefaulted if a.arg not in data}
+            by_position = {a.arg for a in undefaulted[1:1 + len(inputs)]}
+            py_kw = {a.arg: None for a in undefaulted if a.arg not in data and a.arg not in by_position}
             py_kw.update({a.arg: d for a, d in zip(defaulted, fn.args.defaults)})
-            for given in ["y"] + [str(i).split(":")[0] for i in m.get("inputs", [])]:
-                py_kw.pop(given, None)  # data arguments (y, sample_weight, ...) are inputs, not keyword params
             py_kw.update({a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)})
+            for given in ["y", "Y"] + inputs + list(m.get("python_unused", [])):
+                # data arguments (y, PLS's Y, sample_weight, ...) are inputs, not keyword params (lane W1C-GEN: Y too,
+                # _PLS.transform(self, X, y=None, Y=None, copy=True); keyword-only data too, OrderedRMSE.fit's
+                # sample_weight, so the pop comes after them); "python_unused": arguments Python takes and never reads,
+                # which the C form leaves out (forecast_seq.json predict / forecast: X, X_future)
+                py_kw.pop(given, None)
             names = [q["name"] for q in m["params"] if not q.get("python_pending")]
+            if fn.args.kwarg is not None and [n for n in names if n in py_kw] == list(py_kw):
+                # lane W1C-GEN: a Python method taking **kwargs (NMF.fit(self, X, y=None, **params) forwards W / H to
+                # fit_transform) may be given more keywords than it names; the named ones keep Python's order
+                py_kw.update({n: None for n in names if n not in py_kw})
+                py_kw = {n: py_kw[n] for n in names}
+                extra = {n for n in names if fn.args.kwarg is not None} - {a.arg for a in fn.args.args} \
+                    - {a.arg for a in fn.args.kwonlyargs}
+            else:
+                extra = set()
             if list(py_kw) != names:
                 problems.append("%s.%s: Python keyword-only %s, schema %s" % (e["name"], m["name"], list(py_kw), names))
                 continue
             for q in m["params"]:
-                if q.get("python_pending"):
-                    continue
+                if q.get("python_pending") or q["name"] in extra:
+                    continue  # (an extra keyword through **kwargs: its default is the forwarded method's)
                 node = py_kw[q["name"]]
                 if node is None:
                     if not q.get("required"):

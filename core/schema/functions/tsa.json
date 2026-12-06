@@ -32,7 +32,7 @@
         {"name": "pval_threshold", "type": "number", "default": 0.05, "pack": {"float": 0}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_data", "value": "float", "doc": "Significance level."},
-        {"name": "return_statistic", "type": "truthy", "default": false, "pack": {"int": 6},
+        {"name": "return_statistic", "type": "truthy", "default": false, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""],
          "stage": "fit_data", "value": "bool", "doc": "Also return the test statistic (cuML returns the flags only)."}
       ],
       "outputs": [
