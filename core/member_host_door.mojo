@@ -177,12 +177,13 @@ def _out_open(dst: MemberMatrix, labels: Bool) raises -> _Out:
     """The member's view of the caller's `dst` (module note). `labels`: the member writes class codes the door
     decodes into the caller's labels. A float32 / int32 row-major dst (and a column-major one of one row or one
     column) of a call without labels is the member's own view: two compares, no buffer, no copy."""
-    var out = _Out(dst)
+    # `sink`, never `out`: `out` is an argument convention (AGENTS.md part 6; lane AUDIT-ADMIT renamed it here)
+    var sink = _Out(dst)
     var dtype = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
-    out.caller.dtype = dtype
-    out.member.dtype = dtype
+    sink.caller.dtype = dtype
+    sink.member.dtype = dtype
     if not dst.given():
-        return out^
+        return sink^
     var column_major = (dst.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and dst.rows > 1 and dst.cols > 1
     var native = dtype
     if labels:
@@ -192,35 +193,35 @@ def _out_open(dst: MemberMatrix, labels: Bool) raises -> _Out:
     elif dtype == MEMBER_I64:
         native = MEMBER_I32
     elif not column_major:
-        return out^  # the member writes the caller's dst itself (every caller before ABI 6)
+        return sink^  # the member writes the caller's dst itself (every caller before ABI 6)
     if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
         raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not dtype "
             + String(dtype))
     if dst.stride != dst.cols or dst.offset != 0:
         raise Error("ValueError: mojolearn core: an output the core converts (its dtype or layout) is dense")
-    out.convert = True
-    out.labels = labels
-    out.column_major = column_major
-    out.held = List[UInt32](unsafe_uninit_length=dst.rows * dst.cols)  # the member writes every element
-    out.member = MemberMatrix(Int(out.held.unsafe_ptr()), dst.rows, dst.cols, native)
-    return out^
+    sink.convert = True
+    sink.labels = labels
+    sink.column_major = column_major
+    sink.held = List[UInt32](unsafe_uninit_length=dst.rows * dst.cols)  # the member writes every element
+    sink.member = MemberMatrix(Int(sink.held.unsafe_ptr()), dst.rows, dst.cols, native)
+    return sink^
 
 
-def _out_close(out: _Out, labels: List[MemberLabels]) raises:
+def _out_close(sink: _Out, labels: List[MemberLabels]) raises:
     """Write what the member wrote into the caller's dst (once, over row tasks): widened, transposed to
     column-major, or (labels) decoded to the classes."""
-    if not out.convert:
+    if not sink.convert:
         return
-    var src = Int(out.held.unsafe_ptr())
-    var dst = out.caller.data
-    var rows = out.caller.rows
-    var cols = out.caller.cols
-    var dtype = out.caller.dtype
-    if out.labels:
-        member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, out.column_major)
+    var src = Int(sink.held.unsafe_ptr())
+    var dst = sink.caller.data
+    var rows = sink.caller.rows
+    var cols = sink.caller.cols
+    var dtype = sink.caller.dtype
+    if sink.labels:
+        member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major)
     else:
-        member_convert(src, out.member.dtype, cols, dst, dtype, rows, cols, out.column_major)
-    _ = len(out.held)  # read through `src` above
+        member_convert(src, sink.member.dtype, cols, dst, dtype, rows, cols, sink.column_major)
+    _ = len(sink.held)  # read through `src` above
 
 
 # ---- fit
@@ -251,7 +252,11 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
     var keywords = len(fit_keys) > 0
     if named < 0 and keywords:
         raise Error("ValueError: mojolearn core: fit keywords are read by the schema: make the state by name")
-    var e = schema_estimator(named) if named >= 0 else SchemaEstimator(String(""), plan.family, 0, 0)
+    # an if, not a conditional expression: SchemaEstimator is Movable only (lane AUDIT-ADMIT; the same
+    # move-assignment form as `fit_e` below, which the compiler takes for a Movable value)
+    var e = SchemaEstimator(String(""), plan.family, 0, 0)
+    if named >= 0:
+        e = schema_estimator(named)
     var fit_e = SchemaEstimator(String(""), plan.family, 0, 0)
     if keywords:
         # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
@@ -302,10 +307,10 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
             call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
             call.params = Int(options.unsafe_ptr())
             call.param_count = len(options)
-    var out = _out_open(call.dst, False)
-    call.dst = out.member
+    var sink = _out_open(call.dst, False)
+    call.dst = sink.member
     _ = member_call(plan.member, MEMBER_OP_FIT, call)
-    _out_close(out, classes)
+    _out_close(sink, classes)
     if labels:
         member_labels_put(plan.family, call.state, classes[0])
     elif (mask & MEMBER_CAN_CLASSIFIER) != 0:
@@ -362,10 +367,10 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
     else:
         call.y = member_host_cast(call.y, False, y_held)
     member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0, est)
-    var out = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
-    call.dst = out.member
+    var sink = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
+    call.dst = sink.member
     _ = member_call(plan.member, operation, call)
-    _out_close(out, classes)
+    _out_close(sink, classes)
     _ = len(x_held)  # read through call's views: keep them alive past the operation
     _ = len(y_held)
     _ = len(codes)
