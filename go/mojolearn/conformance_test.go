@@ -652,15 +652,7 @@ func TestGeneratedMethodsMatchTheCore(t *testing.T) {
 				t.Errorf("%s.%s: %v", e.name, md.name, err)
 				continue
 			}
-			op := md.op
-			if md.opByCore {
-				// an operation the header names no constant for: the runtime reads the core's (callOp)
-				if op, err = md.callOp(e.name); err != nil {
-					t.Errorf("%s.%s: %v", e.name, md.name, err)
-					continue
-				}
-			}
-			if got.op != op || got.fitOutput != md.fitOutput || got.query != md.query || got.takesY != md.takesY ||
+			if got.op != md.op || got.fitOutput != md.fitOutput || got.query != md.query || got.takesY != md.takesY ||
 				got.yLabels != md.yLabels {
 				t.Errorf("%s.%s: generated op %d fit_output %d query %d y %v labels %v; the core answers op %d "+
 					"fit_output %d query %d y %v labels %v", e.name, md.name, md.op, md.fitOutput, md.query, md.takesY,

@@ -1265,32 +1265,11 @@ type methodInfo struct {
 	outputs []string
 	outOnce sync.Once
 	outC    []*C.char
-
-	// opByCore: an operation the header gave no name for, read ONCE from mojolearn_estimator_method (callOp). ABI 11
-	// names every one (MOJOLEARN_OP_NAMES 64: opNames), so the generator sets it nowhere; kept while
-	// conformance_test.go (TestGeneratedMethodsMatchTheCore) still reads it.
-	opByCore bool
-	opOnce   sync.Once
-	opCore   int64
-	opErr    error
 }
 
-// callOp is the operation the method's C call takes: the generated one, or, for an operation the header names no
-// constant for, the core's own answer, read once per process.
-func (md *methodInfo) callOp(estimator string) (int64, error) {
-	if !md.opByCore {
-		return md.op, nil
-	}
-	md.opOnce.Do(func() {
-		got, err := coreMethod(estimator, md.name)
-		if err != nil {
-			md.opErr = err
-			return
-		}
-		md.opCore = got.op
-	})
-	return md.opCore, md.opErr
-}
+// TOMBSTONE (audit-w2-gen, 2026-12-06): methodInfo.opByCore / callOp (an operation read from the core once because the
+// header named no constant for it) deleted: ABI 11 names every operation (MOJOLEARN_OP_NAMES 64) and the generator set
+// it nowhere; the generated md.op is the call's operation.
 
 // The operations (capi/mojolearn_core.h MOJOLEARN_OP_*), as the generated methods name them.
 const (
@@ -1996,11 +1975,7 @@ func outputAs[T Number](a Array, name string) (*Matrix[T], error) {
 // callKeep is the one call of callResult / callTuple (the caller holds m.mu): the RESULT handle the core keeps (0:
 // none), which the caller frees.
 func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64_t, error) {
-	// m.name is read under m.mu (WithEstimatorName writes it there); callOp takes no model lock
-	op, err := md.callOp(m.name)
-	if err != nil {
-		return 0, err
-	}
+	op := md.op
 	xv, err := viewOf(x)
 	if err != nil {
 		return 0, err
