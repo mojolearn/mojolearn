@@ -34,6 +34,8 @@ device="cpu" with a device array is refused (it lives on the GPU).
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_item, py_type, py_setattr, py_contains
 from core.function_device import FunctionDevice
@@ -64,7 +66,7 @@ def decomp_dev_out(mut kit: DKit, a: Int, dims: List[Int], tentries: PythonObjec
     var handle = lin_dev_handle(out)
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             kit.to_train(a, handle)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -128,7 +130,7 @@ def solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonObjec
         var solved: Tuple[Int, Int, Int] = (-1, 0, 2)
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 solved = ld_dev_solve_run(kit, a.handle, b.handle, n, nrhs)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -161,7 +163,7 @@ def lstsq_dev_call(args: PythonObject, device: FunctionDevice, held: PythonObjec
         var out = LstsqOut(-1, -1, 0, -1)
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 out = ld_dev_lstsq_run(kit, a.handle, b.handle, m, nn, nrhs, rcond)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -228,7 +230,7 @@ def randomized_svd_dev_call(args: PythonObject, device: FunctionDevice, held: Py
         var usv: Tuple[Int, Int, Int] = (-1, -1, -1)
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 usv = ld_dev_rsvd_run(kit, source.handle, rows, cols, params)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -333,7 +335,7 @@ def lu_factor_dev_call(args: PythonObject, device: FunctionDevice, held: PythonO
             var ids: List[Int] = [Int(py=da.id), Int(py=dlu.id), Int(py=dp.id)]
             var singular = 0
             try:
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     singular = ld_dev_lu_factor_pair_run(kit, a.handle, ids[0], ids[1], ids[2], n, lh, ph)
             except released_error:
                 # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -352,7 +354,7 @@ def lu_factor_dev_call(args: PythonObject, device: FunctionDevice, held: PythonO
         # the kit's own factor (an image without the resident pair): its host step on the adopted A
         var factored: Tuple[Int, Int] = (0, -1)
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 factored = ld_dev_lu_factor_kit_run(kit, a.handle, n, lh, ph)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -411,7 +413,7 @@ def lu_solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonOb
             # named below past the solve)
             var ids: List[Int] = [Int(py=dev[0].id), Int(py=dev[1].id), Int(py=dev[2].id)]
             try:
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     x = ld_dev_lu_solve_on_pair_run(kit, b.handle, n, nrhs, ids[0], ids[1], ids[2])
             except released_error:
                 # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -433,7 +435,7 @@ def lu_solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonOb
             refine = qa.dim(0) == n and qa.dim(1) == n
         var qfix_handle = qa.handle if refine else -1
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 x = ld_dev_lu_solve_kit_run(kit, l.handle, l.dim(1), p.handle, b.handle, n, nrhs,
                                             1 if transposed else 0, qfix_handle)
         except released_error:
