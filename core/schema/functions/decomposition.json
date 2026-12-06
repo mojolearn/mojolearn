@@ -1,0 +1,175 @@
+{
+  "module": "",
+  "source": "lane P3-F3b (2026-12-06): the seven top-level decomposition functions (bindings/mojolearn/_decomp_linalg.py lu_factor :41, lu_solve :106, solve :148, randomized_svd :199, lstsq :268; bindings/mojolearn/_decomp_dl.py sparse_encode :19; bindings/mojolearn/_decomp_jl.py johnson_lindenstrauss_min_dim :13), through x_decomp/fn_entry.mojo (mojolearn.decomposition.functions.v1) and the x_decomp table of the library's column (core/function_rows_f3b.mojo). Refusal texts and order: bindings/linalg_decomp_native_pack.mojo, bindings/linalg_decomp_native_unpack.mojo, bindings/decomp_kit_native_door.mojo `decomp_input` :239-273, bindings/linalg_decomp_dev_door.mojo `rsvd_params` :186-212, bindings/dict_learning_native_unpack.mojo `_encode_words` :143-167, bindings/jl_scalar_pyapi_unpack.mojo :99-140.",
+  "note": "lu_solve and sparse_encode give `python` as the public path: lu_solve's Python argument lu_and_piv is a (lu, piv) tuple, which the C call takes as its two arrays lu and piv; sparse_encode's Python def takes **_ignored, which the C call states as the six scikit-learn keywords it accepts and ignores. lu_solve, solve, lstsq and randomized_svd need SHARED NEED SN2 (entry_result) and the first three SN1's rank_pack for b (~/mojolearn-evidence/briefs-20261206/p3-f3b-RESULT.md).",
+  "functions": [
+    {
+      "name": "lu_factor", "python": "bindings/mojolearn/_decomp_linalg.py lu_factor",
+      "doc": "LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the result word (Python warns).",
+      "signature": ["a", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 0, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "dims": {"n": {"int": 2}, "m": {"int": 3}},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "shape_text": "mojolearn: a must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: a has a non-numeric dtype", "finite_text": "a: input must be finite; NaN/inf are unsupported", "doc": "The square matrix to factor; cast once to float32."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "lu", "kind": "array", "dtype": "F32", "shape": "[n,m]", "pack": {"address": 3}, "doc": "L (unit diagonal not stored) and U in one float32 matrix."},
+        {"name": "piv", "kind": "array", "dtype": "I32", "shape": "[n]", "pack": {"address": 4}, "doc": "The 0-based row interchanges, applied in order."},
+        {"name": "singular", "kind": "scalar", "dtype": "I64", "result": true, "doc": "0, or the 1-based number of the first exactly zero diagonal (Python's RuntimeWarning 'Diagonal number <i> is exactly zero. Singular matrix.')."}
+      ],
+      "conformance": {"refusal": {"param": "numeric_mode", "kind": "int", "value": "1", "text": "ValueError: numeric_mode must be fast, identical or None"}}
+    },
+    {
+      "name": "lu_solve", "python": "lu_solve",
+      "doc": "Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve); the C call takes the pair as its two arrays lu and piv. A zero pivot gives 0 in that component of x.",
+      "signature": ["lu", "piv", "b", "*", "trans", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 1, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"n": {"int": 2}, "m": {"int": 3}, "p": {"int": 4}, "r": null, "k": null},
+      "arrays": [
+        {"name": "lu", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "shape_text": "mojolearn: lu must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: lu has a non-numeric dtype", "finite_text": "lu: input must be finite; NaN/inf are unsupported", "doc": "lu_factor's lu."},
+        {"name": "piv", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[p]", "pack": {"address": 1}, "shape_text": "mojolearn: piv must be 1-D, got {got}-D", "dtype_text": "TypeError: mojolearn: piv must hold integers", "doc": "lu_factor's piv (int32; int64 cast once)."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,k]", "pack": {"address": 2}, "rank_pack": {"int": 8}, "shape_text": "mojolearn: b must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: b has a non-numeric dtype", "finite_text": "b: input must be finite; NaN/inf are unsupported", "doc": "Right-hand side, (n,) or (n, nrhs)."}
+      ],
+      "params": [
+        {"name": "trans", "type": "number", "default": 0, "pack": {"float": 0}, "kind_texts": ["", "", "", "trans must be 0, 1 or 2", "trans must be 0, 1 or 2", "trans must be 0, 1 or 2", "trans must be 0, 1 or 2", "trans must be 0, 1 or 2"], "stage": "construct", "value": "int|float|bool", "doc": "0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, of b's shape."}
+      ],
+      "conformance": {"refusal": {"param": "trans", "kind": "str", "value": "0", "text": "trans must be 0, 1 or 2"}}
+    },
+    {
+      "name": "solve", "python": "bindings/mojolearn/_decomp_linalg.py solve",
+      "doc": "Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.",
+      "signature": ["a", "b", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 2, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"n": {"int": 2}, "m": {"int": 3}, "r": null, "k": null},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "shape_text": "mojolearn: a must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: a has a non-numeric dtype", "finite_text": "a: input must be finite; NaN/inf are unsupported", "doc": "The square matrix."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,k]", "pack": {"address": 1}, "rank_pack": {"int": 8}, "shape_text": "mojolearn: b must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: b has a non-numeric dtype", "finite_text": "b: input must be finite; NaN/inf are unsupported", "doc": "Right-hand side, (n,) or (n, nrhs)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, of b's shape."},
+        {"name": "singular", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "0, or the first exactly zero diagonal's number (Python's RuntimeWarning); a rank-0 int64 field."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "lstsq", "python": "bindings/mojolearn/_decomp_linalg.py lstsq",
+      "doc": "Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.",
+      "signature": ["a", "b", "rcond", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 3, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"m": {"int": 2}, "n": {"int": 3}, "r": null, "k": null},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "shape_text": "mojolearn: a must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: a has a non-numeric dtype", "finite_text": "a: input must be finite; NaN/inf are unsupported", "doc": "The (M, N) matrix."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,k]", "pack": {"address": 1}, "rank_pack": {"int": 8}, "shape_text": "mojolearn: b must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: b has a non-numeric dtype", "finite_text": "b: input must be finite; NaN/inf are unsupported", "doc": "Right-hand side, (M,) or (M, K)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "rcond", "type": "union", "default": null, "text_read": "float", "forms": [{"accept": "none", "words": {"17": 0}}, {"accept": "number", "words": {"17": 1, "24": "value"}}, {"accept": "bool", "words": {"17": 1, "24": "value"}}], "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "", "TypeError: float() argument must be a string or a real number, not 'tuple'", "TypeError: float() argument must be a string or a real number, not 'ndarray'", "TypeError: float() argument must be a string or a real number, not 'dict'"], "stage": "fit_data", "value": "float|None", "doc": "Relative cutoff for small singular values; None is float32 epsilon times max(M, N)."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,) or (N, K)."},
+        {"name": "residuals", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Squared column norms of b - a x when rank == N < M, else empty."},
+        {"name": "rank", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Effective rank of a (a rank-0 int64 field)."},
+        {"name": "s", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Singular values of a, descending."}
+      ],
+      "conformance": {"refusal": {"param": "rcond", "kind": "str", "value": "tiny", "text": "ValueError: could not convert string to float: 'tiny'"}}
+    },
+    {
+      "name": "randomized_svd", "python": "bindings/mojolearn/_decomp_linalg.py randomized_svd",
+      "doc": "Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR whatever power_iteration_normalizer says; the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.",
+      "signature": ["M", "n_components", "*", "n_oversamples", "n_iter", "power_iteration_normalizer", "transpose", "flip_sign", "random_state", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 4, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"m": {"int": 2}, "n": {"int": 3}},
+      "arrays": [
+        {"name": "M", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "shape_text": "mojolearn: M must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: M has a non-numeric dtype", "doc": "The (n_samples, n_features) matrix; its finite test runs in the entry (on the device copy where the image tests there)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "power_iteration_normalizer", "type": "enum", "default": "auto", "pack": {"int": 20}, "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3}, "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"], "stage": "fit_data", "value": "str", "doc": "Accepted for scikit-learn compatibility: every choice spans the same subspace."},
+        {"name": "n_components", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"int": 17}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Number of singular values and vectors, 1 .. min(n_samples, n_features)."},
+        {"name": "n_oversamples", "type": "number", "default": 10, "truncate": true, "text_read": "int", "pack": {"int": 18}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Extra random vectors used to sample the range."},
+        {"name": "n_iter", "type": "union", "default": "auto", "pack": {"int": 19}, "truncate": true, "text_read": "int", "forms": [{"accept": "spelling", "spellings": {"auto": -4611686018427387904}}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int|str", "doc": "Power iterations; 'auto' is 7 when n_components < 0.1 min(M.shape), else 4."},
+        {"name": "transpose", "type": "enum", "default": "auto", "pack": {"int": 21}, "spellings": {"auto": 2}, "truthy_otherwise": true, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool|str", "doc": "Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness."},
+        {"name": "flip_sign", "type": "truthy", "default": true, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Make the largest-magnitude entry of each column of u positive (svd_flip)."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"int": 23}, "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""], "stage": "fit_data", "value": "int|None", "doc": "Seed of the random test matrix (its low 32 bits); None is 0."}
+      ],
+      "outputs": [
+        {"name": "u", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "U, (n_samples, n_components)."},
+        {"name": "s", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Singular values, descending, (n_components,)."},
+        {"name": "vt", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Vt, (n_components, n_features)."}
+      ],
+      "conformance": {"refusal": {"param": "power_iteration_normalizer", "kind": "str", "value": "qr", "text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"}}
+    },
+    {
+      "name": "sparse_encode", "python": "sparse_encode",
+      "doc": "Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.",
+      "signature": ["X", "dictionary", "*", "gram", "cov", "algorithm", "n_nonzero_coefs", "alpha", "copy_cov", "init", "max_iter", "n_jobs", "check_input", "verbose", "positive", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 5, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "dims": {"n": {"int": 2}, "f": {"int": 3}, "kc": {"int": 4}, "g": {"int": 5}, "ni": {"int": 6}, "ki": {"int": 7}},
+      "arrays": [
+        {"name": "init", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[ni,ki]", "optional": true, "pack": {"address": 2}, "shape_text": "mojolearn: init must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: init has a non-numeric dtype", "finite_text": "init: input must be finite; NaN/inf are unsupported", "doc": "Starting code for 'lasso_cd', (n_samples, n_components)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,f]", "pack": {"address": 0}, "shape_text": "mojolearn: X must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: X has a non-numeric dtype", "finite_text": "X: input must be finite; NaN/inf are unsupported", "doc": "The rows to code, (n_samples, n_features)."},
+        {"name": "dictionary", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[kc,g]", "pack": {"address": 1}, "shape_text": "mojolearn: dictionary must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: dictionary has a non-numeric dtype", "finite_text": "dictionary: input must be finite; NaN/inf are unsupported", "doc": "The atoms, one per row, (n_components, n_features)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "algorithm", "type": "enum", "default": "lasso_lars", "pack": {"int": 17}, "spellings": {"lasso_lars": 0, "lasso_cd": 1, "lars": 2, "omp": 3, "threshold": 4}, "enum_text": "algorithm={repr} is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')", "kind_texts": ["algorithm={repr} is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')", "algorithm={repr} is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')", "algorithm={repr} is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')", "", "algorithm={repr} is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')", "algorithm={repr} is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')", "algorithm={repr} is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')", "algorithm={repr} is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"], "stage": "fit_data", "value": "str", "doc": "Coding method."},
+        {"name": "n_nonzero_coefs", "type": "number", "default": null, "none": -4611686018427387904, "truncate": true, "text_read": "int", "pack": {"int": 18}, "read_when": {"param": "algorithm", "in": ["lars", "omp"]}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components))."},
+        {"name": "alpha", "type": "number", "default": null, "none": -4611686018427387904, "text_read": "float", "pack": {"float": 0}, "read_when": {"param": "algorithm", "in": ["lasso_lars", "lasso_cd", "threshold"]}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "Lasso penalty, or the threshold for 'threshold'; None is 1.0."},
+        {"name": "max_iter", "type": "number", "default": 1000, "truncate": true, "text_read": "int", "pack": {"int": 19}, "read_when": {"param": "algorithm", "in": ["lasso_lars", "lasso_cd"]}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Maximum iterations of the Lasso methods."},
+        {"name": "positive", "type": "number", "default": false, "truncate": true, "text_read": "int", "pack": {"int": 20}, "read_when": {"param": "algorithm", "in": ["lasso_lars", "lasso_cd", "threshold"]}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "bool|int", "doc": "Force the code to be non-negative (Lasso methods and 'threshold')."},
+        {"name": "gram", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary)."},
+        {"name": "cov", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "scikit-learn's keyword, accepted and ignored."},
+        {"name": "copy_cov", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "scikit-learn's keyword, accepted and ignored."},
+        {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core)."},
+        {"name": "check_input", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "scikit-learn's keyword, accepted and ignored (the input is always checked)."},
+        {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|bool", "doc": "scikit-learn's keyword, accepted and ignored."}
+      ],
+      "outputs": [
+        {"name": "code", "kind": "array", "dtype": "F32", "shape": "[n,kc]", "pack": {"address": 3}, "doc": "The code, (n_samples, n_components)."}
+      ],
+      "conformance": {"refusal": {"param": "algorithm", "kind": "str", "value": "lasso", "text": "algorithm='lasso' is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"}}
+    },
+    {
+      "name": "johnson_lindenstrauss_min_dim", "python": "bindings/mojolearn/_decomp_jl.py johnson_lindenstrauss_min_dim",
+      "doc": "Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.",
+      "signature": ["n_samples", "*", "eps"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 6, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 24, "floats": 2},
+      "arrays": [],
+      "params": [
+        {"name": "eps", "type": "number", "default": 0.1, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires scalar or zero-dimensional numeric inputs", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"], "stage": "construct", "value": "float|int|bool", "doc": "Maximum distortion, strictly between 0 and 1."},
+        {"name": "n_samples", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires scalar or zero-dimensional numeric inputs", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"], "stage": "construct", "value": "int|float|bool", "doc": "Number of samples, greater than zero."}
+      ],
+      "outputs": [
+        {"name": "n_components", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The minimal number of components (Python's int, here a float64 holding the same integer)."}
+      ],
+      "conformance": {"refusal": {"param": "n_samples", "kind": "None", "value": "", "text": "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"}}
+    }
+  ]
+}
