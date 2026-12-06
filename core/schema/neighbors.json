@@ -34,13 +34,13 @@
         {
           "name": "metric",
           "type": "enum",
-          "fold_case": true,
+          "fold": "lower",
           "default": "euclidean",
           "pack": {"word": 2},
           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
           "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
           "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
-          "algorithm_table": {"param": "algorithm", "code": 1, "table": "rbc"},
+          "note": "algorithm_table {param algorithm, code 1, table rbc}: with algorithm='rbc' the metric is looked up in the ball cover's table (the enum's spellings are the brute table's).",
           "kind_texts": [
             "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
             "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
@@ -58,7 +58,7 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -88,8 +88,8 @@
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
           "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
-          "max_fitted_rows": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
-          "stage": "query",
+          "fitted_rows_text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
+          "stage": "call",
           "value": "int",
           "doc": "Number of neighbors returned by `kneighbors`."
         },
@@ -105,7 +105,7 @@
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
-          "stage": "query",
+          "stage": "call",
           "value": "int",
           "doc": "Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose)."
         },
@@ -155,7 +155,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "kneighbors", "op": "KNEIGHBORS", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I64[n,k]"}
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"}
       ],
       "attributes": [
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of fitted samples."},
@@ -177,8 +177,8 @@
           "type": "enum",
           "default": "brute",
           "spellings": {"brute": 0, "auto": 0},
-          "refused": {"rbc": "mojolearn {estimator}: algorithm='rbc' is refused. The ball cover's k-NN query is wired into NearestNeighbors.kneighbors only; this class runs cuML's knn_classify / knn_regress, which perform their own brute-force search inside one call and have no seam to hand an index to. Accepting 'rbc' here would be accepting a parameter that changes nothing. Use NearestNeighbors(algorithm='rbc').kneighbors and vote on the result, or leave this at 'brute'."},
-          "refused_first": true,
+          "refuse_when": [{"if": {"param": "@self", "in": ["rbc"]}, "text": "mojolearn {estimator}: algorithm='rbc' is refused. The ball cover's k-NN query is wired into NearestNeighbors.kneighbors only; this class runs cuML's knn_classify / knn_regress, which perform their own brute-force search inside one call and have no seam to hand an index to. Accepting 'rbc' here would be accepting a parameter that changes nothing. Use NearestNeighbors(algorithm='rbc').kneighbors and vote on the result, or leave this at 'brute'."}, {"if": {"all": [{"param": "metric", "in": ["inner_product"]}, {"param": "weights", "in": ["distance"]}]}, "text": "mojolearn {estimator}: weights='distance' is refused with metric='inner_product': it weighs a neighbour by 1 / d, and an inner product is a similarity (larger is nearer, and it can be zero or negative), not a distance"}],
+          "note": "FILE FIX refused rbc + refused_first: a refuse_when entry, the kind phase, before the enum; metric's pair_refused {weights distance, this inner_product, before algorithm_enum} is the second entry, here so it precedes algorithm's enum check as the door's.",
           "enum_text": "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
           "kind_texts": [
             "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
@@ -194,13 +194,12 @@
         {
           "name": "metric",
           "type": "enum",
-          "fold_case": true,
+          "fold": "lower",
           "default": "euclidean",
           "pack": {"word": 2},
           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
           "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
           "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
-          "pair_refused": {"param": "weights", "value": "distance", "this": "inner_product", "before": "algorithm_enum", "text": "mojolearn {estimator}: weights='distance' is refused with metric='inner_product': it weighs a neighbour by 1 / d, and an inner product is a similarity (larger is nearer, and it can be zero or negative), not a distance"},
           "kind_texts": [
             "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
             "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
@@ -218,7 +217,7 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -267,8 +266,8 @@
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
           "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
-          "max_fitted_rows": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
-          "stage": "query",
+          "fitted_rows_text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
+          "stage": "call",
           "value": "int",
           "doc": "Number of neighbors that vote."
         },
@@ -284,7 +283,7 @@
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
-          "stage": "query",
+          "stage": "call",
           "value": "int",
           "doc": "Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose)."
         },
@@ -311,8 +310,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes accuracy over its predict (bindings/mojolearn/neighbors.py:722, scikit-learn's ClassifierMixin.score) before the C path serves it"},
-        {"name": "kneighbors", "op": "KNEIGHBORS", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I64[n,k]"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes accuracy over its predict (bindings/mojolearn/neighbors.py:722, scikit-learn's ClassifierMixin.score) before the C path serves it"},
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (one list per output for a 2-D `y`)."},
@@ -335,8 +334,8 @@
           "type": "enum",
           "default": "brute",
           "spellings": {"brute": 0, "auto": 0},
-          "refused": {"rbc": "mojolearn {estimator}: algorithm='rbc' is refused. The ball cover's k-NN query is wired into NearestNeighbors.kneighbors only; this class runs cuML's knn_classify / knn_regress, which perform their own brute-force search inside one call and have no seam to hand an index to. Accepting 'rbc' here would be accepting a parameter that changes nothing. Use NearestNeighbors(algorithm='rbc').kneighbors and vote on the result, or leave this at 'brute'."},
-          "refused_first": true,
+          "refuse_when": [{"if": {"param": "@self", "in": ["rbc"]}, "text": "mojolearn {estimator}: algorithm='rbc' is refused. The ball cover's k-NN query is wired into NearestNeighbors.kneighbors only; this class runs cuML's knn_classify / knn_regress, which perform their own brute-force search inside one call and have no seam to hand an index to. Accepting 'rbc' here would be accepting a parameter that changes nothing. Use NearestNeighbors(algorithm='rbc').kneighbors and vote on the result, or leave this at 'brute'."}, {"if": {"all": [{"param": "metric", "in": ["inner_product"]}, {"param": "weights", "in": ["distance"]}]}, "text": "mojolearn {estimator}: weights='distance' is refused with metric='inner_product': it weighs a neighbour by 1 / d, and an inner product is a similarity (larger is nearer, and it can be zero or negative), not a distance"}],
+          "note": "FILE FIX refused rbc + refused_first: a refuse_when entry, the kind phase, before the enum; metric's pair_refused {weights distance, this inner_product, before algorithm_enum} is the second entry, here so it precedes algorithm's enum check as the door's.",
           "enum_text": "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
           "kind_texts": [
             "mojolearn NearestNeighbors: algorithm={repr} is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo).",
@@ -352,13 +351,12 @@
         {
           "name": "metric",
           "type": "enum",
-          "fold_case": true,
+          "fold": "lower",
           "default": "euclidean",
           "pack": {"word": 2},
           "spellings": {"euclidean": 1, "l2": 1, "sqeuclidean": 0, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "cosine": 2, "minkowski": 9, "lp": 9, "canberra": 8, "braycurtis": 14, "correlation": 10, "jensenshannon": 15, "inner_product": 6, "tanimoto": 200, "jaccard": 200, "minmax": 201},
           "refused": {"haversine": "mojolearn {estimator}: metric={repr} is in cuML's VALID_METRICS['brute'] but is NOT IMPLEMENTED (neighbors/NOT_IMPLEMENTED.tsv). Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab"},
           "enum_text": "mojolearn {estimator}: unknown metric {repr}. Implemented: braycurtis, canberra, chebyshev, cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab",
-          "pair_refused": {"param": "weights", "value": "distance", "this": "inner_product", "before": "algorithm_enum", "text": "mojolearn {estimator}: weights='distance' is refused with metric='inner_product': it weighs a neighbour by 1 / d, and an inner product is a similarity (larger is nearer, and it can be zero or negative), not a distance"},
           "kind_texts": [
             "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
             "mojolearn {estimator}: metric must be a name, got {repr}. A callable metric is not implemented: it would have to run inside a GPU kernel.",
@@ -376,7 +374,7 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "inert_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -425,8 +423,8 @@
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
           "min": {"value": 1, "inclusive": true, "text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}"},
-          "max_fitted_rows": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
-          "stage": "query",
+          "fitted_rows_text": "mojolearn: n_neighbors must be in [1, {n_samples_fit}], got {str}",
+          "stage": "call",
           "value": "int",
           "doc": "Number of neighbors averaged."
         },
@@ -442,7 +440,7 @@
             "TypeError: 'str' object cannot be interpreted as an integer",
             "TypeError: 'NoneType' object cannot be interpreted as an integer"
           ],
-          "stage": "query",
+          "stage": "call",
           "value": "int",
           "doc": "Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose)."
         },
@@ -468,8 +466,8 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes R^2 over its predict (bindings/mojolearn/neighbors.py:924, scikit-learn's RegressorMixin.score) before the C path serves it"},
-        {"name": "kneighbors", "op": "KNEIGHBORS", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I64[n,k]"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "member_op_owed: core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes R^2 over its predict (bindings/mojolearn/neighbors.py:924, scikit-learn's RegressorMixin.score) before the C path serves it"},
+        {"name": "kneighbors", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: kneighbors is not served yet (its second output, the neighbor indices I64[n,k]: NB_QUERY_KNEIGHBORS writes two arrays)"}
       ],
       "attributes": [
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
@@ -478,6 +476,7 @@
     },
     {
       "name": "RadiusNeighbors",
+      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its staged fit, radius NEW words and vote op are member work: pass 2)",
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/neighbors.py",
@@ -489,7 +488,7 @@
         {
           "name": "metric",
           "type": "enum",
-          "fold_case": true,
+          "fold": "lower",
           "default": "euclidean",
           "pack": {"word": 2},
           "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
@@ -521,7 +520,7 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -600,6 +599,7 @@
     },
     {
       "name": "RadiusNeighborsClassifier",
+      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its staged fit, radius NEW words and vote op are member work: pass 2)",
       "kind": 4,
       "role": "classifier",
       "python": "bindings/mojolearn/neighbors.py",
@@ -664,7 +664,7 @@
         {
           "name": "metric",
           "type": "enum",
-          "fold_case": true,
+          "fold": "lower",
           "default": "minkowski",
           "pack": {"word": 2},
           "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
@@ -696,7 +696,7 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -733,8 +733,10 @@
         },
         {
           "name": "outlier_label",
-          "type": "outlier_label",
+          "type": "union",
           "default": null,
+          "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"most_frequent": 0}}, {"accept": "number"}, {"accept": "text"}, {"accept": "array"}],
+          "note": "FILE FIX outlier_label (C15): None, 'most_frequent', a label (a number or a str), or one label per output; packed by pass 2's radius member (the estimator is c_pending).",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_data",
           "value": "int|str|array|None",
@@ -763,7 +765,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "kinds 4 / 5 fit and vote on the door route only (core/neighbors_member.mojo:885, :1441) and publish no MEMBER_OP_SCORE: accuracy over the radius vote (bindings/mojolearn/neighbors.py:1458)"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "member_op_owed: kinds 4 / 5 fit and vote on the door route only (core/neighbors_member.mojo:885, :1441) and publish no MEMBER_OP_SCORE: accuracy over the radius vote (bindings/mojolearn/neighbors.py:1458)"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (a list of lists for a 2-D `y`)."},
@@ -773,12 +775,13 @@
     },
     {
       "name": "RadiusNeighborsRegressor",
+      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its staged fit, radius NEW words and vote op are member work: pass 2)",
       "kind": 5,
       "role": "regressor",
       "python": "bindings/mojolearn/neighbors.py",
       "doc": "Regressor that averages the targets of the training points within a radius.",
       "signature": ["radius", "*", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "device"],
-      "inherits_init": "_RadiusEstimatorBase",
+      "init_from": "_RadiusEstimatorBase",
       "words": 6,
       "fixed": {"0": 5.0},
       "params": [
@@ -838,7 +841,7 @@
         {
           "name": "metric",
           "type": "enum",
-          "fold_case": true,
+          "fold": "lower",
           "default": "minkowski",
           "pack": {"word": 2},
           "spellings": {"euclidean": 5, "l2": 5, "cityblock": 3, "l1": 3, "manhattan": 3, "taxicab": 3, "chebyshev": 7, "linf": 7, "minkowski": 9, "lp": 9, "tanimoto": 200, "jaccard": 200, "minmax": 201},
@@ -870,7 +873,7 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "inert_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={metric_repr} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
+          "unread_text": "mojolearn RadiusNeighbors: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -927,7 +930,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "kinds 4 / 5 fit and vote on the door route only (core/neighbors_member.mojo:885, :1441) and publish no MEMBER_OP_SCORE: R^2 over the radius vote (bindings/mojolearn/neighbors.py:1585)"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "score": "r2_weighted", "note": "member_op_owed: kinds 4 / 5 fit and vote on the door route only (core/neighbors_member.mojo:885, :1441) and publish no MEMBER_OP_SCORE: R^2 over the radius vote (bindings/mojolearn/neighbors.py:1585)"}
       ],
       "attributes": [
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
@@ -936,6 +939,7 @@
     },
     {
       "name": "IVFIndex",
+      "c_pending": "NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit option words, search entry and GPU-only fit are member work: pass 2)",
       "kind": 6,
       "role": "transformer",
       "python": "bindings/mojolearn/_ivf_impl.py",
@@ -984,7 +988,8 @@
           "name": "random_state",
           "type": "number",
           "default": 0,
-          "pack": {"fit_option_bits": 5},
+          "pack": {"fit_option": 5},
+          "note": "FILE FIX fit_option_bits 5: IVF fit option word 5, random_state (core/neighbors_ivf_words.mojo NB_IVF_FIT_WORDS).",
           "kind_texts": [
             "",
             "TypeError: mojolearn IVFIndex: random_state must be an int, got {type}",
@@ -1002,8 +1007,7 @@
           "default": "sqeuclidean",
           "pack": {"fit_option": 3},
           "spellings": {"sqeuclidean": 0, "l2_expanded": 0, "euclidean": 1, "l2_sqrt_expanded": 1, "l2": 1},
-          "codes_only": [0, 1],
-          "codes_text": "mojolearn IVFIndex: the metric codes are 0 (L2Expanded) and 1 (L2SqrtExpanded), got {repr}",
+          "refuse_when": [{"if": {"param": "@self", "not_codes": [0, 1]}, "text": "mojolearn IVFIndex: the metric codes are 0 (L2Expanded) and 1 (L2SqrtExpanded), got {repr}"}],
           "enum_text": "mojolearn IVFIndex: metric must be one of ['euclidean', 'l2', 'l2_expanded', 'l2_sqrt_expanded', 'sqeuclidean'], got {repr}",
           "kind_texts": [
             "",
@@ -1021,7 +1025,7 @@
           "type": "number",
           "required": true,
           "default": null,
-          "pack": {"query_option": 1},
+          "pack": {"call_option": 1},
           "kind_texts": [
             "",
             "TypeError: n_probes must be an int",
@@ -1029,7 +1033,7 @@
             "TypeError: n_probes must be an int",
             "TypeError: n_probes must be an int"
           ],
-          "stage": "query",
+          "stage": "call",
           "value": "int",
           "doc": "Number of lists scanned per query."
         },
@@ -1037,7 +1041,7 @@
           "name": "n_neighbors",
           "type": "number",
           "default": 8,
-          "pack": {"query_option": 0},
+          "pack": {"call_option": 0},
           "kind_texts": [
             "",
             "TypeError: n_neighbors must be an int",
@@ -1046,7 +1050,7 @@
             "TypeError: n_neighbors must be an int"
           ],
           "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be positive"},
-          "stage": "query",
+          "stage": "call",
           "value": "int",
           "doc": "Neighbors returned per query."
         },
@@ -1069,7 +1073,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "search", "op": "IVF_SEARCH", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I32[n,k]"}
+        {"name": "search", "op": "PREDICT", "query": 5, "note": "NB_QUERY_IVF_SEARCH (core/neighbors_ivf_words.mojo:28), query option words [n_neighbors, n_probes]; the member's IVF search entry is pass 2's (4.1)", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "c_pending": "NotImplementedError: mojolearn core C API: IVFIndex.search is not served yet (its second output, the neighbor indices I32[n,k], and the member's IVF search entry)"}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
