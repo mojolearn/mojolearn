@@ -35,6 +35,8 @@ from bindings.xcnn_common_door import (
 )
 from x_cnn.resident_table import XR_RUNNING_LIVE, XR_AUX_LIVE, XR_GRAD_AUX0, XR_GRAD_AUX1
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from x_cnn.door_run import xcnn_run_fill_f32
 from x_cnn.bn_run import (
     BnSettings, bn_run_prep, bn_run_aux_head, bn_run_aux_count, bn_run_untracked_running, bn_run_check_channels,
@@ -276,7 +278,7 @@ def _forward_res(layer: PythonObject, fields: PythonObject, entries: PythonObjec
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(yh), xcnn_word(rh), xcnn_word(ah), xcnn_ptr(aux)]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             bn_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 15 if dev_y else 13, n, c, hw, batch_stats,
                              addrs[4])
     except released_error:
@@ -308,7 +310,7 @@ def xcnn_bn_forward_dev(layer: PythonObject, fields: PythonObject, entries: Pyth
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(yh), xcnn_ptr(running), xcnn_ptr(aux)]
     var py = Python()
-    with GILReleased(py):
+    with DeviceWorkReleased():
         bn_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 3 if dev_y else 1, n, c, hw, batch_stats, 0)
     _ = running  # keep the Python object alive through the native call above
     _ = aux  # keep the Python object alive through the native call above
@@ -384,7 +386,7 @@ def _bn_forward_admitted(layer: PythonObject, fields: PythonObject, x: PythonObj
     var addrs: List[Int] = [xcnn_ptr(x3), xcnn_ptr(y), xcnn_ptr(running), xcnn_ptr(aux)]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             bn_run_forward(key, addrs[0], addrs[1], addrs[2], addrs[3], n, c, hw, batch_stats)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -462,7 +464,7 @@ def _backward_execute(layer: PythonObject, fields: PythonObject, entries: Python
         var addrs: List[Int] = [xcnn_word(xh), xcnn_word(gh), xcnn_word(dxh), xcnn_res_handle(dev, "aux" + String(k))]
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], True, True, dev_g, dev_dx, shape, c,
                                        stats)
         except released_error:
@@ -479,7 +481,7 @@ def _backward_execute(layer: PythonObject, fields: PythonObject, entries: Python
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(gh), xcnn_word(dxh), xcnn_ptr(aux)]
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], False, dev_x, dev_g, dev_dx, shape, c,
                                    stats)
     except released_error:

@@ -15,6 +15,8 @@ from bindings.xcnn_common_door import (
     xcnn_exact, xcnn_item, XT_INT, XK_TENSOR_CLASS,
 )
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from x_cnn.tensor_run import (
     xcnn_tensor_run_check_dim, xcnn_tensor_run_check_handle, xcnn_tensor_run_handle_live,
     xcnn_tensor_run_reshape_dims, xcnn_tensor_run_free,
@@ -62,7 +64,7 @@ def xcnn_tensor_operation(owner: PythonObject, operation: Int, args: PythonObjec
                 var word = Int(py=handle)
                 var py = Python()
                 try:
-                    with GILReleased(py):
+                    with DeviceWorkReleased():
                         xcnn_tensor_run_free(key, word)
                 except released_error:
                     # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too

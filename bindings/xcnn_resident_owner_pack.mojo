@@ -15,6 +15,9 @@ registration per process; one owner per layer and binding.
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder, lookup_py_type_object, ExceptionType, raise_python_exception
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): the finalizer's device frees hold the lock
+# inside the GIL release (a free racing another thread's launch on the context was the doubt it closes)
+from bindings.device_work_released import DeviceWorkReleased
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.py_balanced import py_type
 from bindings.native_loaded_module_door import native_interpreter_finalizing
@@ -43,7 +46,7 @@ struct XcnnResidentOwner(Movable, Writable):
             for i in range(len(table.handles)):  # driver-loop: release the owner's native allocation handles
                 var word = table.handles[i]
                 var py = Python()
-                with GILReleased(py):
+                with DeviceWorkReleased():
                     xcnn_tensor_run_free(entry, word)
         except:
             pass

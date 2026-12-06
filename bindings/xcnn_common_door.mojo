@@ -17,6 +17,8 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_setattr, py_fields, py_contains, py_item, _is_exact_dict
 from bindings.py_cpython_table import cpython_table, CPythonTable
 from std.python._cpython import GILReleased, PyObjectPtr
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from core.shared_slot import SharedSlot
 from core.entry_table import EntryRef
 from core.xcnn_entry_table import (
@@ -705,7 +707,7 @@ def xcnn_call(xc: EntryRef, op: Int, addrs: List[Int], ints: List[Int]) raises -
     ("the CNN binding has no x_cnn_<name>")."""
     var result = 0
     var py = Python()
-    with GILReleased(py):
+    with DeviceWorkReleased():
         result = xcnn_run_call(xc, op, addrs, ints)
     return result
 

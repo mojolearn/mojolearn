@@ -32,6 +32,8 @@ Python from inside its run).
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+# THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
+from bindings.device_work_released import DeviceWorkReleased
 from bindings.py_cpython_table import cpython_table
 from bindings.mode_metadata_native_door import _fields
 from bindings.native_buffer_owner_pack import native_buffer_view
@@ -252,7 +254,7 @@ def _key_matches(a: PythonObject, n: Int, arrays: PythonObject, views: PythonObj
         var equal = False
         var py = Python()
         try:
-            with GILReleased(py):
+            with DeviceWorkReleased():
                 equal = graph_run_bytes_equal(live, stored, nbytes)
         except released_error:
             # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -357,7 +359,7 @@ def _linear_forward(lin: PythonObject, x: PythonObject, context: PythonObject) r
     var key = xcnn_ref(entries)
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             graph_run_linear_forward(key, a_x, a_w, a_b, a_out, rows, d, f)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -427,7 +429,7 @@ def _graph_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject,
     var ht = 0
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             var made = graph_dev_attach_run(key, attach)
             hf = made[0]
             ht = made[1]
@@ -506,7 +508,7 @@ def _gcn_graph(fields: PythonObject, entries: PythonObject, n: Int, edge_index: 
     var wv = gcn_graph_weights(calls, edges, weight, weight_count)
     var store = GraphStore()
     var py = Python()
-    with GILReleased(py):
+    with DeviceWorkReleased():
         store = gcn_graph_store_finish(calls, edges, wv[0], wv[1], n, normalize, loops, improved, route)
     _ = edge_index  # the edge view's buffer pin stays alive through the conversion
     _ = edge_weight  # keep the Python object alive through the copy above
@@ -569,7 +571,7 @@ def _gcn_forward_dev(layer: PythonObject, fields: PythonObject, entries: PythonO
     var key = xcnn_ref(entries)
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             gcn_forward_dev_run(key, x_src, x_count, words[0], words[1], words[2], words[3], words[4], words[5], bias,
                                 b_addr, y_word, xt, n, f_out, d_in, nnz)
     except released_error:
@@ -786,7 +788,7 @@ def _sage_forward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     var key = xcnn_ref(entries)
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             sage_forward_dev_run(key, io, max_aggr, mean, norm, root, xt, n, d_in, f_out, nnz)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1039,7 +1041,7 @@ def _linear_backward(lin: PythonObject, gradient: PythonObject, context: PythonO
     var key = xcnn_ref(entries)
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             graph_run_linear_backward(key, a_x, a_w, a_g, a_dx, a_dw, a_db, rows, d, f)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1227,7 +1229,7 @@ def _gcn_backward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     var key = xcnn_ref(entries)
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             gcn_backward_dev_run(key, g_src, g_count, addrs, n, d, f, nnz, bias, gt, ones_dev)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1309,7 +1311,7 @@ def _gcn_backward_host(fields: PythonObject, entries: PythonObject, g: PythonObj
     var calls = GraphTableCalls(xcnn_ref(entries))
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             gcn_backward_host_run(calls, a_csr_t, a_order_f, a_order_t, a_vals, g_nnz, n, d, f, a_g, a_x, a_w, bias, b_addr,
                                   a_gw, a_gb, a_dx)
     except released_error:
@@ -1422,7 +1424,7 @@ def _sage_backward_dev(layer: PythonObject, fields: PythonObject, entries: Pytho
     var key = xcnn_ref(entries)
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             sage_backward_dev_run(key, g_src, g_count, addrs, n, d, f, nnz, kind, norm, root, gt)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
@@ -1538,7 +1540,7 @@ def _sage_backward_host(fields: PythonObject, entries: PythonObject, g: PythonOb
     var calls = GraphTableCalls(xcnn_ref(entries))
     var py = Python()
     try:
-        with GILReleased(py):
+        with DeviceWorkReleased():
             sage_backward_saved_run(calls, a_csr_f, a_csr_t, saved, a_x, a_g, weights, grads)
     except released_error:
         # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
