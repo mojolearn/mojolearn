@@ -1,0 +1,73 @@
+{
+  "family": "KERNEL_RIDGE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/kernel_methods.py KernelRidge.__init__ (alpha=1.0, kernel='linear', gamma=None, degree=3, coef0=1.0) and the keyword-only numeric_mode=None the full-reset constructor adds (bindings/mojolearn/_native_full_reset_params.py:187, the mixin's `_install_numeric_mode`); bindings/kernel_methods_boundary_unpack.mojo:331 `km_krr_fit_unpack` (numeric_mode by `km_extension` :259, y, kernel, degree, gamma, coef0, the chi2 sign, the precomputed square, the X scan, alpha, the sample weights), :158 `km_int`, :165 `km_number`; kernel_methods/km_door_run.mojo:129 `km_kernel_code`; kernel_methods/kernel_ridge_member.mojo (NEW words, blocks, its own X / y / weight tests)",
+  "estimators": [
+    {
+      "name": "KernelRidge",
+      "kind": 0,
+      "role": "regressor",
+      "python": "bindings/mojolearn/kernel_methods.py",
+      "doc": "Kernel ridge regression.",
+      "signature": ["alpha", "kernel", "gamma", "degree", "coef0", "*", "numeric_mode"],
+      "words": 6,
+      "fixed": {},
+      "params": [
+        {
+          "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower", "added_by": "NumericModeMixin",
+          "kind_texts": ["TypeError: numeric_mode must be a native string or None", "TypeError: numeric_mode must be a native string or None", "TypeError: numeric_mode must be a native string or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the process default."
+        },
+        {
+          "name": "kernel", "type": "enum", "default": "linear", "pack": {"word": 0},
+          "spellings": {"linear": 0, "poly": 1, "polynomial": 1, "rbf": 2, "sigmoid": 3, "precomputed": 4, "laplacian": 5, "cosine": 6, "chi2": 7, "additive_chi2": 8},
+          "enum_text": "mojolearn KernelRidge: kernel must be a supported kernel name, got {str}",
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: kernel must be a native int", "TypeError: mojolearn kernel methods: kernel must be a native int", "", "TypeError: mojolearn kernel methods: kernel must be a native int"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2' or 'precomputed'."
+        },
+        {
+          "name": "degree", "type": "number", "default": 3, "pack": {"word": 1},
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: KernelRidge.degree must be a native int", "TypeError: mojolearn kernel methods: KernelRidge.degree must be a native int", "TypeError: mojolearn kernel methods: KernelRidge.degree must be a native int", "TypeError: mojolearn kernel methods: KernelRidge.degree must be a native int"],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Degree of the 'poly' kernel."
+        },
+        {
+          "name": "gamma", "type": "number_or_spelling", "default": null,
+          "kind_word": 2, "kind_codes": {"value": 0, "none": 1}, "pack": {"word": 3},
+          "kind_texts": ["", "", "TypeError: mojolearn kernel methods: KernelRidge.gamma must be a native real number", "TypeError: mojolearn kernel methods: KernelRidge.gamma must be a native real number", ""],
+          "stage": "fit_xy", "value": "float|None",
+          "doc": "Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2')."
+        },
+        {
+          "name": "coef0", "type": "number", "default": 1.0, "pack": {"word": 4},
+          "kind_texts": ["", "", "TypeError: mojolearn kernel methods: KernelRidge.coef0 must be a native real number", "TypeError: mojolearn kernel methods: KernelRidge.coef0 must be a native real number", "TypeError: mojolearn kernel methods: KernelRidge.coef0 must be a native real number"],
+          "stage": "fit_xy", "value": "float",
+          "doc": "Independent term of the 'poly' and 'sigmoid' kernels."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 5},
+          "kind_texts": ["", "", "TypeError: mojolearn kernel methods: KernelRidge.alpha must be a native real number", "TypeError: mojolearn kernel methods: KernelRidge.alpha must be a native real number", "TypeError: mojolearn kernel methods: KernelRidge.alpha must be a native real number"],
+          "stage": "fit_xy", "value": "float",
+          "doc": "Regularization strength, added to the kernel matrix diagonal; must be >= 0."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
+      ],
+      "attributes": [
+        {"name": "dual_coef_", "block": "FAMILY+1", "shape": "[n,t]", "dtype": "F32", "doc": "Dual coefficients, 1-D when y was 1-D."},
+        {"name": "X_fit_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training data, used by predict."},
+        {"name": "info_", "block": "SCALARS", "at": 8, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Status of the factorization; always 0 on a fitted model."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},
+        {"name": "n_targets_", "shape_query": "outputs", "shape": "scalar", "dtype": "I64", "doc": "Number of regression targets."}
+      ]
+    }
+  ],
+  "stages": "numeric_mode: fit (`km_extension`, the first read of `km_krr_fit_unpack`; X's shape was admitted before it). Then y (present, finite, rank, rows), then kernel, degree, gamma, coef0 (fit_xy), the chi2 sign and the precomputed square, the X scan, alpha (fit_xy), the sample weights. The value ranges (alpha >= 0 and not NaN, gamma > 0 where read, degree in [0, 32]) are refused by the shared RUN on every path (kernel_methods/estimator.mojo:604, kernel_methods/checks/kernel_matrix.mojo:297), not by the door: the schema states none of them."
+}

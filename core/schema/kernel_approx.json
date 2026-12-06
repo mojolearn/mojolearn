@@ -1,0 +1,142 @@
+{
+  "family": "KERNEL_APPROX",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "bindings/mojolearn/kernel_methods.py Nystroem.__init__ (kernel='rbf', gamma=None, degree=3, coef0=1.0, n_components=100, random_state=0, *, n_jobs=None) and RBFSampler.__init__ (gamma=1.0, n_components=100, random_state=0), each with the keyword-only numeric_mode=None the full-reset constructor adds (bindings/mojolearn/_native_full_reset_params.py:212, :219); bindings/kernel_methods_boundary_unpack.mojo:401 `km_nys_fit_unpack` (kernel, degree, n_components, gamma, the chi2 sign, coef0, random_state, numeric_mode) and :442 `km_rbf_fit_unpack` (gamma ('scale': numeric_mode and the scale admission first), n_components, random_state, numeric_mode); kernel_methods/km_door_run.mojo:129 `km_kernel_code`, :204 `km_check_components`; kernel_methods/kernel_approx_member.mojo (NEW words, blocks, its own X tests)",
+  "estimators": [
+    {
+      "name": "Nystroem",
+      "kind": 0,
+      "role": "transformer",
+      "python": "bindings/mojolearn/kernel_methods.py",
+      "doc": "Approximate a kernel map with the Nystroem method.",
+      "signature": ["kernel", "gamma", "degree", "coef0", "n_components", "random_state", "*", "n_jobs", "numeric_mode"],
+      "words": 9,
+      "fixed": {"0": 0.0},
+      "params": [
+        {
+          "name": "kernel", "type": "enum", "default": "rbf", "pack": {"word": 1},
+          "spellings": {"linear": 0, "poly": 1, "polynomial": 1, "rbf": 2, "sigmoid": 3, "laplacian": 5, "cosine": 6, "chi2": 7, "additive_chi2": 8},
+          "refused": {"precomputed": "mojolearn Nystroem: kernel='precomputed' is refused by name; the lane forms the kernel matrix on the device and takes no matrix from the caller (kernel_methods/NOT_IMPLEMENTED.tsv)"},
+          "enum_text": "mojolearn Nystroem: kernel must be a supported kernel name, got {str}",
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: kernel must be a native int", "TypeError: mojolearn kernel methods: kernel must be a native int", "", "TypeError: mojolearn kernel methods: kernel must be a native int"],
+          "stage": "fit", "value": "str",
+          "doc": "One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2'."
+        },
+        {
+          "name": "degree", "type": "number", "default": 3, "pack": {"word": 2},
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: Nystroem.degree must be a native int", "TypeError: mojolearn kernel methods: Nystroem.degree must be a native int", "TypeError: mojolearn kernel methods: Nystroem.degree must be a native int", "TypeError: mojolearn kernel methods: Nystroem.degree must be a native int"],
+          "stage": "fit", "value": "int",
+          "doc": "Degree of the 'poly' kernel."
+        },
+        {
+          "name": "n_components", "type": "number", "default": 100, "pack": {"word": 6},
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn Nystroem: n_components must be positive, got {repr}"},
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: Nystroem.n_components must be a native int", "TypeError: mojolearn kernel methods: Nystroem.n_components must be a native int", "TypeError: mojolearn kernel methods: Nystroem.n_components must be a native int", "TypeError: mojolearn kernel methods: Nystroem.n_components must be a native int"],
+          "stage": "fit", "value": "int",
+          "doc": "Number of basis rows; a value above n_samples warns and uses n_samples."
+        },
+        {
+          "name": "gamma", "type": "number_or_spelling", "default": null,
+          "kind_word": 3, "kind_codes": {"value": 0, "none": 1}, "pack": {"word": 4},
+          "kind_texts": ["", "", "TypeError: mojolearn kernel methods: Nystroem.gamma must be a native real number", "TypeError: mojolearn kernel methods: Nystroem.gamma must be a native real number", ""],
+          "stage": "fit", "value": "float|None",
+          "doc": "Kernel coefficient; None means 1 / n_features (1.0 for 'chi2')."
+        },
+        {
+          "name": "coef0", "type": "number", "default": 1.0, "pack": {"word": 5},
+          "kind_texts": ["", "", "TypeError: mojolearn kernel methods: Nystroem.coef0 must be a native real number", "TypeError: mojolearn kernel methods: Nystroem.coef0 must be a native real number", "TypeError: mojolearn kernel methods: Nystroem.coef0 must be a native real number"],
+          "stage": "fit", "value": "float",
+          "doc": "Independent term of the 'poly' and 'sigmoid' kernels."
+        },
+        {
+          "name": "random_state", "type": "number", "default": 0, "pack": {"split32": [7, 8]},
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int"],
+          "stage": "fit", "value": "int",
+          "doc": "Seed of the basis selection."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower", "added_by": "NumericModeMixin",
+          "kind_texts": ["TypeError: numeric_mode must be a native string or None", "TypeError: numeric_mode must be a native string or None", "TypeError: numeric_mode must be a native string or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the process default."
+        },
+        {
+          "name": "n_jobs", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; ignored."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"}
+      ],
+      "attributes": [
+        {"name": "components_", "block": "FAMILY", "shape": "[q,d]", "dtype": "F32", "doc": "The basis rows."},
+        {"name": "component_indices_", "block": "FAMILY+1", "row": 0, "shape": "[q]", "dtype": "I32", "doc": "Indices of the basis rows in the training data."},
+        {"name": "normalization_", "block": "FAMILY+2", "shape": "[q,q]", "dtype": "F32", "doc": "Inverse square root of the basis kernel matrix."},
+        {"name": "eigenvalues_", "block": "FAMILY+3", "row": 0, "shape": "[q]", "dtype": "F32", "doc": "Absolute eigenvalues of the basis kernel matrix, descending."},
+        {"name": "eigenvectors_", "block": "FAMILY+4", "shape": "[q,q]", "dtype": "F32", "doc": "Eigenvectors of the basis kernel matrix."},
+        {"name": "sweeps_", "block": "SCALARS", "at": 7, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of Jacobi sweeps the eigensolver ran."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
+      ]
+    },
+    {
+      "name": "RBFSampler",
+      "kind": 1,
+      "role": "transformer",
+      "python": "bindings/mojolearn/kernel_methods.py",
+      "doc": "Approximate the RBF kernel with random Fourier features.",
+      "signature": ["gamma", "n_components", "random_state", "*", "numeric_mode"],
+      "words": 9,
+      "fixed": {"0": 1.0, "1": 2.0},
+      "params": [
+        {
+          "name": "gamma", "type": "number_or_spelling", "default": 1.0,
+          "kind_word": 3, "kind_codes": {"value": 0}, "pack": {"word": 4},
+          "spellings": {"scale": 2},
+          "enum_text": "TypeError: mojolearn kernel methods: RBFSampler.gamma must be a native real number",
+          "kind_texts": ["", "", "TypeError: mojolearn kernel methods: RBFSampler.gamma must be a native real number", "", "TypeError: mojolearn kernel methods: RBFSampler.gamma must be a native real number"],
+          "stage": "fit", "value": "float|str",
+          "doc": "RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero)."
+        },
+        {
+          "name": "n_components", "type": "number", "default": 100, "pack": {"word": 6},
+          "min": {"value": 1, "inclusive": true, "text": "mojolearn RBFSampler: n_components must be positive, got {repr}"},
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: RBFSampler.n_components must be a native int", "TypeError: mojolearn kernel methods: RBFSampler.n_components must be a native int", "TypeError: mojolearn kernel methods: RBFSampler.n_components must be a native int", "TypeError: mojolearn kernel methods: RBFSampler.n_components must be a native int"],
+          "stage": "fit", "value": "int",
+          "doc": "Number of random features; must be positive."
+        },
+        {
+          "name": "random_state", "type": "number", "default": 0, "pack": {"split32": [7, 8]},
+          "kind_texts": ["", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int", "TypeError: mojolearn kernel methods: random_state must be a native int"],
+          "stage": "fit", "value": "int",
+          "doc": "Seed of the random draws."
+        },
+        {
+          "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower", "added_by": "NumericModeMixin",
+          "kind_texts": ["TypeError: numeric_mode must be a native string or None", "TypeError: numeric_mode must be a native string or None", "TypeError: numeric_mode must be a native string or None", "", ""],
+          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "stage": "fit", "value": "str|None",
+          "doc": "Numeric mode for this estimator; None uses the process default."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,q]"}
+      ],
+      "attributes": [
+        {"name": "random_weights_", "block": "FAMILY", "shape": "[d,q]", "dtype": "F32", "doc": "The random projection weights."},
+        {"name": "random_offset_", "block": "FAMILY+1", "row": 0, "shape": "[q]", "dtype": "F32", "doc": "The random phase offsets."},
+        {"name": "sigma_", "block": "SCALARS", "at": 8, "shape": "scalar", "dtype": "F64", "doc": "sqrt(2 * gamma), the standard deviation of the weights."},
+        {"name": "scale_", "block": "SCALARS", "at": 9, "shape": "scalar", "dtype": "F64", "doc": "sqrt(2 / n_components), the output scale."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."}
+      ]
+    }
+  ],
+  "stages": "Every parameter at fit, after X's shape was admitted and before X's words are read (the kernel approximations take no y): Nystroem in `km_nys_fit_unpack`'s order (kernel, degree, n_components, gamma, coef0, random_state, numeric_mode; n_jobs ignored); RBFSampler gamma, n_components, random_state, numeric_mode (with gamma='scale' the numeric_mode and the image's scale-gamma capability are read right after gamma, `km_rbf_fit_unpack` :456-458). Nystroem's n_components above the rows is clamped with scikit-learn's UserWarning, a member FIT notice (core/member_notices.mojo MEMBER_NOTICE_NYSTROEM_COMPONENTS)."
+}
