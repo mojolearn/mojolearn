@@ -79,17 +79,30 @@ struct MemberLabels(Copyable, Movable):
     var dtype: Int
     var words: List[UInt64]
     var text: List[UInt8]
+    # TEXT classes' lookup form, built ONCE when the classes are made (once per fit or restore; audit-p3-m-prep SN4:
+    # every score / label transform built it again from `text`): the str-label table and its sorted lookup. Empty
+    # (no allocation) for numeric classes
+    var lookup_table: StrTable
+    var lookup: StrClasses
 
     def __init__(out self, dtype: Int, var words: List[UInt64]):
         self.dtype = dtype
         self.words = words^
         self.text = List[UInt8]()
+        self.lookup_table = StrTable()
+        self.lookup = StrClasses(List[Int](), List[Int]())
 
     def __init__(out self, var offsets: List[UInt64], var text: List[UInt8]):
-        """TEXT classes: `offsets[c]` the first byte of class c in `text` (NUL-ended values, class order)."""
+        """TEXT classes: `offsets[c]` the first byte of class c in `text` (NUL-ended values, class order); their
+        lookup form is built here, once."""
         self.dtype = MEMBER_LABELS_TEXT
         self.words = offsets^
         self.text = text^
+        var table = StrTable()
+        var total = 0
+        _text_table(Int(self.text.unsafe_ptr()), len(self.words), table, total)
+        self.lookup = str_classes(table, len(self.words))
+        self.lookup_table = table^
 
     def count(self) -> Int:
         return len(self.words)
@@ -138,15 +151,6 @@ def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int):
         table.starts.append(start)
         table.lengths.append(len(table.points) - start)
     total = at
-
-
-def _text_classes_table(labels: MemberLabels) -> StrTable:
-    """The fit's TEXT classes as a str-label table (the known side of a lookup). Once per score."""
-    var table = StrTable()
-    var total = 0
-    _text_table(Int(labels.text.unsafe_ptr()), labels.count(), table, total)
-    _ = len(labels.text)
-    return table^
 
 
 def member_labels_encode_text(y: MemberMatrix, est: String, mut codes: List[Int32]) raises -> MemberLabels:
@@ -225,10 +229,57 @@ def _vector(y: MemberMatrix, est: String) raises -> Int:
     return y.rows * y.cols
 
 
-def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32]) raises -> MemberLabels:
+#: `member_labels_encode`'s `numbers` (lane W1C-CORE): which float labels are classes. CLASSES (0, every classifier):
+#: finite and integral, as scikit-learn's type_of_target admits a classifier's y; ANY_NUMBER (1, a label transformer
+#: with MEMBER_LABELS_ANY: LabelEncoder / MultiLabelBinarizer, audit-p3-m-prep SN2): every number, infinities
+#: included, NaN refused in the Python door's ORDER RULE words; ANY_FINITE (2, UMAP's categorical target, M-MANI SN2:
+#: the door codes any finite float label, bindings/mani_umap_native_door.mojo:179-185): finite, any value.
+comptime MEMBER_LABELS_CLASSES = 0
+comptime MEMBER_LABELS_ANY_NUMBER = 1
+comptime MEMBER_LABELS_ANY_FINITE = 2
+
+
+def _labels_have_nan(address: Int, wide: Bool, n: Int) -> Bool:
+    """Whether any of the n float labels at `address` is NaN (float64 when `wide`), over the host's cores; once per
+    fit of a label transformer (audit-p3-m-prep SN2)."""
+    if n == 0:
+        return False
+    var tasks = host_predict_task_count_work(n, n * (8 if wide else 4))
+    var chunk = host_predict_chunk(n, tasks)
+    var found = List[Int](length=max(tasks, 1), fill=0)
+    var at = Int(found.unsafe_ptr())
+
+    def _scan(t: Int) {imm address, imm wide, imm at, imm n, imm chunk}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        var hit = 0
+        for i in range(lo, hi):  # native input marshaling: this task's labels
+            var v = Float64(0.0)
+            if wide:
+                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i]
+            else:
+                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[i])
+            if v != v:
+                hit = 1
+                break
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at)[t] = hit
+
+    if tasks <= 1:
+        _scan(0)
+    else:
+        host_parallelize(_scan, tasks)
+    var seen = False
+    for t in range(len(found)):  # driver-loop: over the host tasks' answers
+        seen = seen or found[t] != 0
+    _ = len(found)  # written through `at` above
+    return seen
+
+
+def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], numbers: Int = 0) raises -> MemberLabels:
     """The classes of the caller's numeric labels `y` and one int32 code per label into `codes` (sized here), in
     the Python door's words and order: no y, then the float target check (NaN / infinity, then a non-integral
-    label), then the encoder (module note)."""
+    label), then the encoder (module note). `numbers`: MEMBER_LABELS_CLASSES (every classifier), _ANY_NUMBER (a label
+    transformer: inf a class, NaN refused) or _ANY_FINITE (UMAP: no continuous refusal)."""
     if not y.given():
         raise Error(est + " requires y to be passed, but the target y is None.")
     var dtype = y.dtype & _LAYOUT_MASK
@@ -241,13 +292,18 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32]) r
             + "class count")
     var n = _vector(y, est)
     var address = _first(y)
-    if code == 0 or code == 1:
+    if (code == 0 or code == 1) and numbers == MEMBER_LABELS_ANY_NUMBER:
+        # a label transformer (MEMBER_LABELS_ANY): every number is a class, infinities included; NaN refused in the
+        # Python door's ORDER RULE words (bindings/classical_labels_door.mojo:600; audit-p3-m-prep SN2)
+        if _labels_have_nan(address, code == 1, n):
+            raise Error("mojolearn: y contains a NaN label; NaN is not a class")
+    elif code == 0 or code == 1:
         var shape: List[Int] = [n]
         var strides: List[Int] = [8 if code == 1 else 4]
         var refusal = label_float_target_refusal(address, code == 1, shape, strides)
         if refusal == LABELS_FLOAT_NONFINITE:
             raise Error(admitted_finite_wording(est, "y"))
-        if refusal == LABELS_FLOAT_CONTINUOUS:
+        if refusal == LABELS_FLOAT_CONTINUOUS and numbers != MEMBER_LABELS_ANY_FINITE:
             raise Error(LABELS_CONTINUOUS_WORDS)
     codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code: no fill pass
     var wide = List[UInt64](unsafe_uninit_length=n)  # it writes up to n classes (its unique fallback); k are read
@@ -263,14 +319,16 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32]) r
     return MemberLabels(MEMBER_F64 if code < 2 else MEMBER_I64, classes^)
 
 
-def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List[Int32]) raises -> MemberLabels:
+def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List[Int32],
+                                   numbers: Int = 0) raises -> MemberLabels:
     """`member_labels_encode` of a semi-supervised target (LabelPropagation / LabelSpreading: docs/plans/
     SCHEMA_READER_SPEC.md C43, C_LIBRARY_PASS3_SPEC.md 2.1; lane R1 READER-3): the label -1 marks an UNLABELED row,
     so it is no class (scikit-learn: `classes = np.unique(y); classes = classes[classes != -1]`) and its rows keep
     the code -1, which the member reads as unlabeled; every other label is encoded as `member_labels_encode`
     encodes it, its code counted among the classes without -1. One pass over the codes after the encoder, once
-    per fit of such an estimator only (no other caller pays anything)."""
-    var labels = member_labels_encode(y, est, codes)
+    per fit of such an estimator only (no other caller pays anything). `numbers` as `member_labels_encode`'s (UMAP's
+    categorical target: MEMBER_LABELS_ANY_FINITE)."""
+    var labels = member_labels_encode(y, est, codes, numbers)
     if labels.is_text():
         return labels^  # TEXT labels have no -1 (scikit-learn's unlabeled marker is the number -1)
     var k = labels.count()
@@ -437,10 +495,9 @@ def _text_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut codes: L
     var rows = StrTable()
     var total = 0
     _text_table(y.data, n, rows, total)
-    var known = _text_classes_table(labels)
-    var classes = str_classes(known, labels.count())
     codes = List[Int32](unsafe_uninit_length=n)  # every code is written below
-    _ = _str_codes_native(rows, known, classes, Int(codes.unsafe_ptr()), False)
+    # the classes' lookup form kept with them (built once per fit: audit-p3-m-prep SN4; was built per score)
+    _ = _str_codes_native(rows, labels.lookup_table, labels.lookup, Int(codes.unsafe_ptr()), False)
     _ = len(codes)
 
 

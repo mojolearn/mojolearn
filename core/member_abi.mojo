@@ -264,6 +264,13 @@ comptime MEMBER_READS_Y_GIVEN = 1073741824   # 2^30: fit reads call.y_given (the
 # lane mf-member8 (round b): the kind's fit reads no target (scikit-learn's `fit(X, y=None)` ignores y): a
 # caller admits y only as its own fit validates it (RFE: check_X_y(multi_output=True)) and hands no y view.
 comptime MEMBER_IGNORES_Y = 2147483648       # 2^31
+# ---- capability-mask bits above 2^31 (audit-p3-m-prep SN1, wired by lane W1C-CORE). These are bits of the
+# CAPABILITIES answer (the state's mask), never of `call.flags` (where 2^32 / 2^33 / 2^34 are family-local or
+# MEMBER_PAIRED: another word). core/prep_member.mojo PREP_LABELS_ANY / PREP_Y_AS_GIVEN / PREP_LABEL_TRANSFORMER
+# mirror them.
+comptime MEMBER_LABELS_ANY = 4294967296          # 2^32: fit takes any number as a class (no "continuous" refusal; inf a class, NaN refused): kind 18's C-form LabelEncoder / MultiLabelBinarizer
+comptime MEMBER_Y_AS_GIVEN = 8589934592          # 2^33: fit reads y as the caller gave it, no float32 cast: TargetEncoder
+comptime MEMBER_LABEL_TRANSFORMER = 17179869184  # 2^34: TRANSFORM's y labels looked up, INVERSE_TRANSFORM's codes decoded: kind 18's C form
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

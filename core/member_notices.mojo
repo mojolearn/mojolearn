@@ -111,6 +111,19 @@ comptime MEMBER_NOTICE_UMAP_INIT = 19
 #: MOJOLEARN_BLOCK_NOTICES after the fit; the C library serves no text, category or code constant for a
 #: notice yet (every family's notice alike).
 comptime MEMBER_NOTICE_UMAP_NEIGHBORS = 20
+# ---- pass 3 wave 1 (orchestrator's decision (h), wired by lane W1C-CORE): 21 the HDBSCAN notice, 22 the sampler's,
+# then the next free numbers in order
+#: RESERVED for lane M-HDB (its branch is not merged here): HDBSCAN approximate_predict of a clusterer with no
+#: cluster (hdbscan/hdbscan_admit.mojo HDBSCAN_NOTICE_NO_CLUSTERS, a query notice: the state's last query's). Its
+#: text is rendered once that branch lands (core/member_notice_text.mojo); until then the code is unknown there.
+comptime MEMBER_NOTICE_HDBSCAN_NO_CLUSTERS = 21
+#: ParameterSampler (core/split_member.mojo SPLIT_NOTICE_SAMPLER_SPACE): the grid holds fewer candidates than n_iter
+#: (a = the grid's size, b = n_iter); scikit-learn's UserWarning (bindings/msel_candidates_door.mojo:132-134).
+comptime MEMBER_NOTICE_SAMPLER_SPACE = 22
+#: RadiusNeighborsRegressor's member form (audit-p3-m-nbr SN4, core/neighbors_member.mojo `_member_radius_vote`): a
+#: PREDICT notice, the state's last predict's: a query row had no training row within the radius and predicts NaN
+#: (no operands).
+comptime MEMBER_NOTICE_RADIUS_NAN = 23
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py

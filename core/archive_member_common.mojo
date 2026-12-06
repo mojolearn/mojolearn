@@ -773,6 +773,9 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
             _ = load.blocks  # the owned words are read by IMPORT through their addresses: kept alive past it
             _ = load.after
             made.record.forget_fit()
+            # the loaded state holds a fit (its last block carried MEMBER_IMPORT_DONE): a later partial_fit step is
+            # no first step (audit-p3-m-xcl X1, lane W1C-CORE)
+            made.record.fitted = True
             if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
                 made.record.fitted_shape = load.shape.copy()
         if load.labels_dtype >= 0 and load.labels_count > 0:
