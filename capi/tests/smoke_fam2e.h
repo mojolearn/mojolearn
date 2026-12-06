@@ -140,10 +140,13 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
         OK(mojolearn_estimator_method(est, NULL, m, name, sizeof name, NULL, &op, &fit_output, &inputs, &output,
                                       &out_dtype, &role, &query));
         if (op == MOJOLEARN_OP_FIT && fit_output == 0) continue; /* fit: the case's own */
-        if ((inputs & MOJOLEARN_INPUT_NO_X) && query >= 0 && output == MOJOLEARN_OUTPUT_ROWS) {
+        if ((inputs & MOJOLEARN_INPUT_NO_X) && query >= 0
+            && (output == MOJOLEARN_OUTPUT_ROWS || output == MOJOLEARN_OUTPUT_RESULT)) {
             /* lane P3-M-XDEC: an X-less query whose array is not sized by X's rows (FactorAnalysis get_covariance /
              * get_precision, MinCovDet get_precision: n_features_in_ x n_features_in_; the pending
-             * get_feature_names_out) is called with its own size and words in capi/tests/smoke_p3xdec.h */
+             * get_feature_names_out), or a RESULT query with required keywords (AlternatingLeastSquares recommend /
+             * similar_items, lane AUDIT-P3-M-XDEC), is called with its own size and words in
+             * capi/tests/smoke_p3xdec.h */
             printf("capi_smoke: %s.%s: an X-less query, called in smoke_p3xdec\n", est, name);
             continue;
         }

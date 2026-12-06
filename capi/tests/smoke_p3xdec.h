@@ -24,9 +24,12 @@
  *   LatentDirichletAllocation perplexity (a SCORE query) > 0, sub_sampling=False the same value; transform rows sum
  *     to 1 with normalize (default) and the keyword normalize=True gives the same bytes
  *   Isomap reconstruction_error (an X-less SCORE query) finite and >= 0; MDS n_iter_ >= 1, MDS fit(init=array)
- *   AlternatingLeastSquares training_loss_ (iterations values; refused without calculate_training_loss)
+ *   AlternatingLeastSquares training_loss_ (iterations values; refused without calculate_training_loss);
+ *     similar_items / recommend as RESULT methods (lane AUDIT-P3-M-XDEC), their refusals in the door's words
+ *   LatentDirichletAllocation batch_size read where the door reads it (online fit, partial_fit), NMF n_components
+ *     unread under init='custom', FastICA fun_args array named 'numpy.ndarray' (lane AUDIT-P3-M-XDEC)
  *   refused in words ("is not served yet"): get_feature_names_out (an XDECOMP, a DECOMPOSITION and a PLS estimator),
- *     PCA input_copied_, PLSRegression fit_transform, AlternatingLeastSquares recommend
+ *     PCA input_copied_, PLSRegression fit_transform
  * Included by capi/tests/capi_smoke.c after its OK / REFUSED / CHECK / EXPECT_TEXT / last_error (the wiring lane's
  * include line); run as part "p3xdec". */
 #ifndef MOJOLEARN_SMOKE_P3XDEC_H
@@ -200,8 +203,62 @@ static void smoke_p3xdec(void) {
         CHECK(loss != NULL && n == 3, "AlternatingLeastSquares.training_loss_ holds 3 losses (%lld)", (long long)n);
         for (int64_t i = 0; loss && i < n; i++) CHECK(isfinite(loss[i]), "training_loss_[%lld]", (long long)i);
         free(loss);
-        /* recommend: refused in words (PREDICT query 1) */
-        p3xdec_pending("AlternatingLeastSquares", family, state, MOJOLEARN_OP_PREDICT, 1, NULL);
+        /* similar_items(itemid=0, N=2) and recommend(userid=0, user_items=None, N=2): RESULT methods (PREDICT queries 2
+         * and 1; lane AUDIT-P3-M-XDEC, were refused). The item itself is the most similar (cosine 1, ties to the lower
+         * id: bindings/mojolearn/_decomp_als.py:154-170 "The item itself is included"); recommend's scores are ranked
+         * (the dot products, highest first: :124-152); each returns min(N, n_items) ids */
+        {
+            const char *qk[2] = {"itemid", "N"};
+            int64_t qkk[2] = {P3XDEC_I, P3XDEC_I};
+            double qnn[2] = {0, 2};
+            int64_t qii[2] = {0, 2};
+            double unused = NAN;
+            int64_t result = 0, r = 0, c = 0, t = -1;
+            int32_t ids[16];
+            float sc[16];
+            OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                           0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, qk, qkk, qnn, qii,
+                                           NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                           2 + 1, &unused, &result));
+            CHECK(result != 0, "ALS.similar_items keeps a RESULT");
+            OK(mojolearn_result_get(result, "ids", ids, (int64_t)sizeof ids, -1, &r, &c, &t));
+            CHECK(r * (c > 0 ? c : 1) == 2 && ids[0] == 0, "ALS.similar_items(0, N=2): 2 ids, itself first (%d)",
+                  (int)ids[0]);
+            OK(mojolearn_result_get(result, "scores", sc, (int64_t)sizeof sc, -1, &r, &c, &t));
+            CHECK(fabsf(sc[0] - 1.0f) < 1e-4f && sc[1] <= sc[0] + 1e-6f, "ALS.similar_items scores %g, %g", sc[0], sc[1]);
+            OK(mojolearn_result_free(result));
+            const char *rk[3] = {"userid", "user_items", "N"};
+            int64_t rkk[3] = {P3XDEC_I, MOJOLEARN_VALUE_NONE, P3XDEC_I};
+            double rnn[3] = {0, 0, 2};
+            int64_t rii[3] = {0, 0, 2};
+            result = 0;
+            OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
+                                           0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 3, rk, rkk, rnn, rii,
+                                           NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                           1 + 1, &unused, &result));
+            OK(mojolearn_result_get(result, "scores", sc, (int64_t)sizeof sc, -1, &r, &c, &t));
+            CHECK(r * (c > 0 ? c : 1) == 2 && sc[0] >= sc[1], "ALS.recommend(0, None, N=2): ranked scores %g, %g", sc[0],
+                  sc[1]);
+            OK(mojolearn_result_free(result));
+            /* N=-1: the door's words with the value (bindings/member_xdecomp_boundary_door.mojo:6102) */
+            rnn[2] = -1;
+            rii[2] = -1;
+            result = 0;
+            REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                                                0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 3, rk, rkk, rnn,
+                                                rii, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
+                                                NULL, 1 + 1, &unused, &result), "ALS.recommend N=-1");
+            EXPECT_TEXT("recommend: N must be non-negative, got -1");
+            /* an itemid past the items: the door's row check, before N (:6093-6098) */
+            qnn[0] = 100000;
+            qii[0] = 100000;
+            result = 0;
+            REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
+                                                0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, qk, qkk, qnn,
+                                                qii, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
+                                                NULL, 2 + 1, &unused, &result), "ALS.similar_items itemid out of range");
+            EXPECT_TEXT("x_decomp: matrix store does not match its shape");
+        }
         OK(mojolearn_member_free(family, state));
         OK(p3xdec_new("AlternatingLeastSquares", 3, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(p3xdec_fit(family, state, cx));

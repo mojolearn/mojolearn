@@ -293,7 +293,7 @@ from core.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
 from core.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from core.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
-    als_recommend_skip_row,
+    als_recommend_skip_row, als_count_refused,
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
@@ -469,6 +469,11 @@ comptime XDECOMP_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 4097
 #: fit recorded after its six head scalars (`_ALS_HEAD`), as the Python door publishes them; refused in Python's
 #: words when the fit recorded none (calculate_training_loss=False: the Python object has no such attribute).
 comptime XDECOMP_BLOCK_ALS_LOSS = MEMBER_BLOCK_FAMILY + 4098
+#: AlternatingLeastSquares recommend / similar_items as schema RESULT methods (lane AUDIT-P3-M-XDEC): the top-N ids
+#: (int32, 1 x c) and scores (float32, 1 x c) the last `_query_als_result` kept, EXPORT by name only (the result's two
+#: outputs, read right after the call: core/member_host_door.mojo `member_host_call`); never an index block.
+comptime XDECOMP_BLOCK_ALS_IDS = MEMBER_BLOCK_FAMILY + 4099
+comptime XDECOMP_BLOCK_ALS_SCORES = MEMBER_BLOCK_FAMILY + 4100
 
 comptime XDECOMP_ROUTE_RESIDENT = 1
 comptime XDECOMP_ROUTE_NMF_INVERSE = 2
@@ -521,6 +526,14 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # lends (`_export_fit_loop`), valid until the state's next such export, fit, import or free.
     var looped: Bool
     var loop_ms: List[Float64]
+    # THE QUERY RESULT (lane AUDIT-P3-M-XDEC, 2026-12-06): AlternatingLeastSquares recommend / similar_items as schema
+    # RESULT methods (`_query_als_result`): the top-N ids (int32) and scores (float32) the member's query wrote,
+    # `als_found` of them (-1: none held), exported by name right after the call (XDECOMP_BLOCK_ALS_IDS / _SCORES);
+    # valid until the state's next such query, fit, import or free. The Python door's queries write into its own
+    # stores (a table in dst) and never touch these.
+    var als_ids: List[Int32]
+    var als_scores: List[Float32]
+    var als_found: Int
 
     def __init__(out self):
         self.generation = 0
@@ -538,6 +551,9 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.saved = List[Float64]()
         self.looped = False
         self.loop_ms = List[Float64]()
+        self.als_ids = List[Int32]()
+        self.als_scores = List[Float32]()
+        self.als_found = -1
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -553,6 +569,9 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.saved = List[Float64]()
         self.looped = False
         self.loop_ms = List[Float64]()
+        self.als_ids = List[Int32]()
+        self.als_scores = List[Float32]()
+        self.als_found = -1
 
 
 struct XDecompMemberStore(Defaultable, Movable):
@@ -569,7 +588,7 @@ struct XDecompMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV5", 5]  # V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
+comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV6", 6]  # V6: slot als_ids / als_scores / als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -3884,6 +3903,97 @@ def _query_als(slot: _Slot, call: _Call) raises:
         kit.close()
 
 
+#: recommend / similar_items as schema queries (lane AUDIT-P3-M-XDEC; core/schema/xdecomp.json
+#: AlternatingLeastSquares): PREDICT query 1 / 2 under MEMBER_FAMILY_QUERY, a RESULT of two outputs.
+comptime _ALS_QUERY_RECOMMEND = 1
+comptime _ALS_QUERY_SIMILAR = 2
+#: their option words: [0] userid / itemid, [1] N, [2] filter_already_liked_items (recommend), [3] .. [5]
+#: user_items' matrix header (given, rows, cols) and its float32 values from word 6 (recommend)
+comptime _ALS_OPTION_USER_ITEMS = 3
+comptime _ALS_OPTION_HEAD = 6
+
+
+def _query_als_result(slot: _Slot, call: _Call) raises:
+    """`recommend(userid, user_items, N=10, filter_already_liked_items=True)` / `similar_items(itemid, N=10)` on the
+    C library and the Mojo API (lane AUDIT-P3-M-XDEC; were c_pending): the Python door's `als_public_query` in its
+    order (bindings/member_xdecomp_boundary_door.mojo:6068-6140: the fitted check, the id's row check against the
+    held rows BEFORE N, N's refusal with its value, user_items only with the filter and a given array), then THE SAME
+    query body (`_query_als`: the same kit runs, `als_recommend_run` / `als_similar_run`) into the state's own result
+    lists, sized min(N, n_items) as the door's two stores, exported by name right after the call (the RESULT's
+    `ids` int32 and `scores` float32). The id and N come from the method's option words (int() of the caller's
+    values, the door's `kit_int`); user_items is read in place (no copy). Once per call; the top-N lists are this
+    state's (one allocation each per call, as the door allocates its two stores per call)."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: AlternatingLeastSquares is not fitted; call fit first")
+    var similar = call[].block == _ALS_QUERY_SIMILAR
+    if not similar and call[].block != _ALS_QUERY_RECOMMEND:
+        raise Error("member ABI: an AlternatingLeastSquares member has no query " + String(call[].block))
+    var needed = 2 if similar else _ALS_OPTION_HEAD
+    if call[].param_count < needed or not call[].params:
+        raise Error("member ABI: an AlternatingLeastSquares " + (String("similar_items") if similar else
+            String("recommend")) + " takes its keywords' option words")
+    var o = _F64P(unsafe_from_address=call[].params)
+    var index = Int(o[0])
+    var count = Int(o[1])
+    var item_rows = Int(slot[].scalars[1])
+    var id_rows = item_rows if similar else Int(slot[].scalars[0])
+    if index < 0 or index >= id_rows:
+        # the door's row check of the id, before N (its order; the member's own check never fires after it)
+        raise Error("x_decomp: matrix store does not match its shape")
+    if als_count_refused(count):
+        raise Error((String("similar_items") if similar else String("recommend")) + ": N must be non-negative, got "
+                    + String(count))
+    var words = List[Float64](length=XDECOMP_ALS_QUERY_WORDS, fill=0.0)
+    words[0] = 1.0 if similar else 0.0
+    words[1] = Float64(index)
+    words[2] = Float64(count)
+    var user_items = MemberMatrix()
+    if not similar and o[2] != 0.0 and o[_ALS_OPTION_USER_ITEMS] != 0.0:
+        # `filter_already_liked_items` truthy and user_items not None (the door's `Bool(args[3]) and args[1] is not
+        # None`): the packed float32 matrix, read in place as the door's admitted array is
+        var rows = Int(o[_ALS_OPTION_USER_ITEMS + 1])
+        var cols = Int(o[_ALS_OPTION_USER_ITEMS + 2])
+        if _ALS_OPTION_HEAD + member_words_f32_slots(rows * cols) > call[].param_count:
+            raise Error("member ABI: a recommend's option words hold user_items after their six header words")
+        user_items = MemberMatrix(call[].params + 8 * _ALS_OPTION_HEAD, rows, cols)
+        words[3] = 1.0
+    var bound = min(count, item_rows)  # the door's bound of its two stores
+    slot[].als_found = -1
+    slot[].als_ids = List[Int32](length=max(bound, 1), fill=Int32(0))
+    slot[].als_scores = List[Float32](length=max(bound, 1), fill=Float32(0))
+    var table: List[Int] = [Int(slot[].als_ids.unsafe_ptr()), Int(slot[].als_scores.unsafe_ptr()), bound]
+    # the query body reads the door's call form: its four words, the table of the two stores in dst, user_items in y
+    var given_params = call[].params
+    var given_count = call[].param_count
+    var given_dst = call[].dst
+    var given_y = call[].y
+    call[].params = Int(words.unsafe_ptr())
+    call[].param_count = XDECOMP_ALS_QUERY_WORDS
+    call[].dst = MemberMatrix(Int(table.unsafe_ptr()), 1, 3, MEMBER_I64)
+    call[].y = user_items
+    try:
+        _query_als(slot, call)
+    finally:
+        call[].params = given_params
+        call[].param_count = given_count
+        call[].dst = given_dst
+        call[].y = given_y
+    slot[].als_found = call[].out_cols
+    _ = len(words)  # read by the query body through call.params: named again past it
+    _ = len(table)  # read by the query body through call.dst
+
+
+def _export_als_result(slot: _Slot, call: _Call) raises:
+    """The RESULT's outputs of the last `_query_als_result` (by name): `ids` int32 and `scores` float32, 1 x c."""
+    if slot[].als_found < 0:
+        raise Error("member ABI: this AlternatingLeastSquares state holds no recommend / similar_items result")
+    var c = slot[].als_found
+    if call[].block == XDECOMP_BLOCK_ALS_IDS:
+        call[].dst = MemberMatrix(Int(slot[].als_ids.unsafe_ptr()), 1, c, MEMBER_I32)
+    else:
+        call[].dst = MemberMatrix(Int(slot[].als_scores.unsafe_ptr()), 1, c, MEMBER_F32)
+
+
 def _export_als(slot: _Slot, call: _Call) raises:
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
@@ -4007,6 +4117,10 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * _ALS_HEAD, 1,
                                   len(slot[].scalars) - _ALS_HEAD, MEMBER_F64)
         call[].block = XDECOMP_BLOCK_ALS_LOSS
+        return
+    if ((call[].block == XDECOMP_BLOCK_ALS_IDS or call[].block == XDECOMP_BLOCK_ALS_SCORES)
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and slot[].kind() == XDECOMP_KIND_ALS):
+        _export_als_result(slot, call)  # recommend / similar_items' RESULT (lane AUDIT-P3-M-XDEC)
         return
     if slot[].kind() == XDECOMP_KIND_NMF:
         _export_nmf(slot, call)
@@ -4431,7 +4545,10 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         else:
             _fit_ipca(slot, call)
     elif kind == XDECOMP_KIND_ALS and operation == MEMBER_OP_PREDICT:
-        _query_als(slot, call)
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+            _query_als_result(slot, call)  # the schema's recommend / similar_items (lane AUDIT-P3-M-XDEC)
+        else:
+            _query_als(slot, call)  # the Python door's table form
     elif kind == XDECOMP_KIND_ALS and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT:
         # recommend / similar_items are PREDICT; the class has no transform, score or partial_fit
         member_unsupported(_name(slot), operation)

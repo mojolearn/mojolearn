@@ -1429,10 +1429,35 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
          "note": "lane P3-M-XDEC: Python's fit(user_items, show_progress=False) (bindings/mojolearn/_decomp_als.py:96): show_progress accepted, not read",
          "params": [{"name": "show_progress", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for compatibility with implicit; no progress is shown."}]},
-        {"name": "recommend", "op": "PREDICT", "query": 1, "inputs": [], "output": "I32[k]",
-         "c_pending": "NotImplementedError: mojolearn core C API: AlternatingLeastSquares.recommend is not served yet (its userid / N / filter_already_liked_items words and user_items array, and its two data-sized outputs ids and scores: the member writes them through a table of store addresses in dst, core/xdecomp_member.mojo `_query_als`; a C form needs them as a RESULT kept by the member after the call)"},
-        {"name": "similar_items", "op": "PREDICT", "query": 2, "inputs": [], "output": "I32[k]",
-         "c_pending": "NotImplementedError: mojolearn core C API: AlternatingLeastSquares.similar_items is not served yet (its itemid / N words and its two data-sized outputs ids and scores: the member writes them through a table of store addresses in dst, core/xdecomp_member.mojo `_query_als`; a C form needs them as a RESULT kept by the member after the call)"}
+        {"name": "recommend", "op": "PREDICT", "query": 1, "inputs": [],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The top item ids, at most N."},
+                     {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their scores."}],
+         "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's recommend(userid, user_items, N=10, filter_already_liked_items=True) (bindings/mojolearn/_decomp_als.py:124) as a RESULT of two outputs, the member's `_query_als_result` (core/xdecomp_member.mojo: the door's checks in its order, then the same `_query_als` body into the state's result lists, exported by name: XDECOMP_BLOCK_ALS_IDS / _SCORES); userid option 0, N option 1, filter option 2, user_items matrix_words 3 (header words 3 .. 5, its values from word 6). Needs G1 (a method keyword's matrix_words) as NMF's W / H.",
+         "params": [
+           {"name": "userid", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Row of the user."},
+           {"name": "user_items", "type": "array", "required": true, "default": null, "pack": {"matrix_words": 3},
+            "kind_texts": ["TypeError: {estimator}: user_items takes an array or None, not {type}", "TypeError: {estimator}: user_items takes an array or None, not {type}", "TypeError: {estimator}: user_items takes an array or None, not {type}", "TypeError: {estimator}: user_items takes an array or None, not {type}", "", "TypeError: {estimator}: user_items takes an array or None, not {type}", "", "TypeError: {estimator}: user_items takes an array or None, not {type}"],
+            "stage": "call", "value": "array|None", "doc": "Interactions used to filter items the user already has: row `userid`, or the single row given; None filters nothing."},
+           {"name": "N", "type": "number", "default": 10, "truncate": true, "pack": {"option": 1},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Number of items to return; must be non-negative."},
+           {"name": "filter_already_liked_items", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Skip items with a nonzero entry in the user's row."}
+         ]},
+        {"name": "similar_items", "op": "PREDICT", "query": 2, "inputs": [],
+         "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The ids of the most similar items, at most N."},
+                     {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their cosine similarities."}],
+         "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's similar_items(itemid, N=10) (bindings/mojolearn/_decomp_als.py:154) as a RESULT, as recommend's; itemid option 0, N option 1.",
+         "params": [
+           {"name": "itemid", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Row of the item."},
+           {"name": "N", "type": "number", "default": 10, "truncate": true, "pack": {"option": 1},
+            "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
+            "stage": "call", "value": "int", "doc": "Number of items to return; must be non-negative."}
+         ]}
       ],
       "attributes": [
         {"name": "user_factors", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors."},
