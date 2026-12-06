@@ -350,10 +350,23 @@ def _words(address: Int, count: Int) -> List[Int64]:
     return words^
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def corpus_gpu_entry_dispatch(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) -> Int:
-    """The body of `_mojolearn_x_tokenizer`'s `abi("C")` entry: span admission, the operation,
-    its result word, a refusal to the sink. No GIL operation (the caller released it)."""
+    """The body of `_mojolearn_x_tokenizer`'s `abi("C")` entry, under THE DEVICE-WORK LOCK (audit-device-lock,
+    core/device_work_lock.mojo): the device's lock held around the operation (0, nothing, in a host binary). No GIL
+    operation here (the caller released it before), so the holder never changes its GIL state."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _corpus_gpu_entry_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _corpus_gpu_entry_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) -> Int:
+    """Span admission, the operation, its result word, a refusal to the sink."""
     try:
         var op = entry_op_plain(operation)
         if not result or na < 0 or np < 0 or (na > 0 and not aa) or (np > 0 and not pp):

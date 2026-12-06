@@ -20,6 +20,7 @@ bookkeeping update and one copy or one gather launch on one context (the gather 
 """
 from max.gpu.host import DeviceContext
 from core.device_store import DeviceStore
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, xp_validate_call
@@ -58,8 +59,14 @@ def family_store_entry(mut store: DeviceStore, ctx: DeviceContext, family: Strin
         xp_validate_call(operation, na, np, nf, result)
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = family_store_op(
-            store, ctx, family, operation, a, p)
+        # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): the one body of every family store's
+        # transport entry (x_neighbors, mixture, ann, ... ) holds the device's lock around its copy, gather or free,
+        # for every adapter and every finalizer that drops a slot; no Python here, so the holder never changes its
+        # GIL state. One named-slot read per store operation (0, nothing, in a host binary).
+        var hold = DeviceWorkHold(device_work_entry())
+        var word = family_store_op(store, ctx, family, operation, a, p)
+        hold.give()
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = word
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

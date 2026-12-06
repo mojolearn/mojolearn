@@ -75,7 +75,20 @@ def _cnn_exec() raises -> DeviceExec:
     return DeviceExec(cnn_ctx())
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+
+
 def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (audit-device-lock, core/device_work_lock.mojo): the published GPU entry holds the
+    device's lock around its body, for every adapter (0, nothing, in a host binary); the body touches no Python."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _model_native_v1_body(op, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if result == 0:
