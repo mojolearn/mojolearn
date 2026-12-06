@@ -275,6 +275,35 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
     return cast
 
 
+def member_host_as_given(view: MemberMatrix, mut held: List[UInt8]) raises -> MemberMatrix:
+    """X / y AS GIVEN (MEMBER_X_AS_GIVEN / MEMBER_Y_AS_GIVEN, audit-p3-n-prophet X1; lane AUDIT-W2-CORE): the caller's
+    view in ITS OWN dtype, with the layout bit resolved as `member_host_cast` resolves it for every other member, so an
+    opted-in member never sees MEMBER_LAYOUT_COLUMN_MAJOR: one row or one column is the same layout (the bit dropped);
+    a column-major matrix of several columns is reordered ONCE into `held` in its own dtype (core/member_convert.mojo,
+    row tasks; a dtype the converter does not write is refused in words, as `member_host_cast` refuses it). A sparse view
+    passes through. The member then takes or refuses the dtype in its own words (split / TargetEncoder y, Pelt's signal,
+    ProphetForecaster's t, the survival kinds). Once per call of an opted-in state; nothing for any other state."""
+    if (view.dtype & MEMBER_LAYOUT_SPARSE) != 0 or (view.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) == 0:
+        return view
+    var dtype = view.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    var same = view
+    same.dtype = dtype
+    if not view.given() or view.rows <= 1 or view.cols <= 1:
+        return same
+    if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
+        raise Error("ValueError: mojolearn core: a column-major matrix of dtype " + String(dtype)
+            + " is not reordered by the core (float32, float64, int32 and int64 are)")
+    var item = member_dtype_bytes(dtype)
+    held = List[UInt8](unsafe_uninit_length=view.rows * view.cols * item)
+    # a column-major rows x cols block is a row-major cols x rows one (row stride `rows`): written column-major, that is
+    # the caller's matrix row-major
+    member_convert(view.data + view.offset * view.stride * item, dtype, view.rows, Int(held.unsafe_ptr()), dtype,
+                   view.cols, view.rows, True)
+    var dense = MemberMatrix(Int(held.unsafe_ptr()), view.rows, view.cols, dtype)
+    dense.steps = view.steps
+    return dense
+
+
 # ---- the caller's output dtype and layout (module note)
 
 
@@ -824,9 +853,14 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _partial_table_kept(classes, kept)
     var x_given = call.x.given()
     # X AS GIVEN (MEMBER_X_AS_GIVEN, the kind-exact mask read once at construction; audit-p3-n-prophet X1): the caller's
-    # view in its own dtype goes to the member, which admits it; one AND for every other state
+    # view in its own dtype goes to the member, which admits it (its layout bit resolved: `member_host_as_given`); one
+    # AND for every other state
+    var xg_held = List[UInt8]()
+    var yg_held = List[UInt8]()
     if (record.mask & MEMBER_X_AS_GIVEN) == 0:
         call.x = member_host_cast(call.x, True, x_held)
+    else:
+        call.x = member_host_as_given(call.x, xg_held)
     # the parameter that chooses y's form (spec C41: SelectKBest's score_func) is read BEFORE y, as the Python door
     # reads it (bindings/select_public_door.mojo:365-388: the words, score_func's refusal, then y by the score function:
     # `admit_f32(y, ...)` at :385, which casts an int y and refuses an overflowing float64 one): such an estimator's
@@ -835,8 +869,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # takes an int y; `ints` False passed an int32 y through to the member, which refused it as "not a float32
     # column"). One extra `_fit_takes_labels` read per fit of such an estimator only.
     var y_by_param = named >= 0 and e.y_by_param >= 0
-    if not labels and not y_by_param and not record.y_raw and (record.mask & MEMBER_Y_AS_GIVEN) == 0:
-        call.y = member_host_cast(call.y, False, y_held)
+    if not labels and not y_by_param and not record.y_raw:
+        if (record.mask & MEMBER_Y_AS_GIVEN) == 0:
+            call.y = member_host_cast(call.y, False, y_held)
+        else:
+            call.y = member_host_as_given(call.y, yg_held)
     # the kind-exact mask and the public class (the schema estimator a state was made from, spec C30, else the
     # capability mask's rule), both read once at construction into the record (lane CAPI-STATE: was a metadata call
     # and a String build per fit)
@@ -920,8 +957,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # given with their count (call.classes > 0) to a spelling that takes labels stay int32, as before
             if (mask & MEMBER_Y_AS_GIVEN) == 0:
                 call.y = member_host_cast(call.y, not _fit_takes_labels(e, keys, values), y_held)
-            # else: the member reads y as the caller gave it (TargetEncoder's 'auto' tests int64 / float64 y in its own
-            # dtype; audit-p3-m-prep SN7), no float32 cast
+            else:
+                # the member reads y as the caller gave it (TargetEncoder's 'auto' tests int64 / float64 y in its own
+                # dtype; audit-p3-m-prep SN7), no float32 cast; its layout bit resolved (lane AUDIT-W2-CORE)
+                call.y = member_host_as_given(call.y, yg_held)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
     # the precomputed flag the construction read from these same named values (`_new_made`; set_params makes the
@@ -1066,6 +1105,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         raise error^
     _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
     _ = len(y_held)  # addresses: keep them alive past the FIT and the own
+    _ = len(xg_held)
+    _ = len(yg_held)
     _ = len(w_held)
     _ = len(codes)
     _ = len(options)
@@ -1228,9 +1269,14 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # X / y AS GIVEN (MEMBER_X_AS_GIVEN / MEMBER_Y_AS_GIVEN, the kind-exact mask; audit-p3-n-prophet X1, which replaces
     # audit-p3-n-split R1-5's family test): a SPLIT member reads X's row count only and y in its own dtype (a float64 y
     # is never narrowed to float32: two labels equal in float32 stay two classes), ProphetForecaster's t, Pelt's signal,
-    # the survival kinds in their own dtype; no copy; one AND for every other state
+    # the survival kinds in their own dtype; no copy (its layout bit resolved: `member_host_as_given`); one AND for
+    # every other state
+    var xg_held = List[UInt8]()
+    var yg_held = List[UInt8]()
     if (mask & MEMBER_X_AS_GIVEN) == 0:
         call.x = member_host_cast(call.x, True, x_held)
+    else:
+        call.x = member_host_as_given(call.x, xg_held)
     if labels and operation == MEMBER_OP_SCORE and call.y.given() and len(record.labels) > 1:
         # a MultiOutputClassifier's labelled SCORE (audit-p3-e0b F3): each output's y column coded by its own labels
         member_labels_codes_columns(record.labels, call.y, est, codes)
@@ -1241,6 +1287,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
     elif (mask & MEMBER_Y_AS_GIVEN) == 0:
         call.y = member_host_cast(call.y, False, y_held)
+    else:
+        call.y = member_host_as_given(call.y, yg_held)
     # X's finite test where the Python GPU door makes it (`member_host_x_deferred`, KernelSvm's query rule; CPU column:
     # unchanged)
     var deferred = False
@@ -1342,6 +1390,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
                        second.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1), second.rows, second.cols, column_major)
     _ = len(second_held)  # written by the member through `call.y` above
     _ = len(x_held)  # read through call's views: keep them alive past the operation
+    _ = len(xg_held)
+    _ = len(yg_held)
     _ = len(y_held)
     _ = len(w_held)
     _ = len(codes)
@@ -1818,8 +1868,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var labelled = _labelled(record)
     if not call.y.given():
         raise Error("TypeError: " + est + ".score() missing 1 required positional argument: 'y'")
+    var xg_held = List[UInt8]()
     if (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN (audit-p3-n-prophet X1): one AND for every other state
         call.x = member_host_cast(call.x, True, x_held)
+    else:
+        call.x = member_host_as_given(call.x, xg_held)  # its layout bit resolved (lane AUDIT-W2-CORE)
     # the predict's X test where the Python GPU door makes it (KernelSvm's query rule; CPU column: the host scan)
     # a fingerprint SVC / SVR: shape-checked as the door does, never scanned as float32 features (audit-p3-m-svm SN2')
     var fingerprint = kernel_svm_fingerprint(plan.family, record.words)
@@ -1874,8 +1927,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             call.value = member_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows)
         _ = len(predicted)
     else:
-        if (mask & MEMBER_Y_AS_GIVEN) == 0:  # y AS GIVEN (audit-p3-n-prophet X1 (e))
-            call.y = member_host_cast(call.y, False, y_held)
+        # the composed R^2 reads float32 targets beside the float32 prediction (member_score_r2 below), so y is cast
+        # for EVERY state here (lane AUDIT-W2-CORE: W2-CORE skipped the cast for a y-AS-GIVEN state, whose float64 y the
+        # metric would then read as float32 words); the member never reads this y
+        call.y = member_host_cast(call.y, False, y_held)
         var targets = call.y.cols if call.y.cols > 0 else 1
         var y = call.y
         if y.stride != targets or y.offset != 0:
@@ -1916,6 +1971,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             call.value = member_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)
         _ = len(predicted)
     _ = len(x_held)  # read through the views above: keep them alive past the metric
+    _ = len(xg_held)
     _ = len(y_held)
     _ = len(w_held)
     _ = len(codes)
