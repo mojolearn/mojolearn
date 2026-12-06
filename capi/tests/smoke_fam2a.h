@@ -292,7 +292,10 @@ static const fam2a_case FAM2A_CASES[] = {
      "NotImplementedError: mojolearn ElasticNet: positive=True is not supported (cuML raises UnsupportedOnGPU for it "
      "too, elastic_net.py:143)", NULL},
     /* Sgd (core/schema/sgd.json): early_stopping (:19 ...), PassiveAggressive C (:169, :215), nu (:256) */
-    {"SGDClassifier", 1, {"random_state"}, {FAM2A_I}, {0}, {NULL}, 0, "early_stopping", FAM2A_B, 1.0, NULL, 1,
+    /* loss='log_loss': predict_proba exists for log_loss / modified_huber only (the schema lists it; Python raises
+       AttributeError for hinge), and every listed method is called */
+    {"SGDClassifier", 2, {"random_state", "loss"}, {FAM2A_I, FAM2A_T}, {0, 0}, {NULL, "log_loss"}, 0, "early_stopping",
+     FAM2A_B, 1.0, NULL, 1,
      "mojolearn SGDClassifier: early_stopping is not implemented (x_linear/NOT_IMPLEMENTED.tsv)", NULL},
     {"SGDRegressor", 1, {"random_state"}, {FAM2A_I}, {0}, {NULL}, 0, "early_stopping", FAM2A_B, 1.0, NULL, 1,
      "mojolearn SGDRegressor: early_stopping is not implemented (x_linear/NOT_IMPLEMENTED.tsv)", NULL},
