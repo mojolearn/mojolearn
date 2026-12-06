@@ -120,6 +120,29 @@ def test_no_tooling_line_passes_more_than_one_thread():
     assert offenders == []
 
 
+#: A thread count of every core (`-j "$(nproc)"`, `-j $cores`) on a compile line, or MOJOLEARN_COMPILE_JOBS set or
+#: defaulted to more than one thread or to the core count, anywhere in the build and check tooling.
+CORES_ON_LINE = re.compile(r"""-j\s*["']?\$\(nproc|-j\s*["']?\$\{?(CORES|NPROC|ncpu)\b""")
+COMPILE_JOBS_MANY = re.compile(
+    r"""MOJOLEARN_COMPILE_JOBS(=|:-|["'][,:]\s*|=str\()["']?(\$\(nproc|\$\{?(CORES|cores|JOBS)\b|[2-9]|[1-9][0-9]|cores\b|os\.cpu_count)""")
+
+
+def test_no_tooling_sets_the_compiler_threads_to_many_or_to_the_cores():
+    offenders = []
+    for pattern in TOOLING_GLOBS:
+        for path in sorted(ROOT.glob(pattern)):
+            rel = path.relative_to(ROOT).as_posix()
+            if TOOLING_SKIP.search(rel) or not path.is_file():
+                continue
+            for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+                s = line.strip()
+                if s.startswith("#"):
+                    continue
+                if COMPILE_JOBS_MANY.search(s) or (MOJO_LINE.search(s) and CORES_ON_LINE.search(s)):
+                    offenders.append((rel, n, s[:160]))
+    assert offenders == []
+
+
 def test_every_pixi_task_names_its_thread_count():
     text = (ROOT / "pixi.toml").read_text()
     for n, line in enumerate(text.splitlines(), 1):

@@ -55,7 +55,8 @@ mkdir -p "$OUT/logs"
 G="$OUT/gate.txt"
 # EVERY CORE (hard rule 2026-11-05): the compile job count defaults to this pod's cores (affinity / cgroup:
 # nproc), never a fixed 8; MOJOLEARN_COMPILE_JOBS overrides only for a measured memory limit.
-JOBS="${MOJOLEARN_COMPILE_JOBS:-$(nproc 2>/dev/null || echo 8)}"
+# units at once (the compiler threads per unit are MOJOLEARN_COMPILE_JOBS, default 1: AGENTS.md "Compiles", 2026-12-06)
+JOBS="${MOJOLEARN_BUILD_JOBS:-$(nproc 2>/dev/null || echo 8)}"
 
 # PHASE A: the 18 lanes that reach three classes with this column, plus the
 # four gbdt lanes that share _mojolearn_gbdt with gbdt-query-rmse.

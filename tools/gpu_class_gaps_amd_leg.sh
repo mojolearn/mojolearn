@@ -91,7 +91,7 @@ cd /root/mojolearn || exit 9
 OUT=/root/gemm_leg_out/gpu-class-gaps
 mkdir -p "$OUT/logs"
 G="$OUT/gate.txt"
-JOBS="${MOJOLEARN_COMPILE_JOBS:-8}"
+JOBS="${MOJOLEARN_BUILD_JOBS:-8}"  # compiler threads per unit: MOJOLEARN_COMPILE_JOBS, default 1 (2026-12-06)
 # rocminfo and rocm-smi live in /opt/rocm/bin, which the ROCm images do not
 # always put on a non-login shell's PATH.
 PATH="$PATH:/opt/rocm/bin"

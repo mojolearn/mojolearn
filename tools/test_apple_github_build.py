@@ -2,6 +2,7 @@
 Darwin plan, the job's URL map, the records the Mac promotes, Metal usability, and the release / measurement-build
 wiring. File-only: nothing compiles, nothing is dispatched."""
 import json
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
