@@ -92,28 +92,21 @@ done
 # before any set starts, rather than by the first build.
 BINDING_LAYOUT=$("$PY" bindings/linux/merged_layout.py enabled) || exit 2
 if [[ "$BINDING_LAYOUT" = 1 ]]; then BINDING_LAYOUT=merged; else BINDING_LAYOUT=per-binding; fi
-# THE MERGED LAYOUT IS ONE COMPILE PER TIER (2026-10-21). Measured on the DO
-# MI325X 2026-10-20, two compiler workers each: host 6m23s peak 6.9 GB, fast
-# 16m peak 36.6 GB, identical (+ byte LM) 18m45s peak 46.4 GB. Two of them at
-# once (identical + fast, 83 GB) do not fit the cap, so the pool runs ONE
-# merged build at a time unless MOJOLEARN_BUILD_JOBS says otherwise, the build
-# step's RSS cap is MERGED_RSS_GIB (one identical compile, 46.4 GB, plus
-# headroom) instead of 16 GiB per job, and the step gets every core: the
-# compiler worker count stays bindings/linux/build_sets.sh's (eight for AMD,
-# two for NVIDIA and the host set), which narrows its own affinity to it.
+# THE MERGED LAYOUT (2026-10-21; one compile per merged GROUP since 0.8.59).
+# Measured on the DO MI325X 2026-10-20, two compiler workers each, when one
+# tier was one compile: host 6m23s peak 6.9 GB, fast 16m peak 36.6 GB,
+# identical (+ byte LM) 18m45s peak 46.4 GB. The groups are smaller (the
+# largest recorded group peak is 13 GiB, tools/release_github_build.py
+# UNIT_PEAK_GIB). ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (Andrew
+# 2026-12-06): every group compiles with one thread (bindings/compile_jobs.sh)
+# and the unit count fills the box's cores. Unset, MOJOLEARN_BUILD_JOBS stays
+# `auto` and tools/release061_remote_build.sh sizes it with tools/build_sizing.py
+# (merged: --layout merged, the recorded group peak per unit; per-binding: 16 GiB
+# per unit on this box, as before). The build step's RSS cap is MERGED_RSS_GIB
+# or more (below) and the step gets every core.
 MERGED_RSS_GIB=64
 if [[ -z "${MOJOLEARN_BUILD_JOBS:-}" ]]; then
-    if [[ "$BINDING_LAYOUT" = merged ]]; then
-        jobs=1
-    else
-        jobs=$((ncpu / 2)); by_mem=$((mem_gib / 16))
-        ((jobs <= by_mem)) || jobs=$by_mem
-        # No fixed job ceiling: a rented box runs every core, limited only by
-        # memory (Andrew 2026-11-05); 128 is bindings/linux/build_sets.sh's sanity range.
-        ((jobs <= 128)) || jobs=128
-        ((jobs >= 1)) || jobs=1
-    fi
-    MOJOLEARN_BUILD_JOBS=$jobs
+    MOJOLEARN_BUILD_JOBS=auto
 fi
 build_rss_gib="" build_cores=""
 if [[ "$BINDING_LAYOUT" = merged ]]; then

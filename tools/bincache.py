@@ -128,7 +128,7 @@ NON_BUILD_ENV = ("MOJOLEARN_COMMIT", "MOJOLEARN_CPU_THREADS", "MOJOLEARN_SKIP_BU
                  # lane/release-cpu-build-box). MOJOLEARN_BUILD_JOBS is how many
                  # build SCRIPTS bindings/linux/build_sets.sh runs at once; no
                  # script under bindings/ reads it (each compiler keeps
-                 # MOJOLEARN_COMPILE_JOBS=2, which stays keyed), and the proof
+                 # MOJOLEARN_COMPILE_JOBS, 1 since 2026-12-06, which stays keyed), and the proof
                  # at d181d9792 measured it byte-neutral: 4 jobs on the GPU
                  # boxes and 16 on the CPU box gave the same sha256 for every
                  # shipped binary. The other two are the release runner's

@@ -28,7 +28,9 @@
 #   --envs a,b           pixi environments installed (default: default)
 #   --vcpu N             vCPUs (default 8)       --flavors cpu3c,cpu5c
 #   --lease MIN          on-pod self-delete after MIN minutes (default 60)
-#   --jobs N             MOJOLEARN_BUILD_JOBS for --build (default 8; keyed)
+#   --jobs N|auto        units compiled at once for --build, and MOJOLEARN_BUILD_JOBS for the command
+#                        (default auto: tools/build_sizing.py on the pod, every usable core at one
+#                        compiler thread per unit, bounded by memory; Andrew 2026-12-06)
 #   --image IMG          default runpod/base:1.3.1-ubuntu2204 (keyed)
 #   --disk GB            container disk (default 40)
 #   --out DIR            results (default <worktree>/bench/results/runpod_cpu/<stamp>-<lane>)
@@ -84,7 +86,7 @@ SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLeve
 
 LANE=""; CMD=""; CMD_FILE=""; WORKTREE=""; INCLUDES=""; BUILD=""; SAB_BUILD=""
 SAB_DEFINES="-D MOJOLEARN_HOST_SABOTAGE=1"; ENVS="default"; VCPU=8; FLAVORS="cpu3c,cpu5c"
-LEASE=60; JOBS=8; IMAGE="runpod/base:1.3.1-ubuntu2204"; DISK=40; OUT=""; BINCACHE=1; ENVCACHE=0
+LEASE=60; JOBS=auto; IMAGE="runpod/base:1.3.1-ubuntu2204"; DISK=40; OUT=""; BINCACHE=1; ENVCACHE=0
 STAGE_KEYS=""; RELEASE_BINCACHE=0
 MAX_PODS=${MOJOLEARN_RUNPOD_CPU_MAX_PODS:-8}; RENT=0
 
@@ -181,9 +183,11 @@ if [ -n "$CMD_FILE" ]; then
     CMD=$(cat "$CMD_FILE")
 fi
 [ -n "$CMD" ] || die "--cmd or --cmd-file is required"
-for _n in "$VCPU" "$LEASE" "$JOBS" "$DISK" "$MAX_PODS"; do
+for _n in "$VCPU" "$LEASE" "$DISK" "$MAX_PODS"; do
     printf '%s' "$_n" | grep -Eq '^[0-9]+$' || die "numeric option '$_n' is not a number"
 done
+[ "$JOBS" = auto ] || { printf '%s' "$JOBS" | grep -Eq '^[1-9][0-9]{0,2}$' && [ "$JOBS" -le 128 ]; } \
+    || die "--jobs must be auto or 1..128"
 [ "$VCPU" -ge 2 ] && [ "$VCPU" -le 32 ] || die "--vcpu must be 2..32"
 [ "$LEASE" -ge 10 ] && [ "$LEASE" -le 180 ] || die "--lease must be 10..180 minutes"
 [ "$MAX_PODS" -ge 1 ] && [ "$MAX_PODS" -le 12 ] || die "--max-pods must be 1..12"
@@ -348,18 +352,36 @@ PY="$R/.pixi/envs/default/bin/python3"
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_BUILD_JOBS=@JOBS@ MOJOLEARN_LINUX_CPU=x86-64-v3
 export MOJOLEARN_BINCACHE_OUT="$OUT/bincache"
 [ "@BINCACHE@" = 1 ] || export MOJOLEARN_BINCACHE=0
+# ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (Andrew 2026-12-06): each family build below compiles with one
+# thread (bindings/compile_jobs.sh), so the builds run UNITS at a time: --jobs, else tools/build_sizing.py on this
+# pod (every usable core, cgroup quota respected, bounded by memory per unit).
+UNITS=@JOBS@
+if [ "$UNITS" = auto ]; then
+    BUILD_JOBS=
+    eval "$("$PY" tools/build_sizing.py --jobs auto --shell)"
+    UNITS=${BUILD_JOBS:-1}
+fi
+echo "build units at once: $UNITS, compiler threads per unit: ${MOJOLEARN_COMPILE_JOBS:-1}" | tee -a "$OUT/build_units.txt"
+running=0
 for f in $(echo "@BUILD@" | tr , ' '); do
-    t=$(date +%s)
-    "$PY" tools/bincache.py build "bindings/build_${f}_host.sh" > "$OUT/build_$f.log" 2>&1
-    printf 'build\t%s\t%s\t%s\n' "$f" "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv"
+    ( t=$(date +%s)
+      "$PY" tools/bincache.py build "bindings/build_${f}_host.sh" > "$OUT/build_$f.log" 2>&1
+      printf 'build\t%s\t%s\t%s\n' "$f" "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv" ) &
+    running=$((running + 1))
+    if [ "$running" -ge "$UNITS" ]; then wait -n; running=$((running - 1)); fi
 done
+wait
+running=0
 for f in $(echo "@SABBUILD@" | tr , ' '); do
-    t=$(date +%s)
-    env MOJOLEARN_BUILD_EXTRA_DEFINES="@SABDEFINES@" MOJOLEARN_HOST_OUTDIR=bindings/mojolearn/host-sabotage \
-        MOJOLEARN_FOREST_HOST_OUTDIR=bindings/mojolearn/host-sabotage MOJOLEARN_BYTE_LM_HOST_OUTDIR=bindings/mojolearn/host-sabotage \
-        MOJOLEARN_BINCACHE_NEGATIVE=1 "$PY" tools/bincache.py build "bindings/build_${f}_host.sh" > "$OUT/build_sabotage_$f.log" 2>&1
-    printf 'sabotage-build\t%s\t%s\t%s\n' "$f" "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv"
+    ( t=$(date +%s)
+      env MOJOLEARN_BUILD_EXTRA_DEFINES="@SABDEFINES@" MOJOLEARN_HOST_OUTDIR=bindings/mojolearn/host-sabotage \
+          MOJOLEARN_FOREST_HOST_OUTDIR=bindings/mojolearn/host-sabotage MOJOLEARN_BYTE_LM_HOST_OUTDIR=bindings/mojolearn/host-sabotage \
+          MOJOLEARN_BINCACHE_NEGATIVE=1 "$PY" tools/bincache.py build "bindings/build_${f}_host.sh" > "$OUT/build_sabotage_$f.log" 2>&1
+      printf 'sabotage-build\t%s\t%s\t%s\n' "$f" "$?" "$(( $(date +%s) - t ))" >> "$OUT/status.tsv" ) &
+    running=$((running + 1))
+    if [ "$running" -ge "$UNITS" ]; then wait -n; running=$((running - 1)); fi
 done
+wait
 sha256sum bindings/mojolearn/host/*.so bindings/mojolearn/host-sabotage/*.so > "$OUT/so_sha256.txt" 2>/dev/null
 ph build_end
 

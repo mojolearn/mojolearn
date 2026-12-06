@@ -17,9 +17,9 @@ case ${1:-} in
 esac
 [[ $# = 3 && $1 = hip && $2 = gfx942 && $3 = /root/* ]] || exit 2
 # The same parallel build as the NVIDIA legs (bindings/linux/build_sets.sh):
-# MOJOLEARN_BUILD_JOBS extensions at a time, each capped at two compiler
-# workers (one for gfx942), so the container gets 2 x jobs cores and 16 GiB
-# per job (at most three quarters of the box's memory). `auto` (the default)
+# MOJOLEARN_BUILD_JOBS extensions at a time, each with ONE compiler thread
+# (Andrew 2026-12-06; bindings/compile_jobs.sh), so the container gets one core
+# per job and 16 GiB per job (at most three quarters of the box's memory). `auto` (the default)
 # sizes the jobs from THIS box before the container narrows it
 # (tools/build_sizing.py); N is an explicit override. The byte compare in
 # pack_wheel.py refuses the wheel if any host binding differs across legs.
@@ -33,7 +33,7 @@ JOBS=$BUILD_JOBS
 # The core host probe is advisory (pack_wheel.py compares every host binding
 # across legs): `skip` lets this leg start before the NVIDIA legs finish.
 [[ ${MOJOLEARN_EXPECT_CORE_HOST_SHA256:-} =~ ^([0-9a-f]{64}|skip)$ ]] || { echo 'MOJOLEARN_EXPECT_CORE_HOST_SHA256 must be the STAGED NVIDIA set copy digest or skip' >&2; exit 2; }
-cores=$(python3 -c 'import os, sys; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2 * int(sys.argv[1])])))' "$JOBS")
+cores=$(python3 -c 'import os, sys; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:int(sys.argv[1])])))' "$JOBS")
 [[ -n "$cores" ]] || { echo 'Empty CPU affinity' >&2; exit 2; }
 ncpus=$(awk -F, '{print NF}' <<< "$cores")
 mem_gib=$(awk -v jobs="$JOBS" '/^MemTotal:/ {cap = int($2 / 1048576 * 3 / 4); want = 16 * jobs; print (want < cap ? want : cap)}' /proc/meminfo)

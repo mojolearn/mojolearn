@@ -30,7 +30,7 @@
 #   --out DIR        output root (must not exist)
 #   --vcpu N         pod vCPUs (default 32; merged 16)
 #   --flavors LIST   RunPod CPU flavors (default cpu5g,cpu3g; merged cpu5m,cpu3m)
-#   --jobs N         MOJOLEARN_BUILD_JOBS (default: vcpu / 2, 16 GiB per job; merged 1)
+#   --jobs N|auto    MOJOLEARN_BUILD_JOBS, units at once (default auto: sized on the pod by tools/build_sizing.py)
 #   --archs 'A B'    subset, default 'sm_90a sm_89 gfx942'; sm_80 builds the PTX slot
 #   --lease MIN      on-pod self-delete (default 120; merged 75 + 45 per set, at most 180)
 #
@@ -95,7 +95,7 @@ MERGED_MIN_GB=64
 if [ "$MERGED" = 1 ]; then
     [ -n "$VCPU" ] || VCPU=16
     [ -n "$FLAVORS" ] || FLAVORS="cpu5m,cpu3m"
-    [ -n "$JOBS" ] || JOBS=1
+    [ -n "$JOBS" ] || JOBS=auto
     [ -n "$LEASE" ] || LEASE=$((75 + 45 * NSETS))
     [ "$LEASE" -le 180 ] || LEASE=180
 else
@@ -104,8 +104,11 @@ else
     [ -n "$LEASE" ] || LEASE=120
 fi
 printf '%s' "$VCPU" | grep -Eq '^[0-9]+$' || die "--vcpu must be a number"
-[ -n "$JOBS" ] || JOBS=$((VCPU / 2))
-printf '%s' "$JOBS" | grep -Eq '^[0-9]+$' && [ "$JOBS" -ge 1 ] && [ "$JOBS" -le 16 ] || die "--jobs must be 1..16"
+# ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (Andrew 2026-12-06): unset, the pod sizes the unit count itself
+# (auto: tools/build_sizing.py, every usable core bounded by memory per unit); N is an explicit override.
+[ -n "$JOBS" ] || JOBS=auto
+[ "$JOBS" = auto ] || { printf '%s' "$JOBS" | grep -Eq '^[0-9]+$' && [ "$JOBS" -ge 1 ] && [ "$JOBS" -le 128 ]; } \
+    || die "--jobs must be auto or 1..128"
 if [ "$MERGED" = 1 ]; then
     # RunPod's CPU flavors: compute optimized 2 GB per vCPU, general purpose and memory optimized >= 4
     case ",$FLAVORS," in *c,*) die "the merged layout needs >= $MERGED_MIN_GB GB; compute-optimized flavors ($FLAVORS) give 2 GB per vCPU" ;; esac

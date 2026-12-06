@@ -292,7 +292,13 @@ class GuardsTakeTheDerivedCap(unittest.TestCase):
 class ScriptsUseTheSizing(unittest.TestCase):
     def test_remote_build_sizes_and_hands_the_cap_to_the_build_guard(self):
         s = (ROOT / 'tools/release061_remote_build.sh').read_text()
-        self.assertIn('tools/build_sizing.py" --jobs "${MOJOLEARN_BUILD_JOBS:-auto}" --shell', s)
+        self.assertIn('tools/build_sizing.py" --jobs "${MOJOLEARN_BUILD_JOBS:-auto}" "${sizing_args[@]}" --shell', s)
+        # one compiler thread per unit (2026-12-06): no fixed two, the affinity is threads x units
+        self.assertIn('COMPILE_THREADS=${MOJOLEARN_COMPILE_JOBS:-1}', s)
+        self.assertIn('MOJOLEARN_COMPILE_JOBS=$COMPILE_THREADS', s)
+        self.assertIn('BUILD_CORES=$((COMPILE_THREADS * BUILD_JOBS))', s)
+        self.assertNotIn('MOJOLEARN_COMPILE_JOBS=2', s)
+        self.assertIn('sizing_args=(--layout merged)', s)
         self.assertIsNone(re.search(r'^BUILD_RSS_GIB=12$', s, re.M))
         self.assertIn('[[ "$name" = full46-build ]] && guard_cores=$BUILD_CORES && guard_rss=$BUILD_RSS_GIB', s)
         for key in ('build_jobs=', 'build_rss_gib=', 'box_cores=', 'box_mem_available_gib=', 'build_sizing='):

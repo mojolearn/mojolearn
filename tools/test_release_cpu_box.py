@@ -63,7 +63,9 @@ class CpuBox(unittest.TestCase):
         block = sh.split('if [ "$MERGED" = 1 ]; then', 1)[1].split("else", 1)[0]
         self.assertIn(f'[ -n "$VCPU" ] || VCPU={rel.CPU_BOX_MERGED_VCPU}', block)
         self.assertIn(f'[ -n "$FLAVORS" ] || FLAVORS="{rel.CPU_BOX_MERGED_FLAVORS}"', block)
-        self.assertIn('[ -n "$JOBS" ] || JOBS=1', block)
+        # one compiler thread per unit (2026-12-06): the pod sizes the unit count from its own cores
+        self.assertIn('[ -n "$JOBS" ] || JOBS=auto', block)
+        self.assertEqual(rel.CPU_BOX_MERGED_JOBS, "auto")
 
     def test_merged_layout_reaches_the_box_build_cap(self):
         here = Path(__file__).resolve().parent
