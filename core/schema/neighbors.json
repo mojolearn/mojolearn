@@ -309,6 +309,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes accuracy over its predict (bindings/mojolearn/neighbors.py:722, scikit-learn's ClassifierMixin.score) before the C path serves it"},
         {"name": "kneighbors", "op": "KNEIGHBORS", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I64[n,k]"}
       ],
       "attributes": [
@@ -464,6 +465,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "core/neighbors_member.mojo publishes no MEMBER_OP_SCORE (:68-69): the member computes R^2 over its predict (bindings/mojolearn/neighbors.py:924, scikit-learn's RegressorMixin.score) before the C path serves it"},
         {"name": "kneighbors", "op": "KNEIGHBORS", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "second_output": "I64[n,k]"}
       ],
       "attributes": [
@@ -753,7 +755,8 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "kinds 4 / 5 fit and vote on the door route only (core/neighbors_member.mojo:885, :1441) and publish no MEMBER_OP_SCORE: accuracy over the radius vote (bindings/mojolearn/neighbors.py:1458)"}
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted unique labels (a list of lists for a 2-D `y`)."},
@@ -914,7 +917,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64", "member_op_owed": "kinds 4 / 5 fit and vote on the door route only (core/neighbors_member.mojo:885, :1441) and publish no MEMBER_OP_SCORE: R^2 over the radius vote (bindings/mojolearn/neighbors.py:1585)"}
       ],
       "attributes": [
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training samples."},
