@@ -66,7 +66,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
-    MemberPlan, MemberMatrix, member_new, member_call, member_call_of, member_free,
+    MemberPlan, MemberMatrix, member_new, member_call, member_call_of, member_free, MEMBER_X_F_ORDER,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_F32, MEMBER_I32,
 )
 from core.member_notices import member_notices_take
@@ -115,7 +115,8 @@ struct AdaFitPlan(Movable):
     """One AdaBoost fit as typed values (see the module docstring).
 
     Addresses: `x` the row-major float32 X (n x d), `xcm` its column-major
-    copy (classifier only; the fit without a session reads it), `codes` the
+    copy (classifier only; the fit without a session reads it, and the member
+    rounds' fits with MEMBER_X_F_ORDER: lane p3-e1b SHARED NEED 5), `codes` the
     int32 class codes 0..k-1 (classifier), `y` the float32 targets
     (regressor), `class_rows` the float32 class_weight row weights (0: none),
     `weights` the float64 boosting weights (n words, rescaled in place). The
@@ -265,15 +266,18 @@ def _member_seed(mut plan: AdaFitPlan, index: Int):
     plan.member_plan.params[ADA_MEMBER_SEED_WORD + 2] = 0.0
 
 
-def _member_fit(mut plan: AdaFitPlan, index: Int, x: Int, y: Int, weights: Int) raises -> Int:
+def _member_fit(mut plan: AdaFitPlan, index: Int, x: Int, y: Int, weights: Int, f_order: Bool) raises -> Int:
     """One round's member: a new state of the admitted base with the
-    round's seed, fitted on the row-major float32 X at `x` (n x d), the
+    round's seed, fitted on the float32 X at `x` (n x d; row-major, or the
+    caller's column-major copy with `f_order`: MEMBER_X_F_ORDER), the
     class codes or targets at `y` and the float32 row weights at `weights`
     (0: none); its state handle (the caller frees it)."""
     _member_seed(plan, index)
     var call = member_new(plan.member_plan)
     try:
         call.x = MemberMatrix(x, plan.n, plan.d, MEMBER_F32)
+        if f_order:
+            call.flags |= MEMBER_X_F_ORDER  # x is the caller's column-major copy (plan.xcm), made once per fit
         if plan.classifier:
             call.y = MemberMatrix(y, plan.n, 1, MEMBER_I32)
             call.classes = plan.k
@@ -295,6 +299,12 @@ def _member_predict(plan: AdaFitPlan, state: Int, dst: Int) raises:
     call.x = MemberMatrix(plan.x, plan.n, plan.d, MEMBER_F32)
     call.dst = MemberMatrix(dst, plan.n, 1, MEMBER_I32 if plan.classifier else MEMBER_F32)
     _ = member_call(plan.member_plan.member, MEMBER_OP_PREDICT, call)
+
+
+def ada_target_extreme(src: Int, rows: Int, largest: Bool) -> Float64:
+    """`_extreme` for another caller of the deviance target check (lane p3-e0b: core/ensemble_member.mojo
+    `_bag_target_check`, a BaggingRegressor's members): one body of the statistics."""
+    return _extreme(src, rows, largest)
 
 
 def _extreme(src: Int, rows: Int, largest: Bool) -> Float64:
@@ -571,16 +581,17 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
             if plan.member_route:
                 if plan.classifier:
                     var w_addr = Int(wt.unsafe_ptr()) if plan.class_rows != 0 else Int(w32.unsafe_ptr())
-                    var x_addr = plan.x  # locals: `plan` is passed mutably beside them
+                    var f_order = plan.xcm != 0  # the column-major X made once per fit (core/ensemble_member.mojo)
+                    var x_addr = plan.xcm if f_order else plan.x  # locals: `plan` is passed mutably beside them
                     var codes_addr = plan.codes
-                    handle = _member_fit(plan, it, x_addr, codes_addr, w_addr)
+                    handle = _member_fit(plan, it, x_addr, codes_addr, w_addr, f_order)
                 else:
                     # the drawn rows' row-major gather (the forest door's
                     # `_gather`), checked and fitted unweighted
                     _ = xt_gather_f32(plan.glue, plan.x, Int(rows.unsafe_ptr()), Int(all_cols.unsafe_ptr()),
                                       Int(xg.unsafe_ptr()), n, plan.d, n, plan.d)
                     _target_check(plan, Int(yr.unsafe_ptr()), n)
-                    handle = _member_fit(plan, it, Int(xg.unsafe_ptr()), Int(yr.unsafe_ptr()), 0)
+                    handle = _member_fit(plan, it, Int(xg.unsafe_ptr()), Int(yr.unsafe_ptr()), 0, False)
                 member_notices_take(plan.member_plan, handle, result.notices)
                 if plan.classifier:
                     _member_predict(plan, handle, Int(pred_codes.unsafe_ptr()))

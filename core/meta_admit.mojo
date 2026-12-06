@@ -78,10 +78,20 @@ schema estimator read for a leaf's class type (its role), a list copy of the wor
 or per row. Serial by nature: the nested estimators of one META are a handful and each step is a metadata call.
 """
 from core.member_abi import (
-    MemberPlan, MemberCall, member_call, member_kind_capabilities,
-    MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_kind_capabilities,
+    MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y, MEMBER_F32, MEMBER_F64,
+    MEMBER_I32, MEMBER_I64,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_convert import member_convert
+from core.member_labels import MemberLabels, member_labels_encode
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_text import schema_float_repr
+from core.member_schema_types import SCHEMA_VALUE_NONE
+from core.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
+from core.member_families import (
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
+)
+from core.device_work_lock import device_work_at
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_column_name
 from core.member_route_resolve import member_route
 from core.member_route_rows_meta import meta_route
@@ -92,6 +102,7 @@ from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from core.ensemble_member import (
     meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release, META_ITERIMP, META_PARAM_COUNT,
+    META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR,
 )
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
@@ -186,23 +197,45 @@ def meta_nested_of_plan(var plan: MemberPlan) raises -> MetaNested:
     return nested^
 
 
-def meta_nested_of_handle(handle: Int) raises -> MetaNested:
+def meta_nested_of_handle(handle: Int, served_fit_words: Int = 0) raises -> MetaNested:
     """The clone of the nested C state `handle` (module note). 0 is refused (None is the schema's NONE, read by the
-    caller); a stale or made-up handle in the state table's words."""
+    caller); a stale or made-up handle in the state table's words. `served_fit_words`: the fit option words the
+    calling kind turns into its own words (bit k: option word k; `_options_refused`)."""
     if handle == 0:
         raise Error("ValueError: mojolearn core C API: a nested estimator handle is 0 (pass None as NONE)")
-    return meta_nested_of_state(member_state_find(handle))
+    return meta_nested_of_state(member_state_find(handle), served_fit_words)
 
 
-def meta_nested_of_state(entry: MemberStatePtr) raises -> MetaNested:
+def _options_refused(family: Int, words: List[Float64], served: Int) -> Bool:
+    """A nested state's fit option words the META's member set would not hand its fits (it fits nested members with
+    NEW words only). A ZERO word of a tree, forest or extra-trees state is no option (core/forest_member_run.mojo
+    FM_OPTION_*: 0 is "none", what the member's fit without option words does), so it passes for every META kind:
+    after lane M-TREES every such record has option words (class_weight is fit option 1), and a length test refused
+    every tree base of every kind (audit p3-e1b, its SHARED NEED 1'). A nonzero word passes only when its bit is in
+    `served` (a kind that turns option word k into its own words passes 1 << k: Bagging / AdaBoost the trees'
+    class_weight, core/meta_admit_boost.mojo `_SERVED_FIT_WORDS`). Another family's words keep lane E0's rule (a
+    sequence schema's DEFAULTS pack nonzero words). Once per nested estimator per construction."""
+    var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
+                     or family == MEMBER_FAMILY_EXTRA_TREES)
+    for k in range(len(words)):  # small-loop(the option words of one nested estimator)
+        if zero_free and words[k] == 0.0:
+            continue
+        if k >= 62 or (served & (1 << k)) == 0:
+            return True
+    return False
+
+
+def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
     deep-copied (`owned`). Refusals in words: another library's state, a state not made by name, fit- or
-    call-stage option words (C_PENDING)."""
+    call-stage option words the caller does not serve (C_PENDING; `_options_refused`), an IterativeImputer or a
+    search as a nested estimator."""
     var family = entry[].family
     if not entry[].record.named():
         raise Error(META_NESTED_NOT_NAMED)
-    if len(entry[].record.fit_words) > 0 or entry[].record.fit_flags != 0 or len(entry[].record.call_words) > 0:
+    if (_options_refused(family, entry[].record.fit_words, served_fit_words) or entry[].record.fit_flags != 0
+            or len(entry[].record.call_words) > 0):
         raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
     if len(entry[].record.aux) > 0:
         # spec 9.4 E0 item (lane RECONCILE): a state with LENT ARRAYS (aux_lent, D11: its own float32 copy lent at
@@ -210,6 +243,18 @@ def meta_nested_of_state(entry: MemberStatePtr) raises -> MetaNested:
         # with NEW words only, so its fits would read no aux words: silently different. Refused until the member set
         # lends them (c_pending)
         raise Error(String(META_NESTED_AUX) + entry[].record.name)
+    if family == MEMBER_FAMILY_ENSEMBLE and entry[].record.kind == META_ITERIMP:
+        # audit p3-e1d SHARED NEED 4: a C IterativeImputer state runs its owner entry (core/meta_iterimp_owner.mojo),
+        # not ensemble_member_v2, so the library check below would call it "made by another core library"
+        raise Error("NotImplementedError: mojolearn core C API: an IterativeImputer is not taken as a nested "
+            + "estimator in the C path (c_pending: no META kind admits a transform-only member)")
+    if family == MEMBER_FAMILY_ENSEMBLE and (entry[].plan.kind == META_SEARCH_CLASSIFIER
+                                             or entry[].plan.kind == META_SEARCH_REGRESSOR):
+        # lane p3-e1c SHARED NEED 1: a search state's plan is the one its LAST fit minted (core/meta_admit_search.mojo
+        # `meta_search_renew`: that fit's candidates and labels); cloned as a nested member it would fit those
+        raise Error("NotImplementedError: mojolearn core C API: a search nested in another meta-estimator is not "
+            + "served yet (owed: its admission per outer fit, core/meta_admit_search.mojo `meta_search_renew` on the "
+            + "clone): " + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -316,6 +361,12 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     plan.kind = kind
     plan.params = [Float64(kind), Float64(handle), flag, Float64(folds), Float64(cap), 1.0 if serving else 0.0]
     try:
+        # THE DEVICE-WORK LOCK of every META plan (audit-p3-e1a SHARED NEED 1 = audit-p3-e1d SHARED NEED 3): a META
+        # plan is built by `meta_route` alone, so its `work` was 0 and its own device work (trees glue, metric
+        # programs, x_prep transport) ran unlocked between nested calls. As core/member_route_resolve.mojo
+        # `member_route` sets it: one named-slot lookup per construction (0 on a CPU column); `member_call` then holds
+        # the lock ONCE for the META operation and every nested call re-enters it
+        plan.member.work = device_work_at(plan.route.vendor)
         _family_union(plan)
     except error:
         meta_plan_release(handle)
@@ -339,3 +390,171 @@ def meta_admit_release(plan: MemberPlan):
     var handle = meta_admit_handle(plan)
     if handle != 0:
         meta_plan_release(handle)
+
+
+# ------------------------------------------------------------ THE FIT-TIME ADMISSION'S SHARED PARTS (lane p3-e0b)
+#
+# A META's construction cannot read what only its fit knows: the fit's labels (a MultiOutputClassifier's per-output
+# classes, a calibrated LabelPropagation's unlabeled marker), the folds given after construction
+# (mojolearn_estimator_folds), a splitter's fresh seed. The Python door admits at every fit; the C library runs ONE
+# fit-time admission (core/meta_admit_named.mojo `meta_admit_renews` / `meta_admit_renew`, called by the C owner's fit
+# before the member fit), whose kinds share these parts (lane E1c wrote them for the search; one body now).
+
+
+#: The caller's dtype word's column-major bit (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR, restated: this
+#: light file imports no door).
+comptime _LAYOUT_COLUMN_MAJOR = 256
+
+
+struct MetaAdmitFit(Movable):
+    """WHAT THE FIT-TIME ADMISSION HANDS THE C OWNER'S FIT (core/meta_admit_named.mojo `meta_admit_renew`; was lane
+    E1c's MetaSearchFit, one struct for every kind). The labels of a classifier fit on the caller's numeric or TEXT
+    labels, ENCODED ONCE (core/member_labels.mojo `member_labels_encode`, the encoder the member fit would run):
+    `codes` the rows' int32 class codes (rows x `outputs`, row-major), `labels` the classes (one item per output;
+    empty when nothing was encoded: class codes given, a regressor, no y), `counts` each output's class count (a
+    multi-output fit's `MemberCall.class_counts`; empty for one output). The C owner hands the codes to the member fit
+    as y with `classes()` (its own encode then does not run) and keeps `labels` as the fit's. `groups`: the fit's
+    `groups` keyword as int64 ids for a splitter that reads groups (empty: none), `MemberCall.groups`. Owned by the
+    caller's frame for the whole fit: the views point into it (AGENTS.md part 6: name it again after the fit)."""
+    var codes: List[Int32]
+    var labels: List[MemberLabels]
+    var counts: List[Int]
+    var groups: List[Int64]
+    var rows: Int
+    var outputs: Int
+
+    def __init__(out self):
+        self.codes = List[Int32]()
+        self.labels = List[MemberLabels]()
+        self.counts = List[Int]()
+        self.groups = List[Int64]()
+        self.rows = 0
+        self.outputs = 1
+
+    def encoded(self) -> Bool:
+        """The labels were encoded here: the fit takes `y_codes()` with `classes()` (and `counts_address()`)."""
+        return len(self.labels) > 0
+
+    def classes(self) -> Int:
+        """The class count the fit takes: the one output's, or the first output's (a multi-output fit reads
+        `counts_address()`)."""
+        return self.labels[0].count() if len(self.labels) > 0 else 0
+
+    def y_codes(self) -> MemberMatrix:
+        """The rows' class codes as the member fit's y (int32, rows x outputs), a view into `codes`."""
+        return MemberMatrix(Int(self.codes.unsafe_ptr()), self.rows, self.outputs, MEMBER_I32)
+
+    def counts_address(self) -> Int:
+        """`MemberCall.class_counts` of a multi-output fit (0: one output)."""
+        if len(self.counts) == 0:
+            return 0
+        return Int(self.counts.unsafe_ptr())
+
+    def groups_view(self) -> MemberMatrix:
+        """The groups as `MemberCall.groups` (int64, rows x 1; rows 0: none), a view into `groups`."""
+        if len(self.groups) == 0:
+            return MemberMatrix()
+        return MemberMatrix(Int(self.groups.unsafe_ptr()), len(self.groups), 1, MEMBER_I64)
+
+
+def meta_admit_encode(y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
+    """One output's labels ENCODED ONCE into `fit` (core/member_labels.mojo `member_labels_encode`, over the host's
+    cores), as the C owner's fit would encode them. Once per fit."""
+    var encoded = member_labels_encode(y, name, fit.codes)
+    fit.labels.append(encoded^)
+    fit.rows = len(fit.codes)
+    fit.outputs = 1
+
+
+def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
+    """A MULTI-OUTPUT classifier fit's labels (MultiOutputClassifier: the Python door encodes each output's column
+    on its own): output j's column copied out once (core/member_convert.mojo, row tasks), encoded
+    (`member_labels_encode`, over the host's cores) into its own block of an outputs x rows table, then the table
+    transposed ONCE into the rows x outputs codes the member reads (`member_convert`, column-major write); each
+    output's labels and class count kept. TEXT labels are one column (the C ABI's TEXT y): refused in words for
+    several outputs. Once per fit; O(rows x outputs) words, no serial row loop here."""
+    var outputs = y.cols
+    var rows = y.rows
+    if outputs < 2:
+        meta_admit_encode(y, name, fit)
+        return
+    var dtype = y.dtype & (_LAYOUT_COLUMN_MAJOR - 1)
+    var column_major = (y.dtype & _LAYOUT_COLUMN_MAJOR) != 0
+    if dtype != MEMBER_I32 and dtype != MEMBER_I64 and dtype != MEMBER_F32 and dtype != MEMBER_F64:
+        raise Error("NotImplementedError: mojolearn core C API: " + name + " takes a multi-output y as numeric labels "
+            + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
+    # the element size of the DTYPE part (audit-p3-e0b: `y.element_bytes()` read the whole word, so a column-major
+    # float32 / int32 y, dtype | 256 as R and Julia hand it, was walked as 8-byte words)
+    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
+    var column = List[UInt8](length=max(rows * bytes, 1), fill=UInt8(0))
+    var table = List[Int32](length=max(outputs * rows, 1), fill=Int32(0))
+    var first = y.data + y.offset * y.stride * bytes
+    for j in range(outputs):  # driver-loop: over the outputs (one copy and one encode each, as the door's)
+        var src = first + j * rows * bytes if column_major else first + j * bytes
+        member_convert(src, dtype, 1 if column_major else y.stride, Int(column.unsafe_ptr()), dtype, rows, 1, False)
+        var one = List[Int32]()
+        var encoded = member_labels_encode(MemberMatrix(Int(column.unsafe_ptr()), rows, 1, dtype), name, one)
+        fit.counts.append(encoded.count())
+        fit.labels.append(encoded^)
+        member_convert(Int(one.unsafe_ptr()), MEMBER_I32, rows, Int(table.unsafe_ptr()) + 4 * j * rows, MEMBER_I32,
+                       1, rows, False)
+        _ = len(one)
+    _ = len(column)
+    # the outputs x rows table, written column-major as rows x outputs: element (i, j) at codes[i * outputs + j]
+    fit.codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
+    member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(fit.codes.unsafe_ptr()), MEMBER_I32, outputs, rows,
+                   True)
+    _ = len(table)
+    fit.rows = rows
+    fit.outputs = outputs
+
+
+def meta_admit_folds(record: MemberSchemaRecord, mut fold_train: List[List[Int32]], mut fold_test: List[List[Int32]]):
+    """The folds given with `mojolearn_estimator_folds` as the kind's typed int32 rows (the Python UNPACK's
+    `_user_folds` / `_index_run`: a row outside int32 is written -1, which the kind's fold check refuses with the
+    fit's n). Once per fit. ONE BODY of a search's, a Stacking's and a CalibratedClassifierCV's explicit folds (lane
+    E1c's `_explicit_folds`, moved here by lane p3-e0b)."""
+    var train_at = 0
+    var test_at = 0
+    for f in range(len(record.fold_test_ends)):  # small-loop(the given folds, once per fit)
+        var tr = List[Int32](capacity=record.fold_train_ends[f] - train_at)
+        for i in range(train_at, record.fold_train_ends[f]):  # driver-loop: over one fold's train rows (once per fit)
+            var word = Int(record.fold_train[i])
+            tr.append(Int32(word) if word <= 2147483647 else Int32(-1))
+        var te = List[Int32](capacity=record.fold_test_ends[f] - test_at)
+        for i in range(test_at, record.fold_test_ends[f]):  # driver-loop: over one fold's test rows (once per fit)
+            var word = Int(record.fold_test[i])
+            te.append(Int32(word) if word <= 2147483647 else Int32(-1))
+        train_at = record.fold_train_ends[f]
+        test_at = record.fold_test_ends[f]
+        fold_train.append(tr^)
+        fold_test.append(te^)
+
+
+def meta_admit_groups(fit_keys: List[String], fit_values: List[SchemaValue], spec: MselSplitSpec, rows: Int,
+                      mut fit: MetaAdmitFit) raises:
+    """THE FIT'S `groups` (lane E1c's `_fit_groups`, moved here by lane p3-e0b: one body): read only by a splitter
+    that reads groups (Group*, LeaveOneGroupOut, LeavePGroupsOut, GroupShuffleSplit: core/msel_split_spec_run.mojo
+    `msel_spec_grouped`), as the Python door's split reads them (bindings/msel_split_door.mojo:1220-1244; any other cv
+    ignores them, as scikit-learn does). The C form is a list or array of integer group ids
+    (MOJOLEARN_VALUE_NUMBERS / _ARRAY): each id as given, int64; one that is not a whole number is refused in words.
+    Their count must be the fit's rows: MselGroups' words (bindings/msel_common_door.mojo:607). Once per fit; one
+    pass over the groups."""
+    var at = -1
+    for i in range(len(fit_keys)):  # small-loop(the fit's keywords)
+        if fit_keys[i] == "groups":
+            at = i
+    if at < 0 or fit_values[at].kind == SCHEMA_VALUE_NONE:
+        return
+    if spec.kind == MSEL_SPEC_NONE or not msel_spec_grouped(spec.kind):
+        return
+    ref given = fit_values[at].numbers
+    if len(given) != rows:
+        raise Error("groups has " + String(len(given)) + " labels for " + String(rows) + " samples")
+    fit.groups = List[Int64](capacity=len(given))
+    for i in range(len(given)):  # driver-loop: over the group ids (once per fit, one compare and one append each)
+        var v = given[i]
+        if not (v == v) or v > 9.0e15 or v < -9.0e15 or v != Float64(Int(v)):
+            raise Error("TypeError: mojolearn core C API: groups are integer group ids (MOJOLEARN_VALUE_NUMBERS or "
+                + "_ARRAY of whole numbers); group " + String(i) + " is " + schema_float_repr(v))
+        fit.groups.append(Int64(Int(v)))

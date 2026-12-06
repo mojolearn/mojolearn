@@ -1,0 +1,654 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE META ADMISSION OF RFE AND ITERATIVEIMPUTER WITHOUT PYTHON (lane p3-e1d META-SELECT, pass 3, 2026-12-06;
+docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1 row E1d, 3.5). The contract of core/meta_admit_named.mojo:
+
+    meta_admit_select_serves(e) -> Bool      RFE (schema kind 14) and IterativeImputer (16), family ENSEMBLE
+    meta_admit_select(e, keys, values, nested) -> MemberPlan
+                                             the admitted plan from the checked named values and the nested estimator
+                                             handle; every clone it used appended to `nested` (the C owner keeps its
+                                             fit-stage checks: core/member_host_door.mojo `member_host_nested_fit`)
+
+RFE (THE RFE KIND, core/ensemble_member.mojo kinds 14 / 15): what bindings/member_ensemble_boundary_door.mojo:6889
+`_admit_rfe` reads from Python objects, from the schema finals and the nested handle, with the REFUSALS OF RFE'S OWN
+DOOR (the C path has no "caller takes its own path": every case the Python kind admission answers False for is the
+door's, and the door raises these words):
+  * a LEAF estimator: bindings/member_rfe_boundary_door.mojo:186 `_rfe_base_admit` (raising: `rfe_base_admit_door`):
+    Cholesky's own words, the tree / forest importance word (NEW word 10) for 'auto' / 'feature_importances_', the
+    kind-exact mask asked once with it, the class / kind classifier agreement, fit and export, the importance block
+    (core/prep_select_run.mojo `rfe_member_source_named`) and the three attributes PACK publishes only under a setting;
+  * a META estimator (a search, an RFE, a stack, ...) or a DOTTED importance_getter: bindings/prep_select_native_door.
+    mojo:116 `_rfe_meta_base` and bindings/member_rfe_boundary_door.mojo:328 `rfe_dotted_path`, ONE step deep (`_dotted`:
+    best_estimator_ / estimator_ / final_estimator_, the leaf read from the nested META's own named value, which its
+    clone keeps: core/meta_admit.mojo `MetaNested.values`); a longer chain is refused in words (c_pending: the nested
+    META's nested values are not kept by its clone); the leaf's importance word through core/ensemble_member.mojo
+    `meta_plan_leaf_importances`, as the Python admission sets it;
+  * n_features_to_select and step as typed words (`rfe_count_words` :422, int() in Python's words), the block, squared,
+    importance word, the x_prep image's work switch and scope bit (`rfe_image` :466 over this library's x_prep transport,
+    core/member_route_rows_meta.mojo `meta_route_entries().prep`), then `meta_admit_plan` and `meta_plan_rfe`.
+ITERATIVEIMPUTER (THE ITERATIVEIMPUTER KIND, held for the C path by core/meta_iterimp_owner.mojo): the owner's NEW
+words (II_OWNER_*) from the finals as bindings/prep_iterimp_native_door.mojo `_initial_request` / `_fit_request` read
+them, the initial imputer's route words from this library's Prep route (core/member_route_rows_fam2f.mojo
+`fam2f_route_words` of SimpleImputer: the radix median, the blocked statistics, the R3 work region), the output
+region from the Prep route's PREP_ROUTE_OUT, and the supplied estimator's clone (family, kind, schema index, mask, NEW
+words). The plan's member entry is the owner's; its route is the Prep route of this library (the x_prep transport the
+kind's runner reads: `route.second`, `route.flags`), the device-work address with it.
+
+WHEN: the admission runs at construction (W1's capi `_meta_new_named`), where Python reads these values at fit. Values
+a fit stage refuses (core/schema/ensemble_select.json) are read leniently here and refused at the fit in Python's
+words. AUDIT-P3-E1D (the stage timing): nothing Python raises at fit raises here. A value that is not an estimator is
+refused by the schema's fit stage (a placeholder plan whose FIT refuses first); int() of n_features_to_select / step
+and the estimator's admission (leaf, META, the dotted path) are KEPT in the plan entry and raised by the RFE kind's
+FIT where the door raises them (core/ensemble_member.mojo `meta_plan_rfe_door`, `_rfe_check`: after X, before
+n_features_to_select / after step's check), with the sample_weight words of an estimator that reads none. Raised
+here: only the C ABI's own words (a stale, foreign or raw-words handle, `meta_nested_of_handle`) and the C_PENDING
+refusals (a nested class_weight dict; IterativeImputer's below).
+
+SECOND BINARY: compiled into the C library only (core/meta_admit.mojo reads the C state table); no state of its own.
+Cost: once per META construction: one clone, one capability call (a leaf RFE estimator), a handful of compares and
+word appends; nothing per call, fit or row. Serial by nature (one estimator, its words).
+"""
+from std.math import isnan, isinf, inf, nan
+from std.memory import bitcast
+from core.entry_table import EntryRef
+from core.member_abi import (
+    MemberPlan, MemberRef, member_kind_capabilities, MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_CLASSIFIER,
+    MEMBER_CAN_IMPORTANCES, MEMBER_CAN_SAMPLE_WEIGHT,
+)
+from core.member_families import (
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_XCLUSTER,
+    MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_PREP,
+)
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
+from core.member_route_rows_meta import meta_route_entries
+from core.member_route_rows_fam2f import fam2f_route_words
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_DICT,
+)
+from core.meta_admit import (
+    MetaNested, meta_nested_of_handle, meta_nested_release, meta_admit_plan, meta_admit_handle, meta_admit_release,
+)
+from core.x_prep_native_owner_run import xprep_r3
+from core.prep_member import PREP_KIND_IMPUTER
+from core.prep_x_record import PREP_ROUTE_OUT
+from core.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
+from core.prep_select_run import (
+    rfe_member_source_named, RfeSource, rfe_block_of, RFE_COMPUTED_BAYES_SIGMA, RFE_SELECT_HALF, RFE_SELECT_FRACTION,
+    RFE_SELECT_COUNT, RFE_NO_IMPORTANCES,
+)
+from core.ensemble_member import (
+    META_RFE_CLASSIFIER, META_RFE_REGRESSOR, META_ITERIMP, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR,
+    META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_FORWARD, META_LEAF_IMPORTANCE_WORD, meta_plan_rfe,
+    meta_plan_leaf_importances, meta_plan_refuse, META_RFE_WORDS,
+    # SHARED NEED 7 of audit-p3-e1d (core/ensemble_member.mojo, E0's file): applied with this lane's merge
+    meta_plan_rfe_door, META_RFE_DOOR_COUNTS, META_RFE_DOOR_STEP,
+)
+from core.meta_iterimp_owner import (
+    meta_iterimp_owner_v1, II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
+    II_OWNER_INDEX, II_OWNER_MASK, II_OWNER_MARK, II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER,
+    II_OWNER_TOL, II_OWNER_NNF, II_OWNER_STRATEGY, II_OWNER_FILL, II_OWNER_ORDER, II_OWNER_SKIP, II_OWNER_SEED_LO,
+    II_OWNER_SEED_HI, II_OWNER_INDICATOR, II_OWNER_KEEP_EMPTY, II_OWNER_QSELECT, II_OWNER_STATS, II_OWNER_WORK,
+    II_OWNER_REGION, II_OWNER_HEAD,
+)
+
+#: The C library's words for an RFE importance_getter path of more than one step (c_pending: the nested META's clone
+#: keeps its own named values, not those of the META it names in turn).
+comptime RFE_GETTER_DEPTH = (
+    "NotImplementedError: mojolearn core C API: an RFE importance_getter is followed one step deep through C (a "
+    "meta-estimator's best_estimator_, estimator_ or final_estimator_, then the leaf's attribute; c_pending: a longer "
+    "path needs each nested meta-estimator's named values kept with its clone, core/meta_admit.mojo): "
+)
+#: A supplied IterativeImputer estimator that is a meta-estimator (c_pending: its plan store clone would need an
+#: owner; core/meta_iterimp_owner.mojo keeps a leaf's NEW words only).
+comptime ITERIMP_NESTED_META = (
+    "NotImplementedError: mojolearn core C API: IterativeImputer's estimator is a meta-estimator, which the C path "
+    "does not take yet (c_pending: core/meta_iterimp_owner.mojo keeps a leaf estimator's words; a nested "
+    "meta-estimator's plan store clone needs an owner there): "
+)
+
+
+def meta_admit_select_serves(e: SchemaEstimator) -> Bool:
+    """Whether `meta_admit_select` admits schema estimator `e`: RFE and IterativeImputer (family ENSEMBLE)."""
+    return e.family == MEMBER_FAMILY_ENSEMBLE and (
+        e.kind == META_RFE_CLASSIFIER or e.kind == META_RFE_REGRESSOR or e.kind == META_ITERIMP)
+
+
+def meta_admit_select(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                      mut nested: List[MetaNested]) raises -> MemberPlan:
+    """The admitted plan of RFE or IterativeImputer (module note). Once per META construction."""
+    if e.kind == META_ITERIMP:
+        return _admit_iterimp(e, keys, values, nested)
+    return _admit_rfe(e, keys, values, nested)
+
+
+# ---------------------------------------------------------------- the finals
+def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:
+    """The final value of param `name`: the caller's, else the schema's default (None when neither)."""
+    for k in range(len(keys)):  # small-loop(the caller's named values, once per param read at construction)
+        if keys[k] == name:
+            return values[k].copy()
+    for j in range(len(e.params)):  # small-loop(the estimator's params)
+        if e.params[j].name == name:
+            return e.params[j].default_value.copy()
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _type_name(v: SchemaValue) -> String:
+    """Python's type(v).__name__ of a value of this kind."""
+    if v.kind == SCHEMA_VALUE_INT:
+        return String("int")
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return String("float")
+    if v.kind == SCHEMA_VALUE_BOOL:
+        return String("bool")
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return String("str")
+    if v.kind == SCHEMA_VALUE_NONE:
+        return String("NoneType")
+    if v.kind == SCHEMA_VALUE_NUMBERS:
+        return String("tuple")
+    if v.kind == SCHEMA_VALUE_ARRAY:
+        return String("ndarray")
+    return String("list")
+
+
+def _truthy(v: SchemaValue) -> Bool:
+    """Python's truth of a value (the doors' `_truth`)."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return False
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_BOOL:
+        return v.integer != 0
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return v.number != 0.0
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return v.text.byte_length() > 0
+    if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
+        return len(v.numbers) > 0
+    return True
+
+
+def _number(v: SchemaValue, otherwise: Float64) -> Float64:
+    """float(v), leniently: a value float() refuses gives `otherwise` (its fit stage refuses it in Python's words)."""
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_BOOL:
+        return Float64(Int(v.integer))
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return v.number
+    if v.kind == SCHEMA_VALUE_TEXT:
+        try:
+            return atof(String(v.text.strip()))
+        except:
+            return otherwise
+    return otherwise
+
+
+def _repr_text(text: String) -> String:
+    """Python's repr of a str (single quotes; double quotes when it holds a single quote and no double quote)."""
+    if text.find("'") >= 0 and text.find('"') < 0:
+        return '"' + text + '"'
+    return "'" + text + "'"
+
+
+def _py_int(v: SchemaValue) raises -> Int:
+    """int(v) in Python's words (the doors' `py_call_typed(int, v)`): an int or bool as it is, a float truncated (NaN
+    and infinities refused), a str parsed in base 10."""
+    if v.kind == SCHEMA_VALUE_INT or v.kind == SCHEMA_VALUE_BOOL:
+        return Int(v.integer)
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        if isnan(v.number):
+            raise Error("ValueError: cannot convert float NaN to integer")
+        if isinf(v.number):
+            raise Error("OverflowError: cannot convert float infinity to integer")
+        return Int(v.number)
+    if v.kind == SCHEMA_VALUE_TEXT:
+        try:
+            return Int(atol(String(v.text.strip())))
+        except:
+            raise Error("ValueError: invalid literal for int() with base 10: " + _repr_text(v.text))
+    raise Error("TypeError: int() argument must be a string, a bytes-like object or a real number, not '"
+                + _type_name(v) + "'")
+
+
+# ---------------------------------------------------------------- RFE
+struct _RfeBase(Movable):
+    """What `_rfe_leaf` / `_rfe_meta` decide (the Python door's `RfeBase`): the importance block, squared, the
+    tree / forest importance word, the words a first round raises, the kind's classifier, a dotted path's hops."""
+    var block: Int
+    var squared: Bool
+    var importance_word: Bool
+    var refusal: String
+    var classifier: Bool
+    var hops: List[Float64]
+
+    def __init__(out self):
+        self.block = 0
+        self.squared = False
+        self.importance_word = False
+        self.refusal = String("")
+        self.classifier = False
+        self.hops = List[Float64]()
+
+
+struct _Path(Movable):
+    """A dotted importance_getter resolved once (the Python door's `RfeDottedPath`)."""
+    var hops: List[Float64]
+    var refusal: String
+    var leaf_word: Bool
+    var forward_block: Int
+
+    def __init__(out self):
+        self.hops = List[Float64]()
+        self.refusal = String("")
+        self.leaf_word = False
+        self.forward_block = META_BLOCK_FORWARD
+
+
+def _hop(kind: Int, name: String, mut field: String) -> Int:
+    """bindings/member_rfe_boundary_door.mojo:283 `rfe_hop`, unchanged: the nested member a META kind's fitted
+    attribute `name` is (-1: the last) and the constructor field holding its unfitted estimator; -2: none."""
+    if (kind == META_RFE_CLASSIFIER or kind == META_RFE_REGRESSOR) and name == "estimator_":
+        field = String("estimator")
+        return 0
+    if (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR) and name == "best_estimator_":
+        field = String("estimator")
+        return 0
+    if (kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR) and name == "final_estimator_":
+        field = String("final_estimator")
+        return -1
+    return -2
+
+
+def _dotted(clone: MetaNested, getter: String) raises -> _Path:
+    """bindings/member_rfe_boundary_door.mojo:328 `rfe_dotted_path` (its words), one step deep over the nested META
+    `clone`: the step's leaf is the nested value of its field as the META was made (`SchemaNested`: class, family,
+    kind, kind-exact mask), its block by `rfe_member_source_named` (squared: the attribute path squares it)."""
+    var parts = getter.split(".")
+    var count = len(parts)
+    var step = String(parts[0])
+    var why = ("TypeError: mojolearn: RFE importance_getter '" + getter + "': '" + step + "' of " + clone.name
+               + " is not one fitted estimator RFE can follow natively (best_estimator_ of a search, estimator_ of an "
+               + "RFE, final_estimator_ of a stacking estimator)")
+    if clone.plan.family != MEMBER_FAMILY_ENSEMBLE:
+        raise Error(why)
+    var field = String("")
+    var at = _hop(clone.plan.kind, step, field)
+    if at < -1:
+        raise Error(why)
+    if count > 2:
+        raise Error(String(RFE_GETTER_DEPTH) + "'" + getter + "'")
+    var leaf = SchemaNested()
+    var found = False
+    for k in range(len(clone.keys)):  # small-loop(the nested META's named values, once per construction)
+        if (clone.keys[k] == field and clone.values[k].kind == SCHEMA_VALUE_ESTIMATOR
+                and len(clone.values[k].nested) > 0):
+            leaf = clone.values[k].nested[0].copy()
+            found = True
+    if not found:
+        raise Error(why)  # None (a default estimator): not one fitted estimator the step names, as in Python
+    var leaf_name = String(parts[count - 1])
+    var leaf_why = ("TypeError: mojolearn: RFE importance_getter '" + getter + "': " + leaf.name
+                    + " has no native member that fits and exports its fitted state")
+    if (leaf.family < 0 or leaf.family == MEMBER_FAMILY_ENSEMBLE
+            or (leaf.mask & (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT)) != (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT)):
+        raise Error(leaf_why)
+    var path = _Path()
+    var mask = leaf.mask
+    if (leaf.family == MEMBER_FAMILY_TREE or leaf.family == MEMBER_FAMILY_FOREST) and leaf_name == "feature_importances_":
+        # the leaf computes its importances when its importance word asks (core/forest_member_run.mojo
+        # `_capabilities`: MEMBER_CAN_IMPORTANCES with the word); the Python door asks the mask with the word set
+        mask |= MEMBER_CAN_IMPORTANCES
+        path.leaf_word = True
+    var source = rfe_member_source_named(leaf.family, leaf.kind, mask, leaf_name, leaf.name)
+    if source.block >= RFE_COMPUTED_BAYES_SIGMA:
+        raise Error("TypeError: mojolearn: RFE importance_getter '" + getter + "' is not one fitted estimator RFE can "
+                    + "follow natively (a computed attribute of a nested estimator)")
+    var plain = rfe_block_of(source.block)
+    path.hops = [Float64(at), Float64(plain)]
+    path.forward_block = META_BLOCK_FORWARD + (source.block - plain)
+    path.refusal = source.refusal.copy()
+    return path^
+
+
+def _rfe_leaf(mut clone: MetaNested, getter: String) raises -> _RfeBase:
+    """A LEAF estimator, the RFE door's raising admission (bindings/member_rfe_boundary_door.mojo:186-279)."""
+    var name = clone.name.copy()
+    if name == "Cholesky" or name == "HostCholesky":
+        # its fit(A) takes no y; scikit-learn's RFE calls fit(X, y) (:207-209)
+        raise Error("TypeError: Cholesky.fit() takes 2 positional arguments but 3 were given")
+    var family = clone.plan.family
+    var kind = clone.plan.kind
+    var base = _RfeBase()
+    if ((family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST)
+            and (getter == "auto" or getter == "feature_importances_")
+            and len(clone.plan.params) > META_LEAF_IMPORTANCE_WORD):
+        clone.plan.params[META_LEAF_IMPORTANCE_WORD] = 1.0
+        base.importance_word = True
+    # the mask of THIS kind with the word set (one state minted, asked and released), once per construction
+    var mask = member_kind_capabilities(clone.plan)
+    if ((mask & MEMBER_CAN_CLASSIFIER) != 0) != clone.classifier():
+        raise Error("TypeError: mojolearn: RFE: " + name + "'s native member kind and its estimator type disagree")
+    if (mask & MEMBER_CAN_FIT) == 0 or (mask & MEMBER_CAN_EXPORT) == 0:
+        raise Error("TypeError: mojolearn: RFE requires an estimator whose native member fits and exports its fitted "
+                    + "state; " + name + "'s does not")
+    var source = rfe_member_source_named(family, kind, mask, getter, name)
+    var p = clone.plan.params.copy()
+    if family == MEMBER_FAMILY_XCLUSTER and kind == 4 and getter == "cluster_centers_" and len(p) > 7 and p[7] != 0.0:
+        # an affinity='precomputed' AffinityPropagation publishes no cluster_centers_ (:249-254)
+        source = RfeSource(0, False, "AttributeError: '" + name + "' object has no attribute 'cluster_centers_'")
+    if (family == MEMBER_FAMILY_DISCRIMINANT and kind == 0 and getter == "covariance_" and len(p) > 5
+            and p[1] == 0.0 and p[5] == 0.0):
+        # LDA 'svd' without store_covariance (:259-262)
+        source = RfeSource(0, False, "AttributeError: '" + name + "' object has no attribute 'covariance_'")
+    if family == MEMBER_FAMILY_XDECOMP and kind == 14 and getter == "precision_" and len(p) > 5 and p[5] == 0.0:
+        # MinCovDet / EllipticEnvelope without store_precision (:263-265)
+        source = RfeSource(0, False, "AttributeError: 'NoneType' object has no attribute 'ndim'")
+    base.refusal = source.refusal.copy()
+    base.block = source.block
+    base.squared = source.squared
+    base.classifier = clone.classifier()
+    clone.mask = mask  # the store keeps the mask asked with the word (the Python admission's `base.mask`)
+    return base^
+
+
+def _rfe_meta(clone: MetaNested, getter: String) raises -> _RfeBase:
+    """A META estimator or a dotted getter (bindings/prep_select_native_door.mojo:116-191 `_rfe_meta_base`): its
+    kind-exact mask fits and exports; the classifier is the META kind's; a dotted path's hops (the leaf's importance
+    word in the clone's plan entry, `meta_plan_leaf_importances`), else the words a first round raises."""
+    var dotted = getter.find(".") >= 0
+    var path = _Path()
+    if dotted:
+        path = _dotted(clone, getter)
+    var words = ("TypeError: mojolearn: RFE requires an estimator whose native member fits and exports its fitted "
+                 + "state; " + clone.name + " has none")
+    var mask = clone.mask
+    if (dotted and clone.plan.family != MEMBER_FAMILY_ENSEMBLE) or (mask & MEMBER_CAN_FIT) == 0 or (
+            mask & MEMBER_CAN_EXPORT) == 0:
+        raise Error(words)
+    var base = _RfeBase()
+    base.classifier = (mask & MEMBER_CAN_CLASSIFIER) != 0
+    if dotted:
+        if path.leaf_word and not meta_plan_leaf_importances(clone.plan, path.hops):
+            raise Error(words)
+        base.refusal = path.refusal.copy()
+        base.block = path.forward_block
+        base.squared = True
+        base.hops = path.hops.copy()
+    elif getter == "auto":
+        base.refusal = String(RFE_NO_IMPORTANCES)
+    else:
+        base.refusal = "AttributeError: '" + clone.name + "' object has no attribute '" + getter + "'"
+    return base^
+
+
+def _rfe_counts(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> List[Float64]:
+    """bindings/member_rfe_boundary_door.mojo:422 `rfe_count_words`: [select kind, fraction, count, step is a
+    fraction, step value, step count]; int()'s refusals in Python's words, in the door's order."""
+    var nsel = _given(e, keys, values, String("n_features_to_select"))
+    var nsel_kind = RFE_SELECT_COUNT
+    var fraction = 0.0
+    var count = 0
+    if nsel.kind == SCHEMA_VALUE_NONE:
+        nsel_kind = RFE_SELECT_HALF
+    elif nsel.kind == SCHEMA_VALUE_FLOAT and nsel.number > 0.0 and nsel.number < 1.0:
+        nsel_kind = RFE_SELECT_FRACTION
+        fraction = nsel.number
+    else:
+        count = _py_int(nsel)
+    var step = _given(e, keys, values, String("step"))
+    var step_fraction = step.kind == SCHEMA_VALUE_FLOAT and step.number < 1.0
+    var step_value = 0.0
+    var step_count = 0
+    if step_fraction:
+        step_value = step.number
+    else:
+        step_count = _py_int(step)
+    var words: List[Float64] = [Float64(nsel_kind), fraction, Float64(count), 1.0 if step_fraction else 0.0,
+                                step_value, Float64(step_count)]
+    return words^
+
+
+def _rfe_weights_words(clone: MetaNested, mask: Int, classifier: Bool) -> String:
+    """The words RFE.fit raises for sample_weight its estimator's member does not read
+    (bindings/member_rfe_boundary_door.mojo:597-612 `rfe_member_fit_params`): a forest or tree regressor's (its fit
+    door refuses the pair), else the estimator's class; empty when the member reads sample weights. Raised by the
+    RFE kind's FIT (core/ensemble_member.mojo `_rfe_check`, SHARED NEED 7 of audit-p3-e1d)."""
+    if (mask & MEMBER_CAN_SAMPLE_WEIGHT) != 0:
+        return String("")
+    if (clone.plan.family == MEMBER_FAMILY_FOREST or clone.plan.family == MEMBER_FAMILY_TREE) and not classifier:
+        return String("NotImplementedError: sample_weight is not implemented together with oob_score or a tree-ID shard")
+    return "NotImplementedError: mojolearn: RFE: " + clone.name + "'s native member fit reads no sample_weight"
+
+
+def _rfe_cw_dict(clone: MetaNested) -> String:
+    """C_PENDING (refused at construction, never fitted differently): a classifier estimator made with a class_weight
+    DICT. The Python door reads its table over the labels the RFE fit encodes (bindings/member_rfe_boundary_door.mojo
+    `rfe_plan_labels` :520-526, `member_cw_fill_plan`); the C nested state keeps the dict keyed by the user's labels,
+    matched by the host fit (core/schema/*.json "dict_keys": "labels"), which the RFE kind's rounds do not run.
+    Empty otherwise. Once per construction."""
+    for k in range(len(clone.keys)):  # small-loop(the nested estimator's named values, once per construction)
+        if clone.keys[k] == "class_weight" and clone.values[k].kind == SCHEMA_VALUE_DICT:
+            return ("NotImplementedError: mojolearn core C API: RFE does not yet read its estimator " + clone.name
+                    + "'s class_weight dict over the labels its fit encodes (bindings/member_rfe_boundary_door.mojo "
+                    + "`rfe_plan_labels`) (c_pending): give class_weight None or 'balanced'")
+    return String("")
+
+
+def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+               mut nested: List[MetaNested]) raises -> MemberPlan:
+    """THE RFE KIND's admission (module note; bindings/member_ensemble_boundary_door.mojo:6889-6974 `_admit_rfe`).
+
+    WHEN (audit-p3-e1d): every refusal the Python RFE raises at FIT is raised by the C state's FIT in the same place:
+    a value that is not an estimator by the schema's fit stage (core/schema/ensemble_select.json `estimator`, before
+    X; the plan here is a placeholder whose FIT refuses first, `meta_plan_refuse`), int() of n_features_to_select /
+    step after X (META_RFE_DOOR_COUNTS), the estimator's admission after step's check (META_RFE_DOOR_STEP), and the
+    sample_weight words of an estimator that reads none (`_rfe_weights_words`): core/ensemble_member.mojo
+    `meta_plan_rfe_door` / `_rfe_check` (SHARED NEED 7). Only the C ABI's own words raise here (a stale or foreign
+    handle: `meta_nested_of_handle`; a class_weight dict: c_pending)."""
+    var estimator = _given(e, keys, values, String("estimator"))
+    if estimator.kind != SCHEMA_VALUE_ESTIMATOR:
+        # the schema's fit stage refuses it before X in bindings/prep_native_estimator_door.mojo:83
+        # `prep_estimator_admit`'s words; this placeholder holds no member and its FIT raises the same words first
+        var none = List[MetaNested]()
+        var placeholder = meta_admit_plan(META_RFE_REGRESSOR, 0.0, 0, 0, False, none, List[Float64](), List[Int](),
+                                          List[Float64](length=META_RFE_WORDS, fill=0.0), List[List[Int32]](),
+                                          List[List[Int32]]())
+        try:
+            meta_plan_refuse(meta_admit_handle(placeholder),
+                             "TypeError: mojolearn: RFE requires a mojolearn estimator; got " + _type_name(estimator),
+                             False)
+        except error:
+            meta_admit_release(placeholder)
+            raise error^
+        return placeholder^  # its device-work address: `meta_admit_plan`'s (lane p3-e0b)
+    var g = _given(e, keys, values, String("importance_getter"))
+    # a getter that is not a str is refused by its fit stage (core/schema/ensemble_select.json), in the door's words
+    var getter = g.text.copy() if g.kind == SCHEMA_VALUE_TEXT else String("auto")
+    var door = String("")
+    var door_at = 0
+    var words = List[Float64](length=6, fill=0.0)
+    try:
+        words = _rfe_counts(e, keys, values)
+    except error:
+        door = String(error)  # int()'s words, raised by FIT after X, before n_features_to_select is resolved
+        door_at = META_RFE_DOOR_COUNTS
+    var clone = meta_nested_of_handle(Int(estimator.integer))
+    var cw = _rfe_cw_dict(clone)
+    if cw.byte_length() > 0:
+        meta_nested_release(clone)
+        raise Error(cw)
+    var base = _RfeBase()
+    base.classifier = clone.classifier()
+    try:
+        if clone.plan.family == MEMBER_FAMILY_ENSEMBLE or getter.find(".") >= 0:
+            base = _rfe_meta(clone, getter)
+        else:
+            base = _rfe_leaf(clone, getter)
+    except error:
+        # the estimator's admission words, raised by FIT after step's check (the door's `_rfe_member` :262-270
+        # follows `rfe_step_count` :655); int()'s words, when there are any, come first
+        if door_at == 0:
+            door = String(error)
+            door_at = META_RFE_DOOR_STEP
+    var weights = _rfe_weights_words(clone, clone.mask, base.classifier)
+    var entries = meta_route_entries()
+    var run = entries.prep
+    words.append(Float64(base.block))
+    words.append(1.0 if base.squared else 0.0)
+    words.append(1.0 if base.importance_word else 0.0)
+    words.append(1.0 if xprep_r3("work") else 0.0)
+    words.append(1.0 if (run.dev_store and run.has_ranges) else 0.0)
+    var kind = META_RFE_CLASSIFIER if base.classifier else META_RFE_REGRESSOR
+    nested.append(clone^)
+    # the plan store entry adopts the clone's own clones (a nested META's); on a raise everything is released
+    var plan = meta_admit_plan(kind, 0.0, 0, 0, False, nested, List[Float64](), List[Int](), words^,
+                               List[List[Int32]](), List[List[Int32]]())
+    try:
+        meta_plan_rfe(meta_admit_handle(plan), run, base.refusal.copy(), base.hops.copy())
+        # the Python fit's words for the values this construction took, raised by FIT where the door raises them
+        # (core/ensemble_member.mojo `meta_plan_rfe_door`, SHARED NEED 7 of audit-p3-e1d)
+        meta_plan_rfe_door(meta_admit_handle(plan), door^, door_at, weights^)
+    except error:
+        meta_admit_release(plan)
+        raise error^
+    # THE DEVICE-WORK LOCK: set by core/meta_admit.mojo `meta_admit_plan` for every META kind (lane p3-e0b)
+    return plan^
+
+
+# ---------------------------------------------------------------- IterativeImputer
+def _code(v: SchemaValue, spellings: List[String]) -> Int:
+    """The index of a text value among `spellings` (0 when it is none of them: its fit stage refuses it)."""
+    if v.kind != SCHEMA_VALUE_TEXT:
+        return 0
+    for s in range(len(spellings)):  # small-loop(a param's spellings)
+        if spellings[s] == v.text:
+            return s
+    return 0
+
+
+def _bound_words(v: SchemaValue, default: Float64, mut words: List[Float64]):
+    """min_value / max_value (bindings/prep_iterimp_native_door.mojo:218 `_per_bound`): a list or array as given
+    (count, then its values), else one number for every column (-1, then the number)."""
+    if v.kind == SCHEMA_VALUE_NUMBERS or v.kind == SCHEMA_VALUE_ARRAY:
+        words.append(Float64(len(v.numbers)))
+        for k in range(len(v.numbers)):  # small-loop(the per-column bounds, once per construction)
+            words.append(v.numbers[k])
+        return
+    words.append(-1.0)
+    words.append(default if v.kind == SCHEMA_VALUE_NONE else _number(v, default))
+
+
+def _iterimp_pending(clone: MetaNested) -> String:
+    """C_PENDING of a supplied IterativeImputer estimator (audit-p3-e1d; refused at construction, never run
+    differently): (1) a DecisionTree* with splitter='random': the Python door fits each step on the tree's inner
+    one-tree ExtraTrees forest (bindings/prep_iterimp_native_door.mojo `_member` :781-795, `forest_dt_random_inner`;
+    `_held_steps` :1296-1306 predicts through it), while the C clone is the tree's own member; that the two give the
+    same bits is not established (lane E1b refuses the same base for AdaBoost, core/meta_admit_boost.mojo); (2) a
+    classifier made with a class_weight DICT: the door reads its KEYED tail over each step's values
+    (`member_cw_fill_keyed` :831-838), the C nested state keeps the dict keyed by the user's labels for the host
+    fit, which the steps do not run. Empty otherwise. Once per construction."""
+    for k in range(len(clone.keys)):  # small-loop(the nested estimator's named values, once per construction)
+        if (clone.plan.family == MEMBER_FAMILY_TREE and clone.keys[k] == "splitter"
+                and clone.values[k].kind == SCHEMA_VALUE_TEXT and clone.values[k].text == "random"):
+            return ("NotImplementedError: mojolearn core C API: IterativeImputer does not yet take a " + clone.name
+                    + " with splitter='random' (c_pending: the Python route fits each step on its inner ExtraTrees "
+                    + "forest, bindings/prep_iterimp_native_door.mojo `_member`; the C steps would fit the tree's own "
+                    + "member, not yet shown to give the same bits)")
+        if clone.keys[k] == "class_weight" and clone.values[k].kind == SCHEMA_VALUE_DICT:
+            return ("NotImplementedError: mojolearn core C API: IterativeImputer does not yet read its estimator "
+                    + clone.name + "'s class_weight dict over each step's values (c_pending: "
+                    + "bindings/prep_iterimp_native_door.mojo `member_cw_fill_keyed`): give class_weight None or "
+                    + "'balanced'")
+    return String("")
+
+
+def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                   mut nested: List[MetaNested]) raises -> MemberPlan:
+    """The C IterativeImputer's plan (module note): core/meta_iterimp_owner.mojo's entry on this library's Prep route,
+    its NEW words from the finals."""
+    var words = List[Float64](length=II_OWNER_HEAD, fill=0.0)
+    words[II_OWNER_KIND] = Float64(META_ITERIMP)
+    words[II_OWNER_FAMILY] = -1.0
+    words[II_OWNER_INDEX] = -1.0
+    var tail = List[Float64]()
+    var estimator = _given(e, keys, values, String("estimator"))
+    if estimator.kind == SCHEMA_VALUE_ESTIMATOR:
+        var clone = meta_nested_of_handle(Int(estimator.integer))
+        if clone.plan.family == MEMBER_FAMILY_ENSEMBLE:
+            var name = clone.name.copy()
+            meta_nested_release(clone)
+            raise Error(String(ITERIMP_NESTED_META) + name)
+        var pending = _iterimp_pending(clone)
+        if pending.byte_length() > 0:
+            meta_nested_release(clone)
+            raise Error(pending)
+        words[II_OWNER_FAMILY] = Float64(clone.plan.family)
+        words[II_OWNER_NESTED_KIND] = Float64(clone.plan.kind)
+        words[II_OWNER_INDEX] = Float64(clone.index)
+        words[II_OWNER_MASK] = Float64(clone.mask)
+        tail = clone.plan.params.copy()
+        nested.append(clone^)
+    # missing_values (`_missing_mark`): None and NaN mark NaN entries, a number marks itself
+    var missing = _given(e, keys, values, String("missing_values"))
+    var value = nan[DType.float64]()
+    if missing.kind != SCHEMA_VALUE_NONE:
+        value = _number(missing, nan[DType.float64]())
+    if not isnan(value):
+        words[II_OWNER_MARK] = 1.0
+        words[II_OWNER_MISSING] = value
+    words[II_OWNER_POSTERIOR] = 1.0 if _truthy(_given(e, keys, values, String("sample_posterior"))) else 0.0
+    var max_iter = _given(e, keys, values, String("max_iter"))
+    words[II_OWNER_MAX_ITER] = Float64(Int(max_iter.integer)) if max_iter.kind == SCHEMA_VALUE_INT else 0.0
+    words[II_OWNER_TOL] = _number(_given(e, keys, values, String("tol")), 0.0)
+    var nnf = _given(e, keys, values, String("n_nearest_features"))
+    if nnf.kind == SCHEMA_VALUE_NONE:
+        words[II_OWNER_NNF] = -1.0
+    else:
+        var count = _number(nnf, 1.0)  # a float or a str is refused by its fit stage; read leniently here
+        words[II_OWNER_NNF] = Float64(Int(count)) if not (isnan(count) or isinf(count)) else 1.0
+    var strategies: List[String] = ["mean", "median", "most_frequent", "constant"]
+    var strategy = _code(_given(e, keys, values, String("initial_strategy")), strategies)
+    words[II_OWNER_STRATEGY] = Float64(strategy)
+    if strategy == IMP_CONSTANT:
+        var fill = _given(e, keys, values, String("fill_value"))
+        if fill.kind != SCHEMA_VALUE_TEXT:
+            words[II_OWNER_FILL] = _number(fill, 0.0)
+    var orders: List[String] = ["ascending", "descending", "roman", "arabic", "random"]
+    words[II_OWNER_ORDER] = Float64(_code(_given(e, keys, values, String("imputation_order")), orders))
+    words[II_OWNER_SKIP] = 1.0 if _truthy(_given(e, keys, values, String("skip_complete"))) else 0.0
+    # random_state (`_seed64`): (0 if None else int(value)) modulo 2**64, low and high 32 bits
+    var seed = _given(e, keys, values, String("random_state"))
+    var integer = Int64(0)
+    if seed.kind == SCHEMA_VALUE_INT or seed.kind == SCHEMA_VALUE_BOOL:
+        integer = seed.integer
+    elif seed.kind == SCHEMA_VALUE_FLOAT or seed.kind == SCHEMA_VALUE_TEXT:
+        var number = _number(seed, 0.0)
+        integer = Int64(Int(number)) if not (isnan(number) or isinf(number)) else Int64(0)
+    var bits = bitcast[DType.uint64](integer)
+    words[II_OWNER_SEED_LO] = Float64(Int(bits & 0xFFFFFFFF))
+    words[II_OWNER_SEED_HI] = Float64(Int(bits >> 32))
+    words[II_OWNER_INDICATOR] = 1.0 if _truthy(_given(e, keys, values, String("add_indicator"))) else 0.0
+    words[II_OWNER_KEEP_EMPTY] = 1.0 if _truthy(_given(e, keys, values, String("keep_empty_features"))) else 0.0
+    # the initial SimpleImputer's route words on this library (fam2f's SimpleImputer row: word 1 its strategy, then
+    # 4 the radix median, 5 the blocked statistics, 9 the R3 work region)
+    var route_words = List[Float64](length=10, fill=0.0)
+    route_words[1] = Float64(strategy)
+    fam2f_route_words(MEMBER_FAMILY_PREP, PREP_KIND_IMPUTER, route_words)
+    words[II_OWNER_QSELECT] = route_words[4]
+    words[II_OWNER_STATS] = route_words[5]
+    words[II_OWNER_WORK] = route_words[9]
+    var prep = member_route(MEMBER_FAMILY_PREP, PREP_KIND_IMPUTER, MEMBER_ROUTE_DEVICE_DEFAULT,
+                            MEMBER_ROUTE_MODE_DEFAULT, -1)
+    words[II_OWNER_REGION] = 1.0 if (prep.route.flags & PREP_ROUTE_OUT) != 0 else 0.0
+    words.append(Float64(len(tail)))
+    for k in range(len(tail)):  # small-loop(the supplied estimator's NEW words, once per construction)
+        words.append(tail[k])
+    _bound_words(_given(e, keys, values, String("min_value")), -inf[DType.float64](), words)
+    _bound_words(_given(e, keys, values, String("max_value")), inf[DType.float64](), words)
+    var plan = MemberPlan()
+    plan.family = MEMBER_FAMILY_ENSEMBLE
+    plan.kind = META_ITERIMP
+    plan.route = prep.route
+    plan.member = MemberRef(EntryRef(meta_iterimp_owner_v1, 0), II_OWNER_CAPABILITIES, prep.member.work)
+    plan.params = words^
+    return plan^
