@@ -225,7 +225,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     if n <= 0:
         raise Error("mojolearn metrics: an empty curve has no thresholds")
     var flags = fn_mapped(lab.codes, fn_flag_table(lab.classes, pos))
-    var res =FnOut()
+    var res = FnOut()
     var counts: Array[Int, 2] = [0, 0]
     var totals: Array[Float64, 2] = [0.0, 0.0]
     var outs: Array[Int, 6] = [a[FA_OUT0], a[FA_OUT1], a[FA_OUT2], 0, 0, 0]

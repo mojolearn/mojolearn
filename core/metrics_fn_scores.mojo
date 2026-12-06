@@ -228,7 +228,7 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
         raise error^
     cluster_free_run(entry, handle)
     _ = len(flags)  # read through its address above
-    var res =FnOut()
+    var res = FnOut()
     res.f64("score", Float64(result[0]))
     _ = result
     return res.mint()
@@ -254,7 +254,7 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var multiclass = lab.classes.count() > 2 or (_two_d(q) and k > 2)
     if has_fpr and not (max_fpr > 0 and max_fpr <= 1):
         raise Error("Expected max_fpr in range (0, 1], got: " + _fpr_text(f))
-    var res =FnOut()
+    var res = FnOut()
     # another average (not None and none of the spellings) is marked in FF_ZD_NUMBER by the schema
     var avg_other = f[FF_ZD_NUMBER] != 0.0
     if not multiclass:
@@ -388,7 +388,7 @@ def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop:
     var thr = plan.scratch(n)
     plan.stage_op("bin_curve", 1, [s_off, 1, p_off, w_off, n, order, fps, tps, thr, cnt, MC_NONE, 0, 0, 0])
     var head = plan.want(plan.alloc(6), 6, -1, 1)
-    var res =plan.alloc(6 * (n + 1))
+    var res = plan.alloc(6 * (n + 1))
     for b in range(3):  # driver-loop: over the three output arrays
         _ = plan.want(res + 2 * b * (n + 1), 2 * (n + 1), head, 2)
     plan.stage_op("curve_out", 1, [_CO_PR, n, fps, tps, thr, cnt, 1 if drop else 0, res, head])
@@ -402,7 +402,7 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     var n = q[FI_N]
     var caller = String("precision_recall_curve")
     var drop = q[FI_FORM] != 0
-    var res =FnOut()
+    var res = FnOut()
     if drop or a[FA_WEIGHTS] != 0:
         # `_pr_options`: `mc_targets`, the multiclass and pos_label rules, `_scores(ndim 1)`, the weights
         var lab = _targets(a, q, caller)
@@ -498,7 +498,7 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var lab = _targets(a, q, caller)
     var route = fn_route(a, q)
     var score: Array[Float64, 1] = [0.0]
-    var res =FnOut()
+    var res = FnOut()
     # the float form of pos_label (FF_PARAM2 2.0): integral -> that int; else no label equals it
     var float_pos = f[FF_PARAM2] == 2.0
     var pos_value = f[FF_PARAM]
@@ -606,7 +606,7 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
     if nc != n_score:
         raise Error("Number of classes in 'y_true' (" + String(nc) + ") not equal to the number of "
                     + "classes in 'y_score' (" + String(n_score) + ").")
-    var res =FnOut()
+    var res = FnOut()
     if k >= nc:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "'k' (" + String(k) + ") greater than or equal to 'n_classes' ("
                    + String(nc) + ") will result in a perfect score and is therefore meaningless.")
@@ -701,7 +701,7 @@ def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
     var k = 0
     var binary = _proba(a, q, caller, codes, k)
     var n = q[FI_N]
-    var res =FnOut()
+    var res = FnOut()
     if n < 2:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "D^2 score is not well-defined with less than two samples.")
         res.f64("score", _NAN)

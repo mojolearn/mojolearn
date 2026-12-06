@@ -301,7 +301,7 @@ def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
     var zd = fn_zero_division(f, True, _ZD_TEXT)
     var pair = _pair(a, q, caller)
     var avg = q[FI_AVERAGE]
-    var res =FnOut()
+    var res = FnOut()
     var chosen = _set_wise(a, q, pair, avg, caller, res)
     var rank = List[Int32]()
     var order = fn_order(chosen, pair.present, rank)
@@ -346,7 +346,7 @@ def _jaccard(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var zd = fn_zero_division(f, True, _ZD_TEXT)
     var pair = _pair(a, q, caller)
     var avg = q[FI_AVERAGE]
-    var res =FnOut()
+    var res = FnOut()
     var chosen = _set_wise(a, q, pair, avg, caller, res)
     var k = chosen.count()
     var rank = List[Int32]()
@@ -386,7 +386,7 @@ def _present_run(a: FnWords, q: FnWords, caller: String, program: Int, zd: Int,
 def _balanced(a: FnWords, q: FnWords) raises -> Int:
     var head = _Head()
     var got = _present_run(a, q, "balanced_accuracy_score", CLS_BALANCED, 1 if q[FI_FORM] != 0 else 0, head)
-    var res =FnOut()
+    var res = FnOut()
     if head.i32(1) != got[1]:
         res.notice(FN_NOTICE_USER, "y_pred contains classes not in y_true")
     res.f64("score", head.f64(2))
@@ -416,7 +416,7 @@ def _zero_one(a: FnWords, q: FnWords) raises -> Int:
     unweighted (an I64 field), the weighted sum otherwise (a float)."""
     var head = _Head()
     var weighted = _present_run(a, q, "zero_one_loss", CLS_COUNT, 0, head)[0]
-    var res =FnOut()
+    var res = FnOut()
     if q[FI_FORM] != 0:
         if head.i32(0) != 0:
             raise Error("ZeroDivisionError: " + ("float division by zero" if weighted else "division by zero"))
@@ -443,7 +443,7 @@ def _mlcm(a: FnWords, q: FnWords) raises -> Int:
     var t = List[Int32]()
     var p = List[Int32]()
     fn_pair_codes(pair, rank, t, p)
-    var res =FnOut()
+    var res = FnOut()
     var matrix = res.cube("matrix", MEMBER_F64 if pair.w != 0 else MEMBER_I64, k, 2, 2)
     var head = _Head()
     _run(a, q, CLS_MLCM, t, p, pair.w, order.count(), k, 0, 0, 0, 0.0, 0, head, matrix, 0, 0, 0)
@@ -479,7 +479,7 @@ def _kappa(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var head = _Head()
     _run(a, q, CLS_KAPPA, t, p, pair.w, k, k, 0, 0, 0, 0.0, wm, head, 0, 0, 0, 0)
     var flags = head.i32(0)
-    var res =FnOut()
+    var res = FnOut()
     if flags & 1:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "`y2` contains no labels that are present in both `y1` and `labels`.")
         res.f64("score", f[FF_PARAM])
@@ -522,7 +522,7 @@ def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var head = _Head()
     _run(a, q, CLS_CLR, t, p, pair.w, k, k, 0, 0, 0, 0.0, 0, head, 0, 0, 0, 0)
     var flags = head.i32(0)
-    var res =FnOut()
+    var res = FnOut()
     if flags & 1:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "No samples of the positive class are present in `y_true`.")
         res.f64("positive_likelihood_ratio", _NAN)
@@ -587,7 +587,7 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                         + String(q[FI_NAMES_COUNT]) + ". Try specifying the labels parameter")
     var zd = fn_zero_division(f, True, _ZD_TEXT)
     var pair = fn_pair_of(t0^, p0^, a[FA_WEIGHTS], caller)
-    var res =FnOut()
+    var res = FnOut()
     # `_set_wise_labels(pair, None, chosen, 1, ...)`: pos_label 1 never warns; labels read (their refusals) here
     var sel = fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], pair.kind_text(), pair.present)
     var micro_is_accuracy = True
@@ -737,7 +737,7 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     core/metrics_entry_table.mojo): a float; False: the COUNT program over the pair's present labels
     (`accuracy_count`, `mc_pair`'s words): Python's int unweighted (an I64 field), the weighted sum otherwise."""
     var n = q[FI_N]
-    var res =FnOut()
+    var res = FnOut()
     if q[FI_FORM] == 0:
         var pair = _pair(a, q, "accuracy_score")
         var t = List[Int32]()
@@ -819,7 +819,7 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
     var t = List[Int32]()
     var p = List[Int32]()
     fn_pair_codes(pair, rank, t, p)
-    var res =FnOut()
+    var res = FnOut()
     if weighted:
         # `_confusion_weighted_run`: mode 1 'all', 2 'true', 3 'pred', 4 none
         var mode = 4 if norm == 0 else (2 if norm == 1 else (3 if norm == 2 else 1))
@@ -891,7 +891,7 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
     var avg = q[FI_AVERAGE]
     var n = q[FI_N]
     var avg_other = f[FF_PARAM2] != 0.0
-    var res =FnOut()
+    var res = FnOut()
     if a[FA_WEIGHTS] != 0:
         # `_prf_weighted`: `_zero_division_value` first, then `mc_pair`, then `_set_wise_labels` (its average words)
         var caller = String("precision_recall_fscore_support")

@@ -312,7 +312,7 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var name = FnClasses(True)
         name.append_text(a[FA_POS_TEXT], q[FI_POS_LENGTH])
         code = contingency_dtype_code(name.item_text(0, False))
-    var res =FnOut()
+    var res = FnOut()
     if has_eps or code < 0:
         # the counts (int64), or counts + eps (float64), written in place by the program (the door's own array)
         var dst = res.matrix("matrix", MEMBER_F64 if has_eps else MEMBER_I64, ka, kb)
@@ -333,7 +333,7 @@ def _pair_confusion(a: FnWords, q: FnWords) raises -> Int:
     var ca = _empty_lab()
     var cb = _empty_lab()
     _clusterings(a, q, "pair_confusion_matrix", ca, cb)
-    var res =FnOut()
+    var res = FnOut()
     var dst = res.matrix("matrix", MEMBER_I64, 2, 2)
     _cluster_run(a, q, CLU_PAIR, ca, cb, False, 0.0, 0, 0, dst)
     return res.mint()

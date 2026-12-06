@@ -127,7 +127,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
         table = mo_str_uniform and q[FI_FORM] != 0 and column
     else:
         table = not weighted and mo_str_uniform and column
-    var res =FnOut()
+    var res = FnOut()
     var name = String("score") if op == FN_R2 else String("loss")
     if table:
         _table_side(a, q, True, op != FN_R2)
