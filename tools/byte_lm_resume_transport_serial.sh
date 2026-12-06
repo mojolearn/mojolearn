@@ -13,7 +13,7 @@ vendor=${MOJOLEARN_BYTE_LM_EXPECT_VENDOR:?}
 case "$vendor" in cuda) guard=tools/nvidia_serial_guard.py ;; hip) guard=tools/amd_serial_guard.py ;; *) exit 2 ;; esac
 PY=${MOJOLEARN_PYTHON:?}
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2
-export MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2 MOJOLEARN_COMPILE_JOBS=2
+export MAX_JOBS=2 CMAKE_BUILD_PARALLEL_LEVEL=2 MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1}
 active=
 cleanup() {
     status=$?

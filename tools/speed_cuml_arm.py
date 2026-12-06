@@ -337,7 +337,7 @@ class Fixture:
         if not os.path.exists(self.path):
             raise RuntimeError(
                 "no fixture dump at %s. Run: MOJOLEARN_SPEED_DUMP=%s "
-                "MOJOLEARN_SPEED_LANE=%s pixi run mojo run -I . "
+                "MOJOLEARN_SPEED_LANE=%s pixi run mojo run -j 1 -I . "
                 "bench/speed/classical_speed_main.mojo" % (self.path, d, lane))
         self.params = {}
         self.arrays = {}

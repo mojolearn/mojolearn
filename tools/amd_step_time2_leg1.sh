@@ -102,7 +102,7 @@ find "$OUT/prof/trace" -name '*kernel_trace*.csv' -exec gzip -9 {} \; 2>/dev/nul
 # ---- 5. identity: every device binding, the GEMM checks, the lanes ----
 n=0
 for f in estimators linalg training transformer embedding kernel_methods gp svm mixture metrics preprocessing resample solver rf gbdt trees hdbscan ivf mamba arima tsa; do
-    ( t0=$(date +%s); MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=2 sh bindings/build_$f.sh > "$OUT/builds/$f.log" 2>&1
+    ( t0=$(date +%s); MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1} sh bindings/build_$f.sh > "$OUT/builds/$f.log" 2>&1
       say "build $f exit=$? secs=$(( $(date +%s) - t0 ))" ) &
     n=$((n + 1))
     if [ $((n % 4)) -eq 0 ]; then wait; fi

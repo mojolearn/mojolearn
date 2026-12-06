@@ -40,7 +40,7 @@ MOJOLEARN_SKIP_BUILD_GATE=1 sh bindings/build.sh > "$OUT/builds/base.log" 2>&1
 say "build base exit=$? secs=$(( $(date +%s) - t0 ))"
 n=0
 for f in estimators linalg training transformer embedding kernel_methods gp svm mixture metrics preprocessing resample solver rf gbdt trees hdbscan ivf mamba arima tsa; do
-    ( t0=$(date +%s); MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=4 sh bindings/build_$f.sh > "$OUT/builds/$f.log" 2>&1
+    ( t0=$(date +%s); MOJOLEARN_SKIP_BUILD_GATE=1 MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1} sh bindings/build_$f.sh > "$OUT/builds/$f.log" 2>&1
       say "build $f exit=$? secs=$(( $(date +%s) - t0 ))" ) &
     n=$((n + 1))
     if [ $((n % 8)) -eq 0 ]; then wait; fi

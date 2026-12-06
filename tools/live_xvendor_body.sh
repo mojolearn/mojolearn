@@ -56,7 +56,7 @@ run portable_math env PYTHONPATH=/root/mojolearn/bindings/portable_math \
 for b in build build_byte_lm; do
     # shellcheck disable=SC2086  # $BINCACHE is one word or three, split on purpose
     run "$b" env MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1 \
-        MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-8}" $BINCACHE "bindings/$b.sh"
+        MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}" $BINCACHE "bindings/$b.sh"
 done
 sha256sum bindings/mojolearn/identical/_mojolearn_byte_lm.so >> "$G" 2>&1
 pixi run python -c 'import numpy' > /dev/null 2>&1 || pixi run python -m pip install numpy > "$OUT/logs/numpy.log" 2>&1

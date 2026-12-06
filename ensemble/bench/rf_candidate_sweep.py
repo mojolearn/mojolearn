@@ -59,7 +59,8 @@ def main() -> None:
             defines = list(VARIANTS[variant])
             if mode == "identical":
                 defines.append("MOJOLEARN_NUMERIC_IDENTICAL")
-            cmd = ["tools/with_build_lock.sh", "pixi", "run", "mojo", "build", "-I", "."]
+            cmd = ["tools/with_build_lock.sh", "pixi", "run", "mojo", "build",
+                   "-j", __import__("os").environ.get("MOJOLEARN_COMPILE_JOBS") or "1", "-I", "."]
             for define in defines:
                 cmd += ["-D", define + "=1"]
             cmd += ["ensemble/bench/rf_bench.mojo", "-o", str(out / key)]

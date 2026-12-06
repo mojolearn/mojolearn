@@ -15,7 +15,7 @@ BASE=${BASE:-/root/ps-base}
 OUT=${1:-/root/ev-py-sequence/$(date -u +%Y%m%dT%H%M%SZ)}
 STAGES=${2:-"lanes bench tests"}
 mkdir -p "$OUT"
-export MOJOLEARN_BUILD_LOCK_HELD=1 MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-4}
+export MOJOLEARN_BUILD_LOCK_HELD=1 MOJOLEARN_COMPILE_JOBS=${MOJOLEARN_COMPILE_JOBS:-1}  # one compiler thread per unit (AGENTS.md "Compiles", 2026-12-06)
 PIXI=$(command -v pixi || echo ~/.pixi/bin/pixi)
 LANES=${LANES:-sequence-lstm,sequence-gru,sequence-rmsprop,sequence-adagrad,sequence-autoarima,sequence-stl,sequence-var,sequence-mlp,sequence-rnn,sequence-lion,sequence-adafactor,sequence-lamb,sequence-adamax,sequence-nadam,sequence-lr-schedulers,sequence-layernorm,sequence-theta,sequence-croston,sequence-ets,sequence-garch,sequence-prophet,sequence-moe,arima,arima-011,arima-seasonal-c,arima-exog,arima-exog-seasonal,holtwinters,holtwinters-multiplicative,kpss}
 echo "$(date -u +%FT%TZ) $(hostname) NEW $(git rev-parse --short HEAD) BASE $BASE_REV out $OUT stages $STAGES"

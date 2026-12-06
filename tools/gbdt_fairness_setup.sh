@@ -19,7 +19,7 @@ mkdir -p "$L"
 cd "$R" || exit 9
 export PATH="$HOME/.pixi/bin:$PATH"
 export MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_SKIP_BUILD_GATE=1
-export MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-8}"
+export MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}"  # one compiler thread per unit (AGENTS.md "Compiles", 2026-12-06)
 note() { echo "$* $(date -u +%H:%M:%S)" | tee -a "$OUT/setup.txt"; }
 
 note start commit="$(cat "$R/SHIPPED_COMMIT.txt" 2>/dev/null)"
