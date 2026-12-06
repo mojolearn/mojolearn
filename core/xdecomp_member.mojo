@@ -2916,6 +2916,12 @@ def _is_mani(kind: Int) -> Bool:
             or kind == XDECOMP_KIND_CMDS)
 
 
+@always_inline
+def _mani_components_word8(kind: Int) -> Bool:
+    """n_components is NEW word [8] of Isomap and MDS, word [6] of LocallyLinearEmbedding and ClassicalMDS."""
+    return kind == XDECOMP_KIND_ISOMAP or kind == XDECOMP_KIND_MDS
+
+
 def _mani_count(slot: _Slot) -> Int:
     if slot[].kind() == XDECOMP_KIND_ISOMAP:
         return _ISO_MATS
@@ -3906,12 +3912,14 @@ def _outputs(call: _Call) raises:
                 member_unsupported("LatentDirichletAllocation", asked_first)
             call[].out_cols = Int(words[1])
             return
-        if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS or kind == XDECOMP_KIND_ALS:
+        if kind == XDECOMP_KIND_ALS:
             member_unsupported(_kind_name(kind), asked_first)
         if _is_mani(kind):
+            # MDS / ClassicalMDS (lane cfix-e): no transform, but fit_transform (a FIT with fit_output TRANSFORM)
+            # writes the embedding, so TRANSFORM's width is asked for it, as of Isomap and LLE
             if asked_first != MEMBER_OP_TRANSFORM:
                 member_unsupported(_kind_name(kind), asked_first)
-            call[].out_cols = Int(words[8]) if kind == XDECOMP_KIND_ISOMAP else Int(words[6])
+            call[].out_cols = Int(words[8]) if _mani_components_word8(kind) else Int(words[6])
             return
         if asked_first == MEMBER_OP_INVERSE_TRANSFORM:
             call[].out_cols = call[].x.cols
@@ -3942,15 +3950,16 @@ def _outputs(call: _Call) raises:
             member_unsupported(_name(slot), asked)
         call[].out_cols = slot[].count if slot[].fitted else Int(slot[].words[1])
         return
-    if slot[].kind() == XDECOMP_KIND_MDS or slot[].kind() == XDECOMP_KIND_CMDS or slot[].kind() == XDECOMP_KIND_ALS:
+    if slot[].kind() == XDECOMP_KIND_ALS:
         member_unsupported(_name(slot), asked)
     if _is_mani(slot[].kind()):
+        # MDS / ClassicalMDS: fit_transform's embedding width (no transform; the call itself refuses one)
         if asked != MEMBER_OP_TRANSFORM:
             member_unsupported(_name(slot), asked)
         if slot[].fitted:
             call[].out_cols = slot[].count
         else:
-            call[].out_cols = Int(slot[].words[8]) if slot[].kind() == XDECOMP_KIND_ISOMAP else Int(slot[].words[6])
+            call[].out_cols = Int(slot[].words[8]) if _mani_components_word8(slot[].kind()) else Int(slot[].words[6])
         return
     if _is_kit(slot[].kind()):
         var held_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
