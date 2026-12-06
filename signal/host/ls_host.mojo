@@ -4,15 +4,15 @@
 the host cores, the device kernels' bodies (signal/device/ls_device.mojo), so every word is the device's.
   preparation    one unit (serial by nature: fixed-order sums)
   periodogram    one unit per frequency (independent)
-  model          the fit at the one frequency (one unit), then one unit per fit time
+  model          the fit at the one frequency (one unit, its words after the scalars), then one unit per fit time
   FAP            one unit per power value
 No accelerator import. No module state."""
 from core.host_parallel import host_parallelize
 from core.d64_words import D64
 from signal.design_words import DW
 from signal.lombscargle import (
-    LS_SCAL_WORDS, LS_SCAL_Y, ls_prep, ls_freq_unit, ls_fit, ls_model_point, ls_model_offset, ls_gamma,
-    ls_fap_point, ls_fap_scalars,
+    LS_SCAL_WORDS, LS_FIT_WORDS, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point, ls_fap_point,
+    ls_fap_scal_unit,
 )
 
 comptime LS_CHUNK = 64
@@ -81,7 +81,7 @@ struct LsRequest(Copyable, Movable):
 def ls_run_host(req: LsRequest):
     """RUN of one Lomb-Scargle request on the host column."""
     var n = req.n
-    var ws = List[UInt64](length=max(3 * n + LS_SCAL_WORDS, 1), fill=0)
+    var ws = List[UInt64](length=max(3 * n + LS_SCAL_WORDS + LS_FIT_WORDS, 1), fill=0)
     var w = _dw(Int(ws.unsafe_ptr()))
     var yc = w + n
     var wy = w + 2 * n
@@ -106,22 +106,23 @@ def ls_run_host(req: LsRequest):
 
         host_parallelize(ftask, _tasks(nfreq, LS_CHUNK))
     elif req.op == LS_OP_MODEL:
-        var fit = ls_fit(req.freq, x, w, wy, n, unit, floating, scal[LS_SCAL_Y])
-        var off = ls_model_offset(fit, floating, req.precenter, scal)
+        var fw = scal + LS_SCAL_WORDS
+        ls_model_fit_unit(req.freq, x, w, wy, n, unit, floating, req.precenter, scal, fw)
         var tf = _dw(req.t_fit)
         var freq = req.freq
         var n_fit = req.n_fit
 
-        def mtask(c: Int) {imm tf, imm freq, imm unit, imm fit, imm off, imm dst, imm n_fit}:
+        def mtask(c: Int) {imm tf, imm freq, imm unit, imm fw, imm dst, imm n_fit}:
             for i in range(c * LS_CHUNK, min((c + 1) * LS_CHUNK, n_fit)):  # the task's fit times
-                ls_model_point(i, freq, tf, unit, fit, off, dst)
+                ls_model_point(i, freq, tf, unit, fw, dst)
 
         host_parallelize(mtask, _tasks(n_fit, LS_CHUNK))
     else:
-        var sc = ls_fap_scalars(req.fmax, unit, scal)
-        var w_eff = sc[0]
-        var n_eff = sc[1]
-        var gam = ls_gamma(n - 1)
+        var fw = scal + LS_SCAL_WORDS
+        ls_fap_scal_unit(req.fmax, unit, n, scal, fw)
+        var w_eff = fw[0]
+        var n_eff = fw[1]
+        var gam = fw[2]
         var pw = _dw(req.power)
         var n_power = req.n_power
         var method = req.method
