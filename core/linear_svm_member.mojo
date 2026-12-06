@@ -550,6 +550,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].fitted = False
         slot[].info = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].info.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
+    elif call[].block == MEMBER_BLOCK_COEF or call[].block == MEMBER_BLOCK_INTERCEPT:
+        # DERIVED (lane SFIX-RESTORE): the SAVE walk exports coef_ and intercept_ (indices 0, 1) for the adapters
+        # that read them by index, but they are `_from_w`'s split of the W block, rebuilt at completion; accepted
+        # and not read (before, the walk's restore refused them: "imports no fitted block 1 / 2")
+        slot[].fitted = False
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

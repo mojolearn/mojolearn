@@ -1605,6 +1605,70 @@ def _export(slot: _SlotP, call: _CallP) raises:
     call[].out_cols = count
 
 
+def _training_record_block(slot: _SlotP, block: Int) -> Bool:
+    """The fit's own record blocks the SAVE walk carries (`_held_blocks`): HuberRegressor's outliers_, Lars /
+    LassoLars active_, RidgeCV's cv_results_, LassoCV / ElasticNetCV alphas_ and mse_path_. Lane SFIX-RESTORE:
+    before, the import refused each, so the walk of such a fitted state never restored."""
+    var kind = _kind(slot)
+    if block == XL_MEMBER_BLOCK_OUTLIERS:
+        return kind == XL_MEMBER_HUBER
+    if block == XL_MEMBER_BLOCK_ACTIVE:
+        return _lars(kind)
+    if block == XL_MEMBER_BLOCK_CV_RESULTS:
+        return kind == XL_MEMBER_RIDGE_CV
+    if block == XL_MEMBER_BLOCK_ALPHAS or block == XL_MEMBER_BLOCK_MSE_PATH:
+        return _enetcv(kind)
+    return False
+
+
+def _import_training_record(slot: _SlotP, call: _CallP) raises:
+    """One `_training_record_block` in, as `_export` gave it (int32 outliers_ / active_, float32 the rest); the state
+    then answers it as the fitted one did (`_family_block`, `_held_blocks`). Once per RESTORE block."""
+    var block = call[].block
+    var count = call[].x.rows * call[].x.cols
+    slot[].fitted = False
+    if block == XL_MEMBER_BLOCK_OUTLIERS or block == XL_MEMBER_BLOCK_ACTIVE:
+        if count > 0 and not call[].x.dense_host(MEMBER_I32):
+            raise Error("member ABI: the " + _name(slot) + " block " + String(block) + " is dense host int32 words")
+        var words = List[Int32](length=count, fill=0)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
+        if block == XL_MEMBER_BLOCK_OUTLIERS:
+            # the fit keeps the flags as bytes (`flags`) and makes the int32 words once (`_outlier_words`)
+            # (the inverse of `_outlier_words`, rows split across the host's workers the same way)
+            slot[].flags = List[UInt8](length=count, fill=0)
+            if count > 0:
+                var tasks = host_predict_task_count_work(count, count)
+                var chunk = host_predict_chunk(count, tasks)
+                var source = _I32P(unsafe_from_address=Int(words.unsafe_ptr()))
+                var target = _U8P(unsafe_from_address=Int(slot[].flags.unsafe_ptr()))
+
+                def task(worker: Int) {imm chunk, imm source, imm target, imm count}:
+                    var begin = worker * chunk
+                    var end = min(begin + chunk, count)
+                    for r in range(begin, end):
+                        target[r] = UInt8(1) if source[r] != 0 else UInt8(0)
+
+                host_parallelize(task, tasks)
+            slot[].outliers = words^
+        else:
+            slot[].active = words^
+            slot[].trained = True
+        return
+    _dense(call[].x, "a fitted block", _name(slot))
+    var values = List[Float32](length=count, fill=0.0)
+    if count > 0:
+        unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+    if block == XL_MEMBER_BLOCK_MSE_PATH:
+        slot[].path = values^
+        slot[].cv_folds = call[].x.cols
+        slot[].trained = True
+    else:
+        slot[].record = values^  # cv_results_ (RidgeCV) or alphas_ (LassoCV / ElasticNetCV)
+        if block == XL_MEMBER_BLOCK_ALPHAS:
+            slot[].trained = True
+
+
 def _isotonic_import(slot: _SlotP, call: _CallP) raises:
     """IsotonicRegression: SCALARS and THRESHOLDS (2 x knots), then DONE."""
     var estimator = _name(slot)
@@ -1680,6 +1744,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].dk = call[].x.cols
         else:
             slot[].record = words^
+    elif _training_record_block(slot, call[].block):
+        _import_training_record(slot, call)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + _name(slot) + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2157,6 +2223,16 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
         slot[].fitted = False
         slot[].scalars = List[Float64](length=2, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=2)
+    elif call[].block == XL_MEMBER_BLOCK_SCORES and _kind(slot) == XL_MEMBER_LOGISTIC_CV:
+        # LogisticRegressionCV's scores_ (folds x Cs; block 3 of the SAVE walk after a fit). Lane SFIX-RESTORE:
+        # before, the import refused it, so the walk of a fitted LogisticRegressionCV never restored.
+        _dense(call[].x, "a fitted block", _name(slot))
+        var count = call[].x.rows * call[].x.cols
+        slot[].fitted = False
+        slot[].path = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].cv_folds = call[].x.rows
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + _name(slot) + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

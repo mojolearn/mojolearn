@@ -2908,10 +2908,13 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         unsafe_memcpy(dest=slot[].x_text.unsafe_ptr(), src=_I32P(unsafe_from_address=view.data),
                       count=view.rows * view.cols)
     elif block == MEMBER_BLOCK_FAMILY + 1:
-        _dense(view, MEMBER_F64, "a fitted block")
+        # the training loss curve; empty for a state that recorded none (an imported model text): its SAVE walk
+        # exports it 1 x 0 (lane SFIX-RESTORE: the restore refused that as "not a dense host view")
         slot[].learn = List[Float64](length=view.rows * view.cols, fill=0.0)
-        unsafe_memcpy(dest=slot[].learn.unsafe_ptr(), src=_F64P(unsafe_from_address=view.data),
-                      count=view.rows * view.cols)
+        if view.rows * view.cols > 0:
+            _dense(view, MEMBER_F64, "a fitted block")
+            unsafe_memcpy(dest=slot[].learn.unsafe_ptr(), src=_F64P(unsafe_from_address=view.data),
+                          count=view.rows * view.cols)
     elif block == MEMBER_BLOCK_FAMILY + 2:
         # The category map of a model fitted with cat_features (optional; before
         # the scalars block).

@@ -492,14 +492,13 @@ def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raise
     # :612-621): the saved rows ('nearest_neighbors'), or for 'precomputed' an n x 0 block that carries n only
     if plan.blocks[5] >= 0:
         load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 6, members[plan.blocks[5]], n, nf))
-    elif affinity == "precomputed":
-        load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 6, 0, n, 0, MEMBER_F32))
     else:
-        # the Python package loads such a file and refuses its first predict in these words (:578-581); a C state
-        # cannot exist without the rows the member's completion checks, so the load refuses in the same words
-        raise Error("mojolearn SpectralClustering.predict: prediction data was not stored. Fit with"
-            + " SpectralClustering(prediction_data=True), which keeps the eigenpairs, degrees and centroids"
-            + " the Nystrom extension needs (DEVIATION 2860)")
+        # 'precomputed', 'rbf', 'precomputed_nearest_neighbors': no rows saved; an n x 0 block carries n only. The
+        # Python package loads such a file and an 'rbf' / 'precomputed_nearest_neighbors' model refuses its first
+        # predict (:578-581); so does the C state now (lane SFIX-RESTORE, the audit-p3-s1 doubt 3 settled: the
+        # member's completion needs the training rows for 'nearest_neighbors' only, and its predict refuses an
+        # affinity that keeps none in the same words). Before, the load itself refused such a file.
+        load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 6, 0, n, 0, MEMBER_F32))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[0]], 1, k))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[1]], n, k))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[2]], 1, n))

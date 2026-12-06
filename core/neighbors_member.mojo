@@ -194,7 +194,7 @@ from ivf.ivf_query_run import (
 # through the C library own their fitted arrays (x_ann/ann_member_form.mojo), over the tables of the route's `third`.
 from x_ann.ann_member_form import (
     AnnFitted, ANN_FITTED_IVF, ann_member_owner, ann_member_fit, ann_member_search, ann_member_export,
-    ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend,
+    ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend, ann_member_walk, ann_member_import,
 )
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 
@@ -2796,11 +2796,42 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var kind = ANN_FITTED_IVF if ivf else slot[].kind - NB_KIND_ANN_PQ
     var owner = ann_member_owner(kind)
     if operation == MEMBER_OP_EXPORT:
+        if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+            # THE SAVE WALK (lane SFIX-RESTORE; x_ann/ann_member_form.mojo `ann_member_walk`): index i is the kind's
+            # i-th fitted array, answered by its name; before, the walk was refused ("has no fitted block 0")
+            if not slot[].fitted:
+                raise Error("NotFittedError: mojolearn " + owner + ": call fit before reading its fitted arrays")
+            var walk = ann_member_walk(kind)
+            if call[].block < 0 or call[].block >= len(walk):
+                raise Error("member ABI: a fitted " + owner + " has " + String(len(walk)) + " fitted blocks")
+            var at = walk[call[].block]
+            call[].block = MEMBER_BLOCK_SCALARS if at < 0 else MEMBER_BLOCK_FAMILY + at
+            call[].out_cols = len(walk)
         var offset = -1 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY
         if offset < -1:
             raise Error("member ABI: a " + owner + " member has no fitted block " + String(call[].block))
         var held = slot[].handle
         call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, held, offset)
+        return
+    if operation == MEMBER_OP_IMPORT:
+        # THE RESTORE of the SAVE walk (lane SFIX-RESTORE): the previous resident index goes at the first block; the
+        # restored state prepares its own at its first search (`ann_member_search` / `ivf_member_search`)
+        _release_index(slot)
+        slot[].fitted = False
+        var done = (call[].flags & MEMBER_IMPORT_DONE) != 0
+        var at = -3  # not a block of the walk
+        if call[].block == MEMBER_BLOCK_SCALARS:
+            at = -1
+        elif call[].block == 0:
+            at = -2  # a bare completion
+        elif call[].block >= MEMBER_BLOCK_FAMILY:
+            at = call[].block - MEMBER_BLOCK_FAMILY
+        if at == -3 or (at == -2 and not done):
+            raise Error("member ABI: a " + owner + " member imports no fitted block " + String(call[].block))
+        if ann_member_import(slot[].ann, kind, at, call[].x, done):
+            slot[].rows = slot[].ann.n
+            slot[].features = slot[].ann.dim
+            slot[].fitted = True
         return
     if not call[].route.has_third:
         raise Error("NotImplementedError: mojolearn core: this library's route holds no " + owner + " operations "

@@ -65,7 +65,7 @@ from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_NOTICES, MEMBER_I64,
-    MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE,
+    MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE, MEMBER_SERIES_MAJOR,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
@@ -904,11 +904,24 @@ def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src
         var made = entry[].state
         var call = MemberCall(entry[].plan.route, made)
         call.block = block
-        call.flags = flags
+        # lane SFIX-RESTORE: a state whose fit is SERIES-MAJOR by name (its record's fit flag MEMBER_SERIES_MAJOR: the
+        # forecasters' C form, tsa/forecast_member.mojo and sequence/forecast_seq_member.mojo "THE C FORM") completes
+        # its RESTORE in that form, as its fit did: the last block goes in plain (never borrowed: the caller's src is
+        # its own), then a completion of block 0 carries MEMBER_IMPORT_DONE with MEMBER_SERIES_MAJOR. Before, a
+        # restored forecaster answered PREDICT in the member's internal form. One test per import for every state.
+        var major_done = flags == MEMBER_IMPORT_DONE and (entry[].record.fit_flags & MEMBER_SERIES_MAJOR) != 0
+        call.flags = 0 if major_done else flags
         call.classes = classes
         # A block of 0 rows (an empty seen row, a 1 x 0 count block) keeps its width: the member reads the shape.
         call.x = MemberMatrix(src, rows, cols, dtype)
-        _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
+        if not (major_done and block == 0):  # a caller's own bare completion (block 0) is the one below
+            _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
+        if major_done:
+            var done = MemberCall(entry[].plan.route, made)
+            done.block = 0
+            done.flags = MEMBER_IMPORT_DONE | MEMBER_SERIES_MAJOR
+            done.classes = classes
+            _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, done)
         # the imported blocks replace the fit whose numeric labels, fitted shape and call refusal the record kept:
         # they go (an adapter that saved the labels hands them back with mojolearn_member_labels_restore; lane
         # AUDIT-ADMIT); what the construction kept stays

@@ -1638,10 +1638,16 @@ static int64_t restore_bytes(int64_t rows, int64_t cols, int64_t dtype) {
     return rows * cols * width;
 }
 
-/* the fitted state's predict (else transform) into a malloc'ed float64 buffer (*n its values); NULL: neither */
-static double *restore_answer(const char *est, int64_t family, int64_t state, const case_fit *fit, int64_t *n) {
+/* the fitted state's predict (else transform) into a malloc'ed float64 buffer (*n its values); NULL: neither, or
+ * the call was refused: then `refusal` holds the core's words (lane SFIX-RESTORE: a state that keeps no prediction
+ * data refuses its predict, as the old Python class's does: SpectralClustering(prediction_data=False),
+ * bindings/member_spectral_boundary_door.mojo `_spectral_state`; AgglomerativeClustering of linkage 'ward',
+ * hierarchy/hierarchy_member.mojo `_predict`; the restored state must then refuse in the same words) */
+static double *restore_answer(const char *est, int64_t family, int64_t state, const case_fit *fit, int64_t *n,
+                              char *refusal, size_t cap) {
     int64_t op = -1;
     *n = 0;
+    refusal[0] = '\0';
     if (mojolearn_estimator_method(est, "predict", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) == 0)
         op = MOJOLEARN_OP_PREDICT;
     else if (mojolearn_estimator_method(est, "transform", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) == 0)
@@ -1650,21 +1656,40 @@ static double *restore_answer(const char *est, int64_t family, int64_t state, co
     int64_t orows = 0, ocols = 0, odtype = -1;
     if (mojolearn_member_outputs(family, state, op, fit->x_flags, fit->x_rows, fit->x_cols, 1, &orows, &ocols,
                                  &odtype) != 0) {
-        CHECK(0, "%s restore: sizing its %s: %s", est, op == MOJOLEARN_OP_PREDICT ? "predict" : "transform",
-              last_error());
+        snprintf(refusal, cap, "sizing: %s", last_error());
         return NULL;
     }
     double *out = (double *)calloc((size_t)(orows * ocols > 0 ? orows * ocols : 1), sizeof(double));
     int64_t rc = mojolearn_member_call(family, state, op, fit->x, fit->x_rows, fit->x_cols, MOJOLEARN_DTYPE_F32, NULL,
                                        0, 0, 0, NULL, 0, 0, out, orows, ocols, MOJOLEARN_DTYPE_F64, fit->x_flags, NULL);
-    CHECK(rc == 0, "%s restore: its %s: %s", est, op == MOJOLEARN_OP_PREDICT ? "predict" : "transform", last_error());
     if (rc != 0) {
+        snprintf(refusal, cap, "%s", last_error());
         free(out);
         return NULL;
     }
     *n = orows * ocols;
     return out;
 }
+
+/* a fitted float attribute (labels_, ...) as float64 into a malloc'ed buffer; NULL when the state does not answer it */
+static double *restore_attribute(const char *est, int64_t state, const char *name, int64_t *n) {
+    int64_t r = 0, c = 0, t = -1;
+    *n = 0;
+    if (mojolearn_estimator_attribute(est, state, name, NULL, 0, MOJOLEARN_DTYPE_F64, &r, &c, &t) != 0) return NULL;
+    if (t == MOJOLEARN_DTYPE_TEXT || t == MOJOLEARN_DTYPE_U8 || r * c <= 0) return NULL;
+    double *words = (double *)calloc((size_t)(r * c), sizeof(double));
+    if (mojolearn_estimator_attribute(est, state, name, words, r * c * (int64_t)sizeof(double), MOJOLEARN_DTYPE_F64,
+                                      &r, &c, &t) != 0) {
+        free(words);
+        return NULL;
+    }
+    *n = r * c;
+    return words;
+}
+
+/* the fitted attributes every restore compares when the fitted state answers them (lane SFIX-RESTORE: a clusterer
+ * without prediction data answers labels_ only, and its restore must keep them) */
+static const char *const RESTORE_ATTRIBUTES[] = {"labels_", "embedding_", "cluster_centers_", "coef_"};
 
 static void restore_one(const mojolearn_conformance_case *k) {
     const char *est = k->estimator;
@@ -1690,7 +1715,11 @@ static void restore_one(const mojolearn_conformance_case *k) {
     int64_t f0 = -1, o0 = -1, c0 = -1;
     OK(mojolearn_member_shape(family, state, &f0, &o0, &c0));
     int64_t n0 = 0;
-    double *before = restore_answer(est, family, state, &fit, &n0);
+    char refused0[1024];
+    double *before = restore_answer(est, family, state, &fit, &n0, refused0, sizeof refused0);
+    if (refused0[0])
+        printf("capi_smoke: restore %s: the fitted state refuses its answer (%.160s); the restored one must alike\n",
+               est, refused0);
     int64_t rf = -1, restored = 0;
     OK(case_new(k, &v, &rf, &restored));
     for (int64_t i = 0; restored && i < count && i < RESTORE_MAX_BLOCKS; i++) {
@@ -1718,7 +1747,30 @@ static void restore_one(const mojolearn_conformance_case *k) {
                   (long long)fitted_in);
         }
         int64_t n1 = 0;
-        double *after = restore_answer(est, rf, restored, &fit, &n1);
+        char refused1[1024];
+        double *after = restore_answer(est, rf, restored, &fit, &n1, refused1, sizeof refused1);
+        if (refused0[0]) {
+            CHECK(after == NULL && strcmp(refused0, refused1) == 0,
+                  "%s restore: the fitted state refused its answer (%s), the restored one %s%s", est, refused0,
+                  refused1[0] ? "refused it: " : "answered", refused1);
+        } else {
+            CHECK(refused1[0] == '\0', "%s restore: the restored state refuses its answer: %s", est, refused1);
+        }
+        /* the fitted attributes the fitted state answers (labels_ of a clusterer kept without prediction data) */
+        for (size_t a = 0; a < sizeof RESTORE_ATTRIBUTES / sizeof RESTORE_ATTRIBUTES[0]; a++) {
+            int64_t m0 = 0, m1 = 0;
+            double *w0 = restore_attribute(est, state, RESTORE_ATTRIBUTES[a], &m0);
+            if (w0 == NULL) continue;
+            double *w1 = restore_attribute(est, restored, RESTORE_ATTRIBUTES[a], &m1);
+            int64_t differ = 0;
+            for (int64_t i = 0; w1 != NULL && i < m0 && i < m1; i++)
+                if (!(w0[i] == w1[i]) && !(w0[i] != w0[i] && w1[i] != w1[i])) differ++;
+            CHECK(w1 != NULL && m1 == m0 && differ == 0, "%s restore: %s: %lld values (%lld differ), the fitted %lld%s%s",
+                  est, RESTORE_ATTRIBUTES[a], (long long)m1, (long long)differ, (long long)m0,
+                  w1 == NULL ? ": " : "", w1 == NULL ? last_error() : "");
+            free(w0);
+            free(w1);
+        }
         if (before != NULL) {
             CHECK(after != NULL && n1 == n0, "%s restore: the restored state answers %lld values, the fitted %lld", est,
                   (long long)n1, (long long)n0);
@@ -1737,22 +1789,23 @@ static void restore_one(const mojolearn_conformance_case *k) {
     OK(mojolearn_member_free(family, state));
 }
 
+/* lane SFIX-RESTORE: EVERY served conformance case, not one per family (a family's other members can hold the same
+ * export / import disagreement unseen: LinearSVC's derived coef_, LDA's empty QDA blocks, Spectral's empty prediction
+ * blocks were each the first of their family). Run in the `est` part, one estimator per process
+ * (tools/ops/capi_smoke_each.sh), so a crash costs that estimator only; the whole run (no part) runs them all. A case
+ * whose SAVE walk the member refuses is skipped with the member's words (restore_one). */
 static void restore_case(void) {
-    int64_t seen[128];
-    int n_seen = 0;
+    int covered = 0;
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
         if (smoke_only && strcmp(smoke_only, k->estimator)) continue;
         if (case_refused_by_name(k) || case_spec_only(k) || case_nested_only(k) || case_gpu_only_here(k)) continue;
         int64_t family = -1, kind = -1, n_params = 0;
         if (mojolearn_estimator_describe(k->estimator, &family, &kind, &n_params) != 0) continue;
-        int known = 0;
-        for (int i = 0; i < n_seen; i++) known = known || seen[i] == family;
-        if (known || n_seen >= 128) continue;
-        seen[n_seen++] = family;
         restore_one(k);
+        covered++;
     }
-    printf("capi_smoke: restore covered %d member families\n", n_seen);
+    printf("capi_smoke: restore covered %d conformance cases\n", covered);
 }
 
 /* the pass 2 family lanes' cases (each uses OK / CHECK / REFUSED / EXPECT_TEXT / last_error / is_hex64 / attr_i64 /
@@ -1809,6 +1862,103 @@ static void restore_case(void) {
    on a refit, model format refusals) */
 #include "smoke_w1c.h"
 
+/* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
+ *
+ * The Python package's `names_rule(PREFIXED, attribute, axis)` (bindings/feature_names_pack.mojo `_prefixed`
+ * :345-363): `<class name lower><i>` for i below the attribute's shape[axis], or its value when it is an int. The
+ * core's port (core/member_names.mojo) read n_components_ of the random projections as a 1 x 1 view and answered one
+ * name (smoke fam2d:72, p3xdec:494). Each row: the class, its Python attribute and axis (-1: the int value), the
+ * Python line. The expected count is read here from the attribute itself, never from the names call. */
+typedef struct {
+    const char *estimator, *attribute;
+    int axis;
+    const char *python;
+} names_rule_case;
+
+static const names_rule_case NAMES_RULES[] = {
+    {"PCA", "components_", 0, "bindings/mojolearn/decomposition.py:257"},
+    {"TruncatedSVD", "components_", 0, "bindings/mojolearn/decomposition.py:515"},
+    {"KMeans", "cluster_centers_", 0, "bindings/mojolearn/cluster.py:220"},
+    {"MiniBatchKMeans", "cluster_centers_", 0, "bindings/mojolearn/_cluster_minibatch_kmeans.py:113"},
+    {"BisectingKMeans", "cluster_centers_", 0, "bindings/mojolearn/_cluster_bisecting_kmeans.py:87"},
+    {"Nystroem", "components_", 0, "bindings/mojolearn/kernel_methods.py:400"},
+    {"RBFSampler", "random_offset_", 0, "bindings/mojolearn/kernel_methods.py:563"},
+    {"IncrementalPCA", "components_", 0, "bindings/mojolearn/_decomp_ipca.py:137"},
+    {"NMF", "components_", 0, "bindings/mojolearn/_decomp_owner.py (NMF)"},
+    {"GaussianRandomProjection", "n_components_", -1, "bindings/mojolearn/_decomp_owner.py:76 (_RandomProjection)"},
+    {"SparseRandomProjection", "n_components_", -1, "bindings/mojolearn/_decomp_owner.py:76 (_RandomProjection)"},
+    {"FastICA", "components_", 0, "bindings/mojolearn/_decomp_owner.py (FastICA)"},
+    {"FactorAnalysis", "components_", 0, "bindings/mojolearn/_decomp_owner.py (FactorAnalysis)"},
+    {"DictionaryLearning", "components_", 0, "bindings/mojolearn/_decomp_dl.py:201"},
+    {"MiniBatchDictionaryLearning", "components_", 0, "bindings/mojolearn/_decomp_dl.py:336"},
+    {"SparseCoder", "components_", 0, "bindings/mojolearn/_decomp_dl.py:663 ('dictionary', the same rows)"},
+    {"SparsePCA", "components_", 0, "bindings/mojolearn/_decomp_dl.py:424 (_BaseSparsePCA)"},
+    {"MiniBatchSparsePCA", "components_", 0, "bindings/mojolearn/_decomp_dl.py:424 (_BaseSparsePCA)"},
+    {"LatentDirichletAllocation", "components_", 0, "bindings/mojolearn/_decomp_owner.py (LatentDirichletAllocation)"},
+    {"Isomap", "embedding_", 1, "bindings/mojolearn/_decomp_manifold.py (Isomap)"},
+    {"LocallyLinearEmbedding", "embedding_", 1, "bindings/mojolearn/_decomp_manifold.py (LocallyLinearEmbedding)"},
+    {"PLSRegression", "x_rotations_", 1, "bindings/mojolearn/_decomp_pls.py (_PLS)"},
+    {"PLSCanonical", "x_rotations_", 1, "bindings/mojolearn/_decomp_pls.py (_PLS)"},
+    {"CCA", "x_rotations_", 1, "bindings/mojolearn/_decomp_pls.py (_PLS)"},
+};
+
+/* the count Python's rule gives for `rule` on the fitted `state`; -1 (printed) when the attribute is not read */
+static int64_t names_expected(const names_rule_case *rule, int64_t state) {
+    int64_t r = 0, c = 0, t = -1, rank = -1;
+    if (mojolearn_estimator_attribute_info(rule->estimator, rule->attribute, 0, NULL, 0, NULL, &rank, NULL) != 0 ||
+        mojolearn_estimator_attribute(rule->estimator, state, rule->attribute, NULL, 0, -1, &r, &c, &t) != 0) {
+        printf("capi_smoke: names %s: %s not read: %s\n", rule->estimator, rule->attribute, last_error());
+        return -1;
+    }
+    if (rule->axis < 0) {
+        double value = NAN;
+        if (mojolearn_estimator_attribute(rule->estimator, state, rule->attribute, &value, (int64_t)sizeof value,
+                                          MOJOLEARN_DTYPE_F64, &r, &c, &t) != 0)
+            return -1;
+        return (int64_t)value;
+    }
+    if (rank == 1) return r * c;          /* a vector: shape[0] is its length */
+    return rule->axis == 0 ? r : c;
+}
+
+static void names_case(void) {
+    int covered = 0;
+    for (size_t i = 0; i < sizeof NAMES_RULES / sizeof NAMES_RULES[0]; i++) {
+        const names_rule_case *rule = &NAMES_RULES[i];
+        if (smoke_only && strcmp(smoke_only, rule->estimator)) continue;
+        const mojolearn_conformance_case *k = NULL;
+        for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT && k == NULL; c++)
+            if (!strcmp(MOJOLEARN_CONFORMANCE[c].estimator, rule->estimator)) k = &MOJOLEARN_CONFORMANCE[c];
+        if (k == NULL || case_refused_by_name(k) || case_spec_only(k) || case_nested_only(k) || case_gpu_only_here(k)) {
+            printf("capi_smoke: SKIP names %s: no served conformance case\n", rule->estimator);
+            continue;
+        }
+        int64_t family = -1, state = 0;
+        case_named v;
+        case_values(k, NULL, 0, 0.0, 0, NULL, &v);
+        OK(case_new(k, &v, &family, &state));
+        if (state == 0) continue;
+        case_fit fit = case_fit_of(k);
+        int64_t rc = case_fit_call(family, state, &fit, 0, NULL, NULL, NULL);
+        CHECK(rc == 0, "%s names: fixture fit: %s", rule->estimator, last_error());
+        if (rc == 0) {
+            int64_t want = names_expected(rule, state);
+            /* -1: the call checks the prefix and at least one name; the count is compared here, once */
+            int64_t got = smoke_names_call(rule->estimator, family, state, -1);
+            if (got < 0 && strstr(last_error(), "NotImplementedError: mojolearn core C API") != NULL) {
+                printf("capi_smoke: SKIP names %s: c_pending: %.160s\n", rule->estimator, last_error());
+            } else {
+                CHECK(want >= 1 && got == want, "%s.get_feature_names_out: %lld names, Python's rule (%s, %s axis %d) "
+                      "gives %lld%s%s", rule->estimator, (long long)got, rule->python, rule->attribute, rule->axis,
+                      (long long)want, got < 0 ? ": " : "", got < 0 ? last_error() : "");
+                covered++;
+            }
+        }
+        OK(mojolearn_member_free(family, state));
+    }
+    printf("capi_smoke: names covered %d classes\n", covered);
+}
+
 /* capi_smoke                 the whole smoke (the deciding run)
    capi_smoke base            the hand-written cases of the first families
    capi_smoke est NAME        the two conformance cases of one estimator
@@ -1854,6 +2004,8 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "est")) {
         conformance_case();
         column_conformance_case();
+        restore_case();  /* SAVE / RESTORE of every served case (lanes SFIX-CORE, SFIX-RESTORE), one estimator a process */
+        names_case();    /* get_feature_names_out against the Python rule, per class (lane SFIX-RESTORE) */
     }
     /* pass 2 (lane PASS2-WIRE): every family lane's cases (capi/tests/smoke_fam2<x>.h, included above main) */
     if (!part || !strcmp(part, "fam2a")) smoke_fam2a();
@@ -1878,7 +2030,8 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3mlpseq")) smoke_p3mlpseq();
     if (!part || !strcmp(part, "save")) {
         smoke_p3save();
-        restore_case();  /* lane SFIX-CORE: the generic SAVE / RESTORE walk keeps the fitted shape */
+        /* the generic SAVE / RESTORE walk (lane SFIX-CORE's restore_case) runs in the `est` part, every case in its
+           estimator's own process (lane SFIX-RESTORE) */
     }
     if (!part || !strcmp(part, "p3prep")) smoke_p3prep();
     if (!part || !strcmp(part, "p3gbdt")) smoke_p3gbdt();

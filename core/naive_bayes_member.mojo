@@ -1874,9 +1874,12 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].categories = categories^
     elif _has_block(kind, block):
         var size = call[].x.rows * call[].x.cols
-        if size < 1 or not call[].x.dense_host(MEMBER_F32):
+        if size > 0 and not call[].x.dense_host(MEMBER_F32):
             raise Error("TypeError: a " + estimator + " member reads a fitted block as a dense host float32 view")
-        var words = _copy_out(_F32P(unsafe_from_address=call[].x.data), size)
+        # An empty block is what `_export` answers for one a scoring state (NB_IMPORT_SCORED) does not hold, so the
+        # SAVE walk of such a state carries it empty (lane SFIX-RESTORE: its restore refused it); the completion's
+        # `_held` decides whether the state may lack it.
+        var words = _copy_out(_F32P(unsafe_from_address=call[].x.data), size) if size > 0 else List[Float32]()
         if block == NB_BLOCK_THETA:
             slot[].theta = words^
         elif block == NB_BLOCK_VAR:

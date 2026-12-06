@@ -123,11 +123,15 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 fit keeps no prediction data);
 7 `MEMBER_BLOCK_SCALARS` float64 [n_components_, n_iter_assign_ (-1: none)];
 8 `MEMBER_BLOCK_FAMILY + 7` float32 rows x rows, the built affinity ('rbf',
-'precomputed_nearest_neighbors'; export only).
+'precomputed_nearest_neighbors'; 0 x 0 otherwise).
 By name only (lane M-XCL, pass 3): `MEMBER_BLOCK_FAMILY + 8` the class's
 `affinity_matrix_` (the training block for 'precomputed', else block 8).
-An import needs blocks 2 to 7 (labels and embedding are optional; a
-'precomputed' state has no training rows).
+An import (lane SFIX-RESTORE) takes every block 0 to 8 in any order and
+needs the scalars and the training row count (the training block's rows, else
+the labels' count); with prediction data also blocks 2 to 5, and for
+'nearest_neighbors' the training rows. A state fit without prediction data
+exports blocks 2 to 5 empty and restores to the labels, embedding and
+affinity it was fit to (its predict is refused, as the class's).
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks: a
 slot never moves once minted, so an operation runs on its slot without the
@@ -1206,6 +1210,13 @@ def _import_se(slot: _Slot, call: _Call) raises:
         var source = _Words(unsafe_from_address=call[].x.data)
         var scalars: List[Float64] = [source[0], source[1], source[2], source[3]]
         slot[].scalars = scalars^
+    elif (block == _BLOCK_LABELS or block == _BLOCK_EIGENVALUES or block == _BLOCK_EIGENVECTORS
+            or block == _BLOCK_DIAGONAL or block == _BLOCK_CENTROIDS or block == _BLOCK_TRAINING):
+        # The SAVE walk (`_export` by index, shared with kind 0) exports these empty for this kind: it keeps no
+        # labels, prediction state or training rows (lane SFIX-RESTORE: the walk's restore refused the labels)
+        if call[].x.rows * call[].x.cols != 0:
+            raise Error("member ABI: a SpectralEmbedding state keeps no block " + String(block)
+                + "; its SAVE walk exports it empty")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a SpectralEmbedding member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1224,7 +1235,11 @@ def _predict(slot: _Slot, call: _Call) raises:
     resident state of a SPECTRAL_CAP_RESIDENT image (prepared once per
     fitted state), else the plain query. The embedding is per-call scratch,
     as the class's own predict allocates it."""
-    if not slot[].fitted or not slot[].keep_state:
+    # An 'rbf' / 'precomputed_nearest_neighbors' fit keeps no training rows whatever prediction_data says: the
+    # class refuses its predict in these words (bindings/member_spectral_boundary_door.mojo `_spectral_state`:
+    # `_fit_X` None and not 'precomputed'); before (lane SFIX-RESTORE) such a state queried training address 0.
+    var no_rows = slot[].affinity != _AFF_NN and slot[].affinity != _AFF_PRECOMPUTED
+    if not slot[].fitted or not slot[].keep_state or no_rows:
         raise Error("mojolearn SpectralClustering.predict: prediction data was not stored. Fit with"
             + " SpectralClustering(prediction_data=True), which keeps the eigenpairs, degrees and"
             + " centroids the Nystrom extension needs (DEVIATION 2860)")
@@ -1407,9 +1422,11 @@ def _take_f32(call: _Call, what: String, rows: Int, cols: Int) raises -> List[Fl
     var count = call[].x.rows * call[].x.cols
     if count > 0 and not call[].x.dense_host(MEMBER_F32):
         raise Error("member ABI: the SpectralClustering " + what + " block is dense host float32")
-    if rows >= 0 and count != rows * cols:
+    # A block the NEW words size (`rows` >= 0) holds that many words, or none: a state fit without prediction data
+    # exports its prediction blocks empty (lane SFIX-RESTORE: the C SAVE walk's restore refused them)
+    if rows >= 0 and count != 0 and count != rows * cols:
         raise Error("member ABI: the SpectralClustering " + what + " block holds " + String(rows * cols)
-            + " float32 words")
+            + " float32 words (or none)")
     var values = List[Float32](length=count, fill=0.0)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -1417,8 +1434,12 @@ def _take_f32(call: _Call, what: String, rows: Int, cols: Int) raises -> List[Fl
 
 
 def _import(slot: _Slot, call: _Call) raises:
-    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state. The
-    training block comes first (it sets rows and features)."""
+    """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state. ANY ORDER (lane SFIX-RESTORE): the SAVE
+    walk gives the labels first and the training block seventh, a model file the training block first; a block
+    is checked here only against the sizes the NEW words fix (n_components, n_clusters), and every size that
+    depends on the training row count at completion, when every block is in. Every exported block is importable,
+    the built affinity (block 8, the class's `affinity_matrix_` for 'rbf' / 'precomputed_nearest_neighbors')
+    included; a state fit without prediction data exports, and so imports, its prediction blocks empty."""
     var block = call[].block
     if block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         _release_resident(slot, call)
@@ -1437,9 +1458,11 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == _BLOCK_EIGENVALUES:
         slot[].eigenvalues = _take_f32(call, "eigenvalues", 1, k)
     elif block == _BLOCK_EIGENVECTORS:
-        slot[].eigenvectors = _take_f32(call, "eigenvectors", slot[].rows, k)
+        slot[].eigenvectors = _take_f32(call, "eigenvectors", -1, 0)  # n x k: checked at completion
     elif block == _BLOCK_DIAGONAL:
-        slot[].diagonal = _take_f32(call, "degree diagonal", 1, slot[].rows)
+        slot[].diagonal = _take_f32(call, "degree diagonal", -1, 0)  # 1 x n: checked at completion
+    elif block == _BLOCK_AFFINITY:
+        slot[].affinity_values = _take_f32(call, "affinity", -1, 0)  # n x n or none: checked at completion
     elif block == _BLOCK_CENTROIDS:
         slot[].centroids = _take_f32(call, "centroids", slot[].clusters, k)
     elif block == _BLOCK_TRAINING:
@@ -1468,19 +1491,30 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a SpectralClustering member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    var n = slot[].rows
-    # A precomputed state keeps no training rows: its training block is
-    # n x 0 (it carries n only).
-    var precomputed = slot[].affinity == _AFF_PRECOMPUTED
-    var rows_ok = (len(slot[].refs) == 0) if precomputed else (
-        slot[].features > 0 and (slot[].borrowed != 0 or len(slot[].refs) == n * slot[].features))
-    if (not rows_ok or n <= 0
-            or len(slot[].eigenvalues) != k or len(slot[].eigenvectors) != n * k or len(slot[].eigenvectors) // n != k
-            or len(slot[].diagonal) != n or len(slot[].centroids) != slot[].clusters * k
-            or (k != 0 and len(slot[].centroids) // k != slot[].clusters)
-            or len(slot[].scalars) != _SCALARS):
-        raise Error("member ABI: a fitted SpectralClustering state needs its training rows, eigenvalues,"
-            + " eigenvectors, degree diagonal, centroids and scalars blocks")
+    # The training row count: the training block's rows when it holds them (a 'precomputed' model file's n x 0
+    # block carries n only), else the labels' count (the SAVE walk of a state that keeps no training rows exports
+    # that block 0 x features: no prediction data, 'rbf', 'precomputed_nearest_neighbors', a published
+    # 'precomputed' X). Once per RESTORE.
+    var n = slot[].rows if slot[].rows > 0 else len(slot[].labels)
+    var has_rows = slot[].borrowed != 0 or len(slot[].refs) > 0
+    var rows_ok = not has_rows or (slot[].features > 0 and (slot[].borrowed != 0
+        or len(slot[].refs) == n * slot[].features))
+    var keep = slot[].keep_state
+    if keep and slot[].affinity == _AFF_NN:
+        rows_ok = rows_ok and has_rows  # the Nystrom extension's k-NN search reads them
+    var keep_ok = not keep or (n > 0
+        and len(slot[].eigenvalues) == k and len(slot[].eigenvectors) == n * k and len(slot[].eigenvectors) // n == k
+        and len(slot[].diagonal) == n and len(slot[].centroids) == slot[].clusters * k
+        and (k == 0 or len(slot[].centroids) // k == slot[].clusters))
+    var sized = ((len(slot[].labels) == 0 or len(slot[].labels) == n)
+        and (len(slot[].embedding) == 0 or len(slot[].embedding) == n * k)
+        and (len(slot[].affinity_values) == 0 or len(slot[].affinity_values) == n * n))
+    if not rows_ok or n <= 0 or not keep_ok or not sized or len(slot[].scalars) != _SCALARS:
+        raise Error("member ABI: a fitted SpectralClustering state needs its scalars block, its training row count"
+            + " (its training rows or its labels), each block of its fitted size, and with prediction data its"
+            + " eigenvalues, eigenvectors, degree diagonal and centroids (and for 'nearest_neighbors' its training"
+            + " rows)")
+    slot[].rows = n
     slot[].fitted = True
 
 

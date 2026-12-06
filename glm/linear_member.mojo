@@ -398,11 +398,15 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     var estimator = _name(slot[].ridge)
     if call[].block == MEMBER_BLOCK_COEF or call[].block == MEMBER_BLOCK_FAMILY:
-        _dense(call[].x, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
+        # the mean block may be empty (a state that keeps no X mean exports it 1 x 0; the completion fills zeros):
+        # lane SFIX-RESTORE, so its SAVE walk restores; the coefficient block is checked at completion
+        if count > 0 or call[].block == MEMBER_BLOCK_COEF:
+            _dense(call[].x, "a fitted block", estimator)
         var words = List[Float32](length=count, fill=0.0)
-        unsafe_memcpy(dest=words.unsafe_ptr(),
-            src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(),
+                src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
         if call[].block == MEMBER_BLOCK_COEF:
             slot[].state = LinearModelState()
             slot[].coef = words^

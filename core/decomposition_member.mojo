@@ -1168,8 +1168,12 @@ def _export(slot: _Slot, call: _Call) raises:
 
 
 def _words(view: MemberMatrix, estimator: String) raises -> List[Float32]:
-    _dense(view, "a fitted block", estimator)
     var count = view.rows * view.cols
+    # a state keeping no component (keep 0, which the completion admits) exports its blocks empty: its SAVE walk
+    # carries them so (lane SFIX-RESTORE: refused before as not dense)
+    if count == 0:
+        return List[Float32]()
+    _dense(view, "a fitted block", estimator)
     var words = List[Float32](length=count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(),
         src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=view.data), count=count)

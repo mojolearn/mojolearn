@@ -76,8 +76,10 @@ borrows the caller's words the same way, pinned by its held owner);
 3 `MEMBER_BLOCK_SCALARS` float64 [n_clusters_, n_boruvka_rounds_,
 n_connected_components_];
 4 `MEMBER_BLOCK_FAMILY + 3` float32 1 x merges, the per-merge distances
-(export only; empty unless the tree route computed them).
-An import needs blocks 0, 2 and 3.
+(empty unless the tree route computed them).
+An import needs blocks 0, 2 (0 x features without prediction data: the
+labels then give the row count, and the restored predict is refused as the
+fitted one's) and 3; 1 and 4 are optional (lane SFIX-RESTORE).
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks: a
 slot never moves once minted, so an operation runs on its slot without the
@@ -137,6 +139,8 @@ comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_CHILDREN = MEMBER_BLOCK_FAMILY + 1
 comptime _BLOCK_REFS = MEMBER_BLOCK_FAMILY + 2
 comptime _BLOCK_DISTANCES = MEMBER_BLOCK_FAMILY + 3
+# The SAVE walk's block count (MEMBER_BLOCK_BY_INDEX 0 .. 4; lane SFIX-RESTORE: was 4, leaving distances_ out)
+comptime _WALK_BLOCKS = 5
 comptime _SCALARS = 3
 comptime _HEADER = 17
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -704,7 +708,7 @@ def _export(slot: _Slot, call: _Call) raises:
             # class's `_fit_copy` returned it): answered as the view, no copy.
             call[].dst = MemberMatrix(slot[].borrowed, slot[].rows, slot[].features)
             call[].block = block
-            call[].out_cols = 4
+            call[].out_cols = _WALK_BLOCKS
             return
         _own_refs(slot)
         if not slot[].predicting:
@@ -723,7 +727,7 @@ def _export(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: an AgglomerativeClustering member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 4
+    call[].out_cols = _WALK_BLOCKS
 
 
 def _take_i32(call: _Call, what: String) raises -> List[Int32]:
@@ -773,16 +777,35 @@ def _import(slot: _Slot, call: _Call) raises:
         var source = _Words(unsafe_from_address=call[].x.data)
         var scalars: List[Float64] = [source[0], source[1], source[2]]
         slot[].scalars = scalars^
+    elif block == _BLOCK_DISTANCES:
+        # `distances_` (lane SFIX-RESTORE: block 4 of the SAVE walk; before, export only and outside the walk, so a
+        # restored state lost it)
+        var count = call[].x.rows * call[].x.cols
+        if count > 0 and not call[].x.dense_host(MEMBER_F32):
+            raise Error("member ABI: the AgglomerativeClustering distances block is dense host float32")
+        slot[].distances = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].distances.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data),
+                count=count)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: an AgglomerativeClustering member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    var refs_ok = slot[].borrowed != 0 or len(slot[].refs) == slot[].rows * slot[].features
-    if (slot[].features <= 0 or slot[].rows <= 0 or len(slot[].labels) != slot[].rows
-            or not refs_ok or len(slot[].scalars) != _SCALARS):
-        raise Error("member ABI: a fitted AgglomerativeClustering state needs its labels, reference rows and"
-            + " scalars blocks")
-    slot[].predicting = True
+    # A state fit without prediction data (or on a linkage with no predict rule) exports its reference block
+    # 0 x features (lane SFIX-RESTORE): its row count is then the labels' count and it restores without
+    # reference rows, its predict refused in the class's words as the fitted state's. Before, every such restore
+    # was refused here.
+    var has_refs = slot[].borrowed != 0 or len(slot[].refs) > 0
+    var n = slot[].rows if slot[].rows > 0 else len(slot[].labels)
+    var refs_ok = not has_refs or slot[].borrowed != 0 or len(slot[].refs) == n * slot[].features
+    var merges = len(slot[].children) // 2
+    if (slot[].features <= 0 or n <= 0 or len(slot[].labels) != n or not refs_ok
+            or len(slot[].scalars) != _SCALARS
+            or (merges > 0 and len(slot[].distances) != 0 and len(slot[].distances) != merges)):
+        raise Error("member ABI: a fitted AgglomerativeClustering state needs its labels, its reference rows"
+            + " (0 x features without prediction data) and its scalars blocks, and distances one per merge")
+    slot[].rows = n
+    slot[].predicting = has_refs
     slot[].fitted = True
 
 
