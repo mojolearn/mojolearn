@@ -12,7 +12,8 @@ and the digests tools/mf_member8_digests.py.
                                    the points alone completes a state that exports the same words
     test_nn_metric_input_checked   NearestNeighbors with jensenshannon (code 15) refuses negative X at FIT (the
                                    fit's `_check_metric_input`); RadiusNeighbors (kind 3, word [2] -1) fits it
-    test_neighbors_kind_four       NEW kind 4 is refused ("unknown k-NN member kind")
+    test_neighbors_unknown_kind    NEW of a kind the member does not define (7: kinds 0..6 exist since
+                                   RadiusNeighbors took 4 and 5 and IVF 6) is refused ("unknown k-NN member kind")
     test_optics_words_and_sizes    OPTICS (x_cluster kind 3): 13 words refused; no `route.third` refused; a count
                                    min_samples 5 on 4 rows refused in `_optics_size`'s words before the entry is
                                    called; kind mask FIT | EXPORT | IMPORT | IGNORES_Y; PREDICT in scikit-learn's
@@ -27,7 +28,7 @@ and the digests tools/mf_member8_digests.py.
 
 FAIL-PROOF (each edit makes the named case fail): in core/neighbors_member.mojo return `_REGRESSOR` for an
 unsupervised slot -> test_nn_points_round_trip; drop the `knn_check_metric_input` call of `_fit_points` ->
-test_nn_metric_input_checked; accept `words[0] == 4.0` in NEW -> test_neighbors_kind_four; in
+test_nn_metric_input_checked; accept `words[0] == 7.0` in NEW -> test_neighbors_unknown_kind; in
 core/xcluster_member.mojo make `_optics_size` return `Int(value)` without its range test ->
 test_optics_words_and_sizes; set XDECOMP_MDS_PARAM_COUNT to 13 -> test_mds_words_and_mask; drop the square check
 of `_fit_se` -> test_se_refusals_before_entry; drop `kind == 4` from the XCLUSTER row of `rfe_named_block` ->
@@ -174,12 +175,14 @@ def test_nn_metric_input_checked() raises:
     _ = len(y)
 
 
-def test_neighbors_kind_four() raises:
-    var words: List[Float64] = [4.0, 5.0, 1.0, 2.0, 0.0, 0.0]
+def test_neighbors_unknown_kind() raises:
+    # Kind 4 was the first unknown kind when this check was written; lane L4f (4365211122) made 4 and 5 the
+    # RadiusNeighbors kinds and lane IVF 6 the IVF kind, so 7 is the first kind the member does not define.
+    var words: List[Float64] = [7.0, 5.0, 1.0, 2.0, 0.0, 0.0]
     var call = MemberCall(DeviceRoute(DEVICE_CPU))
     call.params = Int(words.unsafe_ptr())
     call.param_count = len(words)
-    require(_raises(0, MEMBER_OP_NEW, call, "unknown k-NN member kind"), "neighbors kind 4 was not refused")
+    require(_raises(0, MEMBER_OP_NEW, call, "unknown k-NN member kind"), "neighbors kind 7 was not refused")
     _ = len(words)
 
 
