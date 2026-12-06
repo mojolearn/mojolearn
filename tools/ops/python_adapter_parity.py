@@ -528,6 +528,13 @@ def describe(rows, manifest, source, lanes):
                 missing = [p for p in function_params(node) if p not in new and p not in ("self",)]
                 if missing:
                     lacks.append("arguments: %s" % ", ".join(missing))
+                # lane AUDIT-A3-PYTHON: a U8 output the manifest gives no decoding for ("text": "json") comes back as
+                # an array of byte values, not the str / dict the old function returns: never "yes" with nothing
+                undecoded = [o["name"] for o in f["outputs"] if o.get("dtype") == "U8" and o.get("kind") == "data"
+                             and not o.get("text")]
+                if undecoded:
+                    lacks.append("return form: %s comes back as byte values (the manifest's output has no \"text\" "
+                                 "decoding)" % ", ".join(undecoded))
         elif kind in CLASS_KINDS + ("FN", "?") and node is not None:
             lacks.append("definition not compared (%s:%s is a %s, not the %s this row names)" % (
                 path, line, type(node).__name__, "class" if kind in CLASS_KINDS else "function"))
