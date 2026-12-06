@@ -4605,9 +4605,17 @@ pub enum FunctionOutput {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Outputs {
     items: Vec<(String, FunctionOutput)>,
+    /// ABI 11 (mojolearn_result_notice): the warnings the RESULT carries, in the order Python raises them.
+    warnings: Vec<Warning>,
 }
 
 impl Outputs {
+    /// The warnings the call raised (a function's or a method's RESULT: UndefinedMetricWarning, ...), in Python's
+    /// order and words; empty when it raised none.
+    pub fn warnings(&self) -> &[Warning] {
+        &self.warnings
+    }
+
     /// Output `name`.
     pub fn get(&self, name: &str) -> Option<&FunctionOutput> {
         self.items.iter().find(|(n, _)| n == name).map(|(_, o)| o)
@@ -4803,21 +4811,58 @@ fn read_fields(result: i64) -> Result<Outputs> {
         let name = CStr::from_bytes_until_nul(&buf)
             .map(CStr::to_owned)
             .map_err(|_| Error::adapter("RuntimeError", "mojolearn core: result_name wrote a name with no NUL"))?;
-        let field = read_field(result, &name)?;
-        items.push((name.to_string_lossy().into_owned(), field));
+        // the warnings' two fields are read as warnings below (header, mojolearn_result_notice: "no other field may
+        // carry those names"), never as outputs
+        if name.as_c_str() == c"notices" || name.as_c_str() == c"notice_categories" {
+            continue;
+        }
+        if let Some(field) = read_field(result, &name)? {
+            items.push((name.to_string_lossy().into_owned(), field));
+        }
     }
-    Ok(Outputs { items })
+    Ok(Outputs { items, warnings: read_notices(result)? })
+}
+
+/// THE WARNINGS OF A RESULT (ABI 11, mojolearn_result_notice): notice 0, 1, ... until *category answers -1, each by the
+/// text buffer protocol (its length, then exactly that buffer). One call for a RESULT without a warning (once per
+/// public call that keeps a RESULT, never per row); a read takes no lock ("A read: any thread").
+fn read_notices(result: i64) -> Result<Vec<Warning>> {
+    let mut out = Vec::new();
+    for index in 0i64.. {
+        let (mut category, mut len) = (0i64, 0i64);
+        // SAFETY: a live result handle; buf NULL asks the length ("buf NULL asks the length"); category and len live
+        // locals ("category, length may be NULL").
+        let rc = ffi(None, || unsafe { sys::mojolearn_result_notice(result, index, &mut category, ptr::null_mut(), 0, &mut len) });
+        check("result_notice", rc)?;
+        if category < 0 {
+            break; // "PAST THE END ... answers *category -1 and *length 0 and returns 0"
+        }
+        let size = text_size(len, "a warning's text")?;
+        let mut buf = zeroed::<u8>(size, "a warning's text")?;
+        let cap = word(size, "a warning's buffer")?;
+        // SAFETY: buf is len + 1 writable bytes and cap says so (a short buffer is refused, nothing written).
+        let rc = ffi(None, || unsafe {
+            sys::mojolearn_result_notice(result, index, ptr::null_mut(), buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut())
+        });
+        check("result_notice", rc)?;
+        out.push(Warning { category: WarningCategory::from_word(category), text: text_until_nul(&buf, "mojolearn_result_notice")? });
+    }
+    Ok(out)
 }
 
 /// One field of a RESULT: a TEXT field (ABI 10, decision (a): *rows values, *cols its byte count, copied as stored) as
-/// its texts, every other as an array.
-fn read_field(result: i64, name: &CStr) -> Result<FunctionOutput> {
+/// its texts, a field whose value is Python's None (ABI 11, MOJOLEARN_DTYPE_NONE: nothing to copy) as None (the output
+/// is then absent, [`Outputs::get`] answers None), every other as an array.
+fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
     let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
     // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
     let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) });
     check("result_get", rc)?;
+    if dtype == sys::MOJOLEARN_DTYPE_NONE {
+        return Ok(None);
+    }
     if dtype != sys::MOJOLEARN_DTYPE_TEXT {
-        return read_result(result, name).map(FunctionOutput::Array);
+        return read_result(result, name).map(|a| Some(FunctionOutput::Array(a)));
     }
     let mut bytes = zeroed::<u8>(whole(cols, "a text field's bytes")?, "a text field")?;
     if !bytes.is_empty() {
@@ -4827,7 +4872,7 @@ fn read_field(result: i64, name: &CStr) -> Result<FunctionOutput> {
         let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), dst, cap, -1, &mut rows, &mut cols, &mut dtype) });
         check("result_get", rc)?;
     }
-    Ok(FunctionOutput::Texts(texts_of(&bytes)))
+    Ok(Some(FunctionOutput::Texts(texts_of(&bytes))))
 }
 
 fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
@@ -5071,13 +5116,17 @@ impl<'a> FunctionCall<'a> {
             match buffer {
                 Some(data) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype }))),
                 None if result.0 != 0 && dtype >= 0 => {
-                    // a TEXT field (ABI 10) as its texts, any other as an array
-                    items.push((shown, read_field(result.0, name)?));
+                    // a TEXT field (ABI 10) as its texts, a None field (ABI 11) absent, any other as an array
+                    if let Some(field) = read_field(result.0, name)? {
+                        items.push((shown, field));
+                    }
                 }
                 None => {} // absent for these values
             }
         }
-        Ok(Outputs { items })
+        // ABI 11: a function's WARNINGS are on its RESULT (mojolearn_result_notice); no RESULT, none kept
+        let warnings = if result.0 != 0 { read_notices(result.0)? } else { Vec::new() };
+        Ok(Outputs { items, warnings })
     }
 }
 
