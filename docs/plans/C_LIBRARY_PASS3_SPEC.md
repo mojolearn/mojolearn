@@ -1,5 +1,32 @@
 # THE C LIBRARY, PASS 3: EVERYTHING THAT IS NOT YET IN IT (lane PASS3-SPEC, 2026-12-06)
 
+> **AUDITED (lane AUDIT-SPEC3, 2026-12-06, at bcd7f1e03f; files, git and rg only, nothing run).**
+> CHECKED: (1) the public surface derived independently (`__init__.py` `__all__` 173 + door names 275 = 448; every
+> non-underscore module's and package's `__all__`, `_signal_api` as `signal`, `_metrics_impl` as `metrics`, the
+> `_sklearn_modules.LAYOUT` re-exports) and compared name by name with every row of 1.4 / 1.6; EVERY row (not a
+> sample) checked mechanically: the cited definition line holds the name, and the line's shape (class / def /
+> assignment) agrees with the kind; every cited core entry of table 1.3 and 1.5 opened (all are typed `_v1` / `_v2`
+> entries or `run_host` words, none imports Python), every cited door file exists. (2) Every AO and CONST row. (3)
+> The E / Ed / R / N status of the 48 keys (device / host entries listed per family directory). (4) Section 7's name
+> ownership against 1.7, file ownership per wave, the dependency graph, deciding tests, sizes. (5) The facts of 3.3,
+> 4.3, 5.3, 6 (state handle layout, member ops, named record, user callables, archive formats, save / load counts).
+> (6) ABI 8, value kinds 0-7, grammar C1-C44 of SCHEMA_READER_SPEC.md, P1-P27 lines.
+> ERROR RATE: 978 public names exist, the table had 968: 10 names were missing (0.9 %: the `__all__` of
+> `models.config`, `models.safetensors`, `models.tokenizer`, and the documented `importers.onnx.read`); of the 968
+> rows, 4 were wrong (0.4 %): `make_scorer` kind (AO, it is a scorer specification of Mojolearn's own metrics:
+> CU), `models.FAMILIES` and `models.UnsupportedModel` cited a different object of the same name, `chem.DESCRIPTOR_NAMES`
+> the wrong file. Section 2's lane column named lanes (M1 ... M10) that section 7 does not have (every row remapped).
+> CHANGED: the 10 rows added and the 4 fixed, every count after them (978; FN 459, CU 75, CONST 49, AO 9); section 2's
+> lanes; section 7: owners of read_nmtran, ParallelCausalLM, the numeric profiles, NN2's functions, lr_schedule, the
+> DiffusionMap kind's member file, R2's schema edits and the function route lines; fixed family numbers 44-61 for the
+> wave-1 lanes; lanes split where one lane held several families' entries and schemas (F2, F3, F6, M-MIX, N-GEO, E3,
+> P1) and a second wiring lane W2 for wave 2's own lanes: 79 lanes; the grammar numbers C46-C51 (C45 is
+> `available_when`); 4.3's file rule (several files per module); 5.3's list of callables; 6's load count (48); Q12, Q17.
+> UNVERIFIED: per-name coverage of `xn_native_v1` (GRAPH) and of the sequence forecasters' glue; whether each META
+> configuration falls back to the Python door (Q18); whether `linalg_fast.matmul_bf16 is linalg.matmul_bf16`; where O3's
+> fitted shape is kept after an import (S1); `importers.onnx.reader_error` (public by name, in no `__all__`, not
+> documented: not added); whether `set_numeric_profile` is adapter-side like `set_numeric_mode` (kept FN, see Q8).
+
 The question (AGENTS.md:212-234, "The core is Mojo only" and "The order"): what does a Python user have today that a
 C / R / Rust / Go / C++ / Julia user cannot reach, and exactly what must be built, in what order, so that nothing is
 left. This file answers it in eight parts: 1 the inventory (every public name, counted), 2 the member estimators' C
@@ -27,11 +54,14 @@ that directory, ~/mojolearn-evidence/briefs-20261204/pyout-w5-inventory.tsv (the
 | c | Top-level: the static list bindings/mojolearn/__init__.py:431-579 (173 names) plus the door names it appends at :581-582 (`_LAZY_NAMES` values starting `._expansion_`, 275 names) = 448. The snapshot has 447 of them: it dropped `__version__` | rg extraction of both lists, `comm` against the snapshot |
 | d | The snapshot's de-duplication by NAME lost four submodule names that are DIFFERENT objects from the top-level name they share: `fft.fft` (the function; top-level `fft` is the module, bindings/mojolearn/fft.py:43), `linalg.numeric_mode` (from `_linalg_impl`, bindings/mojolearn/linalg.py:35-51, not the backend's), `resample.resample` (the function, bindings/mojolearn/resample.py:514), `parallel_model_selection.cross_val_score` (the multi-GPU one, bindings/mojolearn/parallel_model_selection.py:5) | each module's `__all__` against the snapshot counts (32 modules compared) |
 | e | `mojolearn.metrics` has no `__all__` of its own: it IS `mojolearn._metrics_impl` (bindings/mojolearn/metrics.py:10-13), whose `__all__` (bindings/mojolearn/_metrics_impl.py:63-134) holds 69 names the snapshot never listed | the file |
-| f | Not counted (no `__all__` makes them public): modules without `__all__` (cluster, decomposition, density, extratrees, linear_model, neighbors, randomforest: each defines only top-level classes already counted); the scikit-learn layout modules (calibration, covariance, cross_decomposition, discriminant_analysis, feature_selection, gaussian_process, impute, isotonic, kernel_approximation, kernel_ridge, multiclass, multioutput, naive_bayes, random_projection, semi_supervised, tree: each `__all__` re-exports top-level names only, e.g. multiclass.py:7); `parallel_training.ordered_sum_gradients` (bindings/mojolearn/parallel_training.py:209: reachable, in no `__all__`: open question Q16); the opt-in framework adapters `mojolearn.adapters.*` (AGENTS.md:264-273: they compute nothing); packaging helpers gpu_plugins.py, host_surface.py | the files |
+| f | Not counted (no `__all__` makes them public): modules without `__all__` (decomposition, density, extratrees, linear_model, neighbors, randomforest: each defines only top-level classes already counted); the scikit-learn layout modules (cluster (cluster.py:514, :522), calibration, covariance, cross_decomposition, discriminant_analysis, feature_selection, gaussian_process, impute, isotonic, kernel_approximation, kernel_ridge, multiclass, multioutput, naive_bayes, random_projection, semi_supervised, tree: each `__all__` re-exports top-level names only, e.g. multiclass.py:7; `_sklearn_modules.LAYOUT` (_sklearn_modules.py:20-44) holds top-level names only); `parallel_training.ordered_sum_gradients` (bindings/mojolearn/parallel_training.py:209: reachable, in no `__all__`: open question Q16); the opt-in framework adapters `mojolearn.adapters.*` (AGENTS.md:264-273: they compute nothing); packaging helpers gpu_plugins.py, host_surface.py | the files |
+| g | (audit) The snapshot read only first-level modules. The public modules of the `models` package have their own `__all__`: models/config.py:43, models/safetensors.py:17, models/tokenizer.py:17, models/causal_lm.py:19, models/parallel_causal_lm.py:35. 13 of their names are the objects `models/__init__.py:47-49` already lists; 9 are not: `models.config.FIXED_TODAY` / `INTERFACE_DEFAULTS` / `POSITION_CEILING`, `models.safetensors.DTYPES` / `INDEX_NAME` / `SINGLE_NAME` / `TensorInfo`, `models.tokenizer.pattern_name` / `pretokenize`. And `importers.onnx.read` (bindings/mojolearn/importers/onnx.py:30) is in no `__all__` but is named as the public reader by docs-site/user_guide/autograd.md:513. 10 rows added (LM and NN sections) | the files |
 
-TOTAL: 894 + 1 (`__version__`) + 4 (step d) + 69 (step e) = **968 public names**: 448 top-level, 520 in submodules.
-A top-level name and the same object re-exported by a submodule (`training.SGD`, `linalg.Cholesky`,
-`mamba.Mamba1Block`, ...) is ONE row, at the top level (the snapshot's rule).
+TOTAL: 894 + 1 (`__version__`) + 4 (step d) + 69 (step e) + 10 (step g) = **978 public names**: 448 top-level, 530 in
+submodules. A top-level name and the same object re-exported by a submodule (`training.SGD`, `linalg.Cholesky`,
+`mamba.Mamba1Block`, ...) is ONE row, at the top level (the snapshot's rule). A MOD row is a module named in the
+top-level `__all__` (53); modules reached only by import (ensemble, cross_vendor, linalg_fast, exceptions, geostat,
+models.config, importers.onnx, ...) have no MOD row, their names do.
 
 ### 1.2 Kinds (each name has exactly one)
 
@@ -40,20 +70,20 @@ A top-level name and the same object re-exported by a submodule (`training.SGD`,
 | MS | member estimator SERVED by the C library: `mojolearn_estimator_new_named` makes it (capi/mojolearn_core.h:548), every method and attribute not listed in section 2 works | 143 |
 | MP | member estimator `c_pending`: in the schema and the manifest, refused by name before any argument (capi/mojolearn_core.h:116-118; capi/mojolearn_api.json "c_pending") | 15 |
 | META | an estimator that takes estimators (section 3) | 28 |
-| FN | a function (section 4) | 456 |
+| FN | a function (section 4) | 459 |
 | NM | a non-member estimator, model, layer, index, stream or session: a class with state (section 5) | 147 |
-| CU | a class utility: a result object, a specification value (kernel, model family, sampler, splitter), a state record | 73 |
-| CONST | a constant or a table of names (`ensemble.LOSSES`, `astro.GM_EARTH`, `__version__`) | 43 |
-| AO | adapter-only: a Python idiom with no meaning in another language (the reason is on its row) | 10 |
+| CU | a class utility: a result object, a specification value (kernel, model family, sampler, splitter, scorer), a state record | 75 |
+| CONST | a constant or a table of names (`ensemble.LOSSES`, `astro.GM_EARTH`, `__version__`) | 49 |
+| AO | adapter-only: a Python idiom with no meaning in another language (the reason is on its row) | 9 |
 | MOD | a module (a namespace: each language's adapter lays out its own) | 53 |
-| | | **968** |
+| | | **978** |
 
 Top-level 448 = MS 143 + MP 15 + META 22 + MOD 53 + FN 89 + NM 102 + CU 19 + CONST 1 + AO 4.
-Submodules 520 = FN 367 + NM 45 + CU 54 + CONST 42 + META 6 + AO 6.
+Submodules 530 = FN 370 + NM 45 + CU 56 + CONST 48 + META 6 + AO 5.
 In C today: the 143 MS names only (and the two C-only aliases HostStandardScaler / HostMinMaxScaler,
 core/schema/scaler.json:449, :457, which have no public Python name), plus `mojolearn_core_column`
 (capi/mojolearn_core.h:378) for part of `numeric_mode` / `vendor` and `mojolearn_member_digest` (:412) for part of
-`digest`. **825 of the 968 names have no C form.**
+`digest`. **835 of the 978 names have no C form.**
 
 Python-free core entries: every member family has its member entry (table 1.3); of the 48 non-member keys of table
 1.5, 29 have a Python-free typed entry (`NativeDescriptorCall`, docs/plans/PYTHON_OUT_OF_CORE.md:36-67) on the host
@@ -280,7 +310,7 @@ Python definition paths are under bindings/mojolearn/; schema paths under core/s
 | KNNImputer | MS | _neighbors_knn_imputer.py:20 | xneighbors.json:716 |
 | SVGP | MS | _neighbors_svgp.py:19 | xneighbors.json:792 |
 
-### 1.5 The non-member families (810 names)
+### 1.5 The non-member families (820 names)
 
 Status of the core entry: **E** a Python-free typed entry (`NativeDescriptorCall`) on the host column and the device
 column; **Ed** a typed entry on the device column only, the host column a Python-free word RUN (`run_host(address,
@@ -309,7 +339,7 @@ None of these entries is in the C library today. Door paths are under bindings/.
 | OPT | 7 | optimize/ | host optimize/host/native.mojo:36; device optimize/native.mojo:36 | E | optimize_door.mojo, optimize_usermodel_door.mojo |
 | PDE | 7 | pde/ | host pde/host/native_entry.mojo:18; device pde/native_entry.mojo:18 | E | pde_door.mojo |
 | PHD | 4 | pharmadev/ | host pharmadev/pharmadev_host.mojo:14; device pharmadev/pharmadev_device.mojo:14 | E | pharmadev_native_door.mojo |
-| PMX | 7 | pkpd/, pmx/, nlme/ | pkpd/pkpd_host.mojo:14 (simulate, expm, expm_multiply), pmx/native_host.mojo:32 (vpc, npde); NonlinearMixedEffects: unit entries nlme/unit_base_host.mojo:66, nlme/unit_kx_host.mojo:57 and the typed fit in nlme/fit.mojo, nlme/driver.mojo, sequenced by the door; read_nmtran: not established | E (NLME, read_nmtran R) | pkpd_native_door.mojo, pmx_family_door.mojo, nlme_native_door.mojo, nlme_nmtran_door.mojo |
+| PMX | 7 | pkpd/, pmx/, nlme/ | pkpd/pkpd_host.mojo:14 (simulate, expm, expm_multiply; device pkpd/pkpd_device.mojo:14), pmx/native_host.mojo:32 (vpc, npde; device pmx/native_device.mojo:32); NonlinearMixedEffects: unit entries nlme/unit_base_host.mojo:66, nlme/unit_kx_host.mojo:57 and the typed fit in nlme/fit.mojo, nlme/driver.mojo, sequenced by the door; read_nmtran: not established | E (NLME, read_nmtran R) | pkpd_native_door.mojo, pmx_family_door.mojo, nlme_native_door.mojo, nlme_nmtran_door.mojo |
 | ASTRO | 32 | astro/ | host astro/host/native.mojo:28; device astro/native.mojo:26 | E | astro_door.mojo |
 | IMG | 7 | image/ | host image/host/image_native.mojo:45; device image/image_native.mojo:47 | E | x_image_door.mojo |
 | MEDIMG | 21 | medimg/ | host medimg/host/native.mojo:64; device medimg/native.mojo:65 | E | medimg_door.mojo |
@@ -327,14 +357,14 @@ None of these entries is in the C library today. Door paths are under bindings/.
 | ANN | 7 | x_ann/, ivf/ | host x_ann/ops_entry_host.mojo:312; device x_ann/ops_entry_device.mojo:415 | E | neighbors_ann_native_door.mojo, neighbors_ann_query_native_door.mojo |
 | XCL | 3 | x_cluster/ | Harmony x_cluster/harmony_host.mojo:12, FlowSOM x_cluster/flowsom_host.mojo:12 (device :12 each); SelfOrganizingMap: not established | E | harmony_native_door.mojo, flowsom_native_door.mojo |
 | SPEC | 3 | spectral/diffmap_words.mojo, spectral/spectral_native_execution.mojo | none | R | cfb_spectral_door.mojo |
-| TSA | 11 | tsa/, arima/, holtwinters/, sequence/ | Holt-Winters tsa/tsa_ops_host.mojo:28, ARIMA ops arima/arima_ops_host.mojo:23; STL / VAR / Croston / GARCH / Prophet: the glue sequence/xseq_glue_host.mojo:20 (per class not established) | E (sequence forecasters R) | tsa_hw_native_door.mojo, tsa_autoarima_native_door.mojo, tsa_public_native_door.mojo, xseq_forecast_native_door.mojo, xseq_prophet_native_door.mojo |
+| TSA | 11 | tsa/, arima/, holtwinters/, sequence/ | Holt-Winters tsa/tsa_ops_host.mojo:28 (device tsa/tsa_ops_device.mojo:43), ARIMA ops arima/arima_ops_host.mojo:23 (device arima/arima_ops_device.mojo:63); STL / VAR / Croston / GARCH / Prophet: the glue sequence/xseq_glue_host.mojo:20 (per class not established) | E (sequence forecasters R) | tsa_hw_native_door.mojo, tsa_autoarima_native_door.mojo, tsa_public_native_door.mojo, xseq_forecast_native_door.mojo, xseq_prophet_native_door.mojo |
 | TREEX | 5 | xtrees/ | xtrees/glue_runs.mojo:2116 `x_trees_glue_v1`; explainers and the tree import: not established | E (R) | trees_explainer_native_door.mojo, trees_import_door.mojo, trees_public_auxiliary_door.mojo |
 | HOST | 5 | core/host_archive_impl.mojo, core/native_archive_reader.mojo | forest ensemble/host_entry_table_forest.mojo:351, GBDT gbdt/gbdt_host_native_entry.mojo:265 | E | host_archive_native_door.mojo |
 | GPK | 6 | gaussian_process/ reads them | values | N | member_gp_boundary_door.mojo |
 | GBDTX | 22 | gbdt/ | constants; catboost_auto_learning_rate: not established | N | trees_public_gbdt_door.mojo |
 | HDBX | 3 | hdbscan/ | host hdbscan/native_query_host.mojo:65; device hdbscan/native_query_device.mojo:138 | E | the HDBSCAN doors (which file holds the three functions: not established) |
-| NN | 81 | autograd/, sequence/, training/, x_cnn/, mamba/, transformer/, embedding/ | sequence/model_host_dispatch.mojo:24 `model_native_v1` (Sequential, import); autograd/import_reader_dispatch.mojo:58; training/host/native_primitive_dispatch.mojo:74; training/host/optimizer_native.mojo:12; sequence/opt_entry_host.mojo:54; x_cnn/host/entry_runs_host.mojo:641; mamba/host/native_block_dispatch.mojo:58, :111; transformer/host/native_block_dispatch.mojo:63; ops.Session / Program: the autograd executor (an entry name not established) | E (partly R) | autograd_*_pyapi_door.mojo, sequential_*_door.mojo, xcnn_*_door.mojo, training_*_door.mojo, optimizer_*_door.mojo, mamba_public_native_door.mojo, transformer_public_native_door.mojo, embedding_layer_native_door.mojo, scvi_pyapi_door.mojo |
-| LM | 29 | tokenizer/, training/byte_lm_*, transformer/, mamba/, core/lm_batch_run.mojo | training/byte_lm_host_dispatch.mojo:57, training/byte_lm_host_trainer_dispatch.mojo:247, transformer/causal_session_entry.mojo:235, mamba/causal_session_entry.mojo:21; tokenizer: none (Python-free bodies tokenizer/; GPU corpus tokenizer/gpu/corpus_gpu.mojo:353) | E (tokenizer R) | tokenizer_public_native_door.mojo, byte_lm_*_door.mojo, lm_corpus_public_native_door.mojo, causal_lm_public_door.mojo, model_catalog_native_door.mojo |
+| NN | 82 | autograd/, sequence/, training/, x_cnn/, mamba/, transformer/, embedding/ | sequence/model_host_dispatch.mojo:24 `model_native_v1` (Sequential, import); autograd/import_reader_dispatch.mojo:58; training/host/native_primitive_dispatch.mojo:74; training/host/optimizer_native.mojo:12; sequence/opt_entry_host.mojo:54; x_cnn/host/entry_runs_host.mojo:641; mamba/host/native_block_dispatch.mojo:58, :111; transformer/host/native_block_dispatch.mojo:63; ops.Session / Program: the autograd executor (an entry name not established) | E (partly R) | autograd_*_pyapi_door.mojo, sequential_*_door.mojo, xcnn_*_door.mojo, training_*_door.mojo, optimizer_*_door.mojo, mamba_public_native_door.mojo, transformer_public_native_door.mojo, embedding_layer_native_door.mojo, scvi_pyapi_door.mojo |
+| LM | 38 | tokenizer/, training/byte_lm_*, transformer/, mamba/, core/lm_batch_run.mojo | training/byte_lm_host_dispatch.mojo:57, training/byte_lm_host_trainer_dispatch.mojo:247, transformer/causal_session_entry.mojo:235, mamba/causal_session_entry.mojo:21; tokenizer: none (Python-free bodies tokenizer/; GPU corpus tokenizer/gpu/corpus_gpu.mojo:353) | E (tokenizer R) | tokenizer_public_native_door.mojo, byte_lm_*_door.mojo, lm_corpus_public_native_door.mojo, causal_lm_public_door.mojo, model_catalog_native_door.mojo |
 | PAR | 53 | core/parallel_entry_table.mojo, ivf/ | core/parallel_base_entry_host.mojo:25 (base folds and merges), ivf/parallel_ivf_entry_host.mojo:24; the drivers are the doors | R | parallel_public_native_door.mojo, parallel_shard_native_door.mojo, cross_vendor_native_door.mojo, parallel_byte_native_door.mojo, parallel_causal_native_door.mojo |
 | RUN | 16 | core/fitted_digest.mojo (digest); the rest is the Python adapter's process state | C has `mojolearn_core_column` (capi/mojolearn_core.h:378) and `mojolearn_member_digest` (:412) | N / partial | backend_public_native_door.mojo, fitted_digest_door.mojo |
 | MOD | 53 | namespaces | - | N | - |
@@ -479,7 +509,7 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 | model_selection.learning_curve | FN | model_selection.py:1986 | takes an estimator |
 | model_selection.permutation_test_score | FN | model_selection.py:2061 | takes an estimator |
 | model_selection.get_scorer | FN | model_selection.py:1344 | a scorer by name |
-| model_selection.make_scorer | AO | model_selection.py:1235 | wraps a Python metric function object; another language names a scorer (get_scorer_names) or passes a metric function name with its keywords (section 3.4 "scorer") |
+| model_selection.make_scorer | CU | model_selection.py:1235 | audit: was AO. It takes only Mojolearn's own metric functions ("Custom metric functions and callable objects are not accepted", model_selection.py:1247-1248; one native call :1268): a scorer SPECIFICATION (metric name, response_method, greater_is_better, keywords), meaningful in every language: a scorer value (3.3 `"type": "scorer"`), owner F8 |
 | model_selection.get_scorer_names | FN | model_selection.py:1328 | |
 
 **STATS** (10)
@@ -643,7 +673,7 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 
 | public name | kind | Python definition |
 |---|---|---|
-| chem.DESCRIPTOR_NAMES | CONST | _chem_door.py:22 |
+| chem.DESCRIPTOR_NAMES | CONST | chem.py:21 (audit: the public tuple; _chem_door.py:22 is the door's own copy) |
 | chem.read_smiles | FN | chem.py:27 |
 | chem.morgan_fingerprint | FN | chem.py:71 |
 | chem.path_fingerprint | FN | chem.py:119 |
@@ -863,7 +893,7 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 | linalg.eigh | FN | _linalg_impl.py:680 | linalg_fast.has_fused | FN | linalg_fast.py:19 |
 | linalg.svdvals | FN | _linalg_impl.py:716 | linalg_fast.EPILOGUES | CONST | linalg_fast.py:16 |
 | linalg.svd | FN | _linalg_impl.py:762 | linalg_fast.has_bf16 | FN | linalg_fast.py:61 (`_ENTRIES`: the native `fast_bf16_available`) |
-| linalg.PROFILE | CONST | _linalg_impl.py:93 (the snapshot named _byte_lm_impl.py:96: wrong) | linalg_fast.to_bf16 | FN | linalg_fast.py:61 (`fast_to_bf16`; the snapshot resolved it to _linalg_impl.py:308: whether the two are one object was not established) |
+| linalg.PROFILE | CONST | _linalg_impl.py:93 (the snapshot named _byte_lm_impl.py:96: wrong) | linalg_fast.to_bf16 | FN | linalg_fast.py:61 (`fast_to_bf16`; the snapshot resolved it to _linalg_impl.py:308. Audit: `linalg.to_bf16` / `from_bf16` are the binding's `public_fast_to_bf16` / `public_fast_from_bf16` (linalg.py:98-99), a different export: two objects) |
 | linalg.PROFILE_FAMILY | CONST | _linalg_impl.py:91 | linalg_fast.from_bf16 | FN | linalg_fast.py:61-62 (`_ENTRIES`) |
 | linalg.PROFILE_VERSION | CONST | _linalg_impl.py:92 | linalg_fast.matmul_bf16 | FN | linalg_fast.py:61-62 (`_ENTRIES`) |
 | linalg.matmul_bf16 | FN | _linalg_impl.py:388 | lowbit.FORMATS | CONST | lowbit.py:30 |
@@ -1020,7 +1050,7 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 | hdbscan.membership_vector | hdbscan.py:366 |
 | hdbscan.all_points_membership_vectors | hdbscan.py:421 |
 
-**NN** (81: autograd, layers, blocks, optimizers, schedulers, training primitives)
+**NN** (82: autograd, layers, blocks, optimizers, schedulers, training primitives, the ONNX reader)
 
 | public name | kind | Python definition | public name | kind | Python definition |
 |---|---|---|---|---|---|
@@ -1064,9 +1094,9 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 | GCNConv | NM | _cnn_graph.py:19 | training.residual_dropout_backward | FN | _residual_dropout_impl.py:25 |
 | SAGEConv | NM | _cnn_graph.py:116 | ops.gradcheck | FN | _gradcheck.py:30 |
 | ops.GradcheckError | AO | _gradcheck.py:11 (an exception class: each language reports a refusal its own way; the core gives the text) | importers.supported_ops | FN | importers/__init__.py:21 |
-| importers.UnsupportedModel | AO | importers/_graph.py:42 (an exception class, as GradcheckError) | | | |
+| importers.UnsupportedModel | AO | importers/_graph.py:42 (an exception class, as GradcheckError) | importers.onnx.read | FN | importers/onnx.py:30 (audit: in no `__all__`; the user guide's public reader, docs-site/user_guide/autograd.md:513; entry autograd/import_reader_dispatch.mojo:58) |
 
-**LM** (29: tokenizers, the byte language model, corpora, the Hugging Face model loaders)
+**LM** (38: tokenizers, the byte language model, corpora, the Hugging Face model loaders)
 
 | public name | kind | Python definition | note |
 |---|---|---|---|
@@ -1084,21 +1114,30 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 | lm_corpus.TokenBatches | NM | lm_corpus.py:221 | |
 | lm_corpus.require_vocabulary | FN | lm_corpus.py:320 | |
 | lm_corpus.tokenizer_for | FN | lm_corpus.py:344 | |
-| models.ParallelCausalLM | NM | models/parallel_causal_lm.py:90 | layers over several devices (worker processes today: pyout-w5-inventory.tsv row "models.ParallelCausalLM") |
+| models.ParallelCausalLM | NM | models/parallel_causal_lm.py:90 | layers over several devices (worker processes today: pyout-w5-inventory.tsv row "models.ParallelCausalLM"); owner LM3 (audit: no lane named it) |
 | models.CausalLM | NM | models/causal_lm.py:121 | |
 | models.CausalLMState | CU | models/causal_lm.py:108 | |
 | models.GenerationStream | NM | models/causal_lm.py:388 | |
 | models.Checkpoint | NM | models/safetensors.py:128 | |
-| models.FAMILIES | CONST | _numeric_profile.py:144 | |
+| models.FAMILIES | CONST | models/config.py:227 | audit: models/__init__.py:33 imports it from .config; _numeric_profile.py:144 is a different tuple of the same name |
 | models.HFConfig | CU | models/config.py:76 | |
 | models.ModelPlan | CU | models/config.py:111 | |
 | models.PATTERNS | CONST | models/tokenizer.py:25 | |
 | models.SafetensorsFile | NM | models/safetensors.py:86 | |
 | models.Tokenizer | NM | models/tokenizer.py:71 | |
-| models.UnsupportedModel | AO | importers/_graph.py:42 | the same exception class as importers.UnsupportedModel, a second public path |
+| models.UnsupportedModel | AO | models/config.py:72 | an exception class (audit: NOT importers.UnsupportedModel: models/__init__.py:33 imports its own from .config; two classes of one name) |
 | models.catalog | FN | models/_catalog.py:23 | |
 | models.plan_for | FN | models/config.py:247 | |
 | models.verify_catalog_entry | FN | models/_catalog.py:28 | |
+| models.config.POSITION_CEILING | CONST | models/config.py:48 | audit (step g) |
+| models.config.INTERFACE_DEFAULTS | CONST | models/config.py:52 | audit (step g) |
+| models.config.FIXED_TODAY | CONST | models/config.py:64 | audit (step g) |
+| models.safetensors.DTYPES | CONST | models/safetensors.py:20 | audit (step g) |
+| models.safetensors.INDEX_NAME | CONST | models/safetensors.py:28 | audit (step g) |
+| models.safetensors.SINGLE_NAME | CONST | models/safetensors.py:29 | audit (step g) |
+| models.safetensors.TensorInfo | CU | models/safetensors.py:32 | audit (step g): a tensor's record in a checkpoint |
+| models.tokenizer.pattern_name | FN | models/tokenizer.py:33 | audit (step g) |
+| models.tokenizer.pretokenize | FN | models/tokenizer.py:44 | audit (step g); Python-free bodies under tokenizer/, no typed entry (R) |
 
 **PAR** (53: multi-GPU and mixed-vendor execution)
 
@@ -1181,14 +1220,15 @@ cluster table = core/metrics_cluster_table.mojo:84-104 (served by metrics/host/c
 Rows per section: 1.4 158; 1.6 META-E 16, MET 69, MSEL 30, STATS 10, SURV 10, SURVX 8, CAUSAL 17, CONF 14, BAYES 13,
 SEQMC 9, SS 5, MIXED 14, GEO 7, CHEM 7, MCRISK 25, PORT 5, OPT 7, PDE 7, PHD 4, PMX 7, ASTRO 32, IMG 7, MEDIMG 21,
 SIGNAL 28, FFT 22, NOPS 16, RESAMPLE 12, RAND 3, LINALG 44, DECOMPFN 7, PREPFN 8, SCORECARD 10, PREPX 2, GRAPH 17,
-ANN 7, XCL 3, SPEC 3, TSA 11, TREEX 5, HOST 5, GPK 6, GBDTX 22, HDBX 3, NN 81, LM 29, PAR 53, RUN 16, MOD 53 = 810;
-158 + 810 = 968. Functions by module (section 4 uses it): metrics 69, astro 28, signal 26, parallel_* 39 +
+ANN 7, XCL 3, SPEC 3, TSA 11, TREEX 5, HOST 5, GPK 6, GBDTX 22, HDBX 3, NN 82, LM 38, PAR 53, RUN 16, MOD 53 = 820;
+158 + 820 = 978 (audit: the kind cells of the table recounted: MS 143, MP 15, META 28, FN 459, NM 147, CU 75,
+CONST 49, AO 9, MOD 53). Functions by module (section 4 uses it): metrics 69, astro 28, signal 26, parallel_* 39 +
 cross_vendor 3, medimg 21, mcrisk 20, linalg 18 + linalg_fast 6 + lowbit 8 + matmul 1, fft 18, neuralops 16,
 training 14, model_selection 11 + cross_val_score 1, conformal 10, scorecard 10, causal 9, prep functions 8, stats 8,
 survival 8, graph 12, decomposition functions 7, image 7, pde 7, runtime 10, chem 6, pharmacometrics 6, resample 5,
 neural top-level 5 (import_model, clip_grad_norm_, cross_entropy, layer_norm_forward / _backward), bayes 4,
-pharmadev 4, portfolio 4, ann 3, hdbscan 3, host 3, lm_corpus 3, models 3, optimize 3, geostat 2, manifold 2, tsa 2,
-ensemble 1, ops 1, importers 1 = 456.
+pharmadev 4, portfolio 4, ann 3, hdbscan 3, host 3, lm_corpus 3, models 3 + models.tokenizer 2, optimize 3,
+geostat 2, manifold 2, tsa 2, ensemble 1, ops 1, importers 1 + importers.onnx 1 = 459.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1198,76 +1238,78 @@ From the schema files at 77389f4a07 (rg `"c_pending"`, `"c_refused"`, `"c_refuse
 core/schema/*.json): **77 c_pending marks** (15 estimators, 36 methods, 26 attributes), **38 refused values**, **9
 array parameters lent as an auxiliary buffer** (2 of them also among the 38). The same numbers as
 audit-wire-RESULT.md section 5 after AUDIT-CFIX. Sizes: **S** schema / reader only; **M** member work in its own
-files; **L** its own lane. The lane column names the pass of section 7.
+files; **L** its own lane. The lane column names the lane of section 7 (audit: it named M1 ... M10, R1, codes
+section 7 does not define; every row now names its section 7 lane).
 
 ### 2.1 Estimators (15)
 
 | estimator (schema:line) | why C refuses it | owed work | size | lane |
 |---|---|---|---|---|
-| GradientBoosting gbdt.json:14, GradientBoostingClassifier :97, GradientBoostingRegressor :172, OrderedRMSE :242, ExperimentalTwoLevelFeatureFreq :270 | the cross-parameter validator `gbdt_store`, the packer `gbdt_config_words` and the parameter aliases (bindings/mojolearn/_boosting_param_names.py) live in the Python door; OrderedRMSE's fit needs its row permutation; GBDT is routed on the CPU column only (capi/mojolearn_core.h:258-261) | the GBDT validator pass of SCHEMA_READER_SPEC.md:1170-1174 (afam1-c-gbdt-rules.md: 36 rule groups, 23 tables) as a core hook (C16) and finish (C18); `permutation` as a fit input; the GPU route row (gbdt/gbdt_gpu_native_entry.mojo:391) | L | M1 |
-| HDBSCAN hdbscan.json:9 | the member fit writes labels_, core_distances_, probabilities_ into three caller buffers named by fit words; approximate_predict needs a query on the state | the member keeps the three as blocks (EXPORT by name) and serves `approximate_predict`, `membership_vector`, `all_points_membership_vectors` as queries (hdbscan/native_query_host.mojo:65) | M | M3 |
-| RadiusNeighbors neighbors.json:479, RadiusNeighborsClassifier :602, RadiusNeighborsRegressor :778 | NEW word 2 is the metric input check (-1 for this class); radius / metric / p are not member words; the vote runs on the Python door's route; `radius_neighbors` outputs are ragged | the staged radius fit and the member's vote kinds (core/neighbors_member.mojo:885, :1441, :2119 per SCHEMA_READER_SPEC.md:1161); a ragged output form (section 2.6) | L | M2 |
-| IVFIndex neighbors.json:942 | fit option words (n_lists, metric, iterations, seed), a two-output search, a GPU-only fit | the fit options (C21), the search as a two-output method (section 2.6), devices ["gpu"] (C35) | L | M2 |
-| TargetEncoder prep.json:847 | its fit is two member calls (the categories, then the target program with folds) | a staged two-call fit inside the member | M | M4 |
-| LabelEncoder prep.json:1241, LabelBinarizer :1271 | Prep kind 18 takes its per-call mode in `call.value`, its WORDS outputs live in an EncProgram arena no C entry carries, and the fit is y-only (audit-wire-RESULT.md 4b, owed O4) | the mode as an option word; the arena as a member-owned block; the y-only fit (MOJOLEARN_INPUT_NO_X, C32) | M | M4 |
-| LabelPropagation xneighbors.json:574, LabelSpreading :639 | the unlabeled -1 in y: the core's label encoding passes no -1 code; NEW word 13; 14 words against 8 | member_labels keeps -1 (C43 `unlabeled`), the marker as a fit option, words 5 / 12 | M | M5 |
+| GradientBoosting gbdt.json:14, GradientBoostingClassifier :97, GradientBoostingRegressor :172, OrderedRMSE :242, ExperimentalTwoLevelFeatureFreq :270 | the cross-parameter validator `gbdt_store`, the packer `gbdt_config_words` and the parameter aliases (bindings/mojolearn/_boosting_param_names.py) live in the Python door; OrderedRMSE's fit needs its row permutation; GBDT is routed on the CPU column only (capi/mojolearn_core.h:258-261) | the GBDT validator pass of SCHEMA_READER_SPEC.md:1170-1174 (afam1-c-gbdt-rules.md: 36 rule groups, 23 tables) as a core hook (C16) and finish (C18); `permutation` as a fit input; the GPU route row (gbdt/gbdt_gpu_native_entry.mojo:391) | L | M-GBDT |
+| HDBSCAN hdbscan.json:9 | the member fit writes labels_, core_distances_, probabilities_ into three caller buffers named by fit words; approximate_predict needs a query on the state | the member keeps the three as blocks (EXPORT by name) and serves `approximate_predict`, `membership_vector`, `all_points_membership_vectors` as queries (hdbscan/native_query_host.mojo:65) | M | M-HDB |
+| RadiusNeighbors neighbors.json:479, RadiusNeighborsClassifier :602, RadiusNeighborsRegressor :778 | NEW word 2 is the metric input check (-1 for this class); radius / metric / p are not member words; the vote runs on the Python door's route; `radius_neighbors` outputs are ragged | the staged radius fit and the member's vote kinds (core/neighbors_member.mojo:885, :1441, :2119 per SCHEMA_READER_SPEC.md:1161); a ragged output form (section 2.6) | L | M-NBR |
+| IVFIndex neighbors.json:942 | fit option words (n_lists, metric, iterations, seed), a two-output search, a GPU-only fit | the fit options (C21), the search as a two-output method (section 2.6), devices ["gpu"] (C35) | L | M-NBR |
+| TargetEncoder prep.json:847 | its fit is two member calls (the categories, then the target program with folds) | a staged two-call fit inside the member | M | M-PREP |
+| LabelEncoder prep.json:1241, LabelBinarizer :1271 | Prep kind 18 takes its per-call mode in `call.value`, its WORDS outputs live in an EncProgram arena no C entry carries, and the fit is y-only (audit-wire-RESULT.md 4b, owed O4) | the mode as an option word; the arena as a member-owned block; the y-only fit (MOJOLEARN_INPUT_NO_X, C32) | M | M-PREP |
+| LabelPropagation xneighbors.json:574, LabelSpreading :639 | the unlabeled -1 in y: the core's label encoding passes no -1 code; NEW word 13; 14 words against 8 | member_labels keeps -1 (C43 `unlabeled`), the marker as a fit option, words 5 / 12 | M | M-XNB |
 
 ### 2.2 Methods (36)
 
 | method (schema:line) | why | owed work | size | lane |
 |---|---|---|---|---|
-| LocalOutlierFactor.fit_predict, .predict xneighbors.json:177, :178 | refused unconditionally: the grammar has no "available when" by parameter (novelty) | grammar C45 `available_when` (a cond on a method) and the reader's refusal in the method's words | S | R1 |
-| NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor .kneighbors neighbors.json:158, :314, :470 | two outputs (distances, indices) | the multi-output call (section 2.6) and the member's two outputs | M | M2 |
-| IVFIndex.search neighbors.json:1076 | two outputs | as kneighbors | M | M2 |
-| SVC.predict_log_proba kernel_svm.json:197 | the per-call words combine log mode, ovo and ties | the member reads its query 4 (svm/kernel_svm_member.mojo:226) | S | M6a |
-| GaussianProcessRegressor.predict_cov, .sample_y, .log_marginal_likelihood gp.json:108-110; GaussianProcessClassifier.latent_mean_and_variance, .log_marginal_likelihood gp.json:229-230 | a second output, method keywords (n_samples, random_state, theta), no X | method keywords on the call (section 2.6), multi-output, X-less calls | M | M6a |
-| GaussianMixture.bic, .aic, .sample mixture.json:222-224 | score words 1 / 2 under one query; sample's n_samples and its second output | separate queries for bic / aic; sample's keywords and two outputs | M | M6a |
-| KernelDensity.sample density.json:172 | n_samples and random_state, no X | method keywords, X-less call | S | M6a |
-| ARIMA.forecast, .predict forecast.json:31, :32 | scalar arguments (steps; start, end) and an optional exog (SCHEMA_READER_SPEC.md Q4) | method keywords carry the scalars (section 2.6); the member's MEMBER_PREDICT_SPAN form | M | M6b |
-| predict(h) of AutoTheta, Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta, ETS, DampedETS forecast_seq.json:30, :61, :92, :123, :154, :185, :214 | the scalar h, no X | method keywords, X-less call | M | M6b |
-| partial_fit of GaussianNB, MultinomialNB, BernoulliNB, ComplementNB, CategoricalNB naive_bayes.json:53, :122, :201, :275, :358 | `classes=` has no C form | MOJOLEARN_INPUT_CLASSES (ABI 8) carried by the call: the member keeps the class table from the first call | M | M6c |
-| MLPClassifier.partial_fit mlp.json:864; LSTMClassifier, GRUClassifier, RNNClassifier .partial_fit sequence.json:118, :246, :374 | `classes=` (and positional arrays P25) | as NB | M | M6c |
-| MiniBatchKMeans.partial_fit xcluster.json:177 | the stream state and nine step words | the core keeps the stream state in the member | M | M6c |
-| LatentDirichletAllocation.partial_fit xdecomp.json:997 | 19 per-call words from the fitted state | the member reads them itself | M | M6c |
+| LocalOutlierFactor.fit_predict, .predict xneighbors.json:177, :178 | refused unconditionally: the grammar has no "available when" by parameter (novelty) | grammar C45 `available_when` (a cond on a method) and the reader's refusal in the method's words | S | R1 (reader), M-XNB (the marks in xneighbors.json) |
+| NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor .kneighbors neighbors.json:158, :314, :470 | two outputs (distances, indices) | the multi-output call (section 2.6) and the member's two outputs | M | M-NBR |
+| IVFIndex.search neighbors.json:1076 | two outputs | as kneighbors | M | M-NBR |
+| SVC.predict_log_proba kernel_svm.json:197 | the per-call words combine log mode, ovo and ties | the member reads its query 4 (svm/kernel_svm_member.mojo:226) | S | M-SVM |
+| GaussianProcessRegressor.predict_cov, .sample_y, .log_marginal_likelihood gp.json:108-110; GaussianProcessClassifier.latent_mean_and_variance, .log_marginal_likelihood gp.json:229-230 | a second output, method keywords (n_samples, random_state, theta), no X | method keywords on the call (section 2.6), multi-output, X-less calls | M | M-GP |
+| GaussianMixture.bic, .aic, .sample mixture.json:222-224 | score words 1 / 2 under one query; sample's n_samples and its second output | separate queries for bic / aic; sample's keywords and two outputs | M | M-MIX |
+| KernelDensity.sample density.json:172 | n_samples and random_state, no X | method keywords, X-less call | S | M-MIX |
+| ARIMA.forecast, .predict forecast.json:31, :32 | scalar arguments (steps; start, end) and an optional exog (SCHEMA_READER_SPEC.md Q4) | method keywords carry the scalars (section 2.6); the member's MEMBER_PREDICT_SPAN form | M | M-FCST |
+| predict(h) of AutoTheta, Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta, ETS, DampedETS forecast_seq.json:30, :61, :92, :123, :154, :185, :214 | the scalar h, no X | method keywords, X-less call | M | M-FCST |
+| partial_fit of GaussianNB, MultinomialNB, BernoulliNB, ComplementNB, CategoricalNB naive_bayes.json:53, :122, :201, :275, :358 | `classes=` has no C form | MOJOLEARN_INPUT_CLASSES (ABI 8) carried by the call: the member keeps the class table from the first call | M | M-NB |
+| MLPClassifier.partial_fit mlp.json:864; LSTMClassifier, GRUClassifier, RNNClassifier .partial_fit sequence.json:118, :246, :374 | `classes=` (and positional arrays P25) | as NB | M | M-MLPSEQ |
+| MiniBatchKMeans.partial_fit xcluster.json:177 | the stream state and nine step words | the core keeps the stream state in the member | M | M-XCL |
+| LatentDirichletAllocation.partial_fit xdecomp.json:997 | 19 per-call words from the fitted state | the member reads them itself | M | M-XDEC |
 
 ### 2.3 Attributes (26)
 
 | attribute (schema:line) | why | owed work | size | lane |
 |---|---|---|---|---|
-| UMAP input_copied_ manifold.json:148 | a Python door record (whether the door copied X) | answered by the core as a constant False on the C path (C26 constant) | S | M7 |
-| UMAP graph_ manifold.json:149 | a CSR tuple of three arrays | the list / tuple attribute form (section 2.6) | M | M7 |
-| HDBSCAN labels_, core_distances_, probabilities_ hdbscan.json:178-180 | fit output buffers | with HDBSCAN (2.1) | M | M3 |
-| LogisticRegressionCV Cs_ xlinear.json:487 | derived from the schema words 7.. | core/xlinear_schema.mojo `xlinear_cs_grid` as an attribute hook | S | M7 |
-| MLPRegressor / MLPClassifier coefs_, intercepts_, n_layers_, out_activation_ mlp.json:436-439, :876-879 | lists of per-layer arrays; a name | list attribute form; text attribute form | M | M7 |
-| CategoricalNB category_count_, feature_log_prob_ naive_bayes.json:369-370 | lists of per-feature arrays | list attribute form | M | M7 |
-| GaussianProcessClassifier log_marginal_likelihood_value_ gp.json:237 | a mean over a block column | an attribute hook | S | M7 |
-| model_ of AutoTheta, Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta forecast_seq.json:34, :65, :96, :127, :158 | names (STM, OTM, DSTM, DOTM) per series | text attribute form | S | M7 |
-| fit_loop_ of NMF, FastICA, FactorAnalysis, AlternatingLeastSquares xdecomp.json:148, :338, :402, :1343 | a tuple (iterations, milliseconds) measured by the Python door | the member measures and exports it, as cfix-g did for MLP / CNN / sequence (sequence/fit_loop_words.mojo) | S | M7 |
+| UMAP input_copied_ manifold.json:148 | a Python door record (whether the door copied X) | answered by the core as a constant False on the C path (C26 constant) | S | M-MANI |
+| UMAP graph_ manifold.json:149 | a CSR tuple of three arrays | the list / tuple attribute form (section 2.6) | M | M-MANI |
+| HDBSCAN labels_, core_distances_, probabilities_ hdbscan.json:178-180 | fit output buffers | with HDBSCAN (2.1) | M | M-HDB |
+| LogisticRegressionCV Cs_ xlinear.json:487 | derived from the schema words 7.. | core/xlinear_schema.mojo `xlinear_cs_grid` as an attribute hook | S | M-XNB |
+| MLPRegressor / MLPClassifier coefs_, intercepts_, n_layers_, out_activation_ mlp.json:436-439, :876-879 | lists of per-layer arrays; a name | list attribute form; text attribute form | M | M-MLPSEQ |
+| CategoricalNB category_count_, feature_log_prob_ naive_bayes.json:369-370 | lists of per-feature arrays | list attribute form | M | M-NB |
+| GaussianProcessClassifier log_marginal_likelihood_value_ gp.json:237 | a mean over a block column | an attribute hook | S | M-GP |
+| model_ of AutoTheta, Theta, OptimizedTheta, DynamicTheta, DynamicOptimizedTheta forecast_seq.json:34, :65, :96, :127, :158 | names (STM, OTM, DSTM, DOTM) per series | text attribute form | S | M-FCST |
+| fit_loop_ of NMF, FastICA, FactorAnalysis, AlternatingLeastSquares xdecomp.json:148, :338, :402, :1343 | a tuple (iterations, milliseconds) measured by the Python door | the member measures and exports it, as cfix-g did for MLP / CNN / sequence (sequence/fit_loop_words.mojo) | S | M-XDEC |
 
 Not marked in the schema but owed (audit-wire-RESULT.md section 5, 4a, F11): every shape attribute of an IMPORTED
-state of the kept-shape families (O3, M7); UMAP fit with a categorical target (core/manifold_member.mojo `_target`:
-the C door does not code y, M10); FastICA `fun_args={'alpha': a}` (a dict, xdecomp.json word 5 fixed, M10);
-Gaussian / Sparse random projection `inverse_transform` without `compute_inverse_components` (refused on Python and
-C; scikit-learn computes the pseudo-inverse: a gap against the reference on both adapters, M10); the C digest is not
-`digest_` (O2, M9).
+state of the kept-shape families (O3, S1; where the shape is kept, and whether a member file must change, is not
+established: S1 names any member edit in its RESULT and W1 makes it); UMAP fit with a categorical target
+(core/manifold_member.mojo `_target`: the C door does not code y, M-MANI); FastICA `fun_args={'alpha': a}` (a dict,
+xdecomp.json word 5 fixed, M-XDEC); Gaussian / Sparse random projection `inverse_transform` without
+`compute_inverse_components` (refused on Python and C; scikit-learn computes the pseudo-inverse: a gap against the
+reference on both adapters, M-XDEC); the C digest is not `digest_` (O2, M-DIGEST).
 
 ### 2.4 Refused values (38)
 
 | parameter (schema:line) | value refused on C | owed work | size | lane |
 |---|---|---|---|---|
-| DecisionTreeClassifier / DecisionTreeRegressor splitter tree.json:139, :618 | 'random' | the random-splitter kind on the C route | M | M8a |
-| class_weight of DecisionTreeClassifier tree.json:255, RandomForestClassifier forest.json:256, ExtraTreesClassifier extra_trees.json:205 | 'balanced' | the weights in core (core/class_weight_plan.mojo `class_weight_rows_plan`, already used by the META member: core/ensemble_member.mojo:260) | S | M8a |
-| SVC / SVR kernel kernel_svm.json:31, :238 | 'tanimoto', 'minmax' | the fingerprint kernels on the member route | M | M8a |
-| NMF init xdecomp.json:99 | 'custom' (W, H given to fit) | W and H as fit keyword arrays (ABI 6 keywords, ARRAY kind) | M | M8a |
-| UMAP metric manifold.json:76 | 'precomputed' (a sparse graph as X) | a sparse X input form (section 2.6) | M | M8a |
-| GaussianMixture n_init mixture.json:27, warm_start :37, covariance_type :48, init_params :67 | n_init != 1, True, not 'full', 'k-means++' / 'random_from_data' | the option route as a member kind | M | M8b |
-| GaussianProcessRegressor / Classifier kernel gp.json:34, :152 | any kernel object | a kernel value grammar (the six GPK classes as a nested value: section 3.4 "spec") | L | M8c |
-| output of LSTM / GRU / RNN Regressor and Classifier sequence.json:19, :82, :147, :210, :275, :338 | 'sequence' | a rank-3 output | M | M8d |
-| optimizer_options sequence.json:48, :111, :176, :239, :304, :367 | anything but None | a dict value (C5 DICT exists) read by the member | M | M8d |
-| lr_schedule sequence.json:49, :112, :177, :240, :305, :368 | a schedule object | a schedule value (StepLR, ExponentialLR, OneCycleLR, ConstantLR, WarmupLinearLR, WarmupCosineLR as specification values: section 5) | M | M8d (after NN1) |
-| class_weight of LSTMClassifier, GRUClassifier, RNNClassifier sequence.json:96, :224, :352 | anything but None | as the trees | S | M8d |
-| SVGP inducing_points xneighbors.json:801 | an array | the aux slot (2.5) | S | M8b |
-| MeanShift seeds xcluster.json:374 | an array | the aux slot (2.5) | S | M8b |
+| DecisionTreeClassifier / DecisionTreeRegressor splitter tree.json:139, :618 | 'random' | the random-splitter kind on the C route | M | M-TREES |
+| class_weight of DecisionTreeClassifier tree.json:255, RandomForestClassifier forest.json:256, ExtraTreesClassifier extra_trees.json:205 | 'balanced' | the weights in core (core/class_weight_plan.mojo `class_weight_rows_plan`, already used by the META member: core/ensemble_member.mojo:260) | S | M-TREES |
+| SVC / SVR kernel kernel_svm.json:31, :238 | 'tanimoto', 'minmax' | the fingerprint kernels on the member route | M | M-SVM |
+| NMF init xdecomp.json:99 | 'custom' (W, H given to fit) | W and H as fit keyword arrays (ABI 6 keywords, ARRAY kind) | M | M-XDEC |
+| UMAP metric manifold.json:76 | 'precomputed' (a sparse graph as X) | a sparse X input form (section 2.6) | M | M-MANI |
+| GaussianMixture n_init mixture.json:27, warm_start :37, covariance_type :48, init_params :67 | n_init != 1, True, not 'full', 'k-means++' / 'random_from_data' | the option route as a member kind | M | M-MIX |
+| GaussianProcessRegressor / Classifier kernel gp.json:34, :152 | any kernel object | a kernel value (the six GPK classes as SPEC estimators passed as ESTIMATOR values: 3.3, 5.1 "SPEC values") | L | M-GP |
+| output of LSTM / GRU / RNN Regressor and Classifier sequence.json:19, :82, :147, :210, :275, :338 | 'sequence' | a rank-3 output | M | M-MLPSEQ |
+| optimizer_options sequence.json:48, :111, :176, :239, :304, :367 | anything but None | a dict value (C5 DICT exists) read by the member | M | M-MLPSEQ |
+| lr_schedule sequence.json:49, :112, :177, :240, :305, :368 | a schedule object | a schedule value (StepLR, ExponentialLR, OneCycleLR, ConstantLR, WarmupLinearLR, WarmupCosineLR as specification values: section 5) | M | NN2 (wave 2: the schedule SPEC values are NN2's; it owns sequence/sequence_member.mojo and sequence.json for this item in wave 2) |
+| class_weight of LSTMClassifier, GRUClassifier, RNNClassifier sequence.json:96, :224, :352 | anything but None | as the trees | S | M-MLPSEQ |
+| SVGP inducing_points xneighbors.json:801 | an array | the aux slot (2.5) | S | M-XNB |
+| MeanShift seeds xcluster.json:374 | an array | the aux slot (2.5) | S | M-XCL |
 
 ### 2.5 Array parameters lent as an auxiliary buffer (9)
 
@@ -1277,7 +1319,8 @@ means_init :178, precisions_init :188, SVGP inducing_points xneighbors.json:801.
 core/member_host_door.mojo:1054-1056 ("reads as an auxiliary buffer, which the C path does not lend yet"). Owed: the
 named state keeps the array (a copy owned by the state, made once at construction) and lends it in the MemberCall aux
 slot at FIT (the slot the Python door fills). One function in core/member_host_door.mojo (`_fit_steps` :368) plus each
-member's check that the aux slot is filled. Size M, lane M8b.
+member's check that the aux slot is filled. Size M: the lending in R1; the members' checks in M-XCL (MiniBatchKMeans,
+MeanShift, AffinityPropagation, BayesianGaussianMixture), M-MIX (GaussianMixture) and M-XNB (SVGP).
 
 ### 2.6 The call forms these need (they belong to ABI 9, section 7 W1; specified here so member lanes write against them)
 
