@@ -265,6 +265,154 @@ static void p3nb_category_lists(void) {
     OK(mojolearn_member_free(family, state));
 }
 
+/* AUDIT M-NB: an integer y's class of magnitude 2**53 or more has no exact float64 classes value (2**53 + 1 arrives
+   as 2**53). Before the audit it was kept as a float64 class and the label 2**53 + 1 was coded as the class 2**53 (the
+   lookup narrowed the int64 label, core/member_labels.mojo `_code_at`): the batch was ACCEPTED with a wrong class.
+   Python's classes= is an exact int array, so the C form refuses it in words (core/member_partial_classes.mojo
+   `_given_view`). */
+static void p3nb_large_classes(void) {
+    float x[P3NB_N * P3NB_D];
+    p3nb_rows(x);
+    int64_t y[P3NB_HALF];
+    for (int i = 0; i < P3NB_HALF; i++) y[i] = i % 2 ? (int64_t)9007199254740993LL : (int64_t)1;
+    static const double big[2] = {1.0, 9007199254740992.0};
+    const char *keys[1] = {"classes"};
+    int64_t kinds[1] = {MOJOLEARN_VALUE_ARRAY}, counts[1] = {2};
+    double cols[1] = {0.0};
+    const double *tuples[1] = {big};
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MULTINOMIALNB, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                     &state));
+    REFUSED(mojolearn_member_fit(family, state, x, P3NB_HALF, P3NB_D, MOJOLEARN_DTYPE_F32, y, P3NB_HALF, 1,
+                                 MOJOLEARN_DTYPE_I64, NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS,
+                                 MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, 0, 0, 0, 1, keys, kinds, cols, counts, NULL, tuples),
+            "partial_fit with an int64 class beyond 2**53 given as a float64 classes value");
+    CHECK(strstr(last_error(), "2**53") != NULL && strstr(last_error(), "classes") != NULL,
+          "the 2**53 classes refusal names neither: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+}
+
+/* AUDIT M-NB: the classes of a FIRST call stand when that call is then refused (a label outside them): the Python
+   door sets classes_ before it codes the batch (bindings/prep_classify_common_door.mojo:668-669, scikit-learn's
+   `_check_partial_fit_first_call` likewise), so the next call may omit classes= and is coded against them, and a
+   different classes= is refused against them. Needs the audit's amended SHARED NEED 1 (the table kept on BOTH
+   paths). */
+static void p3nb_first_call_refused(void) {
+    float x[P3NB_N * P3NB_D];
+    int64_t y[P3NB_N];
+    p3nb_rows(x);
+    p3nb_labels(y);
+    int64_t bad[P3NB_HALF] = {10, 20, 40, 30, 10, 20};
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MULTINOMIALNB, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                     &state));
+    REFUSED(p3nb_fit(family, state, x, bad, 0, P3NB_HALF, MOJOLEARN_OP_PARTIAL_FIT, 1),
+            "a first partial_fit whose batch holds a label outside its classes");
+    EXPECT_TEXT("mojolearn: The target label(s) ['40'] in y do not exist in the initial classes [10, 20, 30]");
+    /* the classes stand: no classes= now, and the batch is coded against them */
+    OK(p3nb_fit(family, state, x, y, 0, P3NB_HALF, MOJOLEARN_OP_PARTIAL_FIT, 0));
+    int64_t r = -1, c = -1, t = -1, classes[4] = {0, 0, 0, 0};
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_MULTINOMIALNB, state, "classes_", classes, (int64_t)sizeof classes,
+                                     -1, &r, &c, &t));
+    CHECK(r * c == P3NB_K && t == MOJOLEARN_DTYPE_I64 && classes[0] == 10 && classes[1] == 20 && classes[2] == 30,
+          "MultinomialNB classes_ after a refused first call and a batch without classes=: %lld values of dtype %lld",
+          (long long)(r * c), (long long)t);
+    float counts_after[P3NB_K];
+    CHECK(p3nb_attr(MOJOLEARN_EST_MULTINOMIALNB, state, "class_count_", counts_after, P3NB_K) == P3NB_K
+              && counts_after[0] == 2.0f && counts_after[1] == 2.0f && counts_after[2] == 2.0f,
+          "MultinomialNB class_count_ after the refused first call: %g %g %g (expected the good batch's 2 2 2)",
+          (double)counts_after[0], (double)counts_after[1], (double)counts_after[2]);
+    /* the same classes repeated on every batch (scikit-learn's common use): accepted, judged against the table */
+    OK(p3nb_fit(family, state, x, y, P3NB_HALF, P3NB_N - P3NB_HALF, MOJOLEARN_OP_PARTIAL_FIT, 1));
+    OK(mojolearn_member_free(family, state));
+}
+
+/* AUDIT M-NB: the parity items of the lane beside naive Bayes, each against its Python source. */
+static void p3nb_parity_items(void) {
+    float x[P3NB_N * P3NB_D];
+    p3nb_rows(x);
+    int64_t r = -1, c = -1, t = -1;
+    /* Ridge.solver_ (bindings/mojolearn/linear_model.py:474-475 "always 'eig'"): a FITTED attribute, none before
+       fit (Python: AttributeError); after fit the TEXT 'eig' */
+    float yr[P3NB_N];
+    for (int i = 0; i < P3NB_N; i++) yr[i] = x[i * P3NB_D] + 2.0f * x[i * P3NB_D + 1] + 0.5f;
+    int64_t rf = -1, ridge = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 0, NULL, NULL, NULL, NULL, NULL, NULL, &rf, &ridge));
+    char text[16];
+    REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_RIDGE, ridge, "solver_", text, (int64_t)sizeof text, -1, &r,
+                                          &c, &t),
+            "Ridge.solver_ before fit");
+    OK(mojolearn_member_fit(rf, ridge, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, yr, P3NB_N, 1, MOJOLEARN_DTYPE_F32, NULL,
+                            0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    memset(text, 0, sizeof text);
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RIDGE, ridge, "solver_", text, (int64_t)sizeof text, -1, &r, &c,
+                                     &t));
+    CHECK(t == MOJOLEARN_DTYPE_TEXT && c == 4 && !memcmp(text, "eig\0", 4),
+          "Ridge.solver_: %lld bytes of dtype %lld (expected the TEXT 'eig')", (long long)c, (long long)t);
+    OK(mojolearn_member_free(rf, ridge));
+
+    /* LogisticRegression.predict_log_proba (linear_model.py:913: log of predict_proba, from the same fused entry):
+       query 1 (flags 2) into a float64 dst, as the schema sizes it; each value is log(p) of predict_proba's p */
+    int32_t codes[P3NB_N];
+    for (int i = 0; i < P3NB_N; i++) codes[i] = (int32_t)(x[i * P3NB_D] + x[i * P3NB_D + 1] > 1.5f);
+    int64_t lf = -1, logistic = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LOGISTICREGRESSION, 0, NULL, NULL, NULL, NULL, NULL, NULL, &lf,
+                                     &logistic));
+    OK(mojolearn_member_fit(lf, logistic, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, codes, P3NB_N, 1, MOJOLEARN_DTYPE_I32,
+                            NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    int64_t orow = -1, ocol = -1, odt = -1;
+    OK(mojolearn_member_outputs(lf, logistic, MOJOLEARN_OP_PREDICT_PROBA, 2, P3NB_N, P3NB_D, 0, &orow, &ocol, &odt));
+    CHECK(orow == P3NB_N && ocol == 2 && odt == MOJOLEARN_DTYPE_F64,
+          "predict_log_proba is sized %lld x %lld of dtype %lld (expected %d x 2 float64)", (long long)orow,
+          (long long)ocol, (long long)odt, (int)P3NB_N);
+    double p[P3NB_N * 2], lp[P3NB_N * 2];
+    OK(mojolearn_member_call(lf, logistic, MOJOLEARN_OP_PREDICT_PROBA, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, NULL, 0,
+                             0, 0, NULL, 0, 0, p, P3NB_N, 2, MOJOLEARN_DTYPE_F64, 0, NULL));
+    OK(mojolearn_member_call(lf, logistic, MOJOLEARN_OP_PREDICT_PROBA, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, NULL, 0,
+                             0, 0, NULL, 0, 0, lp, P3NB_N, 2, MOJOLEARN_DTYPE_F64, 2, NULL));
+    for (int k = 0; k < P3NB_N * 2; k++) {
+        if (p[k] == 0.0)
+            CHECK(isinf(lp[k]) && lp[k] < 0, "predict_log_proba[%d] = %.17g where predict_proba is 0", k, lp[k]);
+        else
+            CHECK(fabs(lp[k] - log(p[k])) <= 1e-9 * (1.0 + fabs(lp[k])),
+                  "predict_log_proba[%d] = %.17g, log(predict_proba) = %.17g", k, lp[k], log(p[k]));
+    }
+    OK(mojolearn_member_free(lf, logistic));
+
+    /* MinMaxScaler feature_range_ (the feature_range as rounded to float32: (-1, 2.5) is exact) and numeric_mode_
+       (TEXT 'identical' or 'fast'); StandardScaler n_samples_seen_ (an int for an unweighted fit without NaN) */
+    static const double range[2] = {-1.0, 2.5};
+    const char *mk[1] = {"feature_range"};
+    int64_t mkind[1] = {MOJOLEARN_VALUE_NUMBERS}, mcount[1] = {2};
+    double mnum[1] = {0.0};
+    const double *mtuple[1] = {range};
+    int64_t mf = -1, minmax = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, mk, mkind, mnum, mcount, NULL, mtuple, &mf,
+                                     &minmax));
+    OK(mojolearn_member_fit(mf, minmax, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    double fr[2] = {0.0, 0.0};
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_MINMAXSCALER, minmax, "feature_range_", fr, (int64_t)sizeof fr,
+                                     MOJOLEARN_DTYPE_F64, &r, &c, &t));
+    CHECK(r * c == 2 && fr[0] == -1.0 && fr[1] == 2.5, "MinMaxScaler feature_range_ = (%g, %g), expected (-1, 2.5)",
+          fr[0], fr[1]);
+    memset(text, 0, sizeof text);
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_MINMAXSCALER, minmax, "numeric_mode_", text, (int64_t)sizeof text,
+                                     -1, &r, &c, &t));
+    CHECK(t == MOJOLEARN_DTYPE_TEXT && (!strcmp(text, "identical") || !strcmp(text, "fast")),
+          "MinMaxScaler numeric_mode_ = '%s' of dtype %lld", text, (long long)t);
+    OK(mojolearn_member_free(mf, minmax));
+    int64_t sf = -1, standard = 0, seen = -1;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &sf,
+                                     &standard));
+    OK(mojolearn_member_fit(sf, standard, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_STANDARDSCALER, standard, "n_samples_seen_", &seen,
+                                     (int64_t)sizeof seen, MOJOLEARN_DTYPE_I64, &r, &c, &t));
+    CHECK(seen == P3NB_N, "StandardScaler n_samples_seen_ = %lld, expected %d", (long long)seen, (int)P3NB_N);
+    OK(mojolearn_member_free(sf, standard));
+}
+
 static void smoke_p3nb(void) {
     p3nb_equivalent(MOJOLEARN_EST_GAUSSIANNB, "theta_", 0);
     p3nb_equivalent(MOJOLEARN_EST_MULTINOMIALNB, "feature_count_", 1);
@@ -274,6 +422,9 @@ static void smoke_p3nb(void) {
     p3nb_refusals();
     p3nb_text_classes();
     p3nb_category_lists();
+    p3nb_large_classes();
+    p3nb_first_call_refused();
+    p3nb_parity_items();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3NB_H */

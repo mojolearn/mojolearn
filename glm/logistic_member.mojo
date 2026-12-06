@@ -89,10 +89,6 @@ from core.member_abi import (
     MEMBER_IMPORT_DONE, MEMBER_HOME_DEVICE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
-
-#: The schema query of predict_log_proba (core/schema/logistic.json "query": 1; lane M-NB): PREDICT_PROBA with
-#: MEMBER_FAMILY_QUERY and call.block 1 is log(p), the same word as MEMBER_PROBA_LOG.
-comptime LOGISTIC_QUERY_LOG = 1
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
@@ -101,6 +97,11 @@ from core.qn_regressor_member import qn_regressor_member, qn_regressor_member_ow
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+
+#: The schema query of predict_log_proba (core/schema/logistic.json "query": 1; lane M-NB): PREDICT_PROBA with
+#: MEMBER_FAMILY_QUERY and call.block 1 is log(p), the same word as MEMBER_PROBA_LOG. (AUDIT M-NB: moved below the
+#: imports; it sat between two import statements.)
+comptime LOGISTIC_QUERY_LOG = 1
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
