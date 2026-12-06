@@ -13,8 +13,15 @@ data is a row-major `List[Float32]` with its (rows, cols), class codes a `List[I
 CORE-ADMIT: a method whose y may be NUMERIC labels (the manifest's input "labels") gets the overloads taking them as
 a `List[Float64]` (the core encodes them; `predict_labels` returns them), and the fit method's keyword params are
 keyword-only `Optional[...] = None` arguments (None: not given) of every fit form.
+
+Lane SCHEMA-GEN (spec 3.2 step 5): only the estimators and methods tools/ops/adapter_templates/offer.py offers, less
+what Mojo has no form for (`mojo_reason`, `method_left`), each left-out item listed in the generated file's header;
+ARRAY / DICT / LIST parameters (the ARRAY note at VALUE_TYPES); QUERY methods through `Member.call` (C24); a required parameter
+(C7) has no default.
 """
 import json
+
+from adapter_templates import offer
 
 LANG = "mojo"
 OUT = "mojo_api/estimators_generated.mojo"
@@ -25,15 +32,22 @@ VALUE_TYPES = {
     "int": ("Int", "named_int"),
     "float": ("Float64", "named_float"),
     "str": ("String", "named_text"),
-    "str|array": ("String", "named_text"),     # the array form is refused on the C / Mojo path (explicit centers)
     "int|None": ("Optional[Int]", "named_opt_int"),
     "float|None": ("Optional[Float64]", "named_opt_float"),
     "str|None": ("Optional[String]", "named_opt_text"),
-    "str|dict|None": ("Optional[String]", "named_opt_text"),  # a dict is a Python object: not offered
 }
-NOT_OFFERED = {"None", "array|None"}            # only None (the default) is accepted: the core's default holds
-MULTI = "Value"                                 # any other union: mojo_api/member.mojo Value
+NOT_OFFERED = {"None"}                          # only None (the default) is accepted: the core's default holds
+MULTI = "Value"                                 # any other union of scalars: mojo_api/member.mojo Value
 TUPLE_PREFIX = "Tuple["                         # a fixed-length number tuple ("tuple" with its "length")
+# ABI 8 (spec C5 / C6; lane SCHEMA-GEN): an ARRAY parameter (its value type's only non-None part is "array") is
+# `Optional[List[Float64]]` row-major with `<name>_cols` (0: a vector), named_array; a DICT parameter ("dict" alone)
+# is `<name>_keys: Optional[List[String]]` with `<name>_values`, named_dict (text keys: the option dicts); a LIST
+# parameter ("list" alone) is `Optional[List[Float64]]`, named_numbers. In a union with scalars the array / dict /
+# list forms are not offered (Value holds scalars): the scalar forms are.
+ARRAY, DICT, LIST = "array", "dict", "list"
+# the output element types a generated method returns, by the manifest's dtype
+ELEMENTS = {"F32": ("Float32", "MEMBER_F32", "0.0"), "I32": ("Int32", "MEMBER_I32", "0"),
+            "F64": ("Float64", "MEMBER_F64", "0.0"), "labels": ("Float64", "MEMBER_F64", "0.0")}
 
 
 def mojo_literal(value, mojo_type):
@@ -57,7 +71,41 @@ def param_type(p):
         return VALUE_TYPES[p["value"]]
     if p["value"] == "tuple":
         return TUPLE_PREFIX + ", ".join(["Float64"] * p["length"]) + "]", None
+    parts = set(p["value"].split("|")) - {"None"}
+    if parts == {ARRAY}:
+        return ARRAY, "named_array"
+    if parts == {DICT}:
+        return DICT, "named_dict"
+    if parts == {LIST}:
+        return LIST, "named_numbers"
+    scalars = parts - {ARRAY, DICT, LIST}
+    if not scalars:
+        return None, None   # a union of array / dict / list forms only: not offered (the default holds)
+    if len(scalars) == 1:
+        # one scalar type beside array / dict / list forms: that type (KMeans init 'k-means++' as before)
+        key = next(iter(scalars)) + ("|None" if "None" in p["value"].split("|") else "")
+        if key in VALUE_TYPES:
+            return VALUE_TYPES[key]
     return MULTI, None
+
+
+def literal_fits(p, mojo_type):
+    """Can the parameter's default be written as a literal of `mojo_type` (and is it not required)?"""
+    if p.get("required") or "default_number" in p:
+        return False
+    value = p["default"]
+    base = mojo_type[len("Optional["):-1] if mojo_type.startswith("Optional[") else mojo_type
+    if value is None:
+        return mojo_type.startswith("Optional[")
+    if base == "Bool":
+        return isinstance(value, bool)
+    if base == "Int":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if base == "Float64":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if base == "String":
+        return isinstance(value, str)
+    return False
 
 
 def init_text(e):
@@ -76,6 +124,39 @@ def init_text(e):
         if p["keyword_only"] and not star:
             args.append("*")
             star = True
+        if mojo_type in (ARRAY, LIST):
+            # required (C7): no default, always given; else Optional, None: not given (the core's default)
+            if p.get("required"):
+                if args and not star:
+                    args.append("*")   # a required argument after defaulted ones: Mojo takes it by name only
+                    star = True
+                args.append("%s: List[Float64]" % p["name"])
+                if mojo_type == ARRAY:
+                    args.append("%s_cols: Int" % p["name"])
+                body.append("        keys.append(String(%s))" % json.dumps(p["name"]))
+                body.append("        values.append(%s(%s%s))" % (helper, p["name"],
+                                                                 (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
+                continue
+            args.append("%s: Optional[List[Float64]] = None" % p["name"])
+            if mojo_type == ARRAY:
+                args.append("%s_cols: Int = 0" % p["name"])
+            unset.append((p["name"], p["default"], False))
+            body.append("        if %s:" % p["name"])
+            body.append("            keys.append(String(%s))" % json.dumps(p["name"]))
+            body.append("            values.append(%s(%s.value()%s))" % (
+                helper, p["name"], (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
+            continue
+        if mojo_type == DICT:
+            args.append("%s_keys: Optional[List[String]] = None" % p["name"])
+            args.append("%s_values: Optional[List[Float64]] = None" % p["name"])
+            unset.append((p["name"], p["default"], False))
+            body.append("        if %s_keys and %s_values:" % (p["name"], p["name"]))
+            body.append("            keys.append(String(%s))" % json.dumps(p["name"]))
+            body.append("            values.append(named_dict(%s_keys.value(), %s_values.value()))" % (
+                p["name"], p["name"]))
+            continue
+        if mojo_type != MULTI and not mojo_type.startswith(TUPLE_PREFIX) and not literal_fits(p, mojo_type):
+            mojo_type = MULTI   # a default the one Mojo type cannot hold (a spelling, a list): not given = default
         if mojo_type == MULTI or mojo_type.startswith(TUPLE_PREFIX):
             args.append("%s: Optional[%s] = None" % (p["name"], mojo_type))
             unset.append((p["name"], p["default"], mojo_type == MULTI))
@@ -104,15 +185,21 @@ def init_text(e):
     return ["    def __init__(out self, %s) raises:" % ", ".join(args), '        """%s)."""' % doc] + body
 
 
+def keyword_offered(q):
+    """A keyword parameter a Mojo method offers: one plain scalar type (`Optional[T] = None`: not given)."""
+    mojo_type, _ = param_type(q)
+    return mojo_type in ("Bool", "Int", "Float64", "String")
+
+
 def keyword_args(m, fit_params):
     """The fit keywords as keyword-only arguments (`Optional[T] = None`: not given) and the body lines that turn
     the given ones into named values (`fit_keys`, `fit_values`)."""
     args = []
     body = ["        var fit_keys = List[String]()", "        var fit_values = List[SchemaValue]()"]
     for q in fit_params:
+        if not keyword_offered(q):
+            continue   # listed in the file's header (`keyword_left`): the core's default holds
         mojo_type, helper = param_type(q)
-        if mojo_type is None or mojo_type == MULTI or mojo_type.startswith(TUPLE_PREFIX) or mojo_type.startswith("Optional["):
-            raise ValueError("fit keyword %s: value type %s has no Mojo form here" % (q["name"], q["value"]))
         args.append("%s: Optional[%s] = None" % (q["name"], mojo_type))
         body.append("        if %s:" % q["name"])
         body.append("            fit_keys.append(String(%s))" % json.dumps(q["name"]))
@@ -155,12 +242,42 @@ def data_args(m, weighted, labels=False):
 
 
 def out_cols(shape):
+    """The training output's width of a fit method, or None when the shape cannot be sized before the fit."""
     inner = shape.strip("[]").split(",")
     if len(inner) == 1:
         return "1"
     if inner[1] == "d":
         return "cols"
-    raise ValueError("a fit output of shape %s cannot be sized before the fit" % shape)
+    return None
+
+
+def mojo_reason(m):
+    """Why the Mojo adapter does not offer an otherwise offered method (offer.method_reason), or None."""
+    form = m["output"]["form"]
+    if form == "rows" and m["output"]["dtype"] not in ELEMENTS:
+        return "an output of dtype %s has no Mojo form here" % m["output"]["dtype"]
+    if m["op"] == "FIT" and m["fit_output"] is not None and out_cols(m["output"]["shape"]) is None:
+        return "a training output of shape %s cannot be sized before the fit" % m["output"]["shape"]
+    if form == "scalar" and m.get("query") is not None:
+        return "a scalar query: no Member call for it"
+    return None
+
+
+def method_left(e, m, fit_params):
+    """What of an offered method the Mojo adapter leaves out (header lines): non-fit keyword params (the core's
+    defaults hold: Member has no call keywords), fit keywords of a type with no Mojo form, and fit keywords on a
+    fit output method (Member.fit_output takes none)."""
+    left = []
+    if m["op"] != "FIT" and m.get("params"):
+        left.append((e["name"], m["name"], "its keywords %s are not offered (the core's defaults hold)" % ", ".join(
+            q["name"] for q in m["params"])))
+    if m["op"] == "FIT" and m["fit_output"] is not None and fit_params:
+        left.append((e["name"], m["name"], "the fit keywords are not offered on it (Member.fit_output takes none)"))
+    if m["name"] == "fit":
+        skipped = [q["name"] for q in fit_params if not keyword_offered(q)]
+        if skipped:
+            left.append((e["name"], m["name"], "the fit keywords %s have no Mojo form here" % ", ".join(skipped)))
+    return left
 
 
 def method_text(m, fit_params):
@@ -174,7 +291,8 @@ def method_text(m, fit_params):
         for weighted in ([False, True] if takes_weights else [False]):
             if out:
                 out.append("")
-            out += _method_variant(m, weighted, labels, fit_params if m["op"] == "FIT" else [])
+            out += _method_variant(m, weighted, labels,
+                                   fit_params if m["op"] == "FIT" and m["fit_output"] is None else [])
     if m["output"]["role"] == "class_codes" and m["op"] == "PREDICT":
         out += ["", "    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
                 '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""'
@@ -191,8 +309,8 @@ def _method_variant(m, weighted, labels, fit_params):
     op = "MEMBER_OP_" + m["op"]
     x_view = 'f32_matrix(x, rows, cols, "X")'
     form = m["output"]["form"]
-    elem = {"F32": "Float32", "I32": "Int32"}.get(m["output"]["dtype"] or "", None)
-    doc = '        """`%s`: %s -> %s."""' % (m["name"], ", ".join(
+    elem, elem_dtype, zero = ELEMENTS.get(m["output"]["dtype"] or "", (None, None, None))
+    doc ='        """`%s`: %s -> %s."""' % (m["name"], ", ".join(
         i["name"] for i in m["inputs"] if weighted or i["name"] != "sample_weight"),
                                              "self" if form == "self" else (m["output"]["dtype"] + (
                                                  m["output"]["shape"] or "")))
@@ -203,14 +321,10 @@ def _method_variant(m, weighted, labels, fit_params):
         return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
                 "        self.member.fit(%s, %s, %s, %s)" % (x_view, y_view, w_view, classes)]
     if m["op"] == "FIT":
-        if kw_args:
-            raise ValueError("%s: fit keywords on a fit output method: not generated yet" % m["name"])
         return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
-                "        var out = List[%s](length=rows * %s, fill=%s)" % (elem, out_cols(m["output"]["shape"]),
-                                                                       "0.0" if elem == "Float32" else "0"),
+                "        var out = List[%s](length=rows * %s, fill=%s)" % (elem, out_cols(m["output"]["shape"]), zero),
                 "        self.member.fit_output(%s, %s, %s, %s, MEMBER_OP_%s, out_matrix(out, rows, %s, %s))" % (
-                    x_view, y_view, w_view, classes, m["fit_output"], out_cols(m["output"]["shape"]),
-                    "MEMBER_" + m["output"]["dtype"]),
+                    x_view, y_view, w_view, classes, m["fit_output"], out_cols(m["output"]["shape"]), elem_dtype),
                 "        return out^"]
     if form == "self":
         return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
@@ -218,6 +332,20 @@ def _method_variant(m, weighted, labels, fit_params):
     if form == "scalar":
         return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
                 "        return self.member.score(%s, %s, %s)" % (op, x_view, y_view)]
+    if m.get("query") is not None:
+        # a QUERY method (C24): the base operation with the method's query word (Member.call), its width from the
+        # core's OUTPUTS of that operation
+        return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
+                doc,
+                '        var view = f32_matrix(x, rows, cols, "X")',
+                "        var width = self.member.outputs(%s, cols, 1)[0]" % op,
+                "        var out = List[%s](length=rows * width, fill=%s)" % (elem, zero),
+                "        _ = self.member.call(%s, view, out_matrix(out, rows, width, %s), %d)" % (
+                    op, elem_dtype, m["query"]),
+                "        return out^"]
+    if m["output"]["dtype"] == "I32":
+        return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:" % m["name"], doc,
+                "        return apply_int32(self.member, %s, x, rows, cols)" % op]
     return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem), doc,
             "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
 
@@ -241,7 +369,47 @@ def attribute_text(a):
             "        return self.member.%s(String(%s))" % (call, json.dumps(a["name"]))]
 
 
+def mojo_offered(manifest):
+    """offer.offered, less the methods Mojo has no form for (mojo_reason), plus the parts of offered methods and
+    the attributes it leaves out: (estimators, left)."""
+    estimators, left = offer.offered(manifest)
+    for e in estimators:
+        fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
+        keep = []
+        for m in e["offered_methods"]:
+            why = mojo_reason(m)
+            if why:
+                left.append((e["name"], m["name"], why))
+                continue
+            left += method_left(e, m, fit_params)
+            keep.append(m)
+        e["offered_methods"] = keep
+        attrs = []
+        for a in e["attributes"]:
+            if a.get("c_pending"):
+                left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
+            elif a["dtype"] == "text":
+                left.append((e["name"], a["name"], "a text attribute: no Member accessor for it"))
+            else:
+                attrs.append(a)
+        e["offered_attributes"] = attrs
+    return estimators, left
+
+
+def op_names(estimators):
+    """The MEMBER_OP_* names the generated structs use (imported by name; FIT always)."""
+    ops = {"FIT"}
+    for e in estimators:
+        for m in e["offered_methods"]:
+            ops.add(m["op"])
+            if m.get("fit_output"):
+                ops.add(m["fit_output"])
+    return sorted(ops)
+
+
 def render(manifest, conformance):
+    estimators, left = mojo_offered(manifest)
+    ops = op_names(estimators)
     out = ["# SPDX-License-Identifier: Apache-2.0",
            "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.",
            '"""THE MOJO ADAPTER\'S ESTIMATORS, GENERATED (lane ADAPTER-GEN): one struct per schema estimator over the',
@@ -252,35 +420,35 @@ def render(manifest, conformance):
            "python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.",
            "",
            "One public call is one member operation (serial by nature; the member's RUN is parallel inside).",
-           '"""',
+           ""]
+    out += [line.replace('"""', "'''") for line in offer.header_lines(left, "")]
+    out += ['"""',
            "from std.collections import Optional",
            "from core.member_abi import (",
-           "    MemberMatrix, MEMBER_F32, MEMBER_I32,",
-           "    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,",
-           "    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_STD,",
-           "    MEMBER_OP_SCORE_SAMPLES,",
+           "    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,",
+           "    %s," % ", ".join("MEMBER_OP_" + op for op in ops),
            ")",
            "from core.member_schema_types import SchemaValue",
            "from core.member_labels import MEMBER_CLASSES_LABELS",
            "from mojo_api.member import (",
            "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
            "    apply_int32, apply_float64,",
-           "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,"
-           + (" named_numbers," if any(p["value"] == "tuple" for e in manifest["estimators"] for p in e["params"]) else ""),
+           "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
+           "    named_numbers, named_array, named_dict,",
            ")",
            "",
            "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",
            "comptime MOJO_API_SCHEMA_HASH = %d" % manifest["schema_hash"]]
-    for e in manifest["estimators"]:
+    for e in estimators:
         out += ["", "", "struct %s(Movable):" % e["name"],
                 '    """%s"""' % e["doc"].rstrip("."),
                 "", "    var member: Member", ""]
         out += init_text(e)
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
-        for m in e["methods"]:
+        for m in e["offered_methods"]:
             out.append("")
             out += method_text(m, fit_params)
-        for a in e["attributes"]:
+        for a in e["offered_attributes"]:
             out.append("")
             out += attribute_text(a)
         # ABI 7 (lane CAPI-DEVICES): the identity digest, and the columns and modes the family has kernels for
