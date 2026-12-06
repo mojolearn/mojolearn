@@ -19,6 +19,7 @@ built.
 from checks.numerics import ftz
 from x_prep.common import FP, IP, p, ld, st, RUN, run_block
 from x_prep.prims import add, acc_add, sub, mul, div, logf, sqrtf
+from covariance.body import zero_to_one_std, cov_row_fourth, lw_lambda, shrunk_value
 
 
 def lda_prep_unit(t: Int, f: FP, q: IP):
@@ -269,13 +270,9 @@ def qda_dec_unit(t: Int, f: FP, q: IP):
 
 
 # ------------------------------------------------ lsqr / eigen solvers, shrinkage
-@always_inline
-def zero_to_one_std(var_: Float32) -> Float32:
-    """StandardScaler's scale_ from a population variance (a zero std is one)."""
-    var s = sqrtf(var_)
-    if s == Float32(0):
-        return Float32(1)
-    return s
+# The shrinkage arithmetic (the row term of beta_, the Ledoit-Wolf lambda, the shrunk entry, StandardScaler's
+# zero-std rule) is covariance/body.mojo's, shared with the covariance estimators (lane new-finance, 2026-12-06):
+# the same operations in the same order as this unit's former inline copy, so the discriminant words do not move.
 
 
 def da_shrink_unit(t: Int, f: FP, q: IP):
@@ -319,25 +316,13 @@ def da_shrink_unit(t: Int, f: FP, q: IP):
             for i in range(n):
                 if Int(ld(f, p(q, 3) + i)) != k:
                     continue
-                var r2 = Float32(0)
-                for a in range(d):
-                    var z = div(sub(ld(f, p(q, 0) + i * d + a), ld(f, p(q, 4) + k * d + a)),
-                                zero_to_one_std(ld(f, p(q, 5) + k * d + a)))
-                    r2 = add(r2, mul(z, z))
-                beta_ = add(beta_, mul(r2, r2))
-            var beta = div(sub(div(beta_, cnt), delta_), mul(Float32(d), cnt))
-            var delta = div(add(sub(delta_, mul(mul(Float32(2), mu), tr)), mul(Float32(d), mul(mu, mu))), Float32(d))
-            if delta < beta:
-                beta = delta
-            if beta != Float32(0) and delta != Float32(0):
-                lam = div(beta, delta)
+                beta_ = add(beta_, cov_row_fourth[True](f, p(q, 0) + i * d, d, p(q, 4) + k * d, p(q, 5) + k * d))
+            lam = lw_lambda(tr, mu, delta_, beta_, cnt, d)
     var keep = sub(Float32(1), lam)
     var shift = mul(lam, mu)
     for a in range(d):
         for b in range(d):
-            var v = mul(keep, ld(f, C + a * d + b))
-            if a == b:
-                v = add(v, shift)
+            var v = shrunk_value(ld(f, C + a * d + b), a == b, keep, shift)
             if auto:
                 v = mul(mul(zero_to_one_std(ld(f, p(q, 5) + k * d + a)), v), zero_to_one_std(ld(f, p(q, 5) + k * d + b)))
             st(f, C + a * d + b, v)

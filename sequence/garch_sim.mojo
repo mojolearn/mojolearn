@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""GARCH(p, o, q) SIMULATION with normal or standardized Student-t innovations (audit-new-finance, 2026-12-06): the
+element bodies of the sequence executor's ops OP_GARCH_SIM and OP_GARCH_SIM_MEAN (`apply_garch_sim`, dispatched by
+sequence/dispatch.mojo in the range OP_GSIM_FIRST..OP_GSIM_LAST), the SAME function on the host executor (elements
+across the host's cores, sequence/exec.mojo) and on every device (one thread per element, sequence/exec_device.mojo).
+The executor bodies that stage them: sequence/garch_sim_impl.mojo.
+
+Two modes of OP_GARCH_SIM, one element per PATH (series b, path s of S; the paths are independent: they run in
+parallel, never in a serial loop; the steps of one path are a recursion, serial by nature):
+
+  GSIM_MODE_SIMULATE  arch's `arch_model(...).simulate(params, nobs, burn)` (arch/univariate/volatility.py
+      `GARCH.simulate`, power 2): the variance starts at the unconditional value omega / (1 - sum alpha - sum gamma / 2
+      - sum beta) (omega when that persistence is >= 1, as arch), the first max(p, o, q) steps take it, the recursion
+      runs nobs + burn steps and the first `burn` are dropped. Outputs per step: the value mu + e_t and the
+      volatility sqrt(sigma2_t) (arch's `data` and `volatility`).
+  GSIM_MODE_FORECAST  arch's `forecast(horizon, method='simulation', simulations=S)` from the end of the fitted sample
+      (arch `GARCH._simulation_forecast`): the recursion's state is the last max(p, o, q) fitted residuals r_t = y_t -
+      mu and variances sigma_t^2 (the fit's conditional volatility squared); step 1's variance is the one-step
+      forecast, every later step draws. Outputs per step: the simulated value mu + e_t and its variance sigma2_t
+      (arch's `simulations.values` and `simulations.residual_variances`). OP_GARCH_SIM_MEAN then folds the S paths'
+      variances of each (series, step), paths ascending from +0, divided by S: arch's `forecast.variance` under
+      method='simulation'.
+
+THE RECURSION (power 2; the fit's order and the forecast's operations, sequence/garch.mojo op_garch):
+  sigma2_t = omega + sum_j alpha_j e_{t-1-j}^2 + sum_j gamma_j e_{t-1-j}^2 [e_{t-1-j} < 0] + sum_j beta_j sigma2_{t-1-j}
+  (each term `fma3` onto the running value, alpha then gamma then beta, j ascending), e_t = eps_t sqrt(sigma2_t).
+
+THE INNOVATIONS (standardized: mean 0, variance 1), from the product's counter-based streams
+(randstreams/stream.mojo; a draw is a pure function of (seed, stream, index), so the words do not depend on the
+thread, the launch shape or the column):
+  normal     eps_t = z_t, z_t = rs_normal_at(stream(b, s, GSIM_SHOCK), t)
+  Student-t  eps_t = z_t sqrt((nu - 2) / V_t), V_t = rs_gamma_at(stream(b, s, GSIM_MIX), t, nu / 2, 2) ~ chi2(nu)
+             (z / sqrt(V / nu) is Student-t with nu degrees of freedom, variance nu / (nu - 2); the factor sqrt((nu - 2)
+             / nu) standardizes it: arch's StudentsT.simulate draws `stats.t(nu).rvs * sqrt((nu - 2) / nu)`)
+  stream(b, s, purpose) = (b S + s) GSIM_PURPOSES + purpose; index t = the step (burn included in mode 0).
+The draws differ from numpy's generator (a different stream): compare distributions and moments with arch, never
+paths.
+
+Args of OP_GARCH_SIM:
+  p0 params [B, width] (mu, omega, alpha[p], gamma[o], beta[q], (nu)); p1 y [B, n] and p2 sigma [B, n] (mode
+  FORECAST: the fitted series and its conditional volatility); p3 values out [B S, L]; p4 volatility (SIMULATE) /
+  variance (FORECAST) out [B S, L]; p5 scratch [B S, 3 GSIM_MAX_LAG]; i0 B, i1 S, i2 L (nobs / horizon), i3 p, i4 o,
+  i5 q, i6 burn (SIMULATE) / n (FORECAST), i7 mode, i8 dist (sequence/garch_words.mojo GARCH_DIST_*), i9 width, i10
+  the seed's low 32 bits, i11 its high 32 bits.
+Args of OP_GARCH_SIM_MEAN: p4 the variances [B S, L], p6 out [B, L]; i0 B, i1 S, i2 L; element = b L + step.
+"""
+from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
+from checks.numerics import ftz, identical_div, identical_sqrt
+from randstreams.stream import rs_stream, rs_normal_at, rs_gamma_consts, rs_gamma_at
+from sequence.garch_words import GARCH_DIST_T
+
+#: the ops (a range of their own, after nf-leftovers-2's 7720..7729; sequence/dispatch.mojo asserts it is disjoint)
+comptime OP_GARCH_SIM = 7760
+comptime OP_GARCH_SIM_MEAN = 7761
+comptime OP_GSIM_FIRST = 7760
+comptime OP_GSIM_LAST = 7769
+
+comptime GSIM_MODE_SIMULATE = 0
+comptime GSIM_MODE_FORECAST = 1
+
+#: the purposes of one path's streams
+comptime GSIM_SHOCK = 0
+comptime GSIM_MIX = 1
+comptime GSIM_PURPOSES = 2
+
+#: the longest lag a fit has (sequence/ops_impl.mojo `garch_impl`: at most 8 parameters, so max(p, o, q) <= 7); the
+#: ring of one path holds GSIM_MAX_LAG words of e^2, of the asymmetric e^2 and of sigma2
+comptime GSIM_MAX_LAG = 8
+
+
+@always_inline
+def gsim_stream(b: Int, s: Int, S: Int, purpose: Int) -> UInt64:
+    return UInt64(b * S + s) * UInt64(GSIM_PURPOSES) + UInt64(purpose)
+
+
+@always_inline
+def gsim_seed(lo: Int, hi: Int) -> UInt64:
+    return (UInt64(hi) << 32) | (UInt64(lo) & UInt64(0xFFFFFFFF))
+
+
+@always_inline
+def _shock(seed: UInt64, b: Int, s: Int, S: Int, t: Int, dist_t: Bool, nu: Float32, gd: Float32,
+           gc: Float32) -> Float32:
+    """The standardized innovation of step t of path (b, s) (module note)."""
+    var z = rs_normal_at(rs_stream(seed, gsim_stream(b, s, S, GSIM_SHOCK)), UInt64(t), Float32(0.0), Float32(1.0))
+    if not dist_t:
+        return z
+    var v = rs_gamma_at(rs_stream(seed, gsim_stream(b, s, S, GSIM_MIX)), UInt64(t), mul(Float32(0.5), nu),
+                        Float32(2.0), gd, gc)
+    return mul(z, ftz(identical_sqrt(ftz(identical_div(sub(nu, Float32(2.0)), v)))))
+
+
+@always_inline
+def _variance(par: FP, p: Int, o: Int, q: Int, rr: FP, ar: FP, sg: FP, t: Int, m: Int) -> Float32:
+    """sigma2_t from the ring (slot (t - 1 - j) mod m holds step t - 1 - j; t >= m)."""
+    var v = ld(par, 0)
+    for j in range(p):  # small-loop(over the ARCH lags, at most 7)
+        v = fma3(ld(par, 1 + j), ld(rr, (t - 1 - j) % m), v)
+    for j in range(o):  # small-loop(over the asymmetric lags, at most 7)
+        v = fma3(ld(par, 1 + p + j), ld(ar, (t - 1 - j) % m), v)
+    for j in range(q):  # small-loop(over the GARCH lags, at most 7)
+        v = fma3(ld(par, 1 + p + o + j), ld(sg, (t - 1 - j) % m), v)
+    return v
+
+
+@always_inline
+def _keep(rr: FP, ar: FP, sg: FP, slot: Int, e: Float32, v: Float32):
+    var e2 = mul(e, e)
+    st(rr, slot, e2)
+    st(ar, slot, e2 if e < Float32(0.0) else Float32(0.0))
+    st(sg, slot, v)
+
+
+def op_garch_sim(t: Int, a: Args):
+    """Path t = b S + s (module note)."""
+    var B = a.i0
+    var S = a.i1
+    var L = a.i2
+    if t >= B * S:
+        return
+    var b = t // S
+    var s = t - b * S
+    var p = a.i3
+    var o = a.i4
+    var q = a.i5
+    var mode = a.i7
+    var dist_t = a.i8 == GARCH_DIST_T
+    var width = a.i9
+    var seed = gsim_seed(a.i10, a.i11)
+    var m = p if p > o else o
+    if q > m:
+        m = q
+    if m < 1:
+        m = 1
+    var row = a.p0 + b * width
+    var mu = ld(row, 0)
+    var par = row + 1
+    var nu = Float32(0.0)
+    var gd = Float32(0.0)
+    var gc = Float32(0.0)
+    if dist_t:
+        nu = ld(row, 1 + 1 + p + o + q)
+        var consts = rs_gamma_consts(mul(Float32(0.5), nu))
+        gd = consts[0]
+        gc = consts[1]
+    var ring = a.p5 + t * (3 * GSIM_MAX_LAG)
+    var rr = ring
+    var ar = ring + GSIM_MAX_LAG
+    var sg = ring + 2 * GSIM_MAX_LAG
+    var out_v = a.p3 + t * L
+    var out_s = a.p4 + t * L
+    if mode == GSIM_MODE_SIMULATE:
+        var burn = a.i6
+        # arch: the unconditional variance when the persistence is below one, else omega
+        var pers = Float32(0.0)
+        for j in range(p):  # small-loop(over the ARCH lags)
+            pers = add(pers, ld(par, 1 + j))
+        for j in range(o):  # small-loop(over the asymmetric lags)
+            pers = fma3(Float32(0.5), ld(par, 1 + p + j), pers)
+        for j in range(q):  # small-loop(over the GARCH lags)
+            pers = add(pers, ld(par, 1 + p + o + j))
+        var omega = ld(par, 0)
+        var init = omega
+        if sub(Float32(1.0), pers) > Float32(0.0):
+            init = ftz(identical_div(omega, sub(Float32(1.0), pers)))
+        for step in range(L + burn):  # small-loop(over one path's steps: a recursion, serial by nature)
+            var v = init
+            if step >= m:
+                v = _variance(par, p, o, q, rr, ar, sg, step, m)
+            var e = mul(_shock(seed, b, s, S, step, dist_t, nu, gd, gc), ftz(identical_sqrt(v)))
+            _keep(rr, ar, sg, step % m, e, v)
+            if step >= burn:
+                st(out_v, step - burn, add(mu, e))
+                st(out_s, step - burn, ftz(identical_sqrt(v)))
+        return
+    # GSIM_MODE_FORECAST: the ring from the last m fitted residuals and variances, chronological; step k of the
+    # forecast is ring step m + k
+    var n = a.i6
+    var y = a.p1 + b * n
+    var sig = a.p2 + b * n
+    for j in range(m):  # small-loop(over the m starting lags)
+        var i = n - m + j
+        var r = sub(ld(y, i), mu)
+        var sd = ld(sig, i)
+        _keep(rr, ar, sg, j, r, mul(sd, sd))
+    for k in range(L):  # small-loop(over one path's horizon: a recursion, serial by nature)
+        var step = m + k
+        var v = _variance(par, p, o, q, rr, ar, sg, step, m)
+        var e = mul(_shock(seed, b, s, S, k, dist_t, nu, gd, gc), ftz(identical_sqrt(v)))
+        _keep(rr, ar, sg, step % m, e, v)
+        st(out_v, k, add(mu, e))
+        st(out_s, k, v)
+
+
+def op_garch_sim_mean(t: Int, a: Args):
+    """Element t = b L + step: the mean over the S paths of that step's variance, paths ascending from +0."""
+    var B = a.i0
+    var S = a.i1
+    var L = a.i2
+    if t >= B * L:
+        return
+    var b = t // L
+    var k = t - b * L
+    var acc = Float32(0.0)
+    for s in range(S):  # small-loop(over the paths of one (series, step), ascending: the fixed fold order)
+        acc = add(acc, ld(a.p4, (b * S + s) * L + k))
+    st(a.p6, t, ftz(identical_div(acc, Float32(S))))
+
+
+@always_inline
+def apply_garch_sim[OP: Int](t: Int, a: Args):
+    comptime if OP == OP_GARCH_SIM:
+        op_garch_sim(t, a)
+    elif OP == OP_GARCH_SIM_MEAN:
+        op_garch_sim_mean(t, a)

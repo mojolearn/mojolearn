@@ -1,0 +1,220 @@
+{
+  "family": "COVARIANCE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "scikit-learn 1.x sklearn/covariance/_empirical_covariance.py (EmpiricalCovariance: __init__(*, store_precision=True, assume_centered=False); fit, score, error_norm, mahalanobis, get_precision) and _shrunk_covariance.py (ShrunkCovariance(*, store_precision=True, assume_centered=False, shrinkage=0.1); LedoitWolf(*, store_precision=True, assume_centered=False, block_size=1000); OAS(*, store_precision=True, assume_centered=False)); the parameter refusals are scikit-learn's `_parameter_constraints` words (InvalidParameterError is a ValueError). New in Mojolearn (lane new-finance, 2026-12-06): core/covariance_member.mojo (NEW words: [0] kind, [1] store_precision, [2] assume_centered, [3] shrinkage, [4] block_size), covariance/run.mojo (the x_prep programs).",
+  "estimators": [
+    {
+      "name": "EmpiricalCovariance",
+      "kind": 0,
+      "role": "transformer",
+      "python": "",
+      "doc": "Maximum likelihood covariance estimator.",
+      "signature": ["*", "store_precision", "assume_centered", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 0.0},
+      "params": [
+        {"name": "store_precision", "type": "truthy", "default": true, "pack": {"word": 1},
+         "kind_texts": ["ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "Whether `precision_` is published (the precision is always computed: `mahalanobis`, `score` and `get_precision` read it)."},
+        {"name": "assume_centered", "type": "truthy", "default": false, "pack": {"word": 2},
+         "kind_texts": ["ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "True: the data are taken as centred (`location_` is zero and the covariance is X'X / n)."},
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
+         "note": "scikit-learn's score(X_test, y=None): the Gaussian log-likelihood of X_test under location_ and precision_ (core/covariance_member.mojo `_score`)."},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+         "note": "query 1 is COV_QUERY_ERROR_NORM (core/covariance_member.mojo); X is scikit-learn's comp_cov, a features x features matrix.",
+         "params": [
+           {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
+            "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
+            "kind_texts": ["NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "", "NotImplementedError: Only spectral and frobenius norms are implemented"],
+            "stage": "call", "value": "str", "doc": "'frobenius' or 'spectral'."},
+           {"name": "scaling", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Divide the squared norm by the number of features."},
+           {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
+         ]},
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]",
+         "note": "query 2 is COV_QUERY_PRECISION (core/covariance_member.mojo): precision_ when stored, else pinvh(covariance_) (the same words)."}
+      ],
+      "attributes": [
+        {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location (zero with assume_centered)."},
+        {"name": "covariance_", "block": "FAMILY+1", "shape": "[d,d]", "dtype": "F32", "doc": "The estimated covariance."},
+        {"name": "precision_", "block": "FAMILY+2", "shape": "[d,d]", "dtype": "F32", "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    },
+    {
+      "name": "ShrunkCovariance",
+      "kind": 1,
+      "role": "transformer",
+      "python": "",
+      "doc": "Covariance estimator with shrinkage towards a scaled identity.",
+      "signature": ["*", "store_precision", "assume_centered", "shrinkage", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 1.0},
+      "params": [
+        {"name": "store_precision", "type": "truthy", "default": true, "pack": {"word": 1},
+         "kind_texts": ["ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "Whether `precision_` is published."},
+        {"name": "assume_centered", "type": "truthy", "default": false, "pack": {"word": 2},
+         "kind_texts": ["ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "True: the data are taken as centred."},
+        {"name": "shrinkage", "type": "number", "default": 0.1, "pack": {"word": 3},
+         "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+         "max": {"value": 1, "inclusive": true, "text": "ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+         "nan_refused": true,
+         "kind_texts": ["", "", "ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, 1.0]. Got {repr} instead.", "ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, 1.0]. Got {repr} instead.", "ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, 1.0]. Got {repr} instead."],
+         "stage": "fit", "value": "float", "doc": "The shrinkage coefficient lambda in [0, 1]: (1 - lambda) S + lambda trace(S) / d I."},
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+         "params": [
+           {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
+            "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
+            "kind_texts": ["NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "", "NotImplementedError: Only spectral and frobenius norms are implemented"],
+            "stage": "call", "value": "str", "doc": "'frobenius' or 'spectral'."},
+           {"name": "scaling", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Divide the squared norm by the number of features."},
+           {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
+         ]},
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]"}
+      ],
+      "attributes": [
+        {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
+        {"name": "covariance_", "block": "FAMILY+1", "shape": "[d,d]", "dtype": "F32", "doc": "The shrunk covariance."},
+        {"name": "precision_", "block": "FAMILY+2", "shape": "[d,d]", "dtype": "F32", "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    },
+    {
+      "name": "LedoitWolf",
+      "kind": 2,
+      "role": "transformer",
+      "python": "",
+      "doc": "Ledoit-Wolf shrinkage covariance estimator.",
+      "signature": ["*", "store_precision", "assume_centered", "block_size", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 2.0},
+      "params": [
+        {"name": "store_precision", "type": "truthy", "default": true, "pack": {"word": 1},
+         "kind_texts": ["ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "Whether `precision_` is published."},
+        {"name": "assume_centered", "type": "truthy", "default": false, "pack": {"word": 2},
+         "kind_texts": ["ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "True: the data are taken as centred."},
+        {"name": "block_size", "type": "number", "default": 1000, "pack": {"word": 4}, "integral_only": true,
+         "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'block_size' parameter of LedoitWolf must be an int in the range [1, inf). Got {repr} instead."},
+         "kind_texts": ["", "ValueError: The 'block_size' parameter of LedoitWolf must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of LedoitWolf must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of LedoitWolf must be an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'block_size' parameter of LedoitWolf must be an int in the range [1, inf). Got {repr} instead."],
+         "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility: scikit-learn splits its feature-by-feature sums into blocks of this size only to bound memory; Mojolearn forms no such block, so the value changes nothing."},
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+         "params": [
+           {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
+            "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
+            "kind_texts": ["NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "", "NotImplementedError: Only spectral and frobenius norms are implemented"],
+            "stage": "call", "value": "str", "doc": "'frobenius' or 'spectral'."},
+           {"name": "scaling", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Divide the squared norm by the number of features."},
+           {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
+         ]},
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]"}
+      ],
+      "attributes": [
+        {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
+        {"name": "covariance_", "block": "FAMILY+1", "shape": "[d,d]", "dtype": "F32", "doc": "The shrunk covariance."},
+        {"name": "precision_", "block": "FAMILY+2", "shape": "[d,d]", "dtype": "F32", "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."},
+        {"name": "shrinkage_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The Ledoit-Wolf shrinkage coefficient in [0, 1]."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    },
+    {
+      "name": "OAS",
+      "kind": 3,
+      "role": "transformer",
+      "python": "",
+      "doc": "Oracle Approximating Shrinkage covariance estimator.",
+      "signature": ["*", "store_precision", "assume_centered", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 3.0},
+      "params": [
+        {"name": "store_precision", "type": "truthy", "default": true, "pack": {"word": 1},
+         "kind_texts": ["ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'store_precision' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "Whether `precision_` is published."},
+        {"name": "assume_centered", "type": "truthy", "default": false, "pack": {"word": 2},
+         "kind_texts": ["ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead.", "ValueError: The 'assume_centered' parameter of {estimator} must be an instance of 'bool' or an instance of 'numpy.bool_'. Got {repr} instead."],
+         "stage": "fit", "value": "bool", "doc": "True: the data are taken as centred."},
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
+        {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
+        {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
+         "params": [
+           {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
+            "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
+            "kind_texts": ["NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "NotImplementedError: Only spectral and frobenius norms are implemented", "", "NotImplementedError: Only spectral and frobenius norms are implemented"],
+            "stage": "call", "value": "str", "doc": "'frobenius' or 'spectral'."},
+           {"name": "scaling", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Divide the squared norm by the number of features."},
+           {"name": "squared", "type": "truthy", "default": true, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""],
+            "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
+         ]},
+        {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]"}
+      ],
+      "attributes": [
+        {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location."},
+        {"name": "covariance_", "block": "FAMILY+1", "shape": "[d,d]", "dtype": "F32", "doc": "The shrunk covariance."},
+        {"name": "precision_", "block": "FAMILY+2", "shape": "[d,d]", "dtype": "F32", "doc": "The pseudo-inverse of covariance_ (None when store_precision is False)."},
+        {"name": "shrinkage_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The OAS shrinkage coefficient in [0, 1]."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
+    }
+  ],
+  "stages": "Every constructor parameter is checked at fit (scikit-learn's `_fit_context` validates the parameters there), device at construction. The error_norm keywords are checked at its call. scikit-learn computes in float64; Mojolearn's covariance family is float32 (x_prep), so values agree to float32 rounding, not bit for bit. A non-finite X is refused by the core admission (scikit-learn's `validate_data` refuses it too)."
+}

@@ -20,8 +20,9 @@ from sequence.prophet_prep import prophet_changepoints, prophet_days, prophet_fe
 from core.xseq_entry_table import (
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
-    XS_VAR_FIT, XS_VAR_FORECAST, XS_STL,
+    XS_VAR_FIT, XS_VAR_FORECAST, XS_STL, XS_GARCH_SIMULATE,
 )
+from sequence.garch_sim_impl import garch_sim_impl  # audit-new-finance: GARCH simulation (both images)
 
 
 def xseq_prophet_days_run(addrs: List[Int], ip: List[Int]) raises -> Int:
@@ -84,4 +85,6 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
         return var_forecast_impl(ex, addrs, ip)
     if op == XS_STL:
         return stl_impl(ex, addrs, ip)
+    if op == XS_GARCH_SIMULATE:
+        return garch_sim_impl(ex, addrs, ip)
     raise Error("x_sequence glue: unknown operation " + String(op))
