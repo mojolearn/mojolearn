@@ -1,0 +1,573 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CONFORMAL FUNCTIONS' TYPED ENTRY (lane P3-F6a FN-CONFCAUSAL, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4
+"a RUN the door sequences"): the work bindings/conformal_array_door.mojo does between its UNPACK and the conformal
+request, moved into core, Python-free, for the ten array-level functions of `mojolearn.conformal`. The generic C
+function call (core/function_call.mojo) reaches it through the route row of core/function_rows_f6a.mojo; the Python
+door keeps its own sequence until the Python pass, which switches it to this entry (one body: the request, the scans
+and the refusal words below are the door's; the scans are conformal/common.mojo's and conformal/door_run.mojo's, called,
+never copied).
+
+  op  function                          door (bindings/conformal_array_door.mojo)
+  0   split_conformal_interval          conformal_split_interval  :58-113
+  1   split_conformal_set               conformal_split_set       :154-203 (class_args :135-151)
+  2   regression_coverage_score         conformal_regression_coverage :209-227
+  3   regression_mean_width_score       conformal_regression_width :230-244
+  4   classification_coverage_score     conformal_class_coverage  :247-268
+  5   classification_mean_width_score   conformal_class_width     :271-286
+  6   conformal_folds                   conformal_folds           :297-318
+  7   cross_conformal_interval          conformal_cross_interval  :321-376
+  8   conformalized_quantile_interval   conformal_cqr_interval    :383-424
+  9   adaptive_conformal_interval       conformal_aci_interval    :430-467
+
+WHAT THE GENERIC CALL ALREADY DID (the schema, core/schema/functions/conformal.json): the arrays' ranks (each array's
+`shape_text`, the door's "must be one-dimensional" / "must be two-dimensional" words), their cast to float64 once (the
+door's `admit_family_f64`) and the finiteness of the required float vectors and matrices (`finite_text`, the door's
+words); the option values' kinds, spellings and ranges (the reader, in the door's words); `device`. What is left is
+here, in the door's order: the row bounds, the lengths that must agree, the levels' finiteness and range, the class
+codes, the fold codes, the positive scales, the optional arrays (their finiteness too: the door admits them only when
+it reads them), the seed (None: eight bytes of OS entropy, as `os.urandom(8)`), then ONE request on the column's run
+entry (the route row's companion at address 8: conformal/host_entry.mojo on the CPU column, conformal/native_entry.mojo
+on a GPU column; the same request words as the door's `conf_run`, so the same bits on the same column).
+
+THE REQUEST (all words borrowed until return; the generic call keeps the buffers):
+  addresses (CONF_FN_ADDRESSES):
+    0 .. 4  the op's arrays in the door's argument order (float64; the sets uint8): 0 when an optional one is absent
+    5       confidence_level: its float64 values (the reader's number list lent by address), count in ints 11
+    6 7     out 0 (the intervals / sets / scores / folds), out 1 (ACI's alpha)
+    8       the column's conformal run entry (a `NativeDescriptorCall` address: the route row's companion)
+  ints (CONF_FN_INTS):
+    0 .. 4  rows of arrays 0 .. 4; 5 .. 9 their second extent (a vector given as (n,) reads 1); 10 the third extent of
+    the block of ops 2-5; 11 the level count; 12 13 out 0 / out 1 capacities; 14 the option code (conformity_score,
+    method); 15 the second option (include_last_label: 0 False, 1 True, 2 'randomized'; symmetric_correction);
+    16 k_reg (-1: None); 17 allow_infinite_bounds; 18 random_state (CONF_FN_NONE: None); 19 n_samples; 20 n_splits;
+    21 window (0: None); 22 the constant 2 and 23 the constant 1 (shape symbols of the outputs)
+  floats (CONF_FN_FLOATS): 0 lambda_reg / gamma, 1 the one confidence level of ops 8 and 9
+THE RESULT: 0. A refusal is the native error sink's text, the door's words.
+
+CARE: once per call: the door's scans (each split across the host cores by its conformal/common.mojo body), one request,
+one entry call. Nothing per row here beyond the door's own work; the NaN scan of a block runs across the cores (the
+door's was a serial slow path). State: none (two libraries in one process share nothing of this file).
+"""
+from std.ffi import external_call
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.entry_table import EntryRef, entry_ref_call
+from core.host_finite_scan import host_all_finite_f64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from core.d64_words import dw
+from conformal.common import F64P, CONFORMAL_MAX_ROWS, tasks_for, first_bad_code, first_not_positive
+from conformal.door_run import conf_level_outside
+from conformal.cross import METHOD_BASE
+from conformal.classify import CLASS_LAC, LAST_RANDOMIZED
+from conformal.request import (
+    ConfReq, CR_SPLIT, CR_CLASS, CR_REG_COVERAGE, CR_REG_WIDTH, CR_CLASS_COVERAGE, CR_CLASS_WIDTH, CR_FOLDS,
+    CR_CROSS, CR_CQR, CR_ACI,
+)
+
+comptime CONF_FN_ABI = "mojolearn.conformal.functions.v1"
+comptime CONF_FN_SPLIT_INTERVAL = 0
+comptime CONF_FN_SPLIT_SET = 1
+comptime CONF_FN_REG_COVERAGE = 2
+comptime CONF_FN_REG_WIDTH = 3
+comptime CONF_FN_CLASS_COVERAGE = 4
+comptime CONF_FN_CLASS_WIDTH = 5
+comptime CONF_FN_FOLDS = 6
+comptime CONF_FN_CROSS = 7
+comptime CONF_FN_CQR = 8
+comptime CONF_FN_ACI = 9
+comptime CONF_FN_OPERATION_COUNT = 10
+comptime CONF_FN_ADDRESSES = 9
+comptime CONF_FN_INTS = 24
+comptime CONF_FN_FLOATS = 2
+#: random_state None (the schema's "none"; a non-negative seed never reads as it: the reader refuses a negative one)
+comptime CONF_FN_NONE = -9223372036854775808
+
+#: The operation list a later tool reads (code, public name, the float words' parameter).
+comptime CONF_FN_OPERATIONS = "0 split_conformal_interval -;1 split_conformal_set lambda_reg;2 regression_coverage_score -;3 regression_mean_width_score -;4 classification_coverage_score -;5 classification_mean_width_score -;6 conformal_folds -;7 cross_conformal_interval -;8 conformalized_quantile_interval confidence_level;9 adaptive_conformal_interval gamma,confidence_level"
+
+# the request's words (module note)
+comptime _A_LEVELS = 5
+comptime _A_OUT0 = 6
+comptime _A_OUT1 = 7
+comptime _A_RUN = 8
+comptime _I_ROWS = 0
+comptime _I_COLS = 5
+comptime _I_THIRD = 10
+comptime _I_NL = 11
+comptime _I_CAP0 = 12
+comptime _I_CAP1 = 13
+comptime _I_OPT0 = 14
+comptime _I_OPT1 = 15
+comptime _I_KREG = 16
+comptime _I_INFINITE = 17
+comptime _I_SEED = 18
+comptime _I_N = 19
+comptime _I_SPLITS = 20
+comptime _I_WINDOW = 21
+comptime _F_PARAM = 0
+comptime _F_LEVEL = 1
+
+comptime WP = MutPointer[Int, MutUntrackedOrigin]
+comptime FP = MutPointer[Float64, MutUntrackedOrigin]
+
+
+# ---- the door's admission helpers (bindings/conformal_unpack.mojo), on the request's words
+
+
+def _vec(a: WP, q: WP, k: Int, who: String, name: String) raises -> Int:
+    """`conf_vec`'s checks the generic call left: a (n, c) input must have c == 1, then the row bound. The rows."""
+    if q[_I_COLS + k] != 1:
+        raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
+    var rows = q[_I_ROWS + k]
+    if rows >= CONFORMAL_MAX_ROWS:
+        raise Error("ValueError: " + who + ": " + name + " has more than 2**31 - 1 rows")
+    return rows
+
+
+def _finite(a: WP, k: Int, rows: Int, who: String, name: String) raises:
+    """`conf_vec`'s finiteness, for an optional array the generic call did not scan (the door admits it only when it
+    reads it). One scan across the cores (core/host_finite_scan.mojo, the door's body)."""
+    if not host_all_finite_f64(F64P(unsafe_from_address=a[k]), rows):
+        raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
+
+
+def _mat(q: WP, k: Int, who: String, name: String) raises:
+    """`conf_mat`'s row bound and column floor (its rank and finiteness: the generic call)."""
+    if q[_I_ROWS + k] >= CONFORMAL_MAX_ROWS or q[_I_COLS + k] < 1:
+        raise Error("ValueError: " + who + ": " + name + " must have between 1 and 2**31 - 1 rows and at least one"
+                    + " column")
+
+
+def _same(got: Int, n: Int, who: String, name: String, other: String) raises:
+    """`conf_same`."""
+    if got != n:
+        raise Error("ValueError: " + who + ": " + name + " has " + String(got) + " rows for " + String(n) + " in "
+                    + other)
+
+
+def _levels(a: WP, q: WP, who: String) raises -> Int:
+    """`conf_levels` on the lent values: finite, at least one, each strictly inside (0, 1) (conformal/door_run.mojo
+    `conf_level_outside`, the door's own check). The count."""
+    var n = q[_I_NL]
+    var p = F64P(unsafe_from_address=a[_A_LEVELS])
+    if n > 0 and not host_all_finite_f64(p, n):
+        raise Error("ValueError: " + who + ": confidence_level must be finite (NaN or infinity found)")
+    if n < 1:
+        raise Error("ValueError: " + who + ": confidence_level must hold at least one level")
+    var bad = conf_level_outside(p, n)
+    if bad >= 0:
+        raise Error("ValueError: " + who + ": confidence_level must be strictly between 0 and 1, got "
+                    + String(p[bad]))
+    return n
+
+
+def _level_one(f: FP, who: String) raises -> Float64:
+    """`conf_level_one` on the float word (the reader refused a list in the door's words): finite, inside (0, 1)."""
+    var c = f[_F_LEVEL]
+    if not (c - c == 0.0):
+        raise Error("ValueError: " + who + ": confidence_level must be finite (NaN or infinity found)")
+    if not (c > 0.0 and c < 1.0):
+        raise Error("ValueError: " + who + ": confidence_level must be strictly between 0 and 1, got " + String(c))
+    return c
+
+
+def _codes(a: WP, k: Int, n: Int, k_classes: Int, who: String, name: String) raises:
+    """`conf_codes` (conformal/common.mojo `first_bad_code`, across the cores)."""
+    var p = F64P(unsafe_from_address=a[k])
+    var bad = first_bad_code(p, n, k_classes)
+    if bad >= 0:
+        raise Error("ValueError: " + who + ": " + name + " must hold class indices 0 .. " + String(k_classes - 1)
+                    + " (the columns of the probabilities); row " + String(bad) + " holds " + String(p[bad]))
+
+
+def _positive(a: WP, k: Int, n: Int, who: String, name: String) raises:
+    """`conf_positive` (conformal/common.mojo `first_not_positive`, across the cores)."""
+    var p = F64P(unsafe_from_address=a[k])
+    var bad = first_not_positive(p, n)
+    if bad >= 0:
+        raise Error("ValueError: " + who + ": " + name + " must be positive (row " + String(bad) + " holds "
+                    + String(p[bad]) + ")")
+
+
+def _has_nan(p: F64P, count: Int) -> Bool:
+    """Any NaN among `count` words, across the cores (the door's `conf_block` slow path, which ran serially)."""
+    if count < 1:
+        return False
+    var units = tasks_for(count, count)
+    var chunk = host_predict_chunk(count, units)
+    var found = List[Int](length=units, fill=0)
+    var fp = WP(unsafe_from_address=Int(found.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm count, imm p, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's words
+            if not (p[i] == p[i]):
+                fp[unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var seen = False
+    for u in range(units):  # small-loop(tasks: their verdict words)
+        if found[u] != 0:
+            seen = True
+    _ = len(found)  # written through `fp` above
+    return seen
+
+
+def _block(a: WP, q: WP, k: Int, intervals: Bool, who: String, name: String) raises:
+    """`conf_block`'s checks the generic call left (its rank and its dtype, never cast: the schema): not empty, an
+    interval block's middle extent 2, no NaN in an interval block (an infinite end is a valid interval)."""
+    var n = q[_I_ROWS + k]
+    var mid = q[_I_COLS + k]
+    var levels = q[_I_THIRD]
+    if n < 1 or mid < 1 or levels < 1:
+        raise Error("ValueError: " + who + ": " + name + " is empty")
+    if intervals:
+        if mid != 2:
+            raise Error("ValueError: " + who + ": " + name + " must have shape (n_samples, 2) or (n_samples, 2,"
+                        + " n_confidence_levels)")
+        var p = F64P(unsafe_from_address=a[k])
+        if not host_all_finite_f64(p, n * 2 * levels) and _has_nan(p, n * 2 * levels):
+            raise Error("ValueError: " + who + ": " + name + " must not hold NaN")
+
+
+def _seed(q: WP, who: String) raises -> UInt64:
+    """`conf_seed`: the reader admitted a non-negative int or None; None draws eight bytes of OS entropy
+    (`getentropy`, the source `os.urandom` reads: int.from_bytes(..., 'little')), masked to its low 63 bits as the
+    door masks it."""
+    var s = q[_I_SEED]
+    if s != CONF_FN_NONE:
+        return UInt64(s)
+    var raw = List[UInt8](length=8, fill=0)
+    var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
+    if status != 0:
+        raise Error("RuntimeError: " + who + ": OS entropy must return eight bytes")
+    var seed = UInt64(0)
+    for i in range(8):  # small-loop(one seed word from eight entropy bytes)
+        seed |= UInt64(raw[i]) << UInt64(8 * i)
+    return seed & UInt64(0x7FFFFFFFFFFFFFFF)
+
+
+def _capacity(q: WP, slot: Int, need: Int) raises:
+    if q[slot] < need:
+        raise Error("RuntimeError: conformal function entry: an output buffer holds " + String(q[slot]) + " words, "
+                    + String(need) + " are needed")
+
+
+def _run(a: WP, req: ConfReq) raises:
+    """THE RUN: the request on the column's run entry (address 8, the route row's companion), as the door's
+    `conf_run`. Every buffer the request names is the caller's or this frame's, alive through the call."""
+    var words = req.words()
+    var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_RUN])[0]
+    var aa: List[Int] = [Int(words.unsafe_ptr())]
+    var pp: List[Int] = [len(words)]
+    _ = entry_ref_call(EntryRef(call, 0), 0, aa, pp, List[Float64]())
+    _ = len(words)  # read in place by the entry above
+
+
+# ---- the ten functions (module note), each in its door's order
+
+
+def _split_interval(a: WP, q: WP) raises:
+    var who = String("split_conformal_interval")
+    var n = _vec(a, q, 0, who, "y_pred")
+    var m = _vec(a, q, 1, who, "y_conformalize")
+    var m2 = _vec(a, q, 2, who, "y_pred_conformalize")
+    _same(m2, m, who, "y_pred_conformalize", "y_conformalize")
+    if m < 1:
+        raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
+    var nl = _levels(a, q, who)
+    var normalized = q[_I_OPT0] == 1
+    if normalized:
+        if a[3] == 0 or a[4] == 0:
+            raise Error("ValueError: " + who + ": conformity_score='residual_normalized' needs sigma and"
+                        + " sigma_conformalize (a positive scale per row)")
+        var s = _vec(a, q, 3, who, "sigma")
+        _finite(a, 3, s, who, "sigma")
+        var s2 = _vec(a, q, 4, who, "sigma_conformalize")
+        _finite(a, 4, s2, who, "sigma_conformalize")
+        _same(s, n, who, "sigma", "y_pred")
+        _same(s2, m, who, "sigma_conformalize", "y_conformalize")
+        _positive(a, 3, s, who, "sigma")
+        _positive(a, 4, s2, who, "sigma_conformalize")
+    elif a[3] != 0 or a[4] != 0:
+        raise Error("ValueError: " + who + ": sigma is read only with conformity_score='residual_normalized'")
+    _capacity(q, _I_CAP0, n * 2 * nl)
+    var req = ConfReq(CR_SPLIT)
+    req.in0 = a[1]
+    req.in1 = a[2]
+    req.in2 = a[4]
+    req.in3 = a[0]
+    req.in4 = a[3]
+    req.levels = a[_A_LEVELS]
+    req.m = m
+    req.n = n
+    req.nl = nl
+    req.flag = 1 if normalized else 0
+    req.clip = 0 if q[_I_INFINITE] != 0 else 1
+    req.out0 = a[_A_OUT0]
+    _run(a, req)
+
+
+def _split_set(a: WP, q: WP, f: FP) raises:
+    var who = String("split_conformal_set")
+    _mat(q, 0, who, "y_pred_proba")
+    var m = _vec(a, q, 1, who, "y_conformalize")
+    _mat(q, 2, who, "y_pred_proba_conformalize")
+    var n = q[_I_ROWS + 0]
+    var k_classes = q[_I_COLS + 0]
+    if q[_I_COLS + 2] != k_classes:
+        raise Error("ValueError: " + who + ": y_pred_proba_conformalize has " + String(q[_I_COLS + 2])
+                    + " columns for " + String(k_classes) + " in y_pred_proba")
+    _same(q[_I_ROWS + 2], m, who, "y_pred_proba_conformalize", "y_conformalize")
+    _codes(a, 1, m, k_classes, who, "y_conformalize")
+    var nl = _levels(a, q, who)
+    var kind = q[_I_OPT0]
+    var last = q[_I_OPT1]
+    var seed = UInt64(0)
+    if kind != CLASS_LAC and last == LAST_RANDOMIZED:
+        seed = _seed(q, who)
+    _capacity(q, _I_CAP0, n * k_classes * nl)
+    var q_words = List[Float64](length=max(nl, 1), fill=0.0)
+    var k_words = List[Float64](length=max(nl, 1), fill=0.0)
+    var req = ConfReq(CR_CLASS)
+    req.in0 = a[2]
+    req.in1 = a[1]
+    req.in3 = a[0]
+    req.levels = a[_A_LEVELS]
+    req.m = m
+    req.n = n
+    req.nl = nl
+    req.k = k_classes
+    req.kind = kind
+    req.last = last
+    req.kreg = q[_I_KREG]
+    req.w0 = dw(f[_F_PARAM])
+    req.seed = seed
+    req.out0 = a[_A_OUT0]
+    req.out1 = Int(q_words.unsafe_ptr())
+    req.out2 = Int(k_words.unsafe_ptr())
+    _run(a, req)
+    _ = len(q_words)  # written through the request above
+    _ = len(k_words)
+
+
+def _reg_coverage(a: WP, q: WP) raises:
+    var who = String("regression_coverage_score")
+    var n = _vec(a, q, 0, who, "y_true")
+    _block(a, q, 1, True, who, "y_intervals")
+    _same(n, q[_I_ROWS + 1], who, "y_true", "y_intervals")
+    var nl = q[_I_THIRD]
+    _capacity(q, _I_CAP0, nl)
+    var req = ConfReq(CR_REG_COVERAGE)
+    req.in0 = a[0]
+    req.in1 = a[1]
+    req.n = q[_I_ROWS + 1]
+    req.nl = nl
+    req.out0 = a[_A_OUT0]
+    _run(a, req)
+
+
+def _reg_width(a: WP, q: WP) raises:
+    var who = String("regression_mean_width_score")
+    _block(a, q, 0, True, who, "y_intervals")
+    var nl = q[_I_THIRD]
+    _capacity(q, _I_CAP0, nl)
+    var req = ConfReq(CR_REG_WIDTH)
+    req.in1 = a[0]
+    req.n = q[_I_ROWS + 0]
+    req.nl = nl
+    req.out0 = a[_A_OUT0]
+    _run(a, req)
+
+
+def _class_coverage(a: WP, q: WP) raises:
+    var who = String("classification_coverage_score")
+    var n = _vec(a, q, 0, who, "y_true")
+    _block(a, q, 1, False, who, "y_pred_set")
+    _same(n, q[_I_ROWS + 1], who, "y_true", "y_pred_set")
+    var k_classes = q[_I_COLS + 1]
+    _codes(a, 0, n, k_classes, who, "y_true")
+    var nl = q[_I_THIRD]
+    _capacity(q, _I_CAP0, nl)
+    var req = ConfReq(CR_CLASS_COVERAGE)
+    req.in0 = a[0]
+    req.in2 = a[1]
+    req.n = q[_I_ROWS + 1]
+    req.k = k_classes
+    req.nl = nl
+    req.out0 = a[_A_OUT0]
+    _run(a, req)
+
+
+def _class_width(a: WP, q: WP) raises:
+    var who = String("classification_mean_width_score")
+    _block(a, q, 0, False, who, "y_pred_set")
+    var nl = q[_I_THIRD]
+    _capacity(q, _I_CAP0, nl)
+    var req = ConfReq(CR_CLASS_WIDTH)
+    req.in2 = a[0]
+    req.n = q[_I_ROWS + 0]
+    req.k = q[_I_COLS + 0]
+    req.nl = nl
+    req.out0 = a[_A_OUT0]
+    _run(a, req)
+
+
+def _folds(a: WP, q: WP) raises:
+    var who = String("conformal_folds")
+    # n_samples' range (1 .. 2**31 - 1) and both kinds: the reader, in the door's words
+    var n = q[_I_N]
+    var k = q[_I_SPLITS]
+    if k == -1:
+        k = n
+    if k < 2 or k > n:
+        raise Error("ValueError: " + who + ": n_splits must be -1 (leave-one-out) or between 2 and n_samples="
+                    + String(n) + ", got " + String(k))
+    var seed = _seed(q, who) if k != n else UInt64(0)
+    _capacity(q, _I_CAP0, n)
+    var req = ConfReq(CR_FOLDS)
+    req.n = n
+    req.k = k
+    req.seed = seed
+    req.out0 = a[_A_OUT0]
+    _run(a, req)
+
+
+def _cross(a: WP, q: WP) raises:
+    var who = String("cross_conformal_interval")
+    var n = _vec(a, q, 0, who, "y_true")
+    var n_oof = _vec(a, q, 1, who, "y_pred_oof")
+    var n_folds_rows = _vec(a, q, 2, who, "folds")
+    _mat(q, 3, who, "y_pred_folds")
+    if n < 1:
+        raise Error("ValueError: " + who + ": y_true must hold at least one row")
+    _same(n_oof, n, who, "y_pred_oof", "y_true")
+    _same(n_folds_rows, n, who, "folds", "y_true")
+    var n_folds = q[_I_ROWS + 3]
+    var folds = F64P(unsafe_from_address=a[2])
+    var bad = first_bad_code(folds, n, n_folds)
+    if bad >= 0:
+        raise Error("ValueError: " + who + ": folds must hold fold indices 0 .. " + String(n_folds - 1)
+                    + " (the rows of y_pred_folds); row " + String(bad) + " holds " + String(folds[bad]))
+    var nl = _levels(a, q, who)
+    var method = q[_I_OPT0]
+    var n_test = q[_I_COLS + 3]
+    var yhat = 0
+    if method == METHOD_BASE:
+        if a[4] == 0:
+            raise Error("ValueError: " + who + ": method='base' needs y_pred (the prediction of a model fitted on"
+                        + " every row)")
+        var p = _vec(a, q, 4, who, "y_pred")
+        _finite(a, 4, p, who, "y_pred")
+        _same(p, n_test, who, "y_pred", "the columns of y_pred_folds")
+        yhat = a[4]
+    _capacity(q, _I_CAP0, n_test * 2 * nl)
+    var req = ConfReq(CR_CROSS)
+    req.in0 = a[0]
+    req.in1 = a[1]
+    req.in2 = a[2]
+    req.in3 = a[3]
+    req.in4 = yhat
+    req.levels = a[_A_LEVELS]
+    req.n = n
+    req.k = n_folds
+    req.m = n_test
+    req.nl = nl
+    req.kind = method
+    req.clip = 0 if q[_I_INFINITE] != 0 else 1
+    req.out0 = a[_A_OUT0]
+    _run(a, req)
+
+
+def _cqr(a: WP, q: WP, f: FP) raises:
+    var who = String("conformalized_quantile_interval")
+    var n = _vec(a, q, 0, who, "y_pred_low")
+    var n_hi = _vec(a, q, 1, who, "y_pred_high")
+    var m = _vec(a, q, 2, who, "y_conformalize")
+    var m_lo = _vec(a, q, 3, who, "y_pred_low_conformalize")
+    var m_hi = _vec(a, q, 4, who, "y_pred_high_conformalize")
+    _same(n_hi, n, who, "y_pred_high", "y_pred_low")
+    if m < 1:
+        raise Error("ValueError: " + who + ": y_conformalize must hold at least one row")
+    _same(m_lo, m, who, "y_pred_low_conformalize", "y_conformalize")
+    _same(m_hi, m, who, "y_pred_high_conformalize", "y_conformalize")
+    var c = _level_one(f, who)
+    _capacity(q, _I_CAP0, 2 * n)
+    var req = ConfReq(CR_CQR)
+    req.in0 = a[2]
+    req.in1 = a[3]
+    req.in2 = a[4]
+    req.in3 = a[0]
+    req.in4 = a[1]
+    req.m = m
+    req.n = n
+    req.w0 = dw(c)
+    req.flag = 1 if q[_I_OPT1] != 0 else 0
+    req.clip = 0 if q[_I_INFINITE] != 0 else 1
+    req.out0 = a[_A_OUT0]
+    _run(a, req)
+
+
+def _aci(a: WP, q: WP, f: FP) raises:
+    var who = String("adaptive_conformal_interval")
+    var n = _vec(a, q, 0, who, "y_true")
+    var n_hat = _vec(a, q, 1, who, "y_pred")
+    _same(n_hat, n, who, "y_pred", "y_true")
+    if n < 1:
+        raise Error("ValueError: " + who + ": y_true must hold at least one step")
+    var c = _level_one(f, who)
+    # gamma (a finite number >= 0) and window (None or an int >= 1): the reader, in the door's words
+    _capacity(q, _I_CAP0, 2 * n)
+    _capacity(q, _I_CAP1, n)
+    var req = ConfReq(CR_ACI)
+    req.in0 = a[0]
+    req.in1 = a[1]
+    req.n = n
+    req.w0 = dw(c)
+    req.w1 = dw(f[_F_PARAM])
+    req.kreg = q[_I_WINDOW]
+    req.out0 = a[_A_OUT0]
+    req.out1 = a[_A_OUT1]
+    # RUN (sequential in time by definition: one thread on either column, as the door's)
+    _run(a, req)
+
+
+def conformal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+                          ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if (na != CONF_FN_ADDRESSES or np != CONF_FN_INTS or nf != CONF_FN_FLOATS
+                or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: conformal function entry: the request layout differs")
+        if operation < 0 or operation >= CONF_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown conformal function " + String(operation))
+        var a = WP(unsafe_from_address=aa)
+        var q = WP(unsafe_from_address=pp)
+        var f = FP(unsafe_from_address=ff)
+        if not a[_A_RUN] or not a[_A_OUT0]:
+            raise Error("RuntimeError: conformal function entry: the request layout differs")
+        if operation == CONF_FN_SPLIT_INTERVAL:
+            _split_interval(a, q)
+        elif operation == CONF_FN_SPLIT_SET:
+            _split_set(a, q, f)
+        elif operation == CONF_FN_REG_COVERAGE:
+            _reg_coverage(a, q)
+        elif operation == CONF_FN_REG_WIDTH:
+            _reg_width(a, q)
+        elif operation == CONF_FN_CLASS_COVERAGE:
+            _class_coverage(a, q)
+        elif operation == CONF_FN_CLASS_WIDTH:
+            _class_width(a, q)
+        elif operation == CONF_FN_FOLDS:
+            _folds(a, q)
+        elif operation == CONF_FN_CROSS:
+            _cross(a, q)
+        elif operation == CONF_FN_CQR:
+            _cqr(a, q, f)
+        else:
+            _aci(a, q, f)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1

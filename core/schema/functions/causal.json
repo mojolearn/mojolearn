@@ -1,0 +1,236 @@
+{
+  "module": "causal",
+  "source": "lane P3-F6a FN-CONFCAUSAL (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F6a of 7.1: the nine functions of mojolearn.causal (bindings/mojolearn/causal.py __all__; its classes and OverlapResult's estimators are lane E3a's CAUSAL member family) through the generic C function call. Every row is SERVED by the typed entry causal/fn_entry.mojo (the doors' sequences of bindings/causal_ipw_door.mojo and bindings/causal_uplift_door.mojo moved into core), which runs the causal request on the column's run entry: causal/host_entry.mojo on the CPU column (new: the family had no host entry), causal/native_entry.mojo on a GPU column (core/function_rows_f6a.mojo).",
+  "note": "Arrays: X float32 (cast once by the core, as the door's admit_family), the vectors float64 (as admit_family_f64), taken as (n,) or (n, 1). Refusal texts are the doors' (bindings/causal_ipw_door.mojo, bindings/causal_uplift_door.mojo, bindings/causal_unpack.mojo, bindings/admitted_family_door.mojo); where the Python words were not traced the text says it is the C API's (p3-f6a-RESULT.md DOUBTS). OverlapResult (a CU row) is overlap_diagnostics' RESULT handle (result_object), its fields the Python attributes.",
+  "functions": [
+    {
+      "name": "compute_propensity_score",
+      "python": "bindings/mojolearn/causal.py",
+      "doc": "Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).",
+      "signature": ["X", "treatment", "p_model", "X_pred", "treatment_pred", "calibrate_p", "clip_bounds", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 0, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "takes_estimator": true,
+      "result_object": true,
+      "dims": {"a": {"int": 0}, "b": {"int": 1}, "t": {"int": 2}, "tc": {"int": 3}, "q": {"int": 4}, "qc": {"int": 5}, "r": {"int": 10}, "rc": {"int": 11}},
+      "dim_params": {"q": {"fallback": "a"}},
+      "aux_counts": [{"address": 6, "count": {"int": 12}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[a,b]", "pack": {"address": 0}, "finite_text": "Input {name} contains NaN or infinity", "shape_text": "mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."},
+        {"name": "treatment", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: LogisticRegressionPropensityModel: y must be finite (NaN or infinity found)", "shape_text": "ValueError: LogisticRegressionPropensityModel: y must be one-dimensional"},
+        {"name": "X_pred", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[q,qc]", "optional": true, "pack": {"address": 2}, "finite_text": "Input {name} contains NaN or infinity", "shape_text": "mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."},
+        {"name": "treatment_pred", "role": "treatment", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[r] or [r,rc]", "optional": true, "pack": {"address": 5}, "doc": "Read only by the calibration, which is refused (calibrate_p): never read, as in Python."}
+      ],
+      "params": [
+        {"name": "p_model", "type": "estimator", "default": null, "pack": {"int": 27}, "roles": ["spec"], "role_text": "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {nested})", "needs": ["fit"], "need_texts": {"fit": "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {nested})"}, "kind_texts": ["TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})", "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got {type})"], "stage": "construct", "value": "estimator|None", "doc": "The model to fit: None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). A LogisticRegressionPropensityModel state handle is served with lane E3a's CAUSAL member family (audit-p3-f6a-RESULT.md E3A CONTRACT: its role replaces 'spec', the handle packs into int 27 by audit-p3-f8's R1-F8a', the entry's handle branch reads the model from that state, keeps the fit in it and answers it); until then every handle is refused in Python's words (its role and needs match no state of this library)."},
+        {"name": "calibrate_p", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: True (an isotonic calibration) is refused by the entry in the door's words."},
+        {"name": "clip_bounds", "type": "numbers", "length": 2, "length_text": "ValueError: LogisticRegressionPropensityModel: clip_bounds must be a pair of numbers", "default": [0.001, 0.999], "pack": {"address": 6}, "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "ValueError: LogisticRegressionPropensityModel: clip_bounds must be a pair of numbers", "TypeError: object of type 'NoneType' has no len()", "", ""], "stage": "fit_data", "value": "tuple|list|array", "doc": "Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and scored: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "p", "kind": "array", "dtype": "F64", "shape": "[q]", "pack": {"address": 8}, "capacity": {"int": 17}, "doc": "Clipped propensity scores of X_pred (X when X_pred is None)."},
+        {"name": "coef_", "kind": "array", "dtype": "F32", "shape": "[b]", "pack": {"address": 9}, "capacity": {"int": 18}, "doc": "The fitted model's coefficients (Python returns the fitted model: its coef_)."},
+        {"name": "intercept_", "kind": "scalar", "dtype": "F64", "pack": {"address": 10}, "elements": 1, "doc": "The fitted model's intercept_."},
+        {"name": "n_iter_", "kind": "scalar", "dtype": "I64", "pack": {"address": 11}, "elements": 1, "doc": "The fitted model's n_iter_."},
+        {"name": "n_features_in_", "kind": "scalar", "dtype": "I64", "pack": {"address": 12}, "elements": 1, "doc": "The fitted model's n_features_in_."}
+      ],
+      "conformance": {"refusal": {"param": "p_model", "kind": "int", "value": 3, "text": "TypeError: compute_propensity_score: p_model must be None or a mojolearn LogisticRegressionPropensityModel (got int)"}}
+    },
+    {
+      "name": "trim_propensity",
+      "python": "bindings/mojolearn/causal.py",
+      "doc": "Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).",
+      "signature": ["propensity", "*", "method", "bounds", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 1, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "dims": {"p": {"int": 4}, "pc": {"int": 5}, "two": null},
+      "dim_params": {"two": {"int": 26, "fallback": null}},
+      "fixed": [{"int": 26, "value": 2}],
+      "aux_counts": [{"address": 6, "count": {"int": 12}}],
+      "texts": [{"param": "bounds", "address": 7, "length": {"int": 13}}],
+      "arrays": [
+        {"name": "propensity", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[p] or [p,pc]", "pack": {"address": 2}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "crump", "pack": {"int": 14}, "spellings": {"crump": 0, "bounds": 1}, "enum_text": "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "kind_texts": ["ValueError: trim_propensity: method must be 'crump' or 'bounds'", "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "", "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "ValueError: trim_propensity: method must be 'crump' or 'bounds'", "ValueError: trim_propensity: method must be 'crump' or 'bounds'"], "stage": "fit_data", "value": "str", "doc": "'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`)."},
+        {"name": "bounds", "type": "union", "default": [0.1, 0.9], "pack": {"address": 6}, "read_when": {"param": "method", "in": ["bounds"]}, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"crump": 2}, "enum_text": "ValueError: trim_propensity: trim must be None, 'crump' or a (lower, upper) pair"}, {"accept": "array"}], "kind_texts": ["TypeError: object of type 'int' has no len()", "TypeError: object of type 'float' has no len()", "TypeError: object of type 'bool' has no len()", "", "", "", ""], "stage": "fit_data", "value": "tuple|list|array|str|None", "doc": "method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "keep", "kind": "array", "dtype": "U8", "shape": "[p]", "pack": {"address": 8}, "capacity": {"int": 17}, "doc": "1 for a kept row, 0 for a trimmed one (uint8)."},
+        {"name": "band", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 9}, "capacity": {"int": 18}, "doc": "The band applied, (lower, upper)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "bogus", "text": "ValueError: trim_propensity: method must be 'crump' or 'bounds'"}}
+    },
+    {
+      "name": "overlap_diagnostics",
+      "python": "mojolearn.causal.overlap_diagnostics",
+      "doc": "Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).",
+      "signature": ["X", "treatment", "propensity", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 2, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "result_object": true,
+      "dims": {"a": {"int": 0}, "b": {"int": 1}, "t": {"int": 2}, "tc": {"int": 3}, "p": {"int": 4}, "pc": {"int": 5}, "two": null},
+      "dim_params": {"two": {"int": 26, "fallback": null}},
+      "fixed": [{"int": 26, "value": 2}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[a,b]", "optional": true, "pack": {"address": 0}, "finite_text": "Input {name} contains NaN or infinity", "shape_text": "mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.", "doc": "Python's X is positional and may be None: in C it is optional (absent: None, no standardized mean differences). The python key names the public path, so GEN does not compare this row with the Python def (an optional array without a Python default)."},
+        {"name": "treatment", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "propensity", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[p] or [p,pc]", "pack": {"address": 2}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "propensity_min", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 8}, "capacity": {"int": 17}, "doc": "[control, treated] minimum score."},
+        {"name": "propensity_max", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 9}, "capacity": {"int": 18}, "doc": "[control, treated] maximum score."},
+        {"name": "propensity_mean", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 10}, "capacity": {"int": 19}, "doc": "[control, treated] mean score."},
+        {"name": "common_support", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 11}, "capacity": {"int": 20}, "doc": "[max of the minima, min of the maxima]."},
+        {"name": "n_outside_support", "kind": "scalar", "dtype": "I64", "pack": {"address": 12}, "elements": 1, "doc": "Rows whose score lies outside the common support."},
+        {"name": "effective_sample_size", "kind": "array", "dtype": "F64", "shape": "[two]", "pack": {"address": 13}, "capacity": {"int": 22}, "doc": "(sum w)^2 / sum w^2 in each arm under the ATE weights."},
+        {"name": "smd_unweighted", "kind": "data", "dtype": "F64", "pack": {"address": 14}, "capacity": {"int": 23}, "bound": "b", "count": {"output": "smd_rows", "at": 0}, "doc": "Standardized mean difference of each covariate (0 rows without X: Python's None)."},
+        {"name": "smd_weighted", "kind": "data", "dtype": "F64", "pack": {"address": 15}, "capacity": {"int": 24}, "bound": "b", "count": {"output": "smd_rows", "at": 0}, "doc": "The same under the ATE weights (0 rows without X)."},
+        {"name": "smd_rows", "kind": "scalar", "dtype": "I64", "pack": {"address": 16}, "elements": 1, "hidden": true, "doc": "The covariates' count (0 without X)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "uplift_curve",
+      "python": "bindings/mojolearn/causal.py",
+      "doc": "The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).",
+      "signature": ["y_true", "uplift", "treatment", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 3, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
+      "fixed": [{"int": 16, "value": 1}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "uplift", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F64", "pack": {"address": 8}, "capacity": {"int": 17}, "bound": "yn + 3", "count": {"output": "count", "at": 0}, "doc": "The number of rows targeted at each point."},
+        {"name": "y", "kind": "data", "dtype": "F64", "pack": {"address": 9}, "capacity": {"int": 18}, "bound": "yn + 3", "count": {"output": "count", "at": 0}, "doc": "The curve's value at each point."},
+        {"name": "count", "kind": "scalar", "dtype": "I64", "pack": {"address": 10}, "elements": 1, "hidden": true, "doc": "The curve's points."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "qini_curve",
+      "python": "bindings/mojolearn/causal.py",
+      "doc": "The Qini curve of a ranking by predicted uplift (causalml's get_qini shape).",
+      "signature": ["y_true", "uplift", "treatment", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 4, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
+      "fixed": [{"int": 16, "value": 1}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "uplift", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F64", "pack": {"address": 8}, "capacity": {"int": 17}, "bound": "yn + 3", "count": {"output": "count", "at": 0}, "doc": "The number of rows targeted at each point."},
+        {"name": "y", "kind": "data", "dtype": "F64", "pack": {"address": 9}, "capacity": {"int": 18}, "bound": "yn + 3", "count": {"output": "count", "at": 0}, "doc": "The curve's value at each point."},
+        {"name": "count", "kind": "scalar", "dtype": "I64", "pack": {"address": 10}, "elements": 1, "hidden": true, "doc": "The curve's points."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "perfect_uplift_curve",
+      "python": "bindings/mojolearn/causal.py",
+      "doc": "The uplift curve of the perfect ranking (the best achievable curve for these outcomes).",
+      "signature": ["y_true", "treatment", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 5, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}},
+      "fixed": [{"int": 16, "value": 1}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F64", "pack": {"address": 8}, "capacity": {"int": 17}, "bound": "yn + 3", "count": {"output": "count", "at": 0}, "doc": "The number of rows targeted at each point."},
+        {"name": "y", "kind": "data", "dtype": "F64", "pack": {"address": 9}, "capacity": {"int": 18}, "bound": "yn + 3", "count": {"output": "count", "at": 0}, "doc": "The curve's value at each point."},
+        {"name": "count", "kind": "scalar", "dtype": "I64", "pack": {"address": 10}, "elements": 1, "hidden": true, "doc": "The curve's points."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "perfect_qini_curve",
+      "python": "bindings/mojolearn/causal.py",
+      "doc": "The Qini curve of the perfect ranking.",
+      "signature": ["y_true", "treatment", "negative_effect", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 6, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}},
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "negative_effect", "type": "truthy", "default": true, "pack": {"int": 16}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool())."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F64", "pack": {"address": 8}, "capacity": {"int": 17}, "bound": "yn + 3", "count": {"output": "count", "at": 0}, "doc": "The number of rows targeted at each point."},
+        {"name": "y", "kind": "data", "dtype": "F64", "pack": {"address": 9}, "capacity": {"int": 18}, "bound": "yn + 3", "count": {"output": "count", "at": 0}, "doc": "The curve's value at each point."},
+        {"name": "count", "kind": "scalar", "dtype": "I64", "pack": {"address": 10}, "elements": 1, "hidden": true, "doc": "The curve's points."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "uplift_auc_score",
+      "python": "bindings/mojolearn/causal.py",
+      "doc": "The area under the uplift curve, normalized by the perfect curve's.",
+      "signature": ["y_true", "uplift", "treatment", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 7, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
+      "fixed": [{"int": 16, "value": 1}],
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "uplift", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 8}, "elements": 1, "doc": "The normalized area."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "qini_auc_score",
+      "python": "bindings/mojolearn/causal.py",
+      "doc": "The area under the Qini curve, normalized by the perfect Qini curve's.",
+      "signature": ["y_true", "uplift", "treatment", "negative_effect", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.causal.functions.v1", "operation": 8, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
+      "dims": {"t": {"int": 2}, "tc": {"int": 3}, "yn": {"int": 6}, "yc": {"int": 7}, "u": {"int": 8}, "uc": {"int": 9}},
+      "arrays": [
+        {"name": "y_true", "role": "y_true", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[yn] or [yn,yc]", "pack": {"address": 3}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "uplift", "role": "scores", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[u] or [u,uc]", "pack": {"address": 4}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: {fn}: {name} must be finite (NaN or infinity found)", "shape_text": "ValueError: {fn}: {name} must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "negative_effect", "type": "truthy", "default": true, "pack": {"int": 16}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Whether the perfect Qini ranking allows negative effects (Python's truthiness)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 8}, "elements": 1, "doc": "The normalized area."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
