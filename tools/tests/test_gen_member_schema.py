@@ -788,7 +788,8 @@ def test_pass3_family_numbers_beside_core():
     core = {"ENSEMBLE": 39, "SPARE2": 44, "SPARE3": 45, "COUNT": 46}
     out = gen.pass3_families(core)
     assert out["SURVIVAL"] == 44 and out["SURVX"] == 45 and out["FFT"] == 61 and out["ENSEMBLE"] == 39
-    assert len(gen.PASS3_FAMILIES) == 18 and sorted(gen.PASS3_FAMILIES.values()) == list(range(44, 62))
+    # (W2, wiring-contracts.md W2-CAPI: 62-72 reserved for NN0; BIOMED 73, SIGNAL_SPATIAL 74, COVARIANCE 75 added)
+    assert len(gen.PASS3_FAMILIES) == 21 and sorted(gen.PASS3_FAMILIES.values()) == list(range(44, 62)) + [73, 74, 75]
     with pytest.raises(gen.SchemaError):
         gen.pass3_families(dict(core, SURVIVAL=46))
     with pytest.raises(gen.SchemaError):
@@ -837,7 +838,9 @@ def test_core_words_of_pass3():
 
 
 PASS3_RULE_ZERO = [
-    ("roles on a number", param(roles=["classifier"]), "roles belongs to type estimator / estimator_list"),
+    # (W2-GEN: a cv reading and a hook take roles too (F2a S8), so the message names four types)
+    ("roles on a number", param(roles=["classifier"]),
+     "roles belongs to type cv / estimator / estimator_list / hook"),
     ("distributions on an estimator", est_param(distributions=True), "distributions belongs to type param_grid"),
     ("roles are role words", est_param(roles=["LogisticRegression"]), "roles is a nonempty list of role words"),
     ("role_text needs roles", est_param(roles=None), "role_text goes with roles"),
@@ -1041,7 +1044,8 @@ def test_pass3_outputs_emission_and_manifest():
     assert m["output"] == {"form": "rows", "dtype": "F32", "shape": "[n,k]", "role": "values"}
     assert [o["name"] for o in m["outputs"]] == ["distances", "indices"]
     assert gen.manifest_method(RADIUS)["output"]["form"] == "result"
-    assert "several or data-sized outputs" in offer.method_reason(m)
+    # (W2-GEN, decision (m): several outputs are offered through the RESULT form, offer.call_form)
+    assert offer.method_reason(m) is None and offer.call_form(m) == "result"
     one = gen.manifest_method(dict(KNEIGHBORS, outputs=KNEIGHBORS["outputs"][:1]))
     assert offer.method_reason(one) is None
     text = gen.c_text([e], 7)
