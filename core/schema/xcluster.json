@@ -172,11 +172,11 @@
       ],
       "attributes": [
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Cluster centers."},
-        {"name": "counts_", "block": "FAMILY", "offset": 4, "shape": "[k]", "dtype": "F32", "doc": "Weighted number of rows assigned to each center over the fit."},
-        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "counts_", "block": "FAMILY+4", "shape": "[k]", "dtype": "F32", "doc": "Weighted number of rows assigned to each center over the fit."},
+        {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their nearest center."},
-        {"name": "n_steps_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of mini-batch steps run."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of passes over the data."},
+        {"name": "n_steps_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of mini-batch steps run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of passes over the data."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -341,7 +341,7 @@
       ],
       "attributes": [
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Leaf cluster centers."},
-        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their cluster center."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
@@ -451,8 +451,8 @@
       ],
       "attributes": [
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "The centers found."},
-        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Largest number of iterations over the seeds."},
+        {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Largest number of iterations over the seeds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -630,12 +630,12 @@
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
       ],
       "attributes": [
-        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row; -1 for noise."},
-        {"name": "core_distances_", "block": "FAMILY", "offset": 40, "shape": "[n]", "dtype": "F32", "doc": "Distance at which each row becomes a core point."},
-        {"name": "reachability_", "block": "FAMILY", "offset": 41, "shape": "[n]", "dtype": "F32", "doc": "Reachability distance of each row."},
-        {"name": "ordering_", "block": "FAMILY", "offset": 42, "shape": "[n]", "dtype": "I32", "doc": "The cluster ordering of the rows."},
-        {"name": "predecessor_", "block": "FAMILY", "offset": 43, "shape": "[n]", "dtype": "I32", "doc": "The row each row was reached from."},
-        {"name": "cluster_hierarchy_", "block": "FAMILY", "offset": 44, "shape": "[m,2]", "dtype": "I32", "doc": "Start and end of each cluster in the ordering ('xi' extraction)."},
+        {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row; -1 for noise."},
+        {"name": "core_distances_", "block": "FAMILY+40", "shape": "[n]", "dtype": "F32", "doc": "Distance at which each row becomes a core point."},
+        {"name": "reachability_", "block": "FAMILY+41", "shape": "[n]", "dtype": "F32", "doc": "Reachability distance of each row."},
+        {"name": "ordering_", "block": "FAMILY+42", "shape": "[n]", "dtype": "I32", "doc": "The cluster ordering of the rows."},
+        {"name": "predecessor_", "block": "FAMILY+43", "shape": "[n]", "dtype": "I32", "doc": "The row each row was reached from."},
+        {"name": "cluster_hierarchy_", "block": "FAMILY+44", "shape": "[m,2]", "dtype": "I32", "doc": "Start and end of each cluster in the ordering ('xi' extraction)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -765,10 +765,10 @@
       ],
       "attributes": [
         {"name": "cluster_centers_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "The exemplars' rows (empty with affinity='precomputed')."},
-        {"name": "cluster_centers_indices_", "block": "FAMILY", "offset": 5, "shape": "[k]", "dtype": "I32", "doc": "Row index of each exemplar."},
-        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
-        {"name": "affinity_matrix_", "block": "FAMILY", "offset": 6, "shape": "[n,n]", "dtype": "F32", "doc": "The similarity matrix the messages ran on."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of iterations run."},
+        {"name": "cluster_centers_indices_", "block": "FAMILY+5", "shape": "[k]", "dtype": "I32", "doc": "Row index of each exemplar."},
+        {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
+        {"name": "affinity_matrix_", "block": "FAMILY+6", "shape": "[n,n]", "dtype": "F32", "doc": "The similarity matrix the messages ran on."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -1007,12 +1007,12 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "weights_", "block": "FAMILY", "offset": 8, "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
-        {"name": "means_", "block": "FAMILY", "offset": 9, "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
+        {"name": "weights_", "block": "FAMILY+8", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
+        {"name": "means_", "block": "FAMILY+9", "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
         {"name": "lower_bound_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Lower bound of the best fit's evidence."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Iterations of the best fit."},
-        {"name": "converged_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "boolean": true, "doc": "Whether the best fit converged."},
-        {"name": "labels_", "block": "FAMILY", "offset": 1, "shape": "[n]", "dtype": "I32", "doc": "Component of each training row."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Iterations of the best fit."},
+        {"name": "converged_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "Whether the best fit converged."},
+        {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Component of each training row."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     }

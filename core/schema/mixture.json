@@ -217,12 +217,12 @@
       ],
       "attributes": [
         {"name": "weights_", "block": "FAMILY", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
-        {"name": "means_", "block": "FAMILY", "offset": 1, "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
-        {"name": "covariances_", "block": "FAMILY", "offset": 2, "shape": "[k,d,d]", "dtype": "F32", "doc": "Covariance of each component, shaped by `covariance_type`."},
-        {"name": "precisions_cholesky_", "block": "FAMILY", "offset": 3, "shape": "[k,d,d]", "dtype": "F32", "doc": "Cholesky factors of the precision matrices."},
-        {"name": "log_det_chol_", "block": "FAMILY", "offset": 4, "shape": "[k]", "dtype": "F32", "doc": "Log-determinant of each precision Cholesky factor."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of EM iterations run."},
-        {"name": "converged_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "boolean": true, "doc": "False when the fit stopped at `max_iter` before reaching `tol`."},
+        {"name": "means_", "block": "FAMILY+1", "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
+        {"name": "covariances_", "block": "FAMILY+2", "shape": "[k,d,d]", "dtype": "F32", "doc": "Covariance of each component, shaped by `covariance_type`."},
+        {"name": "precisions_cholesky_", "block": "FAMILY+3", "shape": "[k,d,d]", "dtype": "F32", "doc": "Cholesky factors of the precision matrices."},
+        {"name": "log_det_chol_", "block": "FAMILY+4", "shape": "[k]", "dtype": "F32", "doc": "Log-determinant of each precision Cholesky factor."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of EM iterations run."},
+        {"name": "converged_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "False when the fit stopped at `max_iter` before reaching `tol`."},
         {"name": "lower_bound_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lower bound on the log likelihood at the end of the fit."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]

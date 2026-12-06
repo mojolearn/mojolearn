@@ -71,9 +71,9 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels in sorted order."},
         {"name": "centroids_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Centroid of each class."},
-        {"name": "deviations_", "block": "FAMILY", "offset": 2, "shape": "[c,d]", "dtype": "F32", "doc": "Deviation of each class centroid from the overall centroid."},
-        {"name": "within_class_std_dev_", "block": "FAMILY", "offset": 1, "shape": "[d]", "dtype": "F32", "doc": "Pooled within-class standard deviation of each feature."},
-        {"name": "class_prior_", "block": "FAMILY", "offset": 3, "shape": "[c]", "dtype": "F64", "doc": "Prior probability of each class."},
+        {"name": "deviations_", "block": "FAMILY+2", "shape": "[c,d]", "dtype": "F32", "doc": "Deviation of each class centroid from the overall centroid."},
+        {"name": "within_class_std_dev_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Pooled within-class standard deviation of each feature."},
+        {"name": "class_prior_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F64", "doc": "Prior probability of each class."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -175,9 +175,9 @@
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
       "attributes": [
-        {"name": "negative_outlier_factor_", "block": "FAMILY", "offset": 3, "shape": "[n]", "dtype": "F32", "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."},
-        {"name": "offset_", "block": "FAMILY", "offset": 4, "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Offset subtracted from score_samples to give decision_function."},
-        {"name": "n_neighbors_", "block": "FAMILY", "offset": 1, "block_dim": 1, "shape": "scalar", "dtype": "I64", "doc": "Number of neighbors actually used (at most the training rows minus one)."},
+        {"name": "negative_outlier_factor_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "doc": "Opposite of the local outlier factor of each training row (higher is more normal)."},
+        {"name": "offset_", "block": "FAMILY+4", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Offset subtracted from score_samples to give decision_function."},
+        {"name": "n_neighbors_", "block": "FAMILY+1", "block_dim": 1, "shape": "scalar", "dtype": "I64", "doc": "Number of neighbors actually used (at most the training rows minus one)."},
         {"name": "n_samples_fit_", "shape_query": "rows", "shape": "scalar", "dtype": "I64", "doc": "Number of training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
@@ -296,12 +296,12 @@
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"}
       ],
       "attributes": [
-        {"name": "support_", "block": "FAMILY", "offset": 2, "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors."},
+        {"name": "support_", "block": "FAMILY+2", "shape": "[s]", "dtype": "I32", "doc": "Indices of the support vectors."},
         {"name": "support_vectors_", "block": "FAMILY", "shape": "[s,d]", "dtype": "F32", "doc": "The support vectors."},
-        {"name": "dual_coef_", "block": "FAMILY", "offset": 1, "shape": "[1,s]", "dtype": "F32", "doc": "Coefficients of the support vectors in the decision function."},
-        {"name": "intercept_", "block": "FAMILY", "offset": 3, "at": 1, "negate": true, "shape": "[1]", "dtype": "F32", "doc": "Constant in the decision function (minus `offset_`)."},
-        {"name": "offset_", "block": "FAMILY", "offset": 3, "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Offset (rho) subtracted from the raw scores to give decision_function."},
-        {"name": "n_iter_", "block": "FAMILY", "offset": 3, "at": 2, "integer": true, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations of the solve."},
+        {"name": "dual_coef_", "block": "FAMILY+1", "shape": "[1,s]", "dtype": "F32", "doc": "Coefficients of the support vectors in the decision function."},
+        {"name": "intercept_", "block": "FAMILY+3", "at": 1, "negate": true, "shape": "[1]", "dtype": "F32", "doc": "Constant in the decision function (minus `offset_`)."},
+        {"name": "offset_", "block": "FAMILY+3", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Offset (rho) subtracted from the raw scores to give decision_function."},
+        {"name": "n_iter_", "block": "FAMILY+3", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations of the solve."},
         {"name": "fit_status_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "0 when the fit succeeded (a failed fit raises)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
@@ -440,8 +440,8 @@
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
-        {"name": "eigenvalues_", "block": "FAMILY", "offset": 1, "shape": "[c]", "dtype": "F32", "doc": "Eigenvalues of the centered kernel matrix, in decreasing order."},
-        {"name": "eigenvectors_", "block": "FAMILY", "offset": 2, "shape": "[n,c]", "dtype": "F32", "doc": "Eigenvectors of the centered kernel matrix."},
+        {"name": "eigenvalues_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Eigenvalues of the centered kernel matrix, in decreasing order."},
+        {"name": "eigenvectors_", "block": "FAMILY+2", "shape": "[n,c]", "dtype": "F32", "doc": "Eigenvectors of the centered kernel matrix."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -468,7 +468,7 @@
       ],
       "attributes": [
         {"name": "indexHash_", "block": "FAMILY", "shape": "[g,h]", "dtype": "I32", "doc": "Hash indices of each degree, over the features and the constant column."},
-        {"name": "bitHash_", "block": "FAMILY", "offset": 1, "shape": "[g,h]", "dtype": "I32", "doc": "Hash signs of each degree, over the features and the constant column."},
+        {"name": "bitHash_", "block": "FAMILY+1", "shape": "[g,h]", "dtype": "I32", "doc": "Hash signs of each degree, over the features and the constant column."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -555,7 +555,7 @@
       ],
       "attributes": [
         {"name": "random_weights_", "block": "FAMILY", "shape": "[d,c]", "dtype": "F32", "doc": "Random projection weights."},
-        {"name": "random_offset_", "block": "FAMILY", "offset": 1, "shape": "[c]", "dtype": "F32", "doc": "Random offsets."},
+        {"name": "random_offset_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Random offsets."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -616,9 +616,9 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (the unlabeled marker -1 left out)."},
         {"name": "X_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training rows."},
-        {"name": "label_distributions_", "block": "FAMILY", "offset": 1, "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
-        {"name": "transduction_", "block": "FAMILY", "offset": 2, "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
-        {"name": "n_iter_", "block": "FAMILY", "offset": 3, "at": 0, "integer": true, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
+        {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
+        {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -692,9 +692,9 @@
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (the unlabeled marker -1 left out)."},
         {"name": "X_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The training rows."},
-        {"name": "label_distributions_", "block": "FAMILY", "offset": 1, "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
-        {"name": "transduction_", "block": "FAMILY", "offset": 2, "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
-        {"name": "n_iter_", "block": "FAMILY", "offset": 3, "at": 0, "integer": true, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
+        {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
+        {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -818,9 +818,9 @@
       ],
       "attributes": [
         {"name": "Z_", "block": "FAMILY", "shape": "[m,d]", "dtype": "F32", "doc": "The inducing points."},
-        {"name": "q_mu_", "block": "FAMILY", "offset": 3, "shape": "[m]", "dtype": "F32", "doc": "Mean of the variational distribution over the inducing values."},
-        {"name": "q_sqrt_", "block": "FAMILY", "offset": 4, "shape": "[m,m]", "dtype": "F32", "doc": "Cholesky factor of the variational covariance."},
-        {"name": "elbo_", "block": "FAMILY", "offset": 5, "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Evidence lower bound at the end of the fit."},
+        {"name": "q_mu_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "Mean of the variational distribution over the inducing values."},
+        {"name": "q_sqrt_", "block": "FAMILY+4", "shape": "[m,m]", "dtype": "F32", "doc": "Cholesky factor of the variational covariance."},
+        {"name": "elbo_", "block": "FAMILY+5", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Evidence lower bound at the end of the fit."},
         {"name": "precision_", "constant_text": "float-float", "shape": "scalar", "dtype": "text", "doc": "Arithmetic of the fit: 'float-float'."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]

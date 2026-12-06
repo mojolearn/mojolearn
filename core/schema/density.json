@@ -317,8 +317,8 @@
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row; -1 for noise."},
-        {"name": "core_sample_indices_", "block": "FAMILY", "offset": 1, "shape": "[m]", "dtype": "I32", "doc": "Row index of each core sample."},
-        {"name": "components_", "block": "FAMILY", "offset": 2, "shape": "[m,d]", "dtype": "F32", "doc": "The core samples' rows."},
+        {"name": "core_sample_indices_", "block": "FAMILY+1", "shape": "[m]", "dtype": "I32", "doc": "Row index of each core sample."},
+        {"name": "components_", "block": "FAMILY+2", "shape": "[m,d]", "dtype": "F32", "doc": "The core samples' rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     }

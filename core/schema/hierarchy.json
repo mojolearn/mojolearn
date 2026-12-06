@@ -162,11 +162,11 @@
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
-        {"name": "children_", "block": "FAMILY", "offset": 1, "shape": "[m,2]", "dtype": "I32", "doc": "The merges, one per row."},
-        {"name": "distances_", "block": "FAMILY", "offset": 3, "shape": "[m]", "dtype": "F32", "doc": "Merge distances (with `distance_threshold` or `compute_distances`)."},
-        {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of clusters found."},
-        {"name": "n_boruvka_rounds_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of Boruvka rounds of the minimum spanning tree."},
-        {"name": "n_connected_components_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Connected components of the connectivity graph."},
+        {"name": "children_", "block": "FAMILY+1", "shape": "[m,2]", "dtype": "I32", "doc": "The merges, one per row."},
+        {"name": "distances_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "Merge distances (with `distance_threshold` or `compute_distances`)."},
+        {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters found."},
+        {"name": "n_boruvka_rounds_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of Boruvka rounds of the minimum spanning tree."},
+        {"name": "n_connected_components_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Connected components of the connectivity graph."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     }

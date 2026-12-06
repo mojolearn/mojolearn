@@ -177,7 +177,7 @@
         {"name": "labels_", "fit_output": 0, "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training point, or -1 for noise."},
         {"name": "core_distances_", "fit_output": 1, "shape": "[n]", "dtype": "F32", "doc": "Distance from each point to its min_samples-th nearest neighbor."},
         {"name": "probabilities_", "fit_output": 2, "shape": "[n]", "dtype": "F32", "doc": "Strength of each point's membership in its cluster, 0 for noise."},
-        {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "integer": true, "doc": "Number of clusters found."},
+        {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters found."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }

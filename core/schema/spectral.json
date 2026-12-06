@@ -234,7 +234,7 @@
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
-        {"name": "embedding_", "block": "FAMILY", "offset": 1, "shape": "[n,c]", "dtype": "F32", "doc": "The spectral embedding of the training rows."},
+        {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The spectral embedding of the training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -355,7 +355,7 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
-        {"name": "embedding_", "block": "FAMILY", "offset": 1, "shape": "[n,c]", "dtype": "F32", "doc": "The spectral embedding of the training rows."},
+        {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The spectral embedding of the training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     }
