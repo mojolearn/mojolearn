@@ -79,6 +79,12 @@ target_compile_features(mojolearn_cpp INTERFACE cxx_std_17)
 target_link_libraries(mojolearn_cpp INTERFACE "${MOJOLEARN_CORE_LIBRARY}")
 target_link_options(mojolearn_cpp INTERFACE "LINKER:-rpath,${MOJOLEARN_LIB_DIR}"
                     "LINKER:-rpath,${MOJOLEARN_RUNTIME_LIB_DIR}")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # The Mojo runtime libraries are a dependency of libmojolearn_core, not of the program: a DT_RUNPATH (the GNU
+  # linkers' default) is not searched for a library's own dependencies, a DT_RPATH is. macOS resolves the core
+  # library's @rpath entries against the program's rpaths already.
+  target_link_options(mojolearn_cpp INTERFACE "LINKER:--disable-new-dtags")
+endif()
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(_mojolearn_tests_default ON)
@@ -89,7 +95,14 @@ option(MOJOLEARN_CPP_TESTS "build and register the C++ adapter's tests" ${_mojol
 
 if(MOJOLEARN_CPP_TESTS)
   enable_testing()
-  set(_mojolearn_warnings -Wall -Wextra -Wpedantic -Werror)
+  # The tests' own flags (never the INTERFACE target's, never global): g++ and clang++ (Apple clang included)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set(_mojolearn_warnings -Wall -Wextra -Wpedantic -Werror)
+  else()
+    set(_mojolearn_warnings "")
+    message(STATUS "mojolearn C++: the warning gate (-Wall -Wextra -Wpedantic -Werror) is written for g++ and clang++; "
+                   "${CMAKE_CXX_COMPILER_ID} builds the tests without it")
+  endif()
 
   # The header check: every header (the runtime and the three generated ones) compiles warning-free as C++17, C++20
   # and C++23 (an object library: compiled, never linked or run).

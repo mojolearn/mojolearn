@@ -34,7 +34,8 @@ Point CMake at the core's C API and library (the same variables the R package us
 export MOJOLEARN_CAPI_DIR=<repo>/capi
 export MOJOLEARN_LIB_DIR=<repo>/build/capi
 export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib   # libKGENCompilerRTShared, libAsyncRTMojoBindings
-cmake -S cpp -B build/cpp && cmake --build build/cpp -j && ctest --test-dir build/cpp -j
+cores=$(getconf _NPROCESSORS_ONLN)   # macOS and Linux alike
+cmake -S cpp -B build/cpp && cmake --build build/cpp -j "$cores" && ctest --test-dir build/cpp -j "$cores"
 ```
 
 ```cmake
