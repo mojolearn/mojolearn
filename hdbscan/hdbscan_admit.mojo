@@ -57,6 +57,39 @@ def hdbscan_fit_finite(x: Int, n: Int, d: Int, est: String) raises:
         raise Error(admitted_finite_wording(est, "X"))
 
 
+def hdbscan_fit_y(rows: Int, y_rows: Int, y_cols: Int, y_f32: Int) raises:
+    """A `y` given to fit / fit_predict (Python's `fit(X, y=None)`: accepted and ignored by the clusterer, but
+    admitted first: bindings/hdbscan_public_lifecycle_pyapi_pack.mojo:258 `_target`,
+    bindings/estimator_tabular_boundary_pyapi_unpack.mojo:16-32): its rows against X's in scikit-learn's
+    check_consistent_length words (:26), then, for a float y, its non-finite refusal (:32, `admit_family(source, -1,
+    "y", finite=True)`: "Input y contains NaN or infinity"). `y_f32` the address of y's float32 words, 0 for an
+    integer y (the door scans a float y only). After X's admission and before the row floor and the parameters, as
+    the door orders it (audit lane AUDIT-P3-M-HDB: the C door passed a given y to the member unread). Once per fit
+    given a y; one parallel scan."""
+    if y_rows != rows:
+        raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
+            + String(y_rows) + "]")
+    if y_f32 != 0 and y_rows > 0 and y_cols > 0 and not host_all_finite_f32(_F32P(unsafe_from_address=y_f32),
+            y_rows * y_cols):
+        raise Error("Input y contains NaN or infinity")
+
+
+def hdbscan_query_empty(rows: Int, cols: Int) raises:
+    """Points with no words (the door admits points_to_predict with `admit_family(args[0], 2, ...)`, whose empty
+    refusal is bindings/admitted_family_door.mojo:134-142 `admit_family_refuse_empty`, the shape as Python prints a
+    2-tuple): after the fitted, prediction-data and batch_size checks and the no-cluster notice, before the finite
+    scan, as the door orders it (audit lane AUDIT-P3-M-HDB: the C door's generic X words came first). Once per
+    query."""
+    if rows > 0 and cols > 0:
+        return
+    var r = rows if rows > 0 else 0
+    var c = cols if cols > 0 else 0
+    var what = String("feature(s)") if r != 0 else String("sample(s)")
+    var shape = "(" + String(r) + ", " + String(c) + ")"
+    raise Error("mojolearn: points_to_predict is empty, shape " + shape + ": Found array with 0 " + what
+        + " (shape=" + shape + ") while a minimum of 1 is required.")
+
+
 def hdbscan_query_not_fitted(method: String) -> String:
     """A query of a clusterer that was never fitted (bindings/hdbscan_public_lifecycle_pyapi_unpack.mojo:280)."""
     return "mojolearn " + method + ": this HDBSCAN instance is not fitted yet; call fit first"
