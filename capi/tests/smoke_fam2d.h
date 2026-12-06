@@ -86,9 +86,12 @@ static int64_t fam2d_fit(const char *est, int64_t family, int64_t state, const f
                                 NULL);
 }
 
-static int fam2d_finite(const double *v, int64_t n) {
-    for (int64_t i = 0; i < n; i++)
-        if (!isfinite(v[i])) return 0;
+/* every value of a buffer of `dtype` is finite (integers always are) */
+static int fam2d_finite(const void *v, int64_t n, int64_t dtype) {
+    for (int64_t i = 0; i < n; i++) {
+        if (dtype == MOJOLEARN_DTYPE_F32 && !isfinite(((const float *)v)[i])) return 0;
+        if (dtype == MOJOLEARN_DTYPE_F64 && !isfinite(((const double *)v)[i])) return 0;
+    }
     return 1;
 }
 
@@ -111,12 +114,14 @@ static void fam2d_methods(const char *est, int64_t family, int64_t state, const 
         int64_t probe = op == MOJOLEARN_OP_FIT ? fo : op;
         int64_t cols = 1, odt = -1, rc = 0, sized = 1;
         double value = NAN;
-        double *dst = NULL;
+        void *dst = NULL;
         char sizing[512] = "";
         if (out == MOJOLEARN_OUTPUT_ROWS) {
             if (mojolearn_member_outputs(family, state, probe, FAM2D_COLS, 0, &cols, &odt) == 0) {
                 if (cols < 1) cols = 1;
-                dst = (double *)calloc((size_t)(FAM2D_ROWS * cols), sizeof(double));
+                /* the destination in the element type the member answers (int32 class codes and cluster ids, int64
+                 * outlier labels, float32 values); a member that does not say (-1) gets float64 (below) */
+                dst =calloc((size_t)(FAM2D_ROWS * cols), sizeof(double)); /* 8 bytes per value: room for any dtype */
             } else {
                 /* no output size (a method the C path does not serve: its call below must refuse in its words) */
                 snprintf(sizing, sizeof sizing, "%s", last_error());
@@ -124,9 +129,10 @@ static void fam2d_methods(const char *est, int64_t family, int64_t state, const 
                 cols = 0;
             }
         }
+        if (odt < 0) odt = MOJOLEARN_DTYPE_F64;
         {
             if (op == MOJOLEARN_OP_FIT) {
-                rc = fam2d_fit(est, family, state, fx, fo, dst, cols, MOJOLEARN_DTYPE_F64);
+                rc = fam2d_fit(est, family, state, fx, fo, dst, cols, odt);
             } else {
                 const void *y = NULL;
                 int64_t y_rows = 0, y_dtype = MOJOLEARN_DTYPE_F32;
@@ -141,8 +147,7 @@ static void fam2d_methods(const char *est, int64_t family, int64_t state, const 
                 int no_x = (in & MOJOLEARN_INPUT_NO_X) != 0;
                 rc = mojolearn_member_call(family, state, op, no_x ? NULL : (const void *)fx, no_x ? 0 : FAM2D_ROWS,
                                            no_x ? 0 : FAM2D_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0,
-                                           y_dtype, NULL, 0, 0, dst, dst ? FAM2D_ROWS : 0, dst ? cols : 0,
-                                           MOJOLEARN_DTYPE_F64,
+                                           y_dtype, NULL, 0, 0, dst, dst ? FAM2D_ROWS : 0, dst ? cols : 0, odt,
                                            query >= 0 ? query + 1 : 0, &value);
             }
         }
@@ -154,7 +159,7 @@ static void fam2d_methods(const char *est, int64_t family, int64_t state, const 
         } else if (!sized) {
             CHECK(0, "%s.%s ran with no output size: %s", est, name, sizing);
         } else if (out == MOJOLEARN_OUTPUT_ROWS) {
-            CHECK(fam2d_finite(dst, FAM2D_ROWS * cols), "%s.%s: a non-finite output", est, name);
+            CHECK(fam2d_finite(dst, FAM2D_ROWS * cols, odt), "%s.%s: a non-finite output", est, name);
         } else if (out == MOJOLEARN_OUTPUT_SCALAR) {
             CHECK(isfinite(value), "%s.%s: value %g", est, name, value);
         }
@@ -172,7 +177,12 @@ static void fam2d_attributes(const char *est, int64_t state) {
         int64_t r = 0, c = 0, t = -1;
         if (mojolearn_estimator_attribute(est, state, name, NULL, 0, -1, &r, &c, &t) != 0) {
             const char *text = last_error();
-            CHECK(fam2d_pending(text), "%s.%s refused: %s", est, name, text);
+            /* classes_ of a classifier fitted on class codes (as fam2d_fit fits it) is the adapter's own: the core's
+             * stated refusal (core/member_schema_run.mojo SCHEMA_ATTR_LABELS); the labels case of capi_smoke.c
+             * `conformance_case` reads it after a fit on numeric labels */
+            int codes_fit = strcmp(name, "classes_") == 0 &&
+                            strstr(text, "it was fitted on class codes, so its labels are the adapter's own") != NULL;
+            CHECK(fam2d_pending(text) || codes_fit, "%s.%s refused: %s", est, name, text);
             printf("capi_smoke: fam2d %s.%s not read: %s\n", est, name, text);
             continue;
         }
@@ -180,10 +190,13 @@ static void fam2d_attributes(const char *est, int64_t state) {
         size_t bytes = (size_t)(r * c) * width;
         unsigned char *buf = (unsigned char *)calloc(bytes > 0 ? bytes : 1, 1);
         OK(mojolearn_estimator_attribute(est, state, name, buf, (int64_t)bytes, -1, &r, &c, &t));
+        /* OPTICS.reachability_ is +inf where no point reached the sample (scikit-learn fills it with np.inf and the
+         * first sample of the ordering always keeps it): +inf is its value there, a NaN never is */
+        int inf_ok = strcmp(est, "OPTICS") == 0 && strcmp(name, "reachability_") == 0;
         for (int64_t i = 0; i < r * c; i++) {
             double v = t == MOJOLEARN_DTYPE_F32 ? (double)((float *)buf)[i]
                        : (t == MOJOLEARN_DTYPE_F64 ? ((double *)buf)[i] : 0.0);
-            CHECK(isfinite(v), "%s.%s[%lld] is not finite", est, name, (long long)i);
+            CHECK(isfinite(v) || (inf_ok && isinf(v) && v > 0), "%s.%s[%lld] is not finite", est, name, (long long)i);
         }
         free(buf);
     }
@@ -310,9 +323,10 @@ static void smoke_fam2d_neighbors(const float *fx) {
 static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     int64_t family = -1, state = 0;
     int32_t got[FAM2D_ROWS];
-    /* NearestCentroid(metric='manhattan'): the codes back */
+    /* NearestCentroid(metric='manhattan'): the codes back (decision_function and predict_proba exist for
+     * metric='euclidean' only, scikit-learn's available_if: refused for these settings, any refusal printed) */
     fam2d_params nc = {1, {"metric"}, {FAM2D_T}, {0}, {"manhattan"}};
-    fam2d_run("NearestCentroid", &nc, fx, NULL, &family, &state);
+    fam2d_run("NearestCentroid", &nc, fx, "decision_function,predict_proba", &family, &state);
     if (state) {
         fam2d_predict(family, state, fx, got);
         fam2d_codes_back("NearestCentroid", got);
@@ -327,13 +341,16 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     if (state) OK(mojolearn_member_free(family, state));
     fam2d_params lofb = {1, {"n_neighbors"}, {FAM2D_I}, {0}, {NULL}};
     fam2d_refusal("LocalOutlierFactor", &lofb, fx, "n_neighbors must be >= 1");
-    /* OneClassSVM(nu=0.25, gamma=0.5): predict answers +1 / -1 */
+    /* OneClassSVM(nu=0.25, gamma=0.5): predict answers +1 / -1, as int64 labels (the member's predict dtype,
+     * core/xneighbors_member.mojo `_out_dtype`; core/schema/xneighbors.json I64[n]) */
     fam2d_params oc = {2, {"nu", "gamma"}, {FAM2D_F, FAM2D_F}, {0.25, 0.5}, {NULL, NULL}};
     fam2d_run("OneClassSVM", &oc, fx, NULL, &family, &state);
     if (state) {
-        fam2d_predict(family, state, fx, got);
+        int64_t ocl[FAM2D_ROWS];
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
+                                 NULL, 0, 0, 0, NULL, 0, 0, ocl, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I64, 0, NULL));
         for (int i = 0; i < FAM2D_ROWS; i++)
-            CHECK(got[i] == 1 || got[i] == -1, "OneClassSVM predicts %d for row %d", got[i], i);
+            CHECK(ocl[i] == 1 || ocl[i] == -1, "OneClassSVM predicts %lld for row %d", (long long)ocl[i], i);
         OK(mojolearn_member_free(family, state));
     }
     fam2d_params ocb = {1, {"nu"}, {FAM2D_F}, {0.0}, {NULL}};
