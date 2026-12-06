@@ -127,6 +127,17 @@ static int64_t p3mix_attribute(const char *est, int64_t state, const char *name,
     return n;
 }
 
+/* the rows x cols the core reports for attribute `name` of the fitted state (audit-p3-m-mix: the by-type shapes of
+ * covariances_ / precisions_cholesky_, bindings/member_xcluster_public_door.mojo:1554-1557 `mixture_by_type_shape`:
+ * full k x d x d (read as k x d*d), tied d x d, diag k x d, spherical k (read as 1 x k)) */
+static void p3mix_shape(const char *what, const char *est, int64_t state, const char *name, int64_t rows,
+                        int64_t cols) {
+    int64_t r = -1, c = -1, t = -1;
+    OK(mojolearn_estimator_attribute(est, state, name, NULL, 0, -1, &r, &c, &t));
+    CHECK(r == rows && c == cols, "%s: %s is %lld x %lld, not %lld x %lld", what, name, (long long)r, (long long)c,
+          (long long)rows, (long long)cols);
+}
+
 /* bic and aic of a fitted state: scikit-learn's formulas, as the Python door computes them on the option route
  * (mixture/mixture_door_run.mojo:159-179 `gmm_information`: bic = -2 score n + p ln n, aic = -2 score n + 2 p, p =
  * the covariance parameters + k d + k - 1) and the default route's entry words (mixture/gmm_entries.mojo:145-157) */
@@ -161,6 +172,9 @@ static void p3mix_default(void) {
     p3mix_two_groups("GaussianMixture fit_predict", labels);
     /* full covariances: p = k d (d + 1) / 2 + k d + k - 1 = 12 + 6 + 1 (the default entry computes in float32) */
     p3mix_information("GaussianMixture (full)", family, state, 19, 1e-3);
+    /* full: k x d*d (audit-p3-m-mix) */
+    p3mix_shape("GaussianMixture (full)", est, state, "covariances_", 2, 9);
+    p3mix_shape("GaussianMixture (full)", est, state, "precisions_cholesky_", 2, 9);
     /* sample(n_samples=5): five rows, components grouped ascending (bindings/mojolearn/mixture.py:353-355), keyed by
      * random_state: the same rows twice (:355-357) */
     int64_t q = p3mix_query(est, "sample");
@@ -233,6 +247,8 @@ static void p3mix_option_route(void) {
     /* covariances_ in the covariance type's shape: k x d values for diag (bindings/member_xcluster_public_door.mojo
      * :1556-1557 `mixture_by_type_shape`); weights_ sum to one */
     CHECK(p3mix_attribute(est, state, "covariances_", v, 64) == 6, "diag covariances_ is not k x d");
+    p3mix_shape("GaussianMixture (diag)", est, state, "covariances_", 2, 3);
+    p3mix_shape("GaussianMixture (diag)", est, state, "precisions_cholesky_", 2, 3);
     int64_t nw = p3mix_attribute(est, state, "weights_", v, 64);
     CHECK(nw == 2 && fabs(v[0] + v[1] - 1.0) <= 1e-4, "diag weights_ (%lld values) sum %g", (long long)nw,
           nw == 2 ? v[0] + v[1] : NAN);
@@ -288,6 +304,8 @@ static void p3mix_option_route(void) {
         p3mix_predict(family, state, labels);
         p3mix_two_groups("GaussianMixture(warm_start=True), second fit", labels);
         CHECK(p3mix_attribute(est, state, "covariances_", v, 64) == 2, "spherical covariances_ is not k values");
+        p3mix_shape("GaussianMixture (spherical)", est, state, "covariances_", 1, 2);
+        p3mix_shape("GaussianMixture (spherical)", est, state, "precisions_cholesky_", 1, 2);
         CHECK(p3mix_attribute(est, state, "lower_bound_", v, 64) == 1 && isfinite(v[0]), "warm lower_bound_ %g", v[0]);
         OK(mojolearn_member_free(family, state));
     }
@@ -309,6 +327,53 @@ static void p3mix_option_route(void) {
     if (state) {
         REFUSED(p3mix_fit(family, state, 0, NULL), "precisions_init of five values for diag k x d");
         EXPECT_TEXT("The parameter 'diag precision' has 5 values, expected 6");
+        OK(mojolearn_member_free(family, state));
+    }
+    /* audit-p3-m-mix: covariance_type='tied': d x d covariances_ and precisions_cholesky_ (mixture_by_type_shape), bic
+     * / aic with p = d (d + 1) / 2 + k d + k - 1 = 13 (mixture/mixture_door_run.mojo:159-179 `gmm_information`) */
+    p3mix_params pt = {3, {"n_components", "covariance_type", "random_state"}, {P3MIX_I, P3MIX_T, P3MIX_I}, {0, 0, 0},
+                       {2, 0, 1}, {NULL, "tied", NULL}, {NULL, NULL, NULL}};
+    OK(p3mix_new(est, &pt, &family, &state));
+    if (state) {
+        OK(p3mix_fit(family, state, 0, NULL));
+        p3mix_predict(family, state, labels);
+        p3mix_two_groups("GaussianMixture(covariance_type='tied').predict", labels);
+        p3mix_information("GaussianMixture (tied)", family, state, 13, 1e-9);
+        p3mix_shape("GaussianMixture (tied)", est, state, "covariances_", 3, 3);
+        p3mix_shape("GaussianMixture (tied)", est, state, "precisions_cholesky_", 3, 3);
+        p3mix_shape("GaussianMixture (tied)", est, state, "means_", 2, 3);
+        OK(mojolearn_member_free(family, state));
+    }
+    /* audit-p3-m-mix: means_init of the wrong shape, a 1 x 3 matrix for k = 2 (mixture/mixture_door_run.mojo:60-62) */
+    static const double row3[3] = {0.0, 0.0, 0.0};
+    p3mix_params pbm = {2, {"n_components", "means_init"}, {P3MIX_I, P3MIX_A}, {0, 3}, {2, 3}, {NULL, NULL},
+                        {NULL, row3}};
+    OK(p3mix_new(est, &pbm, &family, &state));
+    if (state) {
+        REFUSED(p3mix_fit(family, state, 0, NULL), "means_init of shape (1, 3) for two components");
+        EXPECT_TEXT("The parameter 'means' should have the shape of (2, 3)");
+        OK(mojolearn_member_free(family, state));
+    }
+    /* audit-p3-m-mix: n_init=0 is made (Python's constructor stores it) and refused at fit by the kind-5 NEW, AFTER
+     * the starts (bindings/member_xcluster_public_door.mojo `gmm_ext_public_fit`: `gmm_ext_fit_stage`, then
+     * `_mixture_lent_fit`'s NEW, x_cluster/xcluster_member.mojo NEW "n_init and max_iter must be >= 1"): with a
+     * refused weights_init the weights' words come first; alone, n_init's */
+    p3mix_params pn0w = {3, {"n_components", "n_init", "weights_init"}, {P3MIX_I, P3MIX_I, P3MIX_A}, {0, 0, 0},
+                         {2, 0, 1}, {NULL, NULL, NULL}, {NULL, NULL, one}};
+    OK(p3mix_new(est, &pn0w, &family, &state));
+    if (state) {
+        REFUSED(p3mix_fit(family, state, 0, NULL), "n_init=0 with a weights_init of one value");
+        EXPECT_TEXT("The parameter 'weights' should have the shape of (2,)");
+        OK(mojolearn_member_free(family, state));
+    }
+    p3mix_params pn0 = {2, {"n_components", "n_init"}, {P3MIX_I, P3MIX_I}, {0, 0}, {2, 0}, {NULL, NULL},
+                        {NULL, NULL}};
+    OK(p3mix_new(est, &pn0, &family, &state));
+    if (state) {
+        REFUSED(p3mix_fit(family, state, 0, NULL), "n_init=0");
+        /* raised inside the x_cluster member: by containment, as sample(n_samples=0) above (the descriptor transport
+         * may prefix it) */
+        CHECK(strstr(last_error(), "n_init and max_iter must be >= 1") != NULL, "n_init=0 refusal: %s", last_error());
         OK(mojolearn_member_free(family, state));
     }
 }
