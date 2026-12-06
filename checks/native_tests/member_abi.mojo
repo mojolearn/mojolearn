@@ -63,7 +63,7 @@ from hierarchy.hierarchy_member import hierarchy_member_v2
 from spectral.spectral_member import spectral_member_v2
 from core.member_abi import member_output_dtype, MEMBER_I32, MEMBER_CAN_SCORE_SAMPLES, MEMBER_DTYPE_UNSAID
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, member_own
-from core.member_families import MEMBER_FAMILY_SPARE3, MEMBER_FAMILY_COUNT, member_family_name
+from core.member_families import MEMBER_FAMILY_FFT, MEMBER_FAMILY_COUNT, member_family_name
 
 comptime _LINEAR_FIXTURES = 5
 #: Published families beyond linear, in `_published` order: Logistic 1,
@@ -554,17 +554,19 @@ def _fixture(unit: Int) raises:
         _ = len(scalars)
         _ = member_call(_member(), MEMBER_OP_FREE, call)
     elif unit == 4:
-        # the family table: publish in a spare family's CPU identical slot, resolve by number, plan a member
-        require(member_family_name(MEMBER_FAMILY_SPARE3) == "Spare3" and member_family_name(MEMBER_FAMILY_COUNT) == "unknown",
+        # the family table: publish in the CPU identical slot of a family no image of this test publishes (the last
+        # family; lane P3-W1: the spares SPARE2 / SPARE3 became SURVIVAL / SURVX in pass 3, so the test takes FFT, a
+        # pass-3 family whose member is not linked into this test), resolve by number, plan a member
+        require(member_family_name(MEMBER_FAMILY_FFT) == "Fft" and member_family_name(MEMBER_FAMILY_COUNT) == "unknown",
             "member ABI: family names")
         var anchor: List[Int] = [1]
-        member_publish[MEMBER_FAMILY_SPARE3](1, 0, Int(anchor.unsafe_ptr()), linear_member_v2)
-        member_publish[MEMBER_FAMILY_SPARE3](1, 0, Int(anchor.unsafe_ptr()), linear_member_v2)
+        member_publish[MEMBER_FAMILY_FFT](1, 0, Int(anchor.unsafe_ptr()), linear_member_v2)
+        member_publish[MEMBER_FAMILY_FFT](1, 0, Int(anchor.unsafe_ptr()), linear_member_v2)
         var route = DeviceRoute(0)
         route.mode = 1
         route.vendor = 0
         var plan = MemberPlan()
-        plan.family = MEMBER_FAMILY_SPARE3
+        plan.family = MEMBER_FAMILY_FFT
         plan.member = member_resolve_family(plan.family, route)
         plan.route = route
         var ridge_words: List[Float64] = [1.0, 1.0, 0.5]

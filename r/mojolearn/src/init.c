@@ -8,7 +8,11 @@
 #include <R_ext/Rdynload.h>
 
 SEXP ml_abi_check(SEXP);
-SEXP ml_new_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_new_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_grid(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_notices(SEXP);
+SEXP ml_function_find(SEXP);
+SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_method(SEXP, SEXP);
 SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
@@ -24,7 +28,11 @@ SEXP ml_digest(SEXP);
 
 static const R_CallMethodDef call_methods[] = {
     {"ml_abi_check", (DL_FUNC)&ml_abi_check, 1},
-    {"ml_new_named", (DL_FUNC)&ml_new_named, 8},
+    {"ml_new_named", (DL_FUNC)&ml_new_named, 9},
+    {"ml_grid", (DL_FUNC)&ml_grid, 11},
+    {"ml_notices", (DL_FUNC)&ml_notices, 1},
+    {"ml_function_find", (DL_FUNC)&ml_function_find, 1},
+    {"ml_function_call", (DL_FUNC)&ml_function_call, 11},
     {"ml_method", (DL_FUNC)&ml_method, 2},
     {"ml_fit", (DL_FUNC)&ml_fit, 9},
     {"ml_call", (DL_FUNC)&ml_call, 7},

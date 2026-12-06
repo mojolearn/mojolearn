@@ -46,7 +46,8 @@ test_that("argument checks speak plainly", {
                fixed = TRUE)
   expect_error(fit(standard_scaler(), letters), "numeric matrix")
   expect_error(fit(standard_scaler(), c(1, 2, 3)), "not a vector")
-  expect_error(fit(standard_scaler(), data.frame(a = 1:3, b = letters[1:3])), "not numeric: b")
+  # a text column is refused naming it (lane R-FRAMES: the words now also say how to encode it)
+  expect_error(fit(standard_scaler(), data.frame(a = 1:3, b = letters[1:3])), "column 'b' is character", fixed = TRUE)
   expect_error(transform(standard_scaler(), smoke_scaler_x()), "not fitted")
 })
 

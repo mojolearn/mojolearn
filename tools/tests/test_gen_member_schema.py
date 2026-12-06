@@ -588,10 +588,13 @@ def test_conformance_entry_skip_kinds():
     assert "skip" not in entry and entry["refusal"]["text"] == "no 'bogus'" and entry["construct"] == []
     none = gen.conformance_entry(full_est([param()], methods=[fit]))
     assert none["skip"] == "no_refusal" and "refusal" not in none
-    assert none["construct_defaults"] and none["digest"] and "unknown_keyword" in none
+    # "digest" is True only when the schema describes digest_'s members (7e86f1725b, CAPI-STATE item 2: else the C
+    # digest is refused in words); this estimator describes none (the line was written at 90360e78eb, when the case
+    # was always True)
+    assert none["construct_defaults"] and none["digest"] is False and "unknown_keyword" in none
     assert gen.conformance_entry(full_est([refusing], methods=[fit], c_pending="later"))["skip"] == "c_pending"
     assert gen.conformance_entry(full_est([refusing], methods=[fit], _routed=False))["skip"] == "unrouted"
-    assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal"}
+    assert set(gen.SKIP_KINDS) == {"c_pending", "unrouted", "no_refusal", "spec"}  # "spec": lane R2 (a spec-role class is construct-only)
 
 
 def test_conformance_c_text_rows():
@@ -1298,12 +1301,67 @@ def test_pass3_constant_values_against_python(tmp_path, monkeypatch):
                                                   "doc": "d.", "form": "pairs"}]
 
 
+def test_pass3_constant_rows(tmp_path, monkeypatch):
+    # lane P3-W1-AUDIT: a dict constant built from rows another schema file holds ("rows": one source), and Python's
+    # dict comprehension over the generated rows (a callable element omitted)
+    (tmp_path / "core" / "schema" / "imports").mkdir(parents=True)
+    (tmp_path / "core" / "schema" / "imports" / "t.json").write_text(
+        '{"families": [{"model_type": "a", "tokenizer": "bpe", "note": "n1", "refused": true},'
+        ' {"model_type": "b", "tokenizer": "sp", "note": "n2"}]}')
+    (tmp_path / "bindings" / "mojolearn" / "m").mkdir(parents=True)
+    (tmp_path / "bindings" / "mojolearn" / "_rows.py").write_text('ROWS = (("a", "bpe", "n1"), ("b", "sp", "n2"))\n')
+    (tmp_path / "bindings" / "mojolearn" / "m" / "c.py").write_text(
+        'from .._rows import ROWS as _ROWS\n\n\ndef _p():\n    pass\n\n\n'
+        'F = {mt: (_p, tok, note) for mt, tok, note in _ROWS}\nG = {mt: tok for mt, tok in _ROWS}\n')
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    monkeypatch.setattr(gen, "SCHEMA_DIR", tmp_path / "core" / "schema")
+    rows = {"file": "imports/t.json", "list": "families", "key": "model_type", "fields": ["tokenizer", "note"]}
+    c = {"module": "m", "name": "F", "python": "bindings/mojolearn/m/c.py", "doc": "d.", "omitted": "the plan",
+         "rows": rows}
+    del gen._PROBLEMS[:]
+    assert gen.check_constant(c, "c") and gen._PROBLEMS == []
+    value = gen.constant_rows_value(rows, "c")
+    assert value == {"a": ["bpe", "n1"], "b": ["sp", "n2"]} and gen._PROBLEMS == []
+    assert gen.constant_problems([dict(c, value=value)]) == []
+    # the Python side drifts from the rows: a difference; a comprehension that does not unpack: not a constant
+    assert len(gen.constant_problems([dict(c, value={"a": ["bpe", "n1"]})])) == 1
+    assert "binds no module-level G" in gen.constant_problems([dict(c, name="G", value=value)])[0]
+    for bad, want in ((dict(c, value={}), "two sources"), (dict(c, form="pairs"), "no form"),
+                      (dict(c, rows=dict(rows, extra=1)), "unknown key 'extra'")):
+        del gen._PROBLEMS[:]
+        if gen.check_constant(bad, "c") and "rows" in bad:
+            gen.constant_rows_value(bad["rows"], "c")
+        assert any(want in x for x in gen._PROBLEMS), (want, gen._PROBLEMS)
+    for bad_rows, want in ((dict(rows, file="../x.json"), "not a .json file"), (dict(rows, list="nope"), "no non-empty"),
+                           (dict(rows, fields=["tokenizer", "missing"]), "lacks model_type"),
+                           (dict(rows, fields=[]), "fields a non-empty list")):
+        del gen._PROBLEMS[:]
+        assert gen.constant_rows_value(bad_rows, "c") is None
+        assert any(want in x for x in gen._PROBLEMS), (want, gen._PROBLEMS)
+
+
+def test_generator_keys_are_skipped_and_authored_ones_refused(tmp_path):
+    # lane P3-W1-AUDIT: a key starting with "_" is the generator's own (a dict checked twice carries `_conds`); a
+    # schema FILE never holds one (parse_json refuses it: the one place a file is read)
+    del gen._PROBLEMS[:]
+    assert gen._keys({"name": "x", "_conds": [], "_request": 1}, {"name"}, "w") and gen._PROBLEMS == []
+    gen._keys({"name": "x", "conds": []}, {"name"}, "w")
+    assert any("unknown key 'conds'" in x for x in gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    (tmp_path / "s.json").write_text('{"estimators": [{"name": "T", "_conds": []}]}')
+    gen.parse_json(tmp_path / "s.json")
+    assert any("'_conds' starts with '_'" in x for x in gen._PROBLEMS), gen._PROBLEMS
+
+
 def test_pass3_repository_constants():
     # the 48 public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49 less __version__, W1's) equal their Python
     del gen._PROBLEMS[:]
     constants = gen.load_constants()
     assert gen._PROBLEMS == [] and len(constants) == 48
     assert gen.constant_problems(constants) == []
+    # models.FAMILIES is made from core/schema/imports/hf_architectures.json (one source), in its row order
+    families = next(c for c in constants if c["name"] == "FAMILIES")
+    assert "rows" in families and list(families["value"])[:2] == ["llama", "smollm"]
 
 
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)

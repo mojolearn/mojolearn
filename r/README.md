@@ -36,6 +36,17 @@ given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`),
 `random_forest("classifier" / "regressor", ...)` chooses the forest, `centers()` reads `cluster_centers_`,
 `coef()` is `stats::lm`'s `(Intercept)` then one per feature.
 
+Bioconductor (hand-written glue, `R/single_cell.R`): `sce_normalize()`, `sce_variable_genes()`, `sce_reduce()` and
+`sce_cluster()` take a `SingleCellExperiment` (the first two also a `SummarizedExperiment`), run the package's own
+estimator functions on the assay (genes x cells, transposed once) or reduced dimension (cells x components), and
+return the same experiment with the result stored as Bioconductor tools read it: new assays, `rowData` columns,
+`reducedDim` (scater's attributes `rotation` / `varExplained` / `percentVar`, `basis`), `colData` labels
+(`colLabels()`), named by cell and gene. `SingleCellExperiment` and `SummarizedExperiment` are Suggests, checked
+when a helper is called. A sparse or disk-backed assay is made dense up to `options(mojolearn.densify_limit)`
+values (default 5e7) and refused above that in words: the C interface takes dense X only. Worked example:
+`?"mojolearn-single-cell"` (`man/mojolearn-single-cell.Rd`, a help page: the package has no vignette builder); tests
+`tests/testthat/test-single-cell.R`.
+
 Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
 parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is
 unchanged. Cluster numbers are 1-based in R (the method's role says "cluster labels"); a classifier's `y` may
@@ -52,8 +63,14 @@ vector of other than one element is a tuple where the parameter takes one (`feat
 other vector or a matrix is refused in R (it is not one value the core takes).
 
 INPUT ADMISSION is the library's (capi/README.md "Admission", the Python doors' words). The R side checks R
-TYPES only (numeric matrix or data frame of numeric columns, numeric vectors) and turns a classifier's TEXT labels
-into codes (an NA label is refused in R because it has no code); numeric labels are the core's.
+TYPES only (numeric or logical matrix, or a data frame / tibble of double, integer or logical columns; any other
+column refused naming it; numeric vectors) and turns a classifier's TEXT labels into codes (an NA label is refused
+in R because it has no code); numeric labels are the core's. Tables (R/frames.R): a fit from named columns keeps
+the names in the R model (the core's schema has no feature names) and a later call with a named table is
+reordered to them by name, a missing / unseen / repeated name refused; outputs keep the input's row names; a core
+NaN refusal of an input holding R's NA says so. Articles: [Fitting from a data frame or tibble](articles/data_frames.md)
+and [Using Mojolearn with tidymodels](articles/tidymodels.md) (the parsnip engine "mojolearn", R/tidymodels.R:
+registered when parsnip loads; parsnip, generics, workflows, recipes, tibble and dplyr are Suggests only).
 
 ## What is copied at the boundary, and when
 

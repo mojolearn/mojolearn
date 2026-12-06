@@ -3,7 +3,31 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 8
+comptime CAPI_ABI_VERSION = 9
+#: 9 (2026-12-06, lane P3-W1, ONE bump for pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6, 3.3, 4.2, 9 and
+#:   docs/plans/C_LIBRARY_NN_SURFACE.md 6.2): value kinds MOJOLEARN_VALUE_ESTIMATOR 8 (a state handle in integers[i]),
+#:   _ESTIMATOR_LIST 9 (n handles in handles[i], names joined by "\x1f" in texts[i]), _TENSORS 10 (the neural
+#:   surface's ids, wave 2: refused in words until then); MOJOLEARN_HANDLE_DROP / _PASSTHROUGH; the `handles` argument
+#:   (mojolearn_estimator_new_with_handles, mojolearn_member_call_named, mojolearn_function_call / _outputs,
+#:   mojolearn_estimator_set_params); mojolearn_member_call_named (method keywords, by name or in the method's order
+#:   when keywords is NULL; several outputs; X-less methods; a RESULT handle; the rank-N array block of the neural
+#:   surface, refused in words until wave 2); mojolearn_estimator_method_output; list and text attributes
+#:   (mojolearn_estimator_attribute_items / _item, MOJOLEARN_DTYPE_TEXT 5); mojolearn_estimator_set_params / _get_param
+#:   / _grid / _folds; mojolearn_estimator_notice (a fitted state's warnings as text); the function surface
+#:   (mojolearn_function_*, ranks 0 .. 8 and shapes) and RESULT handles (mojolearn_result_*); MOJOLEARN_DTYPE_F16 6 /
+#:   _BF16 7 and MOJOLEARN_ARRAY_INOUT 512 (the neural surface's words, wave 2); MOJOLEARN_CAN_NOTICES; the pass-3
+#:   family numbers 44-61 (COUNT 62); a state held by another state is freed when its last holder goes.
+#: The C words of ABI 9 the core has no constant for (tools/ops/check_capi_header.py mirrors each): the TENSORS value
+#: kind (the neural surface, wave 2), the float16 / bfloat16 dtype words (wave 2), the in-place array flag (wave 2),
+#: the words per output of mojolearn_function_outputs (core/function_call.mojo FUNCTION_SIZE_WORDS, asserted equal in
+#: mojolearn_function_outputs).
+comptime CAPI_VALUE_TENSORS = 10
+comptime CAPI_DTYPE_F16 = 6
+comptime CAPI_DTYPE_BF16 = 7
+comptime CAPI_ARRAY_INOUT = 512
+comptime CAPI_FUNCTION_SIZE_WORDS = 10
+#: The rank of an array the member calls read (a matrix); the function surface reads up to FUNCTION_RANK_MAX.
+comptime CAPI_MEMBER_RANK_MAX = 2
 #: 8 (2026-12-06, lane SCHEMA-READER, ONE bump for all of it: docs/plans/SCHEMA_READER_SPEC.md 2.4): value kinds
 #:   MOJOLEARN_VALUE_ARRAY 6 (integers[i] elements, numbers[i] columns, tuples[i] row-major) and MOJOLEARN_VALUE_DICT 7
 #:   (integers[i] entries; texts[i] the keys joined by "\x1f" and tuples[i] the values, or texts[i] NULL and tuples[i]

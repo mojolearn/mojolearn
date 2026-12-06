@@ -185,7 +185,10 @@ SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2, "rows": 3}
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text")  # "labels": the fit's own label dtype (-1)
 # attribute "as": a float64 word handed to the adapter as an int64 or a bool. "I64" is MEMBER_I64; there is no
 # MEMBER_ bool word, so "BOOL" is -2 (CONTRACT DEVIATION recorded in the lane RESULT: 2.2 gives the field only).
-AS_DTYPES = {"I64": None, "BOOL": -2}
+# "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 WORDS (HighlyVariableGenes' highly_variable_, the
+# Prep member's `_hvg_i32_block`), served as the int32 words they are: MEMBER_I32, the same 4 bytes relabelled (no
+# copy, no conversion; core/member_schema_run.mojo `_converted`). Only on a dtype "F32" attribute.
+AS_DTYPES = {"I64": None, "BOOL": -2, "I32": None}
 INPUT_RE = re.compile(r"^(X|y|sample_weight|classes|exog|lengths):(F32|I32codes|labels)\[([a-z,]+)\](\??)$")
 SCALAR_RE = re.compile(r"^(h|steps|start|end):(int|int\|None)$")
 OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64|labels)(?:\[([a-z,]+)\])?$")
@@ -266,7 +269,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
                   # pass 3 (2.6): a list of arrays (blocks NAME, NAME+1, ...) and a text attribute's value form
-                  "list", "text_codes"}
+                  "list", "text_codes",
+                  # lane AUDIT-RSCE: the attribute exists only when NEW word `at` is one of `in` (HighlyVariableGenes'
+                  # dispersions_ / variances_ share a block and exist per flavor, as the Python class sets them)
+                  "when_word"}
 # spec C45 (lane CAPI-STATE): an estimator's "digest" (core/member_schema_types.mojo SCHEMA_DIGEST_*; built by
 # core/member_digest.mojo). "members": Python's digest_ members, each one source; "guards": conditions of the whole
 # digest; "refused": the words of an estimator with no members (its owed work)
@@ -315,11 +321,17 @@ def _is_num(v):
 
 
 def _keys(obj, allowed, where):
-    """Rule zero at one level: an object whose every key is in `allowed`."""
+    """Rule zero at one level: an object whose every key is in `allowed`. A key starting with "_" is the generator's
+    own (`_file`, `_conds`, `_request`, `_methods`, ...: written into the loaded dict by `load` / the checks, and
+    present when a dict is checked again); an AUTHORED key never starts with "_" (`parse_json` refuses one, the one
+    place a schema file is read), so this skip accepts nothing a file wrote. Lane P3-W1-AUDIT: before, each level
+    listed some internal keys and not others, and a second check of one dict refused `_conds` / `_request`."""
     if not isinstance(obj, dict):
         problem(where, "is %r, not an object" % (obj,))
         return False
     for k in obj:
+        if isinstance(k, str) and k.startswith("_"):
+            continue
         if k not in allowed:
             problem(where, "unknown key %r (rule zero; this level takes: %s)" % (k, ", ".join(sorted(allowed))))
     return True
@@ -1297,7 +1309,7 @@ def check_estimator_refs(estimators, functions=()):
 def check_estimator(e, file_doc):
     """Every rule of one estimator (aliases are resolved before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
-    if not _keys(e, ESTIMATOR_KEYS | {"_file", "_family", "_family_name", "_devices", "_modes", "_alias"}, where):
+    if not _keys(e, ESTIMATOR_KEYS, where):
         return
     for key in ESTIMATOR_REQUIRED:
         if key not in e:
@@ -1630,7 +1642,7 @@ def resolve_aliases(estimators):
             out.append(e)
             continue
         where = "%s %s" % (e["_file"], e.get("name"))
-        if not _keys(e, ALIAS_KEYS | {"_file"}, where):
+        if not _keys(e, ALIAS_KEYS, where):
             continue
         parent = by_name.get(e["alias_of"])
         fixed = e.get("fixed_params")
@@ -1668,6 +1680,9 @@ def parse_json(path):
         for key, value in pairs:
             if key in out:
                 problem(path.name, "the key %r appears twice in one object (rule zero)" % key)
+            if key.startswith("_"):
+                # keys starting with "_" are the generator's own (`_keys` skips them on every later check)
+                problem(path.name, "the key %r starts with '_', which only the generator writes (rule zero)" % key)
             out[key] = value
         return out
     try:
@@ -1681,10 +1696,18 @@ def parse_json(path):
 
 CONSTANTS_DIR = SCHEMA_DIR / "constants"
 CONSTANT_FILE_KEYS = {"source", "constants"}
-CONSTANT_KEYS = {"module", "name", "python", "doc", "value", "form", "omitted", "note"}
+CONSTANT_KEYS = {"module", "name", "python", "doc", "value", "form", "omitted", "note", "rows"}
 #: "value" (the default): the JSON value as Python has it (a tuple a list); "pairs": a dict whose keys JSON cannot
 #: hold (None), as a list of [key, value]
 CONSTANT_FORMS = ("value", "pairs")
+#: "rows" (lane P3-W1-AUDIT): a dict constant BUILT FROM a table another schema file already holds (the HF families of
+#: core/schema/imports/hf_architectures.json, which tools/ops/gen_import_formats.py also writes into
+#: bindings/mojolearn/_import_formats.py FAMILY_ROWS): {"file": <path under core/schema>, "list": <its list key>,
+#: "key": <the row field that is the dict key>, "fields": [<the row fields of each value, in order>]}. The value is
+#: {row[key]: [row[f] for f in fields]} in row order, made at load: ONE source, never a second copy in constants.json
+#: ("value" and "rows" are not both given). Python's side is read as before (`_python_value` evaluates the dict
+#: comprehension over the generated rows; an element bound to no literal, the plan callable, is "omitted").
+CONSTANT_ROWS_KEYS = {"file", "list", "key", "fields"}
 
 
 def load_constants():
@@ -1702,6 +1725,11 @@ def load_constants():
         for k, c in enumerate(doc["constants"]):
             w = "%s constant %s" % (where, c.get("name", k) if isinstance(c, dict) else k)
             if check_constant(c, w):
+                if "rows" in c:
+                    value = constant_rows_value(c["rows"], w)
+                    if value is None:
+                        continue
+                    c = dict(c, value=value)
                 out.append(dict(c, _file=path.name))
     seen = set()
     for c in out:
@@ -1730,8 +1758,14 @@ def check_constant(c, w):
         ok = False
     if not isinstance(c.get("doc"), str) or not c["doc"]:
         problem(w, "a doc line is required")
-    if "value" not in c:
+    if "value" not in c and "rows" not in c:
         problem(w, "no value")
+        ok = False
+    if "value" in c and "rows" in c:
+        problem(w, "value and rows are two sources of one value: give one")
+        ok = False
+    if "rows" in c and c.get("form", "value") != "value":
+        problem(w, "a \"rows\" constant is a dict: no form")
         ok = False
     if c.get("form", "value") not in CONSTANT_FORMS:
         problem(w, "form %r (%s)" % (c.get("form"), " | ".join(CONSTANT_FORMS)))
@@ -1744,6 +1778,40 @@ def check_constant(c, w):
         if key in c and not isinstance(c[key], str):
             problem(w, "%s is text" % key)
     return ok
+
+
+def constant_rows_value(rows, w):
+    """The value of a "rows" constant (CONSTANT_ROWS_KEYS) from the schema file it names, rule zero applied; None
+    (with a problem) when it cannot be made."""
+    if not _keys(rows, CONSTANT_ROWS_KEYS, w + " rows"):
+        return None
+    w = w + " rows"
+    fields = rows.get("fields")
+    if not all(isinstance(rows.get(k), str) and rows[k] for k in ("file", "list", "key")) \
+            or not isinstance(fields, list) or not fields or not all(isinstance(f, str) and f for f in fields):
+        problem(w, "file, list and key are text; fields a non-empty list of row field names")
+        return None
+    path = SCHEMA_DIR / rows["file"]
+    if ".." in Path(rows["file"]).parts or not rows["file"].endswith(".json") or not path.exists():
+        problem(w, "file %r is not a .json file under core/schema" % rows["file"])
+        return None
+    doc = parse_json(path)
+    if doc is None:
+        return None
+    table = doc.get(rows["list"]) if isinstance(doc, dict) else None
+    if not isinstance(table, list) or not table:
+        problem(w, "%s has no non-empty list %r" % (rows["file"], rows["list"]))
+        return None
+    value = {}
+    for i, row in enumerate(table):
+        if not isinstance(row, dict) or any(k not in row for k in [rows["key"]] + fields):
+            problem(w, "%s %s[%d] lacks %s or one of %s" % (rows["file"], rows["list"], i, rows["key"], fields))
+            return None
+        if row[rows["key"]] in value:
+            problem(w, "%s %s: the key %r is given twice" % (rows["file"], rows["list"], row[rows["key"]]))
+            return None
+        value[row[rows["key"]]] = [row[f] for f in fields]
+    return value
 
 
 #: an element of a Python constant that no JSON value can hold (a callable, a name not bound to a literal): left out
@@ -1772,6 +1840,25 @@ def _python_value(node, consts):
         return "".join(parts)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
         return -_python_value(node.operand, consts)
+    if (isinstance(node, ast.DictComp) and len(node.generators) == 1 and not node.generators[0].ifs
+            and not node.generators[0].is_async and isinstance(node.generators[0].iter, ast.Name)
+            and isinstance(node.generators[0].target, ast.Tuple)
+            and all(isinstance(t, ast.Name) for t in node.generators[0].target.elts)):
+        # {k: (...) for a, b, c in ROWS} over a module-level table of literal rows (lane P3-W1-AUDIT: config.py's
+        # FAMILIES over the generated FAMILY_ROWS); a name bound to no literal (a callable) is `_UNHELD`, as above
+        source = consts.get(node.generators[0].iter.id, _UNHELD)
+        names = [t.id for t in node.generators[0].target.elts]
+        if not isinstance(source, tuple):
+            raise ValueError("a comprehension over %s, which is no literal table" % node.generators[0].iter.id)
+        out = {}
+        for row in source:
+            if not isinstance(row, tuple) or len(row) != len(names):
+                raise ValueError("a comprehension row of %s does not unpack into %s" % (
+                    node.generators[0].iter.id, ", ".join(names)))
+            scope = dict(consts)
+            scope.update(zip(names, row))
+            out[_python_value(node.key, scope)] = _python_value(node.value, scope)
+        return out
     raise ValueError("not a constant expression: %s" % ast.unparse(node))
 
 
@@ -2035,7 +2122,16 @@ def attribute_words(a, abi):
         raise SchemaError("shape %r is \"scalar\" or \"[a,b]\"" % (shape,))
     rank = 0 if shape == "scalar" else len(shape.strip("[]").split(","))
     extra = {"as_dtype": -1, "negate": bool(a.get("negate")), "arg0": 0, "arg1": 0, "text": None, "constant": 0.0,
-             "zero_at": -1}
+             "zero_at": -1, "when_at": -1, "when_in": []}
+    if "when_word" in a:
+        # lane AUDIT-RSCE: {"at": NEW word index, "in": [its values for which the attribute exists]}; otherwise the
+        # reader refuses it as Python's AttributeError (core/member_schema_run.mojo `schema_attribute_read`)
+        ww = a["when_word"]
+        if (not isinstance(ww, dict) or set(ww) != {"at", "in"} or not _is_int(ww["at"]) or ww["at"] < 0
+                or not isinstance(ww["in"], list) or not ww["in"] or not all(_is_int(v) for v in ww["in"])):
+            raise SchemaError("when_word is {\"at\": a NEW word index, \"in\": [its whole values]}")
+        extra["when_at"] = int(ww["at"])
+        extra["when_in"] = [int(v) for v in ww["in"]]
 
     def dt():
         if abi is None or dtype_name in ("labels", "text"):
@@ -2081,8 +2177,13 @@ def attribute_words(a, abi):
     block = _block_number(a.get("block"), abi)
     if "as" in a:
         if a["as"] not in AS_DTYPES:
-            raise SchemaError("as %r (I64 | BOOL)" % (a["as"],))
-        extra["as_dtype"] = (abi["I64"] if abi is not None else 0) if a["as"] == "I64" else AS_DTYPES[a["as"]]
+            raise SchemaError("as %r (I64 | BOOL | I32)" % (a["as"],))
+        if a["as"] == "I32" and dtype_name != "F32":
+            raise SchemaError("as \"I32\" relabels a float32 block's int32 words: dtype \"F32\" only")
+        if a["as"] in ("I64", "I32"):
+            extra["as_dtype"] = abi[a["as"]] if abi is not None else 0
+        else:
+            extra["as_dtype"] = AS_DTYPES[a["as"]]
     if "refuse_unless_zero" in a:
         extra["zero_at"] = a["refuse_unless_zero"].get("at", -1)
         extra["zero_text"] = a["refuse_unless_zero"].get("text", "")
@@ -2961,6 +3062,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
         if extra["text"] is not None:
             body.append("    a%d.text = %s" % (k, texts.add("SCHEMA_TEXT_%s_ATTR_%s_%s" % (
                 c_name(e["name"]), _what(a["name"]), what), extra["text"])))
+        if extra["when_at"] != -1:
+            body.append("    a%d.when_at = %d" % (k, extra["when_at"]))
+            for v in extra["when_in"]:
+                body.append("    a%d.when_in.append(%d)" % (k, v))
         if extra["zero_at"] != -1:
             body.append("    a%d.zero_at = %d" % (k, extra["zero_at"]))
             body.append("    a%d.text = %s" % (k, texts.add("SCHEMA_TEXT_%s_ATTR_%s_ZERO" % (

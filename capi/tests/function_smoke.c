@@ -87,6 +87,33 @@ static const char *last_error(void) {
 
 static int same_bits(double a, double b) { return memcmp(&a, &b, sizeof a) == 0; }
 
+/* ABI 9 RANKS (lane P3-W1; spec 9.5): every array and dst is (rank, shape). The cases below and the generated ones
+   keep the rows / cols form of their fixtures (cols 0: a vector); `ranked` gives the call its ranks and shapes: a
+   vector rank 1 [rows], a matrix rank 2 [rows, cols]. */
+enum { FS_MAX_ARRAYS = 16 };
+typedef struct {
+    int64_t ranks[FS_MAX_ARRAYS];
+    int64_t extents[FS_MAX_ARRAYS][2];
+    const int64_t *shapes[FS_MAX_ARRAYS];
+} ranked_arrays;
+
+static const ranked_arrays *ranked(int64_t n, const int64_t *rows, const int64_t *cols, ranked_arrays *r) {
+    for (int64_t i = 0; i < n && i < FS_MAX_ARRAYS; i++) {
+        r->ranks[i] = cols[i] == 0 ? 1 : 2;
+        r->extents[i][0] = rows[i];
+        r->extents[i][1] = cols[i];
+        r->shapes[i] = r->extents[i];
+    }
+    return r;
+}
+
+/* mojolearn_function_outputs' answer: per visible output its rank, dtype and 8 extents */
+typedef struct {
+    int64_t ranks[8];
+    int64_t shapes[8 * MOJOLEARN_FUNCTION_RANK_MAX];
+    int64_t dtypes[8];
+} output_sizes;
+
 /* ---- one call by name: the case form the generated cases share ---------------------------------------------- */
 
 typedef struct {
@@ -144,8 +171,12 @@ static int64_t output_index(int64_t function, const char *name, int64_t *kind, i
    RESULT handle in *result (0: none). Returns the call's return word. */
 static int64_t call_case(int64_t function, const mojolearn_function_case *c, double *values, int64_t *result) {
     *result = 0;
+    ranked_arrays r;
+    CHECK(c->n_arrays <= FS_MAX_ARRAYS, "%s: %lld arrays, the runner holds %d", c->function, (long long)c->n_arrays,
+          FS_MAX_ARRAYS);
+    ranked(c->n_arrays, c->rows, c->cols, &r);
     return mojolearn_function_call(function, c->n_values, c->keys, c->kinds, c->numbers, c->integers, c->texts,
-                                   c->tuples, NULL, c->n_arrays, c->array_keys, c->arrays, c->rows, c->cols,
+                                   c->tuples, NULL, c->n_arrays, c->array_keys, c->arrays, r.ranks, r.shapes,
                                    c->dtypes, 0, NULL, NULL, NULL, NULL, values, 64, result);
 }
 
@@ -274,36 +305,51 @@ static void r2_case(void) {
     int64_t function = -1;
     OK(mojolearn_function_find("metrics.r2_score", &function));
     if (function < 0) return;
-    /* the sizes before the call: one scalar, (1, 0); the raw_values array absent (dtype -1) */
-    int64_t dst_rows[8] = {0}, dst_cols[8] = {0}, dst_dtypes[8] = {0};
-    OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, R2_ROWS, R2_COLS,
-                                  dst_rows, dst_cols, dst_dtypes));
-    CHECK(dst_rows[0] == 1 && dst_cols[0] == 0, "r2_score's score is %lld x %lld, expected a scalar (1 x 0)",
-          (long long)dst_rows[0], (long long)dst_cols[0]);
-    CHECK(dst_dtypes[1] == -1, "r2_score's scores exist without multioutput='raw_values' (dtype %lld)",
-          (long long)dst_dtypes[1]);
+    /* the sizes before the call (ABI 9 ranks): one scalar (rank 0, float64); the raw_values array absent (dtype -1) */
+    ranked_arrays r2;
+    ranked(2, R2_ROWS, R2_COLS, &r2);
+    output_sizes s;
+    memset(&s, 0, sizeof s);
+    OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, r2.ranks,
+                                  r2.shapes, s.ranks, s.shapes, s.dtypes));
+    CHECK(s.ranks[0] == 0 && s.dtypes[0] == MOJOLEARN_DTYPE_F64, "r2_score's score is rank %lld dtype %lld, expected "
+          "a float64 scalar (rank 0)", (long long)s.ranks[0], (long long)s.dtypes[0]);
+    CHECK(s.dtypes[1] == -1, "r2_score's scores exist without multioutput='raw_values' (dtype %lld)",
+          (long long)s.dtypes[1]);
     /* float32 and float64 inputs of the same (exact) numbers: the same bits */
     double v64[64], v32[64];
     int64_t result = 0;
     const void *as32[] = {R2_TRUE32, R2_PRED32};
-    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, docs, R2_ROWS,
-                               R2_COLS, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result));
+    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, docs, r2.ranks,
+                               r2.shapes, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result));
     CHECK(result == 0, "r2_score kept a result (%lld): it has no data-sized output", (long long)result);
-    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, as32, R2_ROWS,
-                               R2_COLS, R2_F32, 0, NULL, NULL, NULL, NULL, v32, 64, &result));
+    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, as32, r2.ranks,
+                               r2.shapes, R2_F32, 0, NULL, NULL, NULL, NULL, v32, 64, &result));
     CHECK(same_bits(v64[0], v32[0]), "r2_score of float64 %.17g and of float32 %.17g differ", v64[0], v32[0]);
+    /* ABI 9 ranks: a rank outside 0 .. 8 is refused in the library's words (core/function_call.mojo
+       `FunctionView.ranked`); a rank-3 y_true, which r2_score's "[n] or [n,k]" does not take, is refused */
+    int64_t bad_ranks[2] = {9, 1};
+    REFUSED_WITH(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, docs,
+                                         bad_ranks, r2.shapes, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result),
+                 "ValueError: mojolearn core C API: an array's rank is 0 .. 8, got 9");
+    int64_t cube[3] = {2, 1, 2};
+    int64_t rank3[2] = {3, 1};
+    const int64_t *shapes3[2] = {cube, r2.extents[1]};
+    REFUSED(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, docs, rank3,
+                                    shapes3, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result),
+            "a rank-3 y_true for r2_score");
     /* an unknown keyword, in Python's own words */
     const char *bogus_key[] = {"bogus"};
     const int64_t bogus_kind[] = {MOJOLEARN_VALUE_INT};
     const double bogus_number[] = {1.0};
     const int64_t bogus_integer[] = {1};
     REFUSED_WITH(mojolearn_function_call(function, 1, bogus_key, bogus_kind, bogus_number, bogus_integer, NULL, NULL,
-                                         NULL, 2, R2_KEYS, docs, R2_ROWS, R2_COLS, R2_F64, 0, NULL, NULL, NULL, NULL,
+                                         NULL, 2, R2_KEYS, docs, r2.ranks, r2.shapes, R2_F64, 0, NULL, NULL, NULL, NULL,
                                          v64, 64, &result),
                  "TypeError: r2_score() got an unexpected keyword argument 'bogus'");
     /* a missing array, in Python's own words */
     REFUSED_WITH(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, R2_KEYS, docs,
-                                         R2_ROWS, R2_COLS, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result),
+                                         r2.ranks, r2.shapes, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result),
                  "TypeError: r2_score() missing 1 required positional argument: 'y_pred'");
 
     /* multioutput='raw_values' (audit P3-F0-AUDIT: an output that exists only for a param value): scikit-learn's
@@ -333,14 +379,19 @@ static void r2_case(void) {
         2, R2_KEYS, mo_arrays, MO_ROWS, MO_COLS, R2_F64,
         1, MO_OUT, MO_VALUES, MO_COUNT, TOL_F32, NULL};
     replay_case(&raw);
+    ranked_arrays mo;
+    ranked(2, MO_ROWS, MO_COLS, &mo);
+    memset(&s, 0, sizeof s);
     OK(mojolearn_function_outputs(function, 1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL, NULL, 2, R2_KEYS,
-                                  MO_ROWS, MO_COLS, dst_rows, dst_cols, dst_dtypes));
-    CHECK(dst_dtypes[0] == -1 && dst_rows[1] == 2 && dst_cols[1] == 0 && dst_dtypes[1] == MOJOLEARN_DTYPE_F64,
-          "r2_score raw_values sizes: score dtype %lld, scores %lld x %lld dtype %lld", (long long)dst_dtypes[0],
-          (long long)dst_rows[1], (long long)dst_cols[1], (long long)dst_dtypes[1]);
+                                  mo.ranks, mo.shapes, s.ranks, s.shapes, s.dtypes));
+    CHECK(s.dtypes[0] == -1 && s.ranks[1] == 1 && s.shapes[MOJOLEARN_FUNCTION_RANK_MAX] == 2
+              && s.dtypes[1] == MOJOLEARN_DTYPE_F64,
+          "r2_score raw_values sizes: score dtype %lld, scores rank %lld extent %lld dtype %lld", (long long)s.dtypes[0],
+          (long long)s.ranks[1], (long long)s.shapes[MOJOLEARN_FUNCTION_RANK_MAX], (long long)s.dtypes[1]);
     double raw_values[64];
     OK(mojolearn_function_call(function, 1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL, NULL, 2, R2_KEYS,
-                               mo_arrays, MO_ROWS, MO_COLS, R2_F64, 0, NULL, NULL, NULL, NULL, raw_values, 64, &result));
+                               mo_arrays, mo.ranks, mo.shapes, R2_F64, 0, NULL, NULL, NULL, NULL, raw_values, 64,
+                               &result));
     CHECK(isnan(raw_values[0]), "r2_score raw_values: the absent 'score' place holds %.17g, not NaN", raw_values[0]);
     OK(mojolearn_result_free(result));
 }
@@ -382,19 +433,22 @@ static void roc_case(void) {
     int64_t function = -1;
     OK(mojolearn_function_find("metrics.roc_curve", &function));
     if (function < 0) return;
-    /* the sizes before the call: three data-sized outputs (rows -1: known after the call) */
-    int64_t dst_rows[8] = {0}, dst_cols[8] = {0}, dst_dtypes[8] = {0};
-    OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, ROC_ROWS,
-                                  ROC_COLS, dst_rows, dst_cols, dst_dtypes));
+    /* the sizes before the call: three data-sized outputs (first extent -1: known after the call) */
+    ranked_arrays rr;
+    ranked(2, ROC_ROWS, ROC_COLS, &rr);
+    output_sizes s;
+    memset(&s, 0, sizeof s);
+    OK(mojolearn_function_outputs(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, rr.ranks,
+                                  rr.shapes, s.ranks, s.shapes, s.dtypes));
     for (int i = 0; i < 3; i++)
-        CHECK(dst_rows[i] == -1 && dst_dtypes[i] == MOJOLEARN_DTYPE_F64,
-              "roc_curve output %d: rows %lld dtype %lld, expected data-sized (-1) float64", i, (long long)dst_rows[i],
-              (long long)dst_dtypes[i]);
+        CHECK(s.shapes[MOJOLEARN_FUNCTION_RANK_MAX * i] == -1 && s.dtypes[i] == MOJOLEARN_DTYPE_F64,
+              "roc_curve output %d: extent %lld dtype %lld, expected data-sized (-1) float64", i,
+              (long long)s.shapes[MOJOLEARN_FUNCTION_RANK_MAX * i], (long long)s.dtypes[i]);
     /* the RESULT handle: three fields, read by name, freed once; a stale handle refused; a second free a no-op */
     double values[64];
     int64_t result = 0;
-    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, arrays, ROC_ROWS,
-                               ROC_COLS, ROC_DTYPES, 0, NULL, NULL, NULL, NULL, values, 64, &result));
+    OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, arrays, rr.ranks,
+                               rr.shapes, ROC_DTYPES, 0, NULL, NULL, NULL, NULL, values, 64, &result));
     CHECK(result != 0, "roc_curve kept no result");
     int64_t count = -1;
     OK(mojolearn_result_count(result, &count));
@@ -403,6 +457,15 @@ static void roc_case(void) {
     OK(mojolearn_result_get(result, "fpr", NULL, 0, -1, &rows, &cols, &dtype));
     CHECK(rows == 5 && cols == 0 && dtype == MOJOLEARN_DTYPE_F64, "fpr is %lld x %lld of dtype %lld",
           (long long)rows, (long long)cols, (long long)dtype);
+    /* ABI 9: the field's rank and shape (a vector: rank 1, [5]) */
+    int64_t field_rank = -1, field_shape[MOJOLEARN_FUNCTION_RANK_MAX];
+    OK(mojolearn_result_shape(result, "fpr", &field_rank, field_shape));
+    CHECK(field_rank == 1 && field_shape[0] == 5 && field_shape[1] == 0, "fpr's shape: rank %lld, [%lld, %lld]",
+          (long long)field_rank, (long long)field_shape[0], (long long)field_shape[1]);
+    int64_t name_length = -1;
+    char field_name[16];
+    OK(mojolearn_result_name(result, 0, field_name, (int64_t)sizeof field_name, &name_length));
+    CHECK(name_length > 0, "the result's field 0 has no name");
     float narrow[5];
     REFUSED(mojolearn_result_get(result, "fpr", narrow, 4, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype),
             "a result buffer too short");
@@ -417,7 +480,7 @@ static void roc_case(void) {
     const double bogus_number[] = {1.0};
     const int64_t bogus_integer[] = {1};
     REFUSED_WITH(mojolearn_function_call(function, 1, bogus_key, bogus_kind, bogus_number, bogus_integer, NULL, NULL,
-                                         NULL, 2, ROC_KEYS, arrays, ROC_ROWS, ROC_COLS, ROC_DTYPES, 0, NULL, NULL,
+                                         NULL, 2, ROC_KEYS, arrays, rr.ranks, rr.shapes, ROC_DTYPES, 0, NULL, NULL,
                                          NULL, NULL, values, 64, &result),
                  "TypeError: roc_curve() got an unexpected keyword argument 'bogus'");
 }

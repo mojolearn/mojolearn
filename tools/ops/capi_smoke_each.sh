@@ -19,7 +19,8 @@ one() {
     printf '%s\t%s\t%s\n' "$tag" "$rc" "$(grep -c FAIL "$out/$tag.log")" >> "$out/_rc.tsv"
 }
 export -f one; export bin out
-{ echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; } \
+# pass 3 (lane P3-W1): `abi9`, ABI 9's wiring (capi/tests/smoke_p3w1.h); the wave-1 member lanes' parts join this list
+{ echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9"; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'
 total=$(wc -l < "$out/_rc.tsv" | tr -d ' ')
 clean=$(awk -F'\t' '$2 == 0 && $3 == 0' "$out/_rc.tsv" | wc -l | tr -d ' ')

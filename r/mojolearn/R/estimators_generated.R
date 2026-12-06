@@ -104,8 +104,8 @@
 #   KNNImputer.fit_transform: R runtime: a training output of shape [n,c] cannot be sized before the fit
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "45256146062337634"
-.ml_abi_version <- 8L
+.ml_schema_hash <- "944799813528532527"
+.ml_abi_version <- 9L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L)
 .ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L, classes = 32L, exog = 64L, lengths = 128L, no_x = 256L, x3 = 512L, scalars = 1024L)
@@ -247,7 +247,7 @@
     attributes = c("coef_", "intercept_", "n_iter_", "objective_", "retcode_", "n_features_in_")),
   UMAP = list(r_class = "mojolearn_umap", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_neighbors = "int", n_components = "int", min_dist = "float", spread = "float", n_epochs = "int|None", random_state = "int", set_op_mix_ratio = "float", local_connectivity = "float", metric = "str", init = "str|array", learning_rate = "float", repulsion_strength = "float", negative_sample_rate = "int", a = "float|None", b = "float|None", metric_kwds = "dict|None", target_n_neighbors = "int", target_metric = "str", target_weight = "float", densmap = "bool", output_metric = "str", neighbors = "str", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE, params = c(graph = "array|None")), transform = list(output = "rows", shape = "[n,c]")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE, y_optional = TRUE, params = c(graph = "array|None")), transform = list(output = "rows", shape = "[n,c]")),
     attributes = c("embedding_", "a_", "b_", "_n_neighbors", "n_features_in_", "input_copied_", "graph_")),
   GaussianMixture = list(r_class = "mojolearn_gaussian_mixture", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(n_components = "int", covariance_type = "str", tol = "float", reg_covar = "float", max_iter = "int", init_params = "str", random_state = "int", n_init = "int", warm_start = "bool", means_init = "array|None", weights_init = "array|None", precisions_init = "array|None", numeric_mode = "str|None", device = "str|None"),
@@ -375,8 +375,8 @@
     attributes = c("n_features_in_", "n_covariates_", "covariate_mean_", "covariate_scale_", "mean_", "coef_")),
   HighlyVariableGenes = list(r_class = "mojolearn_highly_variable_genes", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(flavor = "str", n_top_genes = "int|None", min_mean = "float", max_mean = "float", min_disp = "float", max_disp = "float", span = "float", n_bins = "int", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]")),
-    attributes = c("n_features_in_", "n_highly_variable_", "means_", "dispersions_", "dispersions_norm_", "variances_", "variances_norm_", "highly_variable_rank_")),
+    methods = list(fit = list(output = "self", shape = NULL, y_optional = TRUE), transform = list(output = "rows", shape = "[n,k]")),
+    attributes = c("n_features_in_", "n_highly_variable_", "means_", "dispersions_", "dispersions_norm_", "variances_", "variances_norm_", "highly_variable_rank_", "highly_variable_", "highly_variable_nbatches_")),
   StandardScaler = list(r_class = "mojolearn_standard_scaler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"),
     values = c(copy = "bool", with_mean = "bool", with_std = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None")), fit_transform = list(output = "rows", shape = "[n,d]"), inverse_transform = list(output = "rows", shape = "[n,d]", params = c(copy = "bool|None"))),

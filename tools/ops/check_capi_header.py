@@ -25,6 +25,11 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_QUERY_MASK / _X_STEPS_SHIFT == CAPI_QUERY_MASK / CAPI_X_STEPS_SHIFT capi/capi_abi.mojo (ABI 8: the
                            caller's fields of a fit's / call's flags)
     MOJOLEARN_SCHEMA_HASH (capi/mojolearn_estimators.h) == SCHEMA_HASH core/member_schema_table.mojo
+    ABI 9 (lane P3-W1): MOJOLEARN_HANDLE_<N> == SCHEMA_HANDLE_<N>; MOJOLEARN_DTYPE_TEXT == SCHEMA_DTYPE_TEXT
+                           core/member_schema_types.mojo; MOJOLEARN_FUNCTION_<N> == FUNCTION_<N> and
+                           MOJOLEARN_OUTPUT_KIND_<N> == FUNCTION_OUTPUT_<N> core/function_call.mojo;
+                           MOJOLEARN_VALUE_TENSORS, _DTYPE_F16 / _BF16, _ARRAY_INOUT, _FUNCTION_SIZE_WORDS ==
+                           CAPI_* capi/capi_abi.mojo (words the core has no constant for yet)
 
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
 capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
@@ -52,6 +57,7 @@ SOURCES = {
     "labels": "core/member_labels.mojo",
     "rule": "core/member_route_rule.mojo",
     "numerics": "checks/numerics.mojo",
+    "function": "core/function_call.mojo",
 }
 
 DEFINE_RE = re.compile(r"^#define[ \t]+(MOJOLEARN_\w+)[ \t]+(-?\d+)[ \t]*$", re.M)
@@ -80,7 +86,19 @@ def mojo_name(define):
              "MOJOLEARN_MODE_DEFAULT": ("rule", "MEMBER_ROUTE_MODE_DEFAULT"),
              # ABI 8 (lane PASS2-WIRE): the caller's fields of a fit's / call's `flags`
              "MOJOLEARN_QUERY_MASK": ("capi", "CAPI_QUERY_MASK"),
-             "MOJOLEARN_X_STEPS_SHIFT": ("capi", "CAPI_X_STEPS_SHIFT")}
+             "MOJOLEARN_X_STEPS_SHIFT": ("capi", "CAPI_X_STEPS_SHIFT"),
+             # ABI 9 (lane P3-W1): the words the core has no constant for are capi/capi_abi.mojo's (the neural
+             # surface's, wave 2; the function outputs' words per output, asserted equal to FUNCTION_SIZE_WORDS in the
+             # library); the text dtype is the schema's; an output's kind is the function call's
+             "MOJOLEARN_VALUE_TENSORS": ("capi", "CAPI_VALUE_TENSORS"),
+             "MOJOLEARN_DTYPE_TEXT": ("schema", "SCHEMA_DTYPE_TEXT"),
+             "MOJOLEARN_DTYPE_F16": ("capi", "CAPI_DTYPE_F16"),
+             "MOJOLEARN_DTYPE_BF16": ("capi", "CAPI_DTYPE_BF16"),
+             "MOJOLEARN_ARRAY_INOUT": ("capi", "CAPI_ARRAY_INOUT"),
+             "MOJOLEARN_FUNCTION_SIZE_WORDS": ("capi", "CAPI_FUNCTION_SIZE_WORDS"),
+             "MOJOLEARN_OUTPUT_KIND_SCALAR": ("function", "FUNCTION_OUTPUT_SCALAR"),
+             "MOJOLEARN_OUTPUT_KIND_ARRAY": ("function", "FUNCTION_OUTPUT_ARRAY"),
+             "MOJOLEARN_OUTPUT_KIND_DATA": ("function", "FUNCTION_OUTPUT_DATA")}
     if define in named:
         return named[define]
     for prefix, key, target in (("MOJOLEARN_VENDOR_", "device", "VENDOR_"),("MOJOLEARN_FAMILY_", "families", "MEMBER_FAMILY_"),
@@ -90,6 +108,8 @@ def mojo_name(define):
                                 ("MOJOLEARN_CAN_", "abi", "MEMBER_CAN_"),
                                 ("MOJOLEARN_DEVICE_", "device", "DEVICE_"),
                                 ("MOJOLEARN_VALUE_", "schema", "SCHEMA_VALUE_"),
+                                ("MOJOLEARN_HANDLE_", "schema", "SCHEMA_HANDLE_"),
+                                ("MOJOLEARN_FUNCTION_", "function", "FUNCTION_"),
                                 ("MOJOLEARN_INPUT_", "schema", "SCHEMA_INPUT_"),
                                 ("MOJOLEARN_OUTPUT_", "schema", "SCHEMA_OUTPUT_"),
                                 ("MOJOLEARN_ROLE_", "schema", "SCHEMA_ROLE_"),

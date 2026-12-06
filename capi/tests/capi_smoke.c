@@ -1071,6 +1071,19 @@ static int case_refused_by_name(const mojolearn_conformance_case *k) {
     return k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_C_PENDING || k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_UNROUTED;
 }
 
+/* ABI 9 (lane R2's skip kind "spec", wired by lane P3-W1): a SPEC estimator (role spec or splitter: a make_scorer
+ * specification, a splitter given as cv, a kernel object) has no fit to replay: its case is construction by name only
+ * (a fit would run with NULL texts). conformance.h defines MOJOLEARN_CONFORMANCE_SKIP_SPEC once the generator of
+ * pass 3 wrote it. */
+static int case_spec_only(const mojolearn_conformance_case *k) {
+#ifdef MOJOLEARN_CONFORMANCE_SKIP_SPEC
+    return k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_SPEC;
+#else
+    (void)k;
+    return 0;
+#endif
+}
+
 /* the case's construct values (conformance_construct: CNNClassifier's input_shape, MLP*'s random_state, ...) and, when
  * `key` is given, the case's one value for it; a key both name is passed once, with the case's value */
 #define CONFORMANCE_MAX_NAMED (MOJOLEARN_CONFORMANCE_CONSTRUCT_MAX + 1)
@@ -1176,6 +1189,14 @@ static void conformance_case(void) {
                     k->estimator);
             continue;
         }
+        if (case_spec_only(k)) {
+            /* a SPEC value: made by name with the case's construct values, freed; nothing to fit */
+            case_named spec;
+            case_values(k, NULL, 0, 0.0, 0, NULL, &spec);
+            OK(case_new(k, &spec, &family, &state));
+            OK(mojolearn_member_free(family, state));
+            continue;
+        }
         /* the case's fixture (C29: shared, counts, positive_y, one_feature, square or series) as its fit takes it */
         case_fit fit = case_fit_of(k);
         const mojolearn_conformance_fixture *f = fit.f;
@@ -1257,7 +1278,7 @@ static void column_conformance_case(void) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
         if (smoke_only && strcmp(smoke_only, k->estimator)) continue;
         /* C29: refused by name at NEW (conformance_case checks it); a no_refusal estimator is served: its cases run */
-        if (case_refused_by_name(k)) continue;
+        if (case_refused_by_name(k) || case_spec_only(k)) continue;
         int64_t family = -1, state = 0;
         case_named v;
         if (k->device_param) {
@@ -1379,8 +1400,8 @@ static void devices_case(void) {
     CHECK(devices == ((int64_t)1 << column_device), "scaler devices mask %lld", (long long)devices);
     CHECK((modes & ((int64_t)1 << column_mode)) != 0, "scaler modes mask %lld", (long long)modes);
     CHECK((mask & MOJOLEARN_CAN_FIT) != 0, "scaler capability mask %lld", (long long)mask);
-    /* Ensemble (39): unrouted on every column after pass 2 (afam2-c item 6; Gbdt routes on the CPU column) */
-    OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_ENSEMBLE, 0, NULL, &devices, &modes));
+    /* Search (40): unrouted on every column (ABI 9: Ensemble (39) is routed now, lane E0's route row) */
+    OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_SEARCH, 0, NULL, &devices, &modes));
     CHECK(devices == 0 && modes == 0, "an unrouted family serves devices %lld modes %lld", (long long)devices,
           (long long)modes);
     int64_t family = -1, length = 0;
@@ -1402,7 +1423,7 @@ static void devices_case(void) {
      * digests of one source can be compared (the release's verification compares them, not this test) */
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
-        if (case_refused_by_name(k)) continue;  /* C29: not served by the C path yet (a no_refusal one is) */
+        if (case_refused_by_name(k) || case_spec_only(k)) continue;  /* C29: not served yet; a SPEC has no fit */
         const char *est = k->estimator;
         char a[65], b[65];
         fixture_digest(k, a);
@@ -1435,11 +1456,15 @@ static void devices_case(void) {
 #include "smoke_fam2e.h"
 #include "smoke_fam2f.h"
 #include "smoke_fam2g.h"
+/* pass 3 (lane P3-W1): ABI 9's wiring; the wave-1 member lanes' capi/tests/smoke_p3<lane>.h are included here by the
+   wiring lane, one line and one part each */
+#include "smoke_p3w1.h"
 
 /* capi_smoke                 the whole smoke (the deciding run)
    capi_smoke base            the hand-written cases of the first families
    capi_smoke est NAME        the two conformance cases of one estimator
    capi_smoke fam2a .. fam2g  one family lane's cases
+   capi_smoke abi9            ABI 9's wiring (notices, the named call, parameters, handles, a nested estimator)
    (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
 int main(int argc, char **argv) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
@@ -1457,7 +1482,12 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "base")) {
         int64_t state = 0;
         double none[1] = {0.0};
-        REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_ENSEMBLE, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state), "an unrouted family");
+        /* ABI 9: ENSEMBLE is routed (made by name with its nested estimators' handles); SEARCH is still unrouted. A
+           raw META from one word names no plan store entry: refused by the member in its words
+           (core/ensemble_member.mojo `_new`: "member ABI: a meta member takes six parameters ...") */
+        REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_SEARCH, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state), "an unrouted family");
+        REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_ENSEMBLE, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state),
+                "a META from raw words");
         devices_case();
         scaler_case();
         kmeans_case();
@@ -1480,6 +1510,8 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "fam2e")) smoke_fam2e();
     if (!part || !strcmp(part, "fam2f")) smoke_fam2f();
     if (!part || !strcmp(part, "fam2g")) smoke_fam2g();
+    /* pass 3 (ABI 9): the wiring's cases (capi/tests/smoke_p3w1.h); the member lanes' parts join here */
+    if (!part || !strcmp(part, "abi9")) smoke_p3w1();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

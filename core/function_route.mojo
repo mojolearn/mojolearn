@@ -92,6 +92,8 @@ from core.metrics_rank_entry import metrics_rank_entry_v1, METRICS_RANK_ABI, MET
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
 # ---- the rows files' imports (W1 / W2 add one line per core/function_rows_<lane>.mojo)
+# lane FORMATS (wired by P3-W1-AUDIT, p3-formats-RESULT.md SHARED NEED 3): `supported_formats`' table
+from core.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
 
 #: The tables this file routes itself (the refusal's words name them with every rows file's).
 comptime FUNCTION_ROUTE_OWN_TABLES = "mojolearn.metrics.regression.v1, mojolearn.metrics.classification.v1, mojolearn.metrics.clustering.v1, mojolearn.metrics.curves.v1, mojolearn.metrics.ranking.v1"
@@ -159,8 +161,11 @@ def _rows_route(table: String) raises -> FunctionRoute:
     # ---- the rows files' dispatch (W1 wires wave 1's, W2 wave 2's: two lines per core/function_rows_<lane>.mojo)
     #     if fn_<lane>_route_serves(table):
     #         return fn_<lane>_route(table)
+    if fn_formats_route_serves(table):
+        return fn_formats_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
-        + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES)
+        + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
+        + ", " + FN_FORMATS_ROUTE_TABLES)
 
 
 def _column_refusal(layout: FunctionLayout) -> String:

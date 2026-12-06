@@ -1095,6 +1095,18 @@ core/member_schema.mojo grows by those modules (pure functions, no state: two co
 | r/mojolearn/R/*.R runtime (READER: the hand-written runtime only) | ARRAY from a matrix / vector, DICT from a named list; the query flag |
 The schema hash changes (the manifest body changes): every adapter regenerated in the same merge.
 
+### 2.4b ABI 9 (lane P3-W1, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md section 9 is the contract)
+
+| where | change |
+|---|---|
+| capi/capi_abi.mojo | CAPI_ABI_VERSION = 9 and its history; CAPI_VALUE_TENSORS 10, CAPI_DTYPE_F16 6 / _BF16 7, CAPI_ARRAY_INOUT 512, CAPI_FUNCTION_SIZE_WORDS 10 (words the core has no constant for), CAPI_MEMBER_RANK_MAX 2 |
+| capi/mojolearn_core.h | MOJOLEARN_CORE_ABI_VERSION 9 and its "9 (...)" paragraph; MOJOLEARN_VALUE_ESTIMATOR 8 / _ESTIMATOR_LIST 9 / _TENSORS 10, MOJOLEARN_HANDLE_DROP / _PASSTHROUGH, MOJOLEARN_DTYPE_TEXT 5 / _F16 6 / _BF16 7, MOJOLEARN_ARRAY_INOUT, MOJOLEARN_CAN_NOTICES, MOJOLEARN_OUTPUT_KIND_*, MOJOLEARN_FUNCTION_DTYPE_*, _RANK_MAX 8, _RANK_1_OR_2 12, _SIZE_WORDS 10; the pass-3 families 44-61 (COUNT 62); the new entries: mojolearn_estimator_new_with_handles, mojolearn_member_call_named, mojolearn_estimator_method_output, _attribute_items / _item, _set_params / _get_param / _grid / _folds, _notice, mojolearn_function_* (ranks and shapes), mojolearn_result_* (and _shape). Every ABI 8 entry keeps its signature: the `handles` argument travels only through the new entries (an ESTIMATOR value given to an ABI 8 entry is refused in words) |
+| capi/mojolearn_core_capi.mojo | `_c_named` decodes kinds 8 / 9 and resolves each handle once (a state of another library, a freed or made-up one: an empty SchemaNested, refused by the reader); positional values (keys NULL) named by the method's or function's parameters; the new entries' bodies |
+| core/member_state_table.mojo | slot V3; the entry's `library`, `holders`, `free_pending`; `member_state_hold` / `_unhold` / `_defer_free` |
+| tools/ops/check_capi_header.py | the new mirrors (core/function_call.mojo joins its sources) |
+| r/mojolearn (the hand-written runtime) | nested models as state handles, param_grid through mojolearn_estimator_grid, a fit's warnings raised from the core's text, `.ml_function_call` |
+| capi/mojolearn_api.json (GEN, generated) | "abi_version" 9 (read from capi/capi_abi.mojo) |
+
 ### 2.5 THE CONTRACT AS IMPLEMENTED (lane AUDIT-READER, 2026-12-06: READER's deviations accepted; GEN emits to these)
 
 core/member_schema_types.mojo is the source; where 2.1 / 2.2 above differ, this section wins.
@@ -1119,7 +1131,11 @@ Deviations from 2.2, accepted:
    param's own pack (KMeans init=<array>: word 1 = 2 and the matrix words).
 5. MATRIX_WORDS packs the float32 elements TWO PER WORD (core/cluster_member_words.mojo `member_words_append_f32`,
    the KMeans door's layout), after `index` 1.0, `index + 1` rows, `index + 2` cols.
-6. Attribute "as": "I64" -> MEMBER_I64, "BOOL" -> SCHEMA_AS_BOOL -2.
+6. Attribute "as": "I64" -> MEMBER_I64, "BOOL" -> SCHEMA_AS_BOOL -2, "I32" -> MEMBER_I32 (lane AUDIT-RSCE: a
+   dtype "F32" block whose slots hold int32 words, served relabelled with no copy; HighlyVariableGenes'
+   highly_variable_ and highly_variable_nbatches_). Attribute "when_word": {"at": k, "in": [v, ...]} -> `when_at` /
+   `when_in`: the attribute exists only when NEW word k is one of the values, else Python's AttributeError words
+   (HighlyVariableGenes' per-flavor statistics, which share blocks).
 
 Constructors GEN calls (positional, as written):
 - `SchemaEstimator(name: String, family: Int, kind: Int, words: Int)`

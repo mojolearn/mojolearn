@@ -518,7 +518,7 @@ static void f2b_gp(void) {
                              0, NULL, 0, 0, std, F2B_R, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     for (int i = 0; i < F2B_R; i++)
         CHECK(isfinite(std[i]) && std[i] >= 0, "GPR(normalize_y=True) predict_std row %d %g", i, std[i]);
-    f2b_digest("GaussianProcessRegressor(normalize_y=True)", family, state, digest);
+    f2b_digest("GaussianProcessRegressor", family, state, digest);  /* est is the NAME (its conformance case) */
     OK(mojolearn_member_free(family, state));
     f2b_same_digest(gpr, "normalize_y", MOJOLEARN_VALUE_BOOL, 1, NULL, x, 0, digest);
 

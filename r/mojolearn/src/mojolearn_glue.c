@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 8: array and
- * dict values, a method's query as mojolearn_member_call's flags; written against ABI 7,
- * libmojolearn_core). Nothing here names an estimator, a parameter, a default, a choice, a word position or an
+ * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 9: nested
+ * estimators as state handles, a search's grid, a fit's warnings as text, the public functions with ranks and
+ * RESULT handles, lane P3-W1; ABI 8: array and dict values, a method's query as mojolearn_member_call's flags;
+ * written against ABI 7, libmojolearn_core). Nothing here names an estimator, a parameter, a default, a choice, a word position or an
  * attribute's storage: the estimators are made BY NAME from named values (mojolearn_estimator_new_named, the
  * core's defaults, checks and refusal texts and stages), fitted and called by operation (mojolearn_member_fit /
  * _call), and their attributes read BY NAME (mojolearn_estimator_attribute). The R wrappers that call these entry
@@ -242,6 +243,7 @@ typedef struct {
     int64_t *integers;
     const double *numbers;
     const double **tuples;
+    const int64_t **handles; /* ABI 9: an ESTIMATOR_LIST value's handles (NULL for every other value) */
 } ml_named;
 
 static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts, SEXP tuples,
@@ -261,6 +263,7 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
     out->kinds = (int64_t *)ml_alloc((int64_t)n, sizeof(int64_t));
     out->integers = (int64_t *)ml_alloc((int64_t)n, sizeof(int64_t));
     out->tuples = (const double **)ml_alloc((int64_t)n, sizeof(double *));
+    out->handles = (const int64_t **)ml_alloc((int64_t)n, sizeof(int64_t *));
     out->numbers = n > 0 ? REAL(numbers) : NULL;
     for (R_xlen_t i = 0; i < n; i++) {
         out->keys[i] = CHAR(STRING_ELT(keys, i));
@@ -268,6 +271,7 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
         out->kinds[i] = (int64_t)INTEGER(kinds)[i];
         out->integers[i] = 0;
         out->tuples[i] = NULL;
+        out->handles[i] = NULL;
         if (out->kinds[i] == MOJOLEARN_VALUE_NUMBERS || out->kinds[i] == MOJOLEARN_VALUE_ARRAY) {
             /* a tuple of numbers, or (ABI 8) an ARRAY: the R double vector as it is (borrowed for the call; R/model.R
              * hands an array's elements row-major and its column count in numbers[i]), its length in integers */
@@ -302,18 +306,54 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
     }
 }
 
+static SEXP ml_named_list(int n, const char **names); /* below, with the saved state */
+
+/* ABI 9: the nested estimators of named values (R/model.R `.ml_values`' `handles`: a list of one entry per value,
+ * NULL for a value that names none). An ESTIMATOR value's entry is the nested model's state (an external pointer:
+ * its core handle travels in integers[i]); an ESTIMATOR_LIST value's entry is a list of states and the words "drop"
+ * / "passthrough" (MOJOLEARN_HANDLE_DROP / _PASSTHROUGH), its handles R_alloc'd for this .Call. The R runtime keeps
+ * every state it made for the call alive until the .Call returns (the core clones them, so they may go after). */
+static void ml_handles_of(SEXP handles, ml_named *v) {
+    if (Rf_isNull(handles)) return;
+    if (TYPEOF(handles) != VECSXP || XLENGTH(handles) != v->n) Rf_error("mojolearn: the nested estimators are malformed");
+    for (int64_t i = 0; i < v->n; i++) {
+        SEXP e = VECTOR_ELT(handles, (R_xlen_t)i);
+        if (v->kinds[i] == MOJOLEARN_VALUE_ESTIMATOR) {
+            v->integers[i] = ml_live(e)->state;
+        } else if (v->kinds[i] == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
+            if (TYPEOF(e) != VECSXP) Rf_error("mojolearn: %s: a list of estimators is an R list", v->keys[i]);
+            R_xlen_t m = XLENGTH(e);
+            int64_t *words = (int64_t *)ml_alloc((int64_t)m, sizeof(int64_t));
+            for (R_xlen_t k = 0; k < m; k++) {
+                SEXP one = VECTOR_ELT(e, k);
+                if (Rf_isString(one) && XLENGTH(one) == 1 && !strcmp(CHAR(STRING_ELT(one, 0)), "drop")) {
+                    words[k] = MOJOLEARN_HANDLE_DROP;
+                } else if (Rf_isString(one) && XLENGTH(one) == 1 && !strcmp(CHAR(STRING_ELT(one, 0)), "passthrough")) {
+                    words[k] = MOJOLEARN_HANDLE_PASSTHROUGH;
+                } else {
+                    words[k] = ml_live(one)->state;
+                }
+            }
+            v->integers[i] = (int64_t)m;
+            v->handles[i] = words;
+        }
+    }
+}
+
 /* The state of `estimator` from named values, wrapped at once in an external pointer with its finalizer. Returns it
- * PROTECTed: the caller UNPROTECTs one slot. */
+ * PROTECTed: the caller UNPROTECTs one slot. `handles` (ABI 9): the nested estimators (ml_handles_of), or NULL. */
 static SEXP ml_new(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
-                   SEXP tuples) {
+                   SEXP tuples, SEXP handles) {
     ml_check_library();
     const char *name = ml_string(estimator, "estimator");
     if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
     ml_named v;
     ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, &v);
+    ml_handles_of(handles, &v);
     int64_t family = -1, state = 0;
-    ML_CHECK("estimator_new_named", mojolearn_estimator_new_named(name, v.n, v.keys, v.kinds, v.numbers, v.integers,
-                                                                  v.texts, v.tuples, &family, &state));
+    /* ABI 9: one construction call for every estimator (new_named's body with the nested estimators' handles) */
+    ML_CHECK("estimator_new", mojolearn_estimator_new_with_handles(name, v.n, v.keys, v.kinds, v.numbers, v.integers,
+                                                                   v.texts, v.tuples, v.handles, &family, &state));
     ml_handle *h = (ml_handle *)malloc(sizeof(ml_handle));
     if (h == NULL) {
         (void)mojolearn_member_free(family, state);
@@ -328,10 +368,208 @@ static SEXP ml_new(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP int
 }
 
 SEXP ml_new_named(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
-                  SEXP tuples) {
-    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples);
+                  SEXP tuples, SEXP handles) {
+    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples, handles);
     UNPROTECT(1);
     return ptr;
+}
+
+/* ABI 9: one (dict, key) entry of a search's param_grid on its unfitted state (mojolearn_estimator_grid): the
+ * candidates as named values whose keys are all `key` (R/model.R `.ml_grid`). */
+SEXP ml_grid(SEXP state, SEXP grid, SEXP key, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits,
+             SEXP texts, SEXP tuples, SEXP handles) {
+    ml_handle *h = ml_live(state);
+    ml_named v;
+    ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, &v);
+    ml_handles_of(handles, &v);
+    ML_CHECK("estimator_grid", mojolearn_estimator_grid(h->state, (int64_t)Rf_asInteger(grid), ml_string(key, "key"),
+                                                        v.n, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
+                                                        v.handles));
+    return R_NilValue;
+}
+
+/* ABI 9: the warnings a fit left on the state (mojolearn_estimator_notice), as list(text = <character>,
+ * category = <integer>) in the order Python raises them; R/model.R raises each with warning(). */
+SEXP ml_notices(SEXP state) {
+    ml_handle *h = ml_live(state);
+    int64_t count = 0;
+    ML_CHECK("estimator_notice", mojolearn_estimator_notice(h->family, h->state, -1, NULL, 0, NULL, NULL, &count));
+    if (count > INT_MAX) Rf_error("mojolearn: too many warnings");
+    static const char *names[] = {"text", "category"};
+    SEXP out = PROTECT(ml_named_list(2, names));
+    SEXP texts = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)count));
+    SEXP cats = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)count));
+    for (int64_t i = 0; i < count; i++) {
+        char text[ML_ERROR_CAP];
+        int64_t length = 0, category = 0;
+        ML_CHECK("estimator_notice", mojolearn_estimator_notice(h->family, h->state, i, text, (int64_t)sizeof text,
+                                                                &length, &category, NULL));
+        SET_STRING_ELT(texts, (R_xlen_t)i, Rf_mkCharCE(text, CE_UTF8));
+        INTEGER(cats)[i] = (int)category;
+    }
+    SET_VECTOR_ELT(out, 0, texts);
+    SET_VECTOR_ELT(out, 1, cats);
+    UNPROTECT(3);
+    return out;
+}
+
+/* ---- ABI 9: the functions (mojolearn_function_*; R/model.R `.ml_function_call`) -------------------------- */
+
+/* The id of the function at `path` (the R runtime keeps it: once per path per session). */
+SEXP ml_function_find(SEXP path) {
+    ml_check_library();
+    int64_t id = -1;
+    ML_CHECK("function_find", mojolearn_function_find(ml_string(path, "path"), &id));
+    return Rf_ScalarInteger((int)id);
+}
+
+/* ONE CALL of function `id`: the named values (as ml_new_named's) and the arrays, `arrays` a list of
+ * list(data, shape, column_major) (R/model.R `.ml_function_array`: data a double or integer vector, shape its
+ * extents, column_major TRUE for an R matrix; an array of rank above 2 comes row-major). Returns the visible outputs
+ * as a named list: a scalar a number, an array of rank 0-2 an R vector / matrix the core wrote in R's layout, a
+ * data-sized output or one of rank above 2 copied from the RESULT (rank above 2: a row-major double vector with the
+ * attribute "ml_row_major_dims", which the R runtime turns into an R array); an output absent for these values is
+ * NULL. */
+SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
+                      SEXP tuples, SEXP handles, SEXP array_keys, SEXP arrays) {
+    int64_t id = (int64_t)Rf_asInteger(id_);
+    ml_named v;
+    ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, &v);
+    ml_handles_of(handles, &v);
+    if (!Rf_isString(array_keys) || TYPEOF(arrays) != VECSXP || XLENGTH(array_keys) != XLENGTH(arrays)) {
+        Rf_error("mojolearn: the function's arrays are malformed");
+    }
+    int64_t na = (int64_t)XLENGTH(arrays);
+    const char **akeys = (const char **)ml_alloc(na, sizeof(char *));
+    const void **adata = (const void **)ml_alloc(na, sizeof(void *));
+    int64_t *aranks = (int64_t *)ml_alloc(na, sizeof(int64_t));
+    const int64_t **ashapes = (const int64_t **)ml_alloc(na, sizeof(int64_t *));
+    int64_t *adtypes = (int64_t *)ml_alloc(na, sizeof(int64_t));
+    for (int64_t i = 0; i < na; i++) {
+        SEXP a = VECTOR_ELT(arrays, (R_xlen_t)i);
+        if (TYPEOF(a) != VECSXP || XLENGTH(a) != 3) Rf_error("mojolearn: array %lld is malformed", (long long)i + 1);
+        SEXP data = VECTOR_ELT(a, 0), shape = VECTOR_ELT(a, 1);
+        if (TYPEOF(shape) != INTSXP || XLENGTH(shape) > MOJOLEARN_FUNCTION_RANK_MAX) {
+            Rf_error("mojolearn: array %lld's shape is an integer vector of at most %d extents", (long long)i + 1,
+                     MOJOLEARN_FUNCTION_RANK_MAX);
+        }
+        akeys[i] = CHAR(STRING_ELT(array_keys, (R_xlen_t)i));
+        aranks[i] = (int64_t)XLENGTH(shape);
+        int64_t *extents = (int64_t *)ml_alloc(aranks[i] > 0 ? aranks[i] : 1, sizeof(int64_t));
+        for (int64_t k = 0; k < aranks[i]; k++) extents[k] = (int64_t)INTEGER(shape)[k];
+        ashapes[i] = extents;
+        int64_t layout = (Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
+        if (TYPEOF(data) == REALSXP) {
+            adata[i] = REAL(data);
+            adtypes[i] = MOJOLEARN_DTYPE_F64 | layout;
+        } else if (TYPEOF(data) == INTSXP) {
+            adata[i] = INTEGER(data);
+            adtypes[i] = MOJOLEARN_DTYPE_I32 | layout;
+        } else {
+            Rf_error("mojolearn: %s: an array is a double or integer vector", akeys[i]);
+        }
+    }
+    /* the visible outputs: their kinds, dtypes and sizes for these values and shapes */
+    int64_t n_params = 0, n_arrays = 0, n_out = 0, devices = 0, modes = 0;
+    ML_CHECK("function_describe", mojolearn_function_describe(id, &n_params, &n_arrays, &n_out, &devices, &modes));
+    int64_t *okind = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
+    char **oname = (char **)ml_alloc(n_out > 0 ? n_out : 1, sizeof(char *));
+    int64_t *sranks = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
+    int64_t *sshapes = (int64_t *)ml_alloc((n_out > 0 ? n_out : 1) * MOJOLEARN_FUNCTION_RANK_MAX, sizeof(int64_t));
+    int64_t *sdtypes = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
+    for (int64_t k = 0; k < n_out; k++) {
+        oname[k] = (char *)ml_alloc(ML_NAME_CAP, 1);
+        int64_t dtype = 0, rank = 0;
+        ML_CHECK("function_output", mojolearn_function_output(id, k, oname[k], ML_NAME_CAP, &okind[k], &dtype, &rank));
+    }
+    ML_CHECK("function_outputs", mojolearn_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
+                                                            v.tuples, v.handles, na, akeys, aranks, ashapes, sranks,
+                                                            sshapes, sdtypes));
+    /* an ARRAY output of rank 0-2 whose size is known now is written by the core into its R object (R's layout,
+     * converted once); every other non-scalar output is kept in the RESULT and copied out after */
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n_out));
+    SEXP out_names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n_out));
+    void **dsts = (void **)ml_alloc(n_out > 0 ? n_out : 1, sizeof(void *));
+    int64_t *dranks = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
+    const int64_t **dshapes = (const int64_t **)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t *));
+    int64_t *ddtypes = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
+    for (int64_t k = 0; k < n_out; k++) {
+        SET_STRING_ELT(out_names, (R_xlen_t)k, Rf_mkChar(oname[k]));
+        dsts[k] = NULL;
+        dranks[k] = 0;
+        dshapes[k] = NULL;
+        ddtypes[k] = 0;
+        int64_t *s = &sshapes[MOJOLEARN_FUNCTION_RANK_MAX * k];
+        if (okind[k] != MOJOLEARN_OUTPUT_KIND_ARRAY || sdtypes[k] < 0 || sranks[k] > 2 || (sranks[k] > 0 && s[0] < 0)) {
+            continue;
+        }
+        int64_t rows = sranks[k] >= 1 ? s[0] : 1, cols = sranks[k] == 2 ? s[1] : 1;
+        void *dst = NULL;
+        int64_t dst_dtype = 0;
+        SEXP obj = ml_result(rows, cols, sdtypes[k] == MOJOLEARN_DTYPE_I32 ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
+                             &dst_dtype, &dst);
+        if (sranks[k] < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue); /* a vector (or one number) */
+        SET_VECTOR_ELT(out, (R_xlen_t)k, obj);
+        UNPROTECT(1); /* obj: held by `out` */
+        dsts[k] = dst;
+        dranks[k] = sranks[k];
+        dshapes[k] = s;
+        ddtypes[k] = dst_dtype;
+    }
+    double *values = (double *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(double));
+    int64_t result = 0;
+    ML_CHECK("function_call", mojolearn_function_call(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
+                                                      v.tuples, v.handles, na, akeys, adata, aranks, ashapes, adtypes,
+                                                      n_out,
+                                                      (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out,
+                                                      &result));
+    int64_t scalar = 0;
+    for (int64_t k = 0; k < n_out; k++) {
+        if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
+            double x = values[scalar++];
+            if (sdtypes[k] >= 0) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarReal(x)); /* absent: NULL */
+            continue;
+        }
+        if (dsts[k] != NULL || sdtypes[k] < 0 || result == 0) continue;
+        /* kept in the RESULT: its rank and shape, then one copy in R's dtype and layout */
+        int64_t rows = 0, cols = 0, dtype = 0, rank = 0, shape[MOJOLEARN_FUNCTION_RANK_MAX];
+        int64_t rc = mojolearn_result_shape(result, oname[k], &rank, shape);
+        if (rc == 0) rc = mojolearn_result_get(result, oname[k], NULL, 0, -1, &rows, &cols, &dtype);
+        if (rc != 0) {
+            (void)mojolearn_result_free(result);
+            ml_raise_core("result_get", rc);
+        }
+        int64_t width = cols > 0 ? cols : 1;
+        SEXP obj;
+        if (rank <= 2) {
+            void *dst = NULL;
+            int64_t dst_dtype = 0;
+            obj = ml_result(rows, width, dtype == MOJOLEARN_DTYPE_I32 ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
+                            &dst_dtype, &dst);
+            if (rank < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue);
+            rc = mojolearn_result_get(result, oname[k], dst, rows * width * (int64_t)ml_elem(dst_dtype & 255),
+                                      dst_dtype, &rows, &cols, &dtype);
+        } else {
+            /* rank above 2: the row-major flat doubles and the extents; R/model.R makes the R array (one aperm) */
+            obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(rows * width)));
+            rc = mojolearn_result_get(result, oname[k], REAL(obj), rows * width * 8, MOJOLEARN_DTYPE_F64, &rows, &cols,
+                                      &dtype);
+            SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
+            for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];
+            Rf_setAttrib(obj, Rf_install("ml_row_major_dims"), dims);
+            UNPROTECT(1); /* dims: held by obj */
+        }
+        SET_VECTOR_ELT(out, (R_xlen_t)k, obj);
+        UNPROTECT(1); /* obj: held by `out` */
+        if (rc != 0) {
+            (void)mojolearn_result_free(result);
+            ml_raise_core("result_get", rc);
+        }
+    }
+    (void)mojolearn_result_free(result);
+    Rf_setAttrib(out, R_NamesSymbol, out_names);
+    UNPROTECT(2);
+    return out;
 }
 
 /* ---- the method of a name (the core's words) ----------------------------------------------------- */
@@ -374,7 +612,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_out
     int64_t od = (int64_t)Rf_asInteger(out_dtype);
     const void *yv = ml_y(y, k, &ny, &ycols, &y_dtype);
     const void *w = ml_weights(weights, &nw);
-    ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL};
+    ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
     if (!Rf_isNull(keywords)) {
         if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != 7) Rf_error("mojolearn: the fit keywords are malformed");
         ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
@@ -561,7 +799,7 @@ SEXP ml_restore(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
                 SEXP tuples, SEXP classes, SEXP blocks) {
     if (TYPEOF(blocks) != VECSXP || XLENGTH(blocks) < 1) Rf_error("mojolearn: the saved state has no blocks");
     int64_t cls = ml_whole(classes, "classes");
-    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples);
+    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples, R_NilValue);
     ml_handle *h = (ml_handle *)R_ExternalPtrAddr(ptr);
     R_xlen_t n = XLENGTH(blocks);
     for (R_xlen_t i = 0; i < n; i++) {
