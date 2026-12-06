@@ -19,6 +19,7 @@ MODEL_FIT = 2
 MODEL_EVAL = 3
 KRIGE_INIT = 4
 KRIGE_EXEC = 5
+VENDOR_USED = 6
 
 
 def _connect():

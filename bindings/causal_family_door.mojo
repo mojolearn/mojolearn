@@ -16,6 +16,11 @@ from bindings.causal_ipw_door import (
 from bindings.causal_dr_door import causal_dr_fit, causal_dr_effect
 from bindings.causal_match_door import causal_match
 from bindings.causal_uplift_door import causal_meta_fit, causal_meta_effect, causal_uplift_curve, causal_uplift_score
+from bindings.causal_unpack import causal_device, causal_image
+from bindings.py_attr import py_attr
+from bindings.family_common_unpack import family_type_name
+from bindings.family_image_vendor_pack import family_image_vendor
+from bindings.native_loaded_module_door import NativeModules
 from bindings.py_error_raise import (
     native_error_raise_ctx, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
     ERR_NOT_FITTED_CTX,
@@ -36,6 +41,20 @@ comptime CAUSAL_OP_META_FIT = 9
 comptime CAUSAL_OP_META_EFFECT = 10
 comptime CAUSAL_OP_UPLIFT_CURVE = 11
 comptime CAUSAL_OP_UPLIFT_SCORE = 12
+comptime CAUSAL_OP_VENDOR_USED = 13
+
+
+def causal_vendor_used(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`vendor_used()` of every causal estimator: args = (model,). The image the estimator's fit and effect calls run
+    on, selected as each operation selects it (`causal_device` then `causal_image`): "cpu" for the host column, else
+    the GPU image's own vendor word (lane PYFIX-E, 2026-12-05). Metadata, no input."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var model = args[0]
+    var who = "mojolearn." + family_type_name(model)
+    var device = causal_device(py_attr(model, "device"), who, context, b)
+    var image = causal_image(device, context, who, b)
+    return family_image_vendor(image, "x_causal")
 
 
 def causal_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -66,6 +85,8 @@ def causal_call(op: Int, args: PythonObject, context: PythonObject) raises -> Py
         return causal_uplift_curve(args, context)
     if op == CAUSAL_OP_UPLIFT_SCORE:
         return causal_uplift_score(args, context)
+    if op == CAUSAL_OP_VENDOR_USED:
+        return causal_vendor_used(args, context)
     raise Error("RuntimeError: unknown native causal operation " + String(op))
 
 

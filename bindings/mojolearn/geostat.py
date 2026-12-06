@@ -7,7 +7,7 @@ bindings/geostat_door.mojo); the computation runs on the GPU or the CPU in float
 device. The empirical variogram follows GSTools' ``vario_estimate``; the kriging classes follow PyKrige.
 """
 from ._geostat_door import (CALL as _CALL, CONTEXT as _CONTEXT, VARIO, STANDARD_BINS, MODEL_FIT, MODEL_EVAL,
-                            KRIGE_INIT, KRIGE_EXEC)
+                            KRIGE_INIT, KRIGE_EXEC, VENDOR_USED)
 # `digest_` and `training_digest_` (lane cov-nf-d, 2026-12-01): the two shared properties of `_mode.CheckMixin` (one
 # native digest read each, bindings/fitted_digest_door.mojo), without CheckMixin's `check`: these classes answer
 # through `variogram` / `covariance` / `execute`, not `predict` / `transform`, so `check` could not run them.
@@ -205,6 +205,17 @@ class VariogramModel:
         self.loss = loss
         self.device = device
 
+    def vendor_used(self):
+        """The backend this model runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` model or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the model's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
+
     def fit(self, lags, semivariance, weights=None):
         """Fit the model's parameters to an empirical variogram.
 
@@ -244,6 +255,17 @@ class _Kriging:
     _kind = _ORDINARY
     digest_ = _DIGEST
     training_digest_ = _TRAINING_DIGEST
+
+    def vendor_used(self):
+        """The backend this model runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` model or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the model's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
 
     def execute(self, style, xpoints, ypoints, mask=None, backend="vectorized", n_closest_points=None):
         """Krige at the given points.

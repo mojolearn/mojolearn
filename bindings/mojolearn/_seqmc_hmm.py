@@ -6,7 +6,7 @@ Every public method is one native call of the family's entry (`_seqmc_door.py`, 
 bindings/seqmc_hmm_door.mojo), which reads the inputs, runs seqmc/hmm.mojo on the GPU or the host cores and
 publishes the results.
 """
-from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, HMM_FIT, HMM_INFER, GET_PARAMS, SET_PARAMS
+from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, HMM_FIT, HMM_INFER, GET_PARAMS, SET_PARAMS, VENDOR_USED
 from ._mode import CheckMixin as _CheckMixin, SklearnTagsMixin as _SklearnTagsMixin
 from . import _digest_fields
 from . import _digest_rows_seqmc  # noqa: F401 - the family's digest rows, before any class (lane cov-nf-a)
@@ -150,6 +150,17 @@ class _BaseHMM:
         state_sequence : Array of shape (n_samples,), int64
         """
         return _CALL(HMM_INFER, (self, X, lengths, _DECODE, algorithm, self._KIND), _CONTEXT)
+
+    def vendor_used(self):
+        """The backend this model runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` model or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the model's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
 
     def get_params(self, deep=True):
         """Return the constructor parameters as a dictionary."""

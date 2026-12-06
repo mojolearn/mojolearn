@@ -9,7 +9,7 @@ natively inside that one call (lane nf-causal, 2026-12-01).
 """
 from ._causal_door import (
     CALL as _CALL, CONTEXT as _CONTEXT, PROPENSITY_FIT, PROPENSITY_PREDICT, TRIM, OVERLAP, IPW_FIT, INTERVAL,
-    DR_FIT, DR_EFFECT, MATCH, META_FIT, META_EFFECT, UPLIFT_CURVE, UPLIFT_SCORE,
+    DR_FIT, DR_EFFECT, MATCH, META_FIT, META_EFFECT, UPLIFT_CURVE, UPLIFT_SCORE, VENDOR_USED,
 )
 from ._mode import CheckMixin as _CheckMixin, ParamsMixin as _ParamsMixin, SklearnTagsMixin as _SklearnTagsMixin
 from . import _digest_fields
@@ -125,6 +125,17 @@ class LogisticRegressionPropensityModel(_CheckMixin):
         self.fit_intercept = fit_intercept
         self.clip_bounds = clip_bounds
         self.device = device
+
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
 
     def fit(self, X, y):
         """Fit the logistic regression of the treatment ``y`` (0 or 1) on ``X``.
@@ -386,6 +397,17 @@ class IPWEstimator(_CheckMixin):
         self.alpha = alpha
         self.device = device
 
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
+
     def fit(self, X, treatment, y, p=None):
         """Estimate the effect.
 
@@ -512,6 +534,17 @@ class DRLearner(_CheckMixin):
         self.mc_iters = mc_iters
         self.random_state = random_state
         self.device = device
+
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
 
     def fit(self, Y, T, *, X=None, W=None, sample_weight=None, groups=None, inference=None):
         """Fit the nuisance models by cross-fitting, then the effect.
@@ -643,6 +676,17 @@ class NearestNeighborMatch(_CheckMixin):
         self.n_jobs = n_jobs
         self.device = device
 
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
+
     def match(self, score, treatment):
         """Match each treated row to control rows.
 
@@ -694,6 +738,17 @@ class _MetaLearner(_CheckMixin):
     set_params = vars(_ParamsMixin)["set_params"]
     __sklearn_tags__ = vars(_SklearnTagsMixin)["__sklearn_tags__"]
     __sklearn_is_fitted__ = vars(_SklearnTagsMixin)["__sklearn_is_fitted__"]
+
+    def vendor_used(self):
+        """The backend this estimator runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` estimator or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the estimator's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
 
     def fit(self, Y, T, *, X, inference=None):
         """Fit the learner.

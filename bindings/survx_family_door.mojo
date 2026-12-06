@@ -19,6 +19,11 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.survx_aj_door import survx_aj_fit, survx_aj_at
 from bindings.survx_cr_door import survx_fg_fit, survx_fg_predict, survx_cs_fit, survx_cs_predict
 from bindings.survx_aft_door import survx_aft_fit, survx_aft_predict
+from bindings.survx_run_door import survx_device, survx_image
+from bindings.family_raw_attr_pack import family_raw_get
+from bindings.family_common_unpack import family_type_name
+from bindings.family_image_vendor_pack import family_image_vendor
+from bindings.native_loaded_module_door import NativeModules
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 
 #: The operation words of `x_survx_call(op, args, context)`; bindings/mojolearn/_survx_door.py spells the same numbers.
@@ -30,12 +35,27 @@ comptime SURVX_OP_CS_FIT = 4
 comptime SURVX_OP_CS_PREDICT = 5
 comptime SURVX_OP_AFT_FIT = 6
 comptime SURVX_OP_AFT_PREDICT = 7
+comptime SURVX_OP_VENDOR_USED = 8
 
 
 def survx_python_error(var error: Error) -> PyObjectPtr:
     """The Python exception of a survx error: the class its text names, once without the prefix (ValueError for a
     text that names none); the mapping of the survival family's entry (bindings/survival_family_door.mojo)."""
     return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME)
+
+
+def survx_vendor_used(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`vendor_used()` of every survx estimator: args = (model,). The image the estimator's reads and fits run on,
+    selected as each operation selects it (`survx_device` then `survx_image`; the Cox steps of the competing-risks
+    fits take the survival family's image of the same device): "cpu" for the host column, else the GPU image's own
+    vendor word (lane PYFIX-E, 2026-12-05). Metadata, no input."""
+    var mods = NativeModules()
+    var b = mods.module("builtins")
+    var model = args[0]
+    var who = "mojolearn." + family_type_name(model)
+    var device = survx_device(family_raw_get(model, "device"), who, context, b)
+    var image = survx_image(device, context, who, b)
+    return family_image_vendor(image, "x_survx")
 
 
 def survx_call(op: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -56,6 +76,8 @@ def survx_call(op: Int, args: PythonObject, context: PythonObject) raises -> Pyt
         return survx_aft_fit(args, context)
     if op == SURVX_OP_AFT_PREDICT:
         return survx_aft_predict(args, context)
+    if op == SURVX_OP_VENDOR_USED:
+        return survx_vendor_used(args, context)
     raise Error("RuntimeError: unknown native survx operation " + String(op))
 
 

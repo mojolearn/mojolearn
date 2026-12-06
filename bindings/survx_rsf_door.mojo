@@ -47,11 +47,13 @@ from survx.rsf_words import (
     RSF_NATIVE_ABI_NAME, GI_T, GI_LEN, FI_LEN,
 )
 from bindings.py_c_entry import c_entry_args
+from bindings.family_image_vendor_pack import family_image_vendor
 
 comptime RSF_DOOR_FIT = 1
 comptime RSF_DOOR_PREDICT = 2
 comptime RSF_DOOR_GET_PARAMS = 3
 comptime RSF_DOOR_SET_PARAMS = 4
+comptime RSF_DOOR_VENDOR_USED = 5
 #: The prediction words (RSF_PREDICT_*), RSF_MAX_WORD and the builder's defaults live in RUN survx/rsf_run.mojo.
 
 comptime RSF_BINDING = "_mojolearn_x_survx_rsf"
@@ -374,11 +376,23 @@ def _rsf_set_params(args: PythonObject) raises -> PythonObject:
     return model
 
 
+def _rsf_vendor_used(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`vendor_used()`: args = (model, numeric_mode, device). The vendor word of the binding fit and predict run on
+    for these words (`_binding`, the one selection every operation makes; "cpu" for the CPU image) (lane PYFIX-E,
+    2026-12-05). Metadata, no input."""
+    if len(args) != 3:
+        raise Error("TypeError: " + RSF_WHO + ".vendor_used takes (model, numeric_mode, device)")
+    var binding = _binding(args, context)
+    return family_image_vendor(binding, "x_survx_rsf")
+
+
 def x_survx_rsf_operation(operation: Int, var args: PythonObject, context: PythonObject) raises -> PythonObject:
     if operation == RSF_DOOR_GET_PARAMS:
         return _rsf_get_params(args)
     if operation == RSF_DOOR_SET_PARAMS:
         return _rsf_set_params(args)
+    if operation == RSF_DOOR_VENDOR_USED:
+        return _rsf_vendor_used(args, context)
     classical_connect_numpy(context)
     if operation == RSF_DOOR_FIT:
         return _rsf_fit(args, context)

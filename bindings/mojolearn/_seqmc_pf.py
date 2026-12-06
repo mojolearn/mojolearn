@@ -7,7 +7,7 @@ bindings/seqmc_pf_door.mojo), which reads the filter, the model's parameters and
 GPU or the host cores and publishes the results. The model classes hold parameters only; nothing in them is called
 during a run.
 """
-from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, PF_FILTER, GET_PARAMS, SET_PARAMS
+from ._seqmc_door import CALL as _CALL, CONTEXT as _CONTEXT, PF_FILTER, GET_PARAMS, SET_PARAMS, VENDOR_USED
 from ._mode import CheckMixin as _CheckMixin
 from . import _digest_fields
 
@@ -283,6 +283,17 @@ class ParticleFilter:
         self
         """
         return _CALL(PF_FILTER, (self, data), _CONTEXT)
+
+    def vendor_used(self):
+        """The backend this model runs on.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` model or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the model's calls use.
+        """
+        return _CALL(VENDOR_USED, (self,), _CONTEXT)
 
     def get_params(self, deep=True):
         """Return the constructor parameters as a dictionary."""

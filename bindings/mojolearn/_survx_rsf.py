@@ -139,6 +139,22 @@ class RandomSurvivalForest(CheckMixin):
         """
         return _DOOR(4, (self, _PARAMS, params), _CONTEXT)
 
+    def vendor_used(self, *, numeric_mode=None):
+        """The backend this forest runs on.
+
+        Parameters
+        ----------
+        numeric_mode : {'identical', 'fast'}, optional
+            The mode of the calls asked about, as given to `fit` and `predict`; None is this installation's default.
+
+        Returns
+        -------
+        str
+            ``'cpu'`` for a ``device="cpu"`` forest or a CPU-only installation, otherwise this installation's
+            vendor (``'metal'``, ``'cuda'`` or ``'hip'``), read from the compiled binary the forest's calls use.
+        """
+        return _DOOR(5, (self, numeric_mode, self.device), _CONTEXT)
+
     def fit(self, X, y, *, numeric_mode=None):
         """Grow the forest.
 
