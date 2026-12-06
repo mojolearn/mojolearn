@@ -19,7 +19,9 @@ No other route slot is read by the kinds published here. No kernel is touched.
 Kinds (MEMBER_OP_NEW word [0]): 0 MiniBatchKMeans, 1 BisectingKMeans,
 2 MeanShift, 3 OPTICS (lane mf-member8: fit, export and import; the class
 has no predict; fit with fit_output MEMBER_OP_PREDICT writes the training
-labels, scikit-learn's fit_predict, lane cfix-d), 4 AffinityPropagation, 5 BayesianGaussianMixture.
+labels, scikit-learn's fit_predict, lane cfix-d), 4 AffinityPropagation, 5 BayesianGaussianMixture,
+6 Harmony, 7 SelfOrganizingMap, 8 FlowSOM (lane M-XCL, pass 3: their typed entry in
+`route.third`: the Harmony entry, or the FlowSOM entry for both 7 and 8).
 
 MEMBER_OP_NEW parameters (Float64 words):
   kind 0 MiniBatchKMeans (11 words, 13 + data with an array init): [0] 0,
@@ -92,7 +94,40 @@ MEMBER_OP_NEW parameters (Float64 words):
   per-row log likelihood (float32 rows x 1) and score `call.value` = the
   entry's float-float fold of the per-row log likelihoods over the row
   count, as the class's own `score`.
-A clusterer, not a classifier: `y` is not read, `classes` is 0.
+  kind 6 Harmony (lane M-XCL, pass 3; 20 words + three float64 tails):
+  [0] 6, [1] n_clusters (-1 None), [2] sigma, [3] alpha, [4] tau,
+  [5] block_size, [6] max_iter_harmony, [7] max_iter_kmeans,
+  [8] epsilon_cluster, [9] epsilon_harmony, [10] random_state as int64 BITS
+  (None 0), [11] theta mode (0 a number in [12], None packed 2.0; 1 a list),
+  [13] the theta list's count, [14] lamb mode (0 None, 1 a number in [15],
+  -1 estimating as None; 2 a list), [16] the lamb list's count,
+  [17] reference_values mode (-1 None, 0 one value in [18], 1 a list),
+  [19] its count; then the reference, theta and lamb lists' values, each
+  only in its list mode, in that order. FIT reads X and the batch in
+  `call.y` (one covariate: a vector of labels or the core's codes,
+  `call.classes` > 0; several: an n x c matrix of numbers, classes 0) and
+  runs `route.third` (core/harmony_api.mojo); fit_output TRANSFORM writes
+  the corrected embedding (fit_transform). Blocks by name: FAMILY the
+  centroids (k x d), FAMILY + 50 the embedding (n x d), + 51 R (n x k),
+  + 52 the objective (float64 1 x rounds), SCALARS [n_iter, converged,
+  n_clusters]. No predict, transform, import or block index.
+  kinds 7 SelfOrganizingMap / 8 FlowSOM (lane M-XCL; 27 words + data):
+  [0] kind, [1] xdim, [2] ydim, [3] rlen, [4] mst, [5] [6] alpha, [7] [8]
+  radius (-1, 0 for None), [9] distf (1 .. 4), [10] gaussian, [11] online,
+  [12] init (0 False, 1 True, 2 'pca', 3 'sample'), [13] initf 'pca',
+  [14] map (FlowSOM 1), [15] seed BITS, [16] seed given, [17] random_state
+  BITS, [18] random_state given, FlowSOM's [19] n_clusters, [20] K (-1
+  None), [21] H, [22] resample_proportion, [23] linkage code
+  (x_cluster/bodies.mojo LINK_*), [24] [25] the given codes' rows and
+  columns (0 none), [26] the importance count (-1 none); then the codes'
+  and the importance's float32 words. FIT / PREDICT run `route.third`
+  (core/flowsom_api.mojo); fit_output PREDICT writes labels_ (fit_predict).
+  Blocks by name: FAMILY the codes (m x d), FAMILY + 1 labels_ (the codes'
+  indices for SelfOrganizingMap, the metaclusters for FlowSOM), + 53
+  cluster_labels_, + 54 distances_, FlowSOM's + 55 metaclustering_, + 56
+  the consensus (m x m), + 57 the tree's edges ((m - 1) x 2), + 58 their
+  lengths, SCALARS [radius_, n_clusters_].
+A clusterer, not a classifier: `y` is not read (Harmony's batch aside), `classes` is 0.
 
 Views: X dense row-major host float32, BORROWED for the call (never copied:
 the kernel reads the caller's words, as the estimator's own door reads the
@@ -245,7 +280,17 @@ from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_store_ready,
     member_fold_index,
 )
-from core.cluster_member_words import member_words_f32_slots
+from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
+# lane M-XCL (pass 3): Harmony, SelfOrganizingMap and FlowSOM as kinds 6, 7, 8 (their typed entries in route.third;
+# the batch labels encoded by the core's one label encoder, per covariate, across the host's workers)
+from core.harmony_api import HarmonyDriver, HarmonyRequest, HarmonyResultSlot
+from core.flowsom_api import (
+    FlowsomDriver, FlowsomRequest, FlowsomResultSlot, FLOWSOM_SOM, FLOWSOM_FIT, FLOWSOM_MAP, FLOWSOM_INIT_SAMPLE,
+    FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN,
+)
+from core.member_labels import member_labels_encode
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_finite_scan import host_all_finite_f32
 from cluster.cluster_fit_door_run import meanshift_seed_features, affinity_similarity_square, affinity_preference_rows
 from cluster.cluster_fit_door_run import optics_precomputed_square, optics_fit_request
@@ -269,6 +314,21 @@ comptime _KIND_MEANSHIFT = 2
 comptime _KIND_OPTICS = 3
 comptime _KIND_AFFINITY = 4
 comptime _KIND_BGMM = 5
+# lane M-XCL (pass 3; C_LIBRARY_PASS3_SPEC.md 5.1 "XCLUSTER (25) new kinds"): Harmony, SelfOrganizingMap, FlowSOM
+comptime _KIND_HARMONY = 6
+comptime _KIND_SOM = 7
+comptime _KIND_FLOWSOM = 8
+comptime _HM_WORDS = 20
+comptime _SOM_WORDS = 27
+comptime _BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY + 50
+comptime _BLOCK_SOFT = MEMBER_BLOCK_FAMILY + 51
+comptime _BLOCK_OBJECTIVE = MEMBER_BLOCK_FAMILY + 52
+comptime _BLOCK_CODE_LABELS = MEMBER_BLOCK_FAMILY + 53
+comptime _BLOCK_DISTANCES = MEMBER_BLOCK_FAMILY + 54
+comptime _BLOCK_METACLUSTERS = MEMBER_BLOCK_FAMILY + 55
+comptime _BLOCK_CONSENSUS = MEMBER_BLOCK_FAMILY + 56
+comptime _BLOCK_MST_EDGES = MEMBER_BLOCK_FAMILY + 57
+comptime _BLOCK_MST_LENGTHS = MEMBER_BLOCK_FAMILY + 58
 # OPTICS (lane mf-member8): its five fitted arrays beside the labels.
 comptime _OPTICS_WORDS = 14
 comptime _BLOCK_OPTICS_CORE = MEMBER_BLOCK_FAMILY + 40
@@ -352,6 +412,21 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     # [batch, init mode, init size, high, low, since]; empty: none yet).
     var fit_loop: List[Float64]
     var stream: List[Float64]
+    # Harmony (kind 6; lane M-XCL, pass 3): the corrected embedding, the soft assignment R and the objective per
+    # round (`centers` holds the cluster centroids).
+    var embedding: List[Float32]
+    var soft: List[Float32]
+    var objective: List[Float64]
+    # SelfOrganizingMap / FlowSOM (kinds 7 / 8; lane M-XCL): each training row's code and distance, the codes'
+    # metaclusters, the consensus, the tree's edges and lengths, and the importance weights a predict maps with
+    # (`centers` holds the codes, `labels` labels_).
+    var code_labels: List[Int32]
+    var distances: List[Float32]
+    var metaclusters: List[Int32]
+    var consensus: List[Float32]
+    var edges: List[Int32]
+    var lengths: List[Float32]
+    var importance: List[Float32]
 
     def __init__(out self):
         self.generation = 0
@@ -381,6 +456,16 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.warm = List[Float32]()
         self.fit_loop = List[Float64]()
         self.stream = List[Float64]()
+        self.embedding = List[Float32]()
+        self.soft = List[Float32]()
+        self.objective = List[Float64]()
+        self.code_labels = List[Int32]()
+        self.distances = List[Float32]()
+        self.metaclusters = List[Int32]()
+        self.consensus = List[Float32]()
+        self.edges = List[Int32]()
+        self.lengths = List[Float32]()
+        self.importance = List[Float32]()
 
     def clear(mut self):
         self.fitted = False
@@ -403,6 +488,16 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
         self.hierarchy = List[Int32]()
         self.step = List[Float64]()
         self.warm = List[Float32]()
+        self.embedding = List[Float32]()
+        self.soft = List[Float32]()
+        self.objective = List[Float64]()
+        self.code_labels = List[Int32]()
+        self.distances = List[Float32]()
+        self.metaclusters = List[Int32]()
+        self.consensus = List[Float32]()
+        self.edges = List[Int32]()
+        self.lengths = List[Float32]()
+        self.importance = List[Float32]()
         # `fit_loop` and `stream` are NOT cleared here: a fit or a partial step clears the fitted blocks but the
         # door keeps fit_loop_ across partial steps and _partial_state across a fit (module note); `forget` clears
         # them when the slot is minted or released.
@@ -449,6 +544,12 @@ def _name(kind: Int) -> String:
         return "AffinityPropagation"
     if kind == _KIND_BGMM:
         return "BayesianGaussianMixture"
+    if kind == _KIND_HARMONY:
+        return "Harmony"
+    if kind == _KIND_SOM:
+        return "SelfOrganizingMap"
+    if kind == _KIND_FLOWSOM:
+        return "FlowSOM"
     return "an x_cluster estimator"
 
 
@@ -466,6 +567,10 @@ def _param_count(kind: Int) raises -> Int:
         return 7
     if kind == _KIND_BGMM:
         return 13
+    if kind == _KIND_HARMONY:
+        return _HM_WORDS
+    if kind == _KIND_SOM or kind == _KIND_FLOWSOM:
+        return _SOM_WORDS
     raise Error("member ABI: x_cluster member kind " + String(kind) + " is not published")
 
 
@@ -502,10 +607,28 @@ def _bgmm_offsets(w: _Words) -> List[Int]:
     return offsets^
 
 
+def _harmony_tail(w: _Words, which: Int) -> Int:
+    """The float64 tail words of Harmony's list `which` (0 theta, 1 lamb, 2 reference_values; module note, kind
+    6): its element count in its list mode, else 0. The tails follow the 20 words in the schema's parameter order:
+    reference_values, theta, lamb (the door's read order; each packed by its count_tail as it is read)."""
+    if which == 0:
+        return max(Int(w[13]), 0) if w[11] == 1.0 else 0
+    if which == 1:
+        return max(Int(w[16]), 0) if w[14] == 2.0 else 0
+    return max(Int(w[19]), 0) if w[17] == 1.0 else 0
+
+
 def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
     """The NEW word count of a published kind for these words: its scalar
     words, or (lane mf-clu6) those plus its data words."""
     var base = _param_count(kind)
+    if kind == _KIND_HARMONY and given >= base:
+        # its three float64 tails (theta, lamb, reference_values lists), each only in its list mode (lane M-XCL)
+        return base + _harmony_tail(w, 0) + _harmony_tail(w, 1) + _harmony_tail(w, 2)
+    if (kind == _KIND_SOM or kind == _KIND_FLOWSOM) and given >= base:
+        # the given initial codes' and the importance weights' float32 words (lane M-XCL)
+        return (base + member_words_f32_slots(Int(w[24]) * Int(w[25]))
+            + member_words_f32_slots(max(Int(w[26]), 0)))
     if given <= base:
         return base
     if kind == _KIND_MINIBATCH and given >= _MB_DATA:
@@ -1588,6 +1711,403 @@ def _centers_query(slot: _Slot, call: _Call, query: Int) raises:
         _copy_i32(destination, result.storage[0].labels, rows)
 
 
+# ---------------------------------------------------------------- Harmony (kind 6; lane M-XCL, pass 3)
+def _column_bytes(y: MemberMatrix, cc: Int) -> List[UInt8]:
+    """Column `cc` of a dense host n x c batch (any element width) as one contiguous vector, gathered over row
+    chunks across the host's workers (one copy, once per covariate per fit; the Python door copies each covariate's
+    codes once too, bindings/harmony_native_door.mojo:114)."""
+    var n = y.rows
+    var element = y.element_bytes()
+    var words = List[UInt8](length=max(n * element, 1), fill=UInt8(0))
+    var src = y.data
+    var dst = Int(words.unsafe_ptr())
+    var cols = y.cols
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _rows(t: Int) {imm src, imm dst, imm cols, imm cc, imm element, imm n, imm chunk}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for r in range(lo, hi):  # native gather: this task's rows of one batch column
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + r * element),
+                src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + (r * cols + cc) * element),
+                count=element)
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    return words^
+
+
+def _harmony_fit(slot: _Slot, call: _Call) raises:
+    """`Harmony.fit(X, batch)` (fit_output TRANSFORM: fit_transform's embedding), the Python door's UNPACK and RUN
+    (bindings/harmony_native_door.mojo `harmony_fit`), read for read, from the NEW words (module note, kind 6) and
+    the batch in `call.y`: one covariate as a vector of labels (numbers, or the codes the core encoded from numeric
+    or TEXT labels: `call.classes` > 0), several as an n x c matrix of numbers (classes 0). Each covariate is
+    encoded by the core's label encoder (np.unique's order, as the door's `classical_encode_labels`); the entry is
+    `route.third` (core/harmony_api.mojo `HarmonyDriver.fit`). Once per fit."""
+    var kind = slot[].kind
+    _whole_x(call, kind)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: Harmony takes no sample_weight")
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var output = call[].fit_output
+    if output == MEMBER_OP_TRANSFORM:
+        _destination(call, n, d, MEMBER_F32, "the embedding buffer")
+    elif output != 0:
+        member_unsupported(_name(kind), output)
+    if not call[].route.has_third:
+        raise Error("member ABI: a Harmony member's route holds no Harmony entry")
+    if n < 2 or d < 1:
+        raise Error("ValueError: Harmony: X must have at least two rows and one column")
+    var y = call[].y
+    if not y.given():
+        raise Error("TypeError: Harmony.fit() missing 1 required positional argument: 'batch'")
+    if y.home == MEMBER_HOME_DEVICE or y.stride != y.cols or y.offset != 0:
+        raise Error("TypeError: a Harmony member reads the batch as a dense host view")
+    var coded = call[].classes > 0
+    var w = slot[].words.unsafe_ptr()
+    # the reference values (R harmony's reference_values; the door reads them before the labels): word 17 -1 none,
+    # 0 one value (word 18), 1 a list (its count in word 19, its values in the third tail)
+    var ref_mode = Int(w[17])
+    var has_ref = ref_mode >= 0
+    var refs = List[Float64]()
+    if ref_mode == 0:
+        refs.append(w[18])
+    elif ref_mode == 1:
+        for r in range(_harmony_tail(w, 2)):  # small-loop(the reference values given)
+            refs.append(w[_HM_WORDS + r])
+    if has_ref and coded:
+        raise Error("NotImplementedError: mojolearn core C API: Harmony reference_values with the batch given as "
+            + "class codes or text labels is not served yet (the member reads the codes, not the labels; owed: the "
+            + "class table handed to the member); pass the batch as numbers (classes 0)")
+    # one covariate (a vector), or several (an n x c matrix of numbers, one column each)
+    var c = 1
+    var labels_n = y.rows * y.cols
+    if y.rows > 1 and y.cols > 1:
+        if coded:
+            raise Error("ValueError: mojolearn core C API: several Harmony batch covariates are numbers, one column "
+                + "each (classes 0); class codes are one covariate")
+        c = y.cols
+        labels_n = y.rows
+    var codes = List[Int32](length=c * n, fill=Int32(0))
+    var offsets = List[Int32](length=c, fill=Int32(0))
+    var levels = List[Int](length=c, fill=0)
+    var reflev = List[Int32]()
+    var nb = 0
+    for cc in range(c):  # small-loop(covariates: one label encoding per batch covariate)
+        var column = List[UInt8]()
+        var view = MemberMatrix(y.data, labels_n, 1, y.dtype)
+        if c > 1:
+            column = _column_bytes(y, cc)
+            view = MemberMatrix(Int(column.unsafe_ptr()), labels_n, 1, y.dtype)
+        var covariate = List[Int32]()
+        var classes = member_labels_encode(view, "Harmony", covariate)
+        _ = len(column)  # the gathered column is read through `view` above
+        if labels_n != n:
+            raise Error("ValueError: Harmony: batch has " + String(labels_n) + " labels for " + String(n) + " rows")
+        unsafe_memcpy(dest=codes.unsafe_ptr() + cc * n, src=covariate.unsafe_ptr(), count=n)
+        var count = classes.count()
+        offsets[cc] = Int32(nb)
+        levels[cc] = count
+        nb += count
+        if has_ref:
+            for g in range(count):  # small-loop(levels: this covariate's labels against the reference values)
+                var value = (bitcast[DType.float64](classes.words[g]) if classes.dtype == MEMBER_F64
+                             else Float64(bitcast[DType.int64](classes.words[g])))
+                var hit = Int32(0)
+                for r in range(len(refs)):  # small-loop(the reference values given)
+                    if refs[r] == value:
+                        hit = Int32(1)
+                reflev.append(hit)
+    if has_ref:
+        var any_ref = False
+        for q in range(nb):  # small-loop(levels: is any level a reference)
+            any_ref = any_ref or reflev[q] != 0
+        if not any_ref:
+            raise Error("ValueError: Harmony: reference_values matches no batch label")
+    # theta (word 11: 0 a number in word 12, None packed as 2.0; 1 a list, the first tail), then lamb (word 14: 0
+    # None, 1 a number in word 15 (-1 estimates), 2 a list, the second tail), the door's order and words
+    var theta_at = _HM_WORDS + _harmony_tail(w, 2)
+    var theta_c = List[Float64](length=c, fill=w[12])
+    if w[11] == 1.0:
+        if _harmony_tail(w, 0) != c:
+            raise Error("ValueError: Harmony: theta must be a number or one number per batch covariate")
+        for cc in range(c):  # small-loop(covariates: one theta each)
+            theta_c[cc] = w[theta_at + cc]
+    var lamb_mode = Int(w[14])
+    var lamb_est = lamb_mode == 0 or (lamb_mode == 1 and w[15] == -1.0)
+    var alpha = w[3]
+    if lamb_est and not (alpha > 0.0):
+        raise Error("ValueError: Harmony: alpha must be positive")
+    var lamb_c = List[Float64](length=c, fill=0.0 - alpha)
+    if not lamb_est:
+        if lamb_mode == 2:
+            if _harmony_tail(w, 1) != c:
+                raise Error("ValueError: Harmony: lamb must be a number or one number per batch covariate")
+            var lamb_at = theta_at + _harmony_tail(w, 0)
+            for cc in range(c):  # small-loop(covariates: one lamb each)
+                lamb_c[cc] = w[lamb_at + cc]
+        else:
+            for cc in range(c):  # small-loop(covariates: one lamb each)
+                lamb_c[cc] = w[15]
+    var theta = List[Float64]()
+    var lamb = List[Float64]()
+    for cc in range(c):  # small-loop(covariates: their levels' parameters)
+        if theta_c[cc] < 0.0:
+            raise Error("ValueError: Harmony: theta must be non-negative")
+        if not lamb_est and not (lamb_c[cc] > 0.0):
+            raise Error("ValueError: Harmony: lamb must be positive, or None to estimate it from alpha")
+        for _ in range(levels[cc]):  # small-loop(levels: one parameter per batch level)
+            theta.append(theta_c[cc])
+            lamb.append(lamb_c[cc])
+    # n_clusters (word 1; -1 None: harmonypy's min(round(N / 30), 100), Python's round half to even, at least one)
+    var k = 0
+    if w[1] < 0.0:
+        var whole = n // 30
+        var twice_rest = 2 * (n - whole * 30)
+        if twice_rest > 30 or (twice_rest == 30 and whole % 2 == 1):
+            whole += 1
+        k = max(1, min(whole, 100))
+    else:
+        k = Int(w[1])
+    if k < 1 or k > n:
+        raise Error("ValueError: Harmony: n_clusters must be in [1, n_samples]")
+    var sigma = w[2]
+    var tau = w[4]
+    var block_size = w[5]
+    var max_iter_harmony = Int(w[6])
+    var max_iter_kmeans = Int(w[7])
+    if not (sigma > 0.0):
+        raise Error("ValueError: Harmony: sigma must be positive")
+    if tau < 0.0:
+        raise Error("ValueError: Harmony: tau must be non-negative")
+    if not (block_size > 0.0 and block_size <= 1.0):
+        raise Error("ValueError: Harmony: block_size must be in (0, 1]")
+    if max_iter_harmony < 1 or max_iter_kmeans < 1:
+        raise Error("ValueError: Harmony: max_iter_harmony and max_iter_kmeans must be positive")
+    var request = HarmonyRequest(call[].x.data, Int(codes.unsafe_ptr()), Int(offsets.unsafe_ptr()),
+        Int(theta.unsafe_ptr()), Int(lamb.unsafe_ptr()), Int(reflev.unsafe_ptr()) if has_ref else 0, n, d, k, c, nb,
+        max_iter_harmony, max_iter_kmeans, Int(bitcast[DType.int64](w[10])), sigma, tau, block_size, w[8], w[9])
+    var result = HarmonyResultSlot()
+    HarmonyDriver(call[].route.third.call).fit(request, result)
+    _ = len(codes)  # the request's words are read through their addresses above
+    _ = len(offsets)
+    _ = len(theta)
+    _ = len(lamb)
+    _ = len(reflev)
+    slot[].clear()
+    swap(slot[].centers, result.storage[0].y)
+    swap(slot[].embedding, result.storage[0].z_corr)
+    swap(slot[].soft, result.storage[0].r)
+    swap(slot[].objective, result.storage[0].objective)
+    var scalars: List[Float64] = [Float64(result.storage[0].n_iter), 1.0 if result.storage[0].converged else 0.0,
+        Float64(k)]
+    slot[].scalars = scalars^
+    slot[].features = d
+    slot[].fitted = True
+    if output == MEMBER_OP_TRANSFORM:
+        _copy_f32(call[].dst.data, slot[].embedding, n * d)
+
+
+# ---------------------------------------------------------------- SelfOrganizingMap / FlowSOM (kinds 7 / 8)
+def _som_fit(slot: _Slot, call: _Call) raises:
+    """`SelfOrganizingMap.fit` / `FlowSOM.fit` (fit_output PREDICT: fit_predict), the Python door's `_som_unpack`
+    and RUN (bindings/flowsom_native_door.mojo `som_fit`, `flowsom_fit`) from the NEW words (module note, kinds 7
+    and 8): the refusals that read X (its size, the grid against the rows, the given codes' shape, the importance
+    count) here in the door's order, the parameters' own refusals at the schema's stages before. The entry is
+    `route.third` (core/flowsom_api.mojo `FlowsomDriver.run`: FLOWSOM_SOM or FLOWSOM_FIT). Once per fit."""
+    var kind = slot[].kind
+    var flowsom = kind == _KIND_FLOWSOM
+    var owner = _name(kind)
+    _whole_x(call, kind)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: " + owner + " takes no sample_weight")
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var output = call[].fit_output
+    if output == MEMBER_OP_PREDICT:
+        _destination(call, n, 1, MEMBER_I32, "the label buffer")
+    elif output != 0:
+        member_unsupported(owner, output)
+    if not call[].route.has_third:
+        raise Error("member ABI: a " + owner + " member's route holds no FlowSOM entry")
+    if n < 1 or d < 1:
+        raise Error("ValueError: " + owner + ": X must have at least one row and one column")
+    var w = slot[].words.unsafe_ptr()
+    var xdim = Int(w[1])
+    var ydim = Int(w[2])
+    var m = xdim * ydim
+    if flowsom and m < 2:
+        raise Error("ValueError: FlowSOM: xdim * ydim must be at least 2 (the metaclustering clusters the codes)")
+    # init (word 12: 0 False, 1 True, 2 'pca', 3 'sample') with initf (word 13: 1 'pca'), then the given codes
+    var init_code = Int(w[12])
+    var init = FLOWSOM_INIT_SAMPLE
+    if init_code == 1:
+        if w[13] == 0.0:
+            raise Error("ValueError: " + owner + ": init=True needs initf; R's default Initialize_KWSP is not built: "
+                + "pass initf='pca', init='pca' or init=False")
+        init = FLOWSOM_INIT_PCA
+    elif init_code == 2:
+        init = FLOWSOM_INIT_PCA
+    var codes_rows = Int(w[24])
+    var codes_cols = Int(w[25])
+    var codes = List[Float32]()
+    if codes_rows > 0:
+        if init != FLOWSOM_INIT_SAMPLE or init_code == 3:
+            raise Error("ValueError: " + owner + ": codes are the initialization; leave init at False")
+        if codes_rows != m or codes_cols != d:
+            raise Error("ValueError: " + owner + ": codes must have shape (xdim * ydim, n_features)")
+        codes = member_words_take_f32(Int(w), _SOM_WORDS, codes_rows * codes_cols)
+        init = FLOWSOM_INIT_GIVEN
+    if init == FLOWSOM_INIT_SAMPLE and m > n:
+        raise Error("ValueError: " + owner + ": xdim * ydim must not exceed n_samples when the codes start from rows "
+            + "of X (pass init='pca' or codes)")
+    if init == FLOWSOM_INIT_PCA and n < 2:
+        raise Error("ValueError: " + owner + ": the PCA initialization needs at least two rows")
+    var importance = List[Float32]()
+    var weights = Int(w[26])
+    if weights >= 0:
+        if weights != d:
+            raise Error("ValueError: " + owner + ": importance must hold one positive weight per feature")
+        importance = member_words_take_f32(Int(w), _SOM_WORDS + member_words_f32_slots(codes_rows * codes_cols), d)
+        for f in range(d):  # small-loop(features: one weight each, the parameter's own words)
+            if not (importance[f] > Float32(0)) or importance[f] == Float32.MAX * Float32(2):
+                raise Error("ValueError: " + owner + ": importance must hold one positive weight per feature")
+    var mapped = True if flowsom else w[14] != 0.0
+    if output == MEMBER_OP_PREDICT and not mapped:
+        raise Error("NotImplementedError: mojolearn core C API: SelfOrganizingMap.fit_predict with map=False is "
+            + "None in Python, which a C output has no form for: fit with map=True, or call fit")
+    # seed (word 15, given: word 16) or its alias random_state (word 17, given: word 18), one mechanism; None is 0
+    if w[16] != 0.0 and w[18] != 0.0:
+        raise Error("ValueError: " + owner + ": give seed or random_state, not both (they are one parameter)")
+    var seed = Int(bitcast[DType.int64](w[15])) if w[16] != 0.0 else (
+        Int(bitcast[DType.int64](w[17])) if w[18] != 0.0 else 0)
+    var n_clusters = 0
+    var k_inner = 0
+    var reps = 0
+    var ms = 0
+    var linkage = 0
+    if flowsom:
+        n_clusters = Int(w[19])
+        if n_clusters > m:
+            raise Error("ValueError: FlowSOM: n_clusters must not exceed xdim * ydim (the codes are clustered)")
+        k_inner = n_clusters if w[20] < 0.0 else Int(w[20])
+        reps = Int(w[21])
+        # Python flowsom / ConsensusClusterPlus: int(m * proportion) codes per repetition
+        ms = Int(Float64(m) * w[22])
+        if ms < 2 or ms < k_inner:
+            raise Error("ValueError: FlowSOM: each repetition draws int(xdim * ydim * resample_proportion) = "
+                + String(ms) + " codes, fewer than 2 or than K = " + String(k_inner))
+        linkage = Int(w[23])
+    var request = FlowsomRequest(call[].x.data, Int(codes.unsafe_ptr()) if len(codes) > 0 else 0,
+        Int(importance.unsafe_ptr()) if len(importance) > 0 else 0, 0, n, d, xdim, ydim, Int(w[3]), Int(w[4]),
+        Int(w[9]), Int(w[10]), Int(w[11]), init, seed, 1 if mapped else 0, n_clusters, k_inner, reps, ms, linkage, m,
+        w[5], w[6], w[7], w[8])
+    var result = FlowsomResultSlot()
+    FlowsomDriver(call[].route.third.call).run(FLOWSOM_FIT if flowsom else FLOWSOM_SOM, request, result)
+    _ = len(codes)  # read through the request's addresses above
+    slot[].clear()
+    swap(slot[].centers, result.storage[0].codes)
+    swap(slot[].importance, importance)
+    if mapped:
+        swap(slot[].code_labels, result.storage[0].labels)
+        swap(slot[].distances, result.storage[0].dist)
+    if flowsom:
+        swap(slot[].labels, result.storage[0].meta_labels)
+        swap(slot[].metaclusters, result.storage[0].meta)
+        swap(slot[].consensus, result.storage[0].consensus)
+        # the tree's m - 1 edges in the order Prim added them: (parent, node) and the euclidean length (the door's
+        # PACK, bindings/flowsom_native_door.mojo:349-356)
+        slot[].edges = List[Int32](capacity=2 * (m - 1))
+        slot[].lengths = List[Float32](capacity=m - 1)
+        for s in range(1, m):  # driver-loop: over the codes, one tree edge per code after the first
+            var node = Int(result.storage[0].order[s])
+            slot[].edges.append(result.storage[0].parent[node])
+            slot[].edges.append(Int32(node))
+            slot[].lengths.append(result.storage[0].lengths[node])
+    elif mapped:
+        slot[].labels = slot[].code_labels.copy()  # labels_ is cluster_labels_ (the door sets both)
+    var scalars: List[Float64] = [result.storage[0].radius, Float64(n_clusters)]
+    slot[].scalars = scalars^
+    slot[].features = d
+    slot[].fitted = True
+    if output == MEMBER_OP_PREDICT:
+        _copy_i32(call[].dst.data, slot[].labels, n)
+
+
+def _som_predict(slot: _Slot, call: _Call) raises:
+    """`SelfOrganizingMap.predict` (each row's nearest code) / `FlowSOM.predict` (its code's metacluster): the
+    door's `_predict_run` (bindings/flowsom_native_door.mojo:363-418) on the state's codes, its distf and importance
+    words (FLOWSOM_MAP on `route.third`). Once per call."""
+    var kind = slot[].kind
+    var owner = _name(kind)
+    if not slot[].fitted:
+        raise Error("RuntimeError: this estimator is not fitted yet")
+    _whole_x(call, kind)
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var m = len(slot[].centers) // slot[].features if slot[].features > 0 else 0
+    if d != slot[].features:
+        raise Error("ValueError: " + owner + ": X has " + String(d) + " features, the codes " + String(slot[].features))
+    var flowsom = kind == _KIND_FLOWSOM
+    if flowsom and len(slot[].metaclusters) != m:
+        raise Error("ValueError: FlowSOM: metaclustering_ must hold one label per code")
+    _destination(call, n, 1, MEMBER_I32, "the label buffer")
+    var request = FlowsomRequest(call[].x.data, Int(slot[].centers.unsafe_ptr()),
+        Int(slot[].importance.unsafe_ptr()) if len(slot[].importance) > 0 else 0,
+        Int(slot[].metaclusters.unsafe_ptr()) if flowsom else 0, n, d, m, 1, 1, 1, Int(slot[].words[9]), 0, 0, 0, 0,
+        1, 0, 0, 0, 0, 0, m, 0.0, 0.0, 0.0, 0.0)
+    var result = FlowsomResultSlot()
+    FlowsomDriver(call[].route.third.call).run(FLOWSOM_MAP, request, result)
+    if flowsom:
+        _copy_i32(call[].dst.data, result.storage[0].meta_labels, n)
+    else:
+        _copy_i32(call[].dst.data, result.storage[0].labels, n)
+
+
+def _new_kind_export(slot: _Slot, call: _Call, block: Int) raises:
+    """A fitted block of Harmony / SelfOrganizingMap / FlowSOM, by name (module note; these classes have no save,
+    so no import and no index order)."""
+    var kind = slot[].kind
+    var d = slot[].features
+    var n = len(slot[].labels)
+    if block == _BLOCK_CENTERS:
+        call[].dst = _f32_view(slot[].centers, len(slot[].centers) // d if d > 0 else 0, d)
+    elif block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif kind == _KIND_HARMONY and block == _BLOCK_EMBEDDING:
+        call[].dst = _f32_view(slot[].embedding, len(slot[].embedding) // d if d > 0 else 0, d)
+    elif kind == _KIND_HARMONY and block == _BLOCK_SOFT:
+        var k = Int(slot[].scalars[2]) if len(slot[].scalars) > 2 else 0
+        call[].dst = _f32_view(slot[].soft, len(slot[].soft) // k if k > 0 else 0, k)
+    elif kind == _KIND_HARMONY and block == _BLOCK_OBJECTIVE:
+        var count = len(slot[].objective)
+        call[].dst = MemberMatrix(Int(slot[].objective.unsafe_ptr()) if count > 0 else 0, 1 if count > 0 else 0,
+            count, MEMBER_F64)
+    elif kind != _KIND_HARMONY and block == _BLOCK_LABELS:
+        call[].dst = _i32_view(slot[].labels, 1, n)
+    elif kind != _KIND_HARMONY and block == _BLOCK_CODE_LABELS:
+        call[].dst = _i32_view(slot[].code_labels, 1, len(slot[].code_labels))
+    elif kind != _KIND_HARMONY and block == _BLOCK_DISTANCES:
+        call[].dst = _f32_view(slot[].distances, 1, len(slot[].distances))
+    elif kind == _KIND_FLOWSOM and block == _BLOCK_METACLUSTERS:
+        call[].dst = _i32_view(slot[].metaclusters, 1, len(slot[].metaclusters))
+    elif kind == _KIND_FLOWSOM and block == _BLOCK_CONSENSUS:
+        var m = len(slot[].metaclusters)
+        call[].dst = _f32_view(slot[].consensus, m, m)
+    elif kind == _KIND_FLOWSOM and block == _BLOCK_MST_EDGES:
+        call[].dst = _i32_view(slot[].edges, len(slot[].edges) // 2, 2)
+    elif kind == _KIND_FLOWSOM and block == _BLOCK_MST_LENGTHS:
+        call[].dst = _f32_view(slot[].lengths, 1, len(slot[].lengths))
+    else:
+        raise Error("member ABI: a " + _name(kind) + " member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 0
+
+
 # ---------------------------------------------------------------- fitted blocks
 def _block_count(kind: Int) -> Int:
     if kind == _KIND_AFFINITY:
@@ -1652,6 +2172,12 @@ def _export(slot: _Slot, call: _Call) raises:
         return
     if kind == _KIND_OPTICS:
         _optics_export(slot, call)
+        return
+    if kind == _KIND_HARMONY or kind == _KIND_SOM or kind == _KIND_FLOWSOM:
+        if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+            raise Error("member ABI: a " + _name(kind) + " member exports its blocks by name only (the class has no "
+                + "save, so no index order)")
+        _new_kind_export(slot, call, block)
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_at(kind, block)
@@ -1720,6 +2246,8 @@ def _import(slot: _Slot, call: _Call) raises:
     if kind == _KIND_OPTICS:
         _optics_import(slot, call)
         return
+    if kind == _KIND_HARMONY or kind == _KIND_SOM or kind == _KIND_FLOWSOM:
+        raise Error("member ABI: a " + _name(kind) + " member has no import (the class has no save / load)")
     var block = call[].block
     if block == _BLOCK_CENTERS:
         _release_resident(slot, call)
@@ -1779,6 +2307,11 @@ def _capabilities(kind: Int) -> Int:
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
     if kind == _KIND_MEANSHIFT or kind == _KIND_AFFINITY:
         return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    if kind == _KIND_HARMONY:
+        # lane M-XCL: fit (fit_transform its fit output) and export by name; its y is the batch; no save, no import
+        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT
+    if kind == _KIND_SOM or kind == _KIND_FLOWSOM:
+        return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y
     var bgmm = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE_SAMPLES
         | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
     if kind == _KIND_BGMM:
@@ -1992,6 +2525,10 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
                 call[].out_dtype = MEMBER_F32
             elif (op == MEMBER_OP_PREDICT_PROBA or op == MEMBER_OP_SCORE_SAMPLES) and which == _KIND_BGMM:
                 call[].out_dtype = MEMBER_F32
+            elif op == MEMBER_OP_TRANSFORM and which == _KIND_HARMONY:
+                # Harmony's fit_transform: the corrected embedding, X's width (lane M-XCL)
+                call[].out_cols = call[].x.cols
+                call[].out_dtype = MEMBER_F32
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     var kind = slot[].kind
@@ -2021,6 +2558,12 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         _bisect_fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and kind == _KIND_BISECT:
         _bisect_predict(slot, call)
+    elif operation == MEMBER_OP_FIT and kind == _KIND_HARMONY:
+        _harmony_fit(slot, call)
+    elif operation == MEMBER_OP_FIT and (kind == _KIND_SOM or kind == _KIND_FLOWSOM):
+        _som_fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT and (kind == _KIND_SOM or kind == _KIND_FLOWSOM):
+        _som_predict(slot, call)
     elif operation == MEMBER_OP_FIT and kind == _KIND_BGMM:
         _bgmm_fit(slot, call)
     elif kind == _KIND_BGMM and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA

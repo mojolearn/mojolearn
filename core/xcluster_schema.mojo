@@ -369,3 +369,57 @@ def bgmm_warm_start_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         return
     _bgmm_head(words)
     schema_word_put(words, _BG_HEAD + 4, 2.0)
+
+
+# ---- SelfOrganizingMap / FlowSOM (x_cluster kinds 7 / 8; lane M-XCL): the given codes and the importance weights
+
+
+comptime _SOM_CODES_WORD = 24
+comptime _SOM_IMPORTANCE_WORD = 26
+comptime _SOM_DATA = 27
+
+
+def som_codes_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                   validate: Bool) raises:
+    """`codes` (R FlowSOM's initial codes): None packs nothing (words 24 / 25 stay 0); a 2-D array (the door's
+    `admit_f32(codes, 2, "codes")`) its rows and columns in words 24 / 25 and its float32 words first after the 27
+    words (bindings/flowsom_native_door.mojo:203-213; the member refuses it with init other than False and a shape
+    other than (xdim * ydim, n_features) at fit, in the door's order)."""
+    var value = finals[at].copy()
+    if value.kind == SCHEMA_VALUE_NONE:
+        return
+    if _matrix_refused(e, value, validate, "codes"):
+        return
+    schema_word_put(words, _SOM_CODES_WORD, Float64(len(value.numbers) // value.cols))
+    schema_word_put(words, _SOM_CODES_WORD + 1, Float64(value.cols))
+    if len(words) != _SOM_DATA:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "'s codes words start at word " + String(_SOM_DATA)
+            + ", the packed words hold " + String(len(words)))
+    _append_f32(words, value)
+
+
+def som_importance_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                        validate: Bool) raises:
+    """`importance` (one positive weight per feature): None packs nothing (word 26 stays the fixed -1); a vector
+    (the door's `admit_f32(importance, 1, "importance")`: 1-D, not empty) its count in word 26 and its float32 words
+    after the codes' (the member refuses a count other than X's width or a weight that is not positive and finite
+    at fit, bindings/flowsom_native_door.mojo:219-231)."""
+    var value = finals[at].copy()
+    if value.kind == SCHEMA_VALUE_NONE:
+        return
+    var rank = _rank(value)
+    if rank < 0:
+        _ = schema_hook_refuse(validate, _forms_text(e, "importance", value))
+        return
+    if rank != 1:
+        _ = schema_hook_refuse(validate, "mojolearn: importance must be 1-D, got " + String(rank) + "-D shape "
+            + _shape_text(value))
+        return
+    if len(value.numbers) == 0:
+        _ = schema_hook_refuse(validate, _empty_text("importance", value))
+        return
+    if len(words) < _SOM_DATA:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "'s importance words follow word " + String(_SOM_DATA)
+            + ", the packed words hold " + String(len(words)))
+    schema_word_put(words, _SOM_IMPORTANCE_WORD, Float64(len(value.numbers)))
+    _append_f32(words, value)

@@ -24,7 +24,9 @@ slots are the ones each family's Python door fills (cited per family below):
   XCLUSTER 25          entry kmeans_variants_host_v1, flags VARIANTS_CAPABILITIES;   kmeans_variants_device_v1 ...
                        second cluster_centroid_fit_host_v1 (MeanShift, AffinityPropagation);
                        third optics_fit_host_v1 (OPTICS, kind 3) or bgmm_native_host_v1 (BayesianGaussianMixture,
-                       kind 5): THE KIND DECIDES THE THIRD SLOT (bindings/member_xcluster_boundary_door.mojo:107-139,
+                       kind 5), harmony_host_v1 (Harmony, kind 6), flowsom_host_v1 (SelfOrganizingMap 7, FlowSOM 8;
+                       lane M-XCL, pass 3: the entries bindings/harmony_native_door.mojo / flowsom_native_door.mojo
+                       connect): THE KIND DECIDES THE THIRD SLOT (bindings/member_xcluster_boundary_door.mojo:107-139,
                        :369-373, :469-475)
   MIXTURE 26           entry gmm_native_host_v1, flags MIXTURE_NATIVE_CAPABILITIES   gmm_native_device_v1
                        (bindings/member_mixture_boundary_door.mojo:94-98)
@@ -135,6 +137,14 @@ from x_cluster.optics_fit_device import optics_fit_device_v1
 from core.bgmm_native_api import BGMM_NATIVE_COUNT
 from x_cluster.bgmm_native_host import bgmm_native_host_v1
 from x_cluster.bgmm_native_device import bgmm_native_device_v1
+# lane M-XCL (pass 3): Harmony (kind 6), SelfOrganizingMap (7) and FlowSOM (8): their typed entries in the third slot
+# (the x_cluster images' `harmony_native_api_v1` / `flowsom_native_api_v1` tables' one entry each)
+from core.harmony_api import HARMONY_COUNT
+from x_cluster.harmony_host import harmony_host_v1
+from x_cluster.harmony_device import harmony_device_v1
+from core.flowsom_api import FLOWSOM_COUNT
+from x_cluster.flowsom_host import flowsom_host_v1
+from x_cluster.flowsom_device import flowsom_device_v1
 # Mixture (26)
 from mixture.mixture_member import mixture_member_v2
 from core.mixture_native_api import GmmDriver, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_COUNT
@@ -191,6 +201,9 @@ comptime FAM2D_KIND_ANY = -2
 # The XCluster kinds whose third slot differs (x_cluster/xcluster_member.mojo:241, :243 `_KIND_OPTICS`, `_KIND_BGMM`).
 comptime _XCLUSTER_KIND_OPTICS = 3
 comptime _XCLUSTER_KIND_BGMM = 5
+comptime _XCLUSTER_KIND_HARMONY = 6
+comptime _XCLUSTER_KIND_SOM = 7
+comptime _XCLUSTER_KIND_FLOWSOM = 8
 # The Density kinds (dbscan/density_member.mojo: 0 KernelDensity, 1 DBSCAN).
 comptime _DENSITY_KIND_KDE = 0
 comptime _DENSITY_KIND_DBSCAN = 1
@@ -291,6 +304,12 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         elif kind == _XCLUSTER_KIND_BGMM:
             route.third = EntryRef(bgmm_native_host_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
             route.has_third = True
+        elif kind == _XCLUSTER_KIND_HARMONY:
+            route.third = EntryRef(harmony_host_v1, entry_ref_word(m, v, HARMONY_COUNT))
+            route.has_third = True
+        elif kind == _XCLUSTER_KIND_SOM or kind == _XCLUSTER_KIND_FLOWSOM:
+            route.third = EntryRef(flowsom_host_v1, entry_ref_word(m, v, FLOWSOM_COUNT))
+            route.has_third = True
     elif family == MEMBER_FAMILY_MIXTURE:
         route.entry = EntryRef(gmm_native_host_v1, entry_ref_word(m, v, MIXTURE_NATIVE_COUNT))
         route.flags = GmmDriver(route.entry.call).metadata(MIXTURE_NATIVE_CAPABILITIES)
@@ -364,6 +383,12 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
             route.has_third = True
         elif kind == _XCLUSTER_KIND_BGMM:
             route.third = EntryRef(bgmm_native_device_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
+            route.has_third = True
+        elif kind == _XCLUSTER_KIND_HARMONY:
+            route.third = EntryRef(harmony_device_v1, entry_ref_word(m, v, HARMONY_COUNT))
+            route.has_third = True
+        elif kind == _XCLUSTER_KIND_SOM or kind == _XCLUSTER_KIND_FLOWSOM:
+            route.third = EntryRef(flowsom_device_v1, entry_ref_word(m, v, FLOWSOM_COUNT))
             route.has_third = True
     elif family == MEMBER_FAMILY_MIXTURE:
         route.entry = EntryRef(gmm_native_device_v1, entry_ref_word(m, v, MIXTURE_NATIVE_COUNT))
