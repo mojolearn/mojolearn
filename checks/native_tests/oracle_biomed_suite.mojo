@@ -260,16 +260,19 @@ def _path(c: OracleCase) raises -> List[List[Float64]]:
     spec.l1_ratio = c.real("L1_RATIO", 0.5)
     spec.alpha_min_ratio = c.real("ALPHA_MIN_RATIO", -1.0)
     spec.n_alphas = c.word("R", 1)
-    spec.precision = 1.0e-10
+    # the reference's settings as the fixture records them (scikit-survival's tol, max_iter, normalize)
+    spec.tol = c.real("TOL", 1.0e-7)
+    spec.max_iter = c.word("MAX_ITER", 100000)
+    spec.normalize = c.word("NORMALIZE", 0) != 0
     var given = cox_path_host(F64P(unsafe_from_address=Int(x.unsafe_ptr())), F64P(unsafe_from_address=Int(t.unsafe_ptr())),
                               F64P(unsafe_from_address=Int(e.unsafe_ptr())), F64P(unsafe_from_address=Int(w.unsafe_ptr())),
                               I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
-                              F64P(unsafe_from_address=Int(entry.unsafe_ptr())), False, n, p, factor, alphas, spec)
+                              F64P(unsafe_from_address=Int(entry.unsafe_ptr())), False, n, p, factor, alphas, spec, True)
     var grid = cox_path_host(F64P(unsafe_from_address=Int(x.unsafe_ptr())), F64P(unsafe_from_address=Int(t.unsafe_ptr())),
                              F64P(unsafe_from_address=Int(e.unsafe_ptr())), F64P(unsafe_from_address=Int(w.unsafe_ptr())),
                              I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
                              F64P(unsafe_from_address=Int(entry.unsafe_ptr())), False, n, p, factor, List[Float64](),
-                             spec)
+                             spec, True)
     _ = len(x)
     _ = len(t)
     _ = len(e)

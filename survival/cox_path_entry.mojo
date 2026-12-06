@@ -11,23 +11,25 @@ THE OPERATION: 0 cox_elastic_net_path (the only one). THE REQUEST (addresses bor
              7 penalty_factor (p; 0 none: all 1), then the outputs, each `n_alphas` rows: 8 alphas_ (r),
              9 coef_path (r x p), 10 deviance_ratio (r), 11 log_likelihood (r), 12 n_iter (r), 13 n_nonzero (r),
              14 converged (r)
-  ints:      0 n, 1 p, 2 g, 3 n_alphas (the outputs' capacity), 4 ties (0 efron, 1 breslow), 5 max_steps
-  floats:    0 alpha_min_ratio (<= 0: 'auto'), 1 l1_ratio, 2 precision, 3 r_precision, 4 step_size
-THE RESULT: the path's length r. The admission refusals are CoxPHFitter's (survival/run.mojo's door words).
+  ints:      0 n, 1 p, 2 g, 3 n_alphas (the outputs' capacity), 4 ties (0 efron, 1 breslow), 5 max_iter,
+             6 normalize (0 / 1)
+  floats:    0 alpha_min_ratio (<= 0: 'auto'), 1 l1_ratio, 2 tol
+THE RESULT: the path's length r (at most n_alphas, or len(alphas): the early stop may shorten it). The admission
+refusals are CoxPHFitter's (survival/run.mojo's door words) and scikit-survival's (coxnet.py `_check_params`).
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from survival.common import F64P, I32P, any_not_positive, any_not_binary, any_at_or_after
 from survival.cox import COX_EFRON, COX_BRESLOW
 from survival.cox_tv import encode_codes, par_copy64
-from survival.cox_path import CoxPath, CoxPathSpec, cox_path_host
+from survival.cox_path import CoxPath, CoxPathSpec, cox_path_host, cox_path_factor
 
 comptime SURVIVAL_PATH_ABI = "mojolearn.survival.coxpath.v1"
 comptime SURVIVAL_PATH_OPERATIONS = "0 cox_elastic_net_path l1_ratio"
 comptime SURVIVAL_PATH_OPERATION_COUNT = 1
 comptime SURVIVAL_PATH_ADDRESSES = 15
-comptime SURVIVAL_PATH_INTS = 6
-comptime SURVIVAL_PATH_FLOATS = 5
+comptime SURVIVAL_PATH_INTS = 7
+comptime SURVIVAL_PATH_FLOATS = 3
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
@@ -45,8 +47,10 @@ struct CoxPathCall(Movable):
     var factor: List[Float64]
     var alphas: List[Float64]
     var spec: CoxPathSpec
+    var plain: Bool                 # no weights, strata or entry: scikit-survival's null deviance applies
 
     def __init__(out self):
+        self.plain = True
         self.n = 0
         self.p = 0
         self.e = List[Float64]()
@@ -88,13 +92,16 @@ def cox_path_admit(a: _IntP, q: _IntP, f: F64P) raises -> CoxPathCall:
     if not c.has_strata:
         c.codes = List[Int32](length=max(n, 1), fill=Int32(0))
         c.k = 1
-    c.factor = List[Float64](length=p, fill=1.0)
+    c.plain = a[3] == 0 and a[4] == 0 and a[5] == 0
+    var raw = List[Float64](length=p, fill=1.0)
     if a[7] != 0:
         var src = F64P(unsafe_from_address=a[7])
         for j in range(p):  # small-loop(p: the penalty factors)
-            if not (src[j] >= 0.0):
-                raise Error("ValueError: penalty_factor must be non-negative")
-            c.factor[j] = src[j]
+            if not (src[j] >= 0.0 and src[j] < 1.0e308):
+                raise Error("ValueError: penalty_factor must be finite and non-negative")
+            raw[j] = src[j]
+    # coxnet.py `_check_penalty_factor`: rescaled to sum to p (the alphas reflect it)
+    c.factor = cox_path_factor(raw, p)
     var g = q[2]
     if a[6] != 0 and g > 0:
         if g > q[3]:
@@ -103,19 +110,22 @@ def cox_path_admit(a: _IntP, q: _IntP, f: F64P) raises -> CoxPathCall:
         var src = F64P(unsafe_from_address=a[6])
         c.alphas = List[Float64](length=g, fill=0.0)
         for i in range(g):  # small-loop(the given alphas)
-            if not (src[i] >= 0.0):
-                raise Error("ValueError: alphas must be non-negative")
+            # coxnet.h asserts alpha > 0 (`eigen_assert(!is_zero(alpha) && alpha > 0)`): refused in words here
+            if not (src[i] > 0.0 and src[i] < 1.0e308):
+                raise Error("ValueError: alphas must be positive and finite")
             c.alphas[i] = src[i]
     c.spec.n_alphas = q[3]
     if q[4] != 0 and q[4] != 1:
         raise Error("ValueError: ties must be 'efron' or 'breslow'")
     c.spec.ties = COX_BRESLOW if q[4] == 1 else COX_EFRON
-    c.spec.max_steps = q[5]
+    c.spec.max_iter = q[5]
+    c.spec.normalize = q[6] != 0
     c.spec.alpha_min_ratio = f[0]
     c.spec.l1_ratio = f[1]
-    c.spec.precision = f[2]
-    c.spec.r_precision = f[3]
-    c.spec.step_size = f[4]
+    c.spec.tol = f[2]
+    if c.spec.l1_ratio == 0.0 and len(c.alphas) == 0:
+        raise Error("ValueError: l1_ratio must be in interval ]0;1] for the alpha grid (its largest alpha divides by"
+            + " it); give alphas for a ridge path")
     return c^
 
 
@@ -153,7 +163,7 @@ def survival_path_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                                  F64P(unsafe_from_address=Int(c.e.unsafe_ptr())),
                                  F64P(unsafe_from_address=Int(c.w.unsafe_ptr())),
                                  I32P(unsafe_from_address=Int(c.codes.unsafe_ptr())), c.has_strata, c.k, ep,
-                                 a[5] != 0, c.n, c.p, c.factor, c.alphas, c.spec)
+                                 a[5] != 0, c.n, c.p, c.factor, c.alphas, c.spec, c.plain)
         _IntP(unsafe_from_address=result)[] = cox_path_publish(path, a, q[3])
         _ = len(entry)
         _ = c^

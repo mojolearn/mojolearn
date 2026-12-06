@@ -29,7 +29,7 @@ def survival_path_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         var entry = List[Float64](length=1, fill=0.0)
         var ea = a[5] if a[5] != 0 else Int(entry.unsafe_ptr())
         var path = cox_path_device(a[0], a[1], Int(c.e.unsafe_ptr()), Int(c.w.unsafe_ptr()), Int(c.codes.unsafe_ptr()),
-                                   c.has_strata, c.k, ea, a[5] != 0, c.n, c.p, c.factor, c.alphas, c.spec)
+                                   c.has_strata, c.k, ea, a[5] != 0, c.n, c.p, c.factor, c.alphas, c.spec, c.plain)
         _IntP(unsafe_from_address=result)[] = cox_path_publish(path, a, q[3])
         _ = len(entry)
         _ = c^

@@ -195,14 +195,19 @@ def check_path_columns() raises:
     var spec = CoxPathSpec()
     spec.n_alphas = 4
     spec.ties = COX_BRESLOW
-    var hp = cox_path_host(_p(x), _p(tt), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
-                           _p(entry), False, n, p, factor, List[Float64](), spec)
-    var dp = cox_path_device(Int(x.unsafe_ptr()), Int(tt.unsafe_ptr()), Int(e.unsafe_ptr()), Int(w.unsafe_ptr()),
-                             Int(codes.unsafe_ptr()), False, 1, Int(entry.unsafe_ptr()), False, n, p, factor,
-                             List[Float64](), spec)
-    require(hp.r == dp.r, "the path lengths differ")
-    for i in range(hp.r * p):  # small-loop(the path's words)
-        require(hp.coef[i] == dp.coef[i], "path coefficient word " + String(i) + " differs between the columns")
+    for form in range(2):  # small-loop(normalize False, then True: the uploaded scale is the device's divisor)
+        spec.normalize = form == 1
+        var hp = cox_path_host(_p(x), _p(tt), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False,
+                               1, _p(entry), False, n, p, factor, List[Float64](), spec, True)
+        var dp = cox_path_device(Int(x.unsafe_ptr()), Int(tt.unsafe_ptr()), Int(e.unsafe_ptr()), Int(w.unsafe_ptr()),
+                                 Int(codes.unsafe_ptr()), False, 1, Int(entry.unsafe_ptr()), False, n, p, factor,
+                                 List[Float64](), spec, True)
+        require(hp.r == dp.r, "the path lengths differ")
+        for i in range(hp.r * p):  # small-loop(the path's words)
+            require(hp.coef[i] == dp.coef[i], "path coefficient word " + String(i) + " differs between the columns")
+        for i in range(hp.r):  # small-loop(the path's alphas)
+            require(hp.alphas[i] == dp.alphas[i] and hp.dev_ratio[i] == dp.dev_ratio[i]
+                    and hp.n_nonzero[i] == dp.n_nonzero[i], "path alpha " + String(i) + " differs between the columns")
 
 
 def run_checks() raises:

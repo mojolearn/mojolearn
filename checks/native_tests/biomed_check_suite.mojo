@@ -31,10 +31,14 @@ from std.math import exp, log, sqrt, nan
 from checks.native_tests.testsuite_cases import require
 from survival.common import F64P, I32P
 from survival.cox import HostCoxSteps, cox_prepare, column_moments, COX_BRESLOW, COX_EFRON
-from survival.cox_tv import CoxTvTable, cox_tv_concordance_host
+from survival.cox_tv import (
+    CoxTvTable, CoxTvFit, CoxTvRoles, CoxTvOptions, CoxTvPlan, COX_TV_NO_COLUMN, cox_tv_table, cox_tv_finish,
+    cox_tv_concordance_host,
+)
+from survival.run import run_host
 from survival.cox_tv_long import covariate_timeline
 from survival.cox_tv_diag import tv_path_bounds, tv_path_host
-from survival.cox_path import CoxPathSpec, cox_path_host
+from survival.cox_path import CoxPathSpec, cox_path_host, cox_path_factor
 from combat.combat_work import CombatSpec, COMBAT_CONFOUNDED_TEXT
 from combat.combat import combat_fit, combat_transform
 from ecg.qrs import (
@@ -123,6 +127,59 @@ def check_tv_equals_plain() raises:
             "one interval per subject from 0: the time-varying step differs from the plain step")
     _ = len(w)
     _ = len(codes)
+
+
+def _tv_fit_table(table: List[Float32], n: Int, robust: Bool, with_id: Bool) raises -> CoxTvFit:
+    """A time-varying fit on the host column of the float32 table [start, stop, event, id, x] (with_id) or
+    [start, stop, event, x]."""
+    var roles = CoxTvRoles(0, 1, 2, 3 if with_id else COX_TV_NO_COLUMN, COX_TV_NO_COLUMN, COX_TV_NO_COLUMN)
+    var options = CoxTvOptions()
+    options.robust = robust
+    var t = cox_tv_table(Int(table.unsafe_ptr()), n, 5 if with_id else 4, roles)
+    var plan = CoxTvPlan(t^, options, List[Float64]())
+    run_host(plan.address(), plan.count())
+    var fit = cox_tv_finish(plan, nan[DType.float64]())
+    _ = len(table)
+    return fit^
+
+
+def check_tv_robust_cluster_split() raises:
+    """THE CLUSTERED SANDWICH (R's coxph(..., cluster = id)): a subject's score residual over its intervals is the sum
+    of its pieces' (the counting-process martingale is additive over (start, stop] pieces with the same covariate),
+    so cutting every subject's (0, T] at T / 2 with id_col given leaves params_ and the robust standard_errors_
+    unchanged (to the Newton tolerance: the standardization's moments differ between the two tables, the published
+    units do not). Without id_col the cut table's pieces are separate clusters and the robust errors move."""
+    var subjects = 12
+    var whole = List[Float32](length=subjects * 5, fill=Float32(0.0))
+    var cut = List[Float32](length=2 * subjects * 5, fill=Float32(0.0))
+    for i in range(subjects):  # small-loop(the fixture's subjects)
+        var x = Float32(Float64(i % 4) - 1.5 + 0.13 * Float64(i))
+        var stop = Float32(2.0 + Float64((i * 7) % 11))
+        var ev = Float32(1.0) if i % 3 != 0 else Float32(0.0)
+        var half = stop / Float32(2.0)
+        var row: List[Float32] = [Float32(0.0), stop, ev, Float32(i), x]
+        var first: List[Float32] = [Float32(0.0), half, Float32(0.0), Float32(i), x]
+        var second: List[Float32] = [half, stop, ev, Float32(i), x]
+        for c in range(5):  # small-loop(the five columns)
+            whole[i * 5 + c] = row[c]
+            cut[(2 * i) * 5 + c] = first[c]
+            cut[(2 * i + 1) * 5 + c] = second[c]
+    var a = _tv_fit_table(whole, subjects, True, True)
+    var b = _tv_fit_table(cut, 2 * subjects, True, True)
+    require(_near(a.summary.params[0], b.summary.params[0], 1e-6),
+            "cutting the intervals moved params_: " + String(a.summary.params[0]) + " vs " + String(b.summary.params[0]))
+    require(_near(a.summary.se[0], b.summary.se[0], 1e-6),
+            "cutting the intervals moved the clustered robust error: " + String(a.summary.se[0]) + " vs "
+            + String(b.summary.se[0]))
+    var cut4 = List[Float32](length=2 * subjects * 4, fill=Float32(0.0))
+    for r in range(2 * subjects):  # small-loop(the cut table's rows without the id column)
+        cut4[r * 4 + 0] = cut[r * 5 + 0]
+        cut4[r * 4 + 1] = cut[r * 5 + 1]
+        cut4[r * 4 + 2] = cut[r * 5 + 2]
+        cut4[r * 4 + 3] = cut[r * 5 + 4]
+    var unclustered = _tv_fit_table(cut4, 2 * subjects, True, False)
+    require(not _near(unclustered.summary.se[0], b.summary.se[0], 1e-6),
+            "without id_col the pieces are separate clusters: the robust error should differ from the clustered one")
 
 
 def check_tv_concordance() raises:
@@ -686,8 +743,80 @@ def sin_approx(x: Float64) -> Float64:
 
 
 def check_cox_path() raises:
-    """At the grid's first alpha (alpha_max) every coefficient of the smoothed L1 problem is near 0; the deviance
-    ratio grows along the path; l1_ratio 0 has no grid (scikit-survival's refusal)."""
+    """THE EXACT-L1 PATH (survival/cox_path.mojo). With normalize=False the scale is 1, so the shared step at the
+    published coefficients gives g = grad loglik in the covariates' units, and the optimality (KKT) conditions of
+    -loglik / n + alpha sum f_k (l1 |b_k| + (1 - l1) b_k^2 / 2) hold at every alpha:
+      b_k = 0:   |g_k / n| <= alpha l1 f_k
+      b_k != 0:  g_k / n = alpha f_k (l1 sign(b_k) + (1 - l1) b_k)
+    (tol 1e-12, so to about 1e-6). At alpha_max every coefficient is EXACTLY 0 (nothing has entered); the grid
+    descends by one factor; the deviance ratio grows; an unpenalized covariate (penalty_factor 0) is in the model
+    from the first alpha while the penalized ones are exactly 0; l1_ratio 0 has no grid."""
+    var n = 40
+    var p = 3
+    var x = List[Float64](length=n * p, fill=0.0)
+    var t = List[Float64](length=n, fill=0.0)
+    var e = List[Float64](length=n, fill=1.0)
+    for i in range(n):  # small-loop(the fixture's rows: a fixed pattern)
+        x[i * p] = Float64(i % 5) - 2.0
+        x[i * p + 1] = Float64((i * 7) % 11) / 5.0
+        x[i * p + 2] = Float64((i * 3) % 4)
+        t[i] = 1.0 + Float64((i * 13) % 17) + 0.5 * Float64(i % 5)
+        if i % 6 == 0:
+            e[i] = 0.0
+    var w = List[Float64](length=n, fill=1.0)
+    var codes = List[Int32](length=n, fill=Int32(0))
+    var entry = List[Float64](length=1, fill=0.0)
+    var factor = List[Float64](length=p, fill=1.0)
+    var spec = CoxPathSpec()
+    spec.n_alphas = 8
+    spec.ties = COX_BRESLOW
+    spec.tol = 1.0e-12
+    var path = cox_path_host(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
+                             _p(entry), False, n, p, factor, List[Float64](), spec, True)
+    require(path.r >= 2 and path.r <= 8, "the path's length")
+    for k in range(p):  # small-loop(p)
+        require(path.coef[k] == 0.0, "at alpha_max every coefficient is exactly 0, got " + String(path.coef[k]))
+    require(path.n_nonzero[0] == 0.0, "nothing has entered at alpha_max")
+    var m = column_moments(_p(x), n, p)
+    var ones = List[Float64](length=p, fill=1.0)
+    var steps = HostCoxSteps(cox_prepare(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())),
+                                         False, _p(entry), False, n, p, 1, m[0].copy(), ones.copy()))
+    var l1 = spec.l1_ratio
+    for i in range(path.r):  # small-loop(the path)
+        var b = List[Float64](length=p, fill=0.0)
+        var entered = 0
+        for k in range(p):  # small-loop(p)
+            b[k] = path.coef[i * p + k]
+            if b[k] != 0.0:
+                entered += 1
+        require(path.n_nonzero[i] == Float64(entered), "n_nonzero counts the exactly nonzero coefficients")
+        var g = steps.evaluate(b, COX_BRESLOW).grad.copy()
+        var alpha = path.alphas[i]
+        for k in range(p):  # small-loop(p: the KKT condition of each coefficient)
+            var gk = g[k] / Float64(n)
+            if b[k] == 0.0:
+                require(abs(gk) <= alpha * l1 + 1e-5, "KKT at alpha " + String(i) + ": a zero coefficient's gradient "
+                    + String(gk) + " exceeds its threshold " + String(alpha * l1))
+            else:
+                var sign = 1.0 if b[k] > 0.0 else -1.0
+                var want = alpha * (l1 * sign + (1.0 - l1) * b[k])
+                require(abs(gk - want) <= 1e-5, "KKT at alpha " + String(i) + ": an entered coefficient's gradient "
+                    + String(gk) + " is not its penalty's " + String(want))
+        if i > 0:
+            require(path.dev_ratio[i] >= path.dev_ratio[i - 1] - 1e-9, "the deviance ratio grows along the path")
+            require(path.alphas[i] < path.alphas[i - 1], "the grid descends")
+    if path.r > 2:
+        require(_near(path.alphas[1] / path.alphas[0], path.alphas[2] / path.alphas[1], 1e-12),
+                "the grid is geometric (coxnet.h: alpha *= factor)")
+    # an unpenalized covariate: in the model from the first alpha, the penalized ones exactly 0 there
+    var free: List[Float64] = [0.0, 1.0, 1.0]
+    var scaled = cox_path_factor(free, p)
+    require(scaled[0] == 0.0 and _near(scaled[1], 1.5, 1e-15), "penalty_factor rescaled to sum to p")
+    var path2 = cox_path_host(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
+                              _p(entry), False, n, p, scaled, List[Float64](), spec, True)
+    require(path2.coef[0] != 0.0 and path2.coef[1] == 0.0 and path2.coef[2] == 0.0,
+            "at alpha_max only the unpenalized covariate is in the model")
+    _ = len(ones)
     var n = 40
     var p = 3
     var x = List[Float64](length=n * p, fill=0.0)
@@ -719,7 +848,7 @@ def check_cox_path() raises:
     var refused = False
     try:
         _ = cox_path_host(_p(x), _p(t), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())), False, 1,
-                          _p(entry), False, n, p, factor, List[Float64](), spec)
+                          _p(entry), False, n, p, factor, List[Float64](), spec, True)
     except err:
         refused = String(err).find("l1_ratio must be in interval ]0;1]") >= 0
     require(refused, "l1_ratio 0 has no grid")
@@ -730,6 +859,7 @@ def run_checks() raises:
     check_tv_boundaries()
     check_tv_split_invariance()
     check_tv_equals_plain()
+    check_tv_robust_cluster_split()
     check_tv_concordance()
     check_timeline()
     check_path_survival()
