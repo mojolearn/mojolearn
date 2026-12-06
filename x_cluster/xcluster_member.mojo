@@ -2424,9 +2424,12 @@ def _export(slot: _Slot, call: _Call) raises:
 
 
 def _take_f32(call: _Call, what: String) raises -> List[Float32]:
-    if not call[].x.dense_host(MEMBER_F32):
-        raise Error("member ABI: the x_cluster " + what + " block is a dense host float32 matrix")
+    # An empty block is what `_f32_view` / `_i32_view` export for one the state holds no words of (an
+    # AffinityPropagation without exemplars, a 'dbscan' OPTICS hierarchy, a covariance form's unused mixture
+    # block): the SAVE walk carries it empty and the completion decides (lane SFIX-RESTORE: refused before)
     var count = call[].x.rows * call[].x.cols
+    if count > 0 and not call[].x.dense_host(MEMBER_F32):
+        raise Error("member ABI: the x_cluster " + what + " block is a dense host float32 matrix")
     var values = List[Float32](length=count, fill=0.0)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(),
@@ -2435,9 +2438,9 @@ def _take_f32(call: _Call, what: String) raises -> List[Float32]:
 
 
 def _take_i32(call: _Call, what: String) raises -> List[Int32]:
-    if not call[].x.dense_host(MEMBER_I32):
+    var count = call[].x.rows * call[].x.cols  # empty: as `_take_f32`
+    if count > 0 and not call[].x.dense_host(MEMBER_I32):
         raise Error("member ABI: the x_cluster " + what + " block is a dense host int32 matrix")
-    var count = call[].x.rows * call[].x.cols
     var values = List[Int32](length=count, fill=0)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(),
@@ -2484,6 +2487,13 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].counts = _take_f32(call, "counts")
     elif block == _BLOCK_EXEMPLARS and kind == _KIND_AFFINITY:
         slot[].exemplars = _take_i32(call, "exemplar indices")
+    elif (block == _BLOCK_AFFINITY or block == _BLOCK_MESSAGES) and kind == _KIND_AFFINITY:
+        # affinity_matrix_ and the fit's message record (blocks 4 and 5 of the SAVE walk); lane SFIX-RESTORE:
+        # before, the import refused them, so the walk of a fitted AffinityPropagation never restored
+        if block == _BLOCK_AFFINITY:
+            slot[].affinity = _take_f32(call, "affinity")
+        else:
+            slot[].messages = _take_f32(call, "messages")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + _name(kind) + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
