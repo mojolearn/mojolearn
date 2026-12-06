@@ -29,6 +29,15 @@
  *   ParticleFilter    on a StochVol() specification passed by handle, N=200, random_state=1, the docstring's five
  *                     observations (_seqmc_pf.py:237-240): means_ is 5 x 1; two filters of one seed give the same
  *                     logLt_ bits; a filter without a model refused at filter (seqmc_pf_door.mojo:110)
+ * audit-p3-n-seqss (expectations hand-derived, the derivation beside each value):
+ *   HMM oracle        a CategoricalHMM and a GaussianHMM with set parameters (imported before any fit): score = the
+ *                     forward log-likelihood and decode = the Viterbi path and its log-probability, derived by hand
+ *   lengths           lengths=[] refused in the door's words (given decides, never emptiness); lengths=(6, 6) scores
+ *                     the sum of the two halves' scores
+ *   UKF = KF = EKF    on constant velocity with position observations (linear): equal to the Kalman filter at a
+ *                     stated float32 tolerance
+ *   per filter        a (2, 4, 4) transition_covariance in the X_STEPS form beside two filters equals each filter run
+ *                     alone (bits); beside one filter refused with the door's time-varying words
  *
  * One part, serial by nature (its cases share one library load).
  */
@@ -437,6 +446,254 @@ static void ssq_particle_case(void) {
     OK(mojolearn_member_free(family, state));
 }
 
+/* ---- audit-p3-n-seqss: derived cases (the expectations are hand-derived from the model's definition, shown beside
+ * each value; never this library's output) */
+
+/* |got - want| <= atol + rtol |want|, refused in words */
+static void ssq_near(const char *what, double got, double want, double rtol, double atol) {
+    CHECK(ssq_close(got, want, rtol, atol), "%s: got %.9g, want %.9g (rtol %.3g atol %.3g)", what, got, want, rtol,
+          atol);
+}
+
+/* an HMM's parameters set before any fit (hmmlearn's attribute assignment: the schema note's
+ * mojolearn_member_import of the float64 blocks FAMILY .. FAMILY+3 on the unfitted state) */
+static void ssq_hmm_set(int64_t family, int64_t state, const double *start, const double *trans, const double *emit,
+                        int64_t k, int64_t m, const double *covars) {
+    OK(mojolearn_member_import(family, state, MOJOLEARN_BLOCK_FAMILY, 0, start, 1, k, MOJOLEARN_DTYPE_F64, 0));
+    OK(mojolearn_member_import(family, state, MOJOLEARN_BLOCK_FAMILY + 1, 0, trans, k, k, MOJOLEARN_DTYPE_F64, 0));
+    OK(mojolearn_member_import(family, state, MOJOLEARN_BLOCK_FAMILY + 2, covars ? 0 : MOJOLEARN_IMPORT_DONE, emit, k,
+                               m, MOJOLEARN_DTYPE_F64, 0));
+    if (covars)
+        OK(mojolearn_member_import(family, state, MOJOLEARN_BLOCK_FAMILY + 3, MOJOLEARN_IMPORT_DONE, covars, k, m,
+                                   MOJOLEARN_DTYPE_F64, 0));
+}
+
+/* decode (query 0) with the model's algorithm: log_prob and the state sequence of n rows */
+static void ssq_hmm_decode(int64_t family, int64_t state, const float *x, int64_t n, double *logprob, int64_t *path) {
+    void *dsts[2] = {logprob, path};
+    int64_t ranks[2] = {0, 1}, pshape[1] = {n};
+    const int64_t *shapes[2] = {NULL, pshape};
+    int64_t dtypes[2] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_I64};
+    int64_t result = 0;
+    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, x, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                   NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL,
+                                   NULL, NULL, NULL, NULL, 2, dsts, ranks, shapes, dtypes, 0 + 1, NULL, &result));
+}
+
+/* score with lengths= given (a NUMBERS value of `count` sequence lengths; count 0 is lengths=[]) */
+static int64_t ssq_hmm_score_lengths(int64_t family, int64_t state, const float *x, int64_t n, const double *lengths,
+                                     int64_t count, double *score) {
+    const char *k[1] = {"lengths"};
+    int64_t kk[1] = {MOJOLEARN_VALUE_NUMBERS}, ii[1] = {count};
+    double nn[1] = {0.0};
+    static const double none[1] = {0.0};
+    const double *tt[1] = {count > 0 ? lengths : none};
+    return mojolearn_member_call_named(family, state, MOJOLEARN_OP_SCORE, x, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                       NULL, 0, MOJOLEARN_DTYPE_F32, 1, k, kk, nn, ii, NULL, tt, NULL, 0, NULL, NULL,
+                                       NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, score, NULL);
+}
+
+/* The forward log-likelihood and the Viterbi path of two models small enough to derive by hand. Tolerance: the RUN is
+ * float32 over three steps (a few float32 roundings of values near 0.1, each <= 6e-8 relative), and the wanted values
+ * are given to 1e-8; rtol 1e-5 with atol 1e-4 holds both with a wide margin and still fails a wrong recursion (a
+ * missing transition, a wrong start or a natural-log slip moves the value by more than 1e-2). */
+static void ssq_hmm_oracle_case(void) {
+    /* CategoricalHMM: startprob (0.6, 0.4), transmat ((0.7, 0.3), (0.4, 0.6)), emissionprob ((0.9, 0.1), (0.2, 0.8)),
+     * X = (0, 1, 0). Forward: alpha_0 = (0.54, 0.08); alpha_1 = ((0.54*0.7 + 0.08*0.4)*0.1, (0.54*0.3 + 0.08*0.6)*0.8)
+     * = (0.041, 0.168); alpha_2 = ((0.041*0.7 + 0.168*0.4)*0.9, (0.041*0.3 + 0.168*0.6)*0.2) = (0.08631, 0.02262);
+     * P(X) = 0.10893, score = ln 0.10893 = -2.21704981. Viterbi: delta_1 = (0.378*0.1, 0.162*0.8) = (0.0378, 0.1296);
+     * delta_2 = (max(0.02646, 0.05184)*0.9, max(0.01134, 0.07776)*0.2) = (0.046656 from state 1, 0.015552): the path
+     * (0, 1, 0), log_prob = ln 0.046656 = 3 ln 0.36 = -3.06495374. */
+    const char *k[2] = {"n_components", "n_features"};
+    int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, ii[2] = {2, 2};
+    double nn[2] = {2.0, 2.0};
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_named("CategoricalHMM", 2, k, kk, nn, ii, NULL, NULL, &family, &state));
+    double start[2] = {0.6, 0.4}, trans[4] = {0.7, 0.3, 0.4, 0.6}, emit[4] = {0.9, 0.1, 0.2, 0.8};
+    ssq_hmm_set(family, state, start, trans, emit, 2, 2, NULL);
+    float x[3] = {0.0f, 1.0f, 0.0f};
+    double score = 0.0;
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, x, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F64, 0, &score));
+    ssq_near("CategoricalHMM.score (hand-derived forward)", score, -2.21704981, 1.0e-5, 1.0e-4);
+    double logprob[1] = {0.0};
+    int64_t path[3] = {-1, -1, -1};
+    ssq_hmm_decode(family, state, x, 3, logprob, path);
+    CHECK(path[0] == 0 && path[1] == 1 && path[2] == 0, "CategoricalHMM.decode path (%lld, %lld, %lld), want (0, 1, 0)",
+          (long long)path[0], (long long)path[1], (long long)path[2]);
+    ssq_near("CategoricalHMM.decode log_prob (hand-derived Viterbi)", logprob[0], -3.06495374, 1.0e-5, 1.0e-4);
+    OK(mojolearn_member_free(family, state));
+    /* GaussianHMM (diag, one feature): startprob (0.5, 0.5), transmat ((0.9, 0.1), (0.2, 0.8)), means (0, 3),
+     * covars (1, 1), X = (0, 3, 3). With phi = (2 pi)^-1/2 and e = exp(-4.5) = 0.0111089965 the emissions are
+     * phi (1, e), phi (e, 1), phi (e, 1). Forward over phi^3: alpha_0 = (0.5, 0.00555449827); alpha_1 =
+     * (0.45111090*e, 0.0544435986) = (0.00501138942, 0.0544435986); alpha_2 = (0.0153989702*e, 0.0440560178) =
+     * (0.000171067, 0.0440560178), summing to 0.0442270850: score = 3 ln phi + ln 0.0442270850 = -2.75681560 -
+     * 3.11841793 = -5.87523353. Viterbi: delta_1 = (0.45 e, 0.05), delta_2 = (0.01 e from state 1, 0.04 from state 1):
+     * the path (0, 1, 1), log_prob = 3 ln phi + ln (0.5 * 0.1 * 0.8) = -2.75681560 - 3.21887582 = -5.97569142. */
+    const char *gk[1] = {"n_components"};
+    int64_t gkk[1] = {MOJOLEARN_VALUE_INT}, gii[1] = {2};
+    double gnn[1] = {2.0};
+    OK(mojolearn_estimator_new_named("GaussianHMM", 1, gk, gkk, gnn, gii, NULL, NULL, &family, &state));
+    double gstart[2] = {0.5, 0.5}, gtrans[4] = {0.9, 0.1, 0.2, 0.8}, means[2] = {0.0, 3.0}, covars[2] = {1.0, 1.0};
+    ssq_hmm_set(family, state, gstart, gtrans, means, 2, 1, covars);
+    float gx[3] = {0.0f, 3.0f, 3.0f};
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, gx, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F64, 0, &score));
+    ssq_near("GaussianHMM.score (hand-derived forward)", score, -5.87523353, 1.0e-5, 1.0e-4);
+    ssq_hmm_decode(family, state, gx, 3, logprob, path);
+    CHECK(path[0] == 0 && path[1] == 1 && path[2] == 1, "GaussianHMM.decode path (%lld, %lld, %lld), want (0, 1, 1)",
+          (long long)path[0], (long long)path[1], (long long)path[2]);
+    ssq_near("GaussianHMM.decode log_prob (hand-derived Viterbi)", logprob[0], -5.97569142, 1.0e-5, 1.0e-4);
+    OK(mojolearn_member_free(family, state));
+}
+
+/* lengths: given decides, never emptiness (audit-p3-n-seqss). lengths=[] is refused as the door refuses it
+ * (bindings/seqmc_unpack.mojo:205: 0 rows do not sum to n); lengths=(6, 6) scores the two halves as independent
+ * sequences: the sum of the halves' own scores (a property of the forward recursion: every sequence restarts from
+ * startprob), to the float32 RUN's rounding. */
+static void ssq_hmm_lengths_case(void) {
+    const char *k[2] = {"n_components", "n_iter"};
+    int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, ii[2] = {2, 20};
+    double nn[2] = {2.0, 20.0};
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_named("GaussianHMM", 2, k, kk, nn, ii, NULL, NULL, &family, &state));
+    OK(ssq_fit_x(family, state, SSQ_HMM_X, 12, 1));
+    double score = 0.0;
+    REFUSED(ssq_hmm_score_lengths(family, state, SSQ_HMM_X, 12, NULL, 0, &score), "GaussianHMM.score lengths=[]");
+    CHECK(strstr(last_error(), "ValueError: GaussianHMM: lengths array doesn't sum to 12 samples") != NULL,
+          "lengths=[] words: %s", last_error());
+    double halves[2] = {6.0, 6.0}, whole = 0.0, first = 0.0, second = 0.0;
+    OK(ssq_hmm_score_lengths(family, state, SSQ_HMM_X, 12, halves, 2, &whole));
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, SSQ_HMM_X, 6, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F64, 0, &first));
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, SSQ_HMM_X + 6, 6, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                             NULL, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F64, 0, &second));
+    ssq_near("GaussianHMM.score lengths=(6, 6) against its halves", whole, first + second, 1.0e-5, 1.0e-4);
+    OK(mojolearn_member_free(family, state));
+}
+
+/* ---- the linear model as each filter: constant velocity (px, py, vx, vy), dt 1, positions observed */
+static const double SSQ_CV_F[16] = {1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1};
+static const double SSQ_CV_H[8] = {1, 0, 0, 0, 0, 1, 0, 0};
+static const double SSQ_CV_Q[16] = {0.1, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 0.1};
+static const double SSQ_CV_R[4] = {0.5, 0, 0, 0.5};
+static const double SSQ_CV_X0[4] = {0.0, 0.0, 1.0, 0.5};
+static const double SSQ_CV_P0[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+static const float SSQ_CV_X[12] = {0.0f, 0.0f, 1.1f, 0.4f, 1.9f, 1.1f, 3.2f, 1.4f, 4.0f, 2.1f, 5.1f, 2.4f};
+
+/* filter + loglikelihood of one state on SSQ_CV_X (6 steps, one filter): means 6 x 4, covariances 6 x 16, ll */
+static void ssq_cv_run(int64_t family, int64_t state, double *means, double *covs, double *ll) {
+    int64_t result = 0, rows = -1, cols = -1, dtype = -1;
+    OK(ssq_result_call(family, state, 0, SSQ_CV_X, 6, 2, 0, &result));
+    OK(mojolearn_result_get(result, "filtered_state_means", means, 24 * (int64_t)sizeof(double), MOJOLEARN_DTYPE_F64,
+                            &rows, &cols, &dtype));
+    CHECK(rows == 6 && cols == 4, "filtered_state_means %lld x %lld, expected 6 x 4", (long long)rows, (long long)cols);
+    OK(mojolearn_result_get(result, "filtered_state_covariances", covs, 96 * (int64_t)sizeof(double),
+                            MOJOLEARN_DTYPE_F64, &rows, &cols, &dtype));
+    OK(mojolearn_result_free(result));
+    OK(ssq_result_call(family, state, 2, SSQ_CV_X, 6, 2, 0, &result));
+    OK(mojolearn_result_get(result, "loglikelihood", ll, (int64_t)sizeof(double), MOJOLEARN_DTYPE_F64, &rows, &cols,
+                            &dtype));
+    OK(mojolearn_result_free(result));
+}
+
+/* UKF = KF and EKF = KF on a linear model. On constant velocity with position observations the transition and the
+ * observation ARE linear, so the unscented transform of a Gaussian through them is exact (its sigma points with
+ * alpha 1, beta 2, kappa 0: lambda 0, Wm_0 0, Wc_0 2, W_i 1/8, reproduce the mean and covariance of a linear map) and the
+ * extended filter's Jacobians are F and H: both filters equal the Kalman filter by the mathematics, differing only in
+ * float32 rounding of different but equivalent sums (a 9-point weighted mean against F x, a separately formed
+ * innovation covariance, rank-one updates against the square-root QR). Tolerance: those roundings are tens of float32
+ * eps per step (~1e-6 relative) and a stable filter does not accumulate them; rtol 1e-4 with atol 1e-4 * (the largest
+ * |state| + the largest prior standard deviation, here ~6) is ~100 times that and still fails a wrong weight, a wrong
+ * Jacobian or a missing Q (each moves a mean or a covariance by more than 1e-2). */
+static void ssq_linear_equivalence_case(void) {
+    const char *k[8];
+    int64_t kinds[8], integers[8];
+    double numbers[8];
+    const double *tuples[8];
+    ssq_array(k, kinds, numbers, integers, tuples, 0, "transition_matrices", SSQ_CV_F, 16, 4);
+    ssq_array(k, kinds, numbers, integers, tuples, 1, "observation_matrices", SSQ_CV_H, 8, 4);
+    ssq_array(k, kinds, numbers, integers, tuples, 2, "transition_covariance", SSQ_CV_Q, 16, 4);
+    ssq_array(k, kinds, numbers, integers, tuples, 3, "observation_covariance", SSQ_CV_R, 4, 2);
+    ssq_array(k, kinds, numbers, integers, tuples, 4, "initial_state_mean", SSQ_CV_X0, 4, 0);
+    ssq_array(k, kinds, numbers, integers, tuples, 5, "initial_state_covariance", SSQ_CV_P0, 16, 4);
+    int64_t family = -1, state = 0;
+    OK(mojolearn_estimator_new_named("KalmanFilter", 6, k, kinds, numbers, integers, NULL, tuples, &family, &state));
+    static double km[24], kc[96], kl[1];
+    ssq_cv_run(family, state, km, kc, kl);
+    OK(mojolearn_member_free(family, state));
+    const char *names[2] = {"UnscentedKalmanFilter", "ExtendedKalmanFilter"};
+    for (int which = 0; which < 2; which++) {
+        /* the nonlinear filters' arrays, by the same names (their defaults: constant_velocity, position, dt 1) */
+        const char *nk[4];
+        int64_t nkinds[4], nintegers[4];
+        double nnumbers[4];
+        const double *ntuples[4];
+        ssq_array(nk, nkinds, nnumbers, nintegers, ntuples, 0, "transition_covariance", SSQ_CV_Q, 16, 4);
+        ssq_array(nk, nkinds, nnumbers, nintegers, ntuples, 1, "observation_covariance", SSQ_CV_R, 4, 2);
+        ssq_array(nk, nkinds, nnumbers, nintegers, ntuples, 2, "initial_state_mean", SSQ_CV_X0, 4, 0);
+        ssq_array(nk, nkinds, nnumbers, nintegers, ntuples, 3, "initial_state_covariance", SSQ_CV_P0, 16, 4);
+        OK(mojolearn_estimator_new_named(names[which], 4, nk, nkinds, nnumbers, nintegers, NULL, ntuples, &family,
+                                         &state));
+        static double nm[24], nc[96], nl[1];
+        ssq_cv_run(family, state, nm, nc, nl);
+        for (int i = 0; i < 24; i++) ssq_near(names[which], nm[i], km[i], 1.0e-4, 6.0e-4);
+        for (int i = 0; i < 96; i++) ssq_near(names[which], nc[i], kc[i], 1.0e-4, 6.0e-4);
+        ssq_near(names[which], nl[0], kl[0], 1.0e-4, 6.0e-4);
+        OK(mojolearn_member_free(family, state));
+    }
+}
+
+/* Per-filter model arrays (audit-p3-n-seqss): Python's (n_filters, n, n) transition_covariance in the X_STEPS form
+ * (n_filters rows of n * n) beside X of two filters gives each filter the words it gets run alone with its own shared
+ * array: the filters are independent units of one body, so the bits are equal. The same array beside ONE filter is
+ * pykalman's time-varying form, refused in the door's words (bindings/statespace_door.mojo:386-390). */
+static void ssq_per_filter_case(void) {
+    static double q2[32];
+    for (int i = 0; i < 16; i++) {
+        q2[i] = SSQ_CV_Q[i];
+        q2[16 + i] = 4.0 * SSQ_CV_Q[i];
+    }
+    static float x2[24];
+    for (int i = 0; i < 12; i++) {
+        x2[i] = SSQ_CV_X[i];
+        x2[12 + i] = SSQ_CV_X[i] + 0.25f;
+    }
+    const char *k[3];
+    int64_t kinds[3], integers[3];
+    double numbers[3];
+    const double *tuples[3];
+    ssq_array(k, kinds, numbers, integers, tuples, 0, "transition_matrices", SSQ_CV_F, 16, 4);
+    ssq_array(k, kinds, numbers, integers, tuples, 1, "observation_matrices", SSQ_CV_H, 8, 4);
+    ssq_array(k, kinds, numbers, integers, tuples, 2, "transition_covariance", q2, 32, 16);
+    int64_t family = -1, state = 0, result = 0, rows = -1, cols = -1, dtype = -1;
+    OK(mojolearn_estimator_new_named("KalmanFilter", 3, k, kinds, numbers, integers, NULL, tuples, &family, &state));
+    static double both[48];
+    OK(ssq_result_call(family, state, 0, x2, 2, 12, 6, &result));
+    OK(mojolearn_result_get(result, "filtered_state_means", both, (int64_t)sizeof both, MOJOLEARN_DTYPE_F64, &rows,
+                            &cols, &dtype));
+    CHECK(rows == 12 && cols == 4, "per-filter means %lld x %lld, expected 12 x 4", (long long)rows, (long long)cols);
+    OK(mojolearn_result_free(result));
+    /* the same array beside one filter: refused by name */
+    REFUSED(ssq_result_call(family, state, 0, SSQ_CV_X, 6, 2, 0, &result), "per-filter arrays beside one filter");
+    CHECK(strstr(last_error(), "ValueError: KalmanFilter.filter: transition_covariance has shape (2, 4, 4); "
+                 "time-varying model arrays are not supported") != NULL, "time-varying words: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    for (int f = 0; f < 2; f++) {
+        ssq_array(k, kinds, numbers, integers, tuples, 2, "transition_covariance", q2 + 16 * f, 16, 4);
+        OK(mojolearn_estimator_new_named("KalmanFilter", 3, k, kinds, numbers, integers, NULL, tuples, &family,
+                                         &state));
+        static double alone[24];
+        OK(ssq_result_call(family, state, 0, x2 + 12 * f, 6, 2, 0, &result));
+        OK(mojolearn_result_get(result, "filtered_state_means", alone, (int64_t)sizeof alone, MOJOLEARN_DTYPE_F64,
+                                &rows, &cols, &dtype));
+        OK(mojolearn_result_free(result));
+        CHECK(memcmp(alone, both + 24 * f, sizeof alone) == 0, "filter %d of the per-filter run differs from it alone",
+              f);
+        OK(mojolearn_member_free(family, state));
+    }
+}
+
 static void smoke_p3seqss(void) {
     ssq_kalman_case();
     ssq_nonlinear_case();
@@ -444,6 +701,10 @@ static void smoke_p3seqss(void) {
     ssq_gaussian_hmm_case();
     ssq_categorical_hmm_case();
     ssq_particle_case();
+    ssq_hmm_oracle_case();
+    ssq_hmm_lengths_case();
+    ssq_linear_equivalence_case();
+    ssq_per_filter_case();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3SEQSS_H */
