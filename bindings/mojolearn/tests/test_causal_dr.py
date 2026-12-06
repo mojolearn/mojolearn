@@ -49,8 +49,16 @@ def test_refusals():
         causal.DRLearner().fit(YV, TV)
     with pytest.raises(ValueError, match="cv"):
         causal.DRLearner(cv=1).fit(YV, TV, X=X)
+    # The fold rule (bindings/causal_dr_door.mojo): each arm keeps at least two rows outside every fold. cv=20 over
+    # 20 treated and 20 control rows leaves 19 of each outside every fold, and econml's DRLearner (folds stratified
+    # by scikit-learn's StratifiedKFold, which refuses only n_splits above the members of every class) fits it; the
+    # rule is decided where it applies, a 3-row treated arm and cv=2 (a fold keeps 1 treated row to fit on).
+    # Lane PYFIX-E, 2026-12-05: the test expected cv=20 here to be refused, which neither the rule nor econml does.
+    causal.DRLearner(cv=20).fit(YV, TV, X=X)
+    t3 = np.zeros(N, dtype=TV.dtype)
+    t3[:3] = 1
     with pytest.raises(ValueError, match="two rows outside"):
-        causal.DRLearner(cv=20).fit(YV, TV, X=X)
+        causal.DRLearner(cv=2).fit(YV, t3, X=X)
     with pytest.raises(NotImplementedError, match="sample_weight"):
         causal.DRLearner().fit(YV, TV, X=X, sample_weight=np.ones(N))
     with pytest.raises(NotImplementedError, match="model_final"):

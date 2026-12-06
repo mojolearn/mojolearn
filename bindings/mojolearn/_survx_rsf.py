@@ -94,6 +94,12 @@ class RandomSurvivalForest(CheckMixin):
     True
     """
 
+    # The public module (lane PYFIX-E, 2026-12-05): `mojolearn.survx` re-exports this class (survx/REGISTRATION_RSF.md
+    # "Public name: mojolearn.survx.RandomSurvivalForest"), and every survx name reports that module
+    # (test_survx_boundary.py::test_public_names_reach_the_module), as the host surface already names it
+    # ("survx.RandomSurvivalForest"). Pickles then name the public path; the old path still imports.
+    __module__ = "mojolearn.survx"
+
     # `device=` runs the forest on the GPU or the CPU from one fitted state held in the instance dictionary (the
     # node arrays and the curves), so `check` hands that state to its other-device twin (_check_both.py `on_device`;
     # lane verify-fix, 2026-12-04: without it `check` looked for a save, and check-generic-survx read NOT RUN)
@@ -222,3 +228,10 @@ class RandomSurvivalForest(CheckMixin):
         Array of shape (n_samples, n_unique_times), float32
         """
         return _DOOR(2, (self, X, 2, return_array, numeric_mode, self.device), _CONTEXT)
+
+
+# The class reports `mojolearn.survx` (above), and the package's class connections give a device row to a class in
+# the module its `__module__` names: an import of this module alone loads `mojolearn.survx` too, in the same
+# outermost import, so the class is connected whichever module is imported first (survx imports this one; here it is
+# already defined, so the cycle is safe). Once per process.
+from . import survx as _survx  # noqa: E402,F401
