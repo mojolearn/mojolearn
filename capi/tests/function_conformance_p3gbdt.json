@@ -1,0 +1,20 @@
+{
+  "source": "lane M-GBDT (pass 3 wave 1): ensemble.catboost_auto_learning_rate through the C function call; expectations from the Python function's own docstring example (bindings/mojolearn/ensemble.py:280-283) and its door's rule (bindings/trees_public_gbdt_fit_door.mojo:143-146: no row for another loss -> None)",
+  "cases": [
+    {"function": "ensemble.catboost_auto_learning_rate", "fixture": "bindings/mojolearn/ensemble.py:282 (the docstring example: 0.029701)",
+     "values": [{"key": "loss", "kind": "str", "text": "Logloss"}, {"key": "n_rows", "kind": "int", "integer": 10000},
+                {"key": "iterations", "kind": "int", "integer": 1000}, {"key": "use_best_model", "kind": "bool", "integer": 0},
+                {"key": "boost_from_average", "kind": "bool", "integer": 0}],
+     "expect": [{"name": "learning_rate", "values": [0.029701], "tolerance": 0.0}, {"name": "has_rate", "values": [1], "tolerance": 0.0}]},
+    {"function": "ensemble.catboost_auto_learning_rate", "fixture": "bindings/trees_public_gbdt_fit_door.mojo:143-146 (a loss without table rows answers None)",
+     "values": [{"key": "loss", "kind": "str", "text": "MAE"}, {"key": "n_rows", "kind": "int", "integer": 10000},
+                {"key": "iterations", "kind": "int", "integer": 1000}, {"key": "use_best_model", "kind": "bool", "integer": 0},
+                {"key": "boost_from_average", "kind": "bool", "integer": 0}],
+     "expect": [{"name": "has_rate", "values": [0], "tolerance": 0.0}]},
+    {"function": "ensemble.catboost_auto_learning_rate", "fixture": "bindings/trees_public_gbdt_fit_door.mojo:168 (float(n_rows) of a str that is no number)",
+     "values": [{"key": "loss", "kind": "str", "text": "Logloss"}, {"key": "n_rows", "kind": "str", "text": "many"},
+                {"key": "iterations", "kind": "int", "integer": 1000}, {"key": "use_best_model", "kind": "bool", "integer": 0},
+                {"key": "boost_from_average", "kind": "bool", "integer": 0}],
+     "refusal": "ValueError: could not convert string to float: 'many'"}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "module": "ensemble",
+  "source": "bindings/mojolearn/ensemble.py:289 catboost_auto_learning_rate (its door bindings/trees_public_gbdt_fit_door.mojo:136 gbdt_auto_learning_rate / :165 catboost_auto_learning_rate_op); the entry gbdt/gbdt_autorate_entry.mojo (lane M-GBDT, pass 3 wave 1)",
+  "functions": [
+    {
+      "name": "catboost_auto_learning_rate",
+      "python": "bindings/mojolearn/ensemble.py catboost_auto_learning_rate",
+      "doc": "The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.",
+      "signature": ["loss", "n_rows", "iterations", "use_best_model", "boost_from_average", "table"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.gbdt.autorate.v1", "operation": 0, "host": "gbdt/gbdt_autorate_entry.mojo gbdt_autorate_entry_v1", "layout": "descriptor"},
+      "arrays": [],
+      "texts": [{"param": "loss", "address": 1, "length": {"int": 3}}],
+      "params": [
+        {"name": "loss", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "Loss name, for example 'Logloss'.", "note": "any value: the door compares it with the three names that have rows (DOOR:143), so another value (or a non-str) answers has_rate 0; a str is lent by its bytes (texts)."},
+        {"name": "n_rows", "type": "number", "required": true, "default": null, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "int|float", "pack": {"float": 0}, "doc": "Number of training rows.", "note": "float(n_rows), DOOR:168."},
+        {"name": "iterations", "type": "number", "required": true, "default": null, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "construct", "value": "int|float", "pack": {"float": 1}, "doc": "Number of boosting iterations (n_estimators).", "note": "float(iterations), DOOR:168."},
+        {"name": "use_best_model", "type": "truthy", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "pack": {"int": 0}, "doc": "Whether the fit keeps the best iteration on an evaluation set."},
+        {"name": "boost_from_average", "type": "truthy", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "pack": {"int": 1}, "doc": "Whether the fit starts from the target average."},
+        {"name": "table", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: catboost_auto_learning_rate(table=) takes a dict keyed by (loss, use_best_model, boost_from_average) tuples, which has no C value form; leave table=None for the GPU learner's coefficients", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "dict|None", "doc": "Coefficient table to use instead of the GPU learner's.", "note": "a falsy table is the GPU learner's table (DOOR:169 `args[5] if _truthy(args[5])`)."}
+      ],
+      "outputs": [
+        {"name": "learning_rate", "kind": "scalar", "dtype": "F64", "pack": {"address": 0}, "capacity": {"int": 2}, "elements": 1, "doc": "The learning rate (NaN when has_rate is 0)."},
+        {"name": "has_rate", "kind": "scalar", "dtype": "I64", "result": true, "doc": "1 when CatBoost has a rate for this loss and setting, 0 for Python's None."}
+      ]
+    }
+  ]
+}
