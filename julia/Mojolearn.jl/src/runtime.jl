@@ -137,14 +137,18 @@ const _COLUMN = Ref((device = :cpu, vendor = :cpu, numeric_mode = :identical))
 #   - CONSTRUCTION and FREE (mojolearn_estimator_new_with_handles, mojolearn_member_free): any thread at once (the
 #     core's state table takes its own lock): no lock, so a finalizer frees at once and never waits;
 #   - a call that NAMES A STATE of a kind without MOJOLEARN_GIL_FREE: one operation at a time per process for that
-#     family: the family's lock (`_FAMILY_LOCKS`), held for each such call, once per public call; a GIL_FREE kind's
-#     calls take none. The core's device lock (one per GPU device, inside the core's entries) protects a device's
-#     context, queues and resident caches only; the header keeps the family lock with the adapter, so it stays;
+#     family: the family's lock (`_FAMILY_LOCKS`), held for each such call, once per public call (it also keeps one
+#     state to one thread at a time). The core's device lock (one per GPU device, inside the core's entries) protects a
+#     device's context, queues and resident caches only; the header keeps the family lock with the adapter, so it stays;
+#   - ONE STATE FROM ONE THREAD AT A TIME (the header: "the caller's to prevent (a mutex per state handle in the
+#     adapter)"): a call that names the state of a GIL_FREE kind holds the model's own lock (`state_lock`), once per
+#     public call, so two tasks on one model wait for each other and different models run at once; close(model) takes
+#     the same lock as a call (it waits for a call in flight); a finalizer takes none (it runs on an unreachable model);
 #   - FUNCTIONS (mojolearn_function_call / _outputs): one call at a time per process unless the function's describe
 #     flags carry MOJOLEARN_GIL_FREE (`_FUNCTION_SERIAL`);
 #   - RESULT reads and frees: any thread (a result is read and freed by the call that made it);
-#   - LEFT TO THE CALLER (documented, never locked here): one model is used from one task at a time (the header's
-#     "one state from one thread at a time"), and a model is not closed while another task uses it.
+#   - LEFT TO THE CALLER (documented): a nested model is not freed or fitted by another task while a construction reads
+#     it (the header's words for a nested handle).
 const _FAMILY_LOCKS = [ReentrantLock() for _ in 1:_FAMILY_COUNT]
 const _SERIAL = ReentrantLock()             # a family number outside 0 .. _FAMILY_COUNT - 1 (none today)
 const _FUNCTION_SERIAL = ReentrantLock()
@@ -293,6 +297,7 @@ mutable struct Estimator{N} <: AbstractEstimator
     y_matrix::Bool                              # the fit's y was a matrix (one column per target)
     fitted::Bool
     text_classes::Union{Nothing,Vector{String}} # classes_ of a fit on text labels, read once after the fit
+    state_lock::ReentrantLock                   # one task on the state at a time, for a GIL_FREE kind ("THREADS")
 end
 
 const _FIELDS = fieldnames(Estimator{:x})
@@ -337,8 +342,9 @@ _estimator_name(::Estimator{N}) where {N} = String(N)
     end
 end
 
-# A call that names the model's state: under its family's lock unless its kind is MOJOLEARN_GIL_FREE ("THREADS").
-@inline _serially(f, m::Estimator) = _gil_free(m) ? f() : _locked(f, _family_lock(m.family))
+# A call that names the model's state: under its family's lock, or, for a MOJOLEARN_GIL_FREE kind, under the model's
+# own lock (one state from one thread at a time; "THREADS").
+@inline _serially(f, m::Estimator) = _locked(f, _gil_free(m) ? getfield(m, :state_lock) : _family_lock(m.family))
 
 # The live handle of a model, or a refusal in words.
 function _live(m::Estimator)
@@ -369,9 +375,9 @@ _finalize(m::Estimator) = _free!(m, false)
     close(model)
 
 Free the model's native state now (the garbage collector frees it otherwise). Safe to call twice; a closed model
-refuses every later call.
+refuses every later call. A call of the model in flight on another task finishes first.
 """
-Base.close(m::Estimator) = _free!(m, true)
+Base.close(m::Estimator) = _serially(() -> _free!(m, true), m)
 
 # ---- values: Julia values -> the core's named values (capi/mojolearn_core.h "named parameter values")
 
@@ -565,7 +571,7 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra) where {N}
                    name, n, keys, kinds, numbers, integers, texts, tuples, handles, family, state)
         _check("estimator_new", rc)
     end
-    m = Estimator{N}(state[], family[], Int64(0), _SESSION[], params, Int64(-1), false, false, nothing)
+    m = Estimator{N}(state[], family[], Int64(0), _SESSION[], params, Int64(-1), false, false, nothing, ReentrantLock())
     finalizer(_finalize, m)                 # from here the state is freed once, whatever follows
     _read_mask!(m)
     isempty(grids) || _grids!(m, grids)
@@ -831,8 +837,9 @@ function _out_type(s::_Method, label_dtype::Int64, said::Int64)
 end
 
 # A Vector for a one-column output by the method's documented shape ("[n]", or "[n,t]" of a vector y), else a Matrix:
-# how the language holds the core's rows x cols, not a size (the size is the core's answer).
-_out_vector(s::_Method, cols::Integer, y_matrix::Bool) = s.shape === :one || (s.shape === :t && cols == 1 && !y_matrix)
+# how the language holds the core's rows x cols, not a size (the size is the core's answer). Only ever for one column:
+# the core writes rows x cols elements, so an answer of more columns is held as a Matrix whatever the documented shape.
+_out_vector(s::_Method, cols::Integer, y_matrix::Bool) = cols == 1 && (s.shape === :one || (s.shape === :t && !y_matrix))
 
 # THE ASK of the two-call protocol (mojolearn_member_outputs): rows, columns and dtype of operation `op` of `state` for
 # a coming call with `flags` (its query + 1) on `rows` x `features` X and `targets` y columns.
@@ -848,19 +855,47 @@ end
 
 # The output size of a FIT OUTPUT (fit_predict!, fit_transform!): asked of an UNFITTED state with op = the fit's
 # fit_output, as the header's protocol says (the member answers from its constructor words, else refuses in its
-# words). A model not fitted yet is asked itself; a REFIT model (its state holds the last fit's words) is asked
-# through an unfitted twin made by name from the model's values and freed at once: one construction per refit of a
-# fit-output method, nothing for a first fit or any other method.
+# words). A model not fitted yet is asked itself; a REFIT model is asked through an unfitted twin made by name from the
+# model's values (`_remake`) and freed at once. The twin is needed: a fitted state's member answers from its last fit
+# (a width that depended on that fit's X), and the header sizes a fit output on the unfitted state only. One
+# construction per refit of a fit-output method; nothing for a first fit or any other method. (The cheaper form, the
+# core answering the ask of a fitted state as its unfitted clone, is a SHARED NEED: mojolearn_estimator_clone.)
 function _ask_fit_output(m::Estimator{N}, s::_Method, rows::Int64, features::Int64, targets::Int64) where {N}
     m.fitted || return _serially(() -> _ask_outputs(m.family, m.handle, s.fit_output, Int64(0), rows, features,
                                                     targets), m)
-    twin = _construct(Estimator{N}, (; m.params...), ())
+    made = AbstractEstimator[]
+    twin = nothing
     try
+        twin = _remake(Estimator{N}, m.params, made)
         return _serially(() -> _ask_outputs(twin.family, twin.handle, s.fit_output, Int64(0), rows, features,
                                             targets), twin)
     finally
-        close(twin)
+        twin === nothing || close(twin)
+        foreach(close, made)
     end
+end
+
+# A new unfitted state of estimator N made by name from `params` (a model's values: a refit's twin, a restore). A
+# nested model among them is passed as it is while it is live in this process; one that was closed since (the core
+# cloned its settings at the construction, so closing it was allowed) or that comes from another process (a
+# deserialized SavedState) is made again from its own values for this construction (`made` collects those: the caller
+# closes them once the construction returned, the core having cloned them).
+function _remake(::Type{Estimator{N}}, params::Vector{Pair{Symbol,Any}}, made::Vector{AbstractEstimator}) where {N}
+    given = Pair{Symbol,Any}[k => _remade_value(x, made) for (k, x) in params]
+    return _construct(Estimator{N}, (; given...), ())
+end
+
+function _remade_value(x, made::Vector{AbstractEstimator})
+    if x isa Estimator
+        x.handle != 0 && x.session == _SESSION[] && return x
+        r = _remake(typeof(x), x.params, made)
+        push!(made, r)
+        return r
+    end
+    # a list of models (plain, or of name => model pairs; "drop" / "passthrough" kept): each model as above
+    _estimator_list(x) === nothing && return x
+    one = e -> e isa Pair ? (first(e) => _remade_value(last(e), made)) : _remade_value(e, made)
+    return x isa Tuple ? map(one, x) : Any[one(e) for e in x]
 end
 
 function _out_array(::Type{T}, vector::Bool, rows::Integer, cols::Integer) where {T}
@@ -1329,7 +1364,15 @@ function restore_state(saved::SavedState)
     saved.abi == _ABI_VERSION || throw(ArgumentError("this state was saved with C API version $(saved.abi); the " *
                                                      "loaded library has version $_ABI_VERSION"))
     N = Symbol(saved.estimator)
-    m = _construct(Estimator{N}, (; saved.params...), ())
+    # made by name from the saved values; a nested model closed since, or of the process that saved (a deserialized
+    # state), is made again from its own values for the construction (`_remake`)
+    made = AbstractEstimator[]
+    m = try
+        _remake(Estimator{N}, saved.params, made)
+    finally
+        foreach(close, made)
+    end
+    m.params = copy(saved.params)       # the values the model was given, not the copies made for the construction
     h = m.handle
     _serially(m) do
         final = length(saved.blocks)

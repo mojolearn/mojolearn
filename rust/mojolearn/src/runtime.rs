@@ -34,6 +34,9 @@
 //!   none for a `GIL_FREE` kind; "FUNCTIONS: one call at a time per process unless mojolearn_function_describe answers
 //!   MOJOLEARN_GIL_FREE in *flags": one functions lock, resolved once per function. The core's per-device lock
 //!   (core/device_work_lock.mojo) guards the device only and does not replace the family lock (the header says so).
+//!   "A nested handle given to a construction is read ... during the call: do not free or fit that nested state on
+//!   another thread during it": a state handed out as a [`StateRef`] gets a use lock, held by its own calls and free and
+//!   by every call that passes the [`StateRef`] (all such locks in one order, before the family lock).
 //!
 //! Every `unsafe` block of the crate is in this file, each with the header's invariant it relies on.
 
@@ -250,6 +253,36 @@ static OTHER_FAMILY_LOCK: Lock = Mutex::new(());
 /// "FUNCTIONS (mojolearn_function_call / _outputs): one call at a time per process unless mojolearn_function_describe
 /// answers MOJOLEARN_GIL_FREE in *flags".
 static FUNCTIONS_LOCK: Lock = Mutex::new(());
+
+/// The USE LOCK of one state that has been handed out as a nested value ([`StateRef`]). capi/mojolearn_core.h "THREADS":
+/// "A nested handle given to a construction is read (its settings cloned) during the call: do not free or fit that
+/// nested state on another thread during it", and "ONE STATE IS USED FROM ONE THREAD AT A TIME ... (a mutex per state
+/// handle in the adapter)". An [`Estimator`] is never `Sync`, so its owner is one thread at a time; but a [`StateRef`] is
+/// a plain value that another thread may hold, and every call that passes it (a construction, set_params, grid, a
+/// method's or a function's keywords) makes the core read that state. So the state gets this lock the first time a
+/// [`StateRef`] of it is made: from then on every C call naming the state, its free, and every call passing a
+/// [`StateRef`] of it hold it. A state never handed out has none and pays one atomic load per C call (`OnceLock::get`).
+type StateLock = Arc<Mutex<()>>;
+
+/// The held use locks of one C call (see [`StateLock`]): the named state's own, or, when the call also passes nested
+/// states, every one of them, taken in ONE ORDER (by address, each once) so two calls that pass each other's states
+/// cannot deadlock. State locks are always taken before the family or functions lock and never while one is held.
+struct StateGuards<'l> {
+    _one: Option<MutexGuard<'l, ()>>,
+    _many: Vec<MutexGuard<'l, ()>>,
+}
+
+fn lock_states<'l>(own: Option<&'l StateLock>, nested: &[&'l StateLock]) -> StateGuards<'l> {
+    let take = |l: &'l StateLock| l.lock().unwrap_or_else(PoisonError::into_inner);
+    if nested.is_empty() {
+        // the common call: the named state's lock if it was ever handed out, no allocation
+        return StateGuards { _one: own.map(take), _many: Vec::new() };
+    }
+    let mut locks: Vec<&'l StateLock> = own.into_iter().chain(nested.iter().copied()).collect();
+    locks.sort_by_key(|l| Arc::as_ptr(*l));
+    locks.dedup_by(|a, b| Arc::ptr_eq(*a, *b));
+    StateGuards { _one: None, _many: locks.into_iter().map(take).collect() }
+}
 
 /// The lock a kind of `family` takes for each call that names one of its states: none for a `GIL_FREE` kind. Resolved
 /// once per construction (the lookup is an index; nothing is resolved per call).
@@ -922,14 +955,31 @@ pub enum Attribute {
 
 /// A state handle given as a parameter value: a nested estimator. The core CLONES its settings when the estimator
 /// that takes it is made, so the nested one may be dropped at once; a freed or foreign handle is refused by the core
-/// in words (its state table checks every handle: never a dangling pointer).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// in words (its state table checks every handle: never a dangling pointer). It carries the state's use lock
+/// ([`StateLock`]): every call that passes it holds that lock, so the core never reads the state while its owner fits,
+/// calls or frees it on another thread (header "THREADS"). Equal when the handles are equal.
+#[derive(Clone, Debug)]
 pub struct StateRef {
     handle: i64,
+    lock: StateLock,
+}
+
+impl PartialEq for StateRef {
+    fn eq(&self, other: &StateRef) -> bool {
+        self.handle == other.handle
+    }
+}
+
+impl Eq for StateRef {}
+
+impl std::hash::Hash for StateRef {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.handle.hash(state);
+    }
 }
 
 /// One item of a list of estimators.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Nested {
     /// An estimator.
     State(StateRef),
@@ -940,7 +990,7 @@ pub enum Nested {
 }
 
 impl Nested {
-    fn word(self) -> i64 {
+    fn word(&self) -> i64 {
         match self {
             Nested::State(s) => s.handle,
             Nested::Drop => sys::MOJOLEARN_HANDLE_DROP,
@@ -1022,7 +1072,7 @@ impl Value {
     pub fn named_estimators(items: &[(&str, Nested)]) -> Value {
         Value::EstimatorList {
             names: Some(items.iter().map(|(n, _)| (*n).to_owned()).collect()),
-            items: items.iter().map(|(_, e)| *e).collect(),
+            items: items.iter().map(|(_, e)| e.clone()).collect(),
         }
     }
 }
@@ -1206,6 +1256,8 @@ struct Packed<'v> {
     owned_text: Vec<CString>,
     owned_f64: Vec<Vec<f64>>,
     owned_i64: Vec<Vec<i64>>,
+    /// The use locks of the nested states these values pass (held for the call that reads them: [`lock_states`]).
+    nested: Vec<&'v StateLock>,
     _values: PhantomData<&'v Value>,
 }
 
@@ -1245,6 +1297,7 @@ impl<'v> Packed<'v> {
             owned_text: Vec::new(),
             owned_f64: Vec::new(),
             owned_i64: Vec::new(),
+            nested: Vec::new(),
             _values: PhantomData,
         }
     }
@@ -1310,9 +1363,19 @@ impl<'v> Packed<'v> {
                 self.owned_f64.push(flat);
                 self.row(sys::MOJOLEARN_VALUE_DICT, 0.0, entries.len() as i64, none, v, ptr::null());
             }
-            Value::Estimator(n) => self.row(sys::MOJOLEARN_VALUE_ESTIMATOR, 0.0, n.word(), none, ptr::null(), ptr::null()),
+            Value::Estimator(n) => {
+                if let Nested::State(s) = n {
+                    self.nested.push(&s.lock);
+                }
+                self.row(sys::MOJOLEARN_VALUE_ESTIMATOR, 0.0, n.word(), none, ptr::null(), ptr::null());
+            }
             Value::EstimatorList { names, items } => {
-                let words: Vec<i64> = items.iter().map(|n| n.word()).collect();
+                for n in items {
+                    if let Nested::State(s) = n {
+                        self.nested.push(&s.lock);
+                    }
+                }
+                let words: Vec<i64> = items.iter().map(Nested::word).collect();
                 let names_ptr = match names {
                     Some(names) => {
                         let c = joined(names.iter(), "an estimator name")?;
@@ -1595,7 +1658,8 @@ enum LabelForm {
 /// `Send`: capi/mojolearn_core.h "THREADS" says "ONE STATE IS USED FROM ONE THREAD AT A TIME" (any one thread, so it
 /// may move), and every call that names the state of a kind without `MOJOLEARN_GIL_FREE` takes its family's lock.
 /// Never `Sync` (the `PhantomData<Cell<()>>` field): two threads at once on one state is the caller's to prevent, and
-/// Rust's borrow rules prevent it here.
+/// Rust's borrow rules prevent it here. The one way the core reads a state from another thread is a [`StateRef`] passed
+/// as a value there; that read and this owner's calls exclude each other through the state's use lock ([`StateLock`]).
 #[derive(Debug)]
 pub struct Estimator {
     name: Key,
@@ -1606,6 +1670,8 @@ pub struct Estimator {
     params: Params,
     /// The family lock its calls take (None: a `GIL_FREE` kind), resolved once at construction.
     lock: Option<&'static Lock>,
+    /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
+    shared: OnceLock<StateLock>,
     labels: LabelState,
     warnings: Vec<Warning>,
     _one_thread_at_a_time: PhantomData<Cell<()>>,
@@ -1707,7 +1773,9 @@ impl Estimator {
         ensure_loaded()?;
         let packed = Packed::params(&params)?;
         let (mut family, mut state) = (0i64, 0i64);
-        // no lock: "CONSTRUCTION and FREE ... may run on any thread at once: the state table takes its own lock"
+        // no family lock: "CONSTRUCTION and FREE ... may run on any thread at once: the state table takes its own
+        // lock"; the nested states' use locks: "A nested handle given to a construction is read ... during the call"
+        let nested = lock_states(None, &packed.nested);
         let rc = ffi(None, || {
             // SAFETY: name is NUL-terminated; packed holds n keys, kinds, numbers, integers, texts, tuples and handles,
             // each array n long (the header reads keys[i] .. handles[i] for i < n; NULL only when n is 0, where no
@@ -1729,6 +1797,7 @@ impl Estimator {
                 )
             }
         });
+        drop(nested);
         check("estimator_new", rc)?;
         drop(packed); // its pointers into `params` end here; the values move into the estimator
         let mut est = Estimator {
@@ -1738,6 +1807,7 @@ impl Estimator {
             mask: 0,
             params,
             lock: family_lock(family, false),
+            shared: OnceLock::new(),
             labels: LabelState::Unset,
             warnings: Vec::new(),
             _one_thread_at_a_time: PhantomData,
@@ -1765,9 +1835,22 @@ impl Estimator {
         self.family
     }
 
-    /// Its handle as a parameter value of another estimator (a nested estimator).
+    /// Its handle as a parameter value of another estimator (a nested estimator). From now on this state's calls hold
+    /// its use lock ([`StateLock`]), as does every call that passes the [`StateRef`].
     pub fn state_ref(&self) -> StateRef {
-        StateRef { handle: self.state }
+        StateRef { handle: self.state, lock: Arc::clone(self.use_lock()) }
+    }
+
+    fn use_lock(&self) -> &StateLock {
+        self.shared.get_or_init(StateLock::default)
+    }
+
+    /// Runs one C call that names this state: its use lock if it was ever handed out, and the use locks of the nested
+    /// states `nested` the call passes (one order), then its family lock (none for a `GIL_FREE` kind).
+    #[inline]
+    fn locked<R>(&self, nested: &[&StateLock], call: impl FnOnce() -> R) -> R {
+        let _states = lock_states(self.shared.get(), nested);
+        ffi(self.lock, call)
     }
 
     /// True when its family may run on several threads at once (`MOJOLEARN_GIL_FREE`): its calls take no lock.
@@ -1783,8 +1866,13 @@ impl Estimator {
             return Ok(());
         }
         // SAFETY: a live handle of `family` owned by this value alone; it is cleared above, so Drop frees nothing. No
-        // lock: "CONSTRUCTION and FREE (... mojolearn_member_free) may run on any thread at once".
-        let rc = ffi(None, || unsafe { sys::mojolearn_member_free(family, state) });
+        // family lock: "CONSTRUCTION and FREE (... mojolearn_member_free) may run on any thread at once"; its use lock,
+        // so a call passing a StateRef of it ("do not free ... that nested state on another thread during it") ends
+        // first (a later one is refused by the state table's generation check, in words).
+        let rc = {
+            let _states = lock_states(self.shared.get(), &[]);
+            ffi(None, || unsafe { sys::mojolearn_member_free(family, state) })
+        };
         check("member_free", rc)
     }
 
@@ -1815,7 +1903,7 @@ impl Estimator {
         let mut buf = [0u8; 65];
         let mut len = 0i64;
         let (family, state) = (self.family, self.state);
-        let rc = ffi(self.lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: buf is 65 writable bytes and cap says so (the header asks cap >= 65); len a live local.
             unsafe { sys::mojolearn_member_digest(family, state, buf.as_mut_ptr().cast::<c_char>(), 65, &mut len) }
         });
@@ -1859,7 +1947,8 @@ impl Estimator {
         let flags = if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 };
         let fit_output = if out.data.is_null() { 0 } else { info.fit_output };
         let (family, state) = (self.family, self.state);
-        let rc = ffi(self.lock, || {
+        // a fit keyword may pass a nested estimator: its use lock is held with this state's
+        let rc = self.locked(&packed.nested, || {
             // SAFETY: a live handle of `family` (this value owns it); x, y and the weights point at caller slices
             // holding rows x cols (weights_len) elements of their dtype words, "BORROWED FOR THE CALL ONLY: the library
             // keeps no pointer into it after the call returns" (header "OWNERSHIP AND LIFETIME"); y NULL / 0 rows is
@@ -1988,9 +2077,9 @@ impl Estimator {
         if self.mask & sys::MOJOLEARN_CAN_NOTICES == 0 {
             return Ok(()); // a kind that leaves no warnings: no call
         }
-        let (family, state, lock) = (self.family, self.state, self.lock);
+        let (family, state) = (self.family, self.state);
         let mut count = 0i64;
-        let rc = ffi(lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: index -1 answers the count alone; buf, length and category NULL ("Every pointer may be NULL").
             unsafe {
                 sys::mojolearn_estimator_notice(family, state, -1, ptr::null_mut(), 0, ptr::null_mut(), ptr::null_mut(), &mut count)
@@ -1999,7 +2088,7 @@ impl Estimator {
         check("estimator_notice", rc)?;
         for i in 0..count {
             let (mut len, mut category) = (0i64, 0i64);
-            let rc = ffi(lock, || {
+            let rc = self.locked(&[], || {
                 // SAFETY: buf NULL asks the length alone; len and category live locals.
                 unsafe {
                     sys::mojolearn_estimator_notice(family, state, i, ptr::null_mut(), 0, &mut len, &mut category, ptr::null_mut())
@@ -2011,7 +2100,7 @@ impl Estimator {
                 .ok_or_else(|| Error::adapter("RuntimeError", format!("mojolearn core answered a warning of {len} bytes")))?;
             let mut buf = zeroed::<u8>(size, "a warning's text")?;
             let cap = word(size, "a warning's buffer")?;
-            let rc = ffi(lock, || {
+            let rc = self.locked(&[], || {
                 // SAFETY: buf is len + 1 writable bytes and cap says so: the text and its NUL fit (the header: "a
                 // buffer too short is refused, nothing written into it").
                 unsafe {
@@ -2037,7 +2126,7 @@ impl Estimator {
     fn output_size(&self, op: i64, flags: i64, x: &View<'_>, targets: i64) -> Result<(usize, usize, i64)> {
         let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
         let (family, state) = (self.family, self.state);
-        let rc = ffi(self.lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: a live handle; rows, cols and dtype live locals (NULL RULES: "out_cols may NOT be NULL").
             unsafe {
                 sys::mojolearn_member_outputs(family, state, op, flags, x.rows, x.cols, targets, &mut rows, &mut cols, &mut dtype)
@@ -2053,7 +2142,7 @@ impl Estimator {
         let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
         let keywords = options.is_some_and(|o| !o.keywords.is_empty());
         if !keywords {
-            let rc = ffi(self.lock, || {
+            let rc = self.locked(&[], || {
                 // SAFETY: a live handle; x, y and the weights point at slices of rows x cols elements of their dtype
                 // words, borrowed for the call only (header "OWNERSHIP AND LIFETIME"; y and weights NULL / 0 for every
                 // op but SCORE); dst NULL with 0 x 0 (SCORE) or exactly dst_rows x dst_cols elements of dst_dtype,
@@ -2078,7 +2167,8 @@ impl Estimator {
         let shapes = [extents.as_ptr()];
         let dtypes = [out.dtype];
         let mut result = 0i64;
-        let rc = ffi(self.lock, || {
+        // a method keyword may pass a nested estimator: its use lock is held with this state's
+        let rc = self.locked(&packed.nested, || {
             // SAFETY: as member_call above ("op, x, y, weights, flags and value as mojolearn_member_call"); the
             // keywords are `packed`'s n arrays; no array block ("n_arrays must be 0 for every other method", its
             // pointers NULL and never read); n_dst (0 or 1) buffers described by the one-element rank, shape and dtype
@@ -2272,7 +2362,7 @@ impl Estimator {
     fn attr_size(&self, attribute: &CStr) -> Result<(usize, usize, i64)> {
         let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
         let state = self.state;
-        let rc = ffi(self.lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: dst NULL sizes the attribute; rows, cols and dtype live locals.
             unsafe {
                 sys::mojolearn_estimator_attribute(self.name.as_ptr(), state, attribute.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype)
@@ -2290,7 +2380,7 @@ impl Estimator {
         let bytes = byte_word(n, size, "an attribute's bytes")?;
         let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
         let state = self.state;
-        let rc = ffi(self.lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: dst is `bytes` writable bytes (n elements of `size` bytes) and dst_bytes says so (the header:
             // "dst_bytes >= rows * cols ... (else refused, nothing written)"); rows, cols and dtype live locals.
             unsafe {
@@ -2373,7 +2463,7 @@ impl Estimator {
     pub(crate) fn attribute_list(&self, attribute: &CStr) -> Result<Vec<Matrix<f64>>> {
         let mut items = 0i64;
         let state = self.state;
-        let rc = ffi(self.lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: NUL-terminated names; items a live local.
             unsafe { sys::mojolearn_estimator_attribute_items(self.name.as_ptr(), state, attribute.as_ptr(), &mut items) }
         });
@@ -2388,7 +2478,7 @@ impl Estimator {
         let mut out = Vec::new();
         for item in 0..items {
             let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-            let rc = ffi(self.lock, || {
+            let rc = self.locked(&[], || {
                 // SAFETY: dst NULL sizes item `item` (0 .. items-1: "Call with dst NULL to size", as
                 // mojolearn_estimator_attribute); rows, cols and dtype live locals.
                 unsafe {
@@ -2401,7 +2491,7 @@ impl Estimator {
             if !data.is_empty() {
                 let bytes = byte_word(data.len(), size_of::<f64>(), "an item's bytes")?;
                 let dst = data.as_mut_ptr().cast::<c_void>();
-                let rc = ffi(self.lock, || {
+                let rc = self.locked(&[], || {
                     // SAFETY: dst is `bytes` writable bytes of r x c float64 and dst_bytes says so.
                     unsafe {
                         sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, dst, bytes, sys::MOJOLEARN_DTYPE_F64, &mut rows, &mut cols, &mut dtype)
@@ -2439,7 +2529,8 @@ impl Estimator {
     pub fn set_params(&mut self, params: &Params) -> Result<()> {
         let packed = Packed::params(params)?;
         let state = self.state;
-        let rc = ffi(self.lock, || {
+        // a value may pass a nested estimator: its use lock is held with this state's
+        let rc = self.locked(&packed.nested, || {
             // SAFETY: a live handle; packed's n arrays (NULL when n is 0), borrowed for the call only.
             unsafe {
                 sys::mojolearn_estimator_set_params(
@@ -2469,7 +2560,7 @@ impl Estimator {
         let k = c_string(key, "a parameter name")?;
         let (mut kind, mut number, mut integer, mut length, mut handle) = (0i64, 0f64, 0i64, 0i64, 0i64);
         let state = self.state;
-        let rc = ffi(self.lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: NUL-terminated key; text_buf NULL with cap 0 asks the length alone (the header: "text_buf NULL
             // asks the length alone"; "*text_length is ALWAYS written"); the other out-pointers live locals.
             unsafe {
@@ -2482,7 +2573,7 @@ impl Estimator {
             sys::MOJOLEARN_VALUE_INT => ParamValue::Int(integer),
             sys::MOJOLEARN_VALUE_FLOAT => ParamValue::Float(number),
             sys::MOJOLEARN_VALUE_BOOL => ParamValue::Bool(number != 0.0),
-            sys::MOJOLEARN_VALUE_ESTIMATOR => ParamValue::Estimator(StateRef { handle }),
+            sys::MOJOLEARN_VALUE_ESTIMATOR => ParamValue::Estimator(self.nested_ref(handle)),
             sys::MOJOLEARN_VALUE_TEXT => {
                 // THE TEXT BUFFER PROTOCOL: the first call answered the length; a buffer of length + 1 bytes holds the
                 // text and its NUL (a buffer too short would be refused with nothing written: never a cut text)
@@ -2491,7 +2582,7 @@ impl Estimator {
                     .ok_or_else(|| Error::adapter("RuntimeError", format!("mojolearn core answered a text of {length} bytes")))?;
                 let mut buf = zeroed::<u8>(size, "a parameter's text")?;
                 let cap = word(size, "a parameter text's buffer")?;
-                let rc = ffi(self.lock, || {
+                let rc = self.locked(&[], || {
                     // SAFETY: buf is length + 1 writable bytes and text_cap says so; the other out-pointers NULL (the
                     // NULL RULES: "text_buf (asks the length) and every out may be NULL").
                     unsafe {
@@ -2505,6 +2596,18 @@ impl Estimator {
         })
     }
 
+    /// The [`StateRef`] of a nested handle the core answered (get_param): the one this estimator was given (made or
+    /// set_params with), so passing it on holds that state's use lock; else (a nested state the core made for a
+    /// default) this state's own use lock, the state that holds it. A scan of the handful of values kept, once per
+    /// get_param of an estimator value.
+    fn nested_ref(&self, handle: i64) -> StateRef {
+        let given = self.params.entries.iter().find_map(|(_, v)| match v {
+            Value::Estimator(Nested::State(s)) if s.handle == handle => Some(s.clone()),
+            _ => None,
+        });
+        given.unwrap_or_else(|| StateRef { handle, lock: Arc::clone(self.use_lock()) })
+    }
+
     /// One entry of a search's `param_grid`: dict `grid` of a list of dicts (0 for one dict), parameter `key`, its
     /// candidate values. Before the fit, once per (dict, key).
     pub fn grid(&mut self, grid: usize, key: &str, values: &[Value]) -> Result<()> {
@@ -2512,7 +2615,8 @@ impl Estimator {
         let grid = word(grid, "grid")?;
         let packed = Packed::values(values)?;
         let state = self.state;
-        let rc = ffi(self.lock, || {
+        // a candidate may be a nested estimator: its use lock is held with this state's
+        let rc = self.locked(&packed.nested, || {
             // SAFETY: NUL-terminated key; packed's n value arrays (no keys), borrowed for the call only.
             unsafe {
                 sys::mojolearn_estimator_grid(
@@ -2538,7 +2642,7 @@ impl Estimator {
         let fold = word(fold, "fold")?;
         // a slice's length is at most isize::MAX: `as i64` is exact
         let (n_train, n_test) = (train.len() as i64, test.len() as i64);
-        let rc = ffi(self.lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: two caller slices of n_train and n_test int64 row numbers, borrowed for the call only.
             unsafe { sys::mojolearn_estimator_folds(state, fold, train.as_ptr(), n_train, test.as_ptr(), n_test) }
         });
@@ -2555,7 +2659,7 @@ impl Estimator {
     pub fn save_state(&self) -> Result<SavedState> {
         let (family, state) = (self.family, self.state);
         let (mut features, mut outputs, mut classes) = (0i64, 0i64, 0i64);
-        let rc = ffi(self.lock, || {
+        let rc = self.locked(&[], || {
             // SAFETY: a live handle; three live out-pointers (NULL RULES: "features, outputs, classes may NOT be NULL").
             unsafe { sys::mojolearn_member_shape(family, state, &mut features, &mut outputs, &mut classes) }
         });
@@ -2564,7 +2668,7 @@ impl Estimator {
         let (mut index, mut count) = (0i64, 1i64); // the block count comes back with block 0
         while index < count {
             let (mut rows, mut cols, mut dtype, mut name) = (0i64, 0i64, 0i64, 0i64);
-            let rc = ffi(self.lock, || {
+            let rc = self.locked(&[], || {
                 // SAFETY: dst NULL sizes block `index` ("Call with dst NULL to size"); rows, cols, dtype, name and
                 // count live locals (NULL RULES: "rows, cols, dtype may NOT be NULL; dst NULL sizes").
                 unsafe {
@@ -2580,7 +2684,7 @@ impl Estimator {
             if size > 0 {
                 let cap = word(size, "a block's bytes")?;
                 let dst = bytes.as_mut_ptr().cast::<c_void>();
-                let rc = ffi(self.lock, || {
+                let rc = self.locked(&[], || {
                     // SAFETY: dst is `cap` writable bytes: rows x cols elements of the block's dtype ("dst_bytes >=
                     // rows * cols * element size (else refused, nothing written)"); name and count NULL.
                     unsafe {
@@ -3020,7 +3124,9 @@ impl<'b> Reader<'b> {
             4 => Value::Text(self.text()?),
             5 => Value::Numbers(self.f64s()?),
             6 => {
-                let cols = self.len()?;
+                // a column count, not a count of the bytes that follow (a 0 x k array has k columns and no element):
+                // read as a plain word, never bounded by the bytes left
+                let cols = usize::try_from(u64::from_le_bytes(self.word()?)).map_err(|_| saved_error("a column count overflows"))?;
                 Value::Array { data: self.f64s()?, cols }
             }
             7 => {
@@ -3094,8 +3200,9 @@ impl Drop for Estimator {
             let (family, state) = (self.family, self.state);
             self.state = 0;
             // SAFETY: a live handle of `family` owned by this value alone, freed exactly once (cleared above). The
-            // status is not reported from a destructor: close() reports it. No lock ("CONSTRUCTION and FREE ... may
-            // run on any thread at once").
+            // status is not reported from a destructor: close() reports it. No family lock ("CONSTRUCTION and FREE ...
+            // may run on any thread at once"); its use lock, as close() takes it.
+            let _states = lock_states(self.shared.get(), &[]);
             let _ = ffi(None, || unsafe { sys::mojolearn_member_free(family, state) });
         }
     }
@@ -3405,6 +3512,9 @@ impl<'a> FunctionCall<'a> {
     pub(crate) fn run(&self, cell: &FunctionCell) -> Result<Outputs> {
         let meta = cell.get()?;
         let packed = Packed::params(&self.params)?;
+        // a value may pass a nested estimator (a function of a model): its use lock is held for the call, before the
+        // functions lock (header "THREADS": a nested state is read during the call)
+        let _states = lock_states(None, &packed.nested);
         let keys: Vec<*const c_char> = self.arrays.iter().map(|(k, _)| k.as_ptr()).collect();
         let datas: Vec<*const c_void> = self.arrays.iter().map(|(_, a)| a.data).collect();
         let ranks: Vec<i64> = self.arrays.iter().map(|(_, a)| a.rank).collect();
