@@ -52,16 +52,15 @@
           "doc": "Scale the projected columns to unit sample variance."
         },
         {
-          "name": "n_components", "type": "pca_n_components", "default": null, "pack": {"word": 1},
-          "keep_word": 2, "fraction_word": 3,
-          "fraction_text": "mojolearn PCA: a float n_components must be in (0, 1)",
-          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "name": "n_components", "type": "hook", "hook": "core/decomposition_schema.mojo pca_n_components_hook", "default": null, "pack": {"word": 1},
+          "note": "FILE FIX pca_n_components (keep_word 2, fraction_word 3, fraction_text): the hook (C16, READER) packs None / an int / a float fraction / 'mle' into words 1 (the count), 2 (the keep mode), 3 (the fraction) as decomposition.json:56 did, and raises 'mojolearn PCA: a float n_components must be in (0, 1)' for a float outside (0, 1) and Python's int() text 'ValueError: invalid literal for int() with base 10: {repr}' for a str other than 'mle' (so the str kind text is empty here: 'mle' is a str the hook reads).",
+          "kind_texts": ["", "", "", "", ""],
           "stage": "fit_data", "value": "int|float|str|None",
           "doc": "Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'."
         },
         {
           "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
-          "when": {"param": "svd_solver", "spellings": ["randomized"]},
+          "read_when": {"param": "svd_solver", "in": ["randomized"]},
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
@@ -69,15 +68,15 @@
           "doc": "Normalizer between power iterations for 'randomized'."
         },
         {
-          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word_mask32": 8},
-          "when": {"param": "svd_solver", "spellings": ["randomized"]},
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
+          "read_when": {"param": "svd_solver", "in": ["randomized"]},
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
           "doc": "Seed for 'randomized'; None means seed 0."
         },
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
-          "when": {"param": "svd_solver", "spellings": ["randomized"]},
+          "read_when": {"param": "svd_solver", "in": ["randomized"]},
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "min": {"value": 0, "inclusive": true, "text": "n_oversamples must be nonnegative"},
           "stage": "fit_data", "value": "int",
@@ -85,7 +84,7 @@
         },
         {
           "name": "iterated_power", "type": "enum", "default": "auto", "pack": {"word": 7},
-          "when": {"param": "svd_solver", "spellings": ["randomized"]},
+          "read_when": {"param": "svd_solver", "in": ["randomized"]},
           "spellings": {"auto": -1},
           "enum_text": "ValueError: invalid literal for int() with base 10: {repr}",
           "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
@@ -114,10 +113,10 @@
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Principal axes, sorted by decreasing explained variance."},
-        {"name": "mean_", "family_block": 1, "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean of the training data."},
-        {"name": "explained_variance_", "family_block": 2, "shape": "[c]", "dtype": "F32", "doc": "Variance explained by each component."},
-        {"name": "explained_variance_ratio_", "family_block": 3, "shape": "[c]", "dtype": "F32", "doc": "Fraction of total variance explained by each component."},
-        {"name": "singular_values_", "family_block": 4, "shape": "[c]", "dtype": "F32", "doc": "Singular values of the centered data for each component."},
+        {"name": "mean_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean of the training data."},
+        {"name": "explained_variance_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Variance explained by each component."},
+        {"name": "explained_variance_ratio_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F32", "doc": "Fraction of total variance explained by each component."},
+        {"name": "singular_values_", "block": "FAMILY+4", "shape": "[c]", "dtype": "F32", "doc": "Singular values of the centered data for each component."},
         {"name": "noise_variance_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Mean of the discarded eigenvalues of the covariance."},
         {"name": "n_components_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of components kept."},
         {"name": "n_samples_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training rows."},
@@ -173,7 +172,7 @@
         },
         {
           "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
-          "when": {"param": "algorithm", "spellings": ["randomized"]},
+          "read_when": {"param": "algorithm", "in": ["randomized"]},
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
@@ -181,24 +180,27 @@
           "doc": "Normalizer between power iterations for 'randomized'."
         },
         {
-          "name": "n_iter", "type": "enum", "default": 5, "pack": {"word": 7}, "given_flag_word": 3,
-          "when": {"param": "algorithm", "spellings": ["randomized"]},
-          "spellings": {"auto": -1},
-          "enum_text": "ValueError: invalid literal for int() with base 10: {repr}",
+          "name": "n_iter", "type": "union", "default": 5,
+          "read_when": {"param": "algorithm", "in": ["randomized"]},
+          "forms": [
+            {"accept": "spelling", "spellings": {"auto": -1}, "enum_text": "ValueError: invalid literal for int() with base 10: {repr}", "words": {"3": 0, "7": "code"}},
+            {"accept": "int", "words": {"3": 1, "7": "value"}}
+          ],
+          "note": "FILE FIX given_flag_word 3: word 3 is 0 for 'auto', else 1 (a given n_iter goes to the driver as given, a negative one included: bindings/member_decomposition_boundary_door.mojo:1281-1300); word 7 the iterations.",
           "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "int|str",
           "doc": "Power iterations for 'randomized'."
         },
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
-          "when": {"param": "algorithm", "spellings": ["randomized"]},
+          "read_when": {"param": "algorithm", "in": ["randomized"]},
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "int",
           "doc": "Extra random vectors for 'randomized'."
         },
         {
-          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word_mask32": 8},
-          "when": {"param": "algorithm", "spellings": ["randomized"]},
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
+          "read_when": {"param": "algorithm", "in": ["randomized"]},
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
           "doc": "Seed for 'randomized'."
@@ -219,9 +221,9 @@
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Right singular vectors."},
-        {"name": "explained_variance_", "family_block": 2, "shape": "[c]", "dtype": "F32", "doc": "Variance of each transformed column."},
-        {"name": "explained_variance_ratio_", "family_block": 3, "shape": "[c]", "dtype": "F32", "doc": "`explained_variance_` divided by the total variance of `X`."},
-        {"name": "singular_values_", "family_block": 4, "shape": "[c]", "dtype": "F32", "doc": "Singular values."},
+        {"name": "explained_variance_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Variance of each transformed column."},
+        {"name": "explained_variance_ratio_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F32", "doc": "`explained_variance_` divided by the total variance of `X`."},
+        {"name": "singular_values_", "block": "FAMILY+4", "shape": "[c]", "dtype": "F32", "doc": "Singular values."},
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]

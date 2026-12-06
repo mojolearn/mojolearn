@@ -19,7 +19,7 @@
           "name": "numeric_mode", "type": "mode", "default": null,
           "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
-          "stage": "fit_xy", "kind_stage": "fit", "value": "str|None",
+          "stage": "fit", "value_stage": "fit_xy", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
@@ -69,15 +69,15 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The fitted intercept (the target means), one per target."},
-        {"name": "x_weights_", "family_block": 3, "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
-        {"name": "y_weights_", "family_block": 4, "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
-        {"name": "x_loadings_", "family_block": 5, "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
-        {"name": "y_loadings_", "family_block": 6, "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
-        {"name": "x_rotations_", "family_block": 7, "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
-        {"name": "y_rotations_", "family_block": 8, "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
-        {"name": "x_scores_", "family_block": 9, "shape": "[n,c]", "dtype": "F32", "doc": "Scores of the training X."},
-        {"name": "y_scores_", "family_block": 10, "shape": "[n,c]", "dtype": "F32", "doc": "Scores of the training Y."},
-        {"name": "n_iter_", "family_block": 11, "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "x_weights_", "block": "FAMILY+3", "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
+        {"name": "y_weights_", "block": "FAMILY+4", "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
+        {"name": "x_loadings_", "block": "FAMILY+5", "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
+        {"name": "y_loadings_", "block": "FAMILY+6", "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
+        {"name": "x_rotations_", "block": "FAMILY+7", "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
+        {"name": "y_rotations_", "block": "FAMILY+8", "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
+        {"name": "x_scores_", "block": "FAMILY+9", "shape": "[n,c]", "dtype": "F32", "doc": "Scores of the training X."},
+        {"name": "y_scores_", "block": "FAMILY+10", "shape": "[n,c]", "dtype": "F32", "doc": "Scores of the training Y."},
+        {"name": "n_iter_", "block": "FAMILY+11", "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -96,14 +96,14 @@
           "spellings": {"nipals": 0, "svd": 1},
           "enum_text": "PLSCanonical: algorithm must be 'nipals' or 'svd'",
           "kind_texts": ["PLSCanonical: algorithm must be 'nipals' or 'svd'", "PLSCanonical: algorithm must be 'nipals' or 'svd'", "PLSCanonical: algorithm must be 'nipals' or 'svd'", "", "PLSCanonical: algorithm must be 'nipals' or 'svd'"],
-          "stage": "fit_xy", "kind_stage": "fit", "value": "str",
+          "stage": "fit", "value_stage": "fit_xy", "value": "str",
           "doc": "How the first singular vectors of each step are found."
         },
         {
           "name": "numeric_mode", "type": "mode", "default": null,
           "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
-          "stage": "fit_xy", "kind_stage": "fit", "value": "str|None",
+          "stage": "fit", "value_stage": "fit_xy", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
@@ -153,13 +153,13 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The fitted intercept (the target means), one per target."},
-        {"name": "x_weights_", "family_block": 3, "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
-        {"name": "y_weights_", "family_block": 4, "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
-        {"name": "x_loadings_", "family_block": 5, "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
-        {"name": "y_loadings_", "family_block": 6, "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
-        {"name": "x_rotations_", "family_block": 7, "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
-        {"name": "y_rotations_", "family_block": 8, "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
-        {"name": "n_iter_", "family_block": 11, "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "x_weights_", "block": "FAMILY+3", "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
+        {"name": "y_weights_", "block": "FAMILY+4", "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
+        {"name": "x_loadings_", "block": "FAMILY+5", "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
+        {"name": "y_loadings_", "block": "FAMILY+6", "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
+        {"name": "x_rotations_", "block": "FAMILY+7", "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
+        {"name": "y_rotations_", "block": "FAMILY+8", "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
+        {"name": "n_iter_", "block": "FAMILY+11", "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -178,7 +178,7 @@
           "name": "numeric_mode", "type": "mode", "default": null,
           "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
-          "stage": "fit_xy", "kind_stage": "fit", "value": "str|None",
+          "stage": "fit", "value_stage": "fit_xy", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the package default."
         },
         {
@@ -228,13 +228,13 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "The fitted coefficients, one row per target."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "The fitted intercept (the target means), one per target."},
-        {"name": "x_weights_", "family_block": 3, "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
-        {"name": "y_weights_", "family_block": 4, "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
-        {"name": "x_loadings_", "family_block": 5, "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
-        {"name": "y_loadings_", "family_block": 6, "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
-        {"name": "x_rotations_", "family_block": 7, "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
-        {"name": "y_rotations_", "family_block": 8, "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
-        {"name": "n_iter_", "family_block": 11, "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "x_weights_", "block": "FAMILY+3", "shape": "[d,c]", "dtype": "F32", "doc": "The X weights of each component."},
+        {"name": "y_weights_", "block": "FAMILY+4", "shape": "[t,c]", "dtype": "F32", "doc": "The Y weights of each component."},
+        {"name": "x_loadings_", "block": "FAMILY+5", "shape": "[d,c]", "dtype": "F32", "doc": "The X loadings of each component."},
+        {"name": "y_loadings_", "block": "FAMILY+6", "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
+        {"name": "x_rotations_", "block": "FAMILY+7", "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
+        {"name": "y_rotations_", "block": "FAMILY+8", "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
+        {"name": "n_iter_", "block": "FAMILY+11", "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }
