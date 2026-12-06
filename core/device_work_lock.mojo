@@ -47,20 +47,50 @@ THE RULES
     as one more level (no atomic read-modify-write, no wait).
   * HOST WORKERS of a holder (item 5 of the brief). Every host split goes
     through core/host_parallel.mojo `host_parallelize`; a split opened by a
-    thread that holds a device's lock LENDS it (`device_work_lend`): while it is
-    lent, the device work of every thread (the split's workers, and the holder
-    running a task inline) goes through the record's GUEST word, one at a time
-    on the device, never a second owner. The split's host work stays parallel.
-    The lend ends before the holder continues (it waits for the last guest).
+    thread that holds a device's lock LENDS it (`device_work_lend_at`): while
+    it is lent, the device work of the split's own tasks (on its workers, and
+    on the holder running a task inline) goes through the record's GUEST word,
+    one at a time on the device, never a second owner. The split's host work
+    stays parallel. The lend ends before the holder continues (the split
+    joined first, then `device_work_lend_end` waits for the last guest).
+    WHO IS A GUEST (audit-device-lock, 2026-12-06): only a thread running a
+    task of the lending split. The split's task wrapper marks its thread with
+    the record (`device_work_guest_enter` / `_leave`: one pthread key, created
+    once per process at the first lend); a thread that is not running such a
+    task (another Python thread's operation) waits for the owner as before and
+    never interleaves with the holder's operation (before this audit any
+    thread entered as a guest while the lock was lent, so an unrelated
+    operation could reuse a binding's resident ring between two entries of the
+    holder's). The mark also names the DEVICE: a worker with no bound plan
+    works on the lender's device record (before: device 0's, so a multi-GPU
+    holder's workers were not its guests); a worker that binds its own plan
+    (a rank of a multi-GPU driver) takes its plan root's lock as an owner, so
+    ranks on different GPUs never serialize on one lock.
   * COST. A CPU route: one compare. A GPU route, outermost: the record
-    selection (one load; a scan of the bound plans only while a multi-GPU
-    driver has a plan bound somewhere), one `pthread_self`, one load and one
+    selection (one load; a getspecific call only after some split lent a lock
+    in the process; a scan of the bound plans only while a multi-GPU driver
+    has a plan bound somewhere), one `pthread_self`, one load and one
     uncontended compare-exchange; the release one store. A nested take: the
     same without the compare-exchange (one load, one plain add). The work
     address (this table) is resolved ONCE where a state or plan exists
     (`MemberRef.work`, `FunctionPlan.work`, `NeuralDescriptorRecord.work`);
     `device_work_at` is a named-slot lookup, so a site with no state pays it
-    once per public operation (base helper entry, the remaining doors).
+    once per public operation (the published GPU entries, the doors).
+    WHY THE STATELESS SITES CANNOT CARRY THE ADDRESS (audit-device-lock): a
+    published entry's arguments are the descriptor ABI's spans plus the
+    result and error-context words (core/native_descriptor_call.mojo:49):
+    there is no state word; every per-image table the tree publishes at import
+    (entry tables, route rows) is itself a named slot, so reading the address
+    from one is the same lookup; Mojo has no module-level variable. The ways
+    out are an ABI change (a work word in every request) or the ask for
+    Modular (a module global). Every caller with a state (member_call,
+    function_call_body, the provider record) already holds the lock, so the
+    entry's own take there is a nested level plus that one lookup.
+  * HOST SPLITS share this table's REGION word (core/host_parallel.mojo
+    NESTED REGIONS; it was its own slot "MojolearnHostRegionsV1"), so a split
+    reads the open-region count and the held count through ONE named-slot
+    lookup: a split with no lock held anywhere pays one load and one branch
+    for the lend, nothing per task.
 
 Serial by nature: the device's queue is the resource it guards.
 """
@@ -87,7 +117,11 @@ comptime _PLANS_AT = DEVICE_WORK_DEVICES * _REC
 comptime _BOUND_AT = _PLANS_AT + 2 * _PLAN_SLOTS
 #: How many records have an owner (host splits read it before any scan).
 comptime _HELD_AT = _BOUND_AT + 1
-comptime _WORDS = _HELD_AT + 1
+#: core/host_parallel.mojo: how many host splits of more than one task are open
+comptime _REGIONS_AT = _HELD_AT + 1
+#: the guests' pthread key plus one (0: no split has lent a lock yet)
+comptime _KEY_AT = _REGIONS_AT + 1
+comptime _WORDS = _KEY_AT + 1
 
 
 struct DeviceWorkTable(Defaultable, Movable):
@@ -103,8 +137,9 @@ struct DeviceWorkTable(Defaultable, Movable):
 
 
 # V2: per-device re-entrant records replaced the one process word of V1
-# ("MojolearnDeviceWorkLockV1", lanes tfix3-c / TFIX4).
-comptime _DEVICE_WORK = SharedSlot[DeviceWorkTable, "MojolearnDeviceWorkV2", 2]
+# ("MojolearnDeviceWorkLockV1", lanes tfix3-c / TFIX4). V3 (audit-device-lock):
+# the host-split region word and the guests' key joined the table.
+comptime _DEVICE_WORK = SharedSlot[DeviceWorkTable, "MojolearnDeviceWorkV3", 3]
 
 comptime _Words = MutPointer[Int64, MutUntrackedOrigin]
 
@@ -156,10 +191,23 @@ def _wait_word(word: _Words, me: Int64):
         _ = external_call["sched_yield", c_int]()
 
 
-def _record(words: _Words, me: Int64) -> _Words:
-    """The calling thread's device record: device 0, or its bound plan's root
-    while any plan is bound in the process."""
+@always_inline
+def _guest_mark(words: _Words) -> Int:
+    """The record the calling thread is a guest of (the lending split's task
+    it runs), 0 when none; one load before any split ever lent a lock."""
+    var key = Atomic.load[ordering=Ordering.ACQUIRE](words + _KEY_AT)
+    if key == 0:
+        return 0
+    return external_call["pthread_getspecific", Int](Int(key - 1))
+
+
+def _record(words: _Words, me: Int64, mark: Int) -> _Words:
+    """The calling thread's device record: its bound plan's root while any
+    plan is bound in the process, else the lending record's device when it
+    runs a task of a lending split (`mark`), else device 0."""
     var device = 0
+    if mark != 0:
+        device = Int(_Words(unsafe_from_address=mark)[_INDEX])
     if Atomic.load[ordering=Ordering.ACQUIRE](words + _BOUND_AT) != 0:
         for s in range(_PLAN_SLOTS):  # driver-loop: over the bound device plans (multi-GPU drivers only)
             if Atomic.load[ordering=Ordering.ACQUIRE](words + _PLANS_AT + 2 * s) == me:
@@ -198,7 +246,8 @@ def device_work_take(at: Int) -> Int:
 def _take(at: Int) -> Int:
     var words = _Words(unsafe_from_address=at)
     var me = _me()
-    var rec = _record(words, me)
+    var mark = _guest_mark(words)
+    var rec = _record(words, me, mark)
     while True:  # driver-loop: at most twice (a lend that ended while a guest entered)
         var owner = Atomic.load[ordering=Ordering.ACQUIRE](rec + _OWNER)
         if owner == me:
@@ -209,7 +258,9 @@ def _take(at: Int) -> Int:
             if _guest_take(rec, me):
                 return Int(rec) + 1
             continue
-        if owner != 0 and Atomic.load[ordering=Ordering.ACQUIRE](rec + _LENT) != 0:
+        # only a task of the lending split is a guest (module note, WHO IS A
+        # GUEST); any other thread waits for the owner
+        if owner != 0 and mark == Int(rec) and Atomic.load[ordering=Ordering.ACQUIRE](rec + _LENT) != 0:
             if _guest_take(rec, me):
                 return Int(rec) + 1
             continue
@@ -269,30 +320,88 @@ struct DeviceWorkHold(Movable):
         device_work_give(self.token)
 
 
-def device_work_lend() -> Int:
-    """Called by a host split before it starts its workers: when the calling
-    thread holds a device's lock, lend it to the split (module note, HOST
-    WORKERS) and answer the record; else 0. One named-slot read and one load
-    when no thread of the process holds a device lock."""
-    var at: Int
+def device_work_words() -> Int:
+    """The process's device-work table (one named-slot lookup), 0 when the slot
+    could not be made. core/host_parallel.mojo reads it ONCE per split for both
+    the region word and the lend."""
     try:
-        at = device_work_at(1)
+        var slot = _DEVICE_WORK.get_or_create_ptr()
+        return Int(slot[].words.unsafe_ptr())
     except:
         return 0
-    var words = _Words(unsafe_from_address=at)
-    if Atomic.load[ordering=Ordering.ACQUIRE](words + _HELD_AT) == 0:
+
+
+@always_inline
+def device_work_region_word(words: Int) -> Int:
+    """The open host-split region word of the table at `words` (0: none)."""
+    if words == 0:
+        return 0
+    return words + 8 * _REGIONS_AT
+
+
+def _guest_key(words: _Words) -> Int:
+    """The guests' pthread key, created at the first lend of the process (a
+    racing creator that loses deletes its own key)."""
+    var key = Atomic.load[ordering=Ordering.ACQUIRE](words + _KEY_AT)
+    if key != 0:
+        return Int(key - 1)
+    var made = List[Int64](length=1, fill=Int64(0))
+    if external_call["pthread_key_create", c_int](Int(made.unsafe_ptr()), 0) != 0:
+        return -1
+    var mine = Int64(made[0]) + 1
+    var expected = Int64(0)
+    if Atomic.compare_exchange[
+        success_ordering=Ordering.SEQUENTIAL,
+        failure_ordering=Ordering.ACQUIRE,
+    ](words + _KEY_AT, expected, mine):
+        return Int(mine - 1)
+    _ = external_call["pthread_key_delete", c_int](Int(mine - 1))
+    return Int(expected - 1)
+
+
+def device_work_lend_at(words: Int) -> Int:
+    """Called by a host split (the table from `device_work_words`) before it
+    starts its workers: when the calling thread holds a device's lock, lend it
+    to the split (module note, HOST WORKERS) and answer the record; else 0.
+    One load and one branch when no thread of the process holds a device
+    lock. A key that cannot be made (never expected) lends nothing: the
+    split's workers then wait for the holder, so the split runs its tasks on
+    the holder's thread instead (`device_work_lend_key` answers -1)."""
+    if words == 0:
+        return 0
+    var w = _Words(unsafe_from_address=words)
+    if Atomic.load[ordering=Ordering.ACQUIRE](w + _HELD_AT) == 0:
         return 0
     var me = _me()
     for d in range(DEVICE_WORK_DEVICES):  # driver-loop: over the device records (only while some thread holds one)
-        var rec = words + d * _REC
+        var rec = w + d * _REC
         if Atomic.load[ordering=Ordering.ACQUIRE](rec + _OWNER) == me:
             Atomic.store[ordering=Ordering.SEQUENTIAL](rec + _LENT, Int64(1))
             return Int(rec)
     return 0
 
 
+def device_work_lend_key(words: Int) -> Int:
+    """The key a lending split's task wrapper marks its thread with (after a
+    nonzero `device_work_lend_at`); -1 when no key could be made."""
+    return _guest_key(_Words(unsafe_from_address=words))
+
+
+@always_inline
+def device_work_guest_enter(key: Int, lent: Int):
+    """Mark the calling thread as running a task of the split that lent
+    `lent` (module note, WHO IS A GUEST). Once per task of a lending split."""
+    _ = external_call["pthread_setspecific", c_int](key, lent)
+
+
+@always_inline
+def device_work_guest_leave(key: Int):
+    """Clear the mark after the task."""
+    _ = external_call["pthread_setspecific", c_int](key, 0)
+
+
 def device_work_lend_end(lent: Int):
-    """End `device_work_lend`'s lend after the split joined (0: nothing): no
+    """End `device_work_lend_at`'s lend after the split joined (0: nothing): no
     guest enters after this returns, and the last guest has left."""
     if lent == 0:
         return

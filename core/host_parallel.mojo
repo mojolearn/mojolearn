@@ -91,32 +91,31 @@ from std.atomic import Atomic, Ordering
 from max.algorithm import sync_parallelize
 
 from core.launch_log import activity_host_split
-from core.shared_slot import SharedSlot
-from core.device_work_lock import device_work_lend, device_work_lend_end
+from core.device_work_lock import (
+    device_work_words, device_work_region_word, device_work_lend_at, device_work_lend_key, device_work_lend_end,
+    device_work_guest_enter, device_work_guest_leave,
+)
 
 
-struct _HostRegions(Defaultable, Movable):
-    """`open[0]`: how many host splits of more than one task are between
-    their launch and their join, in the whole process (module note, NESTED
-    REGIONS). One word, read and written with atomic operations only."""
-
-    var open: List[Int64]
-
-    def __init__(out self):
-        self.open = List[Int64](length=1, fill=Int64(0))
-
-
-comptime _HOST_REGIONS = SharedSlot[_HostRegions, "MojolearnHostRegionsV1"]
-
-
+# The open-region word: how many host splits of more than one task are
+# between their launch and their join, in the whole process (module note,
+# NESTED REGIONS), read and written with atomic operations only. It lives in
+# the device-work table (core/device_work_lock.mojo; audit-device-lock: it was
+# its own slot "MojolearnHostRegionsV1"), so one named-slot lookup per split
+# serves the region test, the region count and the device-work lend.
 def _host_regions_word() -> Int:
     """The address of the open-region word, or 0 when the process slot could
     not be made (then no region is counted and none is seen)."""
-    try:
-        var st = _HOST_REGIONS.get_or_create_ptr()
-        return Int(st[].open.unsafe_ptr())
-    except:
-        return 0
+    return device_work_region_word(device_work_words())
+
+
+@always_inline
+def _region_open(word: Int) -> Bool:
+    if word == 0:
+        return False
+    return Atomic.load[ordering=Ordering.ACQUIRE](
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=word)
+    ) != Int64(0)
 
 
 @always_inline
@@ -133,12 +132,7 @@ def host_in_region() -> Bool:
     caller that sizes its own split takes one task when it is True (module
     note, NESTED REGIONS). One slot read and one atomic load per call: ask
     once per split, never per row."""
-    var word = _host_regions_word()
-    if word == 0:
-        return False
-    return Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=word)
-    ) != Int64(0)
+    return _region_open(_host_regions_word())
 
 
 @always_inline
@@ -192,8 +186,12 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
     # split queued on the same pool parks its worker (module note, NESTED
     # REGIONS), and the member route now runs fits of every family inside
     # pool tasks, so the rule cannot be left to each family's own sizing.
-    # One slot read and one atomic load per split, never per row.
-    if host_in_region():
+    # One slot read (the device-work table, shared with the lend below) and
+    # one atomic load per split, never per row (audit-device-lock: the test,
+    # the count and the lend were three lookups of two slots).
+    var words = device_work_words()
+    var regions = device_work_region_word(words)
+    if _region_open(regions):
         for i in range(n):  # driver-loop: over the tasks of one nested split
             func(i)
         return
@@ -207,16 +205,35 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
 
     # the region is open from the launch to the join (NESTED REGIONS);
     # sync_parallelize does not raise, so the word is always stepped back
-    var regions = _host_regions_word()
     _host_region_step(regions, Int64(1))
-    # THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo HOST
-    # WORKERS): a caller that holds a device's lock lends it to the split, so
-    # the workers' device work runs one at a time under it instead of waiting
-    # on the caller (which waits on them). One slot read and one load per
-    # split when no thread holds a device lock; never per row.
-    var lent = device_work_lend()
-    sync_parallelize(task, n)
-    device_work_lend_end(lent)
+    # THE DEVICE-WORK LOCK (core/device_work_lock.mojo HOST WORKERS): a caller
+    # that holds a device's lock lends it to the split, so the tasks' device
+    # work runs one at a time under it instead of waiting on the caller (which
+    # waits on them). A split with no lock held anywhere pays one load and
+    # this one branch, and its tasks run unchanged (no mark per task).
+    var lent = device_work_lend_at(words)
+    if lent == 0:
+        sync_parallelize(task, n)
+    else:
+        var key = device_work_lend_key(words)
+        if key < 0:
+            # no key for the guests' mark (never expected): the tasks run on
+            # the holder's thread, which owns the lock
+            device_work_lend_end(lent)
+            for i in range(n):  # driver-loop: over the tasks of a split whose guests cannot be marked
+                func(i)
+        else:
+
+            def lent_task(i: Int) {imm func, imm env, imm key, imm lent}:
+                var saved = host_fp_env()
+                host_fp_env_set(env)
+                device_work_guest_enter(key, lent)
+                func(i)
+                device_work_guest_leave(key)
+                host_fp_env_set(saved)
+
+            sync_parallelize(lent_task, n)
+            device_work_lend_end(lent)
     _host_region_step(regions, Int64(-1))
 
 
@@ -255,7 +272,9 @@ def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n:
         # scope (sync_parallelize's own one-item arm); no region is open
         sync_parallelize(func, n)
         return
-    if host_in_region():
+    var words = device_work_words()
+    var regions = device_work_region_word(words)
+    if _region_open(regions):
         # NESTED REGIONS: a region is open, so this caller may be a pool
         # task. Every item runs on the calling thread, each through
         # sync_parallelize's one-item arm, which runs it on the caller with
@@ -268,12 +287,30 @@ def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n:
 
             sync_parallelize(one, 1)
         return
-    var regions = _host_regions_word()
     _host_region_step(regions, Int64(1))
     # the device-work lend, as `host_parallelize` (core/device_work_lock.mojo HOST WORKERS)
-    var lent = device_work_lend()
-    sync_parallelize(func, n)
-    device_work_lend_end(lent)
+    var lent = device_work_lend_at(words)
+    if lent == 0:
+        sync_parallelize(func, n)
+    else:
+        var key = device_work_lend_key(words)
+        if key < 0:
+            device_work_lend_end(lent)
+            for i in range(n):  # driver-loop: over the work items of a split whose guests cannot be marked
+
+                def one_item(unit: Int) {imm func, imm i}:
+                    func(i)
+
+                sync_parallelize(one_item, 1)
+        else:
+
+            def lent_item(i: Int) {imm func, imm key, imm lent}:
+                device_work_guest_enter(key, lent)
+                func(i)
+                device_work_guest_leave(key)
+
+            sync_parallelize(lent_item, n)
+            device_work_lend_end(lent)
     _host_region_step(regions, Int64(-1))
 
 
