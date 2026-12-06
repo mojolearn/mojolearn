@@ -915,7 +915,10 @@ def _parallel_single_causal_open(ml, d):
     did not run on the same backend: ParallelCausalLM takes no device= and follows the installation, so on a
     GPU installation its CPU side is not a host computation (the product gap this lane reports)."""
     from mojolearn import _causal_lm_fixtures as fx
-    from mojolearn.models.parallel_causal_lm import ParallelCausalLM
+    # the public name (lane tfix3-c): `models` binds it on first touch (`_LAZY_EXPORTS`, lane untangle-loads), so
+    # the submodule import no longer named `models.ParallelCausalLM` for tools/verify_surface_index.py and
+    # tools/lane_accounting.py check 6 read it laneless; the same class object
+    ParallelCausalLM = ml.models.ParallelCausalLM
     cfg, tensors = fx.family_fixture("llama", False)
     root = fx._write_checkpoint(os.path.join(d, "llama"), cfg, tensors)
     plain = ml.models.causal_lm.CausalLM.load(root, numeric_profile="fp32_v1")

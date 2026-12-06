@@ -21,6 +21,9 @@ FAMILIES = (
             "fn-mixed-gee",
             "fn-mixed-lmm",
             "fn-mixed-glmm",
+            # lane verify-new-api (c1be72b881, 2026-12-02; declared here by lane tfix3-c): GEE through families /
+            # cov_struct and the results' digest_; RECORD OWED
+            "fn-mixedmodels-explicit",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -52,9 +55,11 @@ TRAINING_LANE_NAMES = {
     "fn-mixed-gee": "GEE: Gaussian, binomial and Poisson; independence, exchangeable and AR(1); robust and naive covariance; offset and exposure; conf_int and predict",
     "fn-mixed-lmm": "MixedLM: random intercept (REML, ML) and random intercept and slope; fixed-effect covariance, cov_re, BLUPs",
     "fn-mixed-glmm": "MixedGLM: binomial and Poisson random intercepts by the Laplace approximation; conditional modes, covariance of the fixed effects",
+    "fn-mixedmodels-explicit": "GEE with explicit families.Gaussian and cov_struct.Independence equal to the default fit; digest_ of GEEResults, MixedLMResults and MixedGLMResults",
 }
 PUBLIC_PENDING_LANES = {
     "fn-mixed-gee": "no reference",
     "fn-mixed-lmm": "no reference",
     "fn-mixed-glmm": "no reference",
+    "fn-mixedmodels-explicit": "no reference",
 }

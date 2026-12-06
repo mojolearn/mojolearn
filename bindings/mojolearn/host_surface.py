@@ -1503,6 +1503,7 @@ TRAINING_LANE_NAMES = {
     "fn-mcrisk-var": "var_es, value_at_risk, expected_shortfall (exact radix selection, the tie rule, three portfolios) and stress_test",
     "fn-mcrisk-mcvar": "monte_carlo_var: normal and Student t scenarios (the gamma rejection sampler), the simulated P&L",
     "fn-mcrisk-copula": "Gaussian, Student t, Clayton, Gumbel and Frank copulas: rvs, logpdf / pdf, cdf, fit_corr_param (Kendall's tau-b)",
+    "fn-mcrisk-copula-digest": "the five copulas' digest_: stable across rvs and logpdf, equal to mojolearn.digest, moved by a fitted copula's draws",
     "fn-geostat-variogram": "vario_estimate: isotropic and directional pair sums (Matheron, Cressie-Hawkins), bandwidth, standard_bins",
     "fn-geostat-fit": "VariogramModel.fit: spherical, exponential, Gaussian, Matern, nugget; soft_l1 and linear losses, logistic weights",
     "fn-geostat-kriging": "SimpleKriging, OrdinaryKriging (anisotropy), UniversalKriging (regional linear and specified drift), OrdinaryKriging3D: estimate and variance",
@@ -4825,7 +4826,8 @@ FAMILIES = (
                  "pharmadev_host_sabotage", "pharmadev_vendor", "pharmadev_numeric_mode", "pharmadev_native_api_v1",
                  "x_pharmadev_call"),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
-        wheel_note="Ships: the drug-development family's CPU route.",
+        wheel_note=("Ships: the drug-development family's CPU route (nca, bioequivalence, drm and pbpk_simulate "
+                    "compute from a user's own concentrations, doses and responses; every installation)."),
         ships_in_wheel=True,
     ),
     dict(
@@ -4845,6 +4847,9 @@ FAMILIES = (
             "fn-mcrisk-var",
             "fn-mcrisk-mcvar",
             "fn-mcrisk-copula",
+            # lane verify-new-api (c1be72b881, 2026-12-02; declared here by lane tfix3-c): the copulas' digest_;
+            # RECORD OWED
+            "fn-mcrisk-copula-digest",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -6207,6 +6212,7 @@ PUBLIC_PENDING_LANES = {
     "fn-mcrisk-var": "no reference",
     "fn-mcrisk-mcvar": "no reference",
     "fn-mcrisk-copula": "no reference",
+    "fn-mcrisk-copula-digest": "no reference",  # lane verify-new-api (declared by lane tfix3-c)
     "fn-geostat-variogram": "no reference",
     "fn-geostat-fit": "no reference",
     "fn-geostat-kriging": "no reference",
@@ -6216,6 +6222,39 @@ PUBLIC_PENDING_LANES = {
     "chem-paths": "no reference",
     "chem-descriptors": "no reference",
     "chem-select": "no reference",
+    # lane tfix3-c (2026-12-06): fixtures and products that moved past the shipped table's revision since it was
+    # written (LANE_REVISIONS: class-weight cells, r17 lanczos / ivf-coarse, nf-neural-ops' shared graph body,
+    # the trees / ANN / spectral revisions); test_host_surface refused them as still public. The next release
+    # record clears each (RECORD OWED); a lane leaves this block the day the shipped table carries its revision.
+    "gbdt-bfa-quantile": "stale reference",
+    "gbdt-border-types": "stale reference",
+    "gbdt-depthwise": "stale reference",
+    "gbdt-exact-mae": "stale reference",
+    "gbdt-ordered-rmse": "stale reference",
+    "ivf": "stale reference",
+    "ivf-euclidean": "stale reference",
+    "ivf-extend": "stale reference",
+    "ivf-filter": "stale reference",
+    "logistic": "stale reference",
+    "spectral": "stale reference",
+    "spectral-embedding": "stale reference",
+    "spectral-precomputed": "stale reference",
+    "trees-adaboost-clf": "stale reference",
+    "trees-adaboost-reg": "stale reference",
+    "trees-bagging-clf": "stale reference",
+    "trees-bagging-reg": "stale reference",
+    "trees-oob-cv-link": "stale reference",
+    "umap": "stale reference",
+    "x-ann-filter": "stale reference",
+    "x-ann-ivf-pq": "stale reference",
+    "x-ann-ivf-rabitq": "stale reference",
+    "x-ann-ivf-sq": "stale reference",
+    "x-cluster-spectral-affinities": "stale reference",
+    "x-cnn-gcn": "stale reference",
+    "x-cnn-gnn-options": "stale reference",
+    "x-cnn-sage": "stale reference",
+    "x-cnn-trainer": "stale reference",
+    "x-decomp-spectral-rbf": "stale reference",
     }
 # lane/lowbit-int15 (2026-09-29) held gemm-int15 here until a release record
 # carried it. ADMITTED 2026-10-08 (lane rehearsal-suite-green): the shipped

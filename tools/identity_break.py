@@ -13378,6 +13378,11 @@ def _stepfull_block_spec(state_kw=None):
     return spec
 
 
+# Restored (lane tfix3-c, 2026-12-06): the Samba removal (bfa2349717, re-applied as ff77a6d90c) deleted these two
+# declarations with the Samba one, so every mamba and transformer lane lost its stepfull part.
+_stepfull_decl(_stepfull_block_spec(), "mamba1", "mamba2", "mamba3", "mamba2-dtlimit",
+               "mamba1-bf16w", "mamba1-int8w", "mamba2-bf16w", "mamba2-int8w", "mamba3-bf16w", "mamba3-int8w")
+_stepfull_decl(_stepfull_block_spec("kv"), "transformer", "transformer-window", "transformer-bf16w", "transformer-int8w")
 
 
 def _stepfull_session_spec(state_kw=None):
@@ -14013,6 +14018,14 @@ def _rlpair_block_spec(state_kw=None):
     return spec
 
 
+# Restored (lane tfix3-c, 2026-12-06): the Samba removal (bfa2349717, re-applied as ff77a6d90c) deleted every
+# rlpair declaration with the Samba one, so no lane ran the part (`RLPAIR` stayed empty; test_neural_repeat's
+# byte-lm cell had no `rlpair`).
+_rlpair_decl(_rlpair_byte_lm, "byte-lm", "byte-lm-resident")
+_rlpair_decl(_rlpair_byte_lm_host, "byte-lm-host-infer", "byte-lm-host-infer-threaded")
+_rlpair_decl(_rlpair_block_spec(), "mamba1", "mamba2", "mamba3", "mamba2-dtlimit",
+             "mamba1-bf16w", "mamba1-int8w", "mamba2-bf16w", "mamba2-int8w", "mamba3-bf16w", "mamba3-int8w")
+_rlpair_decl(_rlpair_block_spec("kv"), "transformer", "transformer-window", "transformer-bf16w", "transformer-int8w")
 
 
 # ---------------------------------------------------------------- run / diff

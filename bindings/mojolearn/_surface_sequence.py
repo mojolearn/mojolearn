@@ -209,6 +209,9 @@ FAMILIES = (
                         # scvi-2 begin: the count samplers and SCVI (tools/identity_lanes/scvi.py)
                         "ops-count-samplers", "neural-scvi",
                         # scvi-2 end
+                        # lane verify-new-api (c1be72b881; declared here by lane tfix3-c): SCVI's digest_ and
+                        # training_digest_ (tools/identity_lanes/new_api_neural.py); RECORD OWED
+                        "scvi-digest",
                         # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (tools/identity_lanes/gnn_edge.py)
                         "ops-gnn-nn-conv",
                         "ops-gnn-dmpnn",
@@ -492,6 +495,7 @@ TRAINING_LANE_NAMES = {"sequence-lstm": "LSTMRegressor / LSTMClassifier",
     "ops-flip": "Session: flip of a permuted view and its gradient",  # nn-3d-infer
     "ops-count-samplers": "Session: gamma_sample, poisson_sample",  # lane scvi-2
     "neural-scvi": "SCVI: fit (KL warm-up, validation, early stopping), latent, normalized expression, predictive sample, ELBO",  # lane scvi-2
+    "scvi-digest": "SCVI: digest_ and training_digest_, stable across reads and kept by set_state(get_state())",  # lane verify-new-api
     "ops-gnn-nn-conv": "Session: nn_conv (NNConv), aggr add / mean / max, Program",  # lane gnn-edge-1
     "ops-gnn-dmpnn": "Session: dmpnn (chemprop D-MPNN), bond and atom messages, readouts, head, Program.fit",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "Session: mesh_block (GraphCast encoder-processor-decoder)",  # lane gnn-edge-1
@@ -637,6 +641,7 @@ PUBLIC_PENDING_LANES = {
     "ops-flip": "no reference",  # nn-3d-infer
     "ops-count-samplers": "no reference",  # lane scvi-2
     "neural-scvi": "no reference",  # lane scvi-2
+    "scvi-digest": "no reference",  # lane verify-new-api
     "ops-gnn-nn-conv": "no reference",  # lane gnn-edge-1
     "ops-gnn-dmpnn": "no reference",  # lane gnn-edge-1
     "ops-gnn-mesh-block": "no reference",  # lane gnn-edge-1

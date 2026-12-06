@@ -84,17 +84,19 @@ def _(ml, X, yc, yr, Xh=None):
     mu0 = np.array([0.25, -0.25])
     cov0 = np.array([[0.5, 0.1], [0.1, 0.4]])
     pf = ml.ParticleFilter
-    user = _new_api_seqmc_user_model
+    # the helper is called by its own name (lane tfix3-c): tools/verify_surface_index.py follows a helper only
+    # through a call of its name, so the alias `user = _new_api_seqmc_user_model` left seqmc.UserStateSpace
+    # "laneless" (tools/lane_accounting.py check 6); the same calls
 
     def params():
-        m = user(ml)
+        m = _new_api_seqmc_user_model(ml)
         return m.set_params(**m.get_params())
 
     return _functions_resident(ml, "ParticleFilter", lambda p: dict(
-        boot=_seqmc_pf_parts(pf(user(ml), N=128, random_state=21).filter(y)),
-        aux=_seqmc_pf_parts(pf(user(ml, mu0=mu0, cov0=cov0), N=128, resampling="stratified", ESSrmin=1.0,
-                               auxiliary=True, random_state=22).filter(y)),
-        batch=_seqmc_pf_parts(pf(user(ml), N=64, random_state=23).filter(yb)),
+        boot=_seqmc_pf_parts(pf(_new_api_seqmc_user_model(ml), N=128, random_state=21).filter(y)),
+        aux=_seqmc_pf_parts(pf(_new_api_seqmc_user_model(ml, mu0=mu0, cov0=cov0), N=128, resampling="stratified",
+                               ESSrmin=1.0, auxiliary=True, random_state=22).filter(y)),
+        batch=_seqmc_pf_parts(pf(_new_api_seqmc_user_model(ml), N=64, random_state=23).filter(yb)),
         params=_seqmc_pf_parts(pf(params(), N=128, random_state=21).filter(y))), form="scalar")
 
 
