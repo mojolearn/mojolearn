@@ -32,7 +32,7 @@ from core.member_schema_types import (
 from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_number_of, schema_hook_refuse, schema_text_format, schema_parse_float,
 )
-from core.cluster_member_words import member_words_append_f32
+from core.cluster_member_words import member_words_append_f32, member_words_append_text, member_words_byte_slots
 from cluster.cluster_fit_door_run import optics_minkowski_metric
 
 # the admission's hint for a rank below 2 (bindings/admitted_input_run.mojo:81 RESHAPE_HINT, after ". ")
@@ -374,6 +374,54 @@ def bgmm_warm_start_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         return
     _bgmm_head(words)
     schema_word_put(words, _BG_HEAD + 4, 2.0)
+
+
+# ---- Harmony (x_cluster kind 6): reference_values, numbers or one TEXT label (audit M-XCL)
+
+
+comptime _HM_REF_MODE_WORD = 17
+comptime _HM_WORDS = 20
+
+
+def harmony_reference_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                           validate: Bool) raises:
+    """Harmony `reference_values` (the door reads it once per fit: bindings/harmony_native_door.mojo:100-106, a
+    label is one value, a list / tuple / array several), into the member's words (x_cluster/xcluster_member.mojo
+    `_harmony_fit`): None word 17 = -1; one number (an int, a float, a bool) word 17 = 0 and the value in word 18; a
+    list of numbers word 17 = 1, its count in word 19 and its float64 values first in the tail (word 20 on: the union's
+    old count_tail form, unchanged); ONE TEXT label (audit M-XCL; was refused: W1b's text labels are the core's) word
+    17 = 2, its UTF-8 byte count in word 18, its bytes packed eight per word first in the tail and their word count in
+    word 19 (so theta's and lamb's tails follow it, as `_harmony_tail` reads them). The member matches a TEXT
+    reference against the TEXT classes of each covariate, a number against numeric classes (the door's py_contains).
+    A list of TEXT labels has no C value form yet (SHARED NEED: a texts value kind); any other kind is refused in the
+    reader's words. Once per pack and per fit stage check; no loop over data."""
+    ref value = finals[at]
+    if value.kind == SCHEMA_VALUE_NONE:
+        schema_word_put(words, _HM_REF_MODE_WORD, -1.0)
+        return
+    var rank = _rank(value)
+    if rank == 0:
+        schema_word_put(words, _HM_REF_MODE_WORD, 0.0)
+        schema_word_put(words, _HM_REF_MODE_WORD + 1, value.number)
+        return
+    if value.kind != SCHEMA_VALUE_TEXT and rank < 0:
+        _ = schema_hook_refuse(validate, _forms_text(e, "reference_values", value))
+        return
+    if len(words) != _HM_WORDS:
+        raise Error("RuntimeError: mojolearn core: Harmony's reference_values tail starts at word " + String(_HM_WORDS)
+            + ", the packed words hold " + String(len(words)))
+    if value.kind == SCHEMA_VALUE_TEXT:
+        var count = value.text.byte_length()
+        schema_word_put(words, _HM_REF_MODE_WORD, 2.0)
+        schema_word_put(words, _HM_REF_MODE_WORD + 1, Float64(count))
+        schema_word_put(words, _HM_REF_MODE_WORD + 2, Float64(member_words_byte_slots(count)))
+        member_words_append_text(words, value.text)
+        return
+    var count = len(value.numbers)
+    schema_word_put(words, _HM_REF_MODE_WORD, 1.0)
+    schema_word_put(words, _HM_REF_MODE_WORD + 2, Float64(count))
+    for k in range(count):  # small-loop(the reference values given, once per pack)
+        words.append(value.numbers[k])
 
 
 # ---- SelfOrganizingMap / FlowSOM (x_cluster kinds 7 / 8; lane M-XCL): the given codes and the importance weights

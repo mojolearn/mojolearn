@@ -1061,19 +1061,13 @@
       "params": [
         {
           "name": "reference_values",
-          "type": "union",
+          "type": "hook",
+          "hook": "core/xcluster_schema.mojo harmony_reference_hook",
           "default": null,
-          "pack": {"count_tail": 19},
-          "forms": [
-            {"accept": "none", "words": {"17": -1.0}},
-            {"accept": "number", "words": {"17": 0.0, "18": "value"}},
-            {"accept": "bool", "words": {"17": 0.0, "18": "value"}},
-            {"accept": "array", "words": {"17": 1.0}}
-          ],
-          "note": "word 17: -1 None, 0 one label (word 18), 1 a list (its count in word 19, its values the first float64 tail); matched by the member against each covariate's labels after the encoding (the door's py_contains, bindings/harmony_native_door.mojo:100-129)",
-          "kind_texts": ["", "", "", "NotImplementedError: mojolearn core C API: Harmony reference_values given as text labels is not served yet (the member reads the batch labels' codes; owed: the class table of a TEXT batch handed to the member); pass the batch as numbers (y with classes 0) and the reference values as numbers", ""],
+          "note": "audit M-XCL: a hook (was a union refusing text): word 17 -1 None, 0 one number (word 18), 1 a list of numbers (its count in word 19, its values the first float64 tail), 2 ONE TEXT label (its byte count in word 18, its UTF-8 bytes the first tail, word 19 their word count); matched by the member against each covariate's labels after the encoding, text against text classes (the door's py_contains, bindings/harmony_native_door.mojo:100-129). A list of TEXT labels has no C value form (SHARED NEED: a texts value kind)",
+          "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
-          "value": "int|float|bool|list|array|None",
+          "value": "int|float|bool|str|list|array|None",
           "doc": "Batch labels (of any covariate) whose cells are not moved; None corrects every batch."
         },
         {

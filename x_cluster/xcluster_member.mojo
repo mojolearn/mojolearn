@@ -294,7 +294,8 @@ from core.flowsom_api import (
     FlowsomDriver, FlowsomRequest, FlowsomResultSlot, FLOWSOM_SOM, FLOWSOM_FIT, FLOWSOM_MAP, FLOWSOM_INIT_SAMPLE,
     FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN,
 )
-from core.member_labels import member_labels_encode
+from core.member_labels import member_labels_encode, MemberLabels, MEMBER_LABELS_TEXT
+from core.str_labels_native_run import StrTable, _str_unique_native
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_finite_scan import host_all_finite_f32
@@ -1847,6 +1848,61 @@ def _column_bytes(y: MemberMatrix, cc: Int) -> List[UInt8]:
     return words^
 
 
+def _harmony_text_covariate(y: MemberMatrix, c: Int, cc: Int, mut codes: List[Int32]) raises -> MemberLabels:
+    """Covariate `cc` of an n x c TEXT batch (audit M-XCL): the `y.rows * c` NUL-ended UTF-8 values packed row-major at
+    `y.data` (W1b's TEXT form, core/member_labels.mojo module note), value r * c + cc being row r's. Its values are
+    gathered into one str-label table (their bytes as points, W1b's rule: for valid UTF-8 the byte order IS the
+    code-point order) and encoded by THE str-label encoder (core/str_labels_native_run.mojo `_str_unique_native`, the
+    one `member_labels_encode_text` and the Python door's `classical_encode_labels` of a list of str run): the classes
+    in code-point order, one int32 code per row into `codes` (sized here). Serial by nature: a value starts where the
+    previous one's NUL ends, so the boundaries are one scan of the bytes (as `_text_table`); the encoder that follows
+    runs over the host's cores. Once per covariate per fit."""
+    var n = y.rows
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=y.data)
+    var table = StrTable()
+    table.starts = List[Int](capacity=n)
+    table.lengths = List[Int](capacity=n)
+    var at = 0
+    for v in range(n * c):  # native input marshaling: one scan over the packed values (boundaries are sequential)
+        var mine = (v % c) == cc
+        var start = len(table.points)
+        while src[at] != 0:  # native input marshaling: the bytes of one value
+            if mine:
+                table.points.append(UInt32(src[at]))
+            at += 1
+        at += 1  # the value's NUL
+        if mine:
+            table.starts.append(start)
+            table.lengths.append(len(table.points) - start)
+    codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code
+    var firsts = _str_unique_native(table, n, Int(codes.unsafe_ptr()))
+    var k = len(firsts)
+    if k < 1:
+        raise Error("RuntimeError: mojolearn core: the label encoder returned " + String(k) + " classes")
+    var offsets = List[UInt64](capacity=k)
+    var text = List[UInt8]()
+    for g in range(k):  # small-loop(the distinct classes of one covariate, once per fit)
+        offsets.append(UInt64(len(text)))
+        var s = table.starts[firsts[g]]
+        for q in range(table.lengths[firsts[g]]):  # small-loop(the bytes of one class)
+            text.append(UInt8(table.points[s + q]))
+        text.append(UInt8(0))
+    _ = len(codes)  # written through its address above
+    return MemberLabels(offsets^, text^)
+
+
+def _text_class_is(classes: MemberLabels, g: Int, value: List[UInt8]) -> Bool:
+    """TEXT class `g` (its bytes before its NUL) equals the UTF-8 bytes `value` (Python's str equality, W1b's rule)."""
+    var start = Int(classes.words[g])
+    var stop = Int(classes.words[g + 1]) - 1 if g + 1 < classes.count() else len(classes.text) - 1
+    if stop - start != len(value):
+        return False
+    for q in range(len(value)):  # small-loop(the bytes of one label)
+        if classes.text[start + q] != value[q]:
+            return False
+    return True
+
+
 def _harmony_fit(slot: _Slot, call: _Call) raises:
     """`Harmony.fit(X, batch)` (fit_output TRANSFORM: fit_transform's embedding), the Python door's UNPACK and RUN
     (bindings/harmony_native_door.mojo `harmony_fit`), read for read, from the NEW words (module note, kind 6) and
@@ -1872,31 +1928,43 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
     var y = call[].y
     if not y.given():
         raise Error("TypeError: Harmony.fit() missing 1 required positional argument: 'batch'")
-    if y.home == MEMBER_HOME_DEVICE or y.stride != y.cols or y.offset != 0:
+    # TEXT labels (audit M-XCL; W1b's form, core/member_labels.mojo MEMBER_LABELS_TEXT: NUL-ended UTF-8 values packed
+    # in one buffer, row-major for several covariates) have no element stride: only their offset is checked
+    var text_batch = (y.dtype & 255) == MEMBER_LABELS_TEXT
+    if y.home == MEMBER_HOME_DEVICE or (not text_batch and y.stride != y.cols) or y.offset != 0:
         raise Error("TypeError: a Harmony member reads the batch as a dense host view")
     var coded = call[].classes > 0
     var w = slot[].words.unsafe_ptr()
     # the reference values (R harmony's reference_values; the door reads them before the labels): word 17 -1 none,
-    # 0 one value (word 18), 1 a list (its count in word 19, its values in the third tail)
+    # 0 one number (word 18), 1 a list of numbers (its count in word 19, its values in the first tail), 2 one TEXT
+    # label (audit M-XCL: its byte count in word 18, its UTF-8 bytes in the first tail, word 19 their word count;
+    # core/xcluster_schema.mojo `harmony_reference_hook`)
     var ref_mode = Int(w[17])
     var has_ref = ref_mode >= 0
     var refs = List[Float64]()
+    var ref_text = List[UInt8]()
     if ref_mode == 0:
         refs.append(w[18])
     elif ref_mode == 1:
         for r in range(_harmony_tail(w, 2)):  # small-loop(the reference values given)
             refs.append(w[_HM_WORDS + r])
+    elif ref_mode == 2:
+        var byte_count = Int(w[18])
+        ref_text = List[UInt8](unsafe_uninit_length=byte_count)
+        if byte_count > 0:
+            unsafe_memcpy(dest=ref_text.unsafe_ptr(),
+                src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(w) + 8 * _HM_WORDS), count=byte_count)
     if has_ref and coded:
         raise Error("NotImplementedError: mojolearn core C API: Harmony reference_values with the batch given as "
-            + "class codes or text labels is not served yet (the member reads the codes, not the labels; owed: the "
-            + "class table handed to the member); pass the batch as numbers (classes 0)")
-    # one covariate (a vector), or several (an n x c matrix of numbers, one column each)
+            + "class codes (classes > 0, or labels the core encoded before the member) is not served (the member "
+            + "reads the codes, not the labels); pass the batch as given, numbers or TEXT labels, with classes 0")
+    # one covariate (a vector), or several (an n x c matrix of numbers, or n x c TEXT labels row-major: one column each)
     var c = 1
     var labels_n = y.rows * y.cols
     if y.rows > 1 and y.cols > 1:
         if coded:
-            raise Error("ValueError: mojolearn core C API: several Harmony batch covariates are numbers, one column "
-                + "each (classes 0); class codes are one covariate")
+            raise Error("ValueError: mojolearn core C API: several Harmony batch covariates are numbers or TEXT "
+                + "labels, one column each (classes 0); class codes are one covariate")
         c = y.cols
         labels_n = y.rows
     var codes = List[Int32](length=c * n, fill=Int32(0))
@@ -1907,11 +1975,17 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
     for cc in range(c):  # small-loop(covariates: one label encoding per batch covariate)
         var column = List[UInt8]()
         var view = MemberMatrix(y.data, labels_n, 1, y.dtype)
-        if c > 1:
-            column = _column_bytes(y, cc)
-            view = MemberMatrix(Int(column.unsafe_ptr()), labels_n, 1, y.dtype)
         var covariate = List[Int32]()
-        var classes = member_labels_encode(view, "Harmony", covariate)
+        var classes: MemberLabels
+        if c > 1 and text_batch:
+            # several TEXT covariates (audit M-XCL: refused before): column cc's values, encoded by the str-label
+            # encoder the Python door's `classical_encode_labels` runs for a list of str (code-point order)
+            classes = _harmony_text_covariate(y, c, cc, covariate)
+        else:
+            if c > 1:
+                column = _column_bytes(y, cc)
+                view = MemberMatrix(Int(column.unsafe_ptr()), labels_n, 1, y.dtype)
+            classes = member_labels_encode(view, "Harmony", covariate)
         _ = len(column)  # the gathered column is read through `view` above
         if labels_n != n:
             raise Error("ValueError: Harmony: batch has " + String(labels_n) + " labels for " + String(n) + " rows")
@@ -1921,13 +1995,19 @@ def _harmony_fit(slot: _Slot, call: _Call) raises:
         levels[cc] = count
         nb += count
         if has_ref:
+            # the door's py_contains(refs, label): a number equals a number, a str a str (a TEXT class never equals
+            # a numeric reference, a numeric class never a TEXT one)
             for g in range(count):  # small-loop(levels: this covariate's labels against the reference values)
-                var value = (bitcast[DType.float64](classes.words[g]) if classes.dtype == MEMBER_F64
-                             else Float64(bitcast[DType.int64](classes.words[g])))
                 var hit = Int32(0)
-                for r in range(len(refs)):  # small-loop(the reference values given)
-                    if refs[r] == value:
+                if classes.is_text():
+                    if ref_mode == 2 and _text_class_is(classes, g, ref_text):
                         hit = Int32(1)
+                else:
+                    var value = (bitcast[DType.float64](classes.words[g]) if classes.dtype == MEMBER_F64
+                                 else Float64(bitcast[DType.int64](classes.words[g])))
+                    for r in range(len(refs)):  # small-loop(the reference values given)
+                        if refs[r] == value:
+                            hit = Int32(1)
                 reflev.append(hit)
     if has_ref:
         var any_ref = False
