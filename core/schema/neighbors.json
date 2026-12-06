@@ -476,7 +476,7 @@
     },
     {
       "name": "RadiusNeighbors",
-      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its staged fit, radius NEW words and vote op are member work: pass 2)",
+      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighbors is not served yet (its member's NEW word 2 is the metric input check, -1 for this class, where the schema packs the metric code; radius, metric and p are not member words; its radius_neighbors queries write ragged outputs: member work)",
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/neighbors.py",
@@ -599,7 +599,7 @@
     },
     {
       "name": "RadiusNeighborsClassifier",
-      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its staged fit, radius NEW words and vote op are member work: pass 2)",
+      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsClassifier is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric, p and outlier_label, a staged fit, the radius vote as a member predict and its outputs without state are member work)",
       "kind": 4,
       "role": "classifier",
       "python": "bindings/mojolearn/neighbors.py",
@@ -775,7 +775,7 @@
     },
     {
       "name": "RadiusNeighborsRegressor",
-      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its staged fit, radius NEW words and vote op are member work: pass 2)",
+      "c_pending": "NotImplementedError: mojolearn core C API: RadiusNeighborsRegressor is not served yet (its member kind fits and votes on the Python door's route only: NEW words for radius, weights, metric and p, a staged fit, the radius vote as a member predict and its outputs without state are member work)",
       "kind": 5,
       "role": "regressor",
       "python": "bindings/mojolearn/neighbors.py",
@@ -939,7 +939,7 @@
     },
     {
       "name": "IVFIndex",
-      "c_pending": "NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit option words, search entry and GPU-only fit are member work: pass 2)",
+      "c_pending": "NotImplementedError: mojolearn core C API: IVFIndex is not served yet (its fit takes n_lists, metric, iterations and seed as fit option words, its search is a family query with two outputs that no member operation of the C API serves, and its fit runs on a GPU only: member work)",
       "kind": 6,
       "role": "transformer",
       "python": "bindings/mojolearn/_ivf_impl.py",

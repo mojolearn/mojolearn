@@ -318,6 +318,7 @@
     },
     {
       "name": "KernelPCA",
+      "c_pending": "NotImplementedError: mojolearn core C API: KernelPCA is not served yet (its eigensolver route, the x_decomp image's entries in the route's second and third slots chosen by eigen_solver and the sizes, and its resident word are resolved by the Python door's decomposition route: core route work)",
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_kernel_pca.py",
@@ -570,6 +571,7 @@
     },
     {
       "name": "LabelPropagation",
+      "c_pending": "NotImplementedError: mojolearn core C API: LabelPropagation is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
       "kind": 7,
       "role": "classifier",
       "python": "bindings/mojolearn/_neighbors_label_propagation.py",
@@ -634,6 +636,7 @@
     },
     {
       "name": "LabelSpreading",
+      "c_pending": "NotImplementedError: mojolearn core C API: LabelSpreading is not served yet (the unlabeled -1 in y: the core's label encoding passes no -1 code and the member's NEW word 13 names the marker's code; the member reads 14 NEW words, the schema packs 8)",
       "kind": 8,
       "role": "classifier",
       "python": "bindings/mojolearn/_neighbors_label_propagation.py",
