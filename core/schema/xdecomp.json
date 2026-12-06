@@ -58,6 +58,7 @@
     },
     {
       "name": "NMF",
+      "fixture": "counts",
       "kind": 3,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -918,6 +919,7 @@
     },
     {
       "name": "LatentDirichletAllocation",
+      "fixture": "counts",
       "kind": 15,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_owner.py",
@@ -1285,6 +1287,7 @@
     },
     {
       "name": "AlternatingLeastSquares",
+      "fixture": "counts",
       "kind": 20,
       "role": "transformer",
       "python": "bindings/mojolearn/_decomp_als.py",
