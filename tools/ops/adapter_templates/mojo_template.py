@@ -355,8 +355,10 @@ def _method_variant(m, weighted, labels, fit_params):
     if m["op"] == "FIT":
         # a fit output, SIZED BY THE CORE (the two-call protocol): asked of this state before the fit with the fit's
         # output operation (the member answers from its constructor words, or refuses in its words), then allocated
+        # ABI 10 (decision (e), lane A3-R): `fit_outputs` sizes it from the constructor settings and THIS input, fitted
+        # or not (the C API's MOJOLEARN_SIZE_FIT_OUTPUT): a refit on wider X is never sized by the last fit
         return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
-                "        var size = self.member.outputs(MEMBER_OP_%s, -1, rows, cols, %s)" % (
+                "        var size = self.member.fit_outputs(MEMBER_OP_%s, rows, cols, %s)" % (
                     m["fit_output"], targets_word(m)),
                 "        var out = List[%s](length=size[0] * size[1], fill=%s)" % (elem, zero),
                 "        self.member.fit_output(%s, %s, %s, %s, MEMBER_OP_%s, out_matrix(out, size[0], size[1], %s))" % (
@@ -386,6 +388,29 @@ def _method_variant(m, weighted, labels, fit_params):
 
 
 def attribute_text(a):
+    # ABI 10 (lane A3-R): a handle-valued attribute (decision (d)) is a NEW fitted Member the caller owns (item -1: the
+    # attribute itself; a list's item i); a list attribute item by item; a setting-shaped one has its shape beside it
+    if a.get("state"):
+        return ["    def %s(self, item: Int) raises -> Member:" % a["name"],
+                '        """%s: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""'
+                % a["doc"].rstrip("."),
+                "        return self.member.attribute_state(String(%s), item)" % json.dumps(a["name"])]
+    if a.get("list"):
+        return ["    def %s(self, item: Int) raises -> List[Float64]:" % a["name"],
+                '        """%s: item `item`, float64 row-major."""' % a["doc"].rstrip("."),
+                "        return self.member.attribute_item_f64(String(%s), item)" % json.dumps(a["name"]),
+                "", "    def %s_count(self) raises -> Int:" % a["name"],
+                '        """The item count of %s."""' % a["name"],
+                "        return self.member.attribute_items(String(%s))" % json.dumps(a["name"])]
+    if a.get("shape_by_state"):
+        return _attribute_plain(a) + [
+            "", "    def %s_shape(self) raises -> List[Int]:" % a["name"],
+            '        """[rank, extents...] of %s as this fit\'s settings shape it."""' % a["name"],
+            "        return self.member.attribute_shape(String(%s))" % json.dumps(a["name"])]
+    return _attribute_plain(a)
+
+
+def _attribute_plain(a):
     if a["dtype"] == "labels":
         # the classes of a fit on numeric labels, float64 or int64 as stored: read as float64 values
         return ["    def %s(self) raises -> List[Float64]:" % a["name"],
@@ -414,10 +439,95 @@ def attribute_text(a):
             "        return self.member.%s(String(%s))" % (call, json.dumps(a["name"]))]
 
 
+#: Python's protocol methods (the manifest's "protocol") as the Mojo names (W1C-GEN section 3 (5)): __len__ (an Int),
+#: items (the RESULT of __iter__), __getitem__(ind)
+MOJO_PROTOCOL = {"len": "__len__", "iter": "items", "getitem": "__getitem__"}
+
+
+def named_reason(m):
+    """ABI 10 (lane A3-R): why a method offer.py leaves out is not served through `Member.call_named` either, or None.
+    Served: a method whose outputs are a RESULT (get_feature_names_out's names, a splitter's split / get_n_splits, a
+    tree's leaf counts) or one number (a method without X: get_depth, __len__), taking X (or no X) and keywords of a
+    plain type. Its outputs come back as `NamedOutputs` (fields by name) or the number."""
+    if m.get("c_pending"):
+        return "C path: %s" % m["c_pending"]
+    form = m["output"]["form"]
+    if form not in ("result", "scalar"):
+        return "outputs of form %s through call_named: no Mojo form here yet" % form
+    names = [i["name"] for i in m["inputs"]]
+    other = [n for n in names if n != "X"]
+    if other:
+        return "takes %s: the Mojo call_named wrapper passes X only" % ", ".join(other)
+    if m["op"] == "FIT":
+        return "a fit through call_named (Member.fit_result): no generated wrapper yet"
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    if x is not None and x["shape"] and x["shape"].count(",") != 1:
+        return "takes X of shape %s" % x["shape"]
+    return None   # (keywords of no plain Mojo type are left to the core's default: a header line, mojo_offered)
+
+
+def op_word(m):
+    """The operation word of a method in Mojo: MEMBER_OP_<op>, or the schema's SCHEMA_OP_NAMES (64) for the names op
+    (get_feature_names_out: answered by the core, no member operation)."""
+    return "SCHEMA_OP_NAMES" if m["op"] == "NAMES" else "MEMBER_OP_" + m["op"]
+
+
+def named_method_text(m):
+    """A method served through `Member.call_named` (`named_reason`): X when it takes one, its plain keywords
+    (`Optional[T] = None`: not given), the query word; a RESULT method answers `NamedOutputs`, a scalar one Float64
+    (`__len__`: Int). __getitem__ takes its index positionally (Python's protocol)."""
+    name = MOJO_PROTOCOL.get(m.get("protocol"), m["name"])
+    takes_x = any(i["name"] == "X" for i in m["inputs"])
+    args = ["x: List[Float32]", "rows: Int", "cols: Int"] if takes_x else []
+    body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
+    if m.get("protocol") == "getitem":
+        first = m["params"][0]["name"] if m.get("params") else "ind"
+        args.append("%s: Int" % first)
+        body += ["        keys.append(String(%s))" % json.dumps(first), "        values.append(named_int(%s))" % first]
+    else:
+        kw = []
+        for q in m.get("params", []):
+            if not keyword_offered(q):
+                continue   # the core's default holds (a header line: mojo_offered)
+            mojo_type, helper = param_type(q)
+            kw.append("%s: Optional[%s] = None" % (q["name"], mojo_type))
+            body += ["        if %s:" % q["name"], "            keys.append(String(%s))" % json.dumps(q["name"]),
+                     "            values.append(%s(%s.value()))" % (helper, q["name"])]
+        if kw:
+            args += ["*"] + kw
+    x_view = 'f32_matrix(x, rows, cols, "X")' if takes_x else "MemberMatrix()"
+    call = ("self.member.call_named(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), "
+            "MemberMatrix())" % (op_word(m), m["query"] if m.get("query") is not None else -1, x_view))
+    doc = '        """`%s` (the Python method %s) through the core\'s call_named: %s."""' % (
+        name, m["name"], "its RESULT's fields by name" if m["output"]["form"] == "result" else "its number")
+    if m["output"]["form"] == "result":
+        return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + [
+            "        return %s" % call]
+    ret = "Int" if m.get("protocol") == "len" else "Float64"
+    return ["    def %s(mut self%s) raises -> %s:" % (name, "".join(", " + a for a in args), ret), doc] + body + [
+        "        return %s(%s.value)" % (ret, call)]
+
+
 def mojo_offered(manifest):
     """offer.offered, less the methods Mojo has no form for (mojo_reason), plus the parts of offered methods and
-    the attributes it leaves out: (estimators, left)."""
+    the attributes it leaves out: (estimators, left). ABI 10 (lane A3-R): a method offer.py leaves out that
+    `Member.call_named` serves (`named_reason`: RESULT outputs, one number, no X, keywords) is offered as a
+    `named_methods` entry; list, setting-shaped and handle-valued attributes have their accessors."""
     estimators, left = offer.offered(manifest)
+    offered_names = {e["name"] for e in estimators}
+    still_left = []
+    for est, method, reason in left:
+        e = next((x for x in estimators if x["name"] == est), None) if method and est in offered_names else None
+        m = next((x for x in e["methods"] if x["name"] == method), None) if e is not None else None
+        if m is not None and named_reason(m) is None:
+            e.setdefault("named_methods", []).append(m)
+            skipped = [q["name"] for q in m.get("params", []) if not keyword_offered(q)]
+            if skipped and m.get("protocol") != "getitem":
+                still_left.append((est, method, "its keywords %s have no Mojo form here (the core's defaults hold)"
+                                   % ", ".join(skipped)))
+        else:
+            still_left.append((est, method, reason if m is None else named_reason(m)))
+    left = still_left
     for e in estimators:
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         keep = []
@@ -429,19 +539,17 @@ def mojo_offered(manifest):
             left += method_left(e, m, fit_params)
             keep.append(m)
         e["offered_methods"] = keep
+        e.setdefault("named_methods", [])
         attrs = []
         for a in e["attributes"]:
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
-            elif a.get("state"):
-                # lane FIX-TEMPLATES (W1C-GEN RESULT 3 (4)): a handle the caller frees (mojolearn_estimator_result)
-                left.append((e["name"], a["name"], "a state attribute (a handle): no Member accessor for it yet"))
             elif a["dtype"] == "text":
                 left.append((e["name"], a["name"], "a text attribute: no Member accessor for it"))
-            elif a.get("list"):
-                # pass 3 (spec 2.6): item by item through mojolearn_estimator_attribute_item (ABI 9, lane W1)
-                left.append((e["name"], a["name"], "a list attribute: no Member accessor for it yet"))
             else:
+                # ABI 10 (lane A3-R): a "state" attribute is a new Member (Member.attribute_state), a "list" one is
+                # read item by item (Member.attribute_items / attribute_item_f64), a "shape_by_state" one has its
+                # run-time shape beside its flat words (Member.attribute_shape): attribute_text
                 attrs.append(a)
         e["offered_attributes"] = attrs
     return estimators, left
@@ -451,8 +559,9 @@ def op_names(estimators):
     """The MEMBER_OP_* names the generated structs use (imported by name; FIT always)."""
     ops = {"FIT"}
     for e in estimators:
-        for m in e["offered_methods"]:
-            ops.add(m["op"])
+        for m in e["offered_methods"] + e.get("named_methods", []):
+            if m["op"] != "NAMES":   # the names op is the schema's SCHEMA_OP_NAMES (`op_word`)
+                ops.add(m["op"])
             if m.get("fit_output"):
                 ops.add(m["fit_output"])
     return sorted(ops)
@@ -822,13 +931,13 @@ def render(manifest, conformance, function_conformance=None):
            "    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,",
            "    %s," % ", ".join("MEMBER_OP_" + op for op in ops),
            ")",
-           "from core.member_schema_types import SchemaValue",
+           "from core.member_schema_types import SchemaValue, SCHEMA_OP_NAMES",
            "from core.member_labels import MEMBER_CLASSES_LABELS",
            "from mojo_api.member import (",
            "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
            "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
            "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
-           "    named_numbers, named_array, named_dict,",
+           "    named_numbers, named_array, named_dict, NamedOutputs,",
            ")",
            "",
            "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",
@@ -842,6 +951,9 @@ def render(manifest, conformance, function_conformance=None):
         for m in e["offered_methods"]:
             out.append("")
             out += method_text(m, fit_params)
+        for m in e.get("named_methods", []):
+            out.append("")
+            out += named_method_text(m)
         for a in e["offered_attributes"]:
             out.append("")
             out += attribute_text(a)
@@ -857,6 +969,21 @@ def render(manifest, conformance, function_conformance=None):
                 '        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the '
                 'same digest on every column."""',
                 "        return self.member.digest()",
+                # ABI 10 (lane A3-R): the training digest, what the state runs on, the model file's bytes
+                "", "    def training_digest(self) raises -> String:",
+                '        """The training digest (64 lowercase hex digits over the training records)."""',
+                "        return self.member.training_digest()",
+                "", "    def numeric_mode_used(self) -> String:",
+                '        """Python\'s numeric_mode_used(): "identical" or "fast"."""',
+                '        return String("identical") if self.member.used()[2] == 1 else String("fast")',
+                "", "    def vendor_used(self) -> String:",
+                '        """Python\'s vendor_used(): "cpu", "metal", "cuda" or "hip"."""',
+                "        var vendor = self.member.used()[1]",
+                '        var names: List[String] = ["cpu", "metal", "cuda", "hip"]',
+                '        return names[vendor].copy() if vendor >= 0 and vendor < 4 else String("unknown")',
+                "", "    def save(self) raises -> List[UInt8]:",
+                '        """The model file\'s bytes (the Python package\'s format); Member.load reads them back."""',
+                "        return self.member.save()",
                 "", "    @staticmethod", "    def devices() -> List[String]:",
                 '        """The devices this estimator\'s family has kernels for (the manifest\'s); a binary runs one '
                 'column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target\'s GPU."""',
