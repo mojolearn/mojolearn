@@ -47,23 +47,23 @@ def _given_count(value: SchemaValue) -> Int:
     return count
 
 
-def _scalar_value(read: SchemaAttributeRead, est: String, method: String) raises -> Int:
+def _scalar_value(attr: SchemaAttributeRead, est: String, method: String) raises -> Int:
     """The one word of a scalar attribute's view as an int (Python's int of it), by its dtype. Once per call."""
-    var at = read.data
-    if at == 0 and len(read.owned) > 0:
-        at = Int(read.owned.unsafe_ptr())
-    if at == 0 or read.rows * read.cols < 1:
+    var at = attr.data
+    if at == 0 and len(attr.owned) > 0:
+        at = Int(attr.owned.unsafe_ptr())
+    if at == 0 or attr.rows * attr.cols < 1:
         raise Error("RuntimeError: mojolearn core: " + est + "." + method + " reads an empty scalar attribute")
-    if read.dtype == MEMBER_F64:
+    if attr.dtype == MEMBER_F64:
         return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
-    if read.dtype == MEMBER_F32:
+    if attr.dtype == MEMBER_F32:
         return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[])
-    if read.dtype == MEMBER_I64:
+    if attr.dtype == MEMBER_I64:
         return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[])
-    if read.dtype == MEMBER_I32:
+    if attr.dtype == MEMBER_I32:
         return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[])
     raise Error("RuntimeError: mojolearn core: " + est + "." + method + " counts its names by a scalar of dtype "
-        + String(read.dtype))
+        + String(attr.dtype))
 
 
 def member_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
