@@ -109,12 +109,53 @@ def _makers(items):
     return found
 
 
+_ENDS = ("return ", "return(", "raise ", "raise(")
+_SIBLING = ("elif ", "else:", "else ", "except", "finally")
+
+
+def _reach(body, n, lines):
+    """The statements of BODY that can run after body[n] on the same path, in order (lane tfix2-misc, 2026-12-05).
+
+    The audit read every later statement of the function as "after", so a buffer named in ANOTHER branch (the
+    `return dst.keep` beside `if scalar: return PythonObject(Ptr(dst.addr)[0])`) hid a last use in this one: the
+    mcrisk scalar answers, value_at_risk's floats and the copula fit read freed Arrays (test_mcrisk_bs 1.1e26).
+    Here a statement that returns or raises ends the path; a dedent to an `elif` / `else` / `except` skips that
+    sibling branch's body; any other dedent continues in the enclosing block (`finally` runs on every path)."""
+    def indent(i):
+        raw = lines[i] if i < len(lines) else ""
+        return len(raw) - len(raw.lstrip())
+
+    i0, s0 = body[n]
+    if s0.lstrip().startswith(_ENDS):
+        return []
+    level = indent(i0)
+    out = []
+    skip = None
+    for i, s in body[n + 1:]:
+        k = indent(i)
+        t = s.lstrip()
+        if skip is not None:
+            if k > skip:
+                continue
+            skip = None
+        if k < level:
+            if t.startswith(_SIBLING) and not t.startswith("finally"):
+                skip = k
+                continue
+            level = k
+        out.append((i, s))
+        if k == level and t.startswith(_ENDS):
+            break
+    return out
+
+
 def _scan(items):
     """[(path, line, function, name, statement)] for ITEMS [(path, text, makers, keeping, owners)]."""
     hits = []
     for path, text, makers, keeping, own in items:
         if ".addr" not in text:
             continue
+        lines = text.splitlines()
         for fname, body in _bodies(text).items():
             owned = {}  # name -> (its maker, its owner type)
             for _, s in body:
@@ -133,7 +174,7 @@ def _scan(items):
                     if pre.count("(") <= pre.count(")"):
                         continue  # not inside a call's arguments
                     word = re.compile(r"(?<![\w.])" + re.escape(x) + r"\b")
-                    if word.search(s[m.end():]) or any(word.search(t) for _, t in body[n + 1:]):
+                    if word.search(s[m.end():]) or any(word.search(t) for _, t in _reach(body, n, lines)):
                         continue
                     held = "|".join(map(re.escape, own[owned[x][1]][1]))
                     if any(re.search(r"(?<![\w.])" + re.escape(x) + r"\.(?:" + held + r")\b", t) for _, t in body[:n]):
@@ -151,15 +192,21 @@ def _scan(items):
                     if x not in owned or owned[x][0] in keeping or own[owned[x][1]][0] != m.group(2):
                         continue
                     word = re.compile(r"(?<![\w.])" + re.escape(x) + r"\b")
-                    last = max([k for k, (_, t) in enumerate(body) if word.search(t)] + [n])
                     held = "|".join(map(re.escape, own[owned[x][1]][1]))
                     if any(re.search(r"(?<![\w.])" + re.escape(x) + r"\.(?:" + held + r")\b", t) for _, t in body[:n]):
                         continue
                     alias = re.compile(r"(?<![\w.])" + re.escape(held_m.group(1)) + r"\b")
-                    later = [(j, t) for j, t in body[last + 1:] if alias.search(t)]
-                    if later:
-                        hits.append((path, later[0][0] + 1, fname, x + "." + m.group(2) + " via " + held_m.group(1),
-                                     later[0][1].strip()[:160]))
+                    # a read of the alias on a path where x is named neither in that statement nor after it
+                    # (path by path, `_reach`: a `return x.keep` in another branch keeps nothing alive here)
+                    path_n = _reach(body, n, lines)
+                    for j, t in path_n:
+                        if not alias.search(t) or word.search(t):
+                            continue
+                        at = next(q for q, (jj, _) in enumerate(body) if jj == j)
+                        if not any(word.search(u) for _, u in _reach(body, at, lines)):
+                            hits.append((path, j + 1, fname, x + "." + m.group(2) + " via " + held_m.group(1),
+                                         t.strip()[:160]))
+                            break
     return hits
 
 

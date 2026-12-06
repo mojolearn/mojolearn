@@ -60,6 +60,51 @@ class AdmittedAddrTest(unittest.TestCase):
         self.assertEqual(found(text), [("fit", "colid.addr via at")])
         self.assertEqual(found(text + "    _ = colid^\n"), [])
 
+    # lane tfix2-misc (2026-12-05): a buffer named only in ANOTHER branch is not alive in this one. The mcrisk door
+    # answered an all-scalar call with `return PythonObject(Ptr(dst.addr)[0])` beside `return dst.keep`, and the
+    # float was a freed word (test_mcrisk_bs: 1.1e26 for 10.45).
+    BRANCH = '''
+from fam.buf import admitted_unfilled
+
+def price(scalar: Bool) raises -> PythonObject:
+    var dst = admitted_unfilled(1)
+    run(dst.addr)
+    if scalar:
+        return PythonObject(Float64(F32P(unsafe_from_address=dst.addr)[0]))
+    return dst.keep
+'''
+
+    def test_a_last_use_in_a_returning_branch_fails(self):
+        self.assertEqual(found(self.BRANCH), [("price", "dst.addr")])
+
+    def test_naming_the_buffer_inside_the_branch_passes(self):
+        fixed = self.BRANCH.replace(
+            "        return PythonObject(Float64(F32P(unsafe_from_address=dst.addr)[0]))\n",
+            "        var word = Float64(F32P(unsafe_from_address=dst.addr)[0])\n        _ = dst^\n"
+            "        return PythonObject(word)\n")
+        self.assertEqual(found(fixed), [])
+
+    def test_a_pointer_local_read_in_a_returning_branch_fails(self):
+        text = self.BRANCH.replace(
+            "        return PythonObject(Float64(F32P(unsafe_from_address=dst.addr)[0]))\n",
+            "        var w = F32P(unsafe_from_address=dst.addr)\n        return PythonObject(w[0])\n")
+        # the pointer built inside a call is the buffer's last use on that path, and its read follows it
+        self.assertEqual(found(text), [("price", "dst.addr"), ("price", "dst.addr via w")])
+
+    def test_an_else_branch_does_not_keep_the_if_branch_alive(self):
+        text = '''
+from fam.buf import admitted_unfilled
+
+def pack(flag: Bool) raises -> PythonObject:
+    var dst = admitted_unfilled(1)
+    if flag:
+        var v = read(dst.addr)
+    else:
+        keep(dst.keep)
+    return None
+'''
+        self.assertEqual(found(text), [("pack", "dst.addr")])
+
 
 if __name__ == "__main__":
     unittest.main()
