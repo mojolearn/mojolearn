@@ -368,9 +368,10 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut out: _Settings) 
 def _scorer_known(name: String) raises:
     """`msel_get_scorer`'s refusal of an unknown name (bindings/msel_common_door.mojo:896-900): every name of
     `get_scorer_names` has a typed row (core/msel_scorer_run.mojo `_table`), so a name no row holds is unknown. The
-    class word is scikit-learn's (ValueError; the Python door's text has none: RESULT doubt)."""
+    words are the door's exactly, with no class word (audit p3-e1c: this text began "ValueError: ", which the door's
+    does not, bindings/msel_common_door.mojo:898-899)."""
     if msel_scorer_code(name, True) < 0 and msel_scorer_code(name, False) < 0:
-        raise Error("ValueError: " + schema_repr_text(name) + " is not a valid scoring value. Use "
+        raise Error(schema_repr_text(name) + " is not a valid scoring value. Use "
             + "sklearn.metrics.get_scorer_names() to get valid options.")
 
 
@@ -402,7 +403,8 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord, candidates_known: 
                 if out.names[j] == refit.text:
                     out.refit_scorer = j
         if out.refit_scorer < 0:
-            raise Error("ValueError: For multi-metric scoring, refit must be False or a scorer key.")
+            # the door's words exactly (bindings/member_ensemble_boundary_door.mojo:4171: no class word)
+            raise Error("For multi-metric scoring, refit must be False or a scorer key.")
     var device = _value(e, keys, values, "device")
     out.host_folds = device.kind == SCHEMA_VALUE_TEXT and device.text == "cpu"
     var cv = _value(e, keys, values, "cv")
