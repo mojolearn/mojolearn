@@ -5875,6 +5875,12 @@ comptime PREP_LABELS_ANY = 4294967296
 #: the capability mask; its MEMBER_Y_AS_GIVEN (SHARED NEED 7) mirrors it. The Python door hands its own words and
 #: never reads it.
 comptime PREP_Y_AS_GIVEN = 8589934592
+#: The capability bit of a LABEL TRANSFORMER (kind 18's C form: LabelEncoder, LabelBinarizer, MultiLabelBinarizer):
+#: the core's door looks its TRANSFORM's y labels up among the fit's classes and decodes its INVERSE_TRANSFORM's codes
+#: to them. 2^34 of the capability mask; its MEMBER_LABEL_TRANSFORMER (SHARED NEED 1) mirrors it. Audit lane
+#: audit-p3-m-prep: the door had gated that on `record.y_labels`, which SelectKBest's f_classif fit also sets, so its
+#: inverse_transform (X, not codes) would have been decoded as labels.
+comptime PREP_LABEL_TRANSFORMER = 17179869184
 
 
 def _label_c(slot: _Slot) -> Bool:
@@ -7045,6 +7051,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # LabelEncoder (lane pyout-w6-L6e, kind 18): the same three facts (the typed label builders and str tables
             # over local words, `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its GIL release).
             mask |= MEMBER_GIL_DOOR
+            if _label_c(held):
+                mask |= PREP_LABEL_TRANSFORMER  # the core's door encodes, looks up and decodes its labels
             if _label_c(held) and Int(held[].words[4]) != PREP_LABEL_C_BINARIZER:
                 # the C form's LabelEncoder / MultiLabelBinarizer take any numeric labels (lane M-PREP)
                 mask |= PREP_LABELS_ANY
