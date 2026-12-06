@@ -14,7 +14,11 @@ every adapter generated over it) passes its LABELS and the classes as Python's c
   (`classes` = MOJOLEARN_CLASSES_LABELS, numeric or TEXT as for a fit). Its value:
     - MOJOLEARN_VALUE_ARRAY or _NUMBERS: numeric labels (float64 elements; integral values with an integer y are
       kept as integers, so classes_ has y's kind, as numpy's unique of an int array; a non-integral or non-finite
-      value is refused by the encoder in the Python door's words);
+      value is refused by the encoder in the Python door's words; with an integer y, a whole value of magnitude
+      2**53 or more is refused in words, since a float64 element cannot say which int64 the caller meant (AUDIT
+      M-NB: it was kept as a float class and int64 labels were narrowed against it). The kind of `classes` itself
+      is not carried (a float64 element): classes_ takes y's kind, where Python takes the classes array's own;
+      owed with the exact int64 array value (ANDREW'S CALL in the audit's RESULT);
     - MOJOLEARN_VALUE_TEXT: text labels, the values joined by "\\x1f" (the unit separator, the form of a DICT's text
       keys and of a named estimator list: a TEXT value is one NUL-ended string);
     - MOJOLEARN_VALUE_NONE (or the keyword left out): not given.
@@ -31,7 +35,9 @@ every adapter generated over it) passes its LABELS and the classes as Python's c
 Cost: per partial_fit call, ONE binary search per label over the K classes (core/member_labels.mojo
 `member_labels_codes`, split over the host's row tasks) and one pass counting the unknown codes (row tasks too); the
 first call also encodes `classes` (K values). Nothing is copied per step: a later call reads the record's table in
-place and keeps it (no classes_ copy). The refusal paths (once, then the call raises) encode the batch to name its
+place and keeps it (no classes_ copy); a later call that repeats `classes` unchanged pays K compares against that
+table (`_given_is`: no encode, sort or allocation; AUDIT M-NB), and only a differing one is encoded to be judged
+in the door's words. The refusal paths (once, then the call raises) encode the batch to name its
 unknown labels, as the door's walk does.
 """
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I32, MEMBER_I64
@@ -92,11 +98,19 @@ def _given_view(value: SchemaValue, y_dtype: Int, est: String, mut ints: List[In
         if integral:
             for i in range(n):  # small-loop(the given classes, once per call that gives them)
                 var v = value.numbers[i]
+                if v - v == 0.0 and (v >= _TWO_53 or v <= -_TWO_53):
+                    # AUDIT M-NB (2026-12-06): an integer y's class of magnitude 2**53 or more has no exact float64
+                    # form (2**53 + 1 arrives as 2**53): it was kept as a float64 class and every int64 label was
+                    # then narrowed to float64 by the lookup (core/member_labels.mojo `_code_at`), so 2**53 + 1 was
+                    # coded as the class 2**53. Python's classes= is an exact int array. Refused, never rounded.
+                    raise Error("ValueError: mojolearn core C API: " + est + ".partial_fit: classes holds "
+                        + schema_float_repr(v) + ", a whole number of magnitude 2**53 or more, which a float64 "
+                        + "classes value cannot carry exactly for integer labels (owed: an exact int64 array value "
+                        + "in the C ABI); pass y as class codes with their class count for such labels")
                 # NaN and the range first: Int(v) is read only for a finite value within 2**53
                 var whole = v == v and v > -_TWO_53 and v < _TWO_53 and v == Float64(Int(v))
                 if not whole:
-                    integral = False
-                    break
+                    integral = False  # float classes; the scan goes on for the magnitude refusal above
         if integral:
             ints = List[Int64](capacity=n)
             for i in range(n):  # small-loop(the given classes)
@@ -153,21 +167,70 @@ def _list_str(labels: MemberLabels) raises -> String:
     return shown + "]"
 
 
-def _value(labels: MemberLabels, c: Int) -> Float64:
-    if labels.dtype == MEMBER_I64:
-        return Float64(Int(_I64P(unsafe_from_address=labels.address())[c]))
-    return _F64P(unsafe_from_address=labels.address())[c]
+def _int_float_equal(whole: Int64, v: Float64) -> Bool:
+    """Python's exact `int == float` (AUDIT M-NB: was the int widened to float64, so 2**53 + 1 == 2**53.0 held)."""
+    if not (v == v and v >= -9223372036854775808.0 and v < 9223372036854775808.0):
+        return False  # NaN, infinity, or beyond every int64
+    if v != Float64(Int(v)):
+        return False  # not a whole number
+    return Int64(Int(v)) == whole
 
 
 def _equal(a: MemberLabels, i: Int, b: MemberLabels, j: Int) raises -> Bool:
-    """Python's == of class i of `a` and class j of `b` (1 == 1.0; a str never equals a number)."""
+    """Python's == of class i of `a` and class j of `b` (1 == 1.0, exactly; a str never equals a number)."""
     if a.is_text() or b.is_text():
         if not (a.is_text() and b.is_text()):
             return False
         return _text_of(a, i) == _text_of(b, j)
     if a.dtype == MEMBER_I64 and b.dtype == MEMBER_I64:
         return _I64P(unsafe_from_address=a.address())[i] == _I64P(unsafe_from_address=b.address())[j]
-    return _value(a, i) == _value(b, j)
+    if a.dtype == MEMBER_I64:
+        return _int_float_equal(_I64P(unsafe_from_address=a.address())[i], _F64P(unsafe_from_address=b.address())[j])
+    if b.dtype == MEMBER_I64:
+        return _int_float_equal(_I64P(unsafe_from_address=b.address())[j], _F64P(unsafe_from_address=a.address())[i])
+    return _F64P(unsafe_from_address=a.address())[i] == _F64P(unsafe_from_address=b.address())[j]
+
+
+def _given_is(value: SchemaValue, table: MemberLabels) -> Bool:
+    """Whether a LATER call's `classes` value is the record's classes value by value, in order (AUDIT M-NB, the
+    per-step cost: scikit-learn's callers commonly pass the same classes on every partial_fit; each such call
+    encoded them, sorting and allocating K labels, only to find them equal). The table is sorted and distinct, so a
+    value equal to it element by element encodes to it: `list(given) == list(classes_)` holds without the encoder.
+    K compares, no allocation, once per batch that repeats `classes`; False sends the call to the encoder and the
+    door's comparison (`_same`), which decide it in the door's words. An int64 table takes only whole values within
+    2**53 here (beyond, the encoder's refusal in `_given_view` decides)."""
+    if value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_NUMBERS:
+        if table.is_text() or len(value.numbers) != table.count():
+            return False
+        var int_table = table.dtype == MEMBER_I64
+        for c in range(table.count()):  # small-loop(the classes, once per batch that repeats them)
+            var v = value.numbers[c]
+            if int_table:
+                if not (v > -_TWO_53 and v < _TWO_53) or not _int_float_equal(
+                        _I64P(unsafe_from_address=table.address())[c], v):
+                    return False
+            elif _F64P(unsafe_from_address=table.address())[c] != v:
+                return False
+        return True
+    if value.kind == SCHEMA_VALUE_TEXT:
+        if not table.is_text() or table.count() < 1:
+            return False
+        var bytes = value.text.as_bytes()
+        var count = table.count()
+        var c = 0
+        var at = Int(table.words[0])
+        for b in range(len(bytes)):  # small-loop(the bytes of the given TEXT classes, once per batch)
+            if bytes[b] == _UNIT_SEPARATOR:
+                if table.text[at] != 0 or c + 1 >= count:
+                    return False  # class c is longer than the value, or the value names more classes
+                c += 1
+                at = Int(table.words[c])
+            else:
+                if table.text[at] == 0 or table.text[at] != bytes[b]:
+                    return False
+                at += 1
+        return c == count - 1 and table.text[at] == 0
+    return False
 
 
 def _same(a: MemberLabels, b: MemberLabels) raises -> Bool:
@@ -256,7 +319,9 @@ def _codes(table: MemberLabels, y: MemberMatrix, rows: Int, est: String, mut cod
     batch of another kind of label (text against numbers), of another row count, or with a label outside the classes
     goes to the door's walk, which refuses it in its words."""
     var text_y = (y.dtype & 255) == MEMBER_LABELS_TEXT
-    if text_y != table.is_text() or (y.rows * y.cols != rows and y.given()):
+    # no y goes to the walk too (AUDIT M-NB): its encoder says the door's "requires y to be passed" (the lookup's
+    # shape check said "fits one target column")
+    if text_y != table.is_text() or not y.given() or y.rows * y.cols != rows:
         _refuse_batch(table, y, rows, est)
     member_labels_codes(table, y, est, codes)
     if _unknown_count(codes) > 0:
@@ -280,7 +345,9 @@ def member_partial_classes_codes(known: List[MemberLabels], given: List[SchemaVa
     var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
     if first and not has:
         raise Error("mojolearn: classes must be passed on the first call to partial_fit.")
-    if has:
+    if has and not first and _given_is(given[0], known[0]):
+        pass  # the record's classes repeated as they are (AUDIT M-NB): nothing encoded, sorted or allocated
+    elif has:
         var ints = List[Int64]()
         var text = List[UInt8]()
         var view = _given_view(given[0], y.dtype & 255, est, ints, text)
