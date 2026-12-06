@@ -306,8 +306,8 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
     if p.reads == SCHEMA_MODE:
         if c_path and value.kind == SCHEMA_VALUE_TEXT and (value.text == "identical" or value.text == "fast"):
             # THE LIBRARY'S MODE RULE (lane CAPI-DEVICES, core/member_route_rule.mojo): the library's own mode runs;
-            # `fast` asked of an identical library is answered by the identical kernels off macOS (the Python
-            # selector's answer), else refused naming the library that serves it; `identical` asked of a fast
+            # `fast` asked of an identical library is answered by its identical kernels on every platform (the
+            # Python selector's answer where the loaded set has no fast binaries); `identical` asked of a fast
             # library is refused naming the identical one. One compare on the success path.
             var refusal = member_route_mode_refusal(1 if value.text == "identical" else 0)
             if refusal.byte_length() > 0:

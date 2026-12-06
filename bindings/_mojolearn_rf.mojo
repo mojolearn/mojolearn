@@ -416,10 +416,11 @@ def rf_gpu_forest_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     pattern): the bodies (`RfGpuForest`, ensemble/mojolearn_rf_gpu_run.mojo)
     never touch the GIL, and the C library calls them through
     `rf_gpu_forest_entry_native` with no Python. This entry releases around
-    every operation whose body released before, the fits (XF_FIT,
-    XF_FIT_DART, XF_FIT_ROWS) and the data sessions, and around the predict
-    walk (ensemble/forest_entry.mojo `forest_gpu_entry_releases`); every
-    other operation (a few words) dispatches with the GIL held, as before."""
+    exactly the operations whose body released before, the fits (XF_FIT,
+    XF_FIT_DART, XF_FIT_ROWS) and the data sessions
+    (ensemble/forest_entry.mojo `forest_gpu_entry_releases`); every other
+    operation, the predicts included (the door decides their GIL), dispatches
+    with the GIL held, as before."""
     if not forest_gpu_entry_releases(operation):
         return forest_entry_dispatch[RfGpuForest](operation, aa, na, pp, np, ff, nf, result, context, sink)
     var status = 1

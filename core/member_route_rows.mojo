@@ -38,6 +38,7 @@ def member_route_row_device(vendor: Int) -> Int:
     return DEVICE_CPU if vendor == 0 else DEVICE_GPU
 
 
+@always_inline
 def scaler_route_row(mode: Int, vendor: Int, kernel: EntryRef, transport: EntryRef, direct: Bool, store: EntryRef,
                      has_store: Bool) -> DeviceRoute:
     """The StandardScaler / MinMaxScaler member route (core/scaler_member.mojo reads `entry`, `second`, `fifth` and
@@ -56,6 +57,7 @@ def scaler_route_row(mode: Int, vendor: Int, kernel: EntryRef, transport: EntryR
     return route^
 
 
+@always_inline
 def kmeans_route_row(mode: Int, vendor: Int, entry: EntryRef, capabilities: Int) -> DeviceRoute:
     """The KMeans member route (core/kmeans_member.mojo reads `entry` and its capability word in `flags`)."""
     var route = DeviceRoute(member_route_row_device(vendor))
@@ -66,6 +68,7 @@ def kmeans_route_row(mode: Int, vendor: Int, entry: EntryRef, capabilities: Int)
     return route^
 
 
+@always_inline
 def forest_route_row(mode: Int, vendor: Int, entry: EntryRef) -> DeviceRoute:
     """The RandomForest / ExtraTrees member route (core/forest_member_run.mojo reads `entry`, `mode`, `vendor`)."""
     var route = DeviceRoute(member_route_row_device(vendor))

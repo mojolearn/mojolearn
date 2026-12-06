@@ -72,14 +72,16 @@
  * mojolearn_member_new (and a schema estimator's `device` parameter) is MOJOLEARN_DEVICE_DEFAULT (None: the
  * library's column), or the library's own device; another column's device is refused in words naming the library
  * that serves it (no CPU substitute for a missing GPU kernel). The numeric mode is the library's: `numeric_mode`
- * None or the library's own runs; `fast` asked of an identical library is answered by the identical kernels off
- * macOS (the Python selector's answer when no fast set is installed), refused on macOS naming the fast library;
- * `identical` asked of a fast library is refused naming the identical one. An adapter that wants both modes, or
+ * None or the library's own runs; `fast` asked of an identical library is answered by its identical kernels, on
+ * every platform (the Python selector's answer where the loaded set has no fast binaries: a column's fast kernels are
+ * its other library); `identical` asked of a fast library is refused naming the identical one. An adapter that wants both modes, or
  * the CPU beside a GPU, loads both libraries (they share the core's named process slots: core/shared_slot.mojo).
  * On a GPU column the member's device kernels upload the caller's host buffers ONCE per call (inside the call,
  * as under the Python door) on the library's process-lifetime device context (created at the first GPU member,
  * never per call); no host step runs inside the GPU fit, transform or predict (the input cast and the admission
- * scans below run before the member call, as the Python door's UNPACK does).
+ * scans below run before the member call, as the Python door's UNPACK does; on a GPU column X's finite test is made
+ * where the Python GPU door makes it: by the member or its device entry, core/member_host_surface.mojo
+ * `member_host_x_deferred`).
  *
  * THREADS. Independent states may be used on different threads at once for the families whose
  * capability mask has MOJOLEARN_GIL_FREE (the core's word for "traced: no global lock needed"); a
@@ -356,7 +358,7 @@ int64_t mojolearn_member_free(int64_t family, int64_t state);
 
 /* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. ABI 7: *devices
  * (bits 1 << MOJOLEARN_DEVICE_*) and *modes (bits 1 << MOJOLEARN_MODE_*) this library serves the family on (0 and 0
- * for a family it does not route; `modes` holds FAST on an identical library off macOS, where the identical kernels
+ * for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
  * answer it). Any pointer may be NULL (not all three). */
 int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices,
                                       int64_t *modes);
@@ -367,7 +369,9 @@ int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *ma
  * numeric labels, its classes_, under its public class name. Nothing of the device or vendor is hashed: in
  * `identical` mode the same fit gives the same digest on every column. Written into buf with a NUL (cap >= 65);
  * *length 64 (each may be NULL: buf NULL answers the length alone). A buffer too short is refused, nothing written.
- * An unfitted state is refused in the member's words. */
+ * An unfitted state is refused in the member's words; a state of a FAST library is refused in `digest_`'s words (fast
+ * promises no identical bits). The digest FUNCTION is `digest_`'s; its FIELDS are not yet (`digest_` hashes the save
+ * schema's answer members under their saved names), so compare C digests with C digests until they are made one. */
 int64_t mojolearn_member_digest(int64_t family, int64_t state, char *buf, int64_t cap, int64_t *length);
 
 /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a

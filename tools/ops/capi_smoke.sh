@@ -34,4 +34,10 @@ lib="$PWD/build/capi/lib$name.$ext"
 [ -f "$lib" ] || { echo "capi_smoke: $lib is missing: run tools/ops/capi_build.sh --target $target --mode $mode first"; exit 1; }
 cc -std=c11 -O1 -Wall -Wextra -I capi -o "build/capi/capi_smoke_$name" capi/tests/capi_smoke.c \
     -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
-env -i PATH=/usr/bin:/bin "build/capi/capi_smoke_$name"
+# an empty environment (no Python, no Mojo needed at run time); a GPU column keeps the box's driver library path
+# (lane AUDIT-CAPIDEV: a CUDA / ROCm driver outside the loader cache is found only through it)
+keep=""
+if [ "$target" != host ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then
+    keep="LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
+fi
+env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name"

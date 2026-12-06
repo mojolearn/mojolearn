@@ -325,13 +325,17 @@ def forest_host_entry_releases(operation: Int) -> Bool:
 def forest_gpu_entry_releases(operation: Int) -> Bool:
     """True for the operations a GPU image's binding entry releases the GIL around when its caller holds it (lane
     CAPI-DEVICES, 2026-12-06): the RandomForest GPU image's bodies moved to core (ensemble/mojolearn_rf_gpu_run.mojo,
-    for the C library) and no longer release the GIL themselves, so the binding releases around the dispatch of every
-    operation whose body released before (the fits XF_FIT, XF_FIT_DART and XF_FIT_ROWS, the data sessions) and of the
-    predict walk (XF_PREDICT: a device predict, which held the GIL before; nothing in it touches Python): the host
-    set (`forest_host_entry_releases`) plus XF_FIT_ROWS. False for an operation already carrying `ENTRY_OP_GIL_FREE`."""
+    for the C library) and no longer release the GIL themselves, so the binding releases around the dispatch of
+    exactly the operations whose body released before: the fits XF_FIT, XF_FIT_DART and XF_FIT_ROWS and the data
+    sessions. NOT the predicts (XF_PREDICT, XF_STRICT_PREDICT), which the GPU image ran with the GIL held: the forest
+    door decides the GIL of a predict itself (bindings/member_tree_boundary_door.mojo THE GIL: released around a
+    host-image walk, held where the door held it, "a user's X read with the GIL held stays so"), and an entry that
+    released here would undo that decision on every GPU predict (lane AUDIT-CAPIDEV restored the hold). False for
+    an operation already carrying `ENTRY_OP_GIL_FREE`."""
     if entry_op_gil_free(operation):
         return False
-    return forest_host_entry_releases(operation) or operation == XF_FIT_ROWS
+    return (operation == XF_FIT or operation == XF_FIT_DART or operation == XF_FIT_ROWS
+            or forest_session_entry_releases(operation))
 
 
 def forest_session_entry_releases(operation: Int) -> Bool:

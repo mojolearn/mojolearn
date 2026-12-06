@@ -12,7 +12,9 @@ its doors onto these functions is a later, separate change (CAPI-RESULT.md).
                                               caller's admission"), with the doors' words:
       X empty            core/admitted_rows_plan.mojo `admitted_rows_shape` (every first-slice family)
       X non-finite       `admitted_finite_wording(est, "X")` (core/admitted_refusals.mojo): LINEAR and FOREST
-                         (the doors scan X; the members scan only under MEMBER_X_UNTESTED / not at all).
+                         (the doors scan X; the members scan only under MEMBER_X_UNTESTED / not at all). On a
+                         GPU column the scan is made where the Python GPU door makes it (`member_host_x_deferred`:
+                         the member or its device entry tests X, the refusal mapped to the same words).
                          KMEANS: its kernel tests X itself (MEMBER_CAN_TEST_ROWS): nothing here. SCALER: NaN is
                          data (the estimators allow it): nothing here.
       y non-finite       `admitted_finite_wording(est, "y")`: LINEAR fit, FOREST regressor fit
@@ -39,12 +41,17 @@ from core.member_abi import (
     MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_I32,
     MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_SAMPLE_WEIGHT,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE, MEMBER_X_UNTESTED,
 )
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, member_family_name,
 )
 from core.forest_member_run import FM_HEAD
-from core.member_route_rule import MEMBER_ROUTE_MODE
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
+from core.admitted_refusals import admitted_entry_nonfinite
+from core.forest_calls import xf_caps
+from core.forest_fit_request import XF_CAP_DEVICE_SCAN
+from core.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -72,17 +79,73 @@ def member_host_estimator(family: Int, kind_mask: Int) -> String:
     return member_family_name(family)
 
 
+def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
+    """THE GPU PATH RULE FOR X's FINITE TEST (lane AUDIT-CAPIDEV, 2026-12-06): True when this library's column is a
+    GPU and the Python GPU door of `plan`'s family does NOT scan X on the host for `operation`, because the member or
+    its device entry tests the words where they land. Then `member_host_admit` skips its host scan, the caller
+    defers the test to the member (`member_host_x_flags`) and maps an entry's refusal to the door's words
+    (`member_host_entry_refuse`). Always False on the CPU column (compile time): a CPU caller's scan is unchanged.
+      LINEAR FIT / PREDICT: the door defers X's test to the member (MEMBER_X_UNTESTED; bindings/
+        member_linear_boundary_door.mojo): the one-entry centered TSQR fit and the predict entry test the words they
+        upload, every other fit route scans once on the host inside the member (glm/linear_member.mojo, the door's
+        rule). SCORE keeps the host scan (the door's score admits X).
+      FOREST FIT: the door scans on the host only where the image has no device scan (XF_CAP_DEVICE_SCAN; bindings/
+        member_tree_boundary_door.mojo); the member runs the device scan where the image has it.
+      FOREST PREDICT / PREDICT_PROBA / SCORE: the resident route tests the words it uploads on the device; the door
+        scans on the host only before the sequential and strict routes (`forest_route`). Every GPU forest image
+        reports the ordered resident snapshot, so every engine predicts on the resident route there.
+    Cost: a compile-time False on the CPU column; on a GPU column one capability word of the forest entry (the
+    door's same read) per public call, in place of an O(rows x cols) host pass."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    if plan.family == MEMBER_FAMILY_LINEAR:
+        return operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
+    if plan.family == MEMBER_FAMILY_FOREST:
+        var caps = xf_caps(plan.route.entry)
+        if operation == MEMBER_OP_FIT:
+            return (caps & XF_CAP_DEVICE_SCAN) != 0
+        if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_SCORE:
+            # resident whichever engine the state holds (the sequential engine is resident only on an image
+            # with the ordered snapshot; parallel groves always)
+            return forest_route(False, caps) == FOREST_ROUTE_RESIDENT
+    return False
+
+
+def member_host_x_flags(family: Int, deferred: Bool) -> Int:
+    """The call flags that hand X's finite test to the member (`member_host_x_deferred`): MEMBER_X_UNTESTED for the
+    linear member, which runs the door's rule under it; nothing for the forest, whose fit and resident walk test X
+    themselves."""
+    if deferred and family == MEMBER_FAMILY_LINEAR:
+        return MEMBER_X_UNTESTED
+    return 0
+
+
+def member_host_entry_refuse(error: Error, est: String) raises:
+    """A deferred finite test's refusal in the door's words (failure path only): an entry's or the member's own
+    "X contains NaN or infinity" (or y's) becomes `admitted_finite_wording`, exactly as the Python door maps it
+    (bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`). Returns for any other error: the caller
+    re-raises it."""
+    var text = String(error)
+    if admitted_entry_nonfinite(text, "X"):
+        raise Error(admitted_finite_wording(est, "X"))
+    if admitted_entry_nonfinite(text, "y"):
+        raise Error(admitted_finite_wording(est, "y"))
+
+
 def member_host_admit(family: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
-                      weights: MemberMatrix, classes: Int, est: String) raises:
+                      weights: MemberMatrix, classes: Int, est: String, x_deferred: Bool) raises:
     """Refuse, in the Python doors' words, what those doors refuse before the member call (module note).
     `x`, `y`, `weights` are the call's host views (rows 0: not given); `operation` the member operation
     (FIT reads y and the weights). A view of a dtype the member does not take is left to the member's own
-    refusal."""
+    refusal. `x_deferred` (`member_host_x_deferred`): X's finite test is the member's or its device entry's on this
+    GPU column, so the host does not scan X here (only on a non-finite y's refusal path, where scikit-learn refuses
+    X first, as the Python door does)."""
     if x.rows <= 0 or x.cols <= 0:
         admitted_rows_shape(x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0, est)
     if family != MEMBER_FAMILY_LINEAR and family != MEMBER_FAMILY_FOREST:
         return
-    if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+    if not x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
+            _F32P(unsafe_from_address=x.data), x.rows * x.cols):
         raise Error(admitted_finite_wording(est, "X"))
     if operation != MEMBER_OP_FIT:
         return
@@ -92,6 +155,11 @@ def member_host_admit(family: Int, kind_mask: Int, operation: Int, x: MemberMatr
             raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1)
                 + " (the C API takes the labels encoded as codes; " + est + ")")
     elif y.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=y.data), y.rows * y.cols):
+        # scikit-learn refuses a non-finite X before a non-finite y: X's scan was deferred, so on this refusal path
+        # only it is scanned first (bindings/member_linear_boundary_door.mojo, the same rule)
+        if x_deferred and x.dense_host(MEMBER_F32) and not host_all_finite_f32(
+                _F32P(unsafe_from_address=x.data), x.rows * x.cols):
+            raise Error(admitted_finite_wording(est, "X"))
         raise Error(admitted_finite_wording(est, "y"))
     member_host_admit_weights(family, weights)
 

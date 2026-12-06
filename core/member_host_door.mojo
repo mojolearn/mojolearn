@@ -75,7 +75,8 @@ from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
 from core.member_host_surface import (
-    member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape,
+    member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
+    member_host_x_flags, member_host_entry_refuse,
 )
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_put, member_labels_get,
@@ -290,16 +291,22 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
     var mask = member_host_mask(plan, call.state)
     var est = member_host_estimator(plan.family, mask)
     var classes = List[MemberLabels]()
+    # X's finite test where the Python GPU door makes it (a GPU column: the member or its device entry; compile-time
+    # False on the CPU column, whose scan is unchanged; lane AUDIT-CAPIDEV)
+    var deferred = member_host_x_deferred(plan, MEMBER_OP_FIT)
+    call.flags |= member_host_x_flags(plan.family, deferred)
     if labels:
         # X first (the Python door admits X, then reads the labels), then the labels encoded by the core
-        member_host_admit(plan.family, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est)
+        member_host_admit(plan.family, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est,
+                          deferred)
         if (mask & MEMBER_CAN_CLASSIFIER) == 0:
             raise Error("ValueError: mojolearn core: " + est + " is not a classifier: its y is not class labels")
         classes.append(member_labels_encode(call.y, est, codes))
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = classes[0].count()
     else:
-        member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est)
+        member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
+                          deferred)
     if named >= 0:
         schema_check_on(e, keys, values, SCHEMA_STAGE_FIT_XY, True)
     if keywords:
@@ -320,7 +327,12 @@ def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[St
             call.param_count = len(options)
     var sink = _out_open(call.dst, False)
     call.dst = sink.member
-    _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        if deferred:
+            member_host_entry_refuse(error, est)  # the deferred test's refusal in the door's words
+        raise error^
     _out_close(sink, classes)
     if labels:
         member_labels_put(plan.family, call.state, classes[0])
@@ -377,10 +389,18 @@ def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) ra
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
     else:
         call.y = member_host_cast(call.y, False, y_held)
-    member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0, est)
+    # X's finite test where the Python GPU door makes it (`member_host_x_deferred`; CPU column: unchanged)
+    var deferred = member_host_x_deferred(plan, operation)
+    call.flags |= member_host_x_flags(plan.family, deferred)
+    member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0, est, deferred)
     var sink = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
     call.dst = sink.member
-    _ = member_call(plan.member, operation, call)
+    try:
+        _ = member_call(plan.member, operation, call)
+    except error:
+        if deferred:
+            member_host_entry_refuse(error, est)  # the deferred test's refusal in the door's words
+        raise error^
     _out_close(sink, classes)
     _ = len(x_held)  # read through call's views: keep them alive past the operation
     _ = len(y_held)
@@ -481,9 +501,9 @@ def _digest_block_name(block: Int) -> String:
 
 def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
     """THE FITTED DIGEST of a member state (lane CAPI-DEVICES, ABI 7: `mojolearn_member_digest`, the Mojo API's
-    `Member.digest`): 64 lowercase hex digits from core/fitted_digest.mojo `fitted_digest_hex`, the ONE digest
-    function `model.digest_` and `python -m mojolearn verify` use, over this state's fitted fields in NAME order
-    under the public class name of its kind:
+    `Member.digest`): 64 lowercase hex digits from core/fitted_digest.mojo `fitted_digest_hex` (the digest function
+    `model.digest_` and `python -m mojolearn verify` use; their fields differ, below), over this state's fitted
+    fields in NAME order under the public class name of its kind:
       * every block the state exports by index (MEMBER_BLOCK_BY_INDEX: exactly what a SAVE writes), named
         `_digest_block_name(name word)`, its dtype, its shape (rows, cols) and its bytes read in place through the
         export's view (no copy; the views stay valid until the state's next fit, import or free); the notices block
@@ -492,8 +512,20 @@ def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
         keeps them: they decide what PREDICT answers.
     Nothing of the route, device or vendor is hashed: the same fit gives the same digest on every column, and the
     `identical` contract is that it does. An unfitted state is refused by its export, in the member's words.
+    A state of a FAST library is refused in `digest_`'s own words (bindings/fitted_digest_door.mojo: fast promises
+    no identical bits; lane AUDIT-CAPIDEV); a `fast` an identical library answered ran the identical kernels and has
+    its digest.
+    NOT YET THE SAME STRING AS `model.digest_` (lane AUDIT-CAPIDEV, audit-capidev-RESULT.md "THE DIGEST"): the
+    function and the format are the same, the FIELDS are not: `digest_` hashes the class's save schema's answer
+    members under their saved names (bindings/mojolearn/_digest_fields.py `answer_steps`: the format tag, the
+    estimator name, the mode word, the answer parameters and the fitted arrays by attribute name), this the member's
+    exported blocks under `blockNNNNNN`. Identity across adapters is decided on ONE side's digest until the C side
+    hashes the same members (the change written in that RESULT).
     Once per digest read; never on a fit or a call. The block walk is serial by nature (a handful of exports); the
     hash is split over the host's cores inside `fitted_digest_hex`."""
+    if plan.route.mode == 0:
+        raise Error("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, "
+            + "so a fast model has no digest")
     var mask = member_host_mask(plan, state)
     var est = member_host_estimator(plan.family, mask)
     var probe = MemberCall(plan.route, state)
@@ -502,6 +534,7 @@ def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
     _ = member_call(plan.member, MEMBER_OP_EXPORT, probe)  # refuses an unfitted state in the member's words
     var count = probe.out_cols
     var names = List[String]()
+    var words = List[Int]()
     var views = List[MemberMatrix]()
     for i in range(count):  # driver-loop: over the state's fitted blocks (a handful)
         var call = MemberCall(plan.route, state)
@@ -514,15 +547,19 @@ def member_host_digest(plan: MemberPlan, state: Int) raises -> String:
             raise Error("RuntimeError: mojolearn core: " + est + " exports block " + String(call.block)
                 + " off the host; its digest reads host words")
         names.append(_digest_block_name(call.block))
+        words.append(call.block)
         views.append(call.dst)
     var classes = _labels_of(plan, state, mask)
-    # the members in NAME order: a handful, ordered by an insertion of indices
+    # the members in NAME order, which is the block words' numeric order (`_digest_block_name` pads six digits):
+    # a handful, ordered by an insertion on the Int words (lane AUDIT-CAPIDEV: no String ordering, no List.insert)
     var order = List[Int]()
-    for i in range(len(names)):  # small-loop(the state's blocks: insertion by name)
-        var at = len(order)
-        while at > 0 and names[order[at - 1]] > names[i]:
+    for i in range(len(names)):  # small-loop(the state's blocks: insertion by block word)
+        order.append(i)
+        var at = len(order) - 1
+        while at > 0 and words[order[at - 1]] > words[i]:
+            order[at] = order[at - 1]
             at -= 1
-        order.insert(at, i)
+        order[at] = i
     var members = List[NativeArchiveMember]()
     for k in range(len(order)):  # small-loop(the state's blocks, in name order)
         var view = views[order[k]]

@@ -48,13 +48,15 @@ it). How an adapter finds the right one: it loads the library of the column and 
 (`MOJOLEARN_LIB_NAME`, r/mojolearn/configure; `mojolearn_column()` answers); the Mojo API is compiled into the program
 with the column's defines. For `device='cpu'` beside a GPU, or both modes, an adapter loads both libraries (they share
 the core's named process slots, so one process holds them). `device=None` (`MOJOLEARN_DEVICE_DEFAULT`) is the
-library's column; `numeric_mode=None` its mode; `fast` asked of an identical library runs its identical kernels off
-macOS (the Python selector's answer when no fast set is installed) and is refused on macOS; `identical` asked of a
+library's column; `numeric_mode=None` its mode; `fast` asked of an identical library runs its identical kernels on
+every platform (the Python selector's answer where the loaded set has no fast binaries); `identical` asked of a
 fast library is refused. Every refusal names the library that serves the request.
 
 On a GPU column the member's device kernels upload the caller's host buffers once per call, on the library's
 process-lifetime device context (`process_ctx[...]`, created at the first GPU member, never per call), as under the
-Python door; the input cast and the admission scans run before the member call, as the Python door's UNPACK does;
+Python door; the input cast and the admission scans run before the member call, as the Python door's UNPACK does
+(on a GPU column X's finite test is made where the Python GPU door makes it: by the member or its device entry,
+`member_host_x_deferred` in core/member_host_surface.mojo);
 a family with no kernel on the column is refused, never run on the CPU.
 
 ## Build and test

@@ -26,7 +26,7 @@
  * the float32 ones, a multi-target Ridge (predict width, intercept_ per target), the KMeans check order, an exact
  * max_features count.
  * devices_case / column_conformance_case (ABI 7, lane CAPI-DEVICES): the loaded library's column (mojolearn_core_column), the
- * device and numeric-mode rule (the other column refused in words; fast on an identical library answered off macOS),
+ * device and numeric-mode rule (the other column refused in words; fast on an identical library answered, on every platform),
  * the devices / modes of mojolearn_member_capabilities, the fitted digest (64 hex digits, two equal fits one digest,
  * printed per estimator for a cross-column comparison; its refusals). Every member is made with MOJOLEARN_DEVICE_DEFAULT,
  * so the smoke linked against a GPU library runs every case on that GPU (tools/ops/capi_smoke.sh --target --mode).
@@ -1166,11 +1166,9 @@ static void column_conformance_case(void) {
         if (k->mode_param) {
             const char *keys[1] = {k->mode_param};
             const char *other[1] = {column_mode == MOJOLEARN_MODE_FAST ? "identical" : "fast"};
-            const char *want = column_mode == MOJOLEARN_MODE_FAST ? k->mode_on_fast : k->mode_on_identical_macos;
+            /* one rule on every platform: a fast library refuses 'identical'; an identical library answers 'fast' */
+            const char *want = k->mode_on_fast;
             int refused = column_mode == MOJOLEARN_MODE_FAST;
-#ifdef __APPLE__
-            refused = 1;
-#endif
             OK(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, other, NULL, &family, &state));
             int64_t inputs = 0;
             OK(mojolearn_estimator_method(k->estimator, "fit", 0, NULL, 0, NULL, NULL, NULL, &inputs, NULL, NULL, NULL));
@@ -1251,18 +1249,13 @@ static void devices_case(void) {
     int64_t state = 0;
     double none[1] = {0.0};
     REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_SCALER, none, 1, other, &state), "NEW on the other column");
-    /* the mode rule: identical asked of a fast library is refused; fast asked of an identical one runs (its
-     * identical kernels answer it) off macOS and is refused on macOS */
+    /* the mode rule, one on every platform: identical asked of a fast library is refused; fast asked of an
+     * identical one runs (its identical kernels answer it) */
     if (column_mode == MOJOLEARN_MODE_FAST) {
         REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_IDENTICAL),
                 "identical on a fast library");
     } else {
-#ifdef __APPLE__
-        REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_FAST),
-                "fast on an identical library (macOS)");
-#else
         OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_FAST));
-#endif
     }
     /* capabilities: the devices and modes this library serves a routed family on, none for an unrouted one */
     int64_t mask = 0, devices = -1, modes = -1;
@@ -1273,6 +1266,21 @@ static void devices_case(void) {
     OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_GBDT, 0, NULL, &devices, &modes));
     CHECK(devices == 0 && modes == 0, "an unrouted family serves devices %lld modes %lld", (long long)devices,
           (long long)modes);
+    int64_t family = -1, length = 0;
+    if (column_mode == MOJOLEARN_MODE_FAST) {
+        /* a fast library's state has no digest, in `digest_`'s words (fast promises no identical bits) */
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
+                                         &state));
+        OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_ROWS,
+                                MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
+                                MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+        char text[65];
+        REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "a digest of a fast library's state");
+        EXPECT_TEXT("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a "
+                    "fast model has no digest");
+        OK(mojolearn_member_free(family, state));
+        return;
+    }
     /* the fitted digest: a function of the fit (two equal fits, one digest), printed per estimator so the columns'
      * digests of one source can be compared (the release's verification compares them, not this test) */
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
@@ -1284,7 +1292,6 @@ static void devices_case(void) {
         printf("capi_smoke: digest %s %s\n", est, a);
     }
     /* the digest's refusals: a short buffer (nothing written), an unfitted state; the length alone with buf NULL */
-    int64_t family = -1, length = 0;
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     char small[8] = "unset";
     REFUSED(mojolearn_member_digest(family, state, small, (int64_t)sizeof small, &length), "an unfitted state");

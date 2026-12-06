@@ -10,7 +10,7 @@ ONE BODY, TWO ENTRIES (the host image's pattern, ensemble/mojolearn_rf_host_run.
     library, a Mojo check);
   * `rf_gpu_forest_entry_v1` (bindings/_mojolearn_rf.mojo, published by the image): the same dispatch, with the GIL
     released around every operation whose body released it before (ensemble/forest_entry.mojo
-    `forest_gpu_entry_releases`: the fits, the DART member fit, the rows fit, the data sessions, the predict walk).
+    `forest_gpu_entry_releases`: the fits, the DART member fit, the rows fit, the data sessions; never a predict: the door decides its GIL).
 The only change to the moved bodies: `_rf_classifier_fit`, `_rf_regressor_fit` and `_rf_regressor_fit_dart` no
 longer release the GIL around their forest build when `params.gil_free` is False (a Python-free module cannot); the
 binding's entry and its Python wrappers release around the whole call instead. Kernels, fold orders, the forest
