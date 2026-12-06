@@ -304,7 +304,14 @@ def _admit(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises:
     if not record.named():
         raise _refused(record.name, "a state made by mojolearn_member_new has no schema estimator, whose fitted "
             + "attributes the digest hashes; make it with mojolearn_estimator_new_named")
-    # an unfitted state: refused by its export, in the member's words
+    # a state whose record says it holds a fit (a fit, a restore ending with MEMBER_IMPORT_DONE, a loaded model file:
+    # core/member_schema_state.mojo `fitted`) is not probed (lane SFIX-CORE: the probe below exports block 0 BY INDEX,
+    # which a member that exports its blocks by name only, SelfOrganizingMap / Harmony / FlowSOM, or has no block 0,
+    # the four ANN indexes, refuses for a FITTED state: every digest of those seven was refused). The attribute reads
+    # below go by each attribute's schema block, as mojolearn_estimator_attribute does. One Bool read.
+    if record.fitted:
+        return
+    # an unfitted state (or one fitted at NEW, HostGBDT): refused by its export, in the member's words
     var probe = MemberCall(plan.route, state)
     probe.block = 0
     probe.flags = MEMBER_BLOCK_BY_INDEX
