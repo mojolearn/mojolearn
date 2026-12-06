@@ -53,6 +53,7 @@ from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_shape
 from core.member_schema import schema_find
 from core.member_schema_table import schema_estimator
+from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_attribute_find, schema_attribute_read, schema_attribute_copy
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -397,7 +398,7 @@ struct Member(Movable):
         stored: core/member_schema_run.mojo); the typed accessors below read them."""
         if not self.record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        var e = schema_estimator(self.record.index)
+        ref e = schema_estimator_ref(self.record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
@@ -429,7 +430,7 @@ struct Member(Movable):
         fit on numeric labels, float64 or int64 as the labels were; lane CORE-ADMIT)."""
         if not self.record.named():
             raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
-        var e = schema_estimator(self.record.index)
+        ref e = schema_estimator_ref(self.record.index)[]  # read in place (lane LOOP-SPINE: was built per read)
         var which = schema_attribute_find(e, name)
         if which < 0:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")

@@ -130,7 +130,7 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     var mask = record.mask
     if record.name != e.name:
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
-    var a = e.attributes[which].copy()
+    ref a = e.attributes[which]  # read in place (lane LOOP-SPINE: was a copy of the attribute per read)
     if a.source == SCHEMA_ATTR_PENDING:
         raise Error(a.text)  # not served by the C library yet (spec C26), in the schema's words
     if a.when_at >= 0:
