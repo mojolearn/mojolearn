@@ -155,6 +155,17 @@ def _packs_int64(p: SchemaParam) -> Bool:
     return p.pack == SCHEMA_PACK_WORD_BITS or p.pack == SCHEMA_PACK_SLOT or p.pack == SCHEMA_PACK_APPEND_SLOT
 
 
+def _exact(p: SchemaParam, value: SchemaValue, integer: Int64) raises:
+    """INTEGERS STAY INTEGERS: an INT whose word is a float64 (not an int64 word) and beyond 2**53 in magnitude is
+    REFUSED, never rounded, in either mode: a door's admitted int64 at its packing point, the staged C / Mojo path
+    at the parameter's stage (lane ADAPTER-GEN; shared by the NUMBER and ENUM readings, lane AUDIT-GEN)."""
+    if (value.kind == SCHEMA_VALUE_INT and not _packs_int64(p) and p.pack != SCHEMA_PACK_NONE
+            and (integer > _EXACT_FLOAT_INT or integer < -_EXACT_FLOAT_INT)):
+        raise Error("ValueError: mojolearn core: " + p.name + "=" + schema_repr(value)
+            + " is not exactly representable: the member reads " + p.name
+            + " as a float64 word, exact for whole numbers up to 2**53 in magnitude")
+
+
 def _refuse(validate: Bool, text: String) raises -> Bool:
     """A check that failed: raise its text when validating; when packing, report it (the caller packs nothing)."""
     if validate:
@@ -214,13 +225,7 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
                 raise Error(schema_format(p.low_text, value, e.name))
             if p.has_high and (x > p.high or (not p.high_inclusive and x == p.high)):
                 raise Error(schema_format(p.high_text, value, e.name))
-        if (value.kind == SCHEMA_VALUE_INT and not _packs_int64(p) and p.pack != SCHEMA_PACK_NONE
-                and (integer > _EXACT_FLOAT_INT or integer < -_EXACT_FLOAT_INT)):
-            # never rounded, in either mode: a door's admitted int64 that its float64 word cannot hold is refused
-            # at its packing point; the staged C / Mojo path refuses it at the parameter's stage
-            raise Error("ValueError: mojolearn core: " + p.name + "=" + schema_repr(value)
-                + " is not exactly representable: the member reads " + p.name
-                + " as a float64 word, exact for whole numbers up to 2**53 in magnitude")
+        _exact(p, value, integer)
         _put(e, p, words, x, integer)
         return
     if p.reads == SCHEMA_ENUM:
@@ -228,6 +233,7 @@ def _param(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, values: List[
             return
         if value.kind != SCHEMA_VALUE_TEXT:
             var code = value.integer if value.kind != SCHEMA_VALUE_FLOAT else _int64_of(value.number)
+            _exact(p, value, code)  # an int code (the C path's `init=1`) is never rounded either
             _put(e, p, words, Float64(Int(code)), code)
             return
         if c_path:
