@@ -101,4 +101,11 @@ def test_fixed_text_in_source(key, source):
         first, _, rest = want.partition(" classes; ")
         assert first.rsplit(" ", 1)[0] in text and rest in text, f"MNE says {want!r}"
         return
+    if key in ("one_class", "spoc_constant_y"):
+        # MNE 1.13.2 (mne/decoding/csp.py:233-236): "... but got {n_classes} class from {y}", y's repr at the end,
+        # which the core does not hold (the source says "from y"): compare the fixed head and the " class from"
+        first, sep, rest = want.partition(" but got ")
+        assert sep and first + sep in text and " class from" in rest and " class from y" in text, \
+            f"MNE says {want!r}"
+        return
     assert head in text, f"MNE says {want!r}"
