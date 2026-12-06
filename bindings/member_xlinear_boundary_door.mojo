@@ -2174,7 +2174,11 @@ def _xl_intercept_word(value: PythonObject, context: PythonObject) raises -> Flo
         var words = _xl_words(value, "intercept_", context)
         if words.rows * words.cols != 1:
             raise error^
-        return Float64(xl_run_word(words.address, 0))
+        var word = xl_run_word(words.address, 0)
+        # `words` owns the array at that address (a converted copy for a non-float32 value): named after the read,
+        # or Mojo may free it at `words.address`, its last named use (tools/admitted_addr_audit.py; lane PYFIX-E)
+        _ = words^
+        return Float64(word)
 
 
 def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, entries: XLinearOps,
