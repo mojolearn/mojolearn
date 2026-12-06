@@ -248,9 +248,13 @@ def go_offer_reason(m):
     outputs = m.get("outputs", [])
     if m["output"]["form"] != "result" and (len(outputs) > 1 or any(o["kind"] == "data" for o in outputs)):
         # the header sizes ONE output per ask (mojolearn_member_outputs answers op's output; method_output gives the
-        # second's rank and dtype, not its extents), and keeps no RESULT for a method whose form is not "result"
-        return ("gives %s: several sized outputs, and mojolearn_member_outputs sizes one (the header has no ask for "
-                "a second output's extents)" % ", ".join(o["name"] for o in outputs))
+        # second's rank and dtype, not its extents; a query whose k the inputs do not give, kneighbors', is refused),
+        # and mojolearn_member_call_named keeps a RESULT only for a method of form "result" (core/member_host_door.mojo
+        # member_host_call: `wants_result` reads record.returns_result), so no call form reads these outputs: audit-a3-go
+        # SHARED NEED 2 (call_named keeps a rows-form method's outputs in its RESULT when n_dst is 0 and result is given,
+        # as mojolearn_function_call keeps an output whose dst is NULL); then they are Model.callResult's
+        return ("gives %s: several outputs no header call sizes or keeps in a RESULT (audit-a3-go SHARED NEED 2)"
+                % ", ".join(o["name"] for o in outputs))
     return go_method_reason(m)
 
 
