@@ -147,17 +147,6 @@ comptime DECOMP_ROUTE_XD_STORE = 2097152
 #: The scope cache's family prefix of that store (the XDecomp members' prefix:
 #: one cached X per scope serves both).
 comptime DECOMP_XD_STORE_PREFIX = "x_decomp"
-#: THE ROUTE OF BOTH KINDS (lane fam2-e, 2026-12-06): the C library and the Mojo API resolve a family's route with no
-#: kind (core/member_route_resolve.mojo `member_route(family, ...)`, once per public call, with compile-time names),
-#: so their Decomposition route (core/member_route_rows_fam2e.mojo `decomposition_route_row`) carries the routes of
-#: BOTH kinds at once: `entry` and the flag bits below DECOMP_ROUTE_TSVD_SHIFT are PCA's (its PCA_CAP_* word),
-#: `third` is the TruncatedSVD entry, `second` its x_decomp provider and the flag bits from DECOMP_ROUTE_TSVD_SHIFT
-#: up are its DECOMP_ROUTE_* word. With this bit set the member narrows the route to its state's kind
-#: (`_route_by_kind`) before any operation reads it, so each kind reads exactly the slots and words a Python door
-#: hands it (bindings/member_decomposition_boundary_door.mojo `_pca_member_route`, `_tsvd_member_route`). A Python
-#: door never sets the bit: one AND per call. No fold or store slot is carried (no scope reaches a member through C).
-comptime DECOMP_ROUTE_BY_KIND = 2305843009213693952   # 2^61
-comptime DECOMP_ROUTE_TSVD_SHIFT = 32
 
 
 #: 'auto' on a CSR X takes the exact covariance solver while d * d is at most this many words (2^26: a 256 MB
@@ -1272,22 +1261,6 @@ def _outputs(call: _Call) raises:
     raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
 
 
-def _route_by_kind(call: _Call, kind: Int):
-    """THE ROUTE OF BOTH KINDS (DECOMP_ROUTE_BY_KIND): the caller's route narrowed in place to `kind`'s, the route a
-    Python door hands that kind. PCA: `entry`, the PCA_CAP_* word in `flags`, no `second` / `third`. TruncatedSVD:
-    `entry` = `third` (its entry), `second` kept (its x_decomp provider), `flags` its DECOMP_ROUTE_* word. A few word
-    writes, once per member call."""
-    if kind == DECOMP_KIND_PCA:
-        call[].route.flags = call[].route.flags & 0xFFFFFFFF
-        call[].route.second = entry_ref_unresolved()
-        call[].route.has_second = False
-    else:
-        call[].route.entry = call[].route.third
-        call[].route.flags = (call[].route.flags >> DECOMP_ROUTE_TSVD_SHIFT) & 0xFFFFFFF
-    call[].route.third = entry_ref_unresolved()
-    call[].route.has_third = False
-
-
 def _decomposition_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -1320,8 +1293,6 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
-    if (call[].route.flags & DECOMP_ROUTE_BY_KIND) != 0:
-        _route_by_kind(call, slot[].kind())  # a route of both kinds (the C library's): this state's kind's
     if operation == MEMBER_OP_FIT:
         if slot[].kind() == DECOMP_KIND_PCA:
             _fit_pca(slot, call)

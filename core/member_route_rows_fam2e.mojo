@@ -2,11 +2,15 @@
 """THE ROUTE ROWS OF THE DECOMPOSITION AND MANIFOLD FAMILIES (lane fam2-e, family wave pass 2, 2026-12-06): Pls 22,
 Decomposition 31, XDecomp 32, Manifold 33, Cholesky 38, Tsne 42, on the C library's column (the CPU column or one GPU
 vendor, `identical` or `fast`), with NO Python and NO image a Python adapter loads: every entry below is named
-directly, as core/member_route_resolve.mojo names the forest's (`rf_host_forest_entry_native`). Two entry points with
-`member_route`'s signature and meaning, which core/member_route_resolve.mojo dispatches to:
+directly, as core/member_route_resolve.mojo names the forest's (`rf_host_forest_entry_native`). The entry points:
 
-  fam2e_route_serves(family)                     True for the six families above
-  fam2e_route(family, device, mode, vendor)      the family's MemberPlan on this library's column, or a refusal
+  fam2e_route_serves(family)                       True for the six families above
+  fam2e_route_needs_kind(family)                   True for Decomposition and XDecomp (their route is per kind)
+  fam2e_route_kind(family, kind, device, mode, vendor)
+                                                   the MemberPlan of a `kind` member on this library's column, or a
+                                                   refusal: the route its Python door hands that kind
+  fam2e_route(family, device, mode, vendor)        `member_route`'s signature: fam2e_route_kind with no kind (refused
+                                                   for Decomposition and XDecomp in words naming fam2e_route_kind)
 
 and `fam2e_route_words(family, kind, words)`, the NEW words the route fills (core/schema/*.json "route_words", spec C20),
 called once per construction by name after the schema packed the words.
@@ -15,12 +19,12 @@ called once per construction by name after the schema packed the words.
   PLS 22          x_decomp_host_v1                                    x_decomp_device_v1 + x_decomp_store_v1 (fifth)
                   flags: keyed | resident << 1 | DK_HAS_* << 2        (bindings/member_pls_boundary_door.mojo `_pls_route`)
   DECOMP 31       PCA pca_host_native_v1 (+ PCAHostKernels caps)      pca_device_native_v1 (+ PCADeviceKernels caps)
-                  TSVD tsvd_host_native_v1 + tsvd_decomp_native_v1     tsvd_device_native_v1 + tsvd_decomp_native_v1
-                    [HostExec, NoRDev, False]                            [DevExec, DevRDev, True]
-                  ONE route of both kinds (DECOMP_ROUTE_BY_KIND: the member narrows it to its state's kind)
-  XDECOMP 32      x_decomp_host_v1; IPCA ipca_native_v1[host];        x_decomp_device_v1; ipca_native_v1[device];
-                  NMF nmf_native_v1[host]                             nmf_native_v1[device]; POOL, kit bits
-                  ONE route of every kind (XDECOMP_ROUTE_BY_KIND: the member narrows it to its state's kind)
+                  TSVD tsvd_host_native_v1, second                    tsvd_device_native_v1, second
+                    tsvd_decomp_native_v1[HostExec, NoRDev, False]      tsvd_decomp_native_v1[DevExec, DevRDev, True]
+  XDECOMP 32      IPCA ipca_native_v1[host]; NMF nmf_native_v1[host]; IPCA ipca_native_v1[device] (+ RESIDENT);
+                  every other kind x_decomp_host_v1 (kit kinds:       NMF nmf_native_v1[device]; every other kind
+                  DK_HAS_* << 8)                                      x_decomp_device_v1 + POOL (kit kinds: + KIT_RESIDENT,
+                                                                      DK_HAS_* << 8)
   MANIFOLD 33     umap_ops_host_v1; second / third x_decomp_host_v1   umap_ops_device_v1; x_decomp_device_v1
   CHOLESKY 38     no slot: NEW word [2] the linalg record             gp_native_v1[GPDeviceKernels] (its GP table)
                   (`cholesky_linalg_record`, over linalg_native_v1)
@@ -37,9 +41,10 @@ the same column run the same kernels on the same words: the same bits.
 `fast`: every family here has a fast tier (docs/plans/FAST_PASS_CLASSICAL_2026-12-02.tsv: compile-time relaxations
 inside the same kernels), so a fast library routes to the same names compiled in fast mode; an identical library
 answers `fast` with its identical kernels (core/member_route_rule.mojo, the one rule). The one place a fast library
-cannot give Python's answer: UMAP's 'random' / 'pca' start, which Python runs on the IDENTICAL x_decomp image
+does not run Python's images: UMAP's 'random' / 'pca' start, which Python runs on the IDENTICAL x_decomp image
 (core/manifold_member.mojo `_start`); a fast library holds only its fast image, so the start runs there
-(`manifold_route_row`; fast promises no identical bits; RESULT "ANDREW'S CALL").
+(`manifold_route_row`). ORCHESTRATOR DECISION (2026-12-06, afam2-e): kept, because `fast` needs no identical
+anything (AGENTS.md "Identity and bits"); on an identical library both images are its identical one, as Python's.
 
 No vendor lacks a kernel: every family's GPU binding is built for Metal, CUDA and HIP (bindings/merged_groups.json
 "fast" / "identical" dirs and darwin_metal1; _mojolearn_gp in bindings/macos/build_release_wheel.sh).
@@ -90,7 +95,7 @@ from x_decomp.pls_member import pls_member_v2
 # Decomposition: PCA, TruncatedSVD
 from core.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_TSQR, DECOMP_ROUTE_TSQR_MISSING, DECOMP_ROUTE_RANDOMIZED,
-    DECOMP_ROUTE_RESIDENT, DECOMP_ROUTE_BY_KIND, DECOMP_ROUTE_TSVD_SHIFT,
+    DECOMP_ROUTE_RESIDENT, DECOMP_KIND_PCA,
 )
 from core.pca_native_api import PCA_NATIVE_COUNT
 from core.tsvd_native_api import TSVD_NATIVE_COUNT, TSVD_CAP_FUSED, TSVD_CAP_RESIDENT, TSVD_CAP_TSQR, TSVD_CAP_RANDOMIZED
@@ -103,8 +108,10 @@ from x_decomp.tsvd_native_decomp import TSVDDecompKernels, tsvd_decomp_native_v1
 # XDecomp
 from core.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_ROUTE_RESIDENT, XDECOMP_ROUTE_NMF_INVERSE, XDECOMP_ROUTE_POOL,
-    XDECOMP_ROUTE_KIT_RESIDENT, XDECOMP_ROUTE_KIT_SHIFT, XDECOMP_ROUTE_BY_KIND,
+    XDECOMP_ROUTE_KIT_RESIDENT, XDECOMP_ROUTE_KIT_SHIFT,
     XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_KIND_MDS, XDECOMP_KIND_CMDS, XDECOMP_LLE_HELPER_WORD,
+    XDECOMP_KIND_IPCA, XDECOMP_KIND_NMF, XDECOMP_KIND_DL, XDECOMP_KIND_MBSPCA, XDECOMP_KIND_ENVELOPE,
+    XDECOMP_KIND_ALS,
 )
 from core.ipca_native_api import IPCA_NATIVE_COUNT
 from core.nmf_native_api import NMF_NATIVE_COUNT
@@ -193,78 +200,117 @@ def pls_route_row(mode: Int, vendor: Int) -> DeviceRoute:
     return route^
 
 
-def decomposition_route_row(mode: Int, vendor: Int) -> DeviceRoute:
-    """PCA and TruncatedSVD in ONE route (core/decomposition_member.mojo DECOMP_ROUTE_BY_KIND): PCA's `entry` and its
-    PCA_CAP_* word in the low flag bits (`_pca_member_route`); TruncatedSVD's entry in `third`, its x_decomp provider
-    in `second` and its DECOMP_ROUTE_* word from bit DECOMP_ROUTE_TSVD_SHIFT (`_tsvd_member_route`: FUSED and RESIDENT
-    from the entry's capabilities, TSQR / TSQR_MISSING from the provider's qfix word and TSVD_CAP_TSQR, RANDOMIZED from
-    its TSVD_CAP_RANDOMIZED). Every word is the kernels' compile-time static, the connection record's source."""
+def decomposition_route_row(mode: Int, vendor: Int, kind: Int) -> DeviceRoute:
+    """The route of ONE Decomposition kind, exactly the one its Python door builds (afam2-e: the route takes the
+    estimator's kind; the union route and its DECOMP_ROUTE_BY_KIND bit of fam2-e are gone).
+    PCA (DECOMP_KIND_PCA; bindings/member_decomposition_boundary_door.mojo:222 `_pca_member_route`): `entry` the PCA
+    native entry, `flags` its PCA_CAP_* word (the connection record's copy of the entry's PCA_CAPABILITIES metadata,
+    x_decomp/pca_descriptor_boundary_run.mojo:40-44, which answers K.capabilities(): core/pca_native_api.mojo:136-143).
+    TruncatedSVD (DECOMP_KIND_TSVD; `_tsvd_member_route`, :298): `entry` the TSVD native entry, `second` the x_decomp
+    image's TSVD provider (bindings/tsvd_route_unpack.mojo:192-197 connects it whenever the image exports it; the
+    image's provider is TSVDDecompAPI[HostExec, NoRDev, False] / [DevExec, DevRDev, True],
+    bindings/_mojolearn_x_decomp_host.mojo:42, bindings/_mojolearn_x_decomp.mojo:86), `flags` its DECOMP_ROUTE_* word:
+    FUSED and RESIDENT from the entry's capabilities, TSQR / TSQR_MISSING from the provider's qfix word and
+    TSVD_CAP_TSQR, RANDOMIZED from its TSVD_CAP_RANDOMIZED (the record's copies, x_decomp/tsvd_descriptor_boundary_run.mojo
+    :40-46, of the metadata that answers K.capabilities() / K.qfix(): core/tsvd_native_api.mojo:114-124). No fold
+    (`fourth` / `fifth`) and no x_decomp store (`third`): both are read only under a row index or a scope
+    (core/decomposition_member.mojo:519, :809, :974, :1062), which no C call carries."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
-    var pca_caps = 0
+    if kind == DECOMP_KIND_PCA:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.entry = EntryRef(pca_host_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
+            route.flags = PCAHostKernels.capabilities()
+        else:
+            route.entry = EntryRef(pca_device_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
+            route.flags = PCADeviceKernels.capabilities()
+        return route^
     var tsvd_caps = 0
     var second_caps = 0
     var qfix = 0
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(pca_host_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
-        route.third = EntryRef(tsvd_host_native_v1, entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
+        route.entry = EntryRef(tsvd_host_native_v1, entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
         route.second = EntryRef(tsvd_decomp_native_v1[HostExec, NoRDev, False],
                                 entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
-        pca_caps = PCAHostKernels.capabilities()
         tsvd_caps = TSVDHostKernels.capabilities()
         second_caps = TSVDDecompKernels[HostExec, NoRDev, False].capabilities()
         qfix = TSVDDecompKernels[HostExec, NoRDev, False].qfix()
     else:
-        route.entry = EntryRef(pca_device_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
-        route.third = EntryRef(tsvd_device_native_v1, entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
+        route.entry = EntryRef(tsvd_device_native_v1, entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
         route.second = EntryRef(tsvd_decomp_native_v1[DevExec, DevRDev, True],
                                 entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
-        pca_caps = PCADeviceKernels.capabilities()
         tsvd_caps = TSVDDeviceKernels.capabilities()
         second_caps = TSVDDecompKernels[DevExec, DevRDev, True].capabilities()
         qfix = TSVDDecompKernels[DevExec, DevRDev, True].qfix()
     route.has_second = True
-    route.has_third = True
-    var tsvd = DECOMP_ROUTE_FUSED if (tsvd_caps & TSVD_CAP_FUSED) != 0 else 0
+    var flags = DECOMP_ROUTE_FUSED if (tsvd_caps & TSVD_CAP_FUSED) != 0 else 0
     if (tsvd_caps & TSVD_CAP_RESIDENT) != 0:
-        tsvd |= DECOMP_ROUTE_RESIDENT
+        flags |= DECOMP_ROUTE_RESIDENT
     if (qfix & TSVD_QFIX_BIT) != 0:
-        tsvd |= DECOMP_ROUTE_TSQR if (second_caps & TSVD_CAP_TSQR) != 0 else DECOMP_ROUTE_TSQR_MISSING
+        flags |= DECOMP_ROUTE_TSQR if (second_caps & TSVD_CAP_TSQR) != 0 else DECOMP_ROUTE_TSQR_MISSING
     if (second_caps & TSVD_CAP_RANDOMIZED) != 0:
-        tsvd |= DECOMP_ROUTE_RANDOMIZED
-    route.flags = DECOMP_ROUTE_BY_KIND | (tsvd << DECOMP_ROUTE_TSVD_SHIFT) | pca_caps
+        flags |= DECOMP_ROUTE_RANDOMIZED
+    route.flags = flags
     return route^
 
 
-def xdecomp_route_row(mode: Int, vendor: Int) -> DeviceRoute:
-    """Every XDecomp kind in ONE route (core/xdecomp_member.mojo XDECOMP_ROUTE_BY_KIND): `entry` the x_decomp table
-    (`_table_public_plan`, `_kit_public_plan`, `_mani_public_plan`), `third` the IncrementalPCA entry
-    (`_ipca_public_plan`: the image's `ipca_native_api_v1` provider), `fourth` the NMF entry (`_nmf_public_plan`);
-    flags XDECOMP_ROUTE_POOL, XDECOMP_ROUTE_KIT_RESIDENT and DK_HAS_* << XDECOMP_ROUTE_KIT_SHIFT on a GPU column
-    (`decomp_resident_binding`, the kit's `resident` and `present`: the GPU image exports the pool entries), the
-    kit's DK_HAS_* bits on the host, XDECOMP_ROUTE_RESIDENT on a GPU column (IPCA_CAP_RESIDENT: the device provider's
-    RES) and XDECOMP_ROUTE_NMF_INVERSE (NMF_CAP_INVERSE: both providers export it). No member store (a public door
-    passes no scope); the LocallyLinearEmbedding helper image is this library's own (`fam2e_route_words` word 12 =
-    -1), so no `second`."""
+@always_inline
+def _xdecomp_kit_kind(kind: Int) -> Bool:
+    """The XDecomp kinds whose Python door builds the kit route (bindings/member_xdecomp_boundary_door.mojo:4429
+    `_kit_public_plan`): the dictionary learners and sparse PCAs (`_dl_public_plan`, kinds DL .. MBSPCA, the member's
+    `_is_kit` range), MinCovDet / EllipticEnvelope (:3580, :3656) and AlternatingLeastSquares (:5902, :6020)."""
+    return ((kind >= XDECOMP_KIND_DL and kind <= XDECOMP_KIND_MBSPCA) or kind == XDECOMP_KIND_ENVELOPE
+            or kind == XDECOMP_KIND_ALS)
+
+
+def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) -> DeviceRoute:
+    """The route of ONE XDecomp kind, exactly the one its Python public door builds (afam2-e: the route takes the
+    estimator's kind; the union route and its XDECOMP_ROUTE_BY_KIND bit of fam2-e are gone). No member store
+    (`fifth`): a public door passes no scope (`_table_route_of(..., store=False)`, :346; `_mani_public_plan` strips it,
+    :5047-5048).
+    IncrementalPCA (`_ipca_route_of`, :4050): `entry` the image's IPCA provider (IPCAProviderAPI[HostExec, NoRDev,
+    False, NoIpcaDev] / [DevExec, DevRDev, True, DevIpcaDev], bindings/_mojolearn_x_decomp_host.mojo:50,
+    bindings/_mojolearn_x_decomp.mojo:94), `flags` XDECOMP_ROUTE_RESIDENT when the provider answers IPCA_CAP_RESIDENT
+    (x_decomp/ipca_native_provider.mojo:79: RES, the GPU image).
+    NMF (`_nmf_member_route`, :280): `entry` the image's NMF provider (:46 / :90), `flags` XDECOMP_ROUTE_NMF_INVERSE
+    (x_decomp/nmf_native_provider.mojo:59: both providers answer NMF_CAP_INVERSE).
+    Every other kind: `entry` the image's x_decomp table (`decomp_entries_ref`: core/decomp_entry_table.mojo:36, the
+    table and word `_xdecomp_table` names), `flags` XDECOMP_ROUTE_POOL on a GPU column (`decomp_resident_binding`,
+    bindings/decomp_kit_native_door.mojo:373: the GPU image exports the four pool entries, the host image none); the
+    kit kinds (`_xdecomp_kit_kind`) add DK_HAS_* << XDECOMP_ROUTE_KIT_SHIFT (`_xdecomp_present`) and, on a GPU column,
+    XDECOMP_ROUTE_KIT_RESIDENT (`decomp_kit_unpack`'s `resident`: the image exports x_decomp_dev_ew). The
+    LocallyLinearEmbedding helper image is this library's own (`fam2e_route_words` word 12 = -1), so no `second`."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
+    if kind == XDECOMP_KIND_IPCA:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.entry = EntryRef(ipca_native_v1[HostExec, NoRDev, False, NoIpcaDev],
+                                   entry_ref_word(mode, vendor, IPCA_NATIVE_COUNT))
+            route.flags = 0
+        else:
+            route.entry = EntryRef(ipca_native_v1[DevExec, DevRDev, True, DevIpcaDev],
+                                   entry_ref_word(mode, vendor, IPCA_NATIVE_COUNT))
+            route.flags = XDECOMP_ROUTE_RESIDENT
+        return route^
+    if kind == XDECOMP_KIND_NMF:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.entry = EntryRef(nmf_native_v1[HostExec, NoRDev, False, HostDecomp],
+                                   entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
+        else:
+            route.entry = EntryRef(nmf_native_v1[DevExec, DevRDev, True, DevDecomp],
+                                   entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
+        route.flags = XDECOMP_ROUTE_NMF_INVERSE
+        return route^
     route.entry = _xdecomp_table(mode, vendor)
-    var flags = XDECOMP_ROUTE_BY_KIND | XDECOMP_ROUTE_NMF_INVERSE | (_xdecomp_present() << XDECOMP_ROUTE_KIT_SHIFT)
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.third = EntryRef(ipca_native_v1[HostExec, NoRDev, False, NoIpcaDev],
-                               entry_ref_word(mode, vendor, IPCA_NATIVE_COUNT))
-        route.fourth = EntryRef(nmf_native_v1[HostExec, NoRDev, False, HostDecomp],
-                                entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
-    else:
-        route.third = EntryRef(ipca_native_v1[DevExec, DevRDev, True, DevIpcaDev],
-                               entry_ref_word(mode, vendor, IPCA_NATIVE_COUNT))
-        route.fourth = EntryRef(nmf_native_v1[DevExec, DevRDev, True, DevDecomp],
-                                entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
-        flags |= XDECOMP_ROUTE_POOL | XDECOMP_ROUTE_KIT_RESIDENT | XDECOMP_ROUTE_RESIDENT
-    route.has_third = True
-    route.has_fourth = True
+    var flags = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        flags = XDECOMP_ROUTE_POOL
+    if _xdecomp_kit_kind(kind):
+        flags |= _xdecomp_present() << XDECOMP_ROUTE_KIT_SHIFT
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            flags |= XDECOMP_ROUTE_KIT_RESIDENT
     route.flags = flags
     return route^
 
@@ -327,35 +373,66 @@ def fam2e_route_serves(family: Int) -> Bool:
             or family == MEMBER_FAMILY_MANIFOLD or family == MEMBER_FAMILY_CHOLESKY or family == MEMBER_FAMILY_TSNE)
 
 
-def fam2e_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    """The plan of a `family` member on this library's column, as core/member_route_resolve.mojo `member_route`:
-    `plan.family`, `plan.member` (the family's member entry, capabilities 0) and `plan.route` (its entries, the
-    library's mode and vendor words, the family's row). The request rule is core/member_route_rule.mojo's (device,
-    vendor, mode: refused in its words); a family these rows do not route is refused in words naming them."""
+def fam2e_route_needs_kind(family: Int) -> Bool:
+    """Whether the family's route depends on the estimator's kind: Decomposition (PCA and TruncatedSVD read
+    different entries and flag words) and XDecomp (IncrementalPCA and NMF have their own provider entries; the kit
+    kinds their own flag bits). The other four families have one route for every kind."""
+    return family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_XDECOMP
+
+
+def fam2e_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
+    """The refusal text of a request these rows cannot route, or "" when they can: a family they do not route, then
+    the device, vendor and mode rule of core/member_route_rule.mojo in `member_route_refusal`'s order, then a
+    kind-dependent family asked without its kind (`kind` -1). No state, no call; the success path builds nothing. A
+    kind the family does not have is the member's to refuse at NEW, in its own words (no refusal is invented here)."""
     if not fam2e_route_serves(family):
-        raise Error("NotImplementedError: mojolearn core: the " + member_family_name(family) + " member family ("
+        return ("NotImplementedError: mojolearn core: the " + member_family_name(family) + " member family ("
             + String(family) + ") has no route in these rows; they route " + FAM2E_ROUTE_FAMILIES)
     var refusal = member_route_device_refusal(device)
     if refusal.byte_length() > 0:
-        raise Error(refusal)
+        return refusal^
     refusal = member_route_vendor_refusal(vendor)
     if refusal.byte_length() > 0:
-        raise Error(refusal)
+        return refusal^
     refusal = member_route_mode_refusal(mode)
+    if refusal.byte_length() > 0:
+        return refusal^
+    if kind < 0 and fam2e_route_needs_kind(family):
+        return ("ValueError: mojolearn core: the " + member_family_name(family) + " member family's route depends "
+            + "on the estimator's kind (core/member_route_rows_fam2e.mojo `fam2e_route_kind`), and none was given")
+    return String("")
+
+
+def fam2e_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """`member_route`'s signature and meaning for the families whose route needs no kind (Pls, Manifold, Cholesky,
+    Tsne); Decomposition and XDecomp are refused in words naming `fam2e_route_kind`, which their callers use."""
+    return fam2e_route_kind(family, -1, device, mode, vendor)
+
+
+def fam2e_route_kind(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """The plan of a `family` member of `kind` on this library's column, as core/member_route_resolve.mojo
+    `member_route`: `plan.family`, `plan.kind` (when given), `plan.member` (the family's member entry, capabilities 0)
+    and `plan.route` (its entries, the library's mode and vendor words, the kind's row: exactly the route the
+    family's Python door hands that kind). `kind` -1: none named (refused for Decomposition and XDecomp). Raises
+    `fam2e_route_refusal`'s words otherwise. Once per construction (the wiring lane keeps the plan with the state);
+    word writes only, no lookup, no allocation, no call."""
+    var refusal = fam2e_route_refusal(family, kind, device, mode, vendor)
     if refusal.byte_length() > 0:
         raise Error(refusal)
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     var plan = MemberPlan()
     plan.family = family
+    if kind >= 0:
+        plan.kind = kind
     if family == MEMBER_FAMILY_PLS:
         plan.route = pls_route_row(m, v)
         plan.member = MemberRef(EntryRef(pls_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_DECOMPOSITION:
-        plan.route = decomposition_route_row(m, v)
+        plan.route = decomposition_route_row(m, v, kind)
         plan.member = MemberRef(EntryRef(decomposition_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_XDECOMP:
-        plan.route = xdecomp_route_row(m, v)
+        plan.route = xdecomp_route_row(m, v, kind)
         plan.member = MemberRef(EntryRef(xdecomp_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_MANIFOLD:
         plan.route = manifold_route_row(m, v)
@@ -442,9 +519,11 @@ def fam2e_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
         (`_mani_route`); LLE [12] -1 (the helper image is the route's own: one library, one mode), [13], [14] 0
       Manifold UMAP, init 'random' / 'pca' (word 20): [24 .. 26] the 'identical' image, [27 .. 29] the default mode's
         (`_umap_init_images`), both this library's x_decomp image; any other init: nothing (the plan sends zeros)
-      Cholesky: [1] the image (1 the GP table on a GPU column, 0 the linalg CPU table), [2] the linalg record id (CPU
-        column; 0 on a GPU column), [3] jitter=None (packed NaN: core/schema/cholesky.json "none") -> the profile's
-        ridge from the same table (`_chol_jitter`)
+      Cholesky: [1] on entry jitter's none flag (core/schema/cholesky.json `"none_flag_word": 1`: 1 a jitter was
+        given, 0 jitter=None), read first; then [1] the image (1 the GP table on a GPU column, 0 the linalg CPU
+        table), [2] the linalg record id (CPU column; 0 on a GPU column), and for jitter=None [3] the profile's ridge
+        from the same table (bindings/linalg_native_door.mojo:323 `_chol_jitter`). A given jitter is kept whatever its
+        value (0.0 adds none; NaN is factored with, as the Python door does).
     Every other family / kind: nothing."""
     if family == MEMBER_FAMILY_XDECOMP:
         if kind == XDECOMP_KIND_ISOMAP or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS:
@@ -472,6 +551,8 @@ def fam2e_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
         if len(words) <= CHOLESKY_JITTER_WORD:
             raise Error("RuntimeError: mojolearn core: the Cholesky route words need four NEW words, got "
                 + String(len(words)))
+        # jitter's none flag (the schema's none_flag_word, packed into the route word the row overwrites next)
+        var given = words[CHOLESKY_IMAGE_WORD] != 0.0
         var record = 0
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             record = cholesky_linalg_record()
@@ -480,6 +561,5 @@ def fam2e_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
         else:
             words[CHOLESKY_IMAGE_WORD] = 1.0
             words[CHOLESKY_RECORD_WORD] = 0.0
-        var jitter = words[CHOLESKY_JITTER_WORD]
-        if jitter != jitter:
+        if not given:
             words[CHOLESKY_JITTER_WORD] = _cholesky_profile_jitter(record)

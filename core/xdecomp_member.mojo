@@ -462,18 +462,6 @@ comptime XDECOMP_ROUTE_POOL = 4
 # kit's `resident`); the image's DK_HAS_* bits sit from bit 8 up.
 comptime XDECOMP_ROUTE_KIT_RESIDENT = 8
 comptime XDECOMP_ROUTE_KIT_SHIFT = 8
-#: THE ROUTE OF EVERY KIND (lane fam2-e, 2026-12-06): the C library and the Mojo API resolve a family's route with
-#: no kind (core/member_route_resolve.mojo `member_route(family, ...)`, once per public call, with compile-time
-#: names), so their XDecomp route (core/member_route_rows_fam2e.mojo `xdecomp_route_row`) carries every kind's at
-#: once: `entry` the x_decomp operations table (every kind but IncrementalPCA and NMF), `third` the IncrementalPCA
-#: entry, `fourth` the NMF entry, and in `flags` XDECOMP_ROUTE_POOL, XDECOMP_ROUTE_KIT_RESIDENT and the kit's DK_HAS_*
-#: bits (a GPU column), XDECOMP_ROUTE_RESIDENT (IncrementalPCA's) and XDECOMP_ROUTE_NMF_INVERSE (NMF's). With this
-#: bit set the member narrows the route to its state's kind (`_route_by_kind`) before the operation reads it, so
-#: each kind reads exactly the slots and words the Python public door hands it (bindings/member_xdecomp_boundary_door
-#: .mojo `_ipca_public_plan`, `_nmf_public_plan`, `_table_public_plan`, `_kit_public_plan`, `_mani_public_plan`: no
-#: member store, as a public door passes no scope). A Python door never sets the bit: one AND per call. Bit 2^61:
-#: above every other bit of this word (the kit's DK_HAS_* bits end at 2^14).
-comptime XDECOMP_ROUTE_BY_KIND = 2305843009213693952
 
 comptime _IPCA_SCALARS = 5
 comptime _NMF_SCALARS = 4
@@ -3982,30 +3970,6 @@ def _rows_bits(call: _Call) raises -> Int:
     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
 
 
-def _route_by_kind(call: _Call, kind: Int):
-    """THE ROUTE OF EVERY KIND (XDECOMP_ROUTE_BY_KIND): the caller's route narrowed in place to `kind`'s, the route
-    the Python public door hands that kind. IncrementalPCA: `entry` = `third`, `flags` its XDECOMP_ROUTE_RESIDENT;
-    NMF: `entry` = `fourth`, `flags` its XDECOMP_ROUTE_NMF_INVERSE; the kit kinds (the dictionary learners, the
-    sparse PCAs, MinCovDet / EllipticEnvelope, ALS): `flags` POOL, KIT_RESIDENT and the DK_HAS_* bits; every other
-    kind (the random projections, FastICA, FactorAnalysis, LDA, the manifold kinds): `flags` POOL. A few word
-    writes, once per member call."""
-    var flags = call[].route.flags
-    if kind == XDECOMP_KIND_IPCA:
-        call[].route.entry = call[].route.third
-        call[].route.flags = flags & XDECOMP_ROUTE_RESIDENT
-    elif kind == XDECOMP_KIND_NMF:
-        call[].route.entry = call[].route.fourth
-        call[].route.flags = flags & XDECOMP_ROUTE_NMF_INVERSE
-    elif _is_kit(kind) or kind == XDECOMP_KIND_ENVELOPE or kind == XDECOMP_KIND_ALS:
-        call[].route.flags = flags & ~(XDECOMP_ROUTE_BY_KIND | XDECOMP_ROUTE_RESIDENT | XDECOMP_ROUTE_NMF_INVERSE)
-    else:
-        call[].route.flags = flags & XDECOMP_ROUTE_POOL
-    call[].route.third = entry_ref_unresolved()
-    call[].route.has_third = False
-    call[].route.fourth = entry_ref_unresolved()
-    call[].route.has_fourth = False
-
-
 def _xdecomp_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -4090,10 +4054,6 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
     var pool_route = (call[].route.flags & XDECOMP_ROUTE_POOL) != 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False, pool_route))
     var pinned = pool_route and _refit_released(slot[].kind())
-    if (call[].route.flags & XDECOMP_ROUTE_BY_KIND) != 0:
-        # a route of every kind (the C library's): this state's kind's. Its POOL bit, read above, is the one the
-        # kind's own route carries for every kind that reads it (IncrementalPCA and NMF are never pinned).
-        _route_by_kind(call, slot[].kind())
     try:
         _xdecomp_operate(operation, slot, call)
     finally:
