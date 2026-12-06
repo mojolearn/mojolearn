@@ -17,7 +17,11 @@ It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
 from std.math import sqrt, nan
 from std.collections import Optional
 from core.member_families import MEMBER_FAMILY_FFT
-from mojo_api.member import Member
+from mojo_api.member import (
+    Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
+)
+from core.member_abi import MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32
+from core.member_schema_types import SchemaValue
 from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis,
@@ -437,8 +441,77 @@ def digest_case() raises:
     print("mojo_api_smoke: digest StandardScaler " + da)
 
 
+def abi10_case() raises:
+    """ABI 10 (lane A3-R) on the Mojo API, each claim failing when its capability is wrong: the training digest and
+    what the state runs on; a model file's bytes, its format tag and its load (the same predictions); clone (unfitted);
+    a fit output sized from THIS input (`fit_outputs`, not the last fit); get_param; the INTEGERS / TEXTS values;
+    call_named into the caller's dst (the same transform as `apply`); a setting-shaped attribute's rank."""
+    var rows = 2 * _GROUP
+    var x = List[Float32](length=rows * _D, fill=0.0)
+    for g in range(2):  # small-loop(fixture groups)
+        for i in range(_GROUP):  # small-loop(fixture rows)
+            for j in range(_D):  # small-loop(fixture columns)
+                x[(g * _GROUP + i) * _D + j] = Float32(g * 10) + Float32(((i + j) % 3) - 1) * Float32(0.25)
+    var model = KMeans(n_clusters=2, random_state=7)
+    model.fit(x, rows, _D)
+    comptime if MEMBER_ROUTE_MODE != 0:
+        var t = model.member.training_digest()
+        _require(t.byte_length() == 64, "KMeans training digest length " + String(t.byte_length()))
+    var used = model.member.used()
+    _require(len(used) == 3 and (used[2] == 0 or used[2] == 1), "Member.used")
+    # the model file: bytes, format tag, load (the same predictions; the class named)
+    var bytes = model.member.save()
+    _require(Member.format(bytes) == "mojolearn-kmeans-1", "KMeans model file format " + Member.format(bytes))
+    var back = Member.load(bytes)
+    _require(back.estimator() == "KMeans", "a loaded KMeans file is a " + back.estimator())
+    var p1 = apply_int32(model.member, MEMBER_OP_PREDICT, x, rows, _D)
+    var p2 = apply_int32(back, MEMBER_OP_PREDICT, x, rows, _D)
+    for i in range(rows):  # small-loop(fixture rows)
+        _require(p1[i] == p2[i], "the loaded KMeans predicts row " + String(i) + " differently")
+    # clone: the settings, unfitted (its shape is refused)
+    var twin = model.member.clone()
+    var text = String("")
+    try:
+        _ = twin.shape()
+    except error:
+        text = String(error)
+    _require(twin.estimator() == "KMeans" and text.byte_length() > 0, "a clone of a fitted KMeans is fitted")
+    # a fit output sized from THIS input (5 rows of 7 features), fitted or not: n_clusters columns
+    var size = model.member.fit_outputs(MEMBER_OP_TRANSFORM, 5, 7, 0)
+    _require(size[0] == 5 and size[1] == 2, "KMeans fit_transform sized " + String(size[0]) + " x " + String(size[1]))
+    var k = model.member.get_param("n_clusters")
+    _require(Int(k.integer) == 2, "KMeans get_param n_clusters " + String(k.integer))
+    var words: List[Int64] = [1, 2, 3, 4]
+    var ints = named_integers(words, 2)
+    _require(ints.cols == 2 and len(ints.exact) == 4 and ints.numbers[3] == 4.0, "named_integers")
+    var items: List[String] = ["a", "b"]
+    var listed = named_texts(items)
+    _require(len(listed.texts) == 2 and listed.text == String("a") + chr(31) + String("b"), "named_texts")
+    # call_named into the caller's dst: the transform `apply` gives
+    var want = apply_float32(model.member, MEMBER_OP_TRANSFORM, x, rows, _D)
+    var dst = List[Float32](length=rows * 2, fill=0.0)
+    var named = model.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, _D, "X"), MemberMatrix(),
+                                        MemberMatrix(), List[String](), List[SchemaValue](),
+                                        out_matrix(dst, rows, 2, MEMBER_F32), MemberMatrix())
+    _ = named.value
+    for i in range(rows * 2):  # small-loop(fixture outputs)
+        _require(dst[i] == want[i], "call_named transform element " + String(i))
+    # a setting-shaped attribute: GaussianMixture covariances_ of covariance_type "full" is k x d x d
+    var keys: List[String] = ["n_components", "covariance_type", "random_state"]
+    var values = List[SchemaValue]()
+    values.append(named_int(2))
+    values.append(named_text("full"))
+    values.append(named_int(0))
+    var mixture = Member("GaussianMixture", keys^, values^)
+    mixture.fit(f32_matrix(x, rows, _D, "X"), MemberMatrix(), MemberMatrix(), 0)
+    var shape = mixture.attribute_shape("covariances_")
+    _require(shape[0] == 3 and shape[1] == 2 and shape[2] == _D and shape[3] == _D,
+             "GaussianMixture(full) covariances_ shape rank " + String(shape[0]))
+
+
 def main() raises:
     named_case()
+    abi10_case()
     digest_case()
     minmax_case()
     scaler_case()

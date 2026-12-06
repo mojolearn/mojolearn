@@ -20,10 +20,10 @@ the device. Serial by nature (one call); the function's body is parallel inside 
 """
 from core.function_route import function_find, function_sizes, function_run, function_plan_at
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
-from core.result_store import result_at, result_field, result_copy, result_release
+from core.result_store import result_at, result_field, result_copy, result_release, RESULT_DTYPE_TEXT
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_types import SchemaValue
-from mojo_api.member import mojo_api_error
+from mojo_api.member import mojo_api_error, text_labels, text_values
 
 
 struct FunctionArray(Copyable, Movable):
@@ -37,6 +37,9 @@ struct FunctionArray(Copyable, Movable):
     var f64s: List[Float64]
     var i32s: List[Int32]
     var i64s: List[Int64]
+    # ABI 10 (decision (c)): TEXT labels (a metric's y_true / y_pred on str labels), packed once (`text_labels`: the
+    # values' UTF-8 bytes, each NUL-ended, a NUL inside one refused), a vector of `rows` values
+    var texts: List[UInt8]
     var rows: Int
     var cols: Int
     var dtype: Int
@@ -46,9 +49,17 @@ struct FunctionArray(Copyable, Movable):
         self.f64s = List[Float64]()
         self.i32s = List[Int32]()
         self.i64s = List[Int64]()
+        self.texts = List[UInt8]()
         self.rows = rows
         self.cols = cols
         self.dtype = dtype
+
+    @staticmethod
+    def text(values: List[String]) raises -> FunctionArray:
+        """A TEXT array of labels (MOJOLEARN_DTYPE_TEXT, rank 1): the one packing copy of the values, the labels' form."""
+        var a = FunctionArray(len(values), 0, RESULT_DTYPE_TEXT)
+        a.texts = text_labels(values)
+        return a^
 
     @staticmethod
     def _check(count: Int, rows: Int, cols: Int) raises:
@@ -93,6 +104,8 @@ struct FunctionArray(Copyable, Movable):
             return Int(self.i32s.unsafe_ptr()) if len(self.i32s) > 0 else 0
         if self.dtype == MEMBER_I64:
             return Int(self.i64s.unsafe_ptr()) if len(self.i64s) > 0 else 0
+        if self.dtype == RESULT_DTYPE_TEXT:
+            return Int(self.texts.unsafe_ptr()) if len(self.texts) > 0 else 0
         return Int(self.f32s.unsafe_ptr()) if len(self.f32s) > 0 else 0
 
     def view(self) -> FunctionView:
@@ -110,6 +123,9 @@ struct FunctionOutputs(Movable):
     var values: List[List[Float64]]
     var rows: List[Int]
     var cols: List[Int]
+    # ABI 10 (decision (a)): a TEXT output's values (get_feature_names_out's names; empty for every other output, whose
+    # `values` hold its numbers)
+    var texts: List[List[String]]
 
     def __init__(out self):
         self.names = List[String]()
@@ -117,6 +133,14 @@ struct FunctionOutputs(Movable):
         self.values = List[List[Float64]]()
         self.rows = List[Int]()
         self.cols = List[Int]()
+        self.texts = List[List[String]]()
+
+    def text(self, name: String) raises -> List[String]:
+        """TEXT output `name`'s values; refused in words when the function has no such output or it is absent."""
+        var k = self.index(name)
+        if k < 0 or not self.present[k]:
+            raise mojo_api_error("no output named '" + name + "' in this call's outputs")
+        return self.texts[k].copy()
 
     def index(self, name: String) -> Int:
         """The position of output `name`, -1 when the function has none (a scan of its few outputs, once per read)."""
@@ -162,6 +186,7 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
             ref o = plan[].layout.outputs[plan[].visible[k]]
             var dtype = sizes[FUNCTION_SIZE_WORDS * k + 1]
             out.names.append(o.name.copy())
+            out.texts.append(List[String]())
             if o.kind == FUNCTION_OUTPUT_SCALAR:
                 var one: List[Float64] = [scalars[s] if s < len(scalars) else 0.0]
                 s += 1
@@ -178,6 +203,14 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
                 continue
             var kept = result_at(handle)
             ref field = kept[].arrays[result_field(kept, o.name)]
+            if field.dtype == RESULT_DTYPE_TEXT:
+                # a TEXT output (ABI 10, decision (a)): its NUL-ended values, split once
+                out.texts[len(out.texts) - 1] = text_values(field.data)
+                out.present.append(True)
+                out.values.append(List[Float64]())
+                out.rows.append(field.rows)
+                out.cols.append(0)
+                continue
             var count = field.rows * (field.cols if field.cols > 0 else 1)
             var elements = List[Float64](length=count, fill=0.0)
             if count > 0:

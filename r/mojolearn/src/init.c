@@ -15,12 +15,23 @@ SEXP ml_function_find(SEXP);
 SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_text_protocol(SEXP, SEXP, SEXP);
 SEXP ml_method(SEXP, SEXP);
-SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
-SEXP ml_attribute(SEXP, SEXP);
+SEXP ml_method_outputs(SEXP, SEXP);
+SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_call_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_attribute(SEXP, SEXP, SEXP);
+SEXP ml_attribute_states(SEXP, SEXP);
+SEXP ml_name_state(SEXP, SEXP);
+SEXP ml_describe(SEXP);
+SEXP ml_clone(SEXP);
+SEXP ml_set_params(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_get_param(SEXP, SEXP);
+SEXP ml_model_save(SEXP);
+SEXP ml_model_load(SEXP, SEXP);
+SEXP ml_model_format(SEXP);
 SEXP ml_shape(SEXP);
 SEXP ml_save(SEXP);
-SEXP ml_restore(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_restore(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_labels_restore(SEXP, SEXP);
 SEXP ml_is_live(SEXP);
 SEXP ml_free(SEXP);
@@ -38,12 +49,23 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_function_call", (DL_FUNC)&ml_function_call, 11},
     {"ml_text_protocol", (DL_FUNC)&ml_text_protocol, 3},
     {"ml_method", (DL_FUNC)&ml_method, 2},
-    {"ml_fit", (DL_FUNC)&ml_fit, 8},
-    {"ml_call", (DL_FUNC)&ml_call, 6},
-    {"ml_attribute", (DL_FUNC)&ml_attribute, 2},
+    {"ml_method_outputs", (DL_FUNC)&ml_method_outputs, 2},
+    {"ml_fit", (DL_FUNC)&ml_fit, 9},
+    {"ml_call", (DL_FUNC)&ml_call, 7},
+    {"ml_call_named", (DL_FUNC)&ml_call_named, 11},
+    {"ml_attribute", (DL_FUNC)&ml_attribute, 3},
+    {"ml_attribute_states", (DL_FUNC)&ml_attribute_states, 2},
+    {"ml_name_state", (DL_FUNC)&ml_name_state, 2},
+    {"ml_describe", (DL_FUNC)&ml_describe, 1},
+    {"ml_clone", (DL_FUNC)&ml_clone, 1},
+    {"ml_set_params", (DL_FUNC)&ml_set_params, 9},
+    {"ml_get_param", (DL_FUNC)&ml_get_param, 2},
+    {"ml_model_save", (DL_FUNC)&ml_model_save, 1},
+    {"ml_model_load", (DL_FUNC)&ml_model_load, 2},
+    {"ml_model_format", (DL_FUNC)&ml_model_format, 1},
     {"ml_shape", (DL_FUNC)&ml_shape, 1},
     {"ml_save", (DL_FUNC)&ml_save, 1},
-    {"ml_restore", (DL_FUNC)&ml_restore, 10},
+    {"ml_restore", (DL_FUNC)&ml_restore, 11},
     {"ml_labels_restore", (DL_FUNC)&ml_labels_restore, 2},
     {"ml_is_live", (DL_FUNC)&ml_is_live, 1},
     {"ml_free", (DL_FUNC)&ml_free, 1},
