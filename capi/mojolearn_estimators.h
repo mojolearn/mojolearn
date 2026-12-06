@@ -8,7 +8,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 7
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 676660330144741942LL
+#define MOJOLEARN_SCHEMA_HASH 930939959379253546LL
 
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER "RandomForestClassifier"
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_FAMILY MOJOLEARN_FAMILY_FOREST
@@ -41,14 +41,15 @@
  *   inference_engine           enum                   construct default "auto"
  *   device                     device                 construct default null
  * RandomForestClassifier methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:I32codes[n], sample_weight:F32[n]?) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, *, feature_importances=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
- *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:I32codes[n]) -> F64
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n]) -> F64
  * RandomForestClassifier attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
  *   n_classes_             mojolearn_member_shape classes scalar I64
+ *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  */
 
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR "RandomForestRegressor"
@@ -81,7 +82,7 @@
  *   inference_engine           enum                   construct default "auto"
  *   device                     device                 construct default null
  * RandomForestRegressor methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, feature_importances=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  * RandomForestRegressor attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -150,7 +151,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  * Ridge attributes:
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
- *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   intercept_             MOJOLEARN_BLOCK_SCALARS [t] F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 

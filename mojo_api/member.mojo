@@ -39,7 +39,9 @@ from std.collections import Optional
 from core.member_route_resolve import member_route_host
 from core.member_host_door import (
     member_host_mask, member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named,
+    member_host_outputs, member_host_release,
 )
+from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_shape, member_host_estimator
 from core.member_schema import schema_find
 from core.member_schema_table import schema_estimator
@@ -86,6 +88,15 @@ def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
     return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_I32)
 
 
+def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMatrix:
+    """`y` (one NUMERIC class label a row, float64) as a host column view: the core encodes the labels (fit with
+    `classes` MEMBER_CLASSES_LABELS; core/member_labels.mojo), predicts and scores them back (lane CORE-ADMIT)."""
+    if len(y) != rows:
+        raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
+            + String(rows))
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_F64)
+
+
 def weights_matrix(w: List[Float32], rows: Int) raises -> MemberMatrix:
     """sample_weight: empty = not given, else one float32 a row."""
     if len(w) == 0:
@@ -101,6 +112,10 @@ def out_matrix(dst: List[Float32], rows: Int, cols: Int, dtype: Int) -> MemberMa
 
 
 def out_matrix(dst: List[Int32], rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
+    return MemberMatrix(Int(dst.unsafe_ptr()) if len(dst) > 0 else 0, rows, cols, dtype)
+
+
+def out_matrix(dst: List[Float64], rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
     return MemberMatrix(Int(dst.unsafe_ptr()) if len(dst) > 0 else 0, rows, cols, dtype)
 
 
@@ -254,6 +269,7 @@ struct Member(Movable):
                 _ = member_call(self.plan.member, MEMBER_OP_FREE, free)
             except:
                 pass  # a destructor cannot raise; the store's generation check refuses any later use
+            member_host_release(self.plan.family, self.state)  # the labels the core kept for it (never raises)
 
     def family(self) -> Int:
         return self.plan.family
@@ -264,18 +280,27 @@ struct Member(Movable):
 
     def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
         """Admit and fit on host views (y, weights: `MemberMatrix()` when not given; classes 0 unless a
-        classifier)."""
+        classifier: its class count with int32 codes, or MEMBER_CLASSES_LABELS with numeric labels the core
+        encodes)."""
+        self.fit(x, y, weights, classes, List[String](), List[SchemaValue]())
+
+    def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
+            fit_keys: List[String], fit_values: List[SchemaValue]) raises:
+        """`fit` with the fit method's keywords by name (lane CORE-ADMIT: RandomForest's feature_importances),
+        checked by the schema at their stages (a state made by name)."""
         var call = MemberCall(self.plan.route, self.state)
         call.x = x
         call.y = y
         call.weights = weights
         call.classes = classes
-        self._fit(call)
+        self._fit(call, fit_keys, fit_values)
 
-    def _fit(mut self, mut call: MemberCall) raises:
+    def _fit(mut self, mut call: MemberCall, fit_keys: List[String], fit_values: List[SchemaValue]) raises:
         """A state made by name runs its schema fit stages (the C path's timing); else the plain host fit."""
         if self.index >= 0:
-            member_host_fit_named(self.plan, call, self.index, self.keys, self.values)
+            member_host_fit_named(self.plan, call, self.index, self.keys, self.values, fit_keys, fit_values)
+        elif len(fit_keys) > 0:
+            raise mojo_api_error("fit keywords need a state made by name")
         else:
             member_host_fit(self.plan, call)
 
@@ -290,7 +315,7 @@ struct Member(Movable):
         call.classes = classes
         call.fit_output = operation
         call.dst = dst
-        self._fit(call)
+        self._fit(call, List[String](), List[SchemaValue]())
 
     def apply(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix) raises -> Float64:
         """Admit and run PREDICT, PREDICT_PROBA, DECISION, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD or
@@ -349,6 +374,21 @@ struct Member(Movable):
         _ = len(bytes)
         return out^
 
+    def attribute_as_f64(self, name: String) raises -> List[Float64]:
+        """Attribute `name` as float64 values whatever its stored dtype (core/member_convert.mojo: the classes_ of a
+        fit on numeric labels, float64 or int64 as the labels were; lane CORE-ADMIT)."""
+        if self.index < 0:
+            raise mojo_api_error("attribute " + name + ": this state was not made by name (no schema estimator)")
+        var e = schema_estimator(self.index)
+        var which = schema_attribute_find(e, name)
+        if which < 0:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
+        var read = schema_attribute_read(self.plan, self.state, e, which)
+        var out = List[Float64](length=read.rows * read.cols, fill=0.0)
+        if len(out) > 0:
+            schema_attribute_copy(read, Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
+        return out^
+
     def attribute_int(self, name: String) raises -> Int:
         """A scalar int64 attribute (n_features_in_, n_classes_)."""
         var bytes = self.attribute(name)
@@ -366,16 +406,9 @@ struct Member(Movable):
         return values[0]
 
     def outputs(self, operation: Int, features: Int, targets: Int) raises -> List[Int]:
-        """[columns, dtype] of `operation`'s dst for `features` input columns (MEMBER_OP_OUTPUTS)."""
-        var call = MemberCall(self.plan.route, self.state)
-        call.flags = operation
-        call.x.cols = features
-        call.y.cols = targets
-        _ = member_call(self.plan.member, MEMBER_OP_OUTPUTS, call)
-        var out = List[Int](length=2, fill=0)
-        out[0] = call.out_cols
-        out[1] = call.out_dtype
-        return out^
+        """[columns, dtype] of `operation`'s dst for `features` input columns (MEMBER_OP_OUTPUTS; the labels' dtype
+        for a classifier fitted on numeric labels: core/member_host_door.mojo `member_host_outputs`)."""
+        return member_host_outputs(self.plan, self.state, operation, features, targets)
 
     def export(self, block: Int) raises -> MemberMatrix:
         """The fitted block `block` as a view of the state's own words (no copy; module note)."""
@@ -415,6 +448,16 @@ def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: In
     var width = member.outputs(operation, cols, 1)[0]
     var out = List[Float32](length=rows * width, fill=0.0)
     _ = member.apply(operation, view, out_matrix(out, rows, width, MEMBER_F32))
+    return out^
+
+
+def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    """`operation` into a new float64 rows x (its OUTPUTS width) List, written by the core (a classifier fitted on
+    numeric labels predicts the labels; a float32 output widened once: core/member_host_door.mojo)."""
+    var view = f32_matrix(x, rows, cols, "X")
+    var width = member.outputs(operation, cols, 1)[0]
+    var out = List[Float64](length=rows * width, fill=0.0)
+    _ = member.apply(operation, view, out_matrix(out, rows, width, MEMBER_F64))
     return out^
 
 

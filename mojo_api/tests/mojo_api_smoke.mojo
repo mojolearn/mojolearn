@@ -188,6 +188,41 @@ def forest_case() raises:
              + String(shape[2]))
 
 
+# ---- ABI 6 (lane CORE-ADMIT): numeric labels in core, a fit keyword, a multi-target Ridge
+
+
+def core_admit_case() raises:
+    var n = 20
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var labels = List[Float64](length=n, fill=0.0)
+    for i in range(n):  # small-loop(fixture rows)
+        x[i * 2] = Float32(i)
+        x[i * 2 + 1] = Float32((i * 7) % 5)
+        labels[i] = 20.0 if i >= 10 else 10.0
+    var model = RandomForestClassifier(n_estimators=10)
+    model.fit(x, labels, n, 2, feature_importances=True)
+    var query: List[Float32] = [1.0, 2.0, 18.0, 2.0]
+    var got = model.predict_labels(query, 2, 2)
+    _require(got[0] == 10.0 and got[1] == 20.0, "labelled predict " + String(got[0]) + ", " + String(got[1]))
+    var classes = model.classes_()
+    _require(len(classes) == 2 and classes[0] == 10.0 and classes[1] == 20.0, "classes_ of a labelled fit")
+    _require(model.score(x, labels, n, 2) == 1.0, "labelled score")
+    var importances = model.feature_importances_()
+    _require(len(importances) == 2 and abs(Float64(importances[0] + importances[1]) - 1.0) <= 1e-4,
+             "feature_importances_ of fit(feature_importances=True)")
+    # a multi-target Ridge: predict is rows x 2 (its OUTPUTS width), intercept_ one per target
+    var rx: List[Float32] = [1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]
+    var ry: List[Float32] = [1.0, 10.0, 2.0, 20.0, 3.0, 30.0, 4.0, 40.0]
+    var ridge = Ridge()
+    ridge.fit(rx, ry, 4, 2, targets=2)
+    var rq: List[Float32] = [1.0, 0.0]
+    var rp = ridge.predict(rq, 1, 2)
+    _require(len(rp) == 2 and abs(Float64(rp[1]) - 10.0 * Float64(rp[0])) <= 1e-3 * abs(Float64(rp[1])),
+             "multi-target Ridge predict width " + String(len(rp)))
+    var intercepts = ridge.intercept_()
+    _require(len(intercepts) == 2, "multi-target Ridge intercept_ holds " + String(len(intercepts)) + " values")
+
+
 def unrouted_case() raises:
     """A family the core resolver does not route is refused at NEW in its words."""
     var words: List[Float64] = [0.0]
@@ -258,5 +293,6 @@ def main() raises:
     kmeans_case()
     linear_case()
     forest_case()
+    core_admit_case()
     unrouted_case()
     print("mojo_api_smoke: PASS")

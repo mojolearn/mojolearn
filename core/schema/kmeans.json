@@ -169,6 +169,7 @@
             "inclusive": true,
             "text": "ValueError: n_clusters must be at least 1, got {repr}"
           },
+          "range_after": "n_init",
           "value": "int",
           "doc": "Number of clusters."
         },
@@ -336,5 +337,5 @@
       ]
     }
   ],
-  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (core/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN)."
+  "stages": "init / init_centroids / metric / oversampling_factor: fit, before X (`kmeans_fit_init`); tol / random_state / n_clusters / max_iter / n_init: fit_xy, after X (`kmeans_fit_scalars`, member_kmeans_boundary_door.mojo public fit); device: construct. n_clusters < 1: the member's own refusal (core/kmeans_member.mojo NEW: \"ValueError: n_clusters must be at least 1, got <n>\"), which the Python door reaches at its member NEW in fit; the schema states it with the same text so the staged C / Mojo path refuses it at fit_xy, not at construction (lane ADAPTER-GEN); its range is checked after n_init's kind (\"range_after\": the member's NEW comes after the three integers' kind checks, so a call with n_clusters < 1 and a wrongly typed max_iter reports max_iter first on every path, lane CORE-ADMIT)."
 }

@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "abi_version": 5,
-  "schema_hash": 676660330144741942,
+  "abi_version": 6,
+  "schema_hash": 930939959379253546,
   "value_kinds": {
     "int": 0,
     "float": 1,
@@ -20,7 +20,8 @@
     "X": 1,
     "y": 2,
     "y_codes": 4,
-    "sample_weight": 8
+    "sample_weight": 8,
+    "y_labels": 16
   },
   "outputs": {
     "self": 0,
@@ -32,6 +33,7 @@
     "class_codes": 1,
     "cluster_labels": 2
   },
+  "classes_labels": -1,
   "estimators": [
     {
       "name": "RandomForestClassifier",
@@ -273,21 +275,24 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "y",
               "dtype": "I32",
               "shape": "[n]",
               "optional": false,
-              "class_codes": true
+              "class_codes": true,
+              "labels": true
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -295,7 +300,17 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "params": [
+            {
+              "name": "feature_importances",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "fit",
+              "doc": "Also compute `feature_importances_` during this fit."
+            }
+          ]
         },
         {
           "name": "predict",
@@ -307,7 +322,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -327,7 +343,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -347,14 +364,16 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "y",
               "dtype": "I32",
               "shape": "[n]",
               "optional": false,
-              "class_codes": true
+              "class_codes": true,
+              "labels": true
             }
           ],
           "output": {
@@ -386,6 +405,13 @@
           "rank": 0,
           "dtype": "I64",
           "doc": "Number of classes."
+        },
+        {
+          "name": "classes_",
+          "shape": "[c]",
+          "rank": 1,
+          "dtype": "labels",
+          "doc": "Class labels in sorted order (numbers by value, strings by code point)."
         }
       ]
     },
@@ -620,21 +646,24 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "y",
               "dtype": "F32",
               "shape": "[n]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -642,7 +671,17 @@
             "dtype": null,
             "shape": null,
             "role": "values"
-          }
+          },
+          "params": [
+            {
+              "name": "feature_importances",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "fit",
+              "doc": "Also compute `feature_importances_` during this fit."
+            }
+          ]
         },
         {
           "name": "predict",
@@ -654,7 +693,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -822,14 +862,16 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -849,7 +891,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -869,14 +912,16 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -896,7 +941,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -916,7 +962,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -995,21 +1042,24 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "y",
               "dtype": "F32",
               "shape": "[n]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1029,7 +1079,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1143,21 +1194,24 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "y",
               "dtype": "F32",
               "shape": "[n,t]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1177,7 +1231,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1198,8 +1253,8 @@
         },
         {
           "name": "intercept_",
-          "shape": "scalar",
-          "rank": 0,
+          "shape": "[t]",
+          "rank": 1,
           "dtype": "F64",
           "doc": "The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False."
         },
@@ -1279,14 +1334,16 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1306,7 +1363,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1326,14 +1384,16 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1353,7 +1413,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1373,14 +1434,16 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             },
             {
               "name": "sample_weight",
               "dtype": "F32",
               "shape": "[n]",
               "optional": true,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1493,7 +1556,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1513,7 +1577,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1533,7 +1598,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1553,7 +1619,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {
@@ -1573,7 +1640,8 @@
               "dtype": "F32",
               "shape": "[n,d]",
               "optional": false,
-              "class_codes": false
+              "class_codes": false,
+              "labels": false
             }
           ],
           "output": {

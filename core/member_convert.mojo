@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+"""AN OUTPUT IN THE CALLER'S DTYPE AND LAYOUT, WRITTEN ONCE BY THE CORE (lane CORE-ADMIT, 2026-12-05). Python-free.
+
+A member writes its outputs, and keeps its fitted blocks, row-major in its own dtype (float32 / int32 outputs;
+float32 / float64 / int64 blocks). An adapter whose language holds other dtypes or another layout (R's
+column-major doubles and int32, Julia, Fortran-order arrays) names what it wants and the core writes it ONCE:
+
+  member_convert(src, src_dtype, src_stride, dst, dst_dtype, rows, cols, column_major)
+      rows x cols elements of src (row i at `src + i * src_stride` elements) into the caller's dense `dst`,
+      converted element by element (a float widens or narrows as Mojo's cast does; an int widens; a float64 /
+      int64 into an int32 is the caller's choice of dtype for values that fit, e.g. R's integer counts), row-major
+      or column-major (`column_major`: element (i, j) at i + j * rows).
+
+Callers: core/member_host_door.mojo `_out_close` (a call's or a fit's output) and core/member_schema_run.mojo
+`schema_attribute_copy` (a fitted attribute read by name). The rows are independent: split into contiguous row
+tasks over the host's cores (core/host_predict_threads.mojo, its grain floor), the written words do not depend on
+the split.
+"""
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+
+
+def _convert[S: DType, D: DType](src: Int, src_stride: Int, dst: Int, rows: Int, cols: Int, column_major: Bool):
+    """dst (dtype D, dense, row- or column-major) <- src (dtype S, row stride `src_stride` elements)."""
+    var tasks = host_predict_task_count_work(rows, rows * cols)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(t: Int) {imm src, imm src_stride, imm dst, imm rows, imm cols, imm column_major, imm chunk}:
+        var s = MutPointer[Scalar[S], MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, rows)
+        for r in range(lo, hi):  # native output marshaling: this task's rows
+            for c in range(cols):  # native output marshaling: one element a cell
+                var at = r + c * rows if column_major else r * cols + c
+                d[at] = s[r * src_stride + c].cast[D]()
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+
+
+def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                  column_major: Bool) raises:
+    if dst_dtype == MEMBER_F64:
+        _convert[S, DType.float64](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_F32:
+        _convert[S, DType.float32](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_I32:
+        _convert[S, DType.int32](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_I64:
+        _convert[S, DType.int64](src, src_stride, dst, rows, cols, column_major)
+    else:
+        raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not dtype "
+            + String(dst_dtype))
+
+
+def member_convert(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                   column_major: Bool) raises:
+    """`src` (rows x cols of `src_dtype`, row stride `src_stride` elements) into the caller's dense `dst` of
+    `dst_dtype`, row- or column-major (module note). Once per output; row tasks inside."""
+    if rows <= 0 or cols <= 0:
+        return
+    if src_dtype == MEMBER_F32:
+        _to[DType.float32](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_F64:
+        _to[DType.float64](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_I32:
+        _to[DType.int32](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_I64:
+        _to[DType.int64](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    else:
+        raise Error("TypeError: mojolearn core: the core converts float32, float64, int32 and int64 words, not dtype "
+            + String(src_dtype))

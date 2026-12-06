@@ -282,8 +282,8 @@
         {
           "name": "intercept_",
           "block": "SCALARS",
-          "at": 0,
-          "shape": "scalar",
+          "lead": 0,
+          "shape": "[t]",
           "dtype": "F64",
           "doc": "The fitted intercept, one per target for a 2-D `y`; 0.0 when `fit_intercept` is False."
         },

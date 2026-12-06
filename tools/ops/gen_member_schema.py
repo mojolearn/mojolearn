@@ -39,10 +39,15 @@ THE JSON (one file per family; core/schema/scaler.json is the smallest example, 
                    "methods": [{"name", "op", "fit_output"?, "inputs", "output", "role"?}],
                    "attributes": [{"name", "block" | "shape_query", "row"? "at"?, "shape", "dtype"}]}],
   a method: "op" / "fit_output" a MEMBER_OP_ suffix; "inputs" ["X:F32[n,d]", "y:F32[n]" | "y:I32codes[n]" (class
-            codes), "sample_weight:F32[n]?" (? optional)]; "output" "self" | "F64" (a scalar: score) | "<dtype>[n,..]"
-            (rows x columns: ask mojolearn_member_outputs); "role" values (absent) | class_codes | cluster_labels.
-            The table carries them as words (core/member_schema_types.mojo SchemaMethod).
-  an attribute: "block" a MEMBER_BLOCK_ suffix, whole or its "row" / element "at"; or "shape_query" features |
+            codes) | "y:labels[n]" (class codes, or the caller's NUMERIC labels the core encodes: lane CORE-ADMIT),
+            "sample_weight:F32[n]?" (? optional)]; "output" "self" | "F64" (a scalar: score) | "<dtype>[n,..]"
+            (rows x columns: ask mojolearn_member_outputs); "role" values (absent) | class_codes | cluster_labels;
+            "params" (the fit method only: its KEYWORD parameters, in the constructor's param format, keyword-only,
+            each packed {"option": k} into the member's option words of that fit, MEMBER_FIT_OPTIONS; lane
+            CORE-ADMIT). The table carries them as words (core/member_schema_types.mojo SchemaMethod).
+  an attribute: "block" a MEMBER_BLOCK_ suffix, whole or its "row" / element "at" / "lead" (the first `outputs`
+            elements from element "lead": one per target); or "labels": true with dtype "labels" (the classes of a
+            fit on numeric labels, float64 or int64 as the labels were); or "shape_query" features |
             outputs | classes (a scalar I64). core/member_schema_run.mojo reads it BY NAME (SchemaAttribute).
    "stages": "<where the Python door raises each stage's checks>"}
   a param: {"name", "stage": construct | fit | fit_xy | fit_data (WHEN the Python surface raises its checks:
@@ -56,6 +61,9 @@ THE JSON (one file per family; core/schema/scaler.json is the smallest example, 
             NaN fails it with the low text; without it NaN passes, as an "outside" test such as alpha < 0), "spellings": {text: code}, "refused": {text: refusal},
             "enum_text", "refuse_if": "truthy" | "not_none", "refuse_text", "requires": {"param", "text"},
             "c_refused": {text: refusal} (a spelling Python takes that the C path cannot serve yet),
+            "range_after": "<a later param of the same stage>" (a number's min / max checked right after that
+            param's checks, its kind and reading at its own place: a door that range-checks later than it
+            kind-checks), "count_text" (max_features: an int count outside [1, {n_features}] at fit_data),
             "value": the adapter-facing value type ("bool", "int", "float", "str", "None", "array", "dict" joined
             by "|": "int|None"), "doc": one line (the Python docstring's first sentence)}
   an attribute also carries "doc" (one line).
@@ -97,13 +105,14 @@ STAGES = {"construct": "SCHEMA_STAGE_CONSTRUCT", "fit": "SCHEMA_STAGE_FIT", "fit
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 # A method's inputs, output form and role; an attribute's storage (core/member_schema_types.mojo SCHEMA_INPUT_* ...).
-INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8}
+INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16}
 OUTPUT_FORMS = {"self": 0, "rows": 1, "scalar": 2}
 ROLES = {"values": 0, "class_codes": 1, "cluster_labels": 2}
-ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3}
+CLASSES_LABELS = -1  # core/member_labels.mojo MEMBER_CLASSES_LABELS (`core_words_agree` checks it)
+ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 5}
 SHAPE_QUERIES = {"features": 0, "outputs": 1, "classes": 2}
-DTYPES = ("F32", "F64", "I32", "I64", "U8")
-INPUT_RE = re.compile(r"^(X|y|sample_weight):(F32|I32codes)\[([a-z,]+)\](\??)$")
+DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels")  # "labels": the fit's own label dtype (F64 or I64), -1
+INPUT_RE = re.compile(r"^(X|y|sample_weight):(F32|I32codes|labels)\[([a-z,]+)\](\??)$")
 OUTPUT_RE = re.compile(r"^(F32|F64|I32|I64)(?:\[([a-z,]+)\])?$")
 
 
@@ -160,10 +169,12 @@ def method_words(m, abi):
             raise SchemaError("method %s: input %r is not name:F32[...] / y:I32codes[...] (? optional)" % (m["name"], spec))
         role, dtype = found.group(1), found.group(2)
         mask |= INPUT_BITS[role]
-        if dtype == "I32codes":
+        if dtype in ("I32codes", "labels"):
             if role != "y":
-                raise SchemaError("method %s: only y holds class codes" % m["name"])
+                raise SchemaError("method %s: only y holds class codes or labels" % m["name"])
             mask |= INPUT_BITS["codes"]
+            if dtype == "labels":
+                mask |= INPUT_BITS["labels"]  # numeric labels too: the core encodes them (lane CORE-ADMIT)
     if m["output"] == "self":
         form, dtype = "self", -1
     else:
@@ -184,6 +195,11 @@ def attribute_words(a, abi):
     if a.get("dtype") not in DTYPES:
         raise SchemaError("attribute %s: dtype %r" % (a["name"], a.get("dtype")))
     rank = 0 if a["shape"] == "scalar" else len(a["shape"].strip("[]").split(","))
+    if a.get("labels") or a["dtype"] == "labels":
+        if not (a.get("labels") and a["dtype"] == "labels" and rank == 1):
+            raise SchemaError("attribute %s: the classes of a labelled fit are \"labels\": true, dtype \"labels\", a "
+                              "vector" % a["name"])
+        return ATTR_SOURCES["labels"], 0, 0, rank, -1
     if "shape_query" in a:
         if a["shape_query"] not in SHAPE_QUERIES or rank != 0 or a["dtype"] != "I64":
             raise SchemaError("attribute %s: a shape query is a scalar I64 of features | outputs | classes" % a["name"])
@@ -195,6 +211,10 @@ def attribute_words(a, abi):
         return ATTR_SOURCES["row"], block, int(a["row"]), rank, abi[a["dtype"]]
     if "at" in a:
         return ATTR_SOURCES["at"], block, int(a["at"]), rank, abi[a["dtype"]]
+    if "lead" in a:
+        if rank != 1:
+            raise SchemaError("attribute %s: a \"lead\" attribute is a vector (one element per target)" % a["name"])
+        return ATTR_SOURCES["lead"], block, int(a["lead"]), rank, abi[a["dtype"]]
     return ATTR_SOURCES["block"], block, 0, rank, abi[a["dtype"]]
 
 
@@ -221,10 +241,16 @@ def core_words_agree():
             "SCHEMA_OUTPUT_SCALAR": OUTPUT_FORMS["scalar"], "SCHEMA_ROLE_VALUES": ROLES["values"],
             "SCHEMA_ROLE_CLASS_CODES": ROLES["class_codes"], "SCHEMA_ROLE_CLUSTER_LABELS": ROLES["cluster_labels"],
             "SCHEMA_ATTR_BLOCK": ATTR_SOURCES["block"], "SCHEMA_ATTR_BLOCK_ROW": ATTR_SOURCES["row"],
-            "SCHEMA_ATTR_BLOCK_AT": ATTR_SOURCES["at"], "SCHEMA_ATTR_SHAPE": ATTR_SOURCES["shape"]}
+            "SCHEMA_ATTR_BLOCK_AT": ATTR_SOURCES["at"], "SCHEMA_ATTR_SHAPE": ATTR_SOURCES["shape"],
+            "SCHEMA_ATTR_BLOCK_LEAD": ATTR_SOURCES["lead"], "SCHEMA_ATTR_LABELS": ATTR_SOURCES["labels"],
+            "SCHEMA_INPUT_Y_LABELS": INPUT_BITS["labels"]}
     for name, value in mine.items():
         if core.get(name) != value:
             raise SchemaError("core/member_schema_types.mojo %s = %s, the generator writes %d" % (name, core.get(name), value))
+    labels = (REPO / "core" / "member_labels.mojo").read_text()
+    found = re.search(r"^comptime MEMBER_CLASSES_LABELS = (-?\d+)", labels, re.M)
+    if not found or int(found.group(1)) != CLASSES_LABELS:
+        raise SchemaError("core/member_labels.mojo MEMBER_CLASSES_LABELS is not %d" % CLASSES_LABELS)
 
 
 def load():
@@ -289,8 +315,36 @@ def check(e):
     for a in e["attributes"]:
         if not a.get("doc"):
             raise SchemaError("%s: attribute %s: no doc" % (where, a["name"]))
+    check_params(e, where, e["params"], "slots" in e, False)
+    for m in e["methods"]:
+        if m["op"] not in OPS or m.get("fit_output", "PREDICT") not in OPS:
+            raise SchemaError("%s: method %s: op %r" % (where, m["name"], m["op"]))
+        if "params" in m:
+            if m["op"] != "FIT" or m["name"] != "fit":
+                raise SchemaError("%s: method %s: keyword params are the fit method's (fit_predict / fit_transform "
+                                  "pass theirs to fit)" % (where, m["name"]))
+            check_params(e, "%s method %s" % (where, m["name"]), m["params"], False, True)
+
+
+def method_options(m):
+    """The option word count of a method's keyword params (the highest "option" index + 1; 0 none)."""
+    return max([q["pack"]["option"] + 1 for q in m.get("params", []) if "option" in q.get("pack", {})] or [0])
+
+
+def check_params(e, where, params, slots, method):
+    """The checks of one parameter list (an estimator's, or a fit method's keywords: `method`, packed only into
+    option words: {"option": k})."""
     seen = set()
-    for p in e["params"]:
+    options = set()
+    for p in params:
+        if method:
+            pack = p.get("pack", {})
+            if any(k != "option" for k in pack) or ("option" in pack and pack["option"] in options):
+                raise SchemaError("%s: %s: a method keyword packs {\"option\": k} (once per k) or nothing" % (
+                    where, p["name"]))
+            options.update(pack.values())
+            if any(k in p for k in ("range_after", "count_text", "requires")):
+                raise SchemaError("%s: %s: range_after / count_text / requires are constructor rules" % (where, p["name"]))
         if not p.get("doc") or not set(p.get("value", "").split("|")) <= VALUE_PARTS:
             raise SchemaError("%s: %s: a doc and a value type (%s joined by |) are required" % (
                 where, p["name"], ", ".join(sorted(VALUE_PARTS))))
@@ -309,18 +363,25 @@ def check(e):
             if "tuple" not in p.get("value", "").split("|"):
                 raise SchemaError("%s: %s: a numbers param's value type includes tuple" % (where, p["name"]))
         pack = p.get("pack", {})
-        if len(pack) > 1 or any(k not in PACKS for k in pack):
+        if len(pack) > 1 or any(k not in PACKS and not (method and k == "option") for k in pack):
             raise SchemaError("%s: %s: pack %r" % (where, p["name"], pack))
-        if "slot" in pack and "slots" not in e:
+        if "slot" in pack and not slots:
             raise SchemaError("%s: %s: a slot pack needs the estimator's slots" % (where, p["name"]))
         kind = KIND_WORDS.index(value_words(p.get("default"))[0])
         if kind_texts(p)[kind]:
             raise SchemaError("%s: %s: the default's own kind is refused" % (where, p["name"]))
-        if "requires" in p and p["requires"]["param"] not in [q["name"] for q in e["params"]]:
+        if "requires" in p and p["requires"]["param"] not in [q["name"] for q in params]:
             raise SchemaError("%s: %s: requires an unknown parameter" % (where, p["name"]))
-    for m in e["methods"]:
-        if m["op"] not in OPS or m.get("fit_output", "PREDICT") not in OPS:
-            raise SchemaError("%s: method %s: op %r" % (where, m["name"], m["op"]))
+        if "range_after" in p:
+            names = [q["name"] for q in params]
+            after = p["range_after"]
+            if (after not in names or names.index(after) <= names.index(p["name"]) or p["type"] != "number"
+                    or not ("min" in p or "max" in p) or params[names.index(after)]["stage"] != p["stage"]):
+                raise SchemaError("%s: %s: range_after names a LATER param of the same stage, on a number with a "
+                                  "min or max" % (where, p["name"]))
+        if "count_text" in p and (p["type"] != "max_features" or p["stage"] != "fit_data"
+                                  or "{n_features}" not in p["count_text"]):
+            raise SchemaError("%s: %s: count_text is a fit_data max_features text with {n_features}" % (where, p["name"]))
 
 
 HEAD = '''# SPDX-License-Identifier: Apache-2.0
@@ -340,7 +401,9 @@ from core.member_schema_types import (
 
 
 def const_name(e, p, what):
-    return "SCHEMA_TEXT_%s_%s_%s" % (c_name(e["name"]), re.sub(r"[^A-Z0-9]", "_", p["name"].upper()), what)
+    """SCHEMA_TEXT_<ESTIMATOR>_<PARAM>_<WHAT>; a fit keyword's PARAM is <METHOD>_<PARAM> (`_method`)."""
+    name = (p["_method"] + "_" + p["name"]) if "_method" in p else p["name"]
+    return "SCHEMA_TEXT_%s_%s_%s" % (c_name(e["name"]), re.sub(r"[^A-Z0-9]", "_", name.upper()), what)
 
 
 def param_texts(e, p):
@@ -363,12 +426,14 @@ def param_texts(e, p):
             out.append((const_name(e, p, what), p[key]))
     if "requires" in p:
         out.append((const_name(e, p, "REQUIRES"), p["requires"]["text"]))
+    if "count_text" in p:
+        out.append((const_name(e, p, "COUNT"), p["count_text"]))
     for spelling, refusal in p.get("c_refused", {}).items():
         out.append((const_name(e, p, "C_REFUSED_" + re.sub(r"[^A-Z0-9]", "_", spelling.upper())), refusal))
     return out
 
 
-def mojo_param(lines, p, v_name, e):
+def mojo_param(lines, p, v_name, e, target="e.params"):
     v = value_words(p.get("default"))
     lines.append("    var " + v_name + " = SchemaParam(%s, %s)" % (mojo_str(p["name"]), READS[p["type"]]))
     if v[0] == "SCHEMA_VALUE_NUMBERS":
@@ -383,7 +448,8 @@ def mojo_param(lines, p, v_name, e):
             lines.append("    " + v_name + ".kind_texts[%d] = String(%s)" % (k, const_name(e, p, "KIND%d" % k)))
     pack = p.get("pack", {})
     for kind, index in pack.items():
-        lines.append("    " + v_name + ".pack = %s" % PACKS[kind])
+        # a fit keyword's {"option": k} is a word of the method's option words (its keyword view's NEW words)
+        lines.append("    " + v_name + ".pack = %s" % PACKS["word" if kind == "option" else kind])
         if kind != "append_slot":
             lines.append("    " + v_name + ".index = %d" % index)
     if p["type"] == "numbers":
@@ -422,11 +488,15 @@ def mojo_param(lines, p, v_name, e):
     if "requires" in p:
         lines.append("    " + v_name + ".requires = %s" % mojo_str(p["requires"]["param"]))
         lines.append("    " + v_name + ".requires_text = String(%s)" % const_name(e, p, "REQUIRES"))
+    if "count_text" in p:
+        lines.append("    " + v_name + ".count_text = String(%s)" % const_name(e, p, "COUNT"))
+    if "range_after" in p:
+        lines.append("    " + v_name + ".range_after = %d" % [q["name"] for q in e["params"]].index(p["range_after"]))
     lines.append("    " + v_name + ".stage = %s" % STAGES[p["stage"]])
     for text in p.get("c_refused", {}):
         lines.append("    " + v_name + ".c_refused.append(%s)" % mojo_str(text))
         lines.append("    " + v_name + ".c_refused_texts.append(String(%s))" % const_name(e, p, "C_REFUSED_" + re.sub(r"[^A-Z0-9]", "_", text.upper())))
-    lines.append("    e.params.append(" + v_name + "^)")
+    lines.append("    " + target + ".append(" + v_name + "^)")
 
 
 def mojo_text(estimators, digest):
@@ -438,7 +508,7 @@ def mojo_text(estimators, digest):
         out.append("comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i))
     out.append("# Every refusal text, once (the C path's schema and the Python doors raise these same constants).")
     for e in estimators:
-        for p in e["params"]:
+        for p in e["params"] + [q for m in e["methods"] for q in method_params(m)]:
             for name, text in param_texts(e, p):
                 out.append("comptime %s: StaticString = %s" % (name, mojo_str(text)))
     out += ["", ""]
@@ -471,12 +541,26 @@ def mojo_text(estimators, digest):
         for j, p in enumerate(e["params"]):
             out.append("    # %s" % p["name"])
             mojo_param(out, p, "p%d" % j, e)
-        for m, words in zip(e["methods"], e["_methods"]):
-            out.append("    e.methods.append(SchemaMethod(%s, %d, %d, %d, %d, %d, %d))" % ((mojo_str(m["name"]),) + words))
+        for k, (m, words) in enumerate(zip(e["methods"], e["_methods"])):
+            if not m.get("params"):
+                out.append("    e.methods.append(SchemaMethod(%s, %d, %d, %d, %d, %d, %d))" % ((mojo_str(m["name"]),) + words))
+                continue
+            # a method with keyword params (lane CORE-ADMIT): its params and option word count
+            out.append("    var m%d = SchemaMethod(%s, %d, %d, %d, %d, %d, %d)" % ((k, mojo_str(m["name"])) + words))
+            out.append("    m%d.options = %d" % (k, method_options(m)))
+            for j, q in enumerate(method_params(m)):
+                out.append("    # %s.%s" % (m["name"], q["name"]))
+                mojo_param(out, q, "m%d_p%d" % (k, j), e, "m%d.params" % k)
+            out.append("    e.methods.append(m%d^)" % k)
         for a, words in zip(e["attributes"], e["_attributes"]):
             out.append("    e.attributes.append(SchemaAttribute(%s, %d, %d, %d, %d, %d))" % ((mojo_str(a["name"]),) + words))
         out.append("    return e^")
     return "\n".join(out) + "\n"
+
+
+def method_params(m):
+    """A method's keyword params, each marked with its method (`const_name`)."""
+    return [dict(q, _method=m["name"]) for q in m.get("params", [])]
 
 
 def c_name(name):
@@ -505,10 +589,14 @@ def c_text(estimators, digest):
         out.append(" * %s methods:" % e["name"])
         for m in e["methods"]:
             fo = (" fit_output " + m["fit_output"]) if "fit_output" in m else ""
-            out.append(" *   %-18s MOJOLEARN_OP_%s%s (%s) -> %s" % (m["name"], m["op"], fo, ", ".join(m["inputs"]), m["output"]))
+            kw = "".join(", *, %s=%s" % (q["name"], json.dumps(q.get("default"))) for q in m.get("params", []))
+            out.append(" *   %-18s MOJOLEARN_OP_%s%s (%s%s) -> %s" % (m["name"], m["op"], fo, ", ".join(m["inputs"]), kw,
+                                                                   m["output"]))
         out.append(" * %s attributes:" % e["name"])
         for a in e["attributes"]:
-            src = ("MOJOLEARN_BLOCK_" + a["block"]) if "block" in a else ("mojolearn_member_shape " + a["shape_query"])
+            src = (("MOJOLEARN_BLOCK_" + a["block"]) if "block" in a else
+                   ("the fit's numeric labels (core/member_labels.mojo)" if a.get("labels") else
+                    ("mojolearn_member_shape " + a["shape_query"])))
             out.append(" *   %-22s %s %s %s" % (a["name"], src, a["shape"], a["dtype"]))
         out.append(" */")
         out.append("")
@@ -542,9 +630,11 @@ def manifest_method(m):
     inputs = []
     for spec in m["inputs"]:
         found = INPUT_RE.match(spec)
-        inputs.append({"name": found.group(1), "dtype": "I32" if found.group(2) == "I32codes" else found.group(2),
+        inputs.append({"name": found.group(1),
+                       "dtype": "I32" if found.group(2) in ("I32codes", "labels") else found.group(2),
                        "shape": "[%s]" % found.group(3), "optional": found.group(4) == "?",
-                       "class_codes": found.group(2) == "I32codes"})
+                       "class_codes": found.group(2) in ("I32codes", "labels"),
+                       "labels": found.group(2) == "labels"})
     if m["output"] == "self":
         output = {"form": "self", "dtype": None, "shape": None}
     else:
@@ -552,7 +642,13 @@ def manifest_method(m):
         output = {"form": "rows" if found.group(2) else "scalar", "dtype": found.group(1),
                   "shape": ("[%s]" % found.group(2)) if found.group(2) else None}
     output["role"] = m.get("role", "values")
-    return {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output}
+    out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output}
+    if m.get("params"):
+        # the fit method's KEYWORD parameters (lane CORE-ADMIT): keyword-only, in their order; fit_predict and
+        # fit_transform take them too (they pass theirs to fit)
+        out["params"] = [{"name": q["name"], "value": q["value"], "default": q.get("default"), "keyword_only": True,
+                          "stage": q["stage"], "doc": q["doc"]} for q in m["params"]]
+    return out
 
 
 def manifest_text(estimators, digest):
@@ -568,8 +664,10 @@ def manifest_body(estimators):
     out = {"value_kinds": {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "tuple": 5},
            "stages": {"construct": 0, "fit": 1, "fit_xy": 2, "fit_data": 3},
            "inputs": {"X": INPUT_BITS["X"], "y": INPUT_BITS["y"], "y_codes": INPUT_BITS["codes"],
-                      "sample_weight": INPUT_BITS["sample_weight"]},
+                      "sample_weight": INPUT_BITS["sample_weight"], "y_labels": INPUT_BITS["labels"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES,
+           # `classes` of a fit whose y holds the caller's numeric labels (capi MOJOLEARN_CLASSES_LABELS; lane CORE-ADMIT)
+           "classes_labels": CLASSES_LABELS,
            "estimators": []}
     for e in estimators:
         by_name = {p["name"]: p for p in e["params"]}
@@ -638,11 +736,28 @@ def fixture():
             "y_codes": [r // group for r in range(rows)], "classes": 2}
 
 
+def admit_cases(e):
+    """The ABI 6 cases of an estimator (lane CORE-ADMIT), replayed by every adapter:
+    "unknown_keyword": a fit given the keyword `bogus` is refused with Python's words (every estimator's fit takes
+      its keywords by name, its own or none);
+    "labels": true when its fit's y may be numeric labels: a fit on the fixture's labels (the class codes times 10,
+      as float64) predicts labels and serves classes_ ([0, 10]);
+    "targets": 2 when its fit's y has a target axis ([n,t]): a fit on two targets (the fixture's y and 2 y) predicts
+      two columns and its intercept_ (when it has one) holds two values."""
+    fit = next(m for m in e["methods"] if m["name"] == "fit")
+    y = next((spec for spec in fit["inputs"] if spec.startswith("y:")), "")
+    out = {"unknown_keyword": "TypeError: %s.fit() got an unexpected keyword argument 'bogus'" % e["name"],
+           "labels": y.startswith("y:labels"), "targets": 2 if ",t]" in y else 0}
+    return out
+
+
 def conformance_text(estimators, digest):
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
            "schema_hash": digest, "fixture": fixture(), "estimators": []}
     for e in estimators:
-        out["estimators"].append({"name": e["name"], "construct_defaults": True, "refusal": refusal_case(e)})
+        entry = {"name": e["name"], "construct_defaults": True, "refusal": refusal_case(e)}
+        entry.update(admit_cases(e))
+        out["estimators"].append(entry)
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -666,6 +781,9 @@ def conformance_c_text(estimators, digest):
            "    const char *text;",
            "    int64_t stage;         /* 0 construct: mojolearn_estimator_new_named refuses; else the fit */",
            "    const char *refusal;   /* the exact text */",
+           "    const char *unknown_keyword; /* ABI 6: the text of a fit given the keyword `bogus` */",
+           "    int64_t labels;        /* ABI 6: 1 when the fit's y may be numeric labels (the codes x 10, float64) */",
+           "    int64_t targets;       /* ABI 6: 2 when the fit's y has a target axis (y and 2 y) */",
            "} mojolearn_conformance_case;", "",
            "#define MOJOLEARN_CONFORMANCE_HASH %dLL" % digest,
            "#define MOJOLEARN_CONFORMANCE_ROWS %d" % fx["rows"],
@@ -682,9 +800,11 @@ def conformance_c_text(estimators, digest):
         v = r["value"]
         number = 1.0 if v is True else (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0)
         integer = int(v) if k == 0 else (1 if v is True else 0)
-        out.append("    {%s, %s, %d, %r, %d, %s, %d, %s}," % (
+        a = admit_cases(e)
+        out.append("    {%s, %s, %d, %r, %d, %s, %d, %s, %s, %d, %d}," % (
             c_string(e["name"]), c_string(r["param"]), k, number, integer,
-            c_string(v) if k == 3 else "0", stages[r["stage"]], c_string(r["text"])))
+            c_string(v) if k == 3 else "0", stages[r["stage"]], c_string(r["text"]), c_string(a["unknown_keyword"]),
+            1 if a["labels"] else 0, a["targets"]))
     out += ["};", "#define MOJOLEARN_CONFORMANCE_COUNT %d" % len(estimators), "",
             "#endif /* MOJOLEARN_CONFORMANCE_H */"]
     return "\n".join(out) + "\n"
@@ -769,6 +889,29 @@ def signature_problems(estimators):
             if name not in defaults:
                 problems.append("%s.%s: no default in Python: the schema cannot state a required argument" % (
                     e["name"], name))
+        # a method's keyword params against the Python method's keyword-only arguments (lane CORE-ADMIT)
+        for m in e["methods"]:
+            if not m.get("params"):
+                continue
+            fn = next((b for b in cls.body if isinstance(b, ast.FunctionDef) and b.name == m["name"]), None)
+            if fn is None:
+                problems.append("%s.%s: the schema gives it keywords; the Python class defines no such method" % (
+                    e["name"], m["name"]))
+                continue
+            py_kw = {a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)}
+            names = [q["name"] for q in m["params"]]
+            if list(py_kw) != names:
+                problems.append("%s.%s: Python keyword-only %s, schema %s" % (e["name"], m["name"], list(py_kw), names))
+                continue
+            for q in m["params"]:
+                node = py_kw[q["name"]]
+                try:
+                    value = _default(node, consts) if node is not None else "<required>"
+                except (ValueError, SyntaxError):
+                    value = "<not a literal>"
+                if not _same(value, q.get("default")):
+                    problems.append("%s.%s(%s): Python default %r, schema %r" % (e["name"], m["name"], q["name"], value,
+                                                                                 q.get("default")))
     return problems
 
 

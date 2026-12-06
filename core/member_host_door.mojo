@@ -1,51 +1,81 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE HOST DOOR OF A MEMBER CALL, ONCE, FOR EVERY ADAPTER WITH NO PYTHON (lane MOJOAPI, 2026-12-05): the three
-steps a caller with no Python makes around a member FIT or a member operation, in the order the C library root
-first wrote them (capi/mojolearn_core_capi.mojo `mojolearn_member_fit` / `mojolearn_member_call`), so that the
-C API (capi/) and the Mojo API (mojo_api/) run the SAME admission and the SAME lifetime rule instead of a copy
+"""THE HOST DOOR OF A MEMBER CALL, ONCE, FOR EVERY ADAPTER WITH NO PYTHON (lane MOJOAPI, 2026-12-05): the steps a
+caller with no Python makes around a member FIT or a member operation, in the order the C library root first wrote
+them (capi/mojolearn_core_capi.mojo `mojolearn_member_fit` / `mojolearn_member_call`), so that the C API (capi/)
+and the Mojo API (mojo_api/) run the SAME admission, the SAME casts and the SAME lifetime rule instead of a copy
 each:
 
   member_host_mask(plan, state)            the state's kind-exact capability mask (MEMBER_OP_CAPABILITIES with
                                            the state: fixed at NEW)
-  member_host_fit(plan, call)              admission (core/member_host_surface.mojo `member_host_admit`, the
-                                           Python doors' words, the estimator named by the mask), then FIT, then
-                                           THE LIFETIME RULE: a kind with MEMBER_BORROWS_FIT is sent
-                                           MEMBER_EXPORT_OWN once, so the caller's arrays may go at once
-                                           (core/member_abi.mojo THE LIFETIME RULE)
-  member_host_apply(plan, operation, call) admission for `operation` (x and y; no weights), then the operation
+  member_host_fit(plan, call)              the input casts, admission (core/member_host_surface.mojo
+                                           `member_host_admit`, the Python doors' words, the estimator named by the
+                                           mask), the caller's numeric labels encoded (below), then FIT (with the
+                                           training rows' output in the caller's dtype and layout, below), then THE
+                                           LIFETIME RULE: a kind with MEMBER_BORROWS_FIT is sent MEMBER_EXPORT_OWN
+                                           once, so the caller's arrays may go at once (core/member_abi.mojo)
+  member_host_apply(plan, operation, call) the casts and admission for `operation` (x and y; no weights), then the
+                                           operation, its output written in the caller's dtype and layout; a
+                                           classifier fitted on labels predicts labels and scores labels
+  member_host_outputs(plan, state, op, features, targets)
+                                           [columns, dtype] of `op`'s output (MEMBER_OP_OUTPUTS; the label dtype for a
+                                           classifier fitted on labels)
+  member_host_release(family, state)       what the door keeps for a state (its labels), forgotten at FREE
   member_host_new_named(index, keys, values)
                                            a state of schema estimator `index` from NAMED values (lane ADAPTER-GEN:
                                            the C library's `mojolearn_estimator_new_named` and the Mojo API share it):
                                            the construct-stage checks, the NEW words (core/member_schema.mojo
                                            `schema_words_staged`), the host route of the device the values name, NEW
-  member_host_fit_named(plan, call, index, keys, values)
-                                           `member_host_fit` of such a state with its fit-stage checks
-  member_host_cast(view, ints, held)       THE INPUT CAST (lane AUDIT-GEN, moved here from the C root's
-                                           `_cast_view`): a float64 / int32 / int64 X, or one whose dtype word
-                                           carries MEMBER_LAYOUT_COLUMN_MAJOR (R, Julia, Fortran order), becomes
-                                           dense row-major float32 ONCE, by the Python door's cast
+  member_host_fit_named(plan, call, index, keys, values, fit_keys, fit_values)
+                                           `member_host_fit` of such a state with its fit-stage checks, and the fit
+                                           method's KEYWORDS (lane CORE-ADMIT: RandomForest's feature_importances)
+                                           checked at their stages and handed to the member as its option words
+  member_host_cast(view, ints, held)       THE INPUT CAST (lane AUDIT-GEN): a float64 / int32 / int64 view, or one
+                                           whose dtype word carries MEMBER_LAYOUT_COLUMN_MAJOR (R, Julia, Fortran
+                                           order), becomes dense row-major float32 ONCE, by the Python door's cast
                                            (core/admitted_input.mojo `admitted_cast_f32`, row tasks over the host's
-                                           cores); fit and apply run it at the point the Python door admits X (after
-                                           the FIT stage of a named state), so a refusal keeps Python's order
+                                           cores): X, a regressor's y and (lane CORE-ADMIT) the sample weights
+
+THE CALLER'S OUTPUT DTYPE AND LAYOUT (lane CORE-ADMIT, ABI 6). A member writes float32 or int32, row-major. A
+caller names the dtype and layout it wants in the dst dtype word: float64 (the float32 values widened), int64 (the
+int32 values widened), and MEMBER_LAYOUT_COLUMN_MAJOR (an R matrix as R allocates it). The member then writes into
+a buffer the door holds (float32 for a float request, int32 for an integer one) and the door writes the caller's
+dst once, over row tasks (`_out_close`, core/member_convert.mojo). A float32 / int32 row-major dst (every caller before ABI 6) is handed to
+the member as it is: two compares, no copy; so is a column-major float32 / int32 dst of one column or one row (the
+same layout). Never two copies: the conversion IS the one boundary copy the adapter made before (the R glue's
+serial `ml_to_r`, deleted).
+
+THE CALLER'S NUMERIC LABELS (lane CORE-ADMIT, Andrew's decision 2): a FIT whose `call.classes` is
+MEMBER_CLASSES_LABELS takes y as the caller's numeric labels; core/member_labels.mojo encodes them after X's
+admission (the Python door's order), the member fits the codes, and the classes are kept for the state: PREDICT
+then writes labels, SCORE takes its y as labels, `classes_` reads them by name.
 
 `plan` is the route core/member_route_resolve.mojo `member_route_host` resolved; `call` the caller's
 `MemberCall` with its views filled (`call.state` the member's state). A refusal raises the member's or the
-admission's words unchanged. The Python adapter keeps its own doors (bindings/), unchanged.
+admission's words unchanged. The Python adapter keeps its own doors (bindings/) until it joins.
 
-Serial by nature: one member operation per call; the member's RUN and the admission's scans
-(core/host_finite_scan.mojo) are split over the host's cores inside.
+Serial by nature: one member operation per call; the member's RUN, the admission's scans
+(core/host_finite_scan.mojo), the casts and the output writes are split over the host's cores inside.
 """
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
+    MEMBER_OP_SCORE, MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_CLASSIFIER, MEMBER_FIT_OPTIONS,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
+from core.member_convert import member_convert
 from core.member_host_surface import member_host_admit, member_host_admit_weights, member_host_estimator
-from core.member_schema import schema_check_on, schema_words_staged
+from core.member_labels import (
+    MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_put, member_labels_get,
+    member_labels_drop, member_labels_decode_rows, member_labels_codes,
+)
+from core.member_schema import (
+    schema_check_on, schema_words_staged, schema_names_check, schema_method_estimator, schema_words_on,
+)
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
+    SchemaValue, SchemaEstimator, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
+    SCHEMA_STAGE_FIT_DATA,
 )
 from core.member_schema_table import schema_estimator
 from core.member_route_resolve import member_route_host
@@ -53,7 +83,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
-#: tools/ops/check_capi_header.py): element (i, j) at i + j * rows. `member_host_cast` takes it off.
+#: tools/ops/check_capi_header.py): element (i, j) at i + j * rows. An input view is cast to row-major by
+#: `member_host_cast`; an output view is written column-major by `_out_close`.
 comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
 
 
@@ -119,66 +150,247 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
     return MemberMatrix(Int(held.unsafe_ptr()), rows, cols, MEMBER_F32)
 
 
-def member_host_fit(plan: MemberPlan, mut call: MemberCall) raises:
-    """Cast (`member_host_cast`), admit, FIT, then make the fitted state own what it would otherwise read from the
-    caller's arrays."""
+# ---- the caller's output dtype and layout (module note)
+
+
+struct _Out(Movable):
+    """A caller's output view and what the member writes instead (`member`): the caller's own view (`convert`
+    False) or a buffer of the member's dtype the door holds (`held`, 4-byte elements), written into the caller's
+    by `_out_close`."""
+    var caller: MemberMatrix
+    var member: MemberMatrix
+    var held: List[UInt32]
+    var convert: Bool
+    var labels: Bool
+    var column_major: Bool
+
+    def __init__(out self, caller: MemberMatrix):
+        self.caller = caller
+        self.member = caller
+        self.held = List[UInt32]()
+        self.convert = False
+        self.labels = False
+        self.column_major = False
+
+
+def _out_open(dst: MemberMatrix, labels: Bool) raises -> _Out:
+    """The member's view of the caller's `dst` (module note). `labels`: the member writes class codes the door
+    decodes into the caller's labels. A float32 / int32 row-major dst (and a column-major one of one row or one
+    column) of a call without labels is the member's own view: two compares, no buffer, no copy."""
+    var out = _Out(dst)
+    var dtype = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    out.caller.dtype = dtype
+    out.member.dtype = dtype
+    if not dst.given():
+        return out^
+    var column_major = (dst.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and dst.rows > 1 and dst.cols > 1
+    var native = dtype
+    if labels:
+        native = MEMBER_I32  # the member's class codes
+    elif dtype == MEMBER_F64:
+        native = MEMBER_F32
+    elif dtype == MEMBER_I64:
+        native = MEMBER_I32
+    elif not column_major:
+        return out^  # the member writes the caller's dst itself (every caller before ABI 6)
+    if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
+        raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not dtype "
+            + String(dtype))
+    if dst.stride != dst.cols or dst.offset != 0:
+        raise Error("ValueError: mojolearn core: an output the core converts (its dtype or layout) is dense")
+    out.convert = True
+    out.labels = labels
+    out.column_major = column_major
+    out.held = List[UInt32](unsafe_uninit_length=dst.rows * dst.cols)  # the member writes every element
+    out.member = MemberMatrix(Int(out.held.unsafe_ptr()), dst.rows, dst.cols, native)
+    return out^
+
+
+def _out_close(out: _Out, labels: List[MemberLabels]) raises:
+    """Write what the member wrote into the caller's dst (once, over row tasks): widened, transposed to
+    column-major, or (labels) decoded to the classes."""
+    if not out.convert:
+        return
+    var src = Int(out.held.unsafe_ptr())
+    var dst = out.caller.data
+    var rows = out.caller.rows
+    var cols = out.caller.cols
+    var dtype = out.caller.dtype
+    if out.labels:
+        member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, out.column_major)
+    else:
+        member_convert(src, out.member.dtype, cols, dst, dtype, rows, cols, out.column_major)
+    _ = len(out.held)  # read through `src` above
+
+
+# ---- fit
+
+
+def _labels_of(plan: MemberPlan, state: Int, mask: Int) raises -> List[MemberLabels]:
+    """The classes a CLASSIFIER state was fitted on, when it was fitted on numeric labels (empty otherwise; a
+    state of any other kind pays one bit test, no lookup)."""
+    if (mask & MEMBER_CAN_CLASSIFIER) == 0:
+        return List[MemberLabels]()
+    return member_labels_get(plan.family, state)
+
+
+def _fit_method(e: SchemaEstimator) raises -> Int:
+    """The index of `e`'s "fit" method (whose keywords every fit form takes: fit_predict and fit_transform pass
+    theirs to fit, as scikit-learn's **fit_params)."""
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given keywords)
+        if e.methods[i].name == "fit":
+            return i
+    raise Error("ValueError: mojolearn core: " + e.name + " has no fit method in the schema")
+
+
+def _fit_steps(plan: MemberPlan, mut call: MemberCall, named: Int, keys: List[String], values: List[SchemaValue],
+               fit_keys: List[String], fit_values: List[SchemaValue]) raises:
+    """The one FIT of the door (`member_host_fit`: `named` -1; `member_host_fit_named`: the schema index): the
+    named stages where the Python surface raises them (FIT before any data, FIT_XY after X and y, FIT_DATA after
+    the weights), the casts, the admission, the labels, the fit keywords, FIT, its output, the lifetime rule."""
+    var keywords = len(fit_keys) > 0
+    if named < 0 and keywords:
+        raise Error("ValueError: mojolearn core: fit keywords are read by the schema: make the state by name")
+    var e = schema_estimator(named) if named >= 0 else SchemaEstimator(String(""), plan.family, 0, 0)
+    var fit_e = SchemaEstimator(String(""), plan.family, 0, 0)
+    if keywords:
+        # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
+        fit_e = schema_method_estimator(e, _fit_method(e))
+        schema_names_check(fit_e, fit_keys, fit_values)
+    if named >= 0:
+        schema_check_on(e, keys, values, SCHEMA_STAGE_FIT, True)
+    if keywords:
+        schema_check_on(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT, True)
+    # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
+    # value is refused before an overflowing float64 X, as in Python)
+    var labels = call.classes == MEMBER_CLASSES_LABELS
     var x_held = List[Float32]()
     var y_held = List[Float32]()
+    var w_held = List[Float32]()
+    var codes = List[Int32]()
     call.x = member_host_cast(call.x, True, x_held)
-    call.y = member_host_cast(call.y, False, y_held)
+    if not labels:
+        call.y = member_host_cast(call.y, False, y_held)
     var mask = member_host_mask(plan, call.state)
-    member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, call.weights, call.classes,
-                      member_host_estimator(plan.family, mask))
+    var est = member_host_estimator(plan.family, mask)
+    var classes = List[MemberLabels]()
+    if labels:
+        # X first (the Python door admits X, then reads the labels), then the labels encoded by the core
+        member_host_admit(plan.family, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0, est)
+        if (mask & MEMBER_CAN_CLASSIFIER) == 0:
+            raise Error("ValueError: mojolearn core: " + est + " is not a classifier: its y is not class labels")
+        classes.append(member_labels_encode(call.y, est, codes))
+        call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
+        call.classes = classes[0].count()
+    else:
+        member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est)
+    if named >= 0:
+        schema_check_on(e, keys, values, SCHEMA_STAGE_FIT_XY, True)
+    if keywords:
+        schema_check_on(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_XY, True)
+    # the sample weights, float64 (or float32) as the caller holds them, cast once (lane CORE-ADMIT: R's own
+    # double -> float32 weight copy deleted), then admitted after X and y as the doors admit them
+    call.weights = member_host_cast(call.weights, False, w_held)
+    member_host_admit_weights(plan.family, call.weights)
+    if named >= 0:
+        schema_check_on(e, keys, values, SCHEMA_STAGE_FIT_DATA, True, call.x.cols)  # X's width: a max_features count
+    var options = List[Float64]()
+    if keywords:
+        schema_check_on(fit_e, fit_keys, fit_values, SCHEMA_STAGE_FIT_DATA, True, call.x.cols)
+        options = schema_words_on(fit_e, fit_keys, fit_values).words.copy()
+        if len(options) > 0:
+            call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
+            call.params = Int(options.unsafe_ptr())
+            call.param_count = len(options)
+    var out = _out_open(call.dst, False)
+    call.dst = out.member
     _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    _out_close(out, classes)
+    if labels:
+        member_labels_put(plan.family, call.state, classes[0])
+    elif (mask & MEMBER_CAN_CLASSIFIER) != 0:
+        member_labels_drop(plan.family, call.state)  # a refit on codes: the state's older labels go
     if (mask & MEMBER_BORROWS_FIT) != 0:
         var held = MemberCall(plan.route, call.state)
         held.flags = MEMBER_EXPORT_OWN
         _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
-    _ = len(x_held)  # the cast X and y are read through call's views: keep them alive past the FIT and the own
-    _ = len(y_held)
+    _ = len(x_held)  # the cast X, y and weights, the codes and the options are read through call's views and
+    _ = len(y_held)  # addresses: keep them alive past the FIT and the own
+    _ = len(w_held)
+    _ = len(codes)
+    _ = len(options)
 
 
-def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) raises:
-    """Cast (`member_host_cast`), admit `operation`'s x (and y), then run it."""
-    var x_held = List[Float32]()
-    var y_held = List[Float32]()
-    call.x = member_host_cast(call.x, True, x_held)
-    call.y = member_host_cast(call.y, False, y_held)
-    var mask = member_host_mask(plan, call.state)
-    member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0,
-                      member_host_estimator(plan.family, mask))
-    _ = member_call(plan.member, operation, call)
-    _ = len(x_held)  # read through call's views: keep them alive past the operation
-    _ = len(y_held)
+def member_host_fit(plan: MemberPlan, mut call: MemberCall) raises:
+    """Cast (`member_host_cast`), admit, encode numeric labels (`call.classes` MEMBER_CLASSES_LABELS), FIT (its
+    output in the caller's dtype and layout), then make the fitted state own what it would otherwise read from the
+    caller's arrays."""
+    _fit_steps(plan, call, -1, List[String](), List[SchemaValue](), List[String](), List[SchemaValue]())
 
 
 def member_host_fit_named(plan: MemberPlan, mut call: MemberCall, index: Int, keys: List[String],
-                          values: List[SchemaValue]) raises:
-    """`member_host_fit` of a state made BY NAME (lane CAPI, the staged schema): the named parameters' fit
-    stages run where the Python surface raises them (core/member_schema_types.mojo SCHEMA_STAGE_*): FIT before
-    any data, FIT_XY after X and y, FIT_DATA after the weights, then FIT and THE LIFETIME RULE. The table is
-    built once for the fit; nothing here runs on a predict."""
-    var e = schema_estimator(index)
-    schema_check_on(e, keys, values, SCHEMA_STAGE_FIT, True)
-    # X is cast where the Python door admits it: after the FIT stage (a bad fit-stage value is refused before an
-    # overflowing float64 X, as in Python)
+                          values: List[SchemaValue], fit_keys: List[String], fit_values: List[SchemaValue]) raises:
+    """`member_host_fit` of a state made BY NAME (lane CAPI, the staged schema): the named parameters' fit stages
+    run where the Python surface raises them (core/member_schema_types.mojo SCHEMA_STAGE_*): FIT before any data,
+    FIT_XY after X and y, FIT_DATA after the weights, then FIT and THE LIFETIME RULE. `fit_keys` / `fit_values`:
+    the fit method's keywords (lane CORE-ADMIT; none: nothing is added), checked at their stages after the
+    constructor's and handed to the member as its option words (MEMBER_FIT_OPTIONS). The table is built once for
+    the fit; nothing here runs on a predict."""
+    _fit_steps(plan, call, index, keys, values, fit_keys, fit_values)
+
+
+# ---- one operation over a fitted state
+
+
+def member_host_apply(plan: MemberPlan, operation: Int, mut call: MemberCall) raises:
+    """Cast (`member_host_cast`), admit `operation`'s x (and y), then run it; its output in the caller's dtype and
+    layout. A classifier fitted on numeric labels predicts labels (PREDICT) and takes SCORE's y as labels (a label
+    the fit did not see is a miss)."""
     var x_held = List[Float32]()
     var y_held = List[Float32]()
-    call.x = member_host_cast(call.x, True, x_held)
-    call.y = member_host_cast(call.y, False, y_held)
+    var codes = List[Int32]()
     var mask = member_host_mask(plan, call.state)
-    member_host_admit(plan.family, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes,
-                      member_host_estimator(plan.family, mask))
-    schema_check_on(e, keys, values, SCHEMA_STAGE_FIT_XY, True)
-    member_host_admit_weights(plan.family, call.weights)
-    schema_check_on(e, keys, values, SCHEMA_STAGE_FIT_DATA, True)
-    _ = member_call(plan.member, MEMBER_OP_FIT, call)
-    if (mask & MEMBER_BORROWS_FIT) != 0:
-        var held = MemberCall(plan.route, call.state)
-        held.flags = MEMBER_EXPORT_OWN
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
-    _ = len(x_held)  # the cast X and y are read through call's views: keep them alive past the FIT and the own
+    var classes = List[MemberLabels]()
+    if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE:
+        classes = _labels_of(plan, call.state, mask)
+    var labels = len(classes) > 0
+    var est = member_host_estimator(plan.family, mask)
+    call.x = member_host_cast(call.x, True, x_held)
+    if labels and operation == MEMBER_OP_SCORE and call.y.given():
+        member_labels_codes(classes[0], call.y, est, codes)
+        call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
+    else:
+        call.y = member_host_cast(call.y, False, y_held)
+    member_host_admit(plan.family, mask, operation, call.x, call.y, MemberMatrix(), 0, est)
+    var out = _out_open(call.dst, labels and operation == MEMBER_OP_PREDICT)
+    call.dst = out.member
+    _ = member_call(plan.member, operation, call)
+    _out_close(out, classes)
+    _ = len(x_held)  # read through call's views: keep them alive past the operation
     _ = len(y_held)
+    _ = len(codes)
+
+
+def member_host_outputs(plan: MemberPlan, state: Int, operation: Int, features: Int, targets: Int) raises -> List[Int]:
+    """[columns per row, dtype] of `operation`'s output for a call of `features` X columns and `targets` y columns
+    (MEMBER_OP_OUTPUTS; dtype -1: the member does not say). A classifier fitted on numeric labels answers its
+    PREDICT in the labels' dtype (float64 or int64)."""
+    var call = MemberCall(plan.route, state)
+    call.flags = operation
+    call.x.cols = features
+    call.y.cols = targets
+    _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
+    var answer: List[Int] = [call.out_cols, call.out_dtype]
+    if operation == MEMBER_OP_PREDICT and state != 0:
+        var classes = _labels_of(plan, state, member_host_mask(plan, state))
+        if len(classes) > 0:
+            answer[1] = classes[0].dtype
+    return answer^
+
+
+def member_host_release(family: Int, state: Int):
+    """Forget what the door keeps for `family`'s `state` (its labels): at FREE, after the member's. Never raises."""
+    member_labels_drop(family, state)
 
 
 def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:

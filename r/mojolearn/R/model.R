@@ -5,8 +5,9 @@
 # attribute storage: the core makes each model BY NAME from named values (its defaults, checks, refusal texts and
 # stages: the R error carries the core's text), fits and calls it by operation, and reads its attributes by name,
 # through the generic glue src/mojolearn_glue.c. What stays here is R's idiom only: R values sorted into the core's
-# value kinds, matrices and data frames to row-major float32 (in the glue), labels to class codes and back
-# (factor levels), cluster numbers from 1, S3 dispatch, and the external-pointer lifetime.
+# value kinds, data frames to matrices (the core casts R's column-major doubles and writes R's outputs: ABI 6),
+# factor / character labels to class codes and back (R's own levels; NUMERIC labels are the core's), cluster
+# numbers from 1, S3 dispatch, and the external-pointer lifetime.
 
 #' Fit a model
 #'
@@ -77,6 +78,18 @@ centers <- function(model, ...) UseMethod("centers")
   as.double(as.vector(v))
 }
 
+# A regressor's y: a numeric vector, or, for an estimator whose fit takes a target axis (the manifest's y shape
+# "[n,t]": Ridge), a numeric matrix of one column per target, handed to the core as R holds it (column-major doubles).
+.check_targets <- function(model, y) {
+  fit <- .ml_estimators[[model$estimator]]$methods[["fit"]]
+  if (is.matrix(y) && ncol(y) > 1L && isTRUE(fit$y_targets)) {
+    if (!is.numeric(y)) stop("y must be a numeric matrix", call. = FALSE)
+    storage.mode(y) <- "double"
+    return(y)
+  }
+  .check_vector(y, "y")
+}
+
 # ---- R values -> the core's named values ---------------------------------------------------------------------
 
 # One R value per parameter becomes (kind, number, integer, text): NULL is None, TRUE / FALSE a bool, a string a
@@ -88,8 +101,7 @@ centers <- function(model, ...) UseMethod("centers")
 # core can take: a vector, a matrix, a list or NA (a live R object the core cannot see: refused here), except that a
 # numeric vector of other than one element is a tuple of numbers (MOJOLEARN_VALUE_NUMBERS: c(0, 1) for Python's
 # (0, 1)) when the parameter's manifest value type takes a tuple; its length and values are the core's to check.
-.ml_values <- function(estimator, params) {
-  types <- .ml_estimators[[estimator]]$values
+.ml_values <- function(estimator, params, types = .ml_estimators[[estimator]]$values) {
   keys <- names(params)
   n <- length(params)
   kinds <- integer(n)
@@ -215,16 +227,21 @@ is_live <- function(model) {
   invisible(NULL)
 }
 
-# ---- labels (R's idiom: factor levels to class codes 0 .. classes-1 and back) ---------------------------------
+# ---- labels: R's text labels (factor levels) to class codes 0 .. classes-1 and back; NUMERIC labels are the core's
+
+# R's own labels: a factor, a character or a logical vector (its levels are R's: the core cannot see a string).
+.ml_text_labels <- function(y) is.factor(y) || is.character(y) || is.logical(y)
 
 .ml_encode_labels <- function(y) {
   if (is.null(y)) stop("y is required: the class label of every row", call. = FALSE)
-  if (is.numeric(y) && any(y != round(y), na.rm = TRUE)) {
-    stop("y of a classifier must be a factor, character or whole-number vector", call. = FALSE)
-  }
   f <- if (is.factor(y)) droplevels(y) else factor(y)
   if (anyNA(f)) stop("y has NA labels: a label must be a class", call. = FALSE)
   list(codes = as.integer(f) - 1L, levels = levels(f))
+}
+
+# The labels of a model whose fit took numeric labels: the core's classes_ (sorted, in the labels' own values).
+.ml_classes <- function(model) {
+  if (isTRUE(model$core_labels)) attribute(model, "classes_") else model$classes
 }
 
 # The codes of `y` under the levels a fit saw (score of a classifier).
@@ -255,7 +272,7 @@ is_live <- function(model) {
 # clusters from 1 (cluster labels), else numbers: a "[n]" output (and a one-target "[n,t]") -> a vector named by the
 # rows of X; a "[n,d]" output -> a matrix with the dimnames of X; any other -> a matrix with the rows' names.
 .ml_output <- function(model, method, role, out, X) {
-  if (role == .ml_roles[["class_codes"]]) {
+  if (role == .ml_roles[["class_codes"]] && !isTRUE(model$core_labels)) {
     return(factor(model$classes[as.vector(out) + 1L], levels = model$classes))
   }
   if (role == .ml_roles[["cluster_labels"]]) {
@@ -272,33 +289,58 @@ is_live <- function(model) {
   out
 }
 
+# The fit method's keywords (`...` of fit, fit_predict, fit_transform; the manifest's "params" of the estimator's fit
+# method): NULL when none are given, else the named values the glue hands the core (its checks and words: an unknown
+# name is refused in Python's words). An unnamed one is a positional value fit does not take.
+.ml_keywords <- function(model, method, ...) {
+  extra <- list(...)
+  if (length(extra) == 0L) return(NULL)
+  nm <- names(extra)
+  if (is.null(nm) || any(nm == "")) {
+    stop(sprintf("%s() takes X, y and sample_weight positionally; give the others by name", method), call. = FALSE)
+  }
+  types <- .ml_estimators[[model$estimator]]$methods[["fit"]]$params
+  v <- .ml_values(model$estimator, extra, if (is.null(types)) character(0) else types)
+  unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples")])
+}
+
 # FIT by method name ("fit", "fit_predict", "fit_transform"): a new native state from the named values (refusals
-# at the core's stages), the inputs the method takes (labels encoded when it takes class codes; a y given to an
-# estimator that takes none is ignored, scikit-learn's convention), and the training rows' output of a fit method.
-.ml_fit <- function(model, method, X, y, sample_weight) {
+# at the core's stages), the inputs the method takes (R's text labels encoded to codes here; NUMERIC labels handed to
+# the core, which encodes them and predicts them back; a y given to an estimator that takes none is ignored,
+# scikit-learn's convention), the fit keywords, and the training rows' output of a fit method.
+.ml_fit <- function(model, method, X, y, sample_weight, ...) {
   X <- .check_x(X)
   m <- .ml_method(model, method)
   inputs <- m[[3L]]
   classes <- 0L
   levels <- NULL
+  core_labels <- FALSE
   if (.ml_bit(inputs, .ml_inputs[["y"]])) {
     if (.ml_bit(inputs, .ml_inputs[["y_codes"]])) {
-      enc <- .ml_encode_labels(y)
-      y <- enc$codes
-      levels <- enc$levels
-      classes <- length(levels)
+      if (.ml_bit(inputs, .ml_inputs[["y_labels"]]) && !is.null(y) && is.numeric(y) && !.ml_text_labels(y)) {
+        y <- .check_vector(y, "y")             # numeric labels: the core encodes them (ABI 6)
+        classes <- .ml_classes_labels
+        core_labels <- TRUE
+      } else {
+        enc <- .ml_encode_labels(y)
+        y <- enc$codes
+        levels <- enc$levels
+        classes <- length(levels)
+      }
     } else if (!is.null(y)) {
-      y <- .check_vector(y, "y")
+      y <- .check_targets(model, y)
     }
   } else {
     y <- NULL
   }
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
+  keywords <- .ml_keywords(model, method, ...)
   out_cols <- if (m[[2L]] != 0L) .ml_fit_output_cols(model, method, X, y) else 0L
   state <- .ml_state_new(model)
-  out <- .Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], out_cols, m[[5L]])
+  out <- .Call(C_ml_fit, state, X, y, sample_weight, classes, m[[2L]], out_cols, m[[5L]], keywords)
   model$state <- state
   model$classes <- levels
+  model$core_labels <- core_labels
   model$n_samples_fit <- nrow(X)
   model$n_features_in <- .Call(C_ml_shape, state)[[1L]]
   model$feature_names <- colnames(X)
@@ -312,11 +354,11 @@ is_live <- function(model) {
   m <- .ml_method(model, method)
   if (m[[4L]] == .ml_outputs[["scalar"]]) {
     classes <- 0L
-    if (.ml_bit(m[[3L]], .ml_inputs[["y_codes"]])) {
+    if (.ml_bit(m[[3L]], .ml_inputs[["y_codes"]]) && !isTRUE(model$core_labels)) {
       y <- .ml_codes_of(model, y)
       classes <- length(model$classes)
     } else if (!is.null(y)) {
-      y <- .check_vector(y, "y")
+      y <- .check_vector(y, "y")              # a regressor's targets, or the labels a labelled classifier scores
     }
     return(.Call(C_ml_call, state, m[[1L]], X, y, classes))
   }
@@ -326,16 +368,17 @@ is_live <- function(model) {
 
 .ml_has <- function(model, method) method %in% names(.ml_estimators[[model$estimator]]$methods)
 
+# `...`: the fit method's keywords by name (RandomForest's feature_importances = TRUE), checked by the core.
 fit.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
-  .ml_fit(model, "fit", X, y, sample_weight)$model
+  .ml_fit(model, "fit", X, y, sample_weight, ...)$model
 }
 
 fit_predict.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
-  .ml_fit(model, "fit_predict", X, y, sample_weight)$output
+  .ml_fit(model, "fit_predict", X, y, sample_weight, ...)$output
 }
 
 fit_transform.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
-  .ml_fit(model, "fit_transform", X, y, sample_weight)$output
+  .ml_fit(model, "fit_transform", X, y, sample_weight, ...)$output
 }
 
 # predict() of a transformer is its transform (R's idiom: one verb for "apply the fitted model").
@@ -349,7 +392,8 @@ inverse_transform.mojolearn_model <- function(model, X, ...) .ml_apply(model, "i
 
 predict_proba.mojolearn_model <- function(model, X, ...) {
   out <- .ml_apply(model, "predict_proba", X)
-  if (is.matrix(out) && !is.null(model$classes) && ncol(out) == length(model$classes)) colnames(out) <- model$classes
+  classes <- .ml_classes(model)
+  if (is.matrix(out) && !is.null(classes) && ncol(out) == length(classes)) colnames(out) <- classes
   out
 }
 

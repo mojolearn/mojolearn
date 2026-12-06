@@ -4,24 +4,26 @@
 # python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang r.
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "676660330144741942"
-.ml_abi_version <- 5L
+.ml_schema_hash <- "930939959379253546"
+.ml_abi_version <- 6L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L)
-.ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L)
+.ml_inputs <- c(X = 1L, y = 2L, y_codes = 4L, sample_weight = 8L, y_labels = 16L)
 .ml_outputs <- c(self = 0L, rows = 1L, scalar = 2L)
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
+# `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).
+.ml_classes_labels <- -1L
 
 # Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'
 # output form and shape rule, its attributes.
 .ml_estimators <- list(
   RandomForestClassifier = list(r_class = "mojolearn_random_forest_classifier", role = "classifier",
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|None", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("n_features_in_", "feature_importances_", "n_classes_")),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("n_features_in_", "feature_importances_", "n_classes_", "classes_")),
   RandomForestRegressor = list(r_class = "mojolearn_random_forest_regressor", role = "regressor",
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]")),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]")),
     attributes = c("n_features_in_", "feature_importances_")),
   KMeans = list(r_class = "mojolearn_k_means", role = "clusterer",
     values = c(n_clusters = "int", init = "str|array", n_init = "int", max_iter = "int", tol = "float", random_state = "int", init_centroids = "array|None", metric = "str", oversampling_factor = "float", verbose = "int", copy_x = "bool", numeric_mode = "str|None", device = "str|None"),
@@ -33,7 +35,7 @@
     attributes = c("coef_", "intercept_", "n_features_in_")),
   Ridge = list(r_class = "mojolearn_ridge", role = "regressor",
     values = c(alpha = "float", solver = "str", fit_intercept = "bool", normalize = "bool", numeric_mode = "str|None", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]")),
+    methods = list(fit = list(output = "self", shape = NULL, y_targets = TRUE), predict = list(output = "rows", shape = "[n,t]")),
     attributes = c("coef_", "intercept_", "n_features_in_")),
   StandardScaler = list(r_class = "mojolearn_standard_scaler", role = "transformer",
     values = c(copy = "bool", with_mean = "bool", with_std = "bool", numeric_mode = "str|None", device = "str|None"),

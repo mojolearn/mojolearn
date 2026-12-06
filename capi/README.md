@@ -12,6 +12,8 @@ import core modules; core never imports `capi/`; `capi/` never imports `bindings
 | `capi_abi.mojo` | `CAPI_ABI_VERSION` (mirrors `MOJOLEARN_CORE_ABI_VERSION`) |
 | `capi_error.mojo` | the per-thread last-error text |
 | `capi_named.mojo` | the named values of each state made by name (its fit stages), keyed by (family, state) |
+| (core) `core/member_labels.mojo` | numeric class labels encoded once by the core; classes_ per (family, state) (ABI 6) |
+| (core) `core/member_convert.mojo` | an output or attribute written once in the caller's dtype and layout (ABI 6) |
 | `mojolearn_estimators.h` | GENERATED: one `#define` set per schema estimator, MOJOLEARN_SCHEMA_HASH |
 | `mojolearn_api.json` | GENERATED: THE MANIFEST every adapter's wrappers are generated from (`tools/ops/gen_adapters.py`) |
 | `tests/conformance.json`, `.h` | GENERATED: the conformance cases every adapter replays |
@@ -64,11 +66,22 @@ int64_t family, km;
 mojolearn_estimator_new_named("KMeans", 2, keys, kinds, nums, ints, NULL, NULL, &family, &km);
 /* a tuple of numbers (MinMaxScaler's feature_range): kind MOJOLEARN_VALUE_NUMBERS, ints[i] its length,
  * tuples[i] its doubles: const double range[2] = {2, 3}; const double *tuples[] = {range}; ... */
-mojolearn_member_fit(family, km, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, 0, 0, 0);
+mojolearn_member_fit(family, km, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0,
+                     0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL);
 int64_t r, c, t;
-mojolearn_estimator_attribute("KMeans", km, "cluster_centers_", NULL, 0, &r, &c, &t);   /* size */
-mojolearn_estimator_attribute("KMeans", km, "cluster_centers_", centers, sizeof centers, &r, &c, &t);
+mojolearn_estimator_attribute("KMeans", km, "cluster_centers_", NULL, 0, -1, &r, &c, &t);   /* size */
+mojolearn_estimator_attribute("KMeans", km, "cluster_centers_", centers, sizeof centers, -1, &r, &c, &t);
 mojolearn_member_free(family, km);
+
+/* ABI 6: numeric labels (the core encodes them), a fit keyword, labels predicted as doubles, column-major: */
+const char *kw[] = {"feature_importances"};
+int64_t kw_kind[] = {MOJOLEARN_VALUE_BOOL};
+double yes[] = {1};
+mojolearn_member_fit(family, rf, x, n, d, MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, labels, n, 1,
+                     MOJOLEARN_DTYPE_F64, w, n, MOJOLEARN_DTYPE_F64, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0,
+                     1, kw, kw_kind, yes, NULL, NULL, NULL);
+mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, predicted, m, 1,
+                      MOJOLEARN_DTYPE_F64, 0, NULL);   /* the labels themselves */
 ```
 
 ## Decisions
@@ -90,7 +103,20 @@ mojolearn_member_free(family, km);
   `member_host_cast` (core/admitted_input.mojo `admitted_cast_f32`: the Python door's cast and float64 overflow
   refusal, row tasks split over the host's cores, into an uninitialised buffer: one pass). It runs where the Python
   door admits X: after a named state's fit-stage checks, so the refusal order is Python's. The Mojo API shares it.
-  No adapter keeps a cast-transpose loop.
+  No adapter keeps a cast-transpose loop. Since ABI 6 the sample weights too (`weights_dtype` float64).
+- **The core writes outputs as the caller holds them (ABI 6).** A call's dst, a fit output and an attribute are
+  written in the dtype and layout the caller names (float64 / int64, `MOJOLEARN_LAYOUT_COLUMN_MAJOR`), once, over the
+  host's cores (core/member_convert.mojo); a float32 / int32 row-major dst is written by the member itself, as
+  before. No adapter keeps an output copy loop (the R glue's `ml_to_r` / `ml_vector_f32` are deleted).
+- **Numeric class labels are the core's (ABI 6).** `classes` = MOJOLEARN_CLASSES_LABELS: y holds the caller's float /
+  int labels; the core refuses what the Python door refuses of a classifier target (same words), encodes them with
+  the Python door's own encoder (core/labels_prepare.mojo), keeps the sorted classes (`classes_`, by name, float64 or
+  int64 as the labels were), predicts labels and scores labels (an unseen label is a miss). Text labels (R factors,
+  strings) stay the language's: it passes codes and their count.
+- **A fit method's keywords are schema data (ABI 6).** core/schema JSON: the fit method's `"params"` (the constructor's
+  format, packed into option words the member reads with MEMBER_FIT_OPTIONS); `mojolearn_member_fit` takes them by
+  name; an unknown one is refused in Python's words. RandomForest's `feature_importances=True` serves
+  `feature_importances_` on every adapter.
 
 ## ADDING A LANGUAGE (lane ADAPTER-GEN)
 
@@ -108,13 +134,18 @@ changes nothing in the core, the header or any other adapter:
       in `integers`, its doubles in `tuples`; None, bool, str as such) and make the model with
       `mojolearn_estimator_new_named`. A parameter after `"*"` (`"keyword_only": true`) takes no positional value
       in a language that has positional arguments. Every check, default and refusal text is the core's.
-   3. *Arrays in and out.* X as the language holds it when it is float32 / float64 / int32 / int64, row- or
-      column-major (`MOJOLEARN_LAYOUT_COLUMN_MAJOR`): the core casts it once; y as
-      float32, or as int32 class codes when the method's inputs carry `MOJOLEARN_INPUT_Y_CODES` (the language's
-      labels to codes 0 .. classes-1); `mojolearn_member_outputs` sizes an output; a fit method with a
-      `fit_output` writes the training rows' output in the same `mojolearn_member_fit`. Outputs come back by the
-      method's role: `MOJOLEARN_ROLE_CLASS_CODES` maps to the language's labels, `MOJOLEARN_ROLE_CLUSTER_LABELS`
-      gains 1 in a language numbering from 1. Attributes: `mojolearn_estimator_attribute` (size, then copy).
+   3. *Arrays in and out.* X, a regressor's y and the sample weights as the language holds them (float32 / float64
+      / int32 / int64, row- or column-major: `MOJOLEARN_LAYOUT_COLUMN_MAJOR`): the core casts them once; a
+      classifier's NUMERIC labels as they are with `MOJOLEARN_CLASSES_LABELS` when the method's inputs carry
+      `MOJOLEARN_INPUT_Y_LABELS` (the core encodes them, predicts them back and keeps `classes_`), its text labels
+      as int32 codes 0 .. classes-1 (`MOJOLEARN_INPUT_Y_CODES`; the language keeps its levels);
+      `mojolearn_member_outputs` sizes an output; a fit method with a `fit_output` writes the training rows' output
+      in the same `mojolearn_member_fit`. Every output and attribute is written by the core in the dtype and layout
+      the language names (dst_dtype), so the runtime allocates the language's own array and copies nothing.
+      Outputs come back by the method's role: `MOJOLEARN_ROLE_CLASS_CODES` maps codes to the language's text labels
+      (labels of a numeric fit come back as labels), `MOJOLEARN_ROLE_CLUSTER_LABELS` gains 1 in a language numbering
+      from 1. Attributes: `mojolearn_estimator_attribute` (size, then copy). The fit method's keywords (the
+      manifest method's `"params"`) go by name to `mojolearn_member_fit`.
    4. *Errors.* A nonzero return raises the language's error with `mojolearn_core_last_error`'s text.
    5. *Lifetime.* The language's finalizer calls `mojolearn_member_free(family, state)` exactly once; a freed or
       foreign handle is refused by the core in words, never dereferenced.
@@ -159,6 +190,19 @@ No signature of the header grows: every adapter calls only the generic functions
 `mojolearn_estimator_attribute`, export / import, free).
 
 ## Changes by ABI version (update the R glue on each)
+
+- **6** (lane CORE-ADMIT: ONE bump for Andrew's three decisions' C side): `mojolearn_member_fit` takes
+  `weights_dtype` after `weights_len` (float64 weights, cast once by the core) and appends the fit method's
+  keywords `n_keywords, keywords, kinds, numbers, integers, texts, tuples` (named values as in
+  `mojolearn_estimator_new_named`; a state made by name); `classes` may be `MOJOLEARN_CLASSES_LABELS` (numeric
+  labels encoded by the core; `classes_`; PREDICT writes labels, SCORE takes labels; `mojolearn_member_outputs`
+  answers the labels' dtype); every dst (call, fit output) is written in the dtype and layout its dtype word names
+  (float64 / int64, `MOJOLEARN_LAYOUT_COLUMN_MAJOR`); `mojolearn_estimator_attribute` takes `dst_dtype` after
+  `dst_bytes` (-1: as stored); `MOJOLEARN_INPUT_Y_LABELS`; an attribute's info dtype -1 is the labels' own
+  (`classes_`). Schema: method keyword `"params"`, input `"y:labels[n]"`, attribute `"labels"` and `"lead"` (Ridge's
+  `intercept_` one per target), param `"range_after"` (the KMeans n_clusters < 1 order) and `"count_text"` (an
+  exact max_features count against X's width). R glue: weights, outputs, attributes and numeric labels as R holds
+  them (`ml_vector_f32`, `ml_to_r`, `ml_at` deleted); man pages generated.
 
 - **1** (f341a65731): the first header.
 - **2** (the R lane's findings, RADAPT-RESULT.md):
@@ -226,10 +270,11 @@ words. Dtype and shape refusals are the members' own (they read only dense row-m
 | X infinity for the scalers | not verified | | | | the scaler door's inf rule not traced |
 | y finite (regression) | | | done | done (regressor) | admission |
 | y class codes in 0 .. classes-1 | | | | done | admission (C only: Python encodes labels) |
-| class labels to codes (any labels) | | | | missing | the caller's: the C API takes codes |
+| numeric class labels to codes, their target checks | | | | done | the core (ABI 6, core/member_labels.mojo; the Python door's encoder and words) |
+| text class labels to codes | | | | the language's | the adapter (it cannot be seen by the core) |
 | at least 2 classes | | | | done | the member |
 | X / y row counts agree | | | done | done | the member |
-| weights finite | not verified | done | done | done | KMeans: member; linear, forest: admission |
+| weights finite | not verified | done | done | done | KMeans: member; linear, forest: admission (float64 weights cast first, ABI 6) |
 | weights non-negative | | | | done | admission |
 | class_weight, oob_score with bootstrap, max_samples range, refused params | | | | done | the schema's construct stage (ABI 3 / 4; `class_weight='balanced'` refused in words: the C path takes codes) |
 | hyperparameter ranges and kinds (n_clusters >= 1, alpha >= 0, ...) | done | done | done | done | the schema (core/member_schema.mojo), at the Python stage: `mojolearn_estimator_new_named` (construct) or `mojolearn_member_fit` (fit stages) of a state made by name; a state made by `mojolearn_member_new` gets the members' own checks only |
