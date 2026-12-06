@@ -1740,6 +1740,11 @@ LANE_REVISIONS = {
     "fn-mcrisk-iv": "native-triage-itm-twin-1",
     # lane audit-num (2026-12-05): Frank rvs without cancellation (log1p, the series' q by expm1)
     "fn-mcrisk-copula": "auditnum-frank-small-theta-1",
+    # lane audit-num (2026-12-05): read_smiles kekulises an aromatic spelling and perceives over the relevant cycles
+    "chem-read": "auditnum-kekulize-relevant-cycles-1",
+    "chem-morgan": "auditnum-kekulize-relevant-cycles-1",
+    "chem-paths": "auditnum-kekulize-relevant-cycles-1",
+    "chem-descriptors": "auditnum-kekulize-relevant-cycles-1",
     # lane native-triage (2026-12-04): the host column's RSF tree offsets are the builder's boundaries (were shifted)
     "fn-survx-rsf": "native-triage-rsf-offsets-1",
     # lane native-triage (2026-12-04): sc_ndtri is AS 241 (Acklam's form cancelled in float32)
@@ -2165,6 +2170,10 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "chem-read": ("2026-12-05 (lane audit-num): read_smiles kekulises a molecule written aromatic and perceives aromaticity over the relevant cycles (RDKit's symmetrised SSSR), so an aromatic spelling of a system aromatic only as a whole (azulene) reads its fusion bond single and a cage or bridged graph takes RDKit's ring set; the words move only for such molecules; fixture unchanged"),
+    "chem-morgan": ("2026-12-05 (lane audit-num): read_smiles kekulises a molecule written aromatic and perceives aromaticity over the relevant cycles (RDKit's symmetrised SSSR), so an aromatic spelling of a system aromatic only as a whole (azulene) reads its fusion bond single and a cage or bridged graph takes RDKit's ring set; the words move only for such molecules; fixture unchanged"),
+    "chem-paths": ("2026-12-05 (lane audit-num): read_smiles kekulises a molecule written aromatic and perceives aromaticity over the relevant cycles (RDKit's symmetrised SSSR), so an aromatic spelling of a system aromatic only as a whole (azulene) reads its fusion bond single and a cage or bridged graph takes RDKit's ring set; the words move only for such molecules; fixture unchanged"),
+    "chem-descriptors": ("2026-12-05 (lane audit-num): read_smiles kekulises a molecule written aromatic and perceives aromaticity over the relevant cycles (RDKit's symmetrised SSSR), so an aromatic spelling of a system aromatic only as a whole (azulene) reads its fusion bond single and a cage or bridged graph takes RDKit's ring set; the words move only for such molecules; fixture unchanged"),
     "fn-mcrisk-copula": ("2026-12-05 (lane audit-num): FrankCopula.rvs takes -log1p(e^{-t} expm1(-theta)) / theta and the "
                          "logarithmic series' q = -expm1(-theta u2) (were log(1 + .) and 1 - exp(u2 log(1 + em1)), "
                          "which cancel for a small theta), so every Frank draw moves; Frank pdf / logpdf / cdf at "
