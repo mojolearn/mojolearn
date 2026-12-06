@@ -108,7 +108,17 @@
         {"name": "predict_cov", "op": "PREDICT", "query": 1, "note": "python_form: predict(X, return_cov=True) is (mean, cov); here cov is output 0 (the call's dst) and the mean output 1 (the second dst, optional: the member writes its own scratch when it is not given), as MEMBER_FAMILY_QUERY 1 COVARIANCE writes them (gaussian_process/gp_member.mojo `_family_query`; lane M-GP)", "inputs": ["X:F32[n,d]"],
          "outputs": [{"name": "cov", "dtype": "F32", "shape": "[n,n]", "doc": "The posterior covariance k(X, X) - V^T V, exactly symmetric and not clamped."},
                      {"name": "mean", "dtype": "F32", "shape": "[n]", "doc": "The predictive mean, from the same query."}]},
-        {"name": "sample_y", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,s]", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessRegressor.sample_y is not served yet (its n_samples and random_state keywords: a GP query keyword method)"},
+        {"name": "sample_y", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n,s]",
+         "note": "lane M-GP: the keywords pack the member's option words (gaussian_process/gp_member.mojo `_family_query`, SAMPLE: word 0 n_samples, words 1-2 random_state's two 32-bit halves); checked in the door's order (bindings/gpr_member_public_door.mojo `_gpr_sample_y`: n_samples, then random_state, then X); n_samples < 1 is refused by the provider in its words (gaussian_process/checks/sample_y.mojo). The output is s = n_samples wide: sized by the caller (the two-call protocol cannot size it: SIZE_UNKNOWN)",
+         "params": [
+          {"name": "n_samples", "type": "number", "default": 1, "pack": {"option": 0},
+           "kind_texts": ["", "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int", "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int", "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int", "TypeError: mojolearn GaussianProcessRegressor: n_samples must be an int"],
+           "stage": "call", "value": "int", "doc": "Number of joint draws."},
+          {"name": "random_state", "type": "number", "default": 0, "pack": {"split32": 1},
+           "min": {"value": 0, "inclusive": true, "text": "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)"},
+           "kind_texts": ["", "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)", "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)", "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)", "mojolearn GaussianProcessRegressor: sample_y needs random_state to be an int in [0, 2**64), got {repr}; it is the key of every draw (DEVIATION 2793)"],
+           "stage": "call", "value": "int", "doc": "Seed of the draws, an int in [0, 2**64)."}
+         ]},
         {"name": "log_marginal_likelihood", "op": "PREDICT", "query": 3, "inputs": [], "output": "F64", "c_pending": "NotImplementedError: mojolearn core C API: GaussianProcessRegressor.log_marginal_likelihood is not served yet (its theta argument: a GP query keyword method)"},
         {"name": "score", "op": "SCORE", "score": "r2", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
       ],

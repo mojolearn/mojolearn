@@ -946,19 +946,49 @@ def _family_query(slot: _Slot, call: _Call) raises:
             slot[].kernel.view(), slot[].info, normalize, slot[].y_std, slot[].y_mean))
         _ = len(mean_scratch)  # written by the request through `mean_address`: named again past it
         return
+    # Two forms of the same request (one body below). THE DOOR'S: n in `call.classes`, the seed's two 32-bit halves
+    # in `y` (a host int64 1 x 2 view). THE C PATH'S (lane M-GP; core/member_host_door.mojo `member_host_call`): the
+    # method's keywords as its option words (gp.json sample_y: word 0 n_samples, words 1-2 random_state split in two
+    # 32-bit halves, SPLIT32), with MEMBER_FIT_OPTIONS; a C call given no keyword carries no option words and no y:
+    # the keywords' defaults, n_samples=1 and random_state=0 (gp.json sample_y, as Python's signature,
+    # bindings/mojolearn/_gp_impl.py sample_y)
     var n = call[].classes
-    _dense(call[].dst, MEMBER_F32, "the sample output")
-    if call[].dst.rows * call[].dst.cols < max(q * n, 1):
-        raise Error("ValueError: the sample output holds max(1, rows * n_samples) values")
-    _dense(call[].y, MEMBER_I64, "the seed words")
-    if call[].y.rows * call[].y.cols != 2:
-        raise Error("member ABI: a Gp sample_y seed is two int64 words (low, high)")
-    var seed = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+    var seed_low = 0
+    var seed_high = 0
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+        if call[].param_count < 3 or not call[].params:
+            raise Error("member ABI: a Gp sample_y call takes three option words (n_samples, seed low, seed high)")
+        var words = _F64P(unsafe_from_address=call[].params)
+        n = Int(words[0])
+        seed_low = Int(words[1])
+        seed_high = Int(words[2])
+    elif call[].y.given():
+        _dense(call[].y, MEMBER_I64, "the seed words")
+        if call[].y.rows * call[].y.cols != 2:
+            raise Error("member ABI: a Gp sample_y seed is two int64 words (low, high)")
+        var seed = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+        seed_low = Int(seed[0])
+        seed_high = Int(seed[1])
+    else:
+        n = 1
+    # Never a zero-length destination: n_samples < 1 still addresses one real word, so the provider refuses it in
+    # its own words (gaussian_process/checks/sample_y.mojo `gp_sample_y_validate`), as the door's 1-word buffer does
+    # (a C caller then has no output to give)
+    var one = List[Float32]()
+    var destination = call[].dst.data
+    if q * n >= 1:
+        _dense(call[].dst, MEMBER_F32, "the sample output")
+        if call[].dst.rows * call[].dst.cols < q * n:
+            raise Error("ValueError: the sample output holds max(1, rows * n_samples) values")
+    else:
+        one = List[Float32](length=1, fill=Float32(0))
+        destination = Int(one.unsafe_ptr())
     if (route.flags & GP_CAP_SAMPLE) == 0:
         raise Error("ImportError: the connected GP provider does not support gpr_sample_y")
     _ = driver.gpr_sample(GPRSampleRequest(training, Int(slot[].factor.unsafe_ptr()),
-        Int(slot[].dual.unsafe_ptr()), call[].x.data, call[].dst.data, slot[].rows, d, q, slot[].kernel.view(),
-        slot[].info, n, Int(seed[0]), Int(seed[1]), normalize, slot[].y_std, slot[].y_mean))
+        Int(slot[].dual.unsafe_ptr()), call[].x.data, destination, slot[].rows, d, q, slot[].kernel.view(),
+        slot[].info, n, seed_low, seed_high, normalize, slot[].y_std, slot[].y_mean))
+    _ = len(one)  # the provider's destination when n_samples < 1: named again past the request
 
 
 def _own_views(slot: _Slot):
