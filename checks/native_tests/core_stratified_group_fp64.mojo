@@ -18,7 +18,8 @@ descending class-count deviation (stable), each placed in the fold whose
 mean per-class deviation of the normalized fold distribution is smallest,
 a score within np.isclose of the best (rtol 1e-5, atol 1e-8) taken when its
 fold is smaller, then the lower fold; every deviation sums squares rounded
-on their own (`pinned_mul_f64`, never fused) in binary64.
+on their own (`pinned_mul_f64`, never fused) in binary64, summed along the class axis in NumPy's pairwise order
+and along the fold axis ascending (audit-o1, 2026-12-05).
 
 Cases (fixture, rows, groups, folds): (base, 600, 23, 3), (wide, 600, 23,
 3), (ties, 600, 23, 3), (hashed, 600, 23, 3), (base, 577, 17, 4), (base,
@@ -103,15 +104,61 @@ def first_seen(labels: List[Int32]) -> Tuple[List[Int32], Int]:
     return (out^, len(rank))
 
 
-def _deviation(values: List[Float64]) -> Float64:
+def _np_sum(values: List[Float64]) -> Float64:
+    """NumPy's contiguous float64 sum (its pairwise order, written here on its own): an ascending chain below 8
+    values, eight running sums over blocks of 8 up to 128 then the tail, halves at a multiple of 8 above."""
+    var n = len(values)
+    if n < 8:
+        var res = Float64(-0.0)
+        for v in values:
+            res += v
+        return res
+    if n <= 128:
+        var r = List[Float64](length=8, fill=0)
+        for j in range(8):
+            r[j] = values[j]
+        var i = 8
+        while i < n - (n % 8):
+            for j in range(8):
+                r[j] += values[i + j]
+            i += 8
+        var res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]))
+        while i < n:
+            res += values[i]
+            i += 1
+        return res
+    var half = n // 2
+    half -= half % 8
+    var left = List[Float64]()
+    var right = List[Float64]()
+    for i in range(n):
+        if i < half:
+            left.append(values[i])
+        else:
+            right.append(values[i])
+    return _np_sum(left) + _np_sum(right)
+
+
+def _deviation(values: List[Float64], contiguous: Bool) -> Float64:
+    """np.std of `values`: along a contiguous axis (a row over the classes) NumPy's pairwise sums, along a
+    strided one (a column over the folds) the ascending chain."""
     var mean = Float64(0)
-    for v in values:
-        mean += v
+    if contiguous:
+        mean = _np_sum(values)
+    else:
+        for v in values:
+            mean += v
     mean = mean / Float64(len(values))
-    var total = Float64(0)
+    var squares = List[Float64]()
     for v in values:
         var delta = v - mean
-        total = total + pinned_mul_f64(delta, delta)
+        squares.append(pinned_mul_f64(delta, delta))
+    var total = Float64(0)
+    if contiguous:
+        total = _np_sum(squares)
+    else:
+        for q in squares:
+            total = total + q
     return sqrt(total / Float64(len(values)))
 
 
@@ -129,7 +176,7 @@ def oracle_plan(enc: List[Int32], k: Int, groups: List[Int32], m: Int, folds: In
         var row = List[Float64](length=k, fill=0)
         for c in range(k):
             row[c] = Float64(table[g * k + c])
-        dev[g] = _deviation(row)
+        dev[g] = _deviation(row, True)
     # stable sort by -deviation (insertion sort keeps equal keys in order)
     var order = List[Int](length=m, fill=0)
     for g in range(m):
@@ -149,14 +196,14 @@ def oracle_plan(enc: List[Int32], k: Int, groups: List[Int32], m: Int, folds: In
         var best = -1
         var best_score = Float64(0)
         for f in range(folds):
-            var score = Float64(0)
+            var per_class = List[Float64](length=k, fill=0)
             for c in range(k):
                 var col = List[Float64](length=folds, fill=0)
                 for j in range(folds):
                     var v = distribution[j * k + c] + (table[g * k + c] if j == f else 0)
                     col[j] = Float64(v) / Float64(counts[c])
-                score += _deviation(col)
-            score = score / Float64(k)
+                per_class[c] = _deviation(col, False)
+            var score = _np_sum(per_class) / Float64(k)
             var close = best >= 0 and abs(score - best_score) <= 1e-8 + 1e-5 * abs(best_score)
             if best < 0 or score < best_score or (close and sizes[f] < sizes[best]):
                 best = f

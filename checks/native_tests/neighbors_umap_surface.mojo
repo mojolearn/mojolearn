@@ -15,9 +15,9 @@ legacy tail for default rates, the rates tail otherwise. The words are the
 public parameters as `umap_parameters_fields` packs them (euclidean is
 extras (-1, 2.0, 0.0, 0.0)).
 
-Inputs, options and the pinned IDENTICAL layout words are the originals; the
-pixi tasks build with `MOJOLEARN_NUMERIC_IDENTICAL=1`, so the IDENTICAL-only
-pins and repeat checks are unconditional here. The public storage, dtype,
+Inputs and options are the originals; the layout pins of the older version are
+replaced by version-free properties (see `nearest_kept`); the pixi tasks build
+with `MOJOLEARN_NUMERIC_IDENTICAL=1`, so the repeat checks are unconditional here. The public storage, dtype,
 input conversion, snapshot, training-shortcut and refit-guard checks stay in
 Python.
 """
@@ -49,34 +49,63 @@ def _f(values: List[Float32]) -> Int:
     return Int(values.unsafe_ptr())
 
 
-def layout_bits() -> List[UInt32]:
-    """LAYOUT_BITS of test_umap_surface.py (8 x 2)."""
-    var bits: List[UInt32] = [
-        3245070096, 1074042411, 3228888279, 3239233640,
-        3237928427, 3203993724, 3215931591, 1091897539,
-        1068472091, 1091895758, 1090606104, 3207501378,
-        1092535950, 3235377189, 1091864365, 3227045188,
-    ]
-    return bits^
+# The layout pins (LAYOUT_BITS, BROADER_LAYOUT_BITS of test_umap_surface.py) were words of an OLDER version's layout;
+# AGENTS.md "Identity and bits": nothing is compared with an older version's bits (audit-o1, 2026-12-05: at
+# 17abe8ac9f 15 of 16 and 46 of 48 words had moved by a few ulps). They are replaced by version-free properties that
+# a real defect still fails: the extent, finiteness, two fits with one seed giving the same words, and the local
+# neighbourhoods the reference documents UMAP to keep (umap-learn: n_neighbors balances local structure), at
+# bounds with their numerical reason below. Cross-vendor sameness is the release's one verification.
 
 
-def broader_layout_bits() -> List[UInt32]:
-    """BROADER_LAYOUT_BITS of test_umap_surface.py (16 x 3)."""
-    var bits: List[UInt32] = [
-        3226497000, 1086260798, 3227178554, 1036433928,
-        1089708114, 3216624924, 1082121456, 1082849697,
-        3221162157, 3238030912, 3230010965, 3201815628,
-        1069619814, 1091856905, 3196772973, 3238703680,
-        3227506494, 3205232299, 1062341195, 1091962546,
-        3206499019, 1085703294, 3229833468, 1071493997,
-        3236548473, 3229965506, 1050597661, 1086962268,
-        3219069631, 3204773181, 3235819480, 3232328914,
-        3168001690, 1082114376, 3219719040, 1059509553,
-        1089551540, 3231064605, 1052606071, 3225822990,
-        1074975858, 1093105335, 1088974209, 3224322712,
-        3203895133, 3223456848, 1081193635, 1092231415,
-    ]
-    return bits^
+def _dist2(p: List[Float32], i: Int, j: Int, dim: Int) -> Float64:
+    var s = Float64(0)
+    for c in range(dim):
+        var e = Float64(p[i * dim + c]) - Float64(p[j * dim + c])
+        s += e * e
+    return s
+
+
+def _order(p: List[Float32], i: Int, n: Int, dim: Int) -> List[Int]:
+    """The other points by ascending distance from point i (ties to the lower index)."""
+    var o = List[Int]()
+    for j in range(n):
+        if j != i:
+            o.append(j)
+    for a in range(1, len(o)):  # insertion sort: n is at most 16
+        var v = o[a]
+        var b = a - 1
+        while b >= 0 and (_dist2(p, i, o[b], dim) > _dist2(p, i, v, dim)
+                          or (_dist2(p, i, o[b], dim) == _dist2(p, i, v, dim) and o[b] > v)):
+            o[b + 1] = o[b]
+            b -= 1
+        o[b + 1] = v
+    return o^
+
+
+def nearest_kept(x: List[Float32], d: Int, layout: List[Float32], m: Int, n: Int, k: Int) -> Int:
+    """How many points' nearest neighbour in the layout is among their k nearest in the input."""
+    var kept = 0
+    for i in range(n):
+        var near = _order(layout, i, n, m)[0]
+        var inside = _order(x, i, n, d)
+        for r in range(k):
+            if inside[r] == near:
+                kept += 1
+    return kept
+
+
+def trustworthiness(x: List[Float32], d: Int, layout: List[Float32], m: Int, n: Int, k: Int) -> Float64:
+    """scikit-learn's sklearn.manifold.trustworthiness (euclidean): 1 - 2 / (n k (2n - 3k - 1)) times the sum, over
+    each point's k nearest in the layout, of max(0, input rank - k)."""
+    var penalty = 0
+    for i in range(n):
+        var inside = _order(x, i, n, d)
+        var near = _order(layout, i, n, m)
+        for r in range(k):
+            for q in range(n - 1):
+                if inside[q] == near[r]:
+                    penalty += max(0, q + 1 - k)
+    return 1.0 - 2.0 / Float64(n * k * (2 * n - 3 * k - 1)) * Float64(penalty)
 
 
 def surface_x() -> List[Float32]:
@@ -139,13 +168,15 @@ def case_public_layout(entry: NativeDescriptorCall) raises:
     var x = surface_x()
     var cfg = config(3, 2, 4, 19)
     var layout = fit(entry, x, 8, 1, cfg)
+    require(len(layout) == 16, "public layout: (8, 2) layout")
     finite(layout, "public layout")
-    var pins = layout_bits()
-    var moved = 0
-    for i in range(16):
-        moved += Int(bitcast[DType.uint32](layout[i]) != pins[i])
-    require(moved == 0, "public layout: " + String(moved) + " words differ from LAYOUT_BITS; words: "
-            + _words_text(layout, 16))
+    # Neighbourhoods kept: each point's nearest layout neighbour among its n_neighbors = 3 nearest inputs for at
+    # least 6 of the 8 points. The last pinned layout kept 7 of 8 (and 17abe8ac9f's, a few ulps from it, the same);
+    # a layout blind to the k-NN graph keeps each with chance 3 / 7, about 3.4 of 8, and 6 or more with chance
+    # under 5 %.
+    var kept = nearest_kept(x, 1, layout, 2, 8, 3)
+    require(kept >= 6, "public layout: " + String(kept) + " of 8 points keep their nearest neighbour among the 3 "
+            + "nearest inputs (at least 6); words: " + _words_text(layout, 16))
     var again = fit(entry, x, 8, 1, cfg)
     require(same_bits(layout, again), "public layout: a second fit moved the bits")
     _ = x^
@@ -186,11 +217,11 @@ def case_profile(entry: NativeDescriptorCall, profile: Int) raises:
         high = max(high, v)
     require(high - low > 0.0, tag + ": the layout spans a positive range")
     if cfg.n_components == 3:
-        var pins = broader_layout_bits()
-        var moved = 0
-        for i in range(48):
-            moved += Int(bitcast[DType.uint32](layout[i]) != pins[i])
-        require(moved == 0, tag + ": " + String(moved) + " words differ from BROADER_LAYOUT_BITS; words: "
+        # Trustworthiness at k = n_neighbors = 5 at least 0.75: the last pinned layout of this profile scored 0.902
+        # (0.932 at k = 3); a layout blind to the graph scores about 0.5 on 16 points (the penalty of a random
+        # neighbour is its mean excess rank), so 0.75 fails it with a margin either side.
+        var trust = trustworthiness(x, 3, layout, 3, 16, 5)
+        require(trust >= 0.75, tag + ": trustworthiness at k 5 is " + String(trust) + " (at least 0.75); words: "
                 + _words_text(layout, 48))
     var again = fit(entry, x, 16, 3, cfg)
     require(same_bits(layout, again), tag + ": a second fit moved the bits")

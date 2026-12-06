@@ -901,14 +901,36 @@ def msel_plan_strat_group(route: MselSplitRoute, n: Int, labels: MselCodes, form
         _ = msel_group_class_counts_res(route.helpers, held.id, n, width, groups.address, m, enc.rank_address(),
                                         n_classes, Int(dist.unsafe_ptr()))
     _ = held^  # the stored codes are released here
+    # scikit-learn 1.9.1 numbers the classes by np.unique (sorted labels); the table's columns come in first-seen
+    # order. With sorted-order codes (ALIGNED, SORTED) the code order IS np.unique's order, so the columns are put
+    # in ascending code order (a host pass over m x classes words, once per split): the plan's sums over the class
+    # axis then run in scikit-learn's order (audit-o1, 2026-12-05; it summed in first-seen order, which can move the
+    # last bit of a group's deviation and with it the stable order of tied groups). FIRST_SEEN codes carry no
+    # label order: they keep the first-seen columns.
+    if form != MSEL_LABELS_FIRST_SEEN and len(enc.rank) > 0 and n_classes > 1 and m >= 1:
+        var columns = List[Int](capacity=n_classes)
+        for code in range(enc.width):  # driver-loop: over class codes
+            var r = Int(enc.rank[code])
+            if r < n_classes:
+                columns.append(r)
+        if len(columns) == n_classes:
+            var sorted_dist = List[Int64](length=m * n_classes, fill=0)
+            for g in range(m):  # driver-loop: over groups (a group x class table, not rows)
+                for c in range(n_classes):
+                    sorted_dist[g * n_classes + c] = dist[g * n_classes + columns[c]]
+            dist = sorted_dist^
     _ = enc  # the rank address above is not an owner
     var bad = strat_group_plan_i32(Int(dist.unsafe_ptr()), perm, Int(to_fold.unsafe_ptr()),  # cpu-route: sequential greedy fold plan over groups, not rows
                                    Int(plan.sizes64.unsafe_ptr()), n_classes, m, k)
     _ = dist  # the addresses above are not owners
     _ = drawn
-    if bad != 0:
+    if bad == 1:
         raise Error("n_splits=" + String(k) + " cannot be greater than the number of members in "
                     + "each class.")
+    if bad == 2:
+        # scikit-learn 1.9.1 StratifiedGroupKFold refuses it after the class check (GroupKFold's words)
+        raise Error("Cannot have number of splits n_splits=" + String(k) + " greater than the "
+                    + "number of groups: " + String(m) + ".")
     _plan_by_fold(route, plan, groups, to_fold, k)
     return plan^
 
