@@ -473,6 +473,8 @@ type Estimator interface {
 
 // Nested is an estimator value. The core copies its settings (and its fitted state, for a prefit estimator)
 // when the estimator that takes it is made: a later change of e does not reach it, and e may be closed at once.
+// The core reads e's state during that one call, so e is not fitted or closed by another goroutine meanwhile (the
+// library uses a state from one thread at a time).
 func Nested(e Estimator) Value {
 	if e == nil {
 		return None()
@@ -566,6 +568,10 @@ func Keyword(key string, v Value) CallOption { return CallOption{key: key, value
 func SampleWeight(w Array) CallOption { return CallOption{weight: w, isW: true} }
 
 // packed is the C form of n named values for one call: C strings freed and buffers unpinned by free.
+//
+// models holds every nested estimator whose handle the values carry, until free (deferred after the C call): a
+// handle is a plain integer, so without it a nested model the caller no longer references could be finalized (its
+// state freed) between pack and the call that reads the handle.
 type packed struct {
 	keys     []*C.char
 	kinds    []C.int64_t
@@ -577,6 +583,7 @@ type packed struct {
 	words    [][]C.int64_t
 	lists    bool
 	strs     []*C.char
+	models   []*Model
 	pin      runtime.Pinner
 }
 
@@ -616,6 +623,7 @@ func pack(keys []string, values []Value) (*packed, error) {
 				return nil, err
 			}
 			p.integers[i] = C.int64_t(h)
+			p.models = append(p.models, v.model)
 		case C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
 			if err := p.list(i, v.items); err != nil {
 				p.free()
@@ -649,6 +657,7 @@ func (p *packed) list(i int, items []ListItem) error {
 			return err
 		}
 		words[k] = C.int64_t(h)
+		p.models = append(p.models, it.model)
 	}
 	if named != 0 && named != len(items) {
 		return newError("TypeError", "mojolearn: a list of estimators is all (name, estimator) pairs or all "+
@@ -674,6 +683,7 @@ func (p *packed) free() {
 		C.free(unsafe.Pointer(s))
 	}
 	p.strs = nil
+	p.models = nil
 }
 
 func (p *packed) n() C.int64_t {
