@@ -196,7 +196,13 @@ def meta_nested_of_state(entry: MemberStatePtr) raises -> MetaNested:
             + "core library; a meta-estimator takes nested estimators made by its own library ("
             + member_route_column_name() + ")")
     plan.kind = entry[].plan.kind
-    plan.params = entry[].record.words.copy()
+    if family == MEMBER_FAMILY_ENSEMBLE:
+        # a META state's owner keeps its admitted plan, six words and all (`meta_admit_plan`; its free reads them:
+        # `meta_admit_release(entry.plan)`)
+        plan.params = entry[].plan.params.copy()
+    else:
+        # a leaf state's construction words: the schema's words after `member_route_words`, what its NEW read
+        plan.params = entry[].record.words.copy()
     plan.classes = 0
     _family_union(plan)
     var nested = MetaNested(plan^, entry[].record.mask)

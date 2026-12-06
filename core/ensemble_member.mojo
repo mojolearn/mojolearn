@@ -748,7 +748,11 @@ def meta_plan_clone(handle: Int) raises -> Int:
             var sources = _plan_nested_meta(current)
             for j in range(len(sources) // 2):  # small-loop(this entry's nested META plans)
                 var copy = _plan_clone_one(sources[2 * j + 1])
-                _plan_own_nested(current, sources[2 * j], copy)
+                try:
+                    _plan_own_nested(current, sources[2 * j], copy)
+                except error:
+                    meta_plan_release(copy)  # not owned by any copy yet
+                    raise error^
                 pending.append(copy)
     except error:
         meta_plan_release(root)  # with every copy made so far (each is owned by its parent copy)
