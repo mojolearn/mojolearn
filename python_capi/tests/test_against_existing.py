@@ -22,7 +22,9 @@ OP_FIT = 3  # capi/mojolearn_core.h MOJOLEARN_OP_FIT
 
 # (estimator or "*", output or attribute name) -> the recorded defect that makes the old package differ
 KNOWN = {
-    ("*", "digest_"): "P34: digest_ and the C digest hash different fields (one digest: lane M-DIGEST)",
+    ("*", "digest_"): "P34: the digest is the core's (Andrew, 2026-12-06; lane M-DIGEST, core/member_digest.mojo); the "
+                      "existing package's digest_ switches to it in the Python pass",
+    ("*", "training_digest_"): "P34: as digest_ (the core's training digest)",
     ("EllipticEnvelope", "score_samples"): "P43: the old package returns float32 where it documents float64",
     ("EllipticEnvelope", "decision_function"): "P43: the old package returns float32 where it documents float64",
     ("GaussianRandomProjection", "inverse_transform"): "P36: the pseudo-inverse is computed in core for both "
@@ -53,8 +55,10 @@ def as_array(v):
     return v if isinstance(v, (int, float, bool, str, list)) or v is None else np.asarray(v)
 
 
-def assert_same(est, name, a, b):
-    """Equal bytes: the same dtype, shape and elements (a scalar by its value, NaN equal to NaN)."""
+def assert_same(est, name, a, b, known_found):
+    """Equal bytes: the same dtype, shape and elements (a scalar by its value, NaN equal to NaN). A difference by a
+    recorded defect is collected in `known_found` (the test goes on comparing every other output and skips with the
+    reasons at the end, so a known difference never hides an unknown one); any other difference fails at once."""
     a, b = as_array(a), as_array(b)
     if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
         same = a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes()
@@ -68,7 +72,8 @@ def assert_same(est, name, a, b):
     if not same:
         why = known(est, name)
         if why:
-            pytest.skip("%s.%s differs from the old package by a recorded defect: %s" % (est, name, why))
+            known_found.append("%s.%s: %s" % (est, name, why))
+            return
         raise AssertionError("%s.%s differs from the old package (generated adapter vs old: %s)" % (est, name, detail))
 
 
@@ -94,6 +99,7 @@ def test_same_bytes_as_the_existing_package(case):
     else:
         new.fit(X, y)
         ref.fit(X, y)
+    found = []
     for slot in gen._METHODS:
         if slot.estimator != est.encode("utf-8") or slot.op == OP_FIT or slot.op == rt.OP_PARTIAL_FIT:
             continue
@@ -102,14 +108,16 @@ def test_same_bytes_as_the_existing_package(case):
             continue
         if slot.output == rt._OUT["scalar"]:
             args = (X,) if y is None or not slot.takes_y else (X, y)
-            assert_same(est, name, getattr(new, name)(*args), getattr(ref, name)(*args))
+            assert_same(est, name, getattr(new, name)(*args), getattr(ref, name)(*args), found)
         elif slot.output == rt._OUT["rows"]:
-            assert_same(est, name, getattr(new, name)(X), getattr(ref, name)(X))
+            assert_same(est, name, getattr(new, name)(X), getattr(ref, name)(X), found)
     for attr in new_cls._ATTRIBUTE_NAMES:
         try:
             want = getattr(ref, attr)
         except AttributeError:
             continue
-        assert_same(est, attr, getattr(new, attr), want)
+        assert_same(est, attr, getattr(new, attr), want, found)
     if case["digest"] and ml.column()["numeric_mode"] == "identical" and hasattr(ref, "digest_"):
-        assert_same(est, "digest_", new.fitted_digest(), ref.digest_)
+        assert_same(est, "digest_", new.fitted_digest(), ref.digest_, found)
+    if found:
+        pytest.skip("differs from the old package only by recorded defects: %s" % "; ".join(found))
