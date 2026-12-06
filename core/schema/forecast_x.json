@@ -1,0 +1,339 @@
+{
+  "family": "FORECAST_X",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane P3-N-FCST (docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, row N-FCST of 7.1): the member is sequence/forecast_x_member.mojo, the route tsa/forecast_x_rows.mojo. Croston: bindings/mojolearn/_x_sequence_croston.py `_Croston.__init__(alias=None, numeric_mode=None)`, bindings/forecast_initialize_pyapi_pack.mojo:36-42 (every argument a native scalar), bindings/xseq_forecast_native_door.mojo `_croston_fit` / `_croston_predict` / `_forecast_operation` / `xseq_forecast` (the fitted guard before predict). GARCH: _x_sequence_garch.py `GARCH.__init__(p=1, o=0, q=1, mean='Constant', dist='normal', power=2.0, numeric_mode=None, device=None)`, forecast_initialize_pyapi_pack.mojo:71-94, xseq_forecast_native_door.mojo `_garch_fit` and the GARCH branch of `_forecast_operation`. VAR: _x_sequence_var.py `VAR.__init__(endog, exog=None, numeric_mode=None, device=None)`, `VAR.fit(maxlags=1, method='ols', ic=None, trend='c')` returning a VARResults whose attributes and `forecast(y, steps)` the C state answers; bindings/forecast_matrix_pyapi_door.mojo `_var_initialize` / `_var_fit` / `_var_publish` / `_var_forecast`. STL: _x_sequence_stl.py `STL.__init__(endog, period=None, seasonal=7, trend=None, low_pass=None, seasonal_deg=1, trend_deg=1, low_pass_deg=1, robust=False, seasonal_jump=1, trend_jump=1, low_pass_jump=1, numeric_mode=None, device=None)`, `STL.fit(inner_iter=None, outer_iter=None)` returning a DecomposeResult whose attributes the C state answers; forecast_matrix_pyapi_door.mojo `_stl_initialize` / `_stl_fit`. ExponentialSmoothing: bindings/mojolearn/_tsa_impl.py:511 (endog, *, seasonal='additive', seasonal_periods=2, start_periods=2, ts_num=1, eps=2.24e-3, initialization_method='estimated', device=None), bindings/tsa_hw_native_door.mojo (`_settings`, `hw_fit`, `hw_forecast`, `hw_predict`, `hw_score`, `hw_component`), bindings/tsa_public_native_door.mojo:298-306 (`__getattr__`). The constructor's `endog` is an ARRAY lent to every FIT (aux_lent, core/member_host_door.mojo `_aux_lend`). digest_ / training_digest_ are lane M-DIGEST's, save / load lane S1's, check / numeric_mode_used / vendor_used lane F9's, get_params / set_params the C library's (mojolearn_estimator_get_param / _set_params).",
+  "estimators": [
+    {
+      "name": "CrostonClassic",
+      "kind": 0,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_x_sequence_croston.py",
+      "doc": "Croston's method for intermittent demand.",
+      "init_from": "_Croston",
+      "signature": ["alias", "numeric_mode"],
+      "fit_missing_y": "TypeError: _Croston.fit() missing 1 required positional argument: 'y'",
+      "words": 1,
+      "fixed": {"0": 0.0},
+      "params": [
+        {"name": "alias", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str|None", "doc": "A display name for the model, stored as ``alias``."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self", "note": "y series x observations (a one-series Python y of shape (n_obs,) is one row); Python's X=None is refused when given (the member, in the door's words)."},
+        {"name": "predict", "op": "PREDICT", "inputs": [], "params": [
+          {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Forecast horizon, ``h >= 0``.", "note": "xseq_forecast_native_door.mojo `_setting(h)` then `xseq_int`; h < 0 is refused by the member through sequence/xseq_forecast_run.mojo `forecast_run_croston_check_h` (the door's own check)."},
+          {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."}
+        ], "output": "F32[s,h]", "output_key": "mean", "note": "lane P3-N-FCST: X-less (Python's X is Unused: a C X is ignored); dst series x h, sized by the caller from h."},
+        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "inputs": ["y:F32[s,o]"], "params": [
+          {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "fit", "value": "int", "doc": "Forecast horizon."},
+          {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."},
+          {"name": "fitted", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: croston: fitted values are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "In-sample fitted values are not supported; True raises NotImplementedError."}
+        ], "output": "F32[s,h]", "output_key": "mean", "note": "forecast(y, h) = fit(y).predict(h) in one mojolearn_member_fit with fit_output MOJOLEARN_OP_PREDICT (xseq_forecast_native_door.mojo `_forecast_operation`: Croston's X and X_future are ignored, so neither is a keyword; a C X is ignored too). Needs SHARED NEED 1 of p3-m-fcst-RESULT.md (the fit's keyword view by its fit_output)."}
+      ],
+      "attributes": [
+        {"name": "mean_", "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
+      ]
+    },
+    {
+      "name": "CrostonOptimized",
+      "kind": 1,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_x_sequence_croston.py",
+      "doc": "Croston's method with optimized smoothing parameters.",
+      "init_from": "_Croston",
+      "signature": ["alias", "numeric_mode"],
+      "fit_missing_y": "TypeError: _Croston.fit() missing 1 required positional argument: 'y'",
+      "words": 1,
+      "fixed": {"0": 1.0},
+      "params": [
+        {"name": "alias", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str|None", "doc": "A display name for the model, stored as ``alias``."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": [], "params": [
+          {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Forecast horizon, ``h >= 0``."},
+          {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."}
+        ], "output": "F32[s,h]", "output_key": "mean"},
+        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "inputs": ["y:F32[s,o]"], "params": [
+          {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "fit", "value": "int", "doc": "Forecast horizon."},
+          {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."},
+          {"name": "fitted", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: croston: fitted values are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "In-sample fitted values are not supported; True raises NotImplementedError."}
+        ], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "mean_", "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
+      ]
+    },
+    {
+      "name": "CrostonSBA",
+      "kind": 2,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_x_sequence_croston.py",
+      "doc": "Syntetos-Boylan approximation (SBA) of Croston's method.",
+      "init_from": "_Croston",
+      "signature": ["alias", "numeric_mode"],
+      "fit_missing_y": "TypeError: _Croston.fit() missing 1 required positional argument: 'y'",
+      "words": 1,
+      "fixed": {"0": 2.0},
+      "params": [
+        {"name": "alias", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str|None", "doc": "A display name for the model, stored as ``alias``."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"},
+        {"name": "predict", "op": "PREDICT", "inputs": [], "params": [
+          {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Forecast horizon, ``h >= 0``."},
+          {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."}
+        ], "output": "F32[s,h]", "output_key": "mean"},
+        {"name": "forecast", "op": "FIT", "fit_output": "PREDICT", "inputs": ["y:F32[s,o]"], "params": [
+          {"name": "h", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "fit", "value": "int", "doc": "Forecast horizon."},
+          {"name": "level", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: Croston: prediction intervals are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Prediction intervals are not supported; anything other than None raises NotImplementedError."},
+          {"name": "fitted", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: croston: fitted values are not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "In-sample fitted values are not supported; True raises NotImplementedError."}
+        ], "output": "F32[s,h]", "output_key": "mean"}
+      ],
+      "attributes": [
+        {"name": "mean_", "block": "FAMILY+1", "shape": "[s]", "dtype": "F32", "doc": "The fitted demand rate of each series; the point forecast."}
+      ]
+    },
+    {
+      "name": "GARCH",
+      "kind": 3,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_x_sequence_garch.py",
+      "doc": "GARCH(p, o, q) conditional volatility model with normal errors.",
+      "signature": ["p", "o", "q", "mean", "dist", "power", "numeric_mode", "device"],
+      "words": 5,
+      "fixed": {"0": 3.0},
+      "note": "NEW words: [0] kind 3, [1] p, [2] o, [3] q, [4] 1 mean 'Constant' / 0 'Zero'. The orders' joint rules (p, o, q >= 0 with at least one term; o > 0 needs p > 0) are the member's NEW, in the door's words (forecast_initialize_pyapi_pack.mojo:81-84). The Python door's private FAST stop words (`_fast_stall`, set only by the quality sweep's tooling) have no C form: the C fit runs without them, as a Python fit that never set them.",
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts. None uses this installation's device, ``\"cpu\"`` runs on the CPU and ``\"gpu\"`` requires a GPU installation."},
+        {"name": "mean", "type": "enum", "default": "Constant", "pack": {"word": 4}, "spellings": {"Constant": 1, "Zero": 0}, "enum_text": "NotImplementedError: GARCH: mean must be Constant or Zero", "kind_texts": ["NotImplementedError: GARCH: mean must be Constant or Zero", "NotImplementedError: GARCH: mean must be Constant or Zero", "NotImplementedError: GARCH: mean must be Constant or Zero", "", "NotImplementedError: GARCH: mean must be Constant or Zero", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Mean model: ``\"Constant\"`` or ``\"Zero\"``. Other arch mean models raise NotImplementedError."},
+        {"name": "dist", "type": "enum", "default": "normal", "spellings": {"normal": 0}, "enum_text": "NotImplementedError: GARCH: dist must be normal", "kind_texts": ["NotImplementedError: GARCH: dist must be normal", "NotImplementedError: GARCH: dist must be normal", "NotImplementedError: GARCH: dist must be normal", "", "NotImplementedError: GARCH: dist must be normal", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "str", "doc": "Error distribution; only ``\"normal\"`` is supported."},
+        {"name": "power", "type": "number", "default": 2.0, "min": {"value": 2.0, "inclusive": true, "text": "NotImplementedError: GARCH: power != 2 is not implemented"}, "max": {"value": 2.0, "inclusive": true, "text": "NotImplementedError: GARCH: power != 2 is not implemented"}, "kind_texts": ["", "", "NotImplementedError: GARCH: power != 2 is not implemented", "NotImplementedError: GARCH: power != 2 is not implemented", "NotImplementedError: GARCH: power != 2 is not implemented", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "float", "doc": "Only 2.0 is supported (TARCH / APARCH powers raise NotImplementedError).", "note": "Python's `args[5] == 2.0` (forecast_initialize_pyapi_pack.mojo:76): 2 and 2.0 pass, a bool or a str never equals 2.0."},
+        {"name": "p", "type": "number", "truncate": true, "default": 1, "pack": {"word": 1}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Order of the lagged squared innovations (ARCH terms)."},
+        {"name": "o", "type": "number", "truncate": true, "default": 0, "pack": {"word": 2}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Order of the asymmetric innovations; needs ``p > 0``."},
+        {"name": "q", "type": "number", "truncate": true, "default": 1, "pack": {"word": 3}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Order of the lagged conditional variance (GARCH terms)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "params": [
+          {"name": "horizon", "type": "number", "truncate": true, "default": 1, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "fit", "value": "int", "doc": "Variance forecast horizon computed alongside the fit (at least 1: a smaller value computes 1)."}
+        ], "output": "self", "note": "xseq_forecast_native_door.mojo `xseq_forecast` (`_setting(horizon)`) and `_garch_fit` (int(horizon), `forecast_run_garch_horizon`). y series x observations, finite, at least 10 observations (the RUN's own checks)."},
+        {"name": "forecast", "op": "PREDICT", "inputs": [], "params": [
+          {"name": "horizon", "type": "number", "truncate": true, "default": 1, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata", "TypeError: forecast settings require native scalar metadata"], "stage": "call", "value": "int", "doc": "Number of steps ahead. A horizon longer than the one computed at fit refits the stored series."}
+        ], "output": "F32[s,h]", "note": "The GARCH branch of `_forecast_operation`: the stored forecast's first `horizon` columns (Python's slice [:, :horizon]: 0 gives none, a negative value drops that many from the end); a longer horizon refits the stored series first. dst series x width, sized by the caller."}
+      ],
+      "attributes": [
+        {"name": "params_", "block": "FAMILY+1", "shape": "[s,c]", "dtype": "F32", "doc": "``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series."},
+        {"name": "conditional_volatility_", "block": "FAMILY+2", "shape": "[s,o]", "dtype": "F32", "doc": "Fitted conditional volatility."},
+        {"name": "loglikelihood_", "block": "FAMILY+3", "shape": "[s]", "dtype": "F32", "doc": "Maximized Gaussian log-likelihood per series."},
+        {"name": "n_iter_", "block": "FAMILY+4", "shape": "[s]", "dtype": "I64", "doc": "Nelder-Mead iterations used per series."}
+      ]
+    },
+    {
+      "name": "VAR",
+      "kind": 4,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_x_sequence_var.py",
+      "doc": "Vector autoregression estimated by OLS.",
+      "signature": ["endog", "exog", "numeric_mode", "device"],
+      "words": 1,
+      "fixed": {"0": 4.0},
+      "aux_lent": true,
+      "conformance_construct": {"endog": [[1, 2], [3, 1], [2, 4], [5, 2], [4, 6], [7, 3], [6, 8], [9, 4], [8, 10], [11, 5], [10, 12], [13, 6]]},
+      "note": "Python's VAR.fit returns a VARResults; the C state is fitted in place and answers VARResults' attributes (params, coefs, intercept, sigma_u, resid, fittedvalues, k_ar, k_trend, neqs, nobs, df_resid) and its forecast(y, steps). VARResults.endog is the constructor's endog (mojolearn_estimator_get_param). Python's VAR numeric_mode refusal words ('TypeError: numeric_mode requires an exact string or None', forecast_matrix_pyapi_door.mojo:73) are the C28 file-wide wording here (a Python-pass item, SCHEMA_READER_SPEC.md C28).",
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "exog", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: VAR: exog is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Exogenous variables are not supported; anything other than None raises NotImplementedError."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."},
+        {"name": "endog", "type": "array", "required": true, "default": null, "pack": {"aux": 0}, "kind_texts": ["ValueError: VAR: endog must be (n_obs, n_variables)", "ValueError: VAR: endog must be (n_obs, n_variables)", "ValueError: VAR: endog must be (n_obs, n_variables)", "ValueError: VAR: endog must be (n_obs, n_variables)", "ValueError: VAR: endog must be (n_obs, n_variables)"], "stage": "construct", "value": "array", "doc": "The multivariate series, (n_obs, n_variables), converted to float32 once.", "note": "lent to every FIT as the member's y (n_obs x n_variables); its shape is checked by the fit (the member, in the door's words)."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": [], "params": [
+          {"name": "maxlags", "type": "number", "truncate": true, "default": 1, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: AutoARIMA numeric settings require native scalar values"], "stage": "fit", "value": "int", "doc": "The lag order ``p`` (used as is; there is no order selection)."},
+          {"name": "method", "type": "enum", "default": "ols", "spellings": {"ols": 0}, "enum_text": "ValueError: VAR.fit: method must be 'ols'", "kind_texts": ["ValueError: VAR.fit: method must be 'ols'", "ValueError: VAR.fit: method must be 'ols'", "ValueError: VAR.fit: method must be 'ols'", "", "ValueError: VAR.fit: method must be 'ols'", "ValueError: VAR.fit: method must be 'ols'"], "stage": "fit", "value": "str", "doc": "Estimation method."},
+          {"name": "ic", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: VAR.fit: information-criterion order selection is not implemented", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "None", "doc": "Information-criterion order selection is not supported; anything other than None raises NotImplementedError."},
+          {"name": "trend", "type": "enum", "default": "c", "pack": {"option": 1}, "spellings": {"c": 1, "n": 0}, "enum_text": "NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented", "kind_texts": ["NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented", "NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented", "NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented", "", "NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented", "NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented"], "stage": "fit", "value": "str", "doc": "``\"c\"`` adds an intercept, ``\"n\"`` none."}
+        ], "output": "self", "note": "forecast_matrix_pyapi_door.mojo `_var_fit`; the lagged design's rank refusal (numpy's LinAlgError) and '0 <= maxlags < observations' are the member's, in the door's words."},
+        {"name": "forecast", "op": "PREDICT", "inputs": ["X:F32[n,k]"], "params": [
+          {"name": "steps", "type": "number", "truncate": true, "required": true, "default": null, "pack": {"option": 0}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: AutoARIMA numeric settings require native scalar values"], "stage": "call", "value": "int", "doc": "Number of steps to forecast."}
+        ], "output": "F32[t,k]", "note": "VARResults.forecast(y, steps) (forecast_matrix_pyapi_door.mojo `_var_forecast`): Python's history y is the call's X (rows x neqs, at least k_ar rows); dst steps x neqs, sized by the caller."}
+      ],
+      "attributes": [
+        {"name": "params", "block": "FAMILY+1", "shape": "[m,k]", "dtype": "F32", "doc": "Stacked coefficients: the intercept row (if any), then the lag coefficients, one column per equation."},
+        {"name": "coefs", "block": "FAMILY+2", "shape": "[q,k]", "dtype": "F32", "doc": "Lag coefficient matrices stacked: rows ``i * neqs .. (i + 1) * neqs - 1`` are ``coefs[i]``, which multiplies ``y[t - i - 1]``.", "note": "Python's (k_ar, neqs, neqs) array as (k_ar * neqs) x neqs (a member writes at most two axes)."},
+        {"name": "intercept", "block": "FAMILY+3", "shape": "[k]", "dtype": "F32", "doc": "Intercepts (zeros when ``trend=\"n\"``)."},
+        {"name": "sigma_u", "block": "FAMILY+4", "shape": "[k,k]", "dtype": "F32", "doc": "Residual covariance."},
+        {"name": "resid", "block": "FAMILY+5", "shape": "[t,k]", "dtype": "F32", "doc": "Residuals."},
+        {"name": "fittedvalues", "block": "FAMILY+6", "shape": "[t,k]", "dtype": "F32", "doc": "In-sample fitted values."},
+        {"name": "k_ar", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Lag order."},
+        {"name": "k_trend", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "1 with an intercept, 0 without."},
+        {"name": "neqs", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of variables."},
+        {"name": "nobs", "block": "SCALARS", "at": 5, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of observations used, ``n_obs - k_ar``."},
+        {"name": "df_resid", "block": "SCALARS", "at": 6, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Residual degrees of freedom."}
+      ]
+    },
+    {
+      "name": "STL",
+      "kind": 5,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_x_sequence_stl.py",
+      "doc": "Season-Trend decomposition using Loess.",
+      "signature": ["endog", "period", "seasonal", "trend", "low_pass", "seasonal_deg", "trend_deg", "low_pass_deg", "robust", "seasonal_jump", "trend_jump", "low_pass_jump", "numeric_mode", "device"],
+      "words": 15,
+      "fixed": {"0": 5.0},
+      "aux_lent": true,
+      "conformance_construct": {"endog": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10]], "period": 2},
+      "note": "NEW words: [0] kind 5, [1] period, [2] seasonal (as given: the default trend reads its float), [3] trend, [4] trend given, [5] low_pass, [6] low_pass given, [7] seasonal_deg, [8] trend_deg, [9] low_pass_deg, [10] robust, [11] seasonal_jump, [12] trend_jump, [13] low_pass_jump, [14] period given. The member's NEW applies the door's construction rules in its words and order (period required and >= 2, statsmodels' default trend and low-pass lengths, the degrees 0 or 1: sequence/forecast_x_member.mojo `_new_stl`). Python's STL.fit returns a DecomposeResult; the C state is fitted in place and answers observed, seasonal, trend, resid and weights (attributes, beside the constructor parameters seasonal and trend: mojolearn_estimator_get_param reads those).",
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the decomposition runs."},
+        {"name": "endog", "type": "array", "required": true, "default": null, "pack": {"aux": 0}, "kind_texts": ["ValueError: STL: endog must be (n_obs,) or (batch_size, n_obs)", "ValueError: STL: endog must be (n_obs,) or (batch_size, n_obs)", "ValueError: STL: endog must be (n_obs,) or (batch_size, n_obs)", "ValueError: STL: endog must be (n_obs,) or (batch_size, n_obs)", "ValueError: STL: endog must be (n_obs,) or (batch_size, n_obs)"], "stage": "construct", "value": "array", "doc": "The series, (n_obs,) or (batch_size, n_obs), converted to float32 once."},
+        {"name": "period", "type": "number", "truncate": true, "default": null, "none": 0.0, "pack": {"word": 1}, "none_flag_word": 14, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int|None", "doc": "Periodicity of the season, at least 2. Required: None raises ValueError."},
+        {"name": "seasonal", "type": "number", "default": 7, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Length of the seasonal smoother (odd).", "note": "packed as given (a float word): the default trend reads float(seasonal) (`_number`), the plan int(seasonal) (the member truncates)."},
+        {"name": "trend", "type": "number", "truncate": true, "default": null, "none": 0.0, "pack": {"word": 3}, "none_flag_word": 4, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int|None", "doc": "Length of the trend smoother. None uses statsmodels' default, the smallest odd integer at least ``1.5 * period / (1 - 1.5 / seasonal)``."},
+        {"name": "low_pass", "type": "number", "truncate": true, "default": null, "none": 0.0, "pack": {"word": 5}, "none_flag_word": 6, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int|None", "doc": "Length of the low-pass filter. None uses the smallest odd integer greater than ``period``."},
+        {"name": "seasonal_deg", "type": "number", "default": 1, "pack": {"word": 7}, "kind_texts": ["", "", "", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Degree of the seasonal Loess fit (0 constant, 1 linear)."},
+        {"name": "trend_deg", "type": "number", "default": 1, "pack": {"word": 8}, "kind_texts": ["", "", "", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Degree of the trend Loess fit (0 constant, 1 linear)."},
+        {"name": "low_pass_deg", "type": "number", "default": 1, "pack": {"word": 9}, "kind_texts": ["", "", "", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Degree of the low-pass Loess fit (0 constant, 1 linear)."},
+        {"name": "robust", "type": "truthy", "default": false, "pack": {"word": 10}, "kind_texts": ["", "", "", "", "", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "bool", "doc": "Use robust fitting with outer iterations and robustness weights."},
+        {"name": "seasonal_jump", "type": "number", "truncate": true, "default": 1, "pack": {"word": 11}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Evaluate the seasonal smoother every ``seasonal_jump`` points and interpolate between."},
+        {"name": "trend_jump", "type": "number", "truncate": true, "default": 1, "pack": {"word": 12}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Evaluate the trend smoother every ``trend_jump`` points and interpolate between."},
+        {"name": "low_pass_jump", "type": "number", "truncate": true, "default": 1, "pack": {"word": 13}, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: AutoARIMA numeric settings require native scalar values", "TypeError: forecast constructor settings require native scalar values"], "stage": "construct", "value": "int", "doc": "Evaluate the low-pass filter every ``low_pass_jump`` points and interpolate between."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", "", "TypeError: forecast constructor settings require native scalar values"], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": [], "params": [
+          {"name": "inner_iter", "type": "number", "truncate": true, "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "", "TypeError: AutoARIMA numeric settings require native scalar values"], "stage": "fit", "value": "int|None", "doc": "Inner loop iterations. None uses 2 when ``robust`` and 5 otherwise."},
+          {"name": "outer_iter", "type": "number", "truncate": true, "default": null, "none": 0.0, "pack": {"option": 2}, "none_flag_word": 3, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "", "TypeError: AutoARIMA numeric settings require native scalar values"], "stage": "fit", "value": "int|None", "doc": "Outer (robustness) iterations. None uses 15 when ``robust`` and 0 otherwise."}
+        ], "output": "self", "note": "forecast_matrix_pyapi_door.mojo `_stl_fit`: the plan words in its order, one XS_STL."}
+      ],
+      "attributes": [
+        {"name": "observed", "block": "FAMILY", "shape": "[s,o]", "dtype": "F32", "doc": "The input series (DecomposeResult.observed)."},
+        {"name": "seasonal", "block": "FAMILY+1", "shape": "[s,o]", "dtype": "F32", "doc": "The seasonal component (DecomposeResult.seasonal)."},
+        {"name": "trend", "block": "FAMILY+2", "shape": "[s,o]", "dtype": "F32", "doc": "The trend component (DecomposeResult.trend)."},
+        {"name": "resid", "block": "FAMILY+3", "shape": "[s,o]", "dtype": "F32", "doc": "The residual component (DecomposeResult.resid)."},
+        {"name": "weights", "block": "FAMILY+4", "shape": "[s,o]", "dtype": "F32", "doc": "The robustness weights (DecomposeResult.weights)."},
+        {"name": "config", "c_pending": "AttributeError: mojolearn core C API: STL.config is not served (a dict of the constructor's settings: read each with mojolearn_estimator_get_param)", "shape": "scalar", "dtype": "F64", "doc": "The decomposition settings as a dict."}
+      ]
+    },
+    {
+      "name": "ExponentialSmoothing",
+      "kind": 6,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_tsa_impl.py",
+      "doc": "Holt-Winters exponential smoothing for a batch of seasonal series.",
+      "signature": ["endog", "*", "seasonal", "seasonal_periods", "start_periods", "ts_num", "eps", "initialization_method", "device"],
+      "words": 7,
+      "fixed": {"0": 6.0},
+      "aux_lent": true,
+      "conformance_construct": {"endog": [[3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10]]},
+      "note": "NEW words: [0] kind 6, [1] seasonal (holtwinters_params.mojo SEASONAL_ADDITIVE 0 / MULTIPLICATIVE 1), [2] seasonal_periods, [3] start_periods, [4] ts_num, [5] eps, [6] initialization_method (1 estimated, 0 heuristic / cuml: _tsa_impl.py:117 _HW_INIT_CODES). The params are listed in the door's check order (`_settings`: device first, then ts_num, seasonal_periods, start_periods, seasonal, initialization_method, eps). cuML's constraints (ts_num >= 1, seasonal_periods >= 2, start_periods >= 2, seasonal_periods >= start_periods, eps > 0, n >= start_periods * seasonal_periods) are the fit kernel's, in its words.",
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "ts_num", "type": "number", "default": 1, "pack": {"word": 4}, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: ts_num must be int", "TypeError: mojolearn ExponentialSmoothing: ts_num must be int", "TypeError: mojolearn ExponentialSmoothing: ts_num must be int", "TypeError: mojolearn ExponentialSmoothing: ts_num must be int", "TypeError: mojolearn ExponentialSmoothing: ts_num must be int"], "stage": "construct", "value": "int", "doc": "Number of series; must match ``endog``."},
+        {"name": "seasonal_periods", "type": "number", "default": 2, "pack": {"word": 2}, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: seasonal_periods must be int", "TypeError: mojolearn ExponentialSmoothing: seasonal_periods must be int", "TypeError: mojolearn ExponentialSmoothing: seasonal_periods must be int", "TypeError: mojolearn ExponentialSmoothing: seasonal_periods must be int", "TypeError: mojolearn ExponentialSmoothing: seasonal_periods must be int"], "stage": "construct", "value": "int", "doc": "Season length, at least 2."},
+        {"name": "start_periods", "type": "number", "default": 2, "pack": {"word": 3}, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: start_periods must be int", "TypeError: mojolearn ExponentialSmoothing: start_periods must be int", "TypeError: mojolearn ExponentialSmoothing: start_periods must be int", "TypeError: mojolearn ExponentialSmoothing: start_periods must be int", "TypeError: mojolearn ExponentialSmoothing: start_periods must be int"], "stage": "construct", "value": "int", "doc": "Seasons used to seed the initial states, between 2 and ``seasonal_periods``."},
+        {"name": "seasonal", "type": "enum", "default": "additive", "pack": {"word": 1}, "spellings": {"additive": 0, "add": 0, "multiplicative": 1, "mul": 1}, "enum_text": "ValueError: mojolearn ExponentialSmoothing: seasonal must be additive/add or multiplicative/mul", "kind_texts": ["TypeError: mojolearn ExponentialSmoothing: seasonal must be a native string", "TypeError: mojolearn ExponentialSmoothing: seasonal must be a native string", "TypeError: mojolearn ExponentialSmoothing: seasonal must be a native string", "", "TypeError: mojolearn ExponentialSmoothing: seasonal must be a native string", "TypeError: mojolearn ExponentialSmoothing: seasonal must be a native string"], "stage": "construct", "value": "str", "doc": "Seasonal component type."},
+        {"name": "initialization_method", "type": "enum", "default": "estimated", "pack": {"word": 6}, "spellings": {"estimated": 1, "heuristic": 0, "cuml": 0}, "enum_text": "ValueError: mojolearn ExponentialSmoothing: initialization_method must be estimated, heuristic or cuml", "kind_texts": ["ValueError: mojolearn ExponentialSmoothing: initialization_method must be estimated, heuristic or cuml", "ValueError: mojolearn ExponentialSmoothing: initialization_method must be estimated, heuristic or cuml", "ValueError: mojolearn ExponentialSmoothing: initialization_method must be estimated, heuristic or cuml", "", "ValueError: mojolearn ExponentialSmoothing: initialization_method must be estimated, heuristic or cuml", "ValueError: mojolearn ExponentialSmoothing: initialization_method must be estimated, heuristic or cuml"], "stage": "construct", "value": "str", "doc": "How initial states are found: ``\"estimated\"`` (jointly with the smoothing parameters) or ``\"heuristic\"`` / ``\"cuml\"`` (cuML's moving-average start)."},
+        {"name": "eps", "type": "number", "default": 2.24e-3, "pack": {"word": 5}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: TSA scalar settings require one native numeric value", "TypeError: TSA scalar settings require one native numeric value"], "stage": "construct", "value": "float", "doc": "Optimizer tolerance, greater than 0 (cuML's default).", "note": "`float(tsa_scalar(eps))` (bindings/tsa_hw_native_door.mojo:512, bindings/tsa_admission_door.mojo:24-50); eps > 0 is the fit kernel's check."},
+        {"name": "endog", "type": "array", "required": true, "default": null, "pack": {"aux": 0}, "kind_texts": ["ValueError: mojolearn ExponentialSmoothing: data input must have 1 or 2 dimensions", "ValueError: mojolearn ExponentialSmoothing: data input must have 1 or 2 dimensions", "ValueError: mojolearn ExponentialSmoothing: data input must have 1 or 2 dimensions", "ValueError: mojolearn ExponentialSmoothing: data input must have 1 or 2 dimensions", "ValueError: mojolearn ExponentialSmoothing: data input must have 1 or 2 dimensions"], "stage": "construct", "value": "array", "doc": "The series, one per row; 1-D is one series. Its length must be at least ``start_periods * seasonal_periods``."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": [], "output": "self", "note": "bindings/tsa_hw_native_door.mojo `hw_fit` (`_check_dims`, the extent check, one holtwinters_fit)."},
+        {"name": "predict", "op": "PREDICT", "inputs": [], "params": [
+          {"name": "start", "type": "number", "default": 0, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: start must be int, got unsupported native type"], "stage": "call", "value": "int", "doc": "First time index, at least 0."},
+          {"name": "end", "type": "number", "default": null, "none": 0.0, "pack": {"option": 1}, "none_flag_word": 2, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: end must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: end must be int, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: end must be int, got unsupported native type", "", "TypeError: mojolearn ExponentialSmoothing: end must be int, got unsupported native type"], "stage": "call", "value": "int|None", "doc": "Index to stop before; None means ``n``. Must be greater than ``start``."},
+          {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 3}, "none_flag_word": 4, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
+        ], "output": "F32[t,s]", "note": "`hw_predict` (the resident query on a TSA_HAS_RESIDENT route, else the per-call prediction and forecast): time-major steps x ts_num, steps x 1 with index; dst sized by the caller from end - start."},
+        {"name": "forecast", "op": "PREDICT", "query": 1, "inputs": [], "params": [
+          {"name": "h", "type": "number", "default": 1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: h must be int", "TypeError: mojolearn ExponentialSmoothing: h must be int", "TypeError: mojolearn ExponentialSmoothing: h must be int", "TypeError: mojolearn ExponentialSmoothing: h must be int", "TypeError: mojolearn ExponentialSmoothing: h must be int"], "stage": "call", "value": "int", "doc": "Forecast horizon, greater than 0."},
+          {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 1}, "none_flag_word": 2, "kind_texts": ["", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type", "", "TypeError: mojolearn ExponentialSmoothing: index must be int or None, got unsupported native type"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
+        ], "output": "F32[h,s]", "note": "`hw_forecast` (query sequence/forecast_x_member.mojo FX_QUERY_HW_FORECAST): time-major h x ts_num, h x 1 with index."},
+        {"name": "score", "op": "PREDICT", "query": 2, "inputs": [], "params": [
+          {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "kind_texts": ["", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers"], "stage": "call", "value": "int|None", "doc": "None returns every series' SSE; an integer returns that series' SSE."}
+        ], "output": "F32[s]", "note": "`hw_score` (query FX_QUERY_HW_SCORE 2): the fit's SSE, ts_num values or one (Python's float); `tsa_component_index` takes a bool as int."},
+        {"name": "get_level", "op": "PREDICT", "query": 3, "inputs": [], "params": [
+          {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "kind_texts": ["", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
+        ], "output": "F32[t,s]", "note": "`hw_component('level_', index)` (query FX_QUERY_HW_LEVEL 3): time-major (n - seasonal_periods) x ts_num, one column with index."},
+        {"name": "get_trend", "op": "PREDICT", "query": 4, "inputs": [], "params": [
+          {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "kind_texts": ["", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
+        ], "output": "F32[t,s]", "note": "`hw_component('trend_', index)` (query FX_QUERY_HW_TREND 4)."},
+        {"name": "get_season", "op": "PREDICT", "query": 5, "inputs": [], "params": [
+          {"name": "index", "type": "number", "default": null, "none": 0.0, "pack": {"option": 0}, "none_flag_word": 1, "kind_texts": ["", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers", "", "TypeError: Holt-Winters component indices require native integers"], "stage": "call", "value": "int|None", "doc": "Return only this series."}
+        ], "output": "F32[t,s]", "note": "`hw_component('season_', index)` (query FX_QUERY_HW_SEASON 5)."}
+      ],
+      "attributes": [
+        {"name": "level_", "block": "FAMILY+1", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted level component, one row per series."},
+        {"name": "trend_", "block": "FAMILY+2", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted trend component, one row per series."},
+        {"name": "season_", "block": "FAMILY+3", "shape": "[s,t]", "dtype": "F32", "doc": "Fitted season component, one row per series."},
+        {"name": "sse_", "block": "FAMILY+4", "shape": "[s]", "dtype": "F32", "doc": "Sum of squared errors per series."},
+        {"name": "alpha_", "block": "FAMILY+5", "shape": "[s]", "dtype": "F32", "doc": "Fitted level smoothing parameter per series."},
+        {"name": "beta_", "block": "FAMILY+6", "shape": "[s]", "dtype": "F32", "doc": "Fitted trend smoothing parameter per series."},
+        {"name": "gamma_", "block": "FAMILY+7", "shape": "[s]", "dtype": "F32", "doc": "Fitted season smoothing parameter per series."},
+        {"name": "n_iter_", "block": "FAMILY+8", "shape": "[s]", "dtype": "I32", "doc": "Optimizer iterations per series."},
+        {"name": "criterion_", "block": "FAMILY+9", "shape": "[s]", "dtype": "I32", "doc": "Why the optimizer stopped, per series."}
+      ]
+    },
+    {
+      "name": "AutoARIMA",
+      "kind": 7,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_x_sequence_autoarima.py",
+      "doc": "Automatic ARIMA order selection for a batch of series.",
+      "signature": ["endog", "device"],
+      "words": 1,
+      "fixed": {"0": 7.0},
+      "c_pending": "NotImplementedError: mojolearn core C API: AutoARIMA is not served yet (owed: its search, fit, predict and forecast live in the Python doors bindings/autoarima_search_pyapi_door.mojo `autoarima_search` (option admission, the KPSS d per series, the grouped device / host order search, the per-candidate ARIMA fits and the information-criterion fold) and bindings/tsa_autoarima_native_door.mojo (one ARIMA per chosen order group, fitted or adopted from the search block, predict / forecast scattered back): they move into a core member kind of FORECAST_X that holds one ARIMA member state per order group (tsa/forecast_member.mojo), with d_, order_, ic_ and models as its attributes)",
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the search, fits and forecasts run."},
+        {"name": "endog", "type": "array", "required": true, "default": null, "pack": {"aux": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array", "doc": "The series, (batch_size, n_obs) or (n_obs,)."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": [], "output": "self"}
+      ],
+      "attributes": []
+    },
+    {
+      "name": "ProphetForecaster",
+      "kind": 8,
+      "role": "forecaster",
+      "fixture": "series",
+      "python": "bindings/mojolearn/_x_sequence_prophet.py",
+      "doc": "Prophet-style additive or multiplicative forecaster with linear growth.",
+      "signature": ["growth", "changepoints", "n_changepoints", "changepoint_range", "yearly_seasonality", "weekly_seasonality", "daily_seasonality", "seasonality_mode", "seasonality_prior_scale", "holidays_prior_scale", "changepoint_prior_scale", "max_iter", "numeric_mode", "device"],
+      "words": 1,
+      "fixed": {"0": 8.0},
+      "c_pending": "NotImplementedError: mojolearn core C API: ProphetForecaster is not served yet (owed: its constructor admission, add_seasonality's seasonality table, the time conversion of t (days or datetime64), the automatic seasonalities and changepoint plan and the fit / predict buffers live in the Python door bindings/xseq_prophet_native_door.mojo; the typed plan of sequence/xseq_prophet_run.mojo (prophet_run_prepare_fit, prophet_run_fit_plan, prophet_predict_plan, prophet_run_predict_setup) becomes a FORECAST_X member kind whose fit takes t as X and y, holidays as a second input, add_seasonality a method over the state, with seasonalities, changepoints_t_, params_, objective_, n_iter_ and trend_ as its attributes)",
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and forecasts."},
+        {"name": "growth", "type": "ignored", "default": "linear", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "Trend type; only ``\"linear\"``."},
+        {"name": "changepoints", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Explicit changepoint times, or None."},
+        {"name": "n_changepoints", "type": "ignored", "default": 25, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Number of automatic changepoints."},
+        {"name": "changepoint_range", "type": "ignored", "default": 0.8, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float", "doc": "Fraction of the history holding automatic changepoints."},
+        {"name": "yearly_seasonality", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|bool|int", "doc": "``\"auto\"``, a bool or a Fourier order."},
+        {"name": "weekly_seasonality", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|bool|int", "doc": "``\"auto\"``, a bool or a Fourier order."},
+        {"name": "daily_seasonality", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|bool|int", "doc": "``\"auto\"``, a bool or a Fourier order."},
+        {"name": "seasonality_mode", "type": "ignored", "default": "additive", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "How seasonalities and holidays combine with the trend."},
+        {"name": "seasonality_prior_scale", "type": "ignored", "default": 10.0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float", "doc": "Prior scale of the seasonal coefficients."},
+        {"name": "holidays_prior_scale", "type": "ignored", "default": 10.0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float", "doc": "Prior scale of the holiday coefficients."},
+        {"name": "changepoint_prior_scale", "type": "ignored", "default": 0.05, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float", "doc": "Prior scale of the trend changes."},
+        {"name": "max_iter", "type": "ignored", "default": 2000, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Maximum L-BFGS iterations."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["y:F32[s,o]"], "output": "self"}
+      ],
+      "attributes": []
+    }
+  ]
+}
