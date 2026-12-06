@@ -366,6 +366,11 @@ struct SchemaParam(Copyable, Movable):
     var elem_text_no_repr: String
     var refuse_falsy: Bool     # refuse_if "falsy" (SCHEMA_REFUSE_UNLESS_DEFAULT)
     var refuse_differs: Bool   # refuse_if "differs_from_default"
+    # ---- after the spec (lane AUDIT-READER, the reader side of afam1-e2's A1-A15; spec C38-C44)
+    var also_word: List[Int]   # C39 pack_also: word also_word[k] gets the value too, while cond also_cond[k] holds
+    var also_cond: List[Int]   #     (-1 always): Python's int() of it (also_int[k]) or its truth 1 / 0
+    var also_int: List[Bool]
+    var refuse_first: List[Bool]  # C40: refuse_when entry k is checked BEFORE the kind texts (default: after them)
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -478,6 +483,10 @@ struct SchemaParam(Copyable, Movable):
         self.elem_text_no_repr = String("")
         self.refuse_falsy = False
         self.refuse_differs = False
+        self.also_word = List[Int]()
+        self.also_cond = List[Int]()
+        self.also_int = List[Bool]()
+        self.refuse_first = List[Bool]()
 
 
 struct SchemaCheck(Copyable, Movable):
@@ -761,6 +770,12 @@ struct SchemaEstimator(Movable):
     var call_options: Int      # C22: the option words the call-stage params fill
     var derived_index: List[Int]  # C33: word derived_index[k] = 1 when cond derived_cond[k] holds, else 0
     var derived_cond: List[Int]
+    # ---- after the spec (lane AUDIT-READER; spec C41-C43)
+    var y_by_param: Int        # C41 (C32's y_by_param): -1, or the param whose final spelling chooses y's form:
+    var y_labels_spellings: List[String]  # these spellings take y as labels (the rest as float32 targets)
+    var classes_option: Int    # C42 (C33's data_words): -1, or the fit option word the staged fit writes the class
+                               # count of a labelled fit into (HighlyVariableGenes' batch count)
+    var unlabeled: Bool        # C43: a label -1 is "unlabeled" (LabelPropagation / LabelSpreading): pass 2
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -795,3 +810,7 @@ struct SchemaEstimator(Movable):
         self.call_options = 0
         self.derived_index = List[Int]()
         self.derived_cond = List[Int]()
+        self.y_by_param = -1
+        self.y_labels_spellings = List[String]()
+        self.classes_option = -1
+        self.unlabeled = False

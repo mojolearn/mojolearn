@@ -708,6 +708,12 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             value = p.default_value.copy()
         else:
             value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    # the refuse_when entries a door checks before the kind and before a str's int() / float() (C40, afam1-e2
+    # A14: NMF's cross rule refuses solver=1 with beta_loss 'kullback-leibler' before solver's kind text)
+    for k in range(len(p.refuse_conds)):  # small-loop(the refuse_when entries of one parameter, in order)
+        if k < len(p.refuse_first) and p.refuse_first[k] and _cond(e, p.refuse_conds[k], finals, at):
+            _ = _refuse(validate, schema_format_at(p.refuse_cond_texts[k], value, e, finals, at))
+            return _Read(False, False, value^)
     # a HOOK reads its own str (PCA's 'mle', an ETS spec, a KDE name: the hook parses the rest, C16)
     if c_path and value.kind == SCHEMA_VALUE_TEXT and p.reads != SCHEMA_HOOK:
         if p.seq_element > 0:
@@ -734,6 +740,8 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             _ = _refuse(validate, schema_format_at(kind_text, value, e, finals, at))
             return _Read(False, False, value^)
     for k in range(len(p.refuse_conds)):  # small-loop(the refuse_when entries of one parameter, in order)
+        if k < len(p.refuse_first) and p.refuse_first[k]:
+            continue  # checked before the kind above
         if _cond(e, p.refuse_conds[k], finals, at):
             _ = _refuse(validate, schema_format_at(p.refuse_cond_texts[k], value, e, finals, at))
             return _Read(False, False, value^)
@@ -1128,6 +1136,24 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
     if refused:
         return True
     # the "when" gates (C10): checks, a refusal, extra words, each only while its cond holds
+    if _gates(e, p, value, finals, at, sink, validate):
+        return True
+    # the extra words a value is also packed into, each under its own cond (afam1-e2 A4 `pack_also`)
+    _pack_also(e, p, value, finals, at, sink)
+    # the C path's refusal of a value its member cannot run yet (C27): after the param's own checks
+    if c_path and validate and p.c_refuse_default_text.byte_length() > 0 and _differs(value, p.default_value):
+        return _refuse(validate, schema_format_at(p.c_refuse_default_text, value, e, finals, at))
+    _put_modifiers(p, sink, value)
+    return False
+
+
+def _gates(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
+           mut sink: SchemaPacked, validate: Bool) raises -> Bool:
+    """The "when" gates of a param (C10), in order, each only while its cond holds: its kind / None texts, its
+    refusal text, its number checks (validating), then its words. Also run for a param that was NOT given (lane
+    AUDIT-READER): a gate reads another parameter, so Python checks the default under it (LogisticRegression
+    penalty='elasticnet' with l1_ratio left None is refused with the gate's None text,
+    bindings/logistic_config_boundary_unpack.mojo). True when refused (packing mode)."""
     for g in range(len(p.gates)):  # small-loop(the when entries of one parameter)
         if not _cond(e, p.gates[g].cond, finals, at):
             continue
@@ -1141,11 +1167,28 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
                 return True
         for k in range(len(p.gates[g].words_index)):  # small-loop(the words one when entry packs)
             _put_at(sink, p.gates[g].words_index[k], p.gates[g].words_value[k])
-    # the C path's refusal of a value its member cannot run yet (C27): after the param's own checks
-    if c_path and validate and p.c_refuse_default_text.byte_length() > 0 and _differs(value, p.default_value):
-        return _refuse(validate, schema_format_at(p.c_refuse_default_text, value, e, finals, at))
-    _put_modifiers(p, sink, value)
     return False
+
+
+def _pack_also(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
+               mut sink: SchemaPacked):
+    """`pack_also` (afam1-e2 A4; spec C38): word `also_word[k]` gets the value too while cond `also_cond[k]` holds
+    (-1: always): Python's int() of it (`also_int[k]`; a NaN / an infinity / a str packs 0: its refusal is the
+    param's own) or its truth 1 / 0. DictionaryLearning transform_max_iter -> word 4 under 'lasso_*', positive_code
+    -> 5 (int) and 6 (truth) (bindings/member_xdecomp_boundary_door.mojo `_dl_coding_words` :4484-4601)."""
+    for k in range(len(p.also_word)):  # small-loop(the extra words of one parameter: none to three)
+        var cond = p.also_cond[k] if k < len(p.also_cond) else -1
+        if cond >= 0 and not _cond(e, cond, finals, at):
+            continue
+        var word: Float64
+        if k < len(p.also_int) and p.also_int[k]:
+            var whole = value.number if _is_number(value) else 0.0
+            word = Float64(Int(_int64_of(whole))) if _finite(whole) else 0.0
+            if value.kind == SCHEMA_VALUE_INT:
+                word = Float64(Int(value.integer))
+        else:
+            word = 1.0 if _truthy(value) else 0.0
+        _put_at(sink, p.also_word[k], word)
 
 
 def _mode(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
@@ -1240,6 +1283,9 @@ def _param(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[SchemaVa
                 if _cond(e, p.refuse_conds[k], finals, at):
                     return _refuse(validate, schema_format_at(p.refuse_cond_texts[k], value, e, finals, at))
         if phase != _PHASE_KIND and phase != _PHASE_TRUNC and (p.read_when < 0 or _cond(e, p.read_when, finals, at)):
+            # the "when" gates read another parameter: the default is checked under them too (lane AUDIT-READER)
+            if _gates(e, p, value, finals, at, sink, validate):
+                return True
             return _rows_checks(e, p, value, finals, at, validate)
         return False
     var kind_read = _kind_phase(e, j, value, finals, at, validate and phase != _PHASE_VALUE and phase != _PHASE_TRUNC,
