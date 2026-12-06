@@ -721,6 +721,100 @@ def test_mojo_literal_fits():
     assert not mojo_template.literal_fits({"default": None, "required": True}, "Optional[Float64]")
 
 
+# ---- the digest's members (spec C45; lanes CAPI-STATE, AUDIT-STATE)
+
+DIGEST_ABI = dict(ABI, BLOCK_SCALARS=70, BLOCK_COEF=60)
+DIGEST_HEAD = "AttributeError: T has no digest_ through the C library yet: "
+
+
+def digest_problems(e, d):
+    del gen._PROBLEMS[:]
+    gen.check_digest(e, d, "T")
+    return list(gen._PROBLEMS)
+
+
+def digest_est():
+    a = {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "C."}
+    return est([param("solver", type="enum", default="auto", value="str", spellings={"auto": 0}, enum_text="no",
+                      pack={"word": 1})], attributes=[a])
+
+
+DIGEST_RULE_ZERO = [
+    ("members or refused", {}, "\"members\" or \"refused\""),
+    ("both", {"members": [{"name": "a", "text": "x"}], "refused": DIGEST_HEAD + "owed"}, "\"members\" or \"refused\""),
+    ("refused words", {"refused": "AttributeError: T has no digest_ yet"}, "refused starts with"),
+    ("one source", {"members": [{"name": "a", "text": "x", "text_of": "class"}]}, "exactly one of"),
+    ("unknown attribute", {"members": [{"name": "a", "attribute": "nope_", "form": "vector"}]}, "not an attribute"),
+    ("param text names a param", {"members": [{"name": "a", "text_of": "param", "param": "nope"}]}, "names a parameter"),
+    ("block dtype", {"members": [{"name": "a", "block": "COEF", "dtype": "U8", "form": "vector"}]}, "dtype is one of"),
+    ("pack items", {"members": [{"name": "a", "pack": "I64", "items": []}]}, "nonempty \"items\""),
+    ("item word range", {"members": [{"name": "a", "pack": "I64", "items": [{"word": 99}]}]}, "is a NEW word"),
+    ("twice without when", {"members": [{"name": "a", "text": "x"}, {"name": "a", "text": "y"}]}, "appear twice"),
+    ("guard words", {"members": [{"name": "a", "text": "x"}],
+                     "guards": [{"block": "COEF", "dim": "rows", "equals": 1, "text": "AttributeError: other"}]},
+     "a guard is"),
+]
+
+
+@pytest.mark.parametrize("what,d,want", DIGEST_RULE_ZERO, ids=[c[0] for c in DIGEST_RULE_ZERO])
+def test_digest_rule_zero_refuses(what, d, want):
+    assert any(want in x for x in digest_problems(digest_est(), d)), digest_problems(digest_est(), d)
+
+
+def test_digest_rule_zero_accepts():
+    d = {"members": [{"name": "format", "text": "f-1"}, {"name": "coef_", "attribute": "coef_", "form": "squeeze"},
+                     {"name": "solver", "text_of": "param", "param": "solver", "codes": ["auto"]},
+                     {"name": "meta", "pack": "I64", "items": [{"word": 1}, {"block": "SCALARS", "at": 2},
+                                                               {"block": "COEF", "dim": "rows"}]},
+                     {"name": "g", "text": "a", "when": {"words": [1]}},
+                     {"name": "g", "text": "b", "when": {"words": [1], "nonzero": False}}],
+         "guards": [{"block": "COEF", "dim": "rows", "equals": 1, "text": DIGEST_HEAD + "multi-target"}]}
+    assert digest_problems(digest_est(), d) == []
+    assert digest_problems(digest_est(), {"refused": DIGEST_HEAD + "owed"}) == []
+
+
+def test_digest_words_name_order_and_alternatives():
+    # the members in NAME order (digest_ sorts its member names), alternatives of one name in JSON order
+    e = digest_est()
+    e["digest"] = {"members": [{"name": "w", "block": "COEF", "dtype": "F32", "form": "vector"},
+                               {"name": "g", "text": "a", "when": {"words": [1]}},
+                               {"name": "c", "pack": "F64", "items": [{"block": "SCALARS", "at": 0}]},
+                               {"name": "g", "text": "b", "when": {"words": [1], "nonzero": False}}]}
+    words = gen.digest_words(e, DIGEST_ABI)
+    assert [m["name"] for m in words["members"]] == ["c", "g", "g", "w"]
+    assert [m["text"] for m in words["members"][1:3]] == ["a", "b"]
+    assert words["members"][0]["items"] == [(gen.DIGEST_ITEMS["at"], 70, 0, 0.0)]
+    assert words["members"][3]["block"] == 60 and words["members"][3]["dtype"] == DIGEST_ABI["F32"]
+    assert not words["members"][2]["when_nonzero"]
+
+
+def test_digest_lines_emit_members_guards_and_refusal():
+    e = full_est([param()])
+    e["_digest"] = {"members": [{"name": "format", "source": 0, "text": "f-1", "param": -1, "codes": [],
+                                 "attribute": -1, "block": None, "dtype": None, "form": 0, "items": [],
+                                 "when_words": [], "when_nonzero": True}],
+                    "guards": [(60, 0, 0, 1.0, DIGEST_HEAD + "multi")], "refused": None}
+    text = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
+    assert 'var d0 = SchemaDigestMember("format", 0)' in text and "e.digest.append(d0^)" in text
+    assert "e.digest_guards.append(SchemaDigestGuard(60, 0, 0, " in text
+    e["_digest"] = {"members": [], "guards": [], "refused": DIGEST_HEAD + "owed"}
+    assert "e.digest_refused = " in "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
+
+
+def test_digest_lines_without_load():
+    # an estimator built without `load` has no "_digest" (lane AUDIT-STATE: was a KeyError in estimator_lines)
+    text = "\n".join(gen.estimator_lines(0, full_est([param()]), gen.Texts(), [], []))
+    assert "SchemaDigestMember" not in text and "digest_refused" not in text
+
+
+def test_conformance_digest_case():
+    # spec C45: a case's "digest" is 1 exactly when the estimator describes digest_'s members
+    e = full_est([param()])
+    assert gen.column_cases(e)["digest"] is False
+    e["digest"] = {"members": [{"name": "format", "text": "f-1"}]}
+    assert gen.column_cases(e)["digest"] is True
+
+
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
 
 def test_repository_schema_loads():

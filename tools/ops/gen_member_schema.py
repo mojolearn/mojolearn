@@ -1675,14 +1675,17 @@ def check_digest(e, d, where):
     """Rule zero of an estimator's "digest" (spec C45): its keys, one source per member, the names unique, members or
     a refusal (never both)."""
     w = "%s digest" % where
+    # lane AUDIT-STATE: every C digest refusal carries the same words after the estimator's name
+    # (core/member_digest.mojo MEMBER_DIGEST_REFUSED; capi/tests/capi_smoke.c DIGEST_REFUSED_WORDS checks them)
+    head = "AttributeError: %s has no digest_ through the C library yet: " % e.get("name")
     if not isinstance(d, dict) or not _keys(d, DIGEST_KEYS, w):
         return
     if ("members" in d) == ("refused" in d):
         problem(w, "a digest has \"members\" or \"refused\" (its owed work), one of them")
         return
     if "refused" in d:
-        if not isinstance(d["refused"], str) or not d["refused"].startswith("AttributeError: "):
-            problem(w, "refused is an AttributeError text, as digest_'s refusals")
+        if not isinstance(d["refused"], str) or not d["refused"].startswith(head):
+            problem(w, "refused starts with %r, as every C digest refusal" % head)
         if "guards" in d:
             problem(w, "a refused digest has no guards")
         return
@@ -1709,8 +1712,8 @@ def check_digest(e, d, where):
                 ("dim" in g and g["dim"] not in DIGEST_DIMS):
             problem(w, "a guard has one of at (an element index) / dim (rows / cols / size)")
         if not _is_number_word(g.get("equals")) or not isinstance(g.get("text"), str) \
-                or not g["text"].startswith("AttributeError: "):
-            problem(w, "a guard is {block, at | dim, equals, text: an AttributeError text}")
+                or not g["text"].startswith(head):
+            problem(w, "a guard is {block, at | dim, equals, text: a text starting %r}" % head)
         try:
             _block_number(g.get("block"), None)
         except SchemaError as err:
@@ -1737,7 +1740,9 @@ def digest_words(e, abi):
 def digest_lines(e, texts):
     """The generated lines of an estimator's digest (spec C45)."""
     body = []
-    words = e["_digest"]
+    # an estimator built without `load` (the self-tests' `full_est`) has no "_digest": no digest lines (lane
+    # AUDIT-STATE: the KeyError here failed every estimator_lines self-test)
+    words = e.get("_digest") or {"members": [], "guards": [], "refused": None}
     for k, m in enumerate(words["members"]):
         v = "d%d" % k
         body.append("    var %s = SchemaDigestMember(%s, %d)" % (v, mojo_str(m["name"]), m["source"]))
@@ -2829,7 +2834,7 @@ def conformance_c_text(estimators, digest):
            "    const char *unknown_keyword; /* ABI 6: the text of a fit given the keyword `bogus` */",
            "    int64_t labels;        /* ABI 6: 1 when the fit's y may be numeric labels (the codes x 10, float64) */",
            "    int64_t targets;       /* ABI 6: 2 when the fit's y has a target axis (y and 2 y) */",
-           "    int64_t digest;        /* ABI 7: 1: two equal fits give the same 64-hex mojolearn_member_digest */",
+           "    int64_t digest;        /* ABI 7 (spec C45): 1: mojolearn_member_digest is served (Python's digest_); 0: refused in words */",
            "    const char *device_param;  /* ABI 7: the device parameter (NULL: none), its stage, and the refusal */",
            "    int64_t device_stage;      /*   of device='gpu' on the CPU column and of device='cpu' on a GPU one */",
            "    const char *device_on_cpu;",
