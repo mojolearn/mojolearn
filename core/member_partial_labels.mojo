@@ -27,9 +27,11 @@ absent) is not given.
 
 COST (Care): once per partial_fit call, never per row in a serial loop: the classes' encoding (a handful of values),
 one table compare, the lookup of y's labels (member_labels_codes: split over the host's workers) and one scan of the
-codes for a missing label, split over the host's workers too (each task its first miss; the lowest wins, so the
-refusal names the first missing label in row order, as the door's encoder order names it). A continued call copies
-the kept table (a handful of words) for the record. Nothing per epoch, per batch or per step.
+codes for a missing label, split over the host's workers too. Only on the refusal path is the batch encoded alone,
+so the refusal names the first missing label in the encoder's sorted order, as the door's loop over its own classes
+names it (lane AUDIT-P3-M-MLPSEQ: it named the first missing ROW's label), and the classes are printed as NumPy
+prints that array (core/numpy_array_repr.mojo: padding, wrapping, the dtype word). A continued call copies the kept
+table (a handful of words) for the record. Nothing per epoch, per batch or per step.
 """
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
@@ -39,7 +41,8 @@ from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_e
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
 )
-from core.member_schema_text import schema_float_repr
+from core.member_schema_text import schema_float_repr, schema_repr_text
+from core.numpy_array_repr import numpy_int_array_repr, numpy_float_array_repr, numpy_text_array_repr
 
 comptime _LAYOUT_MASK = 255
 comptime _UNIT_SEPARATOR = 31
@@ -81,10 +84,8 @@ def member_partial_labels(kept: List[MemberLabels], takes_classes: Bool, fit_key
             return member_labels_encode(y, est, codes)
         table = kept[0].copy()
     member_labels_codes(table, y, est, codes)
-    var missing = _first_missing(codes)
-    if missing >= 0:
-        raise Error("ValueError: y holds the label " + _label_repr(y, missing) + ", which is not one of the fitted "
-            + "classes " + _classes_repr(table))
+    if _first_missing(codes) >= 0:
+        _refuse_missing(table, y, est, takes_classes)
     return table^
 
 
@@ -221,50 +222,73 @@ def _first_missing(codes: List[Int32]) -> Int:
     return first
 
 
-def _label_repr(y: MemberMatrix, row: Int) raises -> String:
-    """Python's repr of label `row` of y (its int, float or str value: the door's `_repr(own[j])` of the class key)."""
-    var dtype = y.dtype & _LAYOUT_MASK
-    if dtype == MEMBER_LABELS_TEXT:
-        # the row-th NUL-ended value
-        var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=y.data)
-        var at = 0
-        var seen = 0
-        while seen < row:  # small-loop(the values before the missing one, once per refusal)
-            if Int(p[at]) == 0:
-                seen += 1
-            at += 1
-        var one = List[UInt8]()
-        while Int(p[at]) != 0:  # small-loop(the bytes of one label, once per refusal)
-            one.append(p[at])
-            at += 1
-        return "'" + _utf8(one) + "'"
-    var first = y.data + y.offset * y.stride * MemberMatrix(0, 1, 1, dtype).element_bytes()
-    var step = y.stride if y.cols == 1 and y.rows > 1 else 1
-    if dtype == MEMBER_I32:
-        return String(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=first)[row * step]))
-    if dtype == MEMBER_I64:
-        return String(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=first)[row * step]))
-    if dtype == MEMBER_F32:
-        return schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=first)[row * step]))
-    return schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=first)[row * step])
+def _text_at(labels: MemberLabels, c: Int) raises -> String:
+    """TEXT class c as a String (its bytes without the NUL). Refusal texts only."""
+    var one = labels.text_item(c)
+    _ = one.pop()  # its NUL
+    return _utf8(one)
 
 
-def _classes_repr(labels: MemberLabels) raises -> String:
-    """NumPy's repr of the fitted classes (the door's `_repr(classes_)`): "array([0, 1, 2])" for int64 classes,
-    "array([...])" of each float's repr for float64 classes, "array(['a', 'b'], dtype=object)" for TEXT classes (the
-    neural encoder keeps text in object slots). Once per refusal."""
-    var shown = String("array([")
-    for c in range(labels.count()):  # small-loop(the classes, once per refusal)
-        if c > 0:
-            shown += ", "
-        if labels.is_text():
-            var one = labels.text_item(c)
-            _ = one.pop()  # its NUL
-            shown += "'" + _utf8(one) + "'"
-        elif labels.dtype == MEMBER_I64:
-            shown += String(Int(Int64(labels.words[c])))
-        else:
-            shown += schema_float_repr(_number_at(labels, c))
+def _equal_class(a: MemberLabels, i: Int, b: MemberLabels, j: Int) raises -> Bool:
+    """Python's == of class i of `a` and class j of `b` as the door's dict lookup tests it (1 == 1.0; a str never
+    equals a number). Refusal path only."""
+    if a.is_text() or b.is_text():
+        if not (a.is_text() and b.is_text()):
+            return False
+        return _text_at(a, i) == _text_at(b, j)
+    return _number_at(a, i) == _number_at(b, j)
+
+
+def _class_repr(labels: MemberLabels, c: Int) raises -> String:
+    """Python's repr of class c as `tolist()` gives it (the door's `_repr(own[j])`): an int, a float (a float32 y's
+    label widened, as tolist widens it) or a str."""
     if labels.is_text():
-        return shown + "], dtype=object)"
-    return shown + "])"
+        return schema_repr_text(_text_at(labels, c))
+    if labels.dtype == MEMBER_I64:
+        return String(Int(Int64(labels.words[c])))
+    return schema_float_repr(_number_at(labels, c))
+
+
+def _classes_repr(labels: MemberLabels, y_dtype: Int, from_classes: Bool) raises -> String:
+    """NumPy's repr of the fitted classes (the door's `_repr(classes_)`, core/numpy_array_repr.mojo). The classes
+    array keeps the dtype of what it was encoded from (bindings/neural_labels_native_pack.mojo: the labels' own
+    dtype): `classes=` (`from_classes`, a list of numbers: int64 or float64, no dtype word), else y's (an int32 y
+    prints ", dtype=int32", a float32 y its float32 digits and ", dtype=float32"); TEXT classes a '<U<w>' str array.
+    Once per refusal."""
+    var n = labels.count()
+    if labels.is_text():
+        var texts = List[String](capacity=n)
+        for c in range(n):  # small-loop(the classes, once per refusal)
+            texts.append(_text_at(labels, c))
+        return numpy_text_array_repr(texts)
+    if labels.dtype == MEMBER_I64:
+        var ints = List[Int64](capacity=n)
+        for c in range(n):  # small-loop(the classes, once per refusal)
+            ints.append(Int64(labels.words[c]))
+        var int_word = String("dtype=int32") if (not from_classes and y_dtype == MEMBER_I32) else String("")
+        return numpy_int_array_repr(ints, int_word)
+    var floats = List[Float64](capacity=n)
+    for c in range(n):  # small-loop(the classes, once per refusal)
+        floats.append(_number_at(labels, c))
+    return numpy_float_array_repr(floats, not from_classes and y_dtype == MEMBER_F32)
+
+
+def _refuse_missing(table: MemberLabels, y: MemberMatrix, est: String, from_classes: Bool) raises:
+    """THE DOOR'S REFUSAL of a batch label outside the classes (bindings/xseq_neural_native_door.mojo `_codes_against`
+    :499-523): the batch's own distinct labels in the encoder's (sorted) order, each looked up among the classes; the
+    FIRST missing one in that order is named (not the first missing row: lane AUDIT-P3-M-MLPSEQ, the row order named
+    another label when two were missing). Once per refusal: the batch encoded alone, its classes compared. Raises."""
+    var scratch = List[Int32]()
+    var batch = member_labels_encode(y, est, scratch)
+    for k in range(batch.count()):  # small-loop(the batch's distinct labels, once per refusal)
+        var found = False
+        for c in range(table.count()):  # small-loop(the classes)
+            if _equal_class(batch, k, table, c):
+                found = True
+                break
+        if not found:
+            raise Error("ValueError: y holds the label " + _class_repr(batch, k) + ", which is not one of the fitted "
+                + "classes " + _classes_repr(table, y.dtype & _LAYOUT_MASK, from_classes))
+    # every distinct label is a class yet a code was -1: the lookup and the table disagree (never expected)
+    raise Error("RuntimeError: mojolearn core: " + est + ".partial_fit could not code a label of y among its classes "
+        + _classes_repr(table, y.dtype & _LAYOUT_MASK, from_classes))
