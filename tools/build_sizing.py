@@ -1,21 +1,39 @@
 #!/usr/bin/env python3
-"""How many release bindings a build box compiles at once, and the RSS cap.
+"""How many build units a build box compiles at once, and the RSS cap: THE ONE
+HELPER for the unit count (bindings/compile_jobs.sh gives the compiler threads
+per unit, always 1 unless MOJOLEARN_COMPILE_JOBS says otherwise).
+
+ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew
+2026-12-06). A build of the core C library at the compiler's default thread
+count came out with wrong constants and crashes; `-j 1` of the same source was
+correct (~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md). Every
+unit therefore compiles with one thread (WORKERS_PER_JOB = 1) and the cores of
+a rented box are filled by compiling that many units at once.
 
 THE RULE (rented hosts are paid for whole, Andrew 2026-11-05; first
 written by lane/build-parallelism, 2026-09-25). bindings/linux/build_sets.sh
-runs MOJOLEARN_BUILD_JOBS build scripts at a time, each with WORKERS_PER_JOB
-(two) compiler workers (MOJOLEARN_COMPILE_JOBS=2). On a Linux build box every
-core works and only the memory the jobs measurably need lowers the count:
+runs MOJOLEARN_BUILD_JOBS units at a time, each with WORKERS_PER_JOB (one)
+compiler thread. On a Linux build box every core works and only the memory the
+units measurably need lowers the count:
 
-    jobs = min(ceil(usable_cores / WORKERS_PER_JOB),
+    jobs = min(usable_cores / WORKERS_PER_JOB,
                floor((available_GiB - RESERVE_GIB) / PER_JOB_GIB))
     cap  = ceil(PER_JOB_GIB * jobs) + MARGIN_GIB
 
-The division by WORKERS_PER_JOB is not a halving: each job is two compiler
-processes, so jobs x 2 workers = every usable core (an odd core count rounds
-up, so no core idles). RESERVE_GIB is MARGIN_GIB plus the 2 GiB host floor
-below which the NVIDIA and AMD guards stop a build. The record names the limit
-that bound the count (BUILD_BOUND=cores|memory|ceiling|override).
+so jobs x 1 thread = every usable core. RESERVE_GIB is MARGIN_GIB plus the
+2 GiB host floor below which the NVIDIA and AMD guards stop a build. The
+record names the limit that bound the count
+(BUILD_BOUND=cores|memory|ceiling|override). Until 2026-12-06 each unit ran two
+compiler workers and jobs was ceil(cores / 2).
+
+PER UNIT MEMORY BY LAYOUT. `--layout per-binding` (the default, for the old
+per-binding scripts) uses PER_JOB_GIB below; `--layout merged` (one compile per
+merged group, bindings/merged_groups.json) uses MERGED_UNIT_GIB, the largest
+recorded merged-group peak (tools/release_github_build.py UNIT_PEAK_GIB: 13 GiB,
+the identical `_mojolearn_native`, `_trees` and `_sequence` groups on a free
+runner). Both were measured at two compiler workers per unit; a one-thread unit
+peaks no higher (fewer threads hold fewer functions in flight), so they bound
+the one-thread count safely until a one-thread build records its own peaks.
 
 History of the old rule, min(16, usable_cores // 2, floor(0.6 x GiB / 3))
 (40d81348bb): the // 2 was the same two-workers-per-job conversion; the 16
@@ -23,16 +41,17 @@ had no measurement behind it, it mirrored the 1..16 MOJOLEARN_BUILD_JOBS
 range build_sets.sh already accepted; the 0.6 memory fraction was a second
 safety factor on top of PER_JOB_GIB's own 1.5 x headroom. A box with more
 than 32 cores therefore idled. MAX_JOBS (128) is now only a sanity ceiling on
-the value the shell scripts and the guards accept (256 cores), never reached
-by a box the release rents. The laptop (darwin) keeps the old rule unchanged;
-its compiles go through tools/compile_slot.sh at -j 1 anyway.
+the value the shell scripts and the guards accept, never reached by a box the
+release rents. The laptop (darwin) keeps its own rule unchanged (its limits
+live in tools/compile_slot.sh and tools/mac_slot.py and are not raised here).
 
 usable_cores is the process's CPU affinity, lowered to a cgroup cpu.max quota
 when one is set (a RunPod container sees the host's cores in its affinity).
-available_GiB is MemAvailable, lowered to the cgroup memory.max headroom when
-one is set (a container sees the host's /proc/meminfo). A box with fewer than
-two usable cores, or too little memory for one job, is REFUSED by name: the
-leg fails before it compiles instead of meeting the RSS guard or the OOM
+This replaced the nproc / quota reading bindings/compile_jobs.sh did until
+2026-12-06. available_GiB is MemAvailable, lowered to the cgroup memory.max
+headroom when one is set (a container sees the host's /proc/meminfo). A box
+with no usable core, or too little memory for one unit, is REFUSED by name:
+the leg fails before it compiles instead of meeting the RSS guard or the OOM
 killer half way through.
 
 PER_JOB_GIB is measured, not guessed. The AMD guard records the build's
@@ -49,11 +68,12 @@ MOJOLEARN_BUILD_JOBS=N (1..MAX_JOBS) stays an explicit override: jobs is N and t
 cap follows the same formula; it is not refused for the box's size, because
 an override is the operator saying they know.
 
-    python3 tools/build_sizing.py [--jobs auto|N] [--per-job-gib G] --shell
+    python3 tools/build_sizing.py [--jobs auto|N] [--layout per-binding|merged] [--per-job-gib G] --shell
 prints BUILD_JOBS=, BUILD_RSS_GIB=, BOX_CORES=, BOX_MEM_GIB=, BUILD_PER_JOB_GIB=,
-BUILD_SIZING=, BUILD_BOUND= lines for `eval`; --json prints the same record as
-JSON. Either way one `build sizing: ...` line on stderr says the chosen job
-count and which limit bound it.
+BUILD_SIZING=, BUILD_BOUND=, BUILD_COMPILE_THREADS= lines for `eval`; --json
+prints the same record as JSON. Either way one `build sizing: ...` line on
+stderr says the units at once, the compiler threads per unit and which limit
+bound the count.
 Exit 3 is a refusal (message on stderr), exit 2 a usage error.
 """
 import argparse
@@ -64,14 +84,15 @@ from pathlib import Path
 import sys
 
 PER_JOB_GIB = 3.0
+#: The largest recorded peak of one merged-group compile (tools/release_github_build.py UNIT_PEAK_GIB).
+MERGED_UNIT_GIB = 13.0
 MARGIN_GIB = 2
 # The guards stop a build when host MemAvailable drops below 2 GiB
 # (nvidia_serial_guard.py / amd_serial_guard.py); keep that plus the margin free.
 GUARD_FLOOR_GIB = 2
 RESERVE_GIB = MARGIN_GIB + GUARD_FLOOR_GIB
-# One build job = two compiler workers (MOJOLEARN_COMPILE_JOBS=2 in
-# release061_remote_build.sh and bindings/linux/build_sets.sh).
-WORKERS_PER_JOB = 2
+# One build unit = ONE compiler thread (bindings/compile_jobs.sh, Andrew 2026-12-06; it was two until then).
+WORKERS_PER_JOB = 1
 # Sanity ceiling only (the shell scripts and the guards accept up to it).
 MAX_JOBS = 128
 # The laptop's rule, unchanged (darwin): min(16, cores // 2, 0.6 x GiB / per job).
@@ -160,34 +181,49 @@ def box_resources(meminfo='/proc/meminfo', cgroup_root='/sys/fs/cgroup'):
     return cores, available
 
 
-def _limits(cores, mem_gib, per_job_gib, platform):
+def compile_threads(env=None):
+    """Compiler threads per unit: MOJOLEARN_COMPILE_JOBS when set (a positive integer), else 1 -- the same rule as
+    bindings/compile_jobs.sh, which every unit's compile line reads."""
+    text = (os.environ if env is None else env).get('MOJOLEARN_COMPILE_JOBS', '').strip()
+    if not text:
+        return WORKERS_PER_JOB
+    if not text.isdigit() or text.startswith('0'):
+        raise ValueError("MOJOLEARN_COMPILE_JOBS='%s' is not a positive integer" % text)
+    return int(text)
+
+
+def _limits(cores, mem_gib, per_job_gib, platform, threads=WORKERS_PER_JOB):
     """(jobs_by_cores, jobs_by_memory, ceiling) under this platform's rule."""
     if platform == 'darwin':
         return (cores // 2, math.floor(LAPTOP_MEMORY_FRACTION * mem_gib / per_job_gib),
                 LAPTOP_MAX_JOBS)
-    by_cores = -(-cores // WORKERS_PER_JOB) if cores >= WORKERS_PER_JOB else 0
+    # Units x threads per unit = every usable core (a partial last unit rounds up, so no core idles).
+    by_cores = -(-cores // threads) if cores >= 1 else 0
     by_memory = math.floor(max(0.0, mem_gib - RESERVE_GIB) / per_job_gib)
     return by_cores, by_memory, MAX_JOBS
 
 
-def size_build(cores, available_bytes, per_job_gib=PER_JOB_GIB, override=None, platform=None):
+def size_build(cores, available_bytes, per_job_gib=PER_JOB_GIB, override=None, platform=None,
+               threads=WORKERS_PER_JOB):
     """The sizing record. Raises TooSmall (auto only) or ValueError (bad override)."""
     if per_job_gib <= 0:
         raise ValueError('per-job GiB must be positive')
+    if not (isinstance(threads, int) and threads >= 1):
+        raise ValueError('compiler threads per unit must be a positive integer')
     platform = sys.platform if platform is None else platform
     mem_gib = available_bytes / GIB
-    by_cores, by_memory, ceiling = _limits(cores, mem_gib, per_job_gib, platform)
+    by_cores, by_memory, ceiling = _limits(cores, mem_gib, per_job_gib, platform, threads)
     if override is None:
         jobs = min(ceiling, by_cores, by_memory)
         if jobs < 1:
             if platform == 'darwin':
-                need = per_job_gib / LAPTOP_MEMORY_FRACTION
+                need, need_cores = per_job_gib / LAPTOP_MEMORY_FRACTION, 2
             else:
-                need = per_job_gib + RESERVE_GIB
+                need, need_cores = per_job_gib + RESERVE_GIB, 1
             raise TooSmall(
-                'build box too small for one release build job: %d usable core(s) (need 2) and '
+                'build box too small for one release build unit: %d usable core(s) (need %d) and '
                 '%.1f GiB available (need %.1f GiB); rent a larger box '
-                'or set MOJOLEARN_BUILD_JOBS explicitly' % (cores, mem_gib, need))
+                'or set MOJOLEARN_BUILD_JOBS explicitly' % (cores, need_cores, mem_gib, need))
         source = 'auto'
         # Name the limit that bound the count; memory wins a tie with cores
         # only when it is strictly lower, so a cores-bound box says so.
@@ -204,15 +240,15 @@ def size_build(cores, available_bytes, per_job_gib=PER_JOB_GIB, override=None, p
     cap = math.ceil(per_job_gib * jobs) + MARGIN_GIB
     return dict(jobs=jobs, rss_cap_gib=cap, cores=cores, mem_available_gib=round(mem_gib, 1),
                 per_job_gib=per_job_gib, sizing=source, jobs_by_cores=by_cores,
-                jobs_by_memory=by_memory, bound=bound, platform=platform)
+                jobs_by_memory=by_memory, bound=bound, platform=platform, compile_threads=threads)
 
 
 def describe(record):
-    """One line: the chosen job count and the limit that bound it."""
-    return ('build sizing: jobs=%d bound=%s (cores=%d -> %d jobs at %d workers each; '
-            'memory=%.1f GiB -> %d jobs at %.1f GiB each; platform=%s; rss_cap=%d GiB)'
-            % (record['jobs'], record['bound'], record['cores'], record['jobs_by_cores'],
-               WORKERS_PER_JOB, record['mem_available_gib'], record['jobs_by_memory'],
+    """One line: the units at once, the compiler threads per unit and the limit that bound the count."""
+    return ('build sizing: jobs=%d bound=%s, %d unit(s) at once x %d compiler thread(s) per unit '
+            '(cores=%d -> %d units; memory=%.1f GiB -> %d units at %.1f GiB each; platform=%s; rss_cap=%d GiB)'
+            % (record['jobs'], record['bound'], record['jobs'], record['compile_threads'], record['cores'],
+               record['jobs_by_cores'], record['mem_available_gib'], record['jobs_by_memory'],
                record['per_job_gib'], record['platform'], record['rss_cap_gib']))
 
 
@@ -227,17 +263,23 @@ def parse_jobs(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--jobs', default=os.environ.get('MOJOLEARN_BUILD_JOBS', 'auto'))
-    parser.add_argument('--per-job-gib', type=float, default=PER_JOB_GIB)
+    parser.add_argument('--layout', choices=('per-binding', 'merged'), default='per-binding',
+                        help='per-unit memory: PER_JOB_GIB (per-binding) or MERGED_UNIT_GIB (merged groups)')
+    parser.add_argument('--per-job-gib', type=float, default=None, help='overrides the layout figure')
     parser.add_argument('--meminfo', default='/proc/meminfo')
     parser.add_argument('--cgroup-root', default='/sys/fs/cgroup')
     how = parser.add_mutually_exclusive_group(required=True)
     how.add_argument('--shell', action='store_true')
     how.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
+    per_job_gib = args.per_job_gib
+    if per_job_gib is None:
+        per_job_gib = MERGED_UNIT_GIB if args.layout == 'merged' else PER_JOB_GIB
     try:
         override = parse_jobs(args.jobs)
+        threads = compile_threads()
         cores, available = box_resources(args.meminfo, args.cgroup_root)
-        record = size_build(cores, available, args.per_job_gib, override)
+        record = size_build(cores, available, per_job_gib, override, threads=threads)
     except TooSmall as exc:
         print('REFUSED: ' + str(exc), file=sys.stderr)
         return 3
@@ -255,6 +297,7 @@ def main(argv=None):
         print('BUILD_PER_JOB_GIB=%s' % record['per_job_gib'])
         print('BUILD_SIZING=%s' % record['sizing'])
         print('BUILD_BOUND=%s' % record['bound'])
+        print('BUILD_COMPILE_THREADS=%d' % record['compile_threads'])
     return 0
 
 

@@ -19,38 +19,66 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SizingRule(unittest.TestCase):
-    """Linux build boxes (rented): every core, limited only by memory."""
+    """Linux build boxes (rented): ONE compiler thread per unit (Andrew 2026-12-06), as many units at once as
+    there are usable cores, limited only by memory."""
 
     def size(self, **kw):
         return bs.size_build(platform='linux', **kw)
 
+    def test_one_compiler_thread_per_unit(self):
+        self.assertEqual(bs.WORKERS_PER_JOB, 1)
+        self.assertEqual(bs.compile_threads({}), 1)
+        self.assertEqual(bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': ''}), 1)
+        self.assertEqual(bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': '4'}), 4)
+        for bad in ('0', '-1', 'two', '08'):
+            with self.assertRaises(ValueError):
+                bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': bad})
+        self.assertEqual(self.size(cores=16, available_bytes=120 * GIB)['compile_threads'], 1)
+
     def test_many_core_large_memory_box_uses_all_cores(self):
-        # 128 cores, 1 TiB: 64 jobs x 2 compiler workers = 128 workers; the old
-        # rule stopped at 16 jobs (32 cores) and left 96 cores idle.
+        # 128 cores, 1 TiB: 128 units x 1 compiler thread = 128 threads (two threads per unit gave 64 units).
         r = self.size(cores=128, available_bytes=1024 * GIB)
-        self.assertEqual((r['jobs'], r['rss_cap_gib'], r['sizing'], r['bound']), (64, 194, 'auto', 'cores'))
+        self.assertEqual((r['jobs'], r['rss_cap_gib'], r['sizing'], r['bound']), (128, 386, 'auto', 'cores'))
         self.assertEqual(r['jobs'] * bs.WORKERS_PER_JOB, 128)
         r = self.size(cores=48, available_bytes=384 * GIB)
-        self.assertEqual((r['jobs'], r['bound']), (24, 'cores'))
+        self.assertEqual((r['jobs'], r['bound']), (48, 'cores'))
 
     def test_cores_bound_a_small_cpu_box(self):
-        # An RTX 4090 pod shape: 16 vCPU, plenty of RAM -> 8 jobs, 16 workers.
+        # An RTX 4090 pod shape: 16 vCPU, plenty of RAM -> 16 units of one thread.
         r = self.size(cores=16, available_bytes=120 * GIB)
-        self.assertEqual((r['jobs'], r['rss_cap_gib'], r['bound']), (8, 26, 'cores'))
-        self.assertEqual(r['jobs_by_cores'], 8)
+        self.assertEqual((r['jobs'], r['rss_cap_gib'], r['bound']), (16, 50, 'cores'))
+        self.assertEqual(r['jobs_by_cores'], 16)
+        # A free GitHub runner: 4 vCPU, 15 GiB -> 3 per-binding units by memory, 4 by cores.
+        r = self.size(cores=4, available_bytes=15 * GIB)
+        self.assertEqual((r['jobs'], r['jobs_by_cores'], r['bound']), (3, 4, 'memory'))
 
     def test_memory_bound_box_names_memory(self):
-        # 32 cores but 20 GiB: floor((20 - 4) / 3) = 5 jobs, cap 17.
+        # 32 cores but 20 GiB: floor((20 - 4) / 3) = 5 units, cap 17.
         r = self.size(cores=32, available_bytes=20 * GIB)
         self.assertEqual((r['jobs'], r['rss_cap_gib'], r['jobs_by_memory'], r['bound']), (5, 17, 5, 'memory'))
         self.assertIn('bound=memory', bs.describe(r))
 
-    def test_odd_core_count_leaves_no_core_idle(self):
-        # 5 cores -> 3 jobs (6 workers): rounding down would idle one core.
+    def test_merged_units_are_bounded_by_their_recorded_peak(self):
+        # One merged group peaks at MERGED_UNIT_GIB (13): a 16-core 120 GiB box runs floor(116 / 13) = 8 at once.
+        r = self.size(cores=16, available_bytes=120 * GIB, per_job_gib=bs.MERGED_UNIT_GIB)
+        self.assertEqual((r['jobs'], r['bound'], r['rss_cap_gib']), (8, 'memory', 106))
+        # A 14-core 400 GiB box: every core.
+        r = self.size(cores=14, available_bytes=400 * GIB, per_job_gib=bs.MERGED_UNIT_GIB)
+        self.assertEqual((r['jobs'], r['bound']), (14, 'cores'))
+
+    def test_a_thread_override_divides_the_cores(self):
+        # MOJOLEARN_COMPILE_JOBS=4 (a later check that the compiler is fixed): 16 cores -> 4 units of 4 threads.
+        r = self.size(cores=16, available_bytes=120 * GIB, threads=4)
+        self.assertEqual((r['jobs'], r['compile_threads'], r['bound']), (4, 4, 'cores'))
+        self.assertEqual(self.size(cores=5, available_bytes=64 * GIB, threads=2)['jobs'], 3)
+        with self.assertRaises(ValueError):
+            self.size(cores=16, available_bytes=120 * GIB, threads=0)
+
+    def test_every_core_is_one_unit(self):
         r = self.size(cores=5, available_bytes=64 * GIB)
-        self.assertEqual((r['jobs'], r['bound']), (3, 'cores'))
-        # The measured 13-core L40S pod: 7 jobs, not 6.
-        self.assertEqual(self.size(cores=13, available_bytes=173 * GIB)['jobs'], 7)
+        self.assertEqual((r['jobs'], r['bound']), (5, 'cores'))
+        # The measured 13-core L40S pod: 13 units.
+        self.assertEqual(self.size(cores=13, available_bytes=173 * GIB)['jobs'], 13)
 
     def test_sanity_ceiling_is_named(self):
         r = self.size(cores=1024, available_bytes=8192 * GIB)
@@ -60,17 +88,24 @@ class SizingRule(unittest.TestCase):
         # Largest measured per-job peak (gfx942, four jobs): 6.65 GiB / 4; the
         # sized jobs at PER_JOB_GIB each plus the reserve never exceed memory,
         # and every core works unless memory or the ceiling binds.
-        for cores in range(2, 300):
-            for mem in (8, 16, 24, 48, 96, 400, 2048):
-                r = self.size(cores=cores, available_bytes=mem * GIB)
-                self.assertGreaterEqual(r['rss_cap_gib'], r['jobs'] * 6.65 / 4 + 1)
-                self.assertLessEqual(r['jobs'] * bs.PER_JOB_GIB + bs.RESERVE_GIB, mem + 1e-9)
-                if r['bound'] == 'cores':
-                    self.assertGreaterEqual(r['jobs'] * bs.WORKERS_PER_JOB, cores)
+        for per_job in (bs.PER_JOB_GIB, bs.MERGED_UNIT_GIB):
+            for cores in range(1, 300):
+                for mem in (8, 16, 24, 48, 96, 400, 2048):
+                    try:
+                        r = self.size(cores=cores, available_bytes=mem * GIB, per_job_gib=per_job)
+                    except bs.TooSmall:
+                        self.assertLess(mem, per_job + bs.RESERVE_GIB)
+                        continue
+                    self.assertGreaterEqual(r['rss_cap_gib'], r['jobs'] * 6.65 / 4 + 1)
+                    self.assertLessEqual(r['jobs'] * per_job + bs.RESERVE_GIB, mem + 1e-9)
+                    self.assertLessEqual(r['jobs'], cores)
+                    if r['bound'] == 'cores':
+                        self.assertEqual(r['jobs'] * bs.WORKERS_PER_JOB, cores)
 
-    def test_one_core_is_refused(self):
-        with self.assertRaisesRegex(bs.TooSmall, '1 usable core'):
-            self.size(cores=1, available_bytes=64 * GIB)
+    def test_one_core_is_one_unit_and_none_is_refused(self):
+        self.assertEqual(self.size(cores=1, available_bytes=64 * GIB)['jobs'], 1)
+        with self.assertRaisesRegex(bs.TooSmall, '0 usable core'):
+            self.size(cores=0, available_bytes=64 * GIB)
 
     def test_too_little_memory_is_refused(self):
         with self.assertRaisesRegex(bs.TooSmall, 'too small'):
@@ -126,7 +161,7 @@ class LaptopRuleUnchanged(unittest.TestCase):
         with patch.object(bs.sys, 'platform', 'darwin'):
             self.assertEqual(bs.size_build(cores=128, available_bytes=1024 * GIB)['jobs'], 16)
         with patch.object(bs.sys, 'platform', 'linux'):
-            self.assertEqual(bs.size_build(cores=128, available_bytes=1024 * GIB)['jobs'], 64)
+            self.assertEqual(bs.size_build(cores=128, available_bytes=1024 * GIB)['jobs'], 128)
 
 
 class BoxReading(unittest.TestCase):
@@ -176,13 +211,24 @@ class BoxReading(unittest.TestCase):
         meminfo, cg = self.box(120 * 2 ** 20, {})
         out, err = io.StringIO(), io.StringIO()
         with patch.object(bs.os, 'sched_getaffinity', return_value=set(range(16)), create=True), \
-                patch.object(bs.sys, 'platform', 'linux'), \
+                patch.object(bs.sys, 'platform', 'linux'), patch.dict(bs.os.environ, {}, clear=False), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            bs.os.environ.pop('MOJOLEARN_COMPILE_JOBS', None)
             self.assertEqual(bs.main(['--jobs', 'auto', '--meminfo', meminfo, '--cgroup-root', cg, '--shell']), 0)
         vals = dict(line.split('=', 1) for line in out.getvalue().split())
-        self.assertEqual((vals['BUILD_JOBS'], vals['BUILD_RSS_GIB'], vals['BUILD_SIZING'], vals['BUILD_BOUND']),
-                         ('8', '26', 'auto', 'cores'))
-        self.assertIn('build sizing: jobs=8 bound=cores', err.getvalue())
+        self.assertEqual((vals['BUILD_JOBS'], vals['BUILD_RSS_GIB'], vals['BUILD_SIZING'], vals['BUILD_BOUND'],
+                          vals['BUILD_COMPILE_THREADS']), ('16', '50', 'auto', 'cores', '1'))
+        # Printed once: the units at once and the compiler threads per unit.
+        self.assertIn('build sizing: jobs=16 bound=cores, 16 unit(s) at once x 1 compiler thread(s) per unit',
+                      err.getvalue())
+        # The merged layout sizes by the merged unit's recorded peak: floor((120 - 4) / 13) = 8.
+        out = io.StringIO()
+        with patch.object(bs.os, 'sched_getaffinity', return_value=set(range(16)), create=True), \
+                patch.object(bs.sys, 'platform', 'linux'), patch.dict(bs.os.environ, {}, clear=False), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            bs.os.environ.pop('MOJOLEARN_COMPILE_JOBS', None)
+            self.assertEqual(bs.main(['--layout', 'merged', '--meminfo', meminfo, '--cgroup-root', cg, '--json']), 0)
+        self.assertEqual(json.loads(out.getvalue())['jobs'], 8)
         small, cg2 = self.box(3 * 2 ** 20, {})
         err = io.StringIO()
         with patch.object(bs.os, 'sched_getaffinity', return_value=set(range(16)), create=True), \
