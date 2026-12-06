@@ -1738,6 +1738,8 @@ LANE_REVISIONS = {
     # forward intrinsic, the twin's tails through Cephes' erfc
     "fn-mcrisk-bs": "native-triage-itm-twin-1",
     "fn-mcrisk-iv": "native-triage-itm-twin-1",
+    # lane audit-num (2026-12-05): Frank rvs without cancellation (log1p, the series' q by expm1)
+    "fn-mcrisk-copula": "auditnum-frank-small-theta-1",
     # lane native-triage (2026-12-04): the host column's RSF tree offsets are the builder's boundaries (were shifted)
     "fn-survx-rsf": "native-triage-rsf-offsets-1",
     # lane native-triage (2026-12-04): sc_ndtri is AS 241 (Acklam's form cancelled in float32)
@@ -2163,6 +2165,11 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "fn-mcrisk-copula": ("2026-12-05 (lane audit-num): FrankCopula.rvs takes -log1p(e^{-t} expm1(-theta)) / theta and the "
+                         "logarithmic series' q = -expm1(-theta u2) (were log(1 + .) and 1 - exp(u2 log(1 + em1)), "
+                         "which cancel for a small theta), so every Frank draw moves; Frank pdf / logpdf / cdf at "
+                         "|theta| <= 1 take the expm1 / log1p form (this lane's theta 4.0 reads keep their words); "
+                         "fixture unchanged"),
     "bayes-diagnostics": ("2026-12-05 (lane numfix): ess takes prob (ArviZ 1.3: tail with none reads the quantiles 1 - 0.89 and 0.89, was 0.05 and 0.95; one p reads sorted (p, 1 - p)) and the methods quantile, local, mad, z_scale and folded, each digested once; the default tail ESS moves. Before, 2026-12-04 (lane oracle-G1b): ess(method='sd') is the split ESS of (x - mean x)^2 and mcse(method='sd') ArviZ 1.x's sqrt(var(c^2) / ess / E2 / 4) (was ArviZ 0.12's min(ess(x), ess(x^2)) and the normal-theory factor), so the sd ESS, the sd MCSE and the summary's mcse_sd move; a constant series has ESS its size (was NaN); every R-hat of a one-chain array is NaN (was the split R-hat); fixture unchanged"),
     "chem-descriptors": ("2026-12-04 (lane oracle-G4c): MolWt and HeavyAtomMolWt weigh an isotope-labelled atom by its isotope's atomic mass and an H atom RDKit's RemoveHs keeps as a heavy-side atom, as RDKit's Atom.GetMass does ([13CH3] of the fixture moves); every other molecule unchanged"),
     "x-neighbors-leiden": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
