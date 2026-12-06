@@ -50,7 +50,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
@@ -124,7 +124,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
@@ -204,7 +204,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
@@ -279,7 +279,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
@@ -362,7 +362,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a naive Bayes classifier is not served yet (its classes= argument, the classes every batch is coded against, has no C form: a partial fit takes class codes only)"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "classes:labels[k]?", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
         {"name": "predict_log_proba", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "size_as": "predict_proba"},
@@ -380,5 +380,5 @@
       ]
     }
   ],
-  "stages": "device: fit (the first data operation's route, bindings/prep_classify_native_door.mojo:393; the constructors store it unchecked). GaussianNB: var_smoothing at fit before X (`gnb_refuse`); X, y; numeric_mode after y (`cls_requested_mode`: fit_xy); the weights; priors after the weights (`_gnb_words`: count, values, sum: fit_data). Discrete kinds: alpha at fit before X (`nb_alpha`, reading force_alpha); X, y, the weights; then binarize, class_prior (count, values), min_categories, fit_prior, norm (`naive_bayes_discrete_words`: fit_data)."
+  "stages": "device: fit (the first data operation's route, bindings/prep_classify_native_door.mojo:393; the constructors store it unchecked). GaussianNB: var_smoothing at fit before X (`gnb_refuse`); X, y; numeric_mode after y (`cls_requested_mode`: fit_xy); the weights; priors after the weights (`_gnb_words`: count, values, sum: fit_data). Discrete kinds: alpha at fit before X (`nb_alpha`, reading force_alpha); X, y, the weights; then binarize, class_prior (count, values), min_categories, fit_prior, norm (`naive_bayes_discrete_words`: fit_data). partial_fit (lane M-NB): as the door's `gnb_public_partial_fit` / `dnb_public_partial_fit` / `cat_public_partial_fit` (bindings/gnb_member_public_door.mojo:503): the fit-stage checks, X, then the classes and the batch's codes (bindings/prep_classify_common_door.mojo:656 `partial_codes`, core/member_partial_classes.mojo: classes= travels as the partial_fit keyword `classes`, numeric labels as an ARRAY / NUMBERS value, text labels as one TEXT value joined by \\x1f; y the labels with classes MOJOLEARN_CLASSES_LABELS), then numeric_mode, the weights and the priors; class codes with their count keep their path."
 }

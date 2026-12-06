@@ -145,6 +145,7 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_DOOR,
+    MEMBER_CAN_PARTIAL_FIT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -272,8 +273,8 @@ comptime NB_CSR_DENSIFY = 1.0
 comptime NB_OP_CSR_DENSE = 164
 
 # MEMBER_OP_PARTIAL_FIT (GaussianNB, wave 4g; MultinomialNB / BernoulliNB /
-# ComplementNB / CategoricalNB, wave 4i; default off: no MEMBER_CAN_PARTIAL_FIT bit, the public
-# doors call it; lane typed-core-L2), family-local
+# ComplementNB / CategoricalNB, wave 4i; the public doors call it; lane typed-core-L2; answered as
+# MEMBER_CAN_PARTIAL_FIT since lane M-NB, which serves it through the C library), family-local
 # `call.block`: NB_PARTIAL_CODES, y is the door's walk's int32 class codes;
 # 1 + k, y is the raw label words of lab_load kind k (int32 words) and `dst`
 # the K exact ascending float32 class words, looked up on the device (the
@@ -538,8 +539,11 @@ def _capabilities(flags: Int) -> Int:
     # core/prep_classify_prog_run.mojo imports std.python. The store has
     # its own lock (`shared_slot_lock`). NOT `MEMBER_GIL_FREE`: the x_prep
     # transports behind the route are not traced for parallel workers.
+    # MEMBER_CAN_PARTIAL_FIT (lane M-NB, 2026-12-06): every kind serves PARTIAL_FIT (NB_PARTIAL_CODES), and the C
+    # library serves partial_fit with its classes= (core/member_partial_classes.mojo). Read only by a META's
+    # `needs: partial_fit` check (core/member_schema.mojo `schema_need_mask`); no door reads the bit (rg, wave 1).
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_EXPORT
-                | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_CLASSIFIER
+                | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_PARTIAL_FIT
                 | MEMBER_GIL_DOOR)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         mask |= MEMBER_CAN_SCOPE
