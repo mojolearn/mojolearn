@@ -224,7 +224,11 @@
           "shape": "[d]",
           "dtype": "F32",
           "doc": "Per-feature scale; None when `with_std=False`."
-        }
+        },
+        {"name": "n_samples_seen_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64",
+         "refuse_unless_zero": {"at": 1, "text": "AttributeError: mojolearn core C API: StandardScaler.n_samples_seen_ of this fit is not served yet: it is a float (a weighted fit) or a per-feature row (NaN in X), seen kind {value}; owed: an attribute whose source follows the seen kind word SCALARS[1] (SCALARS[2] as an int or a float, the SEEN float32 row, the COUNTS int64 row)"},
+         "doc": "Rows seen; served as an int for an unweighted fit without NaN."},
+        {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ],
       "digest": {
         "note": "spec C45 (lane CAPI-STATE): Python's digest_ of StandardScaler is its public fitted attributes (no save schema registers it; docs/api/DIGEST_FIELDS.md), as bindings/scaler_standard_public_door.mojo `_pack_views` publishes them: mean_ / var_ / scale_ float32 views (d,) of the stats block's rows (mean_ None unless with_mean or with_std, var_ / scale_ None unless with_std), n_features_in_ an int, n_samples_seen_ the int SCALARS[2] (seen kind 0; bindings/member_scaler_boundary_door.mojo `scaler_member_seen`), numeric_mode_ the answered mode text, with_mean_ / with_std_ bools (NEW words 1, 2). A float or per-feature n_samples_seen_ (a weighted fit, NaN in X) is guarded.",
@@ -458,7 +462,10 @@
           "shape": "[d]",
           "dtype": "F32",
           "doc": "Per-feature offset."
-        }
+        },
+        {"name": "clip_", "block": "FAMILY+3", "at": 1, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "The `clip` setting captured by the fit."},
+        {"name": "feature_range_", "block": "FAMILY+5", "shape": "[2]", "dtype": "F64", "doc": "`feature_range` as rounded to float32."},
+        {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ],
       "digest": {
         "note": "spec C45 (lane CAPI-STATE): Python's digest_ of MinMaxScaler is its public fitted attributes (docs/api/DIGEST_FIELDS.md), as bindings/scaler_minmax_public_door.mojo `_pack_views` publishes them: the five float32 rows (d,) of the stats block, n_features_in_ and n_samples_seen_ ints (SCALARS[0], [1]), numeric_mode_ the answered mode text, feature_range_ the tuple of the two float32-rounded bounds as Python floats (bindings/minmax_configuration_unpack.mojo `_configuration`: a list of floats is one '<f8' member of shape (2,)), clip_ a bool (NEW word 1).",
