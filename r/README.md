@@ -43,8 +43,9 @@ return the same experiment with the result stored as Bioconductor tools read it:
 `reducedDim` (scater's attributes `rotation` / `varExplained` / `percentVar`, `basis`), `colData` labels
 (`colLabels()`), named by cell and gene. `SingleCellExperiment` and `SummarizedExperiment` are Suggests, checked
 when a helper is called. A sparse or disk-backed assay is made dense up to `options(mojolearn.densify_limit)`
-values (default 5e7) and refused above that in words: the C interface takes dense X only. Vignette
-`vignettes/single-cell.Rmd`; tests `tests/testthat/test-single-cell.R`.
+values (default 5e7) and refused above that in words: the C interface takes dense X only. Worked example:
+`?"mojolearn-single-cell"` (`man/mojolearn-single-cell.Rd`, a help page: the package has no vignette builder); tests
+`tests/testthat/test-single-cell.R`.
 
 Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
 parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is

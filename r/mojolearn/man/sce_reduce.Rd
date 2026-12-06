@@ -24,6 +24,7 @@ transformer, unfitted or fitted.}
 \item{subset_row}{the genes to use (logical, positions or names), for example the highly variable genes.}
 }
 \value{\code{x} with the reduced dimension \code{name}.}
+\seealso{\link{mojolearn-single-cell} for a worked example.}
 \examples{
 if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
   counts <- matrix(rpois(2000, 5), nrow = 20,

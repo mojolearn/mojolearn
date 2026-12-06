@@ -19,6 +19,7 @@ or fitted.}
 }
 \value{\code{x} with \code{colData(x)[[name]]}: a factor of cluster numbers from 1 (\code{dbscan()}'s noise cells
 are 0).}
+\seealso{\link{mojolearn-single-cell} for a worked example.}
 \examples{
 if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
   counts <- matrix(rpois(2000, 5), nrow = 20,

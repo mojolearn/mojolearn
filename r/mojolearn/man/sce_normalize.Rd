@@ -21,6 +21,7 @@ sce_normalize(x, assay = "counts", name = "normcounts", log_name = "logcounts", 
 \item{...}{further arguments of \code{total_count_normalizer()}, by name.}
 }
 \value{\code{x} with the new assays.}
+\seealso{\link{mojolearn-single-cell} for a worked example.}
 \examples{
 if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
   counts <- matrix(rpois(2000, 5), nrow = 20,
