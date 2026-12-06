@@ -19,7 +19,9 @@
 #
 # Cost: every public call is one or two core calls (an output's size, then the call) and the allocation of its
 # Julia result; the one conversion of each array is the core's (split over the host's cores); nothing here loops
-# over the data (labels are numbers the core encodes and decodes: `_labels_arg`).
+# over the data but the two loops the C library's text form needs: text labels are copied once into one packed buffer
+# at a fit or a score (`_text_labels_arg`), and a predict's class indices are mapped through classes_ (`_label_map`:
+# an index lookup). The core sorts and encodes every label (capi/mojolearn_core.h "THE LABELS RULE").
 
 using Libdl
 
@@ -43,6 +45,8 @@ const _GIL_FREE = Int64(268435456)
 const _OUTPUT_KIND_SCALAR = Int64(0)
 const _OUTPUT_KIND_ARRAY = Int64(1)
 const _RANK_MAX = 8
+const _FAMILY_COUNT = 62                    # MOJOLEARN_FAMILY_COUNT: one adapter lock per family ("THREADS")
+const _TEXT_FIRST = 64                      # a text entry's first buffer; a longer text costs one more call
 const _DEVICE_GPU = Int64(0)
 const _MODE_FAST = Int64(0)
 const _VENDORS = (:cpu, :metal, :cuda, :hip)
@@ -127,14 +131,23 @@ const _RUNTIME_LIBS = Ptr{Cvoid}[]
 # handle means nothing there) is refused in words instead of reaching the core's table
 const _SESSION = Ref{UInt64}(0)
 const _COLUMN = Ref((device = :cpu, vendor = :cpu, numeric_mode = :identical))
-# THREADS (capi/mojolearn_core.h "THREADS", lines 87-89): independent states may be used on different threads at once
-# for the families whose capability mask has MOJOLEARN_GIL_FREE; "a family without it is called one operation at a
-# time per process". That rule is the header's and the core does not enforce it (the core's own device lock, lane
-# DEVICE-LOCK, protects a device context, not a family's host state), so the runtime takes this lock around every
-# core call of such a family, and around every call the header grants no concurrency to (a construction, a grid and a
-# function call name no GIL_FREE state), once per public call; a GIL_FREE family's calls take no lock. One model is
-# used from one task at a time (the C library's rule for a state, line 37); the runtime adds no lock per model.
-const _SERIAL = ReentrantLock()
+# THREADS (capi/mojolearn_core.h "THREADS", ABI 9 amended), entry by entry, and what this runtime does for each:
+#   - schema and function-description reads (mojolearn_estimator_method / _attribute_info, mojolearn_function_find /
+#     _describe / _output), the column, the last error: any thread, any time: no lock;
+#   - CONSTRUCTION and FREE (mojolearn_estimator_new_with_handles, mojolearn_member_free): any thread at once (the
+#     core's state table takes its own lock): no lock, so a finalizer frees at once and never waits;
+#   - a call that NAMES A STATE of a kind without MOJOLEARN_GIL_FREE: one operation at a time per process for that
+#     family: the family's lock (`_FAMILY_LOCKS`), held for each such call, once per public call; a GIL_FREE kind's
+#     calls take none. The core's device lock (one per GPU device, inside the core's entries) protects a device's
+#     context, queues and resident caches only; the header keeps the family lock with the adapter, so it stays;
+#   - FUNCTIONS (mojolearn_function_call / _outputs): one call at a time per process unless the function's describe
+#     flags carry MOJOLEARN_GIL_FREE (`_FUNCTION_SERIAL`);
+#   - RESULT reads and frees: any thread (a result is read and freed by the call that made it);
+#   - LEFT TO THE CALLER (documented, never locked here): one model is used from one task at a time (the header's
+#     "one state from one thread at a time"), and a model is not closed while another task uses it.
+const _FAMILY_LOCKS = [ReentrantLock() for _ in 1:_FAMILY_COUNT]
+const _SERIAL = ReentrantLock()             # a family number outside 0 .. _FAMILY_COUNT - 1 (none today)
+const _FUNCTION_SERIAL = ReentrantLock()
 # Set by an atexit hook (__init__): Julia runs its atexit hooks, then every pending finalizer, then the C exit (the
 # libraries' own teardown). A finalizer at exit frees nothing: the process ends and takes the core's table with it, and
 # no C call is made into a runtime that may be shutting down.
@@ -276,9 +289,10 @@ mutable struct Estimator{N} <: AbstractEstimator
     mask::Int64                                 # MOJOLEARN_CAN_* of the state's kind, read once at construction
     session::UInt64
     params::Vector{Pair{Symbol,Any}}            # the values given at construction (and set_params!)
-    label_dtype::Int64                          # MOJOLEARN_DTYPE_* of numeric labels the core encoded, else -1
+    label_dtype::Int64                          # MOJOLEARN_DTYPE_* of the labels the core encoded (TEXT too), else -1
     y_matrix::Bool                              # the fit's y was a matrix (one column per target)
     fitted::Bool
+    text_classes::Union{Nothing,Vector{String}} # classes_ of a fit on text labels, read once after the fit
 end
 
 const _FIELDS = fieldnames(Estimator{:x})
@@ -312,16 +326,19 @@ _methods(::Type) = ()
 
 _estimator_name(::Estimator{N}) where {N} = String(N)
 @inline _gil_free(m::Estimator) = (m.mask & _GIL_FREE) != 0
+@inline _family_lock(family::Int64) = 0 <= family < _FAMILY_COUNT ? _FAMILY_LOCKS[family + 1] : _SERIAL
 
-@inline function _serially(f, free::Bool)
-    free && return f()
-    lock(_SERIAL)
+@inline function _locked(f, lk::ReentrantLock)
+    lock(lk)
     try
         return f()
     finally
-        unlock(_SERIAL)
+        unlock(lk)
     end
 end
+
+# A call that names the model's state: under its family's lock unless its kind is MOJOLEARN_GIL_FREE ("THREADS").
+@inline _serially(f, m::Estimator) = _gil_free(m) ? f() : _locked(f, _family_lock(m.family))
 
 # The live handle of a model, or a refusal in words.
 function _live(m::Estimator)
@@ -337,29 +354,13 @@ function _live(m::Estimator)
     return h
 end
 
-# FREE once. `wait`: close() waits for the serial lock; a finalizer must not wait (it may run on a thread that is in
-# the middle of a call), so it tries the lock and, when another call holds it, registers itself again for a later
-# collection (the Julia manual's pattern for finalizers that need a lock).
-function _free!(m::Estimator, wait::Bool)
+# FREE once, with no lock: the header lets a free run on any thread at once (the core's state table locks itself), so
+# a finalizer frees at once, wherever it runs. `explicit`: close(); a finalizer at process exit frees nothing.
+function _free!(m::Estimator, explicit::Bool)
     h = m.handle
-    (h == 0 || m.session != _SESSION[] || (!wait && _EXITING[])) && return nothing
-    if _gil_free(m)
-        m.handle = 0
-        ccall(_fp_member_free[], Int64, (Int64, Int64), m.family, h)
-        return nothing
-    end
-    if wait
-        lock(_SERIAL)
-    elseif !trylock(_SERIAL)
-        finalizer(_finalize, m)
-        return nothing
-    end
-    try
-        m.handle = 0
-        ccall(_fp_member_free[], Int64, (Int64, Int64), m.family, h)
-    finally
-        unlock(_SERIAL)
-    end
+    (h == 0 || m.session != _SESSION[] || (!explicit && _EXITING[])) && return nothing
+    m.handle = 0
+    ccall(_fp_member_free[], Int64, (Int64, Int64), m.family, h)
     return nothing
 end
 _finalize(m::Estimator) = _free!(m, false)
@@ -555,25 +556,27 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra) where {N}
     end
     family = Ref{Int64}(-1)
     state = Ref{Int64}(0)
-    _serially(false) do
-        _with_named(v) do n, keys, kinds, numbers, integers, texts, tuples, handles
-            rc = ccall(_fp_estimator_new_with_handles[], Int64,
-                       (Cstring, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
-                        Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Ptr{Int64}, Ptr{Int64}),
-                       name, n, keys, kinds, numbers, integers, texts, tuples, handles, family, state)
-            _check("estimator_new", rc)
-        end
+    # a construction takes no lock ("THREADS": the state table locks itself); a nested model passed here is read during
+    # the call, so it is not used by another task meanwhile (the caller's, as the header says)
+    _with_named(v) do n, keys, kinds, numbers, integers, texts, tuples, handles
+        rc = ccall(_fp_estimator_new_with_handles[], Int64,
+                   (Cstring, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
+                    Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Ptr{Int64}, Ptr{Int64}),
+                   name, n, keys, kinds, numbers, integers, texts, tuples, handles, family, state)
+        _check("estimator_new", rc)
     end
-    m = Estimator{N}(state[], family[], Int64(0), _SESSION[], params, Int64(-1), false, false)
+    m = Estimator{N}(state[], family[], Int64(0), _SESSION[], params, Int64(-1), false, false, nothing)
     finalizer(_finalize, m)                 # from here the state is freed once, whatever follows
     _read_mask!(m)
     isempty(grids) || _grids!(m, grids)
     return m
 end
 
+# The kind's capability mask names the state and is not a schema read, and the kind's GIL_FREE bit is what is being
+# read: under the family's lock (once per construction and set_params!).
 function _read_mask!(m::Estimator)
     mask = Ref{Int64}(0)
-    _serially(false) do
+    _locked(_family_lock(m.family)) do
         rc = ccall(_fp_member_capabilities[], Int64, (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                    m.family, m.handle, mask, C_NULL, C_NULL)
         _check("member_capabilities", rc)
@@ -600,7 +603,7 @@ function _grids!(m::Estimator, grids)
                 for c in candidates
                     _pack!(v, ks, c, get(types, ks, ""))
                 end
-                _serially(false) do
+                _serially(m) do
                     _with_named(v) do n, keys, kinds, numbers, integers, texts, tuples, handles
                         rc = ccall(_fp_estimator_grid[], Int64,
                                    (Int64, Int64, Cstring, Int64, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
@@ -727,21 +730,53 @@ function _target_arg(y)
     return _vector_arg(y, "y", (Float32, Float64), Float64), false
 end
 
-# ---- labels: a classifier's y. NUMERIC labels only, handed to the core as they are (MOJOLEARN_CLASSES_LABELS): the
-# core encodes them (its sorted classes are classes_), predicts labels back and takes score's y as labels
-# (capi/mojolearn_core.h "WHAT THE CORE CONVERTS"). A Float32 / Float64 / Int32 / Int64 vector is passed by pointer;
-# any other numeric eltype (Int8, UInt16, Bool, Float16, ...) is copied once into Int64 (integers) or Float64. Text,
-# Symbol or categorical labels are refused: encoding them (the sorted distinct labels, scikit-learn's np.unique) is
-# computation, which is the core's; the C library takes numeric labels only today (core/member_labels.mojo), so text
-# labels wait for the core to take them through C, for every language at once.
+# ---- labels: a classifier's y, handed to the core as LABELS (MOJOLEARN_CLASSES_LABELS); the core encodes them (its
+# sorted classes are classes_) and takes score's y as labels (capi/mojolearn_core.h "THE LABELS RULE": no adapter
+# encodes labels).
+#   - NUMBERS: a Float32 / Float64 / Int32 / Int64 vector is passed by pointer; any other real eltype (Int8, UInt16,
+#     Bool, Float16, ...) is copied once into Int64 (integers) or Float64. predict writes the labels themselves.
+#   - TEXT: strings, Symbols or Chars (any AbstractString, Symbol or AbstractChar element) are copied ONCE into one
+#     buffer of NUL-ended UTF-8 values (y_dtype MOJOLEARN_DTYPE_TEXT, rows x 1; `_text_labels_arg`): the C library's
+#     one form for text. The core sorts them as Python sorts str (by code point), so classes_ is Python's. predict
+#     writes each row's CLASS INDEX (Int32), which `_label_map` turns into the label: classes_[index + 1], classes_
+#     read once after the fit (`Estimator.text_classes`). A label holding a NUL character cannot be passed (refused in
+#     words). Any other eltype (Missing, a categorical value, a mix) is refused in words: pass `string.(y)`.
+
+const _TextLabel = Union{AbstractString,Symbol,AbstractChar}
 
 function _labels_arg(y)
     y isa AbstractVector || throw(ArgumentError("y must be a vector of labels, one per row"))
     T = eltype(y)
-    T <: Real || throw(ArgumentError("y holds labels of eltype $T: the Mojolearn core takes numeric class labels " *
-                                     "(Float32, Float64, Int32, Int64, or any other real eltype, copied once); text " *
-                                     "labels are not taken through its C library yet"))
+    T <: Real || return _text_labels_arg(y)
     return _vector_arg(y, "y", (Float32, Float64, Int32, Int64), T <: Integer ? Int64 : Float64)
+end
+
+# The packed TEXT buffer of `labels` (the one copy the C library's text form needs: each value's UTF-8 bytes and a
+# NUL, one after the other). Once per fit, score or restore; `write` copies a String's / Symbol's bytes as they are.
+function _text_labels_arg(labels::AbstractVector)
+    io = IOBuffer(; sizehint = 8 * length(labels))
+    for v in labels
+        v isa _TextLabel || throw(ArgumentError("y holds a label of type $(typeof(v)): a classifier takes numbers " *
+                                                "(a real eltype) or text (strings, Symbols, Chars); pass string.(y) " *
+                                                "for other labels"))
+        write(io, v)
+        write(io, 0x00)
+    end
+    buf = take!(io)
+    # one NUL per label, else a label held a NUL and the core would read it as two
+    count(iszero, buf) == length(labels) ||
+        throw(ArgumentError("a text label holds a NUL character: the core takes each label as a NUL-ended string"))
+    return _Arr(buf, length(labels), 1, _DTYPE_TEXT, true)
+end
+
+# The labels of a fit on text labels: each class index the core wrote (0 .. classes - 1) looked up in classes_ (the
+# one label map; an index outside classes_ is a BoundsError, never a wrong label).
+function _label_map(classes::Vector{String}, index::AbstractArray{<:Integer})
+    out = similar(index, String)
+    for i in eachindex(index)
+        out[i] = classes[index[i] + 1]
+    end
+    return out
 end
 
 # ---- the method slots (generated, one per offered method; their words read once when the package loads)
@@ -783,17 +818,50 @@ end
 @inline _has(mask::Int64, bit::Integer) = (mask & bit) != 0
 
 # The Julia eltype of a rows output: the labels' own for a classifier fitted on numeric labels (the core writes them),
-# else the dtype the member writes (`said`, mojolearn_member_outputs), else the method's, else Float32: never a
-# narrowing of what the member writes.
-function _out_type(m::Estimator, s::_Method, said::Int64)
-    s.role == _ROLE.class_codes && m.label_dtype >= 0 && return _type(m.label_dtype)
+# Int32 class indices for a fit on text labels (mapped through classes_ after the call), else the dtype the member
+# writes (`said`, mojolearn_member_outputs), else the method's, else Float32: never a narrowing of what the member
+# writes.
+function _out_type(s::_Method, label_dtype::Int64, said::Int64)
+    if s.role == _ROLE.class_codes && label_dtype >= 0
+        return label_dtype == _DTYPE_TEXT ? Int32 : _type(label_dtype)
+    end
     code = said >= 0 ? said : (s.output_dtype >= 0 ? s.output_dtype : _DTYPE_F32)
     T = _type(code)
     return T === UInt8 ? Float64 : T
 end
 
-_out_vector(m::Estimator, s::_Method, cols::Integer) =
-    s.shape === :one || (s.shape === :t && cols == 1 && !m.y_matrix)
+# A Vector for a one-column output by the method's documented shape ("[n]", or "[n,t]" of a vector y), else a Matrix:
+# how the language holds the core's rows x cols, not a size (the size is the core's answer).
+_out_vector(s::_Method, cols::Integer, y_matrix::Bool) = s.shape === :one || (s.shape === :t && cols == 1 && !y_matrix)
+
+# THE ASK of the two-call protocol (mojolearn_member_outputs): rows, columns and dtype of operation `op` of `state` for
+# a coming call with `flags` (its query + 1) on `rows` x `features` X and `targets` y columns.
+function _ask_outputs(family::Int64, state::Int64, op::Int64, flags::Int64, rows::Int64, features::Int64,
+                      targets::Int64)
+    out_rows, out_cols, out_dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(-1)
+    rc = ccall(_fp_member_outputs[], Int64,
+               (Int64, Int64, Int64, Int64, Int64, Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+               family, state, op, flags, rows, features, targets, out_rows, out_cols, out_dtype)
+    _check("outputs", rc)
+    return out_rows[], out_cols[], out_dtype[]
+end
+
+# The output size of a FIT OUTPUT (fit_predict!, fit_transform!): asked of an UNFITTED state with op = the fit's
+# fit_output, as the header's protocol says (the member answers from its constructor words, else refuses in its
+# words). A model not fitted yet is asked itself; a REFIT model (its state holds the last fit's words) is asked
+# through an unfitted twin made by name from the model's values and freed at once: one construction per refit of a
+# fit-output method, nothing for a first fit or any other method.
+function _ask_fit_output(m::Estimator{N}, s::_Method, rows::Int64, features::Int64, targets::Int64) where {N}
+    m.fitted || return _serially(() -> _ask_outputs(m.family, m.handle, s.fit_output, Int64(0), rows, features,
+                                                    targets), m)
+    twin = _construct(Estimator{N}, (; m.params...), ())
+    try
+        return _serially(() -> _ask_outputs(twin.family, twin.handle, s.fit_output, Int64(0), rows, features,
+                                            targets), twin)
+    finally
+        close(twin)
+    end
+end
 
 function _out_array(::Type{T}, vector::Bool, rows::Integer, cols::Integer) where {T}
     return vector ? Vector{T}(undef, rows) : Matrix{T}(undef, rows, cols)
@@ -831,16 +899,15 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     oc = Int64(0)
     dst_dtype = Int64(0)
     if s.fit_output != 0
-        oc = s.shape === :one ? Int64(1) : s.shape === :d ? xa.cols : max(ya.cols, Int64(1))
-        T = s.role == _ROLE.class_codes && label_dtype >= 0 ? _type(label_dtype) :
-            _type(s.output_dtype >= 0 ? s.output_dtype : _DTYPE_F32)
-        T === UInt8 && (T = Float64)
-        out = _out_array(T, s.shape === :one || (s.shape === :t && oc == 1 && !y_matrix), xa.rows, oc)
+        # the training rows' output: sized by the core (the two-call protocol), never by a width guessed here
+        orows, oc, said = _ask_fit_output(m, s, xa.rows, xa.cols, ya.cols)
+        T = _out_type(s, label_dtype, said)
+        out = _out_array(T, _out_vector(s, oc, y_matrix), orows, oc)
         dst_dtype = _code(T) | _LAYOUT_COLUMN_MAJOR
     end
     flags = s.op == _OP_PARTIAL_FIT ? _OP_PARTIAL_FIT : Int64(0)
     xd, yd, wd = xa.data, ya.data, wa.data
-    _serially(_gil_free(m)) do
+    _serially(m) do
         GC.@preserve xd yd wd out begin
             _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, _
                 rc = ccall(_fp_member_fit[], Int64,
@@ -849,7 +916,7 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
                             Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}),
                            m.family, h, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols, ya.dtype,
                            _ptr(wa), wa.rows, wa.dtype, classes, flags, s.fit_output, _data_ptr(out),
-                           out === nothing ? 0 : xa.rows, oc, dst_dtype, n, keys, kinds, numbers, integers, texts,
+                           out === nothing ? 0 : size(out, 1), oc, dst_dtype, n, keys, kinds, numbers, integers, texts,
                            tuples)
                 _check("fit", rc)
             end
@@ -857,17 +924,20 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     end
     if s.op != _OP_PARTIAL_FIT || ya.data !== nothing
         m.label_dtype, m.y_matrix = label_dtype, y_matrix
+        # classes_ of a fit on text labels, read ONCE here: every predict maps its class indices through it
+        m.text_classes = label_dtype == _DTYPE_TEXT ? Vector{String}(attribute(m, "classes_")) : nothing
     end
     m.fitted = true
     _has(m.mask, _CAN_NOTICES) && _warn_notices(m)
-    return out === nothing ? m : out
+    out === nothing && return m
+    return s.role == _ROLE.class_codes && m.text_classes !== nothing ? _label_map(m.text_classes, out) : out
 end
 
 # ABI 9: the warnings a fit left (mojolearn_estimator_notice), raised as Julia warnings with the Python warning's
 # words, in Python's order; `category` is the Python warning class.
 function _warn_notices(m::Estimator)
     found = Tuple{String,Int64}[]
-    _serially(_gil_free(m)) do
+    _serially(m) do
         count = Ref{Int64}(0)
         rc = ccall(_fp_estimator_notice[], Int64,
                    (Int64, Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
@@ -897,8 +967,9 @@ end
 
 # ---- calls (predict, transform, predict_proba, score, ...)
 
-# SCORE's y: a classifier's labels, numeric, to the core (a label the fit did not see is a miss, the core's rule), or a
-# regressor's targets.
+# SCORE's y: a classifier's labels, numbers or text, to the core as labels (a label the fit did not see is a miss, the
+# core's rule), or a regressor's targets. No y: none is sent and the core refuses a score that needs one in Python's
+# words.
 function _score_y(m::Estimator, s::_Method, y)
     _has(s.inputs, _INPUT.y_codes) && return _labels_arg(y)
     return first(_target_arg(y))
@@ -911,33 +982,29 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
     kw = _keywords(kwargs, s.types)
     if s.output == _OUTPUT.scalar
-        ya = y === nothing ? _NO_ARR : _score_y(m, s, y)
+        # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent
+        ya = y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _score_y(m, s, y)
         wa = w === nothing ? _NO_ARR : _weights_arg(w)
         value = Ref{Float64}(0.0)
         _call!(m, h, s, xa, ya, wa, kw, nothing, 0, 0, flags, value)
         return value[]
     end
-    said_cols = Ref{Int64}(0)
-    said_dtype = Ref{Int64}(-1)
-    _serially(_gil_free(m)) do
-        rc = ccall(_fp_member_outputs[], Int64, (Int64, Int64, Int64, Int64, Int64, Ptr{Int64}, Ptr{Int64}),
-                   m.family, h, s.op, xa.cols, 0, said_cols, said_dtype)
-        _check("outputs", rc)
-    end
-    T = _out_type(m, s, said_dtype[])
-    oc = said_cols[]
-    out = _out_array(T, _out_vector(m, s, oc), xa.rows, oc)
+    # THE TWO-CALL PROTOCOL: ask (this call's flags and X rows: a query method is sized by its schema rule, or refused
+    # in words), allocate what the core answered, call
+    orows, oc, said = _serially(() -> _ask_outputs(m.family, h, s.op, flags, xa.rows, xa.cols, Int64(0)), m)
+    T = _out_type(s, m.label_dtype, said)
+    out = _out_array(T, _out_vector(s, oc, m.y_matrix), orows, oc)
     _call!(m, h, s, xa, _NO_ARR, _NO_ARR, kw, out, oc, _code(T) | _LAYOUT_COLUMN_MAJOR, flags, nothing)
-    return out
+    return s.role == _ROLE.class_codes && m.text_classes !== nothing ? _label_map(m.text_classes, out) : out
 end
 
 # One member call: mojolearn_member_call, or mojolearn_member_call_named when keywords are given (the core checks
 # them and refuses an unknown one in Python's words). `out`: the Julia array the core writes (nothing for SCORE).
 function _call!(m, h, s, xa, ya, wa, kw::_Named, out, oc, dst_dtype, flags, value)
     xd, yd, wd = xa.data, ya.data, wa.data
-    rows = out === nothing ? 0 : xa.rows
+    rows = out === nothing ? 0 : size(out, 1)      # the rows the core answered (the two-call protocol)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
-    _serially(_gil_free(m)) do
+    _serially(m) do
         GC.@preserve xd yd wd out value begin
             if isempty(kw.keys)
                 rc = ccall(_fp_member_call[], Int64,
@@ -994,7 +1061,7 @@ function attribute(m::Estimator{N}, name::AbstractString) where {N}
     h = _live(m)
     est = String(N)
     entry = get(_attributes(Estimator{N}), name, nothing)
-    return _serially(_gil_free(m)) do
+    return _serially(m) do
         rank, want = entry === nothing ? (_attribute_rank(est, name), Int64(-1)) : entry
         if rank < 0 || entry === nothing
             items = Ref{Int64}(-1)
@@ -1026,11 +1093,21 @@ function _read_attribute(m::Estimator, est::String, h::Int64, name::AbstractStri
     rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
     _attribute_copy(est, h, name, item, C_NULL, 0, -1, rows, cols, dtype)
     r, c, d = rows[], cols[], dtype[]
-    if d == _DTYPE_TEXT || d == _DTYPE_U8
+    if d == _DTYPE_TEXT
+        # a TEXT attribute (or item) is rows 1 x cols = its BYTE COUNT, every NUL included (capi/mojolearn_core.h
+        # MOJOLEARN_DTYPE_TEXT): cols bytes, copied as stored, split at the NULs; an item holding one value (a class of
+        # a text classes_ read by item) is that String
+        buf = Vector{UInt8}(undef, c)
+        GC.@preserve buf c > 0 && _attribute_copy(est, h, name, item, pointer(buf), c, -1, rows, cols, dtype)
+        texts = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
+        return item >= 0 && length(texts) == 1 ? texts[1] : texts
+    elseif d == _DTYPE_U8
+        # a BYTE attribute (a Python bool or bool array): one byte per element, copied as stored; nonzero = true
         buf = Vector{UInt8}(undef, r * c)
         GC.@preserve buf r * c > 0 && _attribute_copy(est, h, name, item, pointer(buf), r * c, -1, rows, cols, dtype)
-        d == _DTYPE_TEXT && return String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
-        return (rank == 2 || (rank < 0 && r > 1)) ? permutedims(reshape(buf, c, r)) : buf
+        bits = buf .!= 0x00
+        rank == 0 && length(bits) == 1 && return bits[1]
+        return (rank == 2 || (rank < 0 && r > 1)) ? permutedims(reshape(bits, c, r)) : bits
     end
     code = name == "classes_" && m.label_dtype >= 0 ? m.label_dtype : want >= 0 ? Int64(want) : d
     T = _type(code)
@@ -1070,7 +1147,7 @@ model and an unknown name in its words.
 function set_params!(m::Estimator{N}; kwargs...) where {N}
     h = _live(m)
     v = _keywords(kwargs, _param_types(Estimator{N}))
-    _serially(false) do
+    _serially(m) do
         _with_named(v) do n, keys, kinds, numbers, integers, texts, tuples, handles
             rc = ccall(_fp_estimator_set_params[], Int64,
                        (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
@@ -1099,23 +1176,34 @@ function get_params(m::Estimator, key::Union{Symbol,AbstractString})
     k = String(key)
     h = _live(m)
     kind, number, integer, handle = Ref{Int64}(0), Ref{Float64}(0.0), Ref{Int64}(0), Ref{Int64}(0)
-    buf = Vector{UInt8}(undef, 4096)
-    _serially(false) do
-        rc = ccall(_fp_estimator_get_param[], Int64,
-                   (Int64, Cstring, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{UInt8}, Int64, Ptr{Int64}),
-                   h, k, kind, number, integer, buf, length(buf), handle)
+    len = Ref{Int64}(-1)
+    buf = Vector{UInt8}(undef, _TEXT_FIRST)
+    _serially(m) do
+        rc = _get_param(h, k, kind, number, integer, buf, len, handle)
+        if rc != 0 && len[] >= length(buf)
+            # THE TEXT BUFFER PROTOCOL (mojolearn_estimator_get_param): a buffer too short is refused with nothing
+            # written and *text_length set (an unknown key leaves it -1): once more with its length and the NUL
+            resize!(buf, len[] + 1)
+            rc = _get_param(h, k, kind, number, integer, buf, len, handle)
+        end
         _check("estimator_get_param", rc)
     end
     kind[] == _VALUE.int && return integer[]
     kind[] == _VALUE.float && return number[]
     kind[] == _VALUE.bool && return number[] != 0
-    kind[] == _VALUE.str && return GC.@preserve buf unsafe_string(pointer(buf))
+    kind[] == _VALUE.str && return String(resize!(buf, len[]))
     kind[] == _VALUE.None && return nothing
     i = findfirst(p -> String(first(p)) == k, m.params)
     i === nothing || return last(m.params[i])
     throw(MojolearnError(:NotImplementedError, "NotImplementedError: get_params: $k holds a value of $(integer[]) " *
                                                "elements, which the C library answers by its count only"))
 end
+
+# mojolearn_estimator_get_param (ABI 9 amended: *text_length before *handle)
+_get_param(h, k, kind, number, integer, buf, len, handle) =
+    ccall(_fp_estimator_get_param[], Int64,
+          (Int64, Cstring, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
+          h, k, kind, number, integer, buf, length(buf), len, handle)
 
 function get_params(m::Estimator{N}) where {N}
     out = Dict{Symbol,Any}()
@@ -1144,7 +1232,7 @@ function fitted_digest(m::Estimator)
     h = _live(m)
     buf = Vector{UInt8}(undef, 65)
     len = Ref{Int64}(0)
-    _serially(_gil_free(m)) do
+    _serially(m) do
         rc = ccall(_fp_member_digest[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), m.family, h, buf, 65, len)
         _check("member_digest", rc)
     end
@@ -1201,7 +1289,7 @@ function save_state(m::Estimator{N}) where {N}
     h = _live(m)
     blocks = Tuple{Int64,Int64,Int64,Int64,Vector{UInt8}}[]
     classes = Ref{Int64}(0)
-    _serially(_gil_free(m)) do
+    _serially(m) do
         f, o = Ref{Int64}(0), Ref{Int64}(0)
         _check("member_shape", ccall(_fp_member_shape[], Int64, (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                                      m.family, h, f, o, classes))
@@ -1223,7 +1311,10 @@ function save_state(m::Estimator{N}) where {N}
             i += 1
         end
     end
-    labels = m.label_dtype >= 0 ? attribute(m, "classes_") : nothing
+    # classes_ beside the blocks (the blocks hold class codes only): numbers as the core keeps them, or the text classes
+    # read once after the fit (the core's TEXT bytes, split into Strings)
+    labels = m.label_dtype == _DTYPE_TEXT ? copy(m.text_classes) : m.label_dtype >= 0 ? attribute(m, "classes_") :
+             nothing
     return SavedState(String(N), copy(m.params), _ABI_VERSION, SCHEMA_HASH, classes[], blocks, labels, m.label_dtype,
                       m.y_matrix)
 end
@@ -1240,7 +1331,7 @@ function restore_state(saved::SavedState)
     N = Symbol(saved.estimator)
     m = _construct(Estimator{N}, (; saved.params...), ())
     h = m.handle
-    _serially(_gil_free(m)) do
+    _serially(m) do
         final = length(saved.blocks)
         for (i, (name, rows, cols, dtype, bytes)) in enumerate(saved.blocks)
             rc = ccall(_fp_member_import[], Int64, (Int64, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Int64),
@@ -1248,16 +1339,23 @@ function restore_state(saved::SavedState)
             _check("import", rc)
         end
         if saved.labels !== nothing
-            labels = saved.label_dtype == _DTYPE_I32 || saved.label_dtype == _DTYPE_I64 ? Vector{Int64}(saved.labels) :
-                     Vector{Float64}(saved.labels)
-            code = eltype(labels) === Int64 ? _DTYPE_I64 : _DTYPE_F64
+            # classes_ handed back: F64 / I64 words, or (ABI 9) the text classes packed as the fit took them (TEXT)
+            if saved.label_dtype == _DTYPE_TEXT
+                labels = _text_labels_arg(saved.labels).data
+                code = _DTYPE_TEXT
+            else
+                labels = saved.label_dtype == _DTYPE_I32 || saved.label_dtype == _DTYPE_I64 ?
+                         Vector{Int64}(saved.labels) : Vector{Float64}(saved.labels)
+                code = eltype(labels) === Int64 ? _DTYPE_I64 : _DTYPE_F64
+            end
             rc = ccall(_fp_member_labels_restore[], Int64, (Int64, Int64, Ptr{Cvoid}, Int64, Int64),
-                       m.family, h, labels, length(labels), code)
+                       m.family, h, labels, length(saved.labels), code)
             _check("labels_restore", rc)
         end
     end
     m.label_dtype = saved.label_dtype
     m.y_matrix = saved.y_matrix
+    m.text_classes = saved.label_dtype == _DTYPE_TEXT ? Vector{String}(saved.labels) : nothing
     m.fitted = true
     return m
 end
@@ -1273,33 +1371,49 @@ mutable struct _Function
     id::Int64
     out_names::Vector{String}
     out_kinds::Vector{Int64}
+    gil_free::Bool                  # its describe flags carry MOJOLEARN_GIL_FREE: calls of it may run at once
     refused::Union{Nothing,String}
 end
-_Function(path, types) = _Function(path, types, -1, String[], Int64[], "mojolearn: the package is not loaded")
+_Function(path, types) = _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded")
 
-# Its id, found ONCE (a call by id looks nothing up), and its visible outputs' names and kinds.
+# mojolearn_function_output (ABI 9 amended: *length after cap)
+_function_output(id, k, buf, len, kind, dtype, rank) =
+    ccall(_fp_function_output[], Int64,
+          (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+          id, k, buf, length(buf), len, kind, dtype, rank)
+
+# Its id, found ONCE (a call by id looks nothing up), its thread word, and its visible outputs' names and kinds (schema
+# reads: any thread, no lock).
 function _resolve!(f::_Function)
     id = Ref{Int64}(-1)
     rc = ccall(_fp_function_find[], Int64, (Cstring, Ptr{Int64}), f.path, id)
     rc != 0 && (f.refused = _core_text("function_find", rc); return f)
-    np, na, no, dev, mo = (Ref{Int64}(0) for _ in 1:5)
-    rc = ccall(_fp_function_describe[], Int64, (Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-               id[], np, na, no, dev, mo)
+    np, na, no, dev, mo, flags = (Ref{Int64}(0) for _ in 1:6)
+    rc = ccall(_fp_function_describe[], Int64,
+               (Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+               id[], np, na, no, dev, mo, flags)
     rc != 0 && (f.refused = _core_text("function_describe", rc); return f)
     names, kinds = String[], Int64[]
     for k in 0:no[]-1
-        buf = Vector{UInt8}(undef, 256)
+        buf = Vector{UInt8}(undef, _TEXT_FIRST)
+        len = Ref{Int64}(-1)
         kind, dtype, rank = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-        rc = ccall(_fp_function_output[], Int64,
-                   (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                   id[], k, buf, length(buf), kind, dtype, rank)
+        rc = _function_output(id[], k, buf, len, kind, dtype, rank)
+        if rc != 0 && len[] >= length(buf)
+            # the text buffer protocol: a short buffer is refused with *length set; once more with its length + NUL
+            resize!(buf, len[] + 1)
+            rc = _function_output(id[], k, buf, len, kind, dtype, rank)
+        end
         rc != 0 && (f.refused = _core_text("function_output", rc); return f)
-        push!(names, GC.@preserve buf unsafe_string(pointer(buf)))
+        push!(names, String(resize!(buf, len[])))
         push!(kinds, kind[])
     end
     f.id, f.out_names, f.out_kinds, f.refused = id[], names, kinds, nothing
+    f.gil_free = (flags[] & _GIL_FREE) != 0
     return f
 end
+
+@inline _function_serially(g, f::_Function) = f.gil_free ? g() : _locked(g, _FUNCTION_SERIAL)
 
 # One array of a function as the core takes it: (data, rank, shape, dtype). A number is rank 0; a vector rank 1; a
 # matrix rank 2 by the copy rule above (column-major as it is); an array of rank above 2 is ROW-MAJOR for the core: a
@@ -1370,7 +1484,8 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     values_out = Vector{Float64}(undef, max(no, 1))
     result = Ref{Int64}(0)
     outputs = Vector{Any}(nothing, no)
-    _serially(false) do
+    # one call of a function at a time per process unless it is MOJOLEARN_GIL_FREE ("THREADS")
+    _function_serially(f) do
         GC.@preserve akeys adata ashapes begin
             kp = Ptr{UInt8}[pointer(k) for k in akeys]
             dp = Ptr{Cvoid}[_data_ptr(d) for d in adata]

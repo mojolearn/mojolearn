@@ -40,4 +40,13 @@ const CASES = Any[
 
 const NESTED_PARAMS = Tuple{String,String}[]
 
-const FUNCTION_CASES = Any[]
+# the functions' conformance, cases inline (capi/tests/function_conformance.json)
+# (HYPOTHETICAL entry: the manifest of this schema has "functions": [], so the real file has `Any[]`; this shows the
+# form a function with one inline case renders to: values and arrays as Julia literals, arrays row-major in the JSON
+# made into a Matrix, each expectation's float64 values and tolerance (0: the same bits))
+const FUNCTION_CASES = Any[
+  (path = "metrics.r2_score", skip = nothing, owes_case = false, unknown_keyword = "TypeError: r2_score() got an unexpected keyword argument 'bogus'", refusal = (param = "multioutput", value = "bogus", stage = "call", text = "ValueError: ..."),
+   cases = Any[
+    (source = "core/schema/functions/fixtures/r2_score.json", values = Pair{Symbol,Any}[Symbol("multioutput") => "uniform_average"], arrays = Pair{Symbol,Any}[Symbol("y_true") => Float64[3.0, -0.5, 2.0, 7.0], Symbol("y_pred") => Float64[2.5, 0.0, 2.0, 8.0]],
+      expect = Any[(name = "score", values = Float64[0.9486081370449679], tolerance = 0.0)], refusal = nothing),])
+]

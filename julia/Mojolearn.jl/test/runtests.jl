@@ -64,8 +64,8 @@ function first_call(m::Estimator{N}, X) where {N}
     error("$(N) offers no call")
 end
 
-# true when f() raises the core's refusal containing `text`
-function refuses(f, text)
+# true when f() raises the core's refusal containing `text` (`exact`: equal to it, as the C runners compare)
+function refuses(f, text; exact::Bool = false)
     try
         f()
     catch err
@@ -73,7 +73,7 @@ function refuses(f, text)
             @error "not the core's refusal" expected = text got = sprint(showerror, err)
             return false
         end
-        occursin(text, err.text) && return true
+        (exact ? err.text == text : occursin(text, err.text)) && return true
         @error "another refusal" expected = text got = err.text
         return false
     end
@@ -133,11 +133,9 @@ end
                     @test score(fitted, X, labels) ≈ count(p .== labels) / length(labels)
                 end
             end
-            # another numeric eltype is copied once into Int64 and encoded by the core; text labels are refused in
-            # words before any core call (the core takes numeric labels through C)
+            # another numeric eltype is copied once into Int64 and encoded by the core (text labels: the next testset)
             fitted = fit!(model_of(est, params_of(case)), X, Int8.(fx.y_codes))
             @test fitted.classes_ == Int64[0, 1]
-            @test_throws ArgumentError fit!(model_of(est, params_of(case)), X, ["c$c" for c in fx.y_codes])
         end
         if case.targets > 0
             # the fit takes two targets; one prediction column per target where the estimator has a predict
@@ -159,6 +157,90 @@ end
             end
         end
     end
+end
+
+@testset "text labels: one packed buffer to the core, which sorts them; predict maps indices through classes_" begin
+    labelled = 0
+    for case in CASES
+        case.labels || continue
+        labelled += 1
+        fx = fixture(case)
+        X = case_x(fx)
+        est = case.estimator
+        # strings in the order of the class numbers: the same fit as the numeric labels, label for label
+        text = ["c$c" for c in fx.y_codes]
+        fitted = fit!(model_of(est, params_of(case)), X, text)
+        @test fitted.classes_ == ["c0", "c1"]
+        p = predict(fitted, X)
+        @test p isa Vector{String} && length(p) == fx.rows
+        numeric = predict(fit!(model_of(est, params_of(case)), X, Int64.(fx.y_codes)), X)
+        @test p == ["c$c" for c in numeric]
+        if "score" in Mojolearn._methods(typeof(fitted))
+            # score takes its y as text labels too
+            @test score(fitted, X, text) ≈ count(p .== text) / length(text)
+        end
+        # save / restore carry classes_ as TEXT: the restored model predicts the same strings
+        restored = restore_state(save_state(fitted))
+        @test restored.classes_ == ["c0", "c1"]
+        @test predict(restored, X) == p
+        # the core sorts by code point (Python's str order), not the language: "c1" < "ç0" ('c' U+0063 < 'ç' U+00E7)
+        accented = [c == 0 ? "ç0" : "c$c" for c in fx.y_codes]
+        @test fit!(model_of(est, params_of(case)), X, accented).classes_ == ["c1", "ç0"]
+        # Symbols and Chars are text too; a NUL inside a label and a non-text label are refused in words
+        @test predict(fit!(model_of(est, params_of(case)), X, Symbol.(text)), X) == p
+        @test_throws ArgumentError fit!(model_of(est, params_of(case)), X, [c == 0 ? "a\0b" : "c" for c in fx.y_codes])
+        @test_throws ArgumentError fit!(model_of(est, params_of(case)), X,
+                                        Union{Missing,String}[c == 0 ? missing : "c" for c in fx.y_codes])
+        # digest_ of a fit on text labels is refused in the core's words (Python hashes it by its attributes)
+        case.digest && COLUMN.numeric_mode === :identical && @test_throws MojolearnError fitted_digest(fitted)
+    end
+    labelled == 0 && @info "no classifier case at this schema: the text-label path is not replayed"
+end
+
+@testset "a missing y is refused by the core in Python's words; a y Python ignores is taken" begin
+    y_optional = hasproperty(Mojolearn._INPUT, :y_optional) ? Mojolearn._INPUT.y_optional : 0
+    for case in CASES
+        est = case.estimator
+        (has_input(est, Mojolearn._INPUT.y) && !has_input(est, y_optional)) || continue
+        X = case_x(fixture(case))
+        @test refuses(() -> fit!(model_of(est, params_of(case)), X),
+                      "TypeError: $est.fit() missing 1 required positional argument: 'y'"; exact = true)
+    end
+    # KMeans.fit(X, y=None): Python ignores y; the wrapper takes it and sends none
+    X = case_x(FIXTURES["shared"])
+    @test fit!(KMeans(n_clusters = 2, random_state = 7), X, zeros(size(X, 1))) isa Estimator
+end
+
+@testset "query methods are sized by the core (the two-call protocol), never by a guessed width" begin
+    asked = 0
+    for case in CASES
+        fx = fixture(case)
+        X = case_x(fx)
+        est = case.estimator
+        slots = [slot(est, n) for n in Mojolearn._methods(Estimator{Symbol(est)})]
+        queries = [s for s in slots if s.query >= 0 && s.output == Mojolearn._OUTPUT.rows]
+        isempty(queries) && continue
+        m = fit_case!(model_of(est, params_of(case)), X, case_y(est, fx))
+        for s in queries
+            asked += 1
+            out = try
+                Mojolearn._apply(m, s, X, nothing, nothing, NamedTuple())
+            catch err
+                err
+            end
+            if out isa MojolearnError
+                # a query whose size the inputs do not give (kneighbors' k): refused by the core's sizing in words
+                @test out.kind === :NotImplementedError
+                continue
+            end
+            @test size(out, 1) == fx.rows
+            # sized as its base method where its shape is the base's (predict_log_proba as predict_proba)
+            i = findfirst(t -> t.op == s.op && t.query < 0 && t.output == Mojolearn._OUTPUT.rows && t.shape === s.shape,
+                          slots)
+            i === nothing || @test size(out) == size(Mojolearn._apply(m, slots[i], X, nothing, nothing, NamedTuple()))
+        end
+    end
+    asked == 0 && @info "no offered query method at this schema: the query sizing path is not replayed"
 end
 
 @testset "the column, device and numeric_mode by the library's rule, the fitted digest" begin
@@ -319,6 +401,31 @@ end
     @test get_params(KMeans(init_centroids = nothing), :init_centroids) === nothing
 end
 
+@testset "the text buffer protocol: a short buffer is refused with the length, then the right length is read" begin
+    m = KMeans(n_clusters = 2)
+    kind, number, integer, handle = Ref{Int64}(-1), Ref{Float64}(0.0), Ref{Int64}(0), Ref{Int64}(0)
+    len = Ref{Int64}(-1)
+    short = zeros(UInt8, 4)
+    # refused, nothing written, *text_length the text's bytes without the NUL
+    @test Mojolearn._get_param(m.handle, "init", kind, number, integer, short, len, handle) != 0
+    @test len[] == ncodeunits("k-means++")
+    @test all(iszero, short)
+    whole = zeros(UInt8, len[] + 1)
+    @test Mojolearn._get_param(m.handle, "init", kind, number, integer, whole, len, handle) == 0
+    @test kind[] == Mojolearn._VALUE.str
+    @test String(whole[1:len[]]) == "k-means++" && whole[end] == 0x00
+    # a value of another kind answers length 0; an unknown key leaves it unwritten and is refused in KeyError's words
+    @test Mojolearn._get_param(m.handle, "n_clusters", kind, number, integer, short, len, handle) == 0 && len[] == 0
+    len[] = -1
+    @test Mojolearn._get_param(m.handle, "no_such_key", kind, number, integer, short, len, handle) != 0
+    @test len[] == -1
+    @test_throws MojolearnError get_params(m, :no_such_key)
+    # the function output names use the same protocol (`_function_output`); every resolved function read its names
+    for f in Mojolearn._FUNCTIONS
+        f.refused === nothing && @test length(f.out_names) >= 1 && all(!isempty, f.out_names)
+    end
+end
+
 @testset "save_state / restore_state" begin
     X = XS
     m = fit!(KMeans(n_clusters = 2, random_state = 7), X)
@@ -348,10 +455,77 @@ end
     end
 end
 
-@testset "the public functions' conformance cases" begin
-    for case in FUNCTION_CASES
-        case.skip === nothing || continue
-        # the generic case needs its fixture's arrays, which the language-neutral JSON does not carry yet
-        @test_broken false
+# ---- the public functions' conformance (capi/tests/function_conformance.json, cases inline)
+
+function_slot(path) = (i = findfirst(f -> f.path == path, Mojolearn._FUNCTIONS); i === nothing ? nothing :
+                       Mojolearn._FUNCTIONS[i])
+# an output of a call by name: the one output itself, or the NamedTuple's field
+output_named(f, got, name) = length(f.out_names) == 1 ? got : getproperty(got, Symbol(name))
+# an output's elements in the core's row-major order, as float64 (what the C runner reads through mojolearn_result_get)
+function rowmajor(x)
+    x isa Number && return Float64[x]
+    x isa PermutedDimsArray && ndims(x) > 2 && return Float64.(vec(parent(x)))   # rank > 2: the core's own memory
+    x isa AbstractMatrix && return Float64.(vec(permutedims(x)))
+    return Float64.(vec(x))
+end
+same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64, b)
+
+@testset "the public functions' conformance cases (inline: values, arrays, expectations)" begin
+    isempty(FUNCTION_CASES) && @info "no public function at this schema: nothing to replay"
+    for entry in FUNCTION_CASES
+        if entry.skip !== nothing
+            @info "function not replayed" entry.path entry.skip
+            continue
+        end
+        f = function_slot(entry.path)
+        if f === nothing
+            # not offered in Julia: functions_generated.jl's NOT OFFERED list says why
+            @info "function not offered in Julia" entry.path
+            continue
+        end
+        if isempty(entry.cases)
+            # owes_case: the function has no inline case yet (a property check only in the C runner)
+            @info "function owes its first inline case" entry.path
+            @test_broken !entry.owes_case
+            continue
+        end
+        for c in entry.cases
+            run_case = () -> Mojolearn._function_call(f, (; c.arrays...), (; c.values...), ())
+            if c.refusal !== nothing
+                @test refuses(run_case, c.refusal; exact = true)
+                continue
+            end
+            got = run_case()
+            again = run_case()
+            for x in c.expect
+                a = rowmajor(output_named(f, got, x.name))
+                b = rowmajor(output_named(f, again, x.name))
+                @test length(a) == length(x.values)
+                for i in 1:min(length(a), length(x.values))
+                    want = x.values[i]
+                    good = x.tolerance == 0 ? same_bits(a[i], want) :
+                           isinf(want) ? a[i] == want : abs(a[i] - want) <= x.tolerance
+                    good || @error "function output differs" entry.path x.name i got = a[i] want c.source
+                    @test good
+                end
+                # the same call twice gives the same bits
+                @test length(b) == length(a) && all(same_bits.(a, b))
+            end
+        end
+        # with the first succeeding case's arrays: the unknown keyword in Python's words, and the schema's refusal
+        k = findfirst(c -> c.refusal === nothing, entry.cases)
+        if k === nothing
+            @info "every inline case of this function is a refusal: the unknown keyword has no arrays to go with" entry.path
+            continue
+        end
+        ok = entry.cases[k]
+        run_with = (values, extra) -> Mojolearn._function_call(f, (; ok.arrays...), (; values...), extra)
+        @test refuses(() -> run_with(ok.values, (bogus = true,)), entry.unknown_keyword; exact = true)
+        r = entry.refusal
+        if r !== nothing
+            bad = Pair{Symbol,Any}[p for p in ok.values if first(p) !== Symbol(r.param)]
+            push!(bad, Symbol(r.param) => r.value)
+            @test refuses(() -> run_with(bad, ()), r.text)
+        end
     end
 end
