@@ -38,7 +38,7 @@ from bindings.p3_lm_tokenizer_cpython_unpack import lm_try_index
 from std.time import perf_counter_ns
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.py_balanced import py_call
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor

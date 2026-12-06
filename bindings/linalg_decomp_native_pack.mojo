@@ -38,7 +38,7 @@ from core.linalg_decomp_run import (
 )
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 
 
 # TOMBSTONE: randomized_svd's per-step DecompKit sequence (`_rsvd_direct_input`, `_rsvd_core`, `_flip_u` in the process-default kit; about 40 py_calls into x_decomp per call) and `_same_mode` deleted 2026-11-08 by lane a3-admit-decomp-prep-metrics; code recoverable at f7d10d2b09.

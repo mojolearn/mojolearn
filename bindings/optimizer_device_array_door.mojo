@@ -7,7 +7,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here,
 # the finalizers' device frees included (released GIL first, then the lock)
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.py_balanced import py_type, py_get, py_fields, py_setitem
 from bindings.optimizer_admission_door import opt_scalar
 from bindings.optimizer_scalar_boundary_unpack import optimizer_integer

@@ -6,7 +6,7 @@ unpack PythonObject arguments, call the typed device kernel and box the result."
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from max.gpu.host import DeviceContext
 
 from core.py2mojo_linear import py2mojo_linear_flags

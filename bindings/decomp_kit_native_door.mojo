@@ -31,7 +31,7 @@ from bindings.admitted_input_unpack import admit_x
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
 # (the decomposition kit's device buffers and copies)
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from core.linear_entry_table import LinearEntryKey
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.decomp_entry_table import decomp_ref

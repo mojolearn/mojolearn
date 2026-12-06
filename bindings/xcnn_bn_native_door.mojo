@@ -36,7 +36,7 @@ from bindings.xcnn_common_door import (
 from x_cnn.resident_table import XR_RUNNING_LIVE, XR_AUX_LIVE, XR_GRAD_AUX0, XR_GRAD_AUX1
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from x_cnn.door_run import xcnn_run_fill_f32
 from x_cnn.bn_run import (
     BnSettings, bn_run_prep, bn_run_aux_head, bn_run_aux_count, bn_run_untracked_running, bn_run_check_channels,

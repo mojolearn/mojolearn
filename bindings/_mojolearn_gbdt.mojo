@@ -62,7 +62,7 @@ from std.sys.compile import is_defined
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
 # (an entry reached inside, gbdt/gbdt_entry.mojo, takes it again as one more level)
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.image_identity_pack import image_identity_register

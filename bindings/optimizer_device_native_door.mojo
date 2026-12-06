@@ -3,7 +3,7 @@
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.py_cpython_table import cpython_table
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit

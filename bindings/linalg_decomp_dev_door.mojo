@@ -35,7 +35,7 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_item, py_type, py_setattr, py_contains
 from core.function_device import FunctionDevice

@@ -42,7 +42,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
 # (the member fits / transforms there run with the GIL released, so their entries never change the GIL state)
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_field
 from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready

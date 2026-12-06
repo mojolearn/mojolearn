@@ -38,7 +38,7 @@ from core.dict_learning_run import (
 )
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.dict_keys_unpack import dict_keys
 from bindings.py_balanced import py_item
 

@@ -18,7 +18,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_setatt
 from bindings.py_cpython_table import cpython_table, CPythonTable
 from std.python._cpython import GILReleased, PyObjectPtr
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from core.shared_slot import SharedSlot
 from core.entry_table import EntryRef
 from core.xcnn_entry_table import (

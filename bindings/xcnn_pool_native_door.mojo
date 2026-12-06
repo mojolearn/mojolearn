@@ -20,7 +20,7 @@ from bindings.native_buffer_owner_pack import native_buffer_view
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.sequential_admission_door import _one_of, sequential_admit_value
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.sequential_inputs_door import sequential_input

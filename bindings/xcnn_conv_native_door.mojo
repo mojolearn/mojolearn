@@ -9,7 +9,7 @@ owners; its remaining public operations have a separate migration batch.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.mode_metadata_native_door import _fields
 from bindings.neural_block_admission_door import neural_plain_value, neural_string_keys
 from bindings.native_loaded_module_door import NativeModules

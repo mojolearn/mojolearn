@@ -26,7 +26,7 @@ from bindings.native_loaded_module_door import native_loaded_module, NativeModul
 from bindings.p3_guard_records_unpack import guard_row_admitted, guard_row_admit
 from std.python._cpython import PyObjectPtr, GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): door-level, inside every GIL release here
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from bindings.py_error_raise import native_error_raise, ERR_RUNTIME, ERR_TYPE, ERR_IMPORT, ERR_OS, ERR_ZERO_DIVISION, ERR_EXCEPTION
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_item, py_fields
 from bindings.optimizer_keys_unpack import optimizer_keys

@@ -27,7 +27,7 @@ from std.python._cpython import GILReleased
 # THE DEVICE-WORK LOCK (audit-device-lock; core/device_work_lock.mojo): every export here drives device runs with no
 # core entry of its own, so its GIL release takes the device's lock after the release and gives it before the GIL
 # returns (door-level; moves to core with the Python pass)
-from bindings.device_work_released import DeviceWorkReleased
+from bindings.py_device_work_released import DeviceWorkReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.numerics import GLOBAL_NUMERIC_MODE
