@@ -459,6 +459,20 @@ print.mojolearn_model <- function(x, ...) {
   invisible(NULL)
 }
 
+# ---- the column and the identity digest (ABI 7, lane CAPI-DEVICES) -------------------------------------------
+
+#' The identity digest of a fitted model
+#'
+#' 64 lowercase hex digits over the fitted state (mojolearn_member_digest: the core's fitted digest). In identical
+#' mode the same fit gives the same digest on the CPU and on every GPU.
+fitted_digest <- function(model) .Call(C_ml_digest, .state(model))
+
+#' The column this package runs on
+#'
+#' The device, vendor and numeric mode of the core library the package was installed against (MOJOLEARN_LIB_NAME,
+#' r/mojolearn/configure): every model is made, fitted and called there.
+mojolearn_column <- function() .Call(C_ml_column)
+
 # ---- explicit save / restore ---------------------------------------------------------------------------------
 
 #' Save a fitted model's native state as plain R data

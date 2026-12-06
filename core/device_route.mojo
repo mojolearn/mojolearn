@@ -61,10 +61,14 @@ def device_refusal(shown: String) raises:
     raise Error("ValueError: device must be 'gpu', 'cpu' or None, got " + shown)
 
 
+#: The words of `device_gpu_absent`, one line: the C library's CPU column refuses `device='gpu'` with the same text
+#: (core/member_route_rule.mojo; tools/ops/gen_member_schema.py reads it for the conformance cases).
+comptime DEVICE_GPU_ABSENT_TEXT: StaticString = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+
+
 def device_gpu_absent() raises:
     """The one refusal of an explicit `device="gpu"` where no GPU set exists."""
-    raise Error("ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. "
-        + "Use device='cpu', or leave device=None to run on this installation's device")
+    raise Error(DEVICE_GPU_ABSENT_TEXT)
 
 
 def device_cpu_fast() raises:
@@ -107,15 +111,22 @@ def device_mode_word(code: Int) -> String:
     return String("identical") if code == 1 else String("fast")
 
 
+# The vendor words of a route (capi/mojolearn_core.h MOJOLEARN_VENDOR_* mirrors them; lane CAPI-DEVICES).
+comptime VENDOR_CPU = 0
+comptime VENDOR_METAL = 1
+comptime VENDOR_CUDA = 2
+comptime VENDOR_HIP = 3
+
+
 def device_vendor_word(code: Int) raises -> String:
     """The public vendor name of a route's vendor word (`vendor_used`)."""
-    if code == 0:
+    if code == VENDOR_CPU:
         return String("cpu")
-    if code == 1:
+    if code == VENDOR_METAL:
         return String("metal")
-    if code == 2:
+    if code == VENDOR_CUDA:
         return String("cuda")
-    if code == 3:
+    if code == VENDOR_HIP:
         return String("hip")
     raise Error("RuntimeError: unknown compiled vendor")
 
@@ -123,13 +134,13 @@ def device_vendor_word(code: Int) raises -> String:
 def device_vendor_code(word: String) -> Int:
     """The vendor word of a public vendor name, -1 for an unknown one."""
     if word == "cpu":
-        return 0
+        return VENDOR_CPU
     if word == "metal":
-        return 1
+        return VENDOR_METAL
     if word == "cuda":
-        return 2
+        return VENDOR_CUDA
     if word == "hip":
-        return 3
+        return VENDOR_HIP
     return -1
 
 

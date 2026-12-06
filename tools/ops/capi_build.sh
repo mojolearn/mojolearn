@@ -1,22 +1,69 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # tools/ops/capi_build.sh -- THE CORE AS A PLAIN C LIBRARY (lane CAPI, 2026-12-05; modelled on
-# tools/ops/core_only_build.sh).
+# tools/ops/core_only_build.sh; one library per column and mode: lane CAPI-DEVICES, ABI 7).
+#
+#   tools/ops/capi_build.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
+#
+#   target host (default): the CPU column, identical only (-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1),
+#       build/capi/libmojolearn_core.{dylib,so}
+#   target metal (macOS) | sm_80 | sm_89 | gfx942 (Linux): one GPU column, in one mode (identical: -D
+#       MOJOLEARN_NUMERIC_IDENTICAL=1; fast: no mode define), build/capi/libmojolearn_core_<target>_<mode>.{dylib,so}:
+#       the flags bindings/merged_build.sh gives a GPU tier set (one --target-accelerator; the Linux CPU pinned to
+#       x86-64-v3 with its features, so the host bytes do not follow the runner; macOS --target-cpu apple-m1 and the
+#       builder's Metal GPU, or MOJOLEARN_APPLE_ACCELERATOR).
+#   An adapter loads the library of the column and mode it wants (mojolearn_core_column answers which a loaded library
+#   is); device='cpu' beside a GPU is the host library loaded beside it (capi/mojolearn_core.h "DEVICE AND NUMERIC
+#   MODE").
 #
 #   1. stages capi/mojolearn_core_capi.mojo's import closure, and nothing else, into a fresh directory
 #      (packaging/native/stage.py `sources`, which REFUSES a closure file importing Python or bindings/), so the
 #      compile physically sees no bindings/ and no python/;
-#   2. builds it there: mojo build --emit shared-lib with the CPU column's defines, identical mode, to
-#      build/capi/libmojolearn_core.dylib (macOS) or .so (Linux);
+#   2. builds it there: mojo build --emit shared-lib with the column's and the mode's defines;
 #   3. lists the exported mojolearn_* symbols (nm -gU / nm -D --defined-only) and fails when one function
 #      capi/mojolearn_core.h declares is not exported; lists the linked libraries (otool -L / ldd) and fails on a
 #      libpython.
-# One compile, serial by nature (one root, one link): the compiler parallelizes inside.
+# One compile, serial by nature (one root, one link): the compiler parallelizes inside. Several columns and modes
+# are independent compiles: run them on different boxes (each GPU column on its own runner), not in this script.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+target=host
+mode=identical
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
+        --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
+        *) echo "capi_build: unknown argument '$1' (--target T --mode M)" >&2; exit 2 ;;
+    esac
+done
+case "$mode" in identical|fast) ;; *) echo "capi_build: --mode is identical or fast, got '$mode'" >&2; exit 2 ;; esac
 root=capi/mojolearn_core_capi.mojo
-case "$(uname -s)" in Darwin) ext=dylib ;; *) ext=so ;; esac
-out="$PWD/build/capi/libmojolearn_core.$ext"
+case "$(uname -s)" in Darwin) ext=dylib; plat=darwin ;; *) ext=so; plat=linux ;; esac
+flags=""
+case "$target" in
+    host)
+        [ "$mode" = identical ] || { echo "capi_build: the host column is identical only (as the host wheel set)" >&2; exit 2; }
+        flags="-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1"
+        name=libmojolearn_core ;;
+    metal)
+        [ "$plat" = darwin ] || { echo "capi_build: --target metal builds on macOS" >&2; exit 2; }
+        flags="--target-cpu apple-m1"
+        [ -z "${MOJOLEARN_APPLE_ACCELERATOR:-}" ] || flags="$flags --target-accelerator $MOJOLEARN_APPLE_ACCELERATOR"
+        name=libmojolearn_core_metal_$mode ;;
+    sm_80|sm_89|gfx942)
+        [ "$plat" = linux ] || { echo "capi_build: --target $target builds on Linux" >&2; exit 2; }
+        case "$(uname -m)" in
+            x86_64) flags="--target-cpu ${MOJOLEARN_LINUX_CPU:-x86-64-v3} --target-features ${MOJOLEARN_LINUX_CPU_FEATURES:-+avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave}" ;;
+            *) flags="" ;;
+        esac
+        flags="$flags --target-accelerator $target"
+        name=libmojolearn_core_${target}_$mode ;;
+    *) echo "capi_build: --target is host, metal, sm_80, sm_89 or gfx942, got '$target'" >&2; exit 2 ;;
+esac
+if [ "$target" != host ] && [ "$mode" = identical ]; then
+    flags="$flags -D MOJOLEARN_NUMERIC_IDENTICAL=1"
+fi
+out="$PWD/build/capi/$name.$ext"
 stage_dir=$(mktemp -d)
 trap 'rm -rf "$stage_dir"' EXIT
 python3 - "$stage_dir" "$root" <<'PY'
@@ -36,8 +83,10 @@ for p in paths:
 print("capi_build: staged %d files; no adapter and no Python import in the closure" % len(paths))
 PY
 mkdir -p build/capi
-pixi run bash -c 'cd "$1" && mojo build --emit shared-lib -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . -o "$2" "$3"' \
-    _ "$stage_dir" "$out" "$root" || { echo "capi_build: $root did not compile"; exit 1; }
+echo "capi_build: $target $mode -> $out (flags: $flags)"
+# $4 (the flags) is word-split on purpose: bash, as AGENTS.md asks (zsh would not split it)
+pixi run bash -c 'cd "$1" && mojo build --emit shared-lib $4 -I . -o "$2" "$3"' \
+    _ "$stage_dir" "$out" "$root" "$flags" || { echo "capi_build: $root did not compile ($target $mode)"; exit 1; }
 if [ "$ext" = dylib ]; then
     syms=$(nm -gU "$out" | awk '{print $NF}' | sed 's/^_//' | grep '^mojolearn_' | sort -u)
     libs=$(otool -L "$out")

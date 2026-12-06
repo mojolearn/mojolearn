@@ -70,7 +70,8 @@ from core.forest_config_run import (
 from core.member_schema import schema_words
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.member_schema_table import SCHEMA_INDEX_RANDOMFORESTCLASSIFIER, SCHEMA_INDEX_RANDOMFORESTREGRESSOR
-from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
+from core.device_route import DeviceRoute
+from core.member_route_rows import forest_route_row
 from core.forest_member_run import FM_WORD_OOB, FM_HEAD, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE, FM_FLAG_BORROW
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
@@ -146,12 +147,12 @@ def forest_member_route(native: PythonObject, et: Bool) raises -> DeviceRoute:
     var key_words = py_get(native, PythonObject("trees_native_key" if et else "rf_native_key"))
     if key_words is None:
         raise Error("ImportError: mojolearn: the forest binding publishes no native entry table")
+    # the family's one route row (core/member_route_rows.mojo; the C library's too, lane CAPI-DEVICES); the words
+    # are read into locals first (AGENTS.md part 6: no Python subscript inside a return)
+    var mode = Int(py=key_words[0])
     var vendor = Int(py=key_words[1])
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = Int(py=key_words[0])
-    route.vendor = vendor
-    route.entry = forest_key(native)
-    return route^
+    var entry = forest_key(native)
+    return forest_route_row(mode, vendor, entry)
 
 
 def forest_member_words(config: ForestConfig, classifier: Bool, et: Bool, mode: String,
@@ -305,12 +306,8 @@ def forest_member_host_admit(model: PythonObject, context: PythonObject, mut own
     var key_words = py_get(native, PythonObject("trees_native_key" if et else "rf_native_key"))
     if key_words is None:
         raise Error("ImportError: mojolearn: the forest binding publishes no native entry table")
-    var vendor = Int(py=key_words[1])
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = Int(py=key_words[0])
-    route.vendor = vendor
-    route.entry = forest_key(native)
-    owner.plan.route = route
+    # the family's one route row (core/member_route_rows.mojo; `forest_member_route` above reads the same)
+    owner.plan.route = forest_route_row(Int(py=key_words[0]), Int(py=key_words[1]), forest_key(native))
     if et:
         owner.plan.family = MEMBER_FAMILY_EXTRA_TREES
     # The predict-only words: kind, layout, then unread fit settings, the identical tier (word 8 = 0), the

@@ -19,13 +19,43 @@ import core modules; core never imports `capi/`; `capi/` never imports `bindings
 | `tests/conformance.json`, `.h` | GENERATED: the conformance cases every adapter replays |
 | (core) `core/member_schema*.mojo` | the schema: table, packing and stages, methods and attributes by name |
 | (core) `core/member_host_door.mojo` | admission + fit / call + the lifetime rule, named construction: shared with `mojo_api/` |
-| (core) `core/member_route_resolve.mojo` | the host member routes, no Python, no image |
+| (core) `core/member_route_resolve.mojo` | the member routes of the library's column (host or one GPU vendor), no Python, no image |
+| (core) `core/member_route_rule.mojo` | the library's column and mode, and the request rule (device, mode) with its refusal texts (ABI 7) |
+| (core) `core/member_route_rows.mojo` | each routed family's ONE route row, shared with the Python adapter's member doors (ABI 7) |
 | (core) `core/member_host_surface.mojo` | the doors' input admission, constructor defaults, fitted shape |
 | `tests/capi_smoke.c` | a plain C test (no Python, no Mojo) against the built library |
 
-The member routes (which kernel tables serve a family on the host) are resolved in core:
-`core/member_route_resolve.mojo`. The header's `#define`s mirror the Mojo constants and are checked by
-`tools/ops/check_capi_header.py` (in `tools/ops/merge_checks.sh` as `capi`).
+The member routes (which kernel tables serve a family on the library's column) are resolved in core:
+`core/member_route_resolve.mojo`, over each family's one route row (`core/member_route_rows.mojo`,
+`core/linear_route.mojo`), the rows the Python adapter's member doors fill too. The header's `#define`s mirror the Mojo
+constants and are checked by `tools/ops/check_capi_header.py` (in `tools/ops/merge_checks.sh` as `capi`).
+
+## The libraries: one per column and mode (ABI 7)
+
+The GPU wheels ship one binary set per numeric tier (bindings/merged_build.sh: one compile per tier directory); the C
+library does the same, ONE mechanism:
+
+| library | column | mode | built on |
+|---|---|---|---|
+| `libmojolearn_core` | CPU (host) | identical (the host column is identical only, as the host wheel set) | macOS or Linux |
+| `libmojolearn_core_metal_identical` / `_metal_fast` | Apple GPU | identical / fast | macOS (Apple silicon) |
+| `libmojolearn_core_sm_80_*`, `_sm_89_*` | NVIDIA GPU | identical / fast | Linux, `--target-accelerator sm_80` / `sm_89` |
+| `libmojolearn_core_gfx942_*` | AMD GPU (MI300X) | identical / fast | Linux, `--target-accelerator gfx942` |
+
+A library serves its own column only: every member it makes runs there (a state is used with the library that made
+it). How an adapter finds the right one: it loads the library of the column and mode it wants and checks it with
+`mojolearn_core_column` (device, vendor, mode). C links or `dlopen`s the file; R picks it at install
+(`MOJOLEARN_LIB_NAME`, r/mojolearn/configure; `mojolearn_column()` answers); the Mojo API is compiled into the program
+with the column's defines. For `device='cpu'` beside a GPU, or both modes, an adapter loads both libraries (they share
+the core's named process slots, so one process holds them). `device=None` (`MOJOLEARN_DEVICE_DEFAULT`) is the
+library's column; `numeric_mode=None` its mode; `fast` asked of an identical library runs its identical kernels off
+macOS (the Python selector's answer when no fast set is installed) and is refused on macOS; `identical` asked of a
+fast library is refused. Every refusal names the library that serves the request.
+
+On a GPU column the member's device kernels upload the caller's host buffers once per call, on the library's
+process-lifetime device context (`process_ctx[...]`, created at the first GPU member, never per call), as under the
+Python door; the input cast and the admission scans run before the member call, as the Python door's UNPACK does;
+a family with no kernel on the column is refused, never run on the CPU.
 
 ## Build and test
 
@@ -33,9 +63,12 @@ The member routes (which kernel tables serve a family on the host) are resolved 
 pixi run capi-build      # tools/ops/capi_build.sh: build/capi/libmojolearn_core.dylib (.so on Linux),
                          # its exported mojolearn_* symbols listed, a libpython link refused
 pixi run capi-smoke      # tools/ops/capi_smoke.sh: cc capi/tests/capi_smoke.c against it, run
+pixi run capi-build --target sm_89 --mode identical   # a GPU column (Linux); the same arguments to capi-smoke run
+                                                      # every smoke case on that GPU (a box with it)
 ```
 
-The compile line (CPU column, identical mode):
+The compile line (CPU column, identical mode; a GPU column drops `-D MOJOLEARN_COLUMN_CPU=1`, adds one
+`--target-accelerator`, and keeps `-D MOJOLEARN_NUMERIC_IDENTICAL=1` for identical only):
 
 ```
 pixi run mojo build --emit shared-lib -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
@@ -179,9 +212,13 @@ One schema entry, zero C symbols, zero adapter code:
 2. `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py`: the core's table, the header's
    estimator section, the manifest, the conformance cases and every language's wrappers are regenerated. The
    check refuses a JSON whose `signature` or defaults differ from the Python class (DEFAULTS CANNOT DRIFT).
-3. Core work stays per family, never per adapter: the family's host route row (`core/member_route_resolve.mojo`)
-   and its admission rows (`core/member_host_surface.mojo`), and its Python doors switched to the schema in the
-   same pass (the family brief: `~/mojolearn-evidence/briefs-20261205/capi-family-brief-v2.md`).
+3. Core work stays per family, never per adapter: the family's route row (`core/member_route_rows.mojo`, filled by
+   the Python door from the published entries and by `core/member_route_resolve.mojo` from the compiled-in tables:
+   one branch per column, the host image's entries and the GPU image's), its `"devices"` / `"modes"` in the schema
+   file (and `MEMBER_ROUTE_FAMILIES`), and its admission rows (`core/member_host_surface.mojo`), and its Python doors
+   switched to the schema and the row in the same pass (the family brief:
+   `~/mojolearn-evidence/briefs-20261205/capi-family-brief-v2.md`). A GPU image whose forest / kernel entry lives in
+   its binding is moved Python-free into core first (the RandomForest GPU image: ensemble/mojolearn_rf_gpu_run.mojo).
 
 A parameter whose values the schema's value kinds (int, float, bool, str, None, a tuple of numbers) cannot carry is
 the one case that is not data: a new value kind is core work (core/member_schema_types.mojo SCHEMA_VALUE_*, a
@@ -193,6 +230,18 @@ No signature of the header grows: every adapter calls only the generic functions
 `mojolearn_estimator_attribute`, export / import, free).
 
 ## Changes by ABI version (update the R glue on each)
+
+- **7** (lane CAPI-DEVICES: ONE bump for the GPU columns, both numeric modes and the fitted digest): one library per
+  column and mode ("The libraries" above; tools/ops/capi_build.sh `--target`, `--mode`); `MOJOLEARN_DEVICE_DEFAULT`,
+  `MOJOLEARN_MODE_*`, `MOJOLEARN_VENDOR_*`; `mojolearn_core_column(&device, &vendor, &mode)`;
+  `mojolearn_member_route_check(family, device, mode)`; `mojolearn_member_capabilities(family, state, &mask, &devices,
+  &modes)`; `mojolearn_member_digest(family, state, buf, cap, &length)` (core/fitted_digest.mojo `fitted_digest_hex`
+  over the state's fitted blocks in name order and a labelled fit's classes_: core/member_host_door.mojo
+  `member_host_digest`; Mojo `Member.digest`, R `fitted_digest()`). Schema: a family file's `"devices"` / `"modes"`
+  (the manifest's per-estimator data, `MOJOLEARN_EST_<X>_DEVICES` / `_MODES`), an estimator's `"mode_word"` (the
+  scalers' word 5, the forests' word 8, written from the library's mode), an enum's `"fast_spellings"` (the forests'
+  inference_engine `auto` is parallel_groves in fast); `device=None` of a state made by name is the library's column,
+  `numeric_mode` follows the library's rule at its stage. R glue: `ml_column`, `ml_digest`; `MOJOLEARN_LIB_NAME`.
 
 - **6** (lane CORE-ADMIT: ONE bump for Andrew's three decisions' C side): `mojolearn_member_fit` takes
   `weights_dtype` after `weights_len` (float64 weights, cast once by the core) and appends the fit method's

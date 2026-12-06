@@ -19,6 +19,8 @@ SEXP ml_restore(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_labels_restore(SEXP, SEXP);
 SEXP ml_is_live(SEXP);
 SEXP ml_free(SEXP);
+SEXP ml_column(void);
+SEXP ml_digest(SEXP);
 
 static const R_CallMethodDef call_methods[] = {
     {"ml_abi_check", (DL_FUNC)&ml_abi_check, 1},
@@ -33,6 +35,8 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_labels_restore", (DL_FUNC)&ml_labels_restore, 2},
     {"ml_is_live", (DL_FUNC)&ml_is_live, 1},
     {"ml_free", (DL_FUNC)&ml_free, 1},
+    {"ml_column", (DL_FUNC)&ml_column, 0},
+    {"ml_digest", (DL_FUNC)&ml_digest, 1},
     {NULL, NULL, 0}};
 
 void R_init_mojolearn(DllInfo *dll) {

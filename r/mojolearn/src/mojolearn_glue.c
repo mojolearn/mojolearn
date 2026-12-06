@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 6,
+ * mojolearn_glue.c: THE R ADAPTER'S GENERIC .Call GLUE over the core's flat C API (mojolearn_core.h ABI 7,
  * libmojolearn_core). Nothing here names an estimator, a parameter, a default, a choice, a word position or an
  * attribute's storage: the estimators are made BY NAME from named values (mojolearn_estimator_new_named, the
  * core's defaults, checks and refusal texts and stages), fitted and called by operation (mojolearn_member_fit /
@@ -573,6 +573,33 @@ SEXP ml_labels_restore(SEXP state, SEXP labels) {
     ML_CHECK("labels_restore", mojolearn_member_labels_restore(h->family, h->state, (const void *)REAL(labels),
                                                                (int64_t)XLENGTH(labels), MOJOLEARN_DTYPE_F64));
     return R_NilValue;
+}
+
+/* ---- the column and the fitted digest (ABI 7, lane CAPI-DEVICES) ----------------------------------- */
+
+/* The loaded library's column: list(device = "cpu" | "gpu", vendor = "cpu" | "metal" | "cuda" | "hip",
+ * numeric_mode = "identical" | "fast") (mojolearn_core_column). The package runs every model there: the library it
+ * was installed against (MOJOLEARN_LIB_NAME, r/mojolearn/configure). */
+SEXP ml_column(void) {
+    int64_t device = -1, vendor = -1, mode = -1;
+    ML_CHECK("core_column", mojolearn_core_column(&device, &vendor, &mode));
+    static const char *vendors[] = {"cpu", "metal", "cuda", "hip"};
+    static const char *names[] = {"device", "vendor", "numeric_mode"};
+    SEXP out = PROTECT(ml_named_list(3, names));
+    SET_VECTOR_ELT(out, 0, Rf_mkString(device == MOJOLEARN_DEVICE_GPU ? "gpu" : "cpu"));
+    SET_VECTOR_ELT(out, 1, Rf_mkString(vendor >= 0 && vendor <= 3 ? vendors[vendor] : "unknown"));
+    SET_VECTOR_ELT(out, 2, Rf_mkString(mode == MOJOLEARN_MODE_IDENTICAL ? "identical" : "fast"));
+    UNPROTECT(1);
+    return out;
+}
+
+/* The fitted model's identity digest (mojolearn_member_digest): 64 lowercase hex digits, one string. */
+SEXP ml_digest(SEXP state) {
+    ml_handle *h = ml_live(state);
+    char text[80];
+    int64_t length = 0;
+    ML_CHECK("member_digest", mojolearn_member_digest(h->family, h->state, text, (int64_t)sizeof text, &length));
+    return Rf_mkString(text);
 }
 
 /* ---- lifetime ------------------------------------------------------------------------------------ */

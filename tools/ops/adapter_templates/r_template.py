@@ -42,7 +42,10 @@ ACCESSORS = {"centers": "cluster_centers_"}
 COEF = ("coef_", "intercept_")
 # The runtime's generics (r/mojolearn/R/model.R), registered for every model.
 RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inverse_transform", "score", "centers",
-                   "attribute", "is_live", "mojolearn_save_state", "mojolearn_restore_state"]
+                   "attribute", "is_live", "mojolearn_save_state", "mojolearn_restore_state",
+                   # ABI 7 (lane CAPI-DEVICES): the identity digest (not `digest`: the digest package's name) and the
+                   # loaded library's column
+                   "fitted_digest", "mojolearn_column"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
       ("predict", "mojolearn_model"), ("transform", "mojolearn_model"), ("inverse_transform", "mojolearn_model"),
       ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("print", "mojolearn_model"),
@@ -94,11 +97,27 @@ def has_dots(params):
     return any(p["keyword_only"] for p in params)
 
 
+def column_doc(e, p):
+    """The manifest's devices / modes (ABI 7) said beside the `device` and `numeric_mode` parameters: what the
+    estimator's family has kernels for; the installed library runs one column and mode of them."""
+    if p["name"] == "device":
+        return (" Kernels exist for: %s; this package runs on the column of the core library it was installed "
+                "against (mojolearn_column())." % ", ".join(e["devices"]))
+    if p["name"] == "numeric_mode":
+        return (" Kernels exist for: %s; the installed core library runs one of them (mojolearn_column())."
+                % ", ".join(e["modes"]))
+    return ""
+
+
+def param_doc(e, p):
+    return "%s%s" % (doc_line(p["doc"]), column_doc(e, p))
+
+
 def constructor(e):
     name = snake(e["name"])
     out = ["#' %s" % doc_line(e["doc"]), "#'"]
     for p in e["params"]:
-        out.append("#' @param %s %s (default %s)" % (p["name"], doc_line(p["doc"]), literal(p["default"])))
+        out.append("#' @param %s %s (default %s)" % (p["name"], param_doc(e, p), literal(p["default"])))
     if has_dots(e["params"]):
         out.append("#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only"
                    " ones); a misspelled name is refused by the core in Python's words.")
@@ -127,9 +146,12 @@ def estimator_data(e):
     values = ", ".join("%s = %s" % (p["name"], json.dumps(p["value"])) for p in e["params"])
     methods = ", ".join(method_data(m) for m in e["methods"])
     attrs = ", ".join(json.dumps(a["name"]) for a in e["attributes"])
-    return ("  %s = list(r_class = %s, role = %s,\n    values = c(%s),\n    methods = list(%s),\n"
+    # ABI 7: the devices and numeric modes its family has kernels for (the manifest's)
+    served = "devices = c(%s), modes = c(%s)" % (", ".join(json.dumps(d) for d in e["devices"]),
+                                                  ", ".join(json.dumps(m) for m in e["modes"]))
+    return ("  %s = list(r_class = %s, role = %s, %s,\n    values = c(%s),\n    methods = list(%s),\n"
             "    attributes = c(%s))" % (e["name"], json.dumps("mojolearn_" + snake(e["name"])), json.dumps(e["role"]),
-                                         values, methods, attrs))
+                                         served, values, methods, attrs))
 
 
 def named_ints(d):
@@ -220,10 +242,21 @@ def conformance_r(conformance):
             shown = "%dL" % value
         else:
             shown = literal(value)
+        # ABI 7 (lane CAPI-DEVICES): the digest, device and mode cases (gen_member_schema.py `column_cases`)
+        dev = e.get("device")
+        device = ("list(param = %s, stage = %s, on_cpu = %s, on_gpu = %s)" % (
+            json.dumps(dev["param"]), json.dumps(dev["stage"]), json.dumps(dev["on_cpu"]["text"]),
+            json.dumps(dev["on_gpu"]["text"])) if dev else "NULL")
+        md = e.get("mode")
+        mode = ("list(param = %s, stage = %s, on_fast = %s, on_identical_macos = %s)" % (
+            json.dumps(md["param"]), json.dumps(md["stage"]), json.dumps(md["on_fast"]["text"]),
+            json.dumps(md["on_identical_macos"]["text"])) if md else "NULL")
         cases.append("    list(estimator = %s, param = %s, value = %s, stage = %s,\n         text = %s,\n"
-                     "         unknown_keyword = %s, labels = %s, targets = %dL)" % (
+                     "         unknown_keyword = %s, labels = %s, targets = %dL,\n         digest = %s,\n"
+                     "         device = %s,\n         mode = %s)" % (
             json.dumps(e["name"]), json.dumps(r["param"]), shown, json.dumps(r["stage"]), json.dumps(r["text"]),
-            json.dumps(e["unknown_keyword"]), "TRUE" if e["labels"] else "FALSE", e["targets"]))
+            json.dumps(e["unknown_keyword"]), "TRUE" if e["labels"] else "FALSE", e["targets"],
+            "TRUE" if e.get("digest") else "FALSE", device, mode))
     out.append(",\n".join(cases))
     out.append("  ))")
     return "\n".join(out) + "\n"
@@ -296,6 +329,16 @@ RUNTIME_DOCS = [
      [("saved", "the value mojolearn_save_state() returned."), ("x", "a saved state, to print."),
       ("...", "not used.")],
      "the fitted model."),
+    ("fitted_digest", "The identity digest of a fitted model",
+     "64 lowercase hex digits over the model's fitted state (the core's fitted digest, the one the identical "
+     "contract is checked with): in identical mode the same fit gives the same digest on the CPU and on every GPU.",
+     [("fitted_digest", None, "model")], [("model", "a fitted model.")], "one string of 64 hex digits."),
+    ("mojolearn_column", "The column this package runs on",
+     "The device, vendor and numeric mode of the core library the package was installed against: every model runs "
+     "there.",
+     [("mojolearn_column", None, "")], [],
+     "a list: device (\"cpu\" or \"gpu\"), vendor (\"cpu\", \"metal\", \"cuda\" or \"hip\") and numeric_mode "
+     "(\"identical\" or \"fast\")."),
     ("mojolearn_model", "Methods of a mojolearn model",
      "predict() (a transformer's predict is its transform), transform(), coef() (as stats::coef of lm) and "
      "print() of any model.",
@@ -327,10 +370,11 @@ def rd_page(name, title, description, usages, arguments, value, aliases=()):
     for generic, cls, formals in usages:
         lines.append(("%s(%s)" % (generic, formals)) if cls is None else ("\\method{%s}{%s}(%s)" % (generic, cls, formals)))
     out.append("\\usage{\n%s\n}" % "\n".join(lines))
-    out.append("\\arguments{")
-    for arg, text in arguments:
-        out.append("\\item{%s}{%s}" % (arg, rd_text(text)))
-    out.append("}")
+    if arguments:  # a function of no arguments (mojolearn_column) has no \arguments section
+        out.append("\\arguments{")
+        for arg, text in arguments:
+            out.append("\\item{%s}{%s}" % (arg, rd_text(text)))
+        out.append("}")
     out.append("\\value{%s}" % rd_text(value))
     return "\n".join(out) + "\n"
 
@@ -342,7 +386,8 @@ def man_pages(manifest):
     pages = {}
     for e in manifest["estimators"]:
         name = snake(e["name"])
-        args = [(p["name"], "%s (default %s)." % (p["doc"].rstrip("."), literal(p["default"]))) for p in e["params"]]
+        args = [(p["name"], "%s (default %s)." % (param_doc(e, p).rstrip("."), literal(p["default"])))
+                for p in e["params"]]
         if has_dots(e["params"]):
             args.append(("...", "nothing positional: the parameters after it are given by name."))
         pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core." % (

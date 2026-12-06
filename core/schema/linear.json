@@ -1,5 +1,7 @@
 {
   "family": "LINEAR",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
   "source": "bindings/mojolearn/linear_model.py LinearRegression.__init__ (*, fit_intercept=True, numeric_mode=None, device=None) and Ridge.__init__ (alpha=1.0, *, solver='auto', fit_intercept=True, normalize=False, numeric_mode=None, device=None); bindings/linear_parameter_boundary_unpack.mojo:9 `linear_ridge_parameters_values` (alpha, then solver, then normalize, checked at fit); core/linear_model_state.mojo:70-93 (the status words and their texts); bindings/member_linear_boundary_door.mojo:66-78 (fit_intercept read by truthiness; the words [kind, fit_intercept, alpha])",
   "estimators": [
     {

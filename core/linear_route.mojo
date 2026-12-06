@@ -35,6 +35,8 @@ from core.linear_fit_types import (
     LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT, RIDGE_FIT_ABI, LF_MODE, LF_VENDOR,
 )
 from core.native_descriptor_call import native_descriptor_call
+from core.native_descriptor_abi import NativeDescriptorCall
+from x_decomp.descriptor_schema import XD_OPERATION_COUNT
 from core.device_route import (
     DeviceRoute, DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL, device_code, device_name, device_refusal,
     device_gpu_absent, device_installed,
@@ -63,11 +65,37 @@ def linear_route_resolve(device: Int, key: LinearEntryKey, expected_vendor: Int,
         if mode != expected_mode:
             raise Error("RuntimeError: classical native mode differs from selected execution")
     var predict = linear_table_entry[LINEAR_TABLE_ESTIMATORS](key, 1, String(LINEAR_PREDICT_ABI), 1)
+    linear_route_slots(route, mode, vendor, fit, predict, key.mode, key.vendor)
+    return route
+
+
+# THE LINEAR ROUTE ROW (lane CAPI-DEVICES, 2026-12-06): the slot fills of the family, ONCE, for the Python
+# adapter (the entries an image published, above and bindings/linear_route_boundary_door.mojo) and for the C
+# library / Mojo API (the compiled-in tables, core/member_route_resolve.mojo `member_route`). `key_mode` /
+# `key_vendor` are the words the entries were resolved under (their layout words); `mode` / `vendor` the words the
+# fit entry reported (the route's own). The same two on the C path.
+
+
+def linear_route_slots(mut route: DeviceRoute, mode: Int, vendor: Int, fit: NativeDescriptorCall,
+                       predict: NativeDescriptorCall, key_mode: Int, key_vendor: Int):
+    """The fit (`entry`) and predict (`second`) slots and the route's mode and vendor words."""
     route.mode = mode
     route.vendor = vendor
-    route.entry = EntryRef(fit, entry_ref_word(key.mode, key.vendor, LINEAR_FIT_OPERATION_COUNT))
-    route.second = EntryRef(predict, entry_ref_word(key.mode, key.vendor, 1))
-    return route
+    route.entry = EntryRef(fit, entry_ref_word(key_mode, key_vendor, LINEAR_FIT_OPERATION_COUNT))
+    route.second = EntryRef(predict, entry_ref_word(key_mode, key_vendor, 1))
+    route.has_second = True
+
+
+def linear_route_weighted_slot(mut route: DeviceRoute, entry: NativeDescriptorCall, key_mode: Int, key_vendor: Int):
+    """Ridge's weighted / one-column / multi-target solve (`third`)."""
+    route.third = EntryRef(entry, entry_ref_word(key_mode, key_vendor, 1))
+    route.has_third = True
+
+
+def linear_route_tsqr_slot(mut route: DeviceRoute, entry: NativeDescriptorCall, key_mode: Int, key_vendor: Int):
+    """LinearRegression's TSQR table (`fourth`; x_linear/tsqr_descriptor_*.mojo, XD_OPERATION_COUNT operations)."""
+    route.fourth = EntryRef(entry, entry_ref_word(key_mode, key_vendor, XD_OPERATION_COUNT))
+    route.has_fourth = True
 
 
 def linear_route_weighted(mut route: DeviceRoute, key: LinearEntryKey, weighted: LinearEntryKey) raises:
@@ -76,5 +104,4 @@ def linear_route_weighted(mut route: DeviceRoute, key: LinearEntryKey, weighted:
     if weighted.mode != key.mode or weighted.vendor != key.vendor:
         raise Error("native Ridge weighted execution key differs")
     var entry = linear_table_entry[LINEAR_TABLE_X_LINEAR](weighted, 0, String(RIDGE_FIT_ABI), 1)
-    route.third = EntryRef(entry, entry_ref_word(weighted.mode, weighted.vendor, 1))
-    route.has_third = True
+    linear_route_weighted_slot(route, entry, weighted.mode, weighted.vendor)

@@ -25,6 +25,11 @@
  * feature_importances (and an unknown keyword's words), float64 weights and float64 / column-major outputs equal to
  * the float32 ones, a multi-target Ridge (predict width, intercept_ per target), the KMeans check order, an exact
  * max_features count.
+ * devices_case / column_conformance_case (ABI 7, lane CAPI-DEVICES): the loaded library's column (mojolearn_core_column), the
+ * device and numeric-mode rule (the other column refused in words; fast on an identical library answered off macOS),
+ * the devices / modes of mojolearn_member_capabilities, the fitted digest (64 hex digits, two equal fits one digest,
+ * printed per estimator for a cross-column comparison; its refusals). Every member is made with MOJOLEARN_DEVICE_DEFAULT,
+ * so the smoke linked against a GPU library runs every case on that GPU (tools/ops/capi_smoke.sh --target --mode).
  *
  *   bash tools/ops/capi_build.sh && bash tools/ops/capi_smoke.sh      (prints capi_smoke: PASS)
  */
@@ -91,7 +96,7 @@ static void scaler_case(void) {
     }
     double params[6] = {0.0, 1.0, 1.0, 0.0, 0.0, 1.0};
     int64_t state = 0;
-    OK(mojolearn_member_new(MOJOLEARN_FAMILY_SCALER, params, 6, MOJOLEARN_DEVICE_CPU, &state));
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_SCALER, params, 6, MOJOLEARN_DEVICE_DEFAULT, &state));
     if (state == 0) return;
     OK(mojolearn_member_fit(MOJOLEARN_FAMILY_SCALER, state, x, SN, SD, MOJOLEARN_DTYPE_F32,
                             NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
@@ -133,7 +138,7 @@ static void kmeans_case(void) {
                 x[(g * KG + i) * KD + j] = (float)(g * 10) + (float)(((i + j) % 3) - 1) * 0.25f;
     double params[8] = {KK, 0.0, 1.0, 300.0, 1e-4, int64_bits(7), 0.0, 2.0};
     int64_t state = 0;
-    OK(mojolearn_member_new(MOJOLEARN_FAMILY_KMEANS, params, 8, MOJOLEARN_DEVICE_CPU, &state));
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_KMEANS, params, 8, MOJOLEARN_DEVICE_DEFAULT, &state));
     if (state == 0) return;
     int32_t labels[rows];
     for (int i = 0; i < rows; i++) labels[i] = -1;
@@ -187,7 +192,7 @@ static void linear_case(void) {
     for (int i = 0; i < n; i++) y[i] = 1.0f + 2.0f * x[i * d] - 3.0f * x[i * d + 1];
     double params[3] = {0.0, 1.0, 0.0};
     int64_t state = 0;
-    OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, params, 3, MOJOLEARN_DEVICE_CPU, &state));
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, params, 3, MOJOLEARN_DEVICE_DEFAULT, &state));
     if (state == 0) return;
     OK(mojolearn_member_fit(MOJOLEARN_FAMILY_LINEAR, state, x, n, d, MOJOLEARN_DTYPE_F32,
                             y, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
@@ -217,7 +222,7 @@ static void linear_case(void) {
                                    &name, &count));
         CHECK(count >= 2, "LinearRegression block count %lld", (long long)count);
         int64_t restored = 0;
-        OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, params, 3, MOJOLEARN_DEVICE_CPU, &restored));
+        OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, params, 3, MOJOLEARN_DEVICE_DEFAULT, &restored));
         for (int64_t i = 0; i < count && restored; i++) {
             OK(mojolearn_member_export(MOJOLEARN_FAMILY_LINEAR, state, i, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc,
                                        &bt, &name, NULL));
@@ -252,7 +257,7 @@ static void linear_case(void) {
     float rx[6] = {1, 0, 0, 1, 1, 1}, ry[3] = {1, 2, 3};
     double rparams[3] = {1.0, 0.0, 1.0};
     state = 0;
-    OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, rparams, 3, MOJOLEARN_DEVICE_CPU, &state));
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, rparams, 3, MOJOLEARN_DEVICE_DEFAULT, &state));
     if (state == 0) return;
     OK(mojolearn_member_fit(MOJOLEARN_FAMILY_LINEAR, state, rx, 3, 2, MOJOLEARN_DTYPE_F32,
                             ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
@@ -285,7 +290,7 @@ static void forest_case(void) {
     params[head + 3 * 3] = int64_bits(10);
     params[head + 3 * 3 + 1] = 10.0;
     int64_t state = 0;
-    OK(mojolearn_member_new(MOJOLEARN_FAMILY_FOREST, params, head + 3 * slots, MOJOLEARN_DEVICE_CPU, &state));
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_FOREST, params, head + 3 * slots, MOJOLEARN_DEVICE_DEFAULT, &state));
     if (state == 0) return;
     OK(mojolearn_member_fit(MOJOLEARN_FAMILY_FOREST, state, x, n, d, MOJOLEARN_DTYPE_F32,
                             y, n, 1, MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
@@ -1131,17 +1136,178 @@ static void conformance_case(void) {
     }
 }
 
+/* ---- ABI 7 (lane CAPI-DEVICES): the library's column, the device / mode rule, capabilities, the fitted digest.
+ * Every case above makes its members with MOJOLEARN_DEVICE_DEFAULT, so on a GPU library (tools/ops/capi_smoke.sh
+ * --target T --mode M, on a box with that GPU) the whole smoke runs on the GPU column: those are the GPU cases. */
+
+static int64_t column_device = -1, column_vendor = -1, column_mode = -1;
+
+/* the conformance cases' ABI 7 part (capi/tests/conformance.h: device_*, mode_*), on this library's column */
+static void column_conformance_case(void) {
+    for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
+        const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
+        int64_t family = -1, state = 0;
+        int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT}, integers[1] = {0};
+        double numbers[1] = {0};
+        if (k->device_param) {
+            const char *keys[1] = {k->device_param};
+            const char *own[1] = {column_device == MOJOLEARN_DEVICE_CPU ? "cpu" : "gpu"};
+            const char *bad[1] = {column_device == MOJOLEARN_DEVICE_CPU ? "gpu" : "cpu"};
+            const char *want = column_device == MOJOLEARN_DEVICE_CPU ? k->device_on_cpu : k->device_on_gpu;
+            OK(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, own, NULL, &family, &state));
+            OK(mojolearn_member_free(family, state));
+            state = 0;
+            if (k->device_stage == 0) {
+                REFUSED(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, bad, NULL, &family,
+                                                      &state), k->estimator);
+                EXPECT_TEXT(want);
+            }
+        }
+        if (k->mode_param) {
+            const char *keys[1] = {k->mode_param};
+            const char *other[1] = {column_mode == MOJOLEARN_MODE_FAST ? "identical" : "fast"};
+            const char *want = column_mode == MOJOLEARN_MODE_FAST ? k->mode_on_fast : k->mode_on_identical_macos;
+            int refused = column_mode == MOJOLEARN_MODE_FAST;
+#ifdef __APPLE__
+            refused = 1;
+#endif
+            OK(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, other, NULL, &family, &state));
+            int64_t inputs = 0;
+            OK(mojolearn_estimator_method(k->estimator, "fit", 0, NULL, 0, NULL, NULL, NULL, &inputs, NULL, NULL, NULL));
+            const void *y = NULL;
+            int64_t y_rows = 0, y_dtype = MOJOLEARN_DTYPE_F32, classes = 0;
+            if (inputs & MOJOLEARN_INPUT_Y_CODES) {
+                y = MOJOLEARN_CONFORMANCE_Y_CODES;
+                y_rows = MOJOLEARN_CONFORMANCE_ROWS;
+                y_dtype = MOJOLEARN_DTYPE_I32;
+                classes = MOJOLEARN_CONFORMANCE_CLASSES;
+            } else if (inputs & MOJOLEARN_INPUT_Y) {
+                y = MOJOLEARN_CONFORMANCE_Y;
+                y_rows = MOJOLEARN_CONFORMANCE_ROWS;
+            }
+            int64_t rc = mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_ROWS,
+                                              MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0,
+                                              y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, classes, 0, 0, NULL, 0, 0, 0, 0, NULL,
+                                              NULL, NULL, NULL, NULL, NULL);
+            if (refused) {
+                CHECK(rc != 0, "%s numeric_mode='%s' was not refused on this column", k->estimator, other[0]);
+                if (rc != 0) EXPECT_TEXT(want);
+            } else {
+                CHECK(rc == 0, "%s numeric_mode='fast' on an identical library: %s", k->estimator, last_error());
+            }
+            OK(mojolearn_member_free(family, state));
+        }
+    }
+}
+
+static int is_hex64(const char *text, int64_t length) {
+    if (length != 64 || (int64_t)strlen(text) != 64) return 0;
+    for (int i = 0; i < 64; i++)
+        if (!((text[i] >= '0' && text[i] <= '9') || (text[i] >= 'a' && text[i] <= 'f'))) return 0;
+    return 1;
+}
+
+/* fit `estimator` by name with its defaults on the conformance fixture (y as its fit takes it), its digest into
+ * text (65 bytes); the state is freed */
+static void fixture_digest(const char *estimator, char *text) {
+    int64_t family = -1, state = 0, inputs = 0, length = 0;
+    text[0] = '\0';
+    OK(mojolearn_estimator_new_named(estimator, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    OK(mojolearn_estimator_method(estimator, "fit", 0, NULL, 0, NULL, NULL, NULL, &inputs, NULL, NULL, NULL));
+    const void *y = NULL;
+    int64_t y_rows = 0, y_dtype = MOJOLEARN_DTYPE_F32, classes = 0;
+    if (inputs & MOJOLEARN_INPUT_Y_CODES) {
+        y = MOJOLEARN_CONFORMANCE_Y_CODES;
+        y_rows = MOJOLEARN_CONFORMANCE_ROWS;
+        y_dtype = MOJOLEARN_DTYPE_I32;
+        classes = MOJOLEARN_CONFORMANCE_CLASSES;
+    } else if (inputs & MOJOLEARN_INPUT_Y) {
+        y = MOJOLEARN_CONFORMANCE_Y;
+        y_rows = MOJOLEARN_CONFORMANCE_ROWS;
+    }
+    OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_ROWS,
+                            MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0, y_dtype, NULL, 0,
+                            MOJOLEARN_DTYPE_F32, classes, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    OK(mojolearn_member_digest(family, state, text, 65, &length));
+    CHECK(is_hex64(text, length), "%s digest '%s' (length %lld) is not 64 lowercase hex digits", estimator, text,
+          (long long)length);
+    OK(mojolearn_member_free(family, state));
+}
+
+static void devices_case(void) {
+    OK(mojolearn_core_column(&column_device, &column_vendor, &column_mode));
+    printf("capi_smoke: library column device %lld vendor %lld mode %lld\n", (long long)column_device,
+           (long long)column_vendor, (long long)column_mode);
+    CHECK(column_device == MOJOLEARN_DEVICE_CPU ? column_vendor == MOJOLEARN_VENDOR_CPU
+                                                : (column_vendor >= MOJOLEARN_VENDOR_METAL && column_vendor <= MOJOLEARN_VENDOR_HIP),
+          "column device %lld with vendor %lld", (long long)column_device, (long long)column_vendor);
+    CHECK(column_mode == MOJOLEARN_MODE_IDENTICAL || column_mode == MOJOLEARN_MODE_FAST, "column mode %lld",
+          (long long)column_mode);
+    /* the library's own device and mode, and None (DEFAULT), route; the other column's device is refused in words */
+    OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_FOREST, column_device, column_mode));
+    OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_FOREST, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
+    int64_t other = column_device == MOJOLEARN_DEVICE_CPU ? MOJOLEARN_DEVICE_GPU : MOJOLEARN_DEVICE_CPU;
+    REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, other, MOJOLEARN_MODE_DEFAULT), "the other column");
+    int64_t state = 0;
+    double none[1] = {0.0};
+    REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_SCALER, none, 1, other, &state), "NEW on the other column");
+    /* the mode rule: identical asked of a fast library is refused; fast asked of an identical one runs (its
+     * identical kernels answer it) off macOS and is refused on macOS */
+    if (column_mode == MOJOLEARN_MODE_FAST) {
+        REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_IDENTICAL),
+                "identical on a fast library");
+    } else {
+#ifdef __APPLE__
+        REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_FAST),
+                "fast on an identical library (macOS)");
+#else
+        OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_FAST));
+#endif
+    }
+    /* capabilities: the devices and modes this library serves a routed family on, none for an unrouted one */
+    int64_t mask = 0, devices = -1, modes = -1;
+    OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_SCALER, 0, &mask, &devices, &modes));
+    CHECK(devices == ((int64_t)1 << column_device), "scaler devices mask %lld", (long long)devices);
+    CHECK((modes & ((int64_t)1 << column_mode)) != 0, "scaler modes mask %lld", (long long)modes);
+    CHECK((mask & MOJOLEARN_CAN_FIT) != 0, "scaler capability mask %lld", (long long)mask);
+    OK(mojolearn_member_capabilities(MOJOLEARN_FAMILY_GBDT, 0, NULL, &devices, &modes));
+    CHECK(devices == 0 && modes == 0, "an unrouted family serves devices %lld modes %lld", (long long)devices,
+          (long long)modes);
+    /* the fitted digest: a function of the fit (two equal fits, one digest), printed per estimator so the columns'
+     * digests of one source can be compared (the release's verification compares them, not this test) */
+    for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
+        const char *est = MOJOLEARN_CONFORMANCE[c].estimator;
+        char a[65], b[65];
+        fixture_digest(est, a);
+        fixture_digest(est, b);
+        CHECK(strcmp(a, b) == 0, "%s: two equal fits gave digests %s and %s", est, a, b);
+        printf("capi_smoke: digest %s %s\n", est, a);
+    }
+    /* the digest's refusals: a short buffer (nothing written), an unfitted state; the length alone with buf NULL */
+    int64_t family = -1, length = 0;
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    char small[8] = "unset";
+    REFUSED(mojolearn_member_digest(family, state, small, (int64_t)sizeof small, &length), "an unfitted state");
+    OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_ROWS, MOJOLEARN_CONFORMANCE_COLS,
+                            MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0,
+                            NULL, NULL, NULL, NULL, NULL, NULL));
+    REFUSED(mojolearn_member_digest(family, state, small, (int64_t)sizeof small, &length), "a short digest buffer");
+    CHECK(strcmp(small, "unset") == 0, "a refused digest wrote '%s'", small);
+    OK(mojolearn_member_digest(family, state, NULL, 0, &length));
+    CHECK(length == 64, "the digest's length %lld", (long long)length);
+    OK(mojolearn_member_free(family, state));
+}
+
 int main(void) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
        (the ABI 6 log split a "refused as expected" line at the 4 KiB buffer boundary around a FAIL) */
     setvbuf(stdout, NULL, _IOLBF, 0);
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
-    OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_FOREST, MOJOLEARN_DEVICE_CPU));
     int64_t state = 0;
     double none[1] = {0.0};
-    REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_GBDT, none, 1, MOJOLEARN_DEVICE_CPU, &state), "an unrouted family");
-    REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_GPU), "the GPU device");
+    REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_GBDT, none, 1, MOJOLEARN_DEVICE_DEFAULT, &state), "an unrouted family");
+    devices_case();
     scaler_case();
     kmeans_case();
     linear_case();
@@ -1151,6 +1317,7 @@ int main(void) {
     minmax_case();
     core_admit_case();
     conformance_case();
+    column_conformance_case();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

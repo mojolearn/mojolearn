@@ -1,5 +1,7 @@
 {
   "family": "FOREST",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
   "source": "bindings/mojolearn/randomforest.py RandomForestClassifier / RandomForestRegressor.__init__; bindings/trees_public_forest_door.mojo `_rf_derive` (:395: criterion, then min_weight_fraction_leaf, then `_rf_base` :307 in its order, `_max_leaves_slot` :291), `_rf_features` :690 (max_features, read at fit), `_rf_config` :740 (the 16 slots); xtrees/trees_forest_run.mojo:140 `trees_refuse`; core/forest_member_run.mojo (the 13 head words, FM_WORD_SLOTS)",
   "estimators": [
     {
@@ -37,6 +39,7 @@
         "inference_engine"
       ],
       "words": 13,
+      "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
       "slots": {
         "head": 13,
         "count": 16,
@@ -544,6 +547,9 @@
             "sequential": 0,
             "parallel_groves": 1
           },
+          "fast_spellings": {
+            "auto": 1
+          },
           "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
           "kind_texts": [
             "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
@@ -697,6 +703,7 @@
         "inference_engine"
       ],
       "words": 13,
+      "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
       "slots": {
         "head": 13,
         "count": 16,
@@ -1183,6 +1190,9 @@
             "auto": 0,
             "sequential": 0,
             "parallel_groves": 1
+          },
+          "fast_spellings": {
+            "auto": 1
           },
           "enum_text": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'",
           "kind_texts": [

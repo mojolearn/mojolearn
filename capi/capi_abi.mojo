@@ -3,7 +3,14 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 6
+comptime CAPI_ABI_VERSION = 7
+#: 7 (2026-12-06, lane CAPI-DEVICES, ONE bump for all of it): ONE LIBRARY PER COLUMN AND MODE (the host
+#:   libmojolearn_core, identical; libmojolearn_core_<target>_<identical|fast> for metal, sm_80, sm_89, gfx942;
+#:   core/member_route_rule.mojo), the route of the library's column (core/member_route_resolve.mojo `member_route`);
+#:   MOJOLEARN_DEVICE_DEFAULT (None: the library's column); mojolearn_core_column (device, vendor, mode);
+#:   mojolearn_member_route_check takes `mode`; mojolearn_member_capabilities answers `devices` and `modes`;
+#:   mojolearn_member_digest (the fitted digest, core/fitted_digest.mojo); MOJOLEARN_MODE_*, MOJOLEARN_VENDOR_*;
+#:   the manifest's per-estimator "devices" / "modes"; device=None and numeric_mode by the library's rule.
 #: 6 (2026-12-05, lane CORE-ADMIT, ONE bump for all of it): mojolearn_member_fit takes `weights_dtype` (float64
 #:   weights cast once by the core) and the fit method's KEYWORDS by name (n_keywords, keywords, kinds, numbers,
 #:   integers, texts, tuples: RandomForest's feature_importances); `classes` MOJOLEARN_CLASSES_LABELS (y holds the

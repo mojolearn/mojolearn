@@ -44,6 +44,7 @@ from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, member_family_name,
 )
 from core.forest_member_run import FM_HEAD
+from core.member_route_rule import MEMBER_ROUTE_MODE
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -129,11 +130,17 @@ def member_host_defaults(family: Int, kind: Int) raises -> List[Float64]:
     slots of the forest (rows, cols, classes, feature fraction) are written by its fit: 0 here.
     `random_state=None` of the forests is seed 0 (`_rf_base`); KMeans' default is 0 (it takes no None)."""
     var words = List[Float64]()
+    # the run's numeric mode is the library's (lane CAPI-DEVICES, ABI 7; core/member_route_rule.mojo): the scalers'
+    # word 5 (1 identical, 0 fast), the forests' fit tier word 8 and inference_engine='auto' word 9 (parallel_groves
+    # in fast), as core/schema/*.json "mode_word" / "fast_spellings" give them to the named path
+    comptime fast = MEMBER_ROUTE_MODE == 0
     if family == MEMBER_FAMILY_SCALER and (kind == 0 or kind == 1):
         if kind == 0:
             words = [0.0, 1.0, 1.0, 0.0, 0.0, 1.0]   # with_mean, with_std; identical mode
         else:
             words = [1.0, 0.0, 0.0, 0.0, 1.0, 1.0]   # clip False, feature_range (0, 1); identical mode
+        comptime if fast:
+            words[5] = 0.0
         return words^
     if family == MEMBER_FAMILY_KMEANS and kind == 0:
         # n_clusters 8, k-means++, n_init 1, max_iter 300, tol 1e-4, random_state 0, euclidean, oversampling 2.0
@@ -156,8 +163,8 @@ def member_host_defaults(family: Int, kind: Int) raises -> List[Float64]:
         words.append(1.0)                                     # its fraction
         words.append(0.0)                                     # not a DecisionTreeRegressor image bin count
         words.append(0.0)                                     # ET max_samples fraction (unused by RF)
-        words.append(0.0)                                     # identical tier
-        words.append(0.0)                                     # inference_engine 'auto': the sequential walk
+        words.append(1.0 if fast else 0.0)                    # the library's tier (0 identical, 1 fast)
+        words.append(1.0 if fast else 0.0)                    # inference_engine 'auto': sequential; fast: groves
         words.append(0.0)                                     # no importance fit
         words.append(0.0)                                     # oob_score False
         words.append(Float64(MEMBER_HOST_FOREST_SLOTS))

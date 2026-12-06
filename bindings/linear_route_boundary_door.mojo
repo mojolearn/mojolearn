@@ -22,13 +22,12 @@ the connection context) and calls through it.
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_type, py_get, py_item, py_contains
 from bindings.classical_keys_unpack import classical_keys
-from core.entry_table import EntryRef, entry_ref_word
 from core.linear_entry_table import LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_TSQR, linear_table_entry
 from core.linear_metadata import linear_mode_name, linear_vendor_code
 from core.device_route import (
     DeviceRoute, DEVICE_CPU, DEVICE_INSTALL, device_installed, device_cpu_fast,
 )
-from core.linear_route import linear_route_resolve, linear_route_weighted
+from core.linear_route import linear_route_resolve, linear_route_weighted, linear_route_tsqr_slot
 from bindings.device_route_boundary_door import (
     DeviceRouteOwner, device_unpack, device_request, device_route_held, device_route_keep, device_route_value,
     device_route_refuse, device_cpu_connect_late,
@@ -137,9 +136,9 @@ def _linear_route_build(device: Int, ridge: Bool, mode: PythonObject,
                 else:
                     var entry = linear_table_entry[LINEAR_TABLE_TSQR](decomp_connection.key, 0,
                         String(XD_ABI_NAME), XD_OPERATION_COUNT)
-                    owner.route.fourth = EntryRef(entry, entry_ref_word(decomp_connection.key.mode,
-                        decomp_connection.key.vendor, XD_OPERATION_COUNT))
-                    owner.route.has_fourth = True
+                    # the family's one TSQR slot fill (core/linear_route.mojo; the C library's too)
+                    linear_route_tsqr_slot(owner.route, entry, decomp_connection.key.mode,
+                        decomp_connection.key.vendor)
                     decomp_images = decomp_connection.images
             except error:
                 owner.refusal = String(error)

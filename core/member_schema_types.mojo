@@ -142,6 +142,11 @@ struct SchemaParam(Copyable, Movable):
     var high_text: String
     var spellings: List[String]
     var codes: List[Float64]
+    # the codes of spellings whose meaning follows the run's numeric mode, in a FAST run (lane CAPI-DEVICES; JSON
+    # "fast_spellings": the forests' inference_engine='auto' is 'parallel_groves' in fast, as the Python door reads
+    # it); the staged path (C, Mojo API) reads them in a fast library, every other run reads `codes`
+    var fast_spellings: List[String]
+    var fast_codes: List[Float64]
     var refused: List[String]
     var refused_texts: List[String]
     var enum_text: String
@@ -184,6 +189,8 @@ struct SchemaParam(Copyable, Movable):
         self.high_text = String("")
         self.spellings = List[String]()
         self.codes = List[Float64]()
+        self.fast_spellings = List[String]()
+        self.fast_codes = List[Float64]()
         self.refused = List[String]()
         self.refused_texts = List[String]()
         self.enum_text = String("")
@@ -272,6 +279,17 @@ struct SchemaEstimator(Movable):
     var params: List[SchemaParam]
     var methods: List[SchemaMethod]
     var attributes: List[SchemaAttribute]
+    # THE RUN'S MODE WORD (lane CAPI-DEVICES, ABI 7; JSON "mode_word"): the NEW word the member reads the numeric
+    # mode of its run from (-1: none), and its value in each mode. The staged path (C, Mojo API) writes it from the
+    # library's mode (core/member_schema.mojo `schema_words_staged`), as the Python door writes it from the mode it
+    # admitted (StandardScaler / MinMaxScaler word 5, the forests' fit tier word 8).
+    var mode_word: Int
+    var mode_identical: Float64
+    var mode_fast: Float64
+    # THE COLUMNS AND MODES ITS FAMILY HAS KERNELS FOR (ABI 7; JSON "devices" / "modes": the manifest's data): bits
+    # 1 << DEVICE_* and 1 << mode (1 identical, 0 fast).
+    var devices: Int
+    var modes: Int
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -289,3 +307,8 @@ struct SchemaEstimator(Movable):
         self.params = List[SchemaParam]()
         self.methods = List[SchemaMethod]()
         self.attributes = List[SchemaAttribute]()
+        self.mode_word = -1
+        self.mode_identical = 0.0
+        self.mode_fast = 0.0
+        self.devices = 0
+        self.modes = 0
