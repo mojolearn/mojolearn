@@ -473,6 +473,13 @@ def gen_quantile():
         xh = np.column_stack([r.normal(0, 1.5, 40), r.exponential(3, 40), np.round(r.normal(0, 3, 40))])
         x, xh = f32(x), f32(xh)
         sk = pp.QuantileTransformer(n_quantiles=nq, output_distribution=dist, subsample=10000).fit(as64(x))
+        if nq >= n:
+            # n_quantiles_ = n: quantile k sits at position (k / (n - 1)) (n - 1) = k, the k-th sorted word exactly
+            # (numpy's linear percentile). scikit-learn's float64 position lands a hair below k and mixes 4e-15 of
+            # the previous word in, which moves the start of a tied run by one index; a held-out word ON a tied
+            # value then reads 26.5 / 79 where the exact quantiles give 26 / 79 (oracle-1, 2026-12-05). The exact
+            # quantiles go into the fitted reference; its own transform then runs on them.
+            sk.quantiles_ = np.sort(as64(x), axis=0)
         z = sk.transform(as64(xh))
         tol = (1e-5, 2e-5) if dist == "uniform" else (1e-4, 2e-4)
         why = ("quantiles_ are float32 linear interpolations between input words (rtol 1e-6 plus 1e-6); the"
