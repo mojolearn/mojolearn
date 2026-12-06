@@ -28,12 +28,25 @@ THE HOOKS of the models (stage fit, as the Python door reads them at fit):
   `mm_cov_hook`     cov_struct: None (independence), a str ('independence' / 'exchangeable' / 'autoregressive' /
                     'ar1'), or a structure specification's handle; Autoregressive(grid=False) refused. The door's
                     `mm_cov_code` (:144-165). Packs the MM_COV_* code.
+  `mm_groups_hook`  groups (audit-p3-n-mixbayes: the lane refused text labels and returned int labels as float64,
+                    where Python serves both): the labels packed after the NEW words in the model's array order,
+                    word `index` their FORM (MM_GROUPS_NONE 0: None, the member refuses it at fit in mm_groups'
+                    words; MM_GROUPS_F64 1: float64 numbers; MM_GROUPS_I64 2: the exact int64 of an INTEGERS value,
+                    their bit patterns one per word, so groups_ comes back int64 as Python keeps int labels;
+                    MM_GROUPS_TEXT 3: a TEXTS value, the labels' UTF-8 bytes each followed by a NUL, eight per word),
+                    `index + 1` the label count, `index + 2` the columns of a numeric array (0 a vector) or the byte
+                    count of the text. ONE str (not a list of them) is refused in the door's words
+                    (bindings/classical_labels_door.mojo:463-472 `_flatten_label_source`: "mojolearn: y must be a
+                    sequence of labels"). The encoding (sorted classes, int32 codes) is the member's at the fit: the
+                    door's one label encoder (bindings/mixedmodels_unpack.mojo:87-96 `mm_groups`). Needs W1C-CORE's
+                    SchemaValue `exact` and `texts` (decision (c)).
 A hook given an estimator value needs the reader to hand it one (SHARED NEED R1-B of the lane's RESULT: a hook
 parameter with "roles" takes ESTIMATOR values) and the specification's words (M-GP's R1-1 / R1-2).
 
 Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
 pack only, never raise). Python-free; once per construction and per fit stage. Serial by nature (a handful of words).
 """
+from std.memory import unsafe_memcpy, bitcast
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
@@ -63,6 +76,11 @@ comptime MM_SCHEMA_COV_AR1 = 2
 comptime MM_SPEC_LINK_GIVEN = 1
 comptime MM_SPEC_LINK_BYTES = 2
 comptime MM_SPEC_LINK_HEAD = 3
+#: the groups hook's FORM word (module note)
+comptime MM_GROUPS_NONE = 0
+comptime MM_GROUPS_F64 = 1
+comptime MM_GROUPS_I64 = 2
+comptime MM_GROUPS_TEXT = 3
 #: Autoregressive's grid word
 comptime MM_SPEC_GRID = 1
 comptime MM_GRID_NONE = 0
@@ -182,6 +200,55 @@ def mm_family_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
                               + "Gaussian response)"):
             return
     schema_word_put(words, p.index, Float64(code))
+
+
+def mm_groups_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                   validate: Bool) raises:
+    """GEE / MixedLM / MixedGLM `groups` (module note): the labels' form, count and columns at `index`, their
+    values after the NEW words. A value of another kind was refused by its kind text before this hook (an int, a
+    float, a bool, a dict: the door's `_label_list` words); an estimator by the reader's own words. Once per
+    construction and per fit stage (a copy of the labels into the words: the constructor values' form)."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    if value.kind == SCHEMA_VALUE_NONE:
+        schema_word_put(words, p.index, Float64(MM_GROUPS_NONE))
+        schema_word_put(words, p.index + 1, 0.0)
+        schema_word_put(words, p.index + 2, 0.0)
+        return
+    if value.kind == SCHEMA_VALUE_TEXT:
+        if len(value.texts) == 0:
+            # one str, not a list of labels (bindings/classical_labels_door.mojo:470-471)
+            _ = schema_hook_refuse(validate, "mojolearn: y must be a sequence of labels")
+            return
+        var bytes = List[UInt8]()
+        for i in range(len(value.texts)):  # small-loop(the labels of one value, once per pack: their bytes copied)
+            var span = value.texts[i].as_bytes()
+            for b in range(len(span)):  # small-loop(the bytes of one label)
+                bytes.append(span[b])
+            bytes.append(UInt8(0))
+        schema_word_put(words, p.index, Float64(MM_GROUPS_TEXT))
+        schema_word_put(words, p.index + 1, Float64(len(value.texts)))
+        schema_word_put(words, p.index + 2, Float64(len(bytes)))
+        while len(words) < e.words:  # small-loop(the head words before the tail, once)
+            words.append(0.0)
+        var start = len(words)
+        words.resize(start + member_words_byte_slots(len(bytes)), 0.0)
+        if len(bytes) > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()) + 8 * start),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
+                          count=len(bytes))
+        _ = len(bytes)  # read through its address above
+        return
+    # numbers (a NUMBERS list or an ARRAY): the exact int64 of an INTEGERS value (W1C-CORE `exact`), else float64
+    var count = len(value.numbers)
+    var integers = len(value.exact) == count and count > 0
+    schema_word_put(words, p.index, Float64(MM_GROUPS_I64 if integers else MM_GROUPS_F64))
+    schema_word_put(words, p.index + 1, Float64(count))
+    schema_word_put(words, p.index + 2, Float64(value.cols if value.kind == SCHEMA_VALUE_ARRAY else 0))
+    while len(words) < e.words:  # small-loop(the head words before the tail, once)
+        words.append(0.0)
+    for k in range(count):  # small-loop(the labels of one value, once per pack: the constructor values' copy)
+        words.append(bitcast[DType.float64](value.exact[k]) if integers else value.numbers[k])
 
 
 def mm_cov_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

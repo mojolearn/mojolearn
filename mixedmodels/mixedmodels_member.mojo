@@ -24,7 +24,8 @@ MEMBER_OP_NEW parameters (float64 words) of a model, as core/schema/mixedmodels.
   [0] kind  [1] family (MM_FAMILY_*: the hook `mm_family_hook`; MixedLM 0)  [2] cov_struct (MM_COV_*: GEE)
   [3] update_dep (GEE)  [4..7] reserved
   [8 + 3 a] array a given (0: None), [9 + 3 a] its element count, [10 + 3 a] its columns (0: a vector), for the
-  arrays a = 0 endog, 1 exog, 2 groups, 3 time, 4 offset, 5 exposure, 6 exog_re; then, from word 29, the given
+  arrays a = 0 endog, 1 exog, 2 groups, 3 time, 4 offset, 5 exposure, 6 exog_re (groups: the hook's FORM, count and
+  columns or TEXT byte count, mixedmodels/mixedmodels_schema.mojo `mm_groups_hook`); then, from word 29, the given
   arrays' elements (row-major float64) in the kind's parameter order: GEE endog, exog, groups, time, offset,
   exposure; MixedLM / MixedGLM endog, exog, exog_re, groups.
 FIT option words (MEMBER_FIT_OPTIONS, the fit's keywords; absent: the defaults below):
@@ -51,9 +52,10 @@ kind, never the call blocks +13 / +14):
     [14] reml, [15] cov_type, [16] family code, [17] objective, [18] sum log y!, [19] reserved
   FAMILY+0 params (1 x p)  +1 bse  +2 tvalues  +3 pvalues  +4 cov_params_default (p x p)  +5 cov_robust  +6 cov_naive
   (GEE)  +7 fittedvalues (1 x n)  +8 resid (1 x n)  +9 cov_re (q x q)  +10 random_effects (groups x q)  +11 theta_
-  (1 x q (q + 1) / 2)  +12 groups_ (1 x groups, the sorted labels as float64)  +13 conf_int (p x 2, the last call)
-  +14 predict (1 x rows, the last call)  +20 cov_type code (1 x 1, GEE)  +21 method code (1 x 1: 0 REML, 1 ML;
-  MixedLM).
+  (1 x q (q + 1) / 2)  +12 groups_ (the sorted labels in their own dtype: 1 x groups float64 or int64, or the TEXT
+  classes 1 x their byte count, U8)  +13 conf_int (p x 2, the last call)  +14 predict (1 x rows, the last call)
+  +20 cov_type code (1 x 1, GEE)  +21 method code (1 x 1: 0 REML, 1 ML; MixedLM)  +23 model (1 x (1 + NEW words):
+  the kind, then the NEW words; built at its read, not in the BY_INDEX walk).
 
 LIFETIME: the state owns every word (its NEW words hold the data; the fit's outputs are its lists): nothing points
 into a caller buffer after a call. THE GIL: MEMBER_GIL_DOOR (the doors release the GIL around the same entry calls;
@@ -65,7 +67,7 @@ fits are the entries' own parallel work (groups in leaves over the cores, or the
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F64,
+    MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_U8,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
@@ -81,6 +83,8 @@ from core.host_finite_scan import host_all_finite_f64
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
+from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
+from core.cluster_member_words import member_words_byte_slots
 from mixedmodels.common import F64P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_normal_quantile
 from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE
 from mixedmodels.plan import (
@@ -97,6 +101,7 @@ from mixedmodels.results import mm_coef_table, mm_lmm_criteria, mm_glmm_criteria
 from mixedmodels.mixedmodels_schema import (
     MM_KIND_GEE, MM_KIND_MIXEDLM, MM_KIND_MIXEDGLM, MM_SPEC_GAUSSIAN, MM_SPEC_AUTOREGRESSIVE, MM_KIND_COUNT,
     MM_SCHEMA_COV_INDEPENDENCE, MM_SCHEMA_COV_EXCHANGEABLE, MM_SCHEMA_COV_AR1, mm_is_spec,
+    MM_GROUPS_NONE, MM_GROUPS_F64, MM_GROUPS_I64, MM_GROUPS_TEXT,
 )
 
 # ---- the NEW words (module note)
@@ -174,7 +179,9 @@ comptime MM_B_CONF_INT = 13
 comptime MM_B_PREDICT = 14
 comptime MM_B_COV_TYPE = 20
 comptime MM_B_METHOD = 21
-comptime MM_BLOCKS = 22
+#: `model` (decision (d): a NEW state from [kind, the NEW words]; built at its read, never in the BY_INDEX walk)
+comptime MM_B_MODEL = 23
+comptime MM_BLOCKS = 24
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -213,6 +220,7 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
     var blocks: List[List[Float64]]     # FAMILY + k, k < MM_BLOCKS
     var rows: List[Int]
     var cols: List[Int]
+    var dtypes: List[Int]               # each block's MEMBER_* dtype (MEMBER_F64 but groups_: its labels' own)
 
     def __init__(out self):
         self.generation = 0
@@ -224,6 +232,7 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
         self.blocks = List[List[Float64]]()
         self.rows = List[Int]()
         self.cols = List[Int]()
+        self.dtypes = List[Int]()
 
 
 struct MixedMemberStore(Defaultable, Movable):
@@ -256,6 +265,7 @@ def _empty_blocks(slot: _SlotPtr):
     slot[].blocks = List[List[Float64]](length=MM_BLOCKS, fill=List[Float64]())
     slot[].rows = List[Int](length=MM_BLOCKS, fill=0)
     slot[].cols = List[Int](length=MM_BLOCKS, fill=0)
+    slot[].dtypes = List[Int](length=MM_BLOCKS, fill=MEMBER_F64)
 
 
 def _mint(words: F64P, count: Int, kind: Int) raises -> Int:
@@ -309,6 +319,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].blocks = List[List[Float64]]()
             slot[].rows = List[Int]()
             slot[].cols = List[Int]()
+            slot[].dtypes = List[Int]()
             store[].free.append(index)
         return address
     finally:
@@ -321,12 +332,15 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
 @fieldwise_init
 struct _Arr(ImplicitlyCopyable, Movable):
     """One constructor array in the NEW words: given (not None), its first word, its rows and columns (a vector: n x
-    1; `matrix` False), as the doors' `mm_vec` / `mm_mat` see it."""
+    1; `matrix` False), as the doors' `mm_vec` / `mm_mat` see it. `form`: the groups' MM_GROUPS_* (a numeric array:
+    MM_GROUPS_F64); `bytes` the byte count of TEXT labels."""
     var given: Bool
     var start: Int
     var rows: Int
     var cols: Int
     var matrix: Bool
+    var form: Int
+    var bytes: Int
 
 
 def _order(kind: Int) -> List[Int]:
@@ -341,7 +355,7 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
     if len(w) < MM_HEAD:
         raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(MM_HEAD) + " NEW words and its "
             + "arrays' values")
-    var found = List[_Arr](length=MM_ARRAYS, fill=_Arr(False, 0, 0, 0, False))
+    var found = List[_Arr](length=MM_ARRAYS, fill=_Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0))
     var at = MM_HEAD
     var order = _order(kind)
     for i in range(len(order)):  # small-loop(the arrays of one model: at most six)
@@ -349,14 +363,28 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
         var base = MM_ARRAY_BASE + 3 * a
         if w[base] == 0.0:
             continue
+        var form = Int(w[base]) if a == MM_A_GROUPS else MM_GROUPS_F64
         var count = Int(w[base + 1])
+        if form == MM_GROUPS_TEXT:
+            # TEXT labels (the groups hook, mixedmodels/mixedmodels_schema.mojo): `count` labels in `bytes` bytes, each
+            # NUL-ended, eight per word
+            var nbytes = Int(w[base + 2])
+            var slots = member_words_byte_slots(nbytes)
+            if count < 0 or nbytes < count or at + slots > len(w):
+                raise Error("member ABI: the " + _kind_name(kind) + " member's group labels overrun its NEW words")
+            found[a] = _Arr(True, at, count, 1, False, form, nbytes)
+            at += slots
+            continue
+        if form != MM_GROUPS_F64 and form != MM_GROUPS_I64:
+            raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " has form "
+                + String(form))
         var cols = Int(w[base + 2])
         var matrix = cols > 0
         var width = cols if matrix else 1
         var rows = count // width if width > 0 else 0
         if count < 0 or at + count > len(w) or rows * width != count:
             raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " overruns its NEW words")
-        found[a] = _Arr(True, at, rows, width, matrix)
+        found[a] = _Arr(True, at, rows, width, matrix, form, 0)
         at += count
     return found^
 
@@ -383,23 +411,59 @@ def _mat(w: List[Float64], a: _Arr, who: String, name: String) raises:
 
 @fieldwise_init
 struct _Groups(Movable):
+    """The encoded groups: one int32 code per row, the class count, and `classes` the groups_ block's words (float64
+    values, int64 bit patterns, or the TEXT classes' bytes eight per word) in `dtype` (MEMBER_F64, MEMBER_I64,
+    MEMBER_U8 with `bytes` its byte count)."""
     var codes: List[Int32]
+    var count: Int
     var classes: List[Float64]
+    var dtype: Int
+    var bytes: Int
 
 
 def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
-    """The door's `mm_groups` (bindings/mixedmodels_unpack.mojo:87-96): required, then the one label encoder (the
-    numeric path of bindings/classical_labels_door.mojo `classical_encode_words`: one prepare_targets call over the
-    float64 labels, sorted classes, int32 codes; a NaN label in its words), then one label per row."""
+    """The door's `mm_groups` (bindings/mixedmodels_unpack.mojo:87-96): required, then the one label encoder
+    (bindings/classical_labels_door.mojo `classical_encode_labels`: numbers by one prepare_targets call, float64 or
+    the exact int64 of integer labels, sorted classes, int32 codes, a NaN label in its words; TEXT labels by the
+    str-label encoder, core/member_labels.mojo `member_labels_encode_text`, classes in code-point order), then one
+    label per row. groups_ keeps the labels' own type, as Python's `labels.classes` (audit-p3-n-mixbayes)."""
     if not a.given:
         raise Error("ValueError: " + who + ": groups is required")
+    if a.form == MM_GROUPS_TEXT:
+        var count = a.rows
+        var first = Int(_ptr(w, a.start))
+        # the hook packed exactly `count` NUL-ended labels in `bytes`; a state made from raw words is refused here
+        # rather than read past its words (one scan of the bytes, once per fit)
+        var nuls = 0
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first)
+        for b in range(a.bytes):  # native input marshaling: the label bytes' NULs
+            if src[b] == 0:
+                nuls += 1
+        if nuls != count or (a.bytes > 0 and src[a.bytes - 1] != 0):
+            raise Error("member ABI: the " + who + " member's TEXT group labels are not " + String(count)
+                + " NUL-ended values")
+        if count != n:
+            raise Error("ValueError: " + who + ": groups has " + String(count) + " labels for " + String(n) + " rows")
+        var codes = List[Int32]()
+        var labels = member_labels_encode_text(MemberMatrix(first, count, 1, MEMBER_LABELS_TEXT), who, codes)
+        var k = labels.count()
+        var text = labels.text_bytes()
+        var block = List[Float64](length=member_words_byte_slots(len(text)) if len(text) > 0 else 1, fill=0.0)
+        if len(text) > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(block.unsafe_ptr())),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(text.unsafe_ptr())),
+                          count=len(text))
+        _ = len(text)  # read through its address above
+        return _Groups(codes^, k, block^, MEMBER_U8, len(text))
     var count = a.rows * a.cols
+    var integers = a.form == MM_GROUPS_I64
     var codes = List[Int32](length=count if count > 0 else 1, fill=Int32(0))
     var wide = List[UInt64](length=count if count > 0 else 1, fill=UInt64(0))
     var k = 0
     if count > 0:
+        # the encoder's dtype code: 1 float64, 3 int64 (core/member_labels.mojo `_label_code`)
         var request = LabelsPrepareRequest(Int(_ptr(w, a.start)), Int(wide.unsafe_ptr()), Int(codes.unsafe_ptr()), 0,
-                                           1, count, 0, 0)
+                                           3 if integers else 1, count, 0, 0)
         try:
             k = labels_prepare_targets[LabelsHostKernels](request)
         except error:
@@ -411,11 +475,11 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
         raise Error("ValueError: " + who + ": groups has " + String(count) + " labels for " + String(n) + " rows")
     var classes = List[Float64](length=k if k > 0 else 1, fill=0.0)
     for c in range(k):  # small-loop(the distinct groups, once per fit)
-        classes[c] = bitcast[DType.float64](wide[c])
+        classes[c] = bitcast[DType.float64](wide[c])  # a float64 value, or an int64's bit pattern
     if k == 0:
         classes = List[Float64]()
     _ = len(wide)  # written through its address above
-    return _Groups(codes^, classes^)
+    return _Groups(codes^, k, classes^, MEMBER_I64 if integers else MEMBER_F64, 0)
 
 
 @always_inline
@@ -450,6 +514,18 @@ def _set(slot: _SlotPtr, k: Int, var values: List[Float64], rows: Int, cols: Int
     slot[].blocks[k] = values^
     slot[].rows[k] = rows
     slot[].cols[k] = cols
+    slot[].dtypes[k] = MEMBER_F64
+
+
+def _set_groups(slot: _SlotPtr, mut groups: _Groups):
+    """groups_ in its labels' own dtype (float64 / int64 words, or the TEXT classes: 1 x their byte count, U8)."""
+    var cols = groups.bytes if groups.dtype == MEMBER_U8 else groups.count
+    var words = List[Float64]()
+    swap(words, groups.classes)  # moved out, not copied
+    slot[].blocks[MM_B_GROUPS] = words^
+    slot[].rows[MM_B_GROUPS] = 1
+    slot[].cols[MM_B_GROUPS] = cols
+    slot[].dtypes[MM_B_GROUPS] = groups.dtype
 
 
 def _coefs(slot: _SlotPtr, params: List[Float64], cov: List[Float64], p: Int):
@@ -535,7 +611,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: GEE: endog must be in [0, 1] for the binomial family and non-negative for the "
             + "Poisson family")
     # RUN: GEE_FIT on the route's table (the door's words, :139-174)
-    var g_count = len(groups.classes)
+    var g_count = groups.count
     var params = List[Float64](length=p, fill=0.0)
     var cov_robust = List[Float64](length=p * p, fill=0.0)
     var cov_naive = List[Float64](length=p * p, fill=0.0)
@@ -584,7 +660,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     _set(slot, MM_B_COV_NAIVE, cov_naive^, p, p)
     _set(slot, MM_B_FITTED, mu^, 1, n)
     _set(slot, MM_B_RESID, resid^, 1, n)
-    _set(slot, MM_B_GROUPS, groups.classes.copy(), 1, g_count)
+    _set_groups(slot, groups)
     var code: List[Float64] = [Float64(cov_type)]
     _set(slot, MM_B_COV_TYPE, code^, 1, 1)
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
@@ -666,7 +742,7 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
             raise Error("ValueError: MixedLM: there must be more rows (" + String(n) + ") than fixed effects ("
                 + String(p) + ")")
     # RUN (the door's words, :157-191 / :251-285)
-    var g_count = len(groups.classes)
+    var g_count = groups.count
     var tq = mm_theta_count(q)
     var fe = List[Float64](length=p, fill=0.0)
     var cov_fe = List[Float64](length=p * p, fill=0.0)
@@ -718,7 +794,7 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     _set(slot, MM_B_FITTED, fitted^, 1, n)
     _set(slot, MM_B_RESID, resid^, 1, n)
     _set(slot, MM_B_THETA, theta^, 1, tq)
-    _set(slot, MM_B_GROUPS, groups.classes.copy(), 1, g_count)
+    _set_groups(slot, groups)
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
     s[MM_S_CONVERGED] = 1.0 if counts[2] != 0 else 0.0
     s[MM_S_N_ITER] = Float64(counts[0])
@@ -763,7 +839,11 @@ def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
     mixedmodels_results_door.mojo `mm_conf_int`; alpha's kind and range were checked by the reader), CONF_INT on the
     route's table, into FAMILY+13."""
     _fitted_check(slot)
-    var alpha = _option(call, 0, 0.05)
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 1 or call[].params == 0:
+        # the default lives in the schema only (core/schema/mixedmodels.json alpha 0.05): the host packs it for a
+        # call given no keyword (audit-p3-m-gp SHARED NEED S1); the member restated it (audit-p3-n-mixbayes)
+        raise Error("member ABI: conf_int reads its option word alpha (the host packs the schema's default)")
+    var alpha = F64P(unsafe_from_address=call[].params)[0]
     var p = slot[].cols[MM_B_PARAMS]
     var z = mm_normal_quantile(1.0 - alpha / 2.0)
     var bounds = List[Float64](length=2 * p if p > 0 else 1, fill=0.0)
@@ -936,9 +1016,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             known = known or walk[i] == k
         if k == MM_B_CONF_INT or k == MM_B_PREDICT:
             known = True  # the last call's RESULT (an empty view before such a call)
+        if k == MM_B_MODEL:
+            # Results.model (decision (d), core/member_host_door.mojo `member_host_attribute_state`): word 0 the
+            # member kind of the new state, then its NEW words (this model's own, the data included); one copy,
+            # made only when read and kept until the state's next operation
+            var count = len(slot[].params)
+            var made = List[Float64](length=count + 1, fill=Float64(slot[].kind))
+            if count > 0:
+                unsafe_memcpy(dest=F64P(unsafe_from_address=Int(made.unsafe_ptr()) + 8),
+                              src=F64P(unsafe_from_address=Int(slot[].params.unsafe_ptr())), count=count)
+            _set(slot, MM_B_MODEL, made^, 1, count + 1)
+            known = True
         if not known or k < 0 or k >= MM_BLOCKS:
             raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))
-        call[].dst = MemberMatrix(Int(slot[].blocks[k].unsafe_ptr()), slot[].rows[k], slot[].cols[k], MEMBER_F64)
+        call[].dst = MemberMatrix(Int(slot[].blocks[k].unsafe_ptr()), slot[].rows[k], slot[].cols[k],
+                                  slot[].dtypes[k])
     call[].block = block
     call[].out_cols = len(walk) + 1
 
