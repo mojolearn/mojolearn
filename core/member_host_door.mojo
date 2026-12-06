@@ -152,6 +152,7 @@ from core.member_schema_types import (
     SCHEMA_SCORE_R2,
     SchemaNested, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_ESTIMATOR, SCHEMA_PARAM_GRID,
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
+    SCHEMA_INPUT_Y_OPTIONAL,
 )
 from core.member_schema_table import schema_estimator
 from core.member_schema_text import schema_repr_text
@@ -496,6 +497,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # the fit method's keyword view: an unknown keyword is refused first, as Python's call refuses it
         fit_e = schema_method_estimator(e, _fit_method(e, String("partial_fit") if partial else String("fit")))
         schema_names_check(fit_e, fit_keys, fit_values)
+    if named >= 0 and not call.y.given():
+        # A MISSING REQUIRED y (lane P3-W1B, audit-rsce G): the fit method that takes y without the schema's optional
+        # mark ("y:...?", SCHEMA_INPUT_Y_OPTIONAL) is refused in Python's argument-binding words, after an unknown
+        # keyword (Python binds keywords first) and before any stage, so no adapter decides it by role. A fit given y
+        # pays this one test; a fit without y one pass over the estimator's methods
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given no y)
+            ref m = e.methods[i]
+            if (m.op == operation and (partial or m.fit_output == call.fit_output)
+                    and (m.inputs & SCHEMA_INPUT_Y) != 0 and (m.inputs & SCHEMA_INPUT_Y_OPTIONAL) == 0):
+                raise Error("TypeError: " + e.name + "." + m.name + "() missing 1 required positional argument: 'y'")
     # what each stage knows of the data (core/member_schema.mojo SchemaAt): y given, then X's shape (fit_x), the
     # class count (fit_data), the fitted rows (the call stage)
     var at = SchemaAt()

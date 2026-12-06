@@ -523,6 +523,10 @@ extern "C" {
 #define MOJOLEARN_INPUT_NO_X 256
 #define MOJOLEARN_INPUT_X3 512
 #define MOJOLEARN_INPUT_SCALARS 1024
+/* ABI 9 amended (lane P3-W1B): y may be left out (Python's y=None: HighlyVariableGenes' batches). A fit method with
+ * MOJOLEARN_INPUT_Y and without this bit refuses a missing y in Python's words ("TypeError: <Estimator>.fit() missing
+ * 1 required positional argument: 'y'"), after an unknown keyword and before any stage: no adapter decides it. */
+#define MOJOLEARN_INPUT_Y_OPTIONAL 2048
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0

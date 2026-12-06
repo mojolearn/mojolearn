@@ -130,7 +130,8 @@ FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3}  # a number: 4 (
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "classes": 32, "exog": 64, "lengths": 128,
-              "no_x": 256, "x3": 512, "scalars": 1024}
+              "no_x": 256, "x3": 512, "scalars": 1024,
+              "y_optional": 2048}  # lane P3-W1B: "y:...?" (Python's y=None); without it a missing y is refused
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -468,6 +469,8 @@ def core_words():
                 "SCHEMA_INPUT_EXOG": INPUT_BITS["exog"], "SCHEMA_INPUT_LENGTHS": INPUT_BITS["lengths"],
                 "SCHEMA_INPUT_NO_X": INPUT_BITS["no_x"], "SCHEMA_INPUT_X3": INPUT_BITS["x3"],
                 "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"], "SCHEMA_OUTPUT_RESULT": OUTPUT_FORMS["result"],
+                "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
+                "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
                 "SCHEMA_OUTPUT_SELF": OUTPUT_FORMS["self"], "SCHEMA_OUTPUT_ROWS": OUTPUT_FORMS["rows"],
                 "SCHEMA_OUTPUT_SCALAR": OUTPUT_FORMS["scalar"], "SCHEMA_ROLE_VALUES": ROLES["values"],
@@ -2053,6 +2056,8 @@ def method_words(m, abi):
                 mask |= INPUT_BITS["x3"]
         elif name == "y":
             mask |= INPUT_BITS["y"]
+            if found.group(4) == "?":
+                mask |= INPUT_BITS["y_optional"]  # lane P3-W1B: the core refuses a missing y without it
         else:
             mask |= INPUT_BITS[name]
         if dtype in ("I32codes", "labels"):
@@ -3427,7 +3432,8 @@ def manifest_estimators(estimators):
            "inputs": {"X": INPUT_BITS["X"], "y": INPUT_BITS["y"], "y_codes": INPUT_BITS["codes"],
                       "sample_weight": INPUT_BITS["sample_weight"], "y_labels": INPUT_BITS["labels"],
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
-                      "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"]},
+                      "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
+                      "y_optional": INPUT_BITS["y_optional"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
