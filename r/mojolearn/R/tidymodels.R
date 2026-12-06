@@ -17,7 +17,8 @@
     types = list(classification = c("class", "prob"), regression = "numeric")),
   decision_tree = list(
     modes = c(classification = "decision_tree_classifier", regression = "decision_tree_regressor"),
-    args = c(tree_depth = "tree_depth", min_n = "min_n"),
+    # cost_complexity is registered only to be refused in words (parsnip drops an unregistered argument silently)
+    args = c(tree_depth = "tree_depth", min_n = "min_n", cost_complexity = "cost_complexity"),
     types = list(classification = c("class", "prob"), regression = "numeric")),
   linear_reg = list(
     modes = c(regression = "linear_regression"),
@@ -45,18 +46,15 @@
     types = list(classification = "class", regression = "numeric")),
   mlp = list(
     modes = c(classification = "mlp_classifier", regression = "mlp_regressor"),
+    # dropout is registered only to be refused in words when it is not 0 (the estimator has none)
     args = c(hidden_units = "hidden_units", penalty = "penalty", epochs = "epochs", learn_rate = "learn_rate",
-             activation = "activation"),
+             activation = "activation", dropout = "dropout"),
     types = list(classification = c("class", "prob"), regression = "numeric"))
 )
 
 # parsnip's names for an activation (mlp) and a kernel weighting (nearest_neighbor) -> the estimator's.
 .ml_parsnip_activations <- c(relu = "relu", tanh = "tanh", sigmoid = "logistic", linear = "identity")
 .ml_parsnip_weights <- c(rectangular = "uniform", inv = "distance")
-
-# What parsnip puts in its fit call as `model`: the parsnip model and mode this fit is for (dispatches fit() to
-# .ml_engine_fit).
-.ml_engine <- function(model, mode) structure(list(model = model, mode = mode), class = "mojolearn_engine")
 
 # A count parsnip gives as a double (mtry = 2): an R integer, so that the core reads a count (a whole double of 1
 # would read as the fraction 1.0 of a parameter that takes both). Anything else is left as given: the core refuses it.
@@ -100,22 +98,40 @@
     decision_tree = {
       put("max_depth", .ml_count(take("tree_depth")), "tree_depth")
       put("min_samples_split", .ml_count(take("min_n")), "min_n")
+      # rpart's cp is relative to the root's error; the estimator's ccp_alpha is an absolute impurity decrease: not
+      # the same number, so it is not translated (AUDIT-RFRAMES)
+      if (!is.null(take("cost_complexity"))) {
+        stop(paste0("decision_tree(cost_complexity = ) is rpart's relative complexity parameter, which engine ",
+                    "\"mojolearn\" does not translate; give the estimator's absolute pruning strength with ",
+                    "set_engine(\"mojolearn\", ccp_alpha = ) instead"), call. = FALSE)
+      }
     },
     linear_reg = {
-      # no penalty: ordinary least squares; a penalty or a mixture: the elastic net, scikit-learn's ElasticNet
-      # objective (1 / (2 n)) RSS + penalty * (mixture |b|_1 + (1 - mixture) / 2 |b|_2^2), glmnet's for the same
-      # penalty and mixture
+      # no penalty (unset or 0): ordinary least squares, linear_regression(). A penalty above 0: the elastic net,
+      # scikit-learn's ElasticNet objective (1 / (2 n)) RSS + penalty * (mixture |b|_1 + (1 - mixture) / 2 |b|_2^2)
+      # (alpha = penalty, l1_ratio = mixture), glmnet's objective for the same penalty and mixture on the columns as
+      # given (glmnet standardizes the columns by default; the estimator does not). A mixture with no penalty names
+      # no strength and is refused (AUDIT-RFRAMES: it used to fit ElasticNet's default alpha = 1 silently).
       penalty <- take("penalty")
       mixture <- take("mixture")
-      if (!is.null(penalty) || !is.null(mixture)) {
+      no_penalty <- is.numeric(penalty) && length(penalty) == 1L && !is.na(penalty) && penalty == 0
+      if (!is.null(penalty) && !no_penalty) {
         constructor <- "elastic_net"
         put("alpha", penalty, "penalty")
         put("l1_ratio", mixture, "mixture")
+      } else if (is.null(penalty) && !is.null(args[["alpha"]])) {
+        constructor <- "elastic_net"     # the strength given by the estimator's own name, through set_engine()
+        put("l1_ratio", mixture, "mixture")
+      } else if (is.null(penalty) && !is.null(mixture)) {
+        stop(paste0("linear_reg(mixture = ) with engine \"mojolearn\" needs a penalty (the elastic net's strength ",
+                    "alpha); give linear_reg(penalty = , mixture = )"), call. = FALSE)
       }
     },
     logistic_reg = {
       # penalty: the strength, as 1 / C (scikit-learn's C is the inverse of the strength of a penalty on a SUMMED
-      # loss); 0 is no penalty. mixture: 0 the l2 penalty, 1 the l1, between them the elastic net with that l1 share.
+      # loss; parsnip's LiblineaR engine translates penalty the same way). glmnet's penalty is on the MEAN loss:
+      # glmnet's lambda = penalty / n for n training rows. 0 is no penalty. mixture: 0 the l2 penalty, 1 the l1,
+      # between them the elastic net with that l1 share.
       penalty <- take("penalty")
       if (is.character(penalty)) {   # the estimator's own penalty (by name), given through set_engine()
         args[["penalty"]] <- penalty
@@ -176,6 +192,12 @@
       put("epsilon", only_regression("margin"), "margin")
     },
     mlp = {
+      dropout <- take("dropout")
+      if (!is.null(dropout) && !(is.numeric(dropout) && length(dropout) == 1L && !is.na(dropout) && dropout == 0)) {
+        stop("mlp(dropout = ) with engine \"mojolearn\": the estimator has no dropout (as scikit-learn's MLP); leave it unset or 0",
+             call. = FALSE)
+      }
+      # penalty -> alpha: the L2 strength, as parsnip's nnet engine passes penalty to nnet's decay
       put("hidden_layer_sizes", .ml_count(take("hidden_units")), "hidden_units")
       put("alpha", take("penalty"), "penalty")
       put("max_iter", .ml_count(take("epochs")), "epochs")
@@ -193,13 +215,23 @@
   list(constructor = constructor, args = args)
 }
 
-# fit() of the engine object parsnip puts in its call (registered for class "mojolearn_engine" at load): the
-# estimator made by its constructor from the translated values, fitted on x and y by the package's fit(). Returns
-# the fitted mojolearn model (parsnip keeps it as the model_fit's `fit`).
-.ml_engine_fit <- function(model, x, y, ...) {
-  call <- .ml_parsnip_translate(model$model, model$mode, list(...))
+# The engine's fit function, called by parsnip by name (set_fit's func = c(pkg = "mojolearn", fun =
+# "mojolearn_parsnip_fit"), the standard pattern: parsnip writes `mojolearn::mojolearn_parsnip_fit(x = , y = , <main
+# arguments by parsnip's names>, <set_engine() arguments>, parsnip_model = , parsnip_mode = )`; the last two are
+# set_fit's string defaults). The estimator made by its constructor from the translated values, fitted on x and y
+# by the package's fit(). Returns the fitted mojolearn model (parsnip keeps it as the model_fit's `fit`). Called once
+# per parsnip fit. (AUDIT-RFRAMES: replaces an S3 object put in the call as a default, which relied on parsnip
+# inlining a non-scalar default.)
+mojolearn_parsnip_fit <- function(x, y, parsnip_model, parsnip_mode, ...) {
+  spec <- .ml_parsnip_models[[parsnip_model]]
+  if (is.null(spec) || !(parsnip_mode %in% names(spec$modes))) {
+    stop(sprintf("mojolearn_parsnip_fit() serves parsnip's %s; got the model '%s' in mode '%s'",
+                 paste(names(.ml_parsnip_models), collapse = ", "), format(parsnip_model), format(parsnip_mode)),
+         call. = FALSE)
+  }
+  call <- .ml_parsnip_translate(parsnip_model, parsnip_mode, list(...))
   make <- get(call$constructor, envir = asNamespace("mojolearn"), mode = "function")
-  fit(do.call(make, call$args), x, y)
+  fit.mojolearn_model(do.call(make, call$args), x, y)
 }
 
 # parsnip's prob predictions: the probability matrix (its columns named by the fit's class levels, in their order)
@@ -219,47 +251,67 @@
        args = list(object = quote(object$fit), newdata = quote(new_data)))
 }
 
-# Registers the engine in parsnip's model database, once per R session and model (a second call, as on a package
-# reload, changes nothing).
-.ml_parsnip_register <- function(...) {
-  if (!requireNamespace("parsnip", quietly = TRUE)) return(invisible(FALSE))
-  with_mode <- "mode" %in% names(formals(parsnip::set_dependency))
-  for (model in names(.ml_parsnip_models)) {
-    spec <- .ml_parsnip_models[[model]]
-    engines <- tryCatch(parsnip::show_engines(model), error = function(e) NULL)
-    if (is.null(engines) || "mojolearn" %in% engines$engine) next
-    for (mode in names(spec$modes)) {
-      parsnip::set_model_engine(model, mode = mode, eng = "mojolearn")
-      if (with_mode) {
-        parsnip::set_dependency(model, eng = "mojolearn", pkg = "mojolearn", mode = mode)
-      } else {
-        parsnip::set_dependency(model, eng = "mojolearn", pkg = "mojolearn")
-      }
-    }
-    for (arg in names(spec$args)) {
-      parsnip::set_model_arg(model = model, eng = "mojolearn", parsnip = arg, original = arg,
-                             func = list(pkg = "dials", fun = spec$args[[arg]]), has_submodel = FALSE)
-    }
-    for (mode in names(spec$modes)) {
-      parsnip::set_fit(model = model, eng = "mojolearn", mode = mode,
-                       value = list(interface = "data.frame", protect = c("x", "y"),
-                                    func = c(pkg = "mojolearn", fun = "fit"),
-                                    defaults = list(model = .ml_engine(model, mode))))
-      parsnip::set_encoding(model = model, eng = "mojolearn", mode = mode,
-                            options = list(predictor_indicators = "traditional", compute_intercept = FALSE,
-                                           remove_intercept = TRUE, allow_sparse_x = FALSE))
-      for (type in spec$types[[mode]]) {
-        parsnip::set_pred(model = model, eng = "mojolearn", mode = mode, type = type, value = .ml_parsnip_pred(type))
-      }
+# Registers one parsnip model's engine (every mode, argument, fit, encoding and prediction type). Each call is
+# parsnip's documented extension API ("How to build a parsnip model"); the main arguments keep parsnip's own names
+# as `original` (mojolearn_parsnip_fit translates them, so parsnip's translate() renames nothing).
+.ml_parsnip_register_model <- function(model, spec, with_mode) {
+  for (mode in names(spec$modes)) {
+    parsnip::set_model_engine(model, mode = mode, eng = "mojolearn")
+    if (with_mode) {
+      parsnip::set_dependency(model, eng = "mojolearn", pkg = "mojolearn", mode = mode)
+    } else {
+      parsnip::set_dependency(model, eng = "mojolearn", pkg = "mojolearn")
     }
   }
-  invisible(TRUE)
+  for (arg in names(spec$args)) {
+    parsnip::set_model_arg(model = model, eng = "mojolearn", parsnip = arg, original = arg,
+                           func = list(pkg = "dials", fun = spec$args[[arg]]), has_submodel = FALSE)
+  }
+  for (mode in names(spec$modes)) {
+    parsnip::set_fit(model = model, eng = "mojolearn", mode = mode,
+                     value = list(interface = "data.frame", protect = c("x", "y"),
+                                  func = c(pkg = "mojolearn", fun = "mojolearn_parsnip_fit"),
+                                  defaults = list(parsnip_model = model, parsnip_mode = mode)))
+    parsnip::set_encoding(model = model, eng = "mojolearn", mode = mode,
+                          options = list(predictor_indicators = "traditional", compute_intercept = FALSE,
+                                         remove_intercept = TRUE, allow_sparse_x = FALSE))
+    for (type in spec$types[[mode]]) {
+      parsnip::set_pred(model = model, eng = "mojolearn", mode = mode, type = type, value = .ml_parsnip_pred(type))
+    }
+  }
+  invisible(NULL)
+}
+
+# Registers the engine in parsnip's model database, once per R session and model (a second call, as on a package
+# reload, changes nothing). It runs inside parsnip's load hook or mojolearn's .onLoad, so it never raises: a model
+# parsnip refuses to register (another parsnip version's API) is named in ONE warning and the others still register;
+# loading parsnip and loading mojolearn always succeed (AUDIT-RFRAMES).
+.ml_parsnip_register <- function(...) {
+  if (!requireNamespace("parsnip", quietly = TRUE)) return(invisible(FALSE))
+  failed <- character(0)
+  with_mode <- tryCatch("mode" %in% names(formals(parsnip::set_dependency)), error = function(e) FALSE)
+  for (model in names(.ml_parsnip_models)) {
+    engines <- tryCatch(parsnip::show_engines(model), error = function(e) NULL)
+    if (is.null(engines) || "mojolearn" %in% engines$engine) next
+    msg <- tryCatch({
+      .ml_parsnip_register_model(model, .ml_parsnip_models[[model]], with_mode)
+      NULL
+    }, error = function(e) conditionMessage(e))
+    if (!is.null(msg)) failed <- c(failed, sprintf("%s (%s)", model, msg))
+  }
+  if (length(failed) > 0L) {
+    warning(sprintf("mojolearn: the tidymodels engine \"mojolearn\" could not be registered with parsnip %s for: %s",
+                    getNamespaceVersion("parsnip"), paste(failed, collapse = "; ")), call. = FALSE)
+  }
+  invisible(length(failed) == 0L)
 }
 
 # A fitted-model call through generics::fit (the fit() tidymodels attaches): the package's fit method, registered
 # for that generic too, so that fit(model, X, y) works whichever of the two fit() functions is found first.
 .ml_generics_register <- function(...) {
-  registerS3method("fit", "mojolearn_model", fit.mojolearn_model, envir = asNamespace("generics"))
+  tryCatch(registerS3method("fit", "mojolearn_model", fit.mojolearn_model, envir = asNamespace("generics")),
+           error = function(e) warning(sprintf("mojolearn: generics::fit() could not take mojolearn models: %s",
+                                               conditionMessage(e)), call. = FALSE))
   invisible(TRUE)
 }
 
@@ -277,10 +329,10 @@
   invisible(NULL)
 }
 
-# Called by .onLoad: costs two hook registrations and two S3 registrations; loads nothing.
+# Called by .onLoad: costs two hook registrations and one S3 registration; loads nothing (isNamespaceLoaded and
+# setHook load no package, in either attach order).
 .ml_tidymodels_onload <- function(pkgname) {
   ns <- asNamespace(pkgname)
-  registerS3method("fit", "mojolearn_engine", .ml_engine_fit, envir = ns)
   registerS3method("fit", "default", .ml_fit_elsewhere, envir = ns)
   .ml_when_loaded("generics", .ml_generics_register)
   .ml_when_loaded("parsnip", .ml_parsnip_register)
