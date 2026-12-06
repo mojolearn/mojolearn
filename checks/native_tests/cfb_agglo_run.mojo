@@ -20,6 +20,7 @@ from cluster.cfb_agglo_run import (
     agglo_checks_zero_rows, agglo_check_zero_rows, agglo_zero_rows_request, agglo_check_requested_clusters,
     agglo_cluster_request, agglo_warns_components, agglo_publishes_distances, agglo_fitted_clusters,
     agglo_x_predicts, agglo_check_reference_width, agglo_check_label_rank, agglo_check_label_words,
+    agglo_check_prediction_data, agglo_linkage_name,
 )
 
 comptime CFB_AGGLO_RUN_FIXTURES = 14
@@ -106,13 +107,29 @@ def fixture(unit: Int) raises:
                 and r.features == 6 and r.clusters == 7, "solver request order")
         require(r.metric == AGGLO_SOLVER_METRIC and r.metric == 1 and not r.use_knn, "solver ABI metric code")
     elif unit == 7:
-        agglo_check_tree_rows(2)
+        agglo_check_tree_rows(2, AGGLO_LINKAGE_WARD)
+        agglo_check_tree_rows(AGGLO_PAIRWISE_MAX_ROWS, AGGLO_LINKAGE_WARD)
         try:
-            agglo_check_tree_rows(1)
+            agglo_check_tree_rows(1, AGGLO_LINKAGE_WARD)
             raise Error("accepted")
         except e:
             require(String(e) == "mojolearn AgglomerativeClustering: n_rows=1 < 2; a tree needs at least two points",
                     "tree rows refusal wording")
+        # THE DENSE BOUND (lane AUDIT-WARD): one row past the GPU kernels' 32-bit n x n index, on every linkage;
+        # 46341 x 46341 float32 is 8.0 GiB
+        for linkage in range(4):
+            try:
+                agglo_check_tree_rows(AGGLO_PAIRWISE_MAX_ROWS + 1, linkage)
+                raise Error("accepted")
+            except e:
+                require(String(e) == "mojolearn AgglomerativeClustering: n_rows=46341 > 46340; linkage='"
+                        + agglo_linkage_name(linkage) + "' builds its tree from the dense n x n float32 dissimilarity"
+                        + " matrix (8.0 GiB at this n), whose 32-bit index overflows past that"
+                        + " (x_cluster/device_ops.mojo agglo_merge refuses it by name too). Fit at most 46340 rows"
+                        + " (a sample of X), or use a clustering that keeps no n x n matrix (KMeans, MiniBatchKMeans,"
+                        + " BisectingKMeans or HDBSCAN)", "tree dense bound refusal wording")
+        require(agglo_linkage_name(0) == "ward" and agglo_linkage_name(1) == "complete"
+                and agglo_linkage_name(2) == "average" and agglo_linkage_name(3) == "single", "linkage names")
         agglo_check_precomputed(AGGLO_METRIC_PRECOMPUTED, 3, 3)
         agglo_check_precomputed(AGGLO_METRIC_EUCLIDEAN, 3, 2)
         try:
@@ -159,6 +176,25 @@ def fixture(unit: Int) raises:
                 "otherwise the requested count")
         require(agglo_publishes_distances(threshold) and not agglo_publishes_distances(counted), "distances_ published")
         require(agglo_x_predicts(threshold) and not agglo_x_predicts(counted), "single euclidean prediction data")
+        # prediction_data=True is refused at fit where predict has no rule (lane AUDIT-WARD): ward (the default),
+        # complete, average, and single under a non-euclidean metric; single euclidean and every prediction_data=False
+        # setting pass
+        agglo_check_prediction_data(threshold)
+        agglo_check_prediction_data(counted)
+        agglo_check_prediction_data(AggloOptions(AGGLO_LINKAGE_WARD, AGGLO_METRIC_EUCLIDEAN, False, False, False, False,
+                                                 AGGLO_FULL_AUTO))
+        for arm in range(4):
+            var linkage = arm if arm < 3 else 3
+            var metric = AGGLO_METRIC_EUCLIDEAN if arm < 3 else AGGLO_METRIC_COSINE
+            try:
+                agglo_check_prediction_data(AggloOptions(linkage, metric, False, False, False, True, AGGLO_FULL_AUTO))
+                raise Error("accepted")
+            except e:
+                require(String(e) == "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs"
+                        + " linkage='single' with metric='euclidean' or 'l2', the only settings with a predict rule (the"
+                        + " cluster of the nearest training row, DEVIATION 2740); fit with"
+                        + " AgglomerativeClustering(linkage='single', prediction_data=True), or leave prediction_data=False",
+                        "prediction_data refusal wording")
     elif unit == 12:
         require(agglo_warns_components(True, 2) and not agglo_warns_components(True, 1)
                 and not agglo_warns_components(False, 3), "component warning")

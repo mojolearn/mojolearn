@@ -170,8 +170,8 @@ class AgglomerativeClustering(ParamsMixin):
     prediction_data : bool, default False
         Keep a copy of the training rows so that `predict` and `save` work.
         Only ``linkage='single'`` with the 'euclidean' or 'l2' metric can
-        predict; with any other setting `predict` and `save` raise
-        NotImplementedError.
+        predict; with any other setting ``prediction_data=True`` makes
+        `fit` raise NotImplementedError.
 
     Attributes
     ----------
@@ -297,16 +297,17 @@ class AgglomerativeClustering(ParamsMixin):
         TypeError
             If `prediction_data` is not a bool.
         NotImplementedError
-            If `X` is sparse.
+            If `X` is sparse, or ``prediction_data=True`` with a linkage
+            other than 'single' or a metric other than 'euclidean' or 'l2'.
         ValueError
             If there are fewer than 2 rows, `n_clusters` exceeds the number
             of rows, `X` contains NaN or infinity, a precomputed or
             connectivity matrix has the wrong shape, or ``metric='cosine'``
-            meets an all-zero row. With single linkage, the euclidean
-            metric, no connectivity matrix and no merge distances requested,
-            more than 46,340 rows also raises (the dense graph would
-            overflow), except in ``fast`` mode on Apple with at most 64
-            features.
+            meets an all-zero row. More than 46,340 rows also raises (the
+            dense n x n matrix would overflow its index), except with single
+            linkage, the euclidean metric, no connectivity matrix and no
+            merge distances requested in ``fast`` mode on Apple with at most
+            64 features.
 
         Warns
         -----

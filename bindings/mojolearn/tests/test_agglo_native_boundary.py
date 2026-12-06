@@ -24,8 +24,10 @@ def _model(**options):
     return ml.AgglomerativeClustering(**settings)
 
 
-@pytest.mark.parametrize("options", [{}, {"compute_distances": True}, {"linkage": "ward"},
-                                     {"linkage": "average", "metric": "cosine"}])
+# prediction_data=False beside a linkage / metric with no predict rule: prediction_data=True is refused there at fit
+# (lane AUDIT-WARD, 2026-12-06); this test is about the typed requests, not prediction data
+@pytest.mark.parametrize("options", [{}, {"compute_distances": True}, {"linkage": "ward", "prediction_data": False},
+                                     {"linkage": "average", "metric": "cosine", "prediction_data": False}])
 def test_agglo_typed_requests_bypass_legacy_compute_entries(options, monkeypatch):
     from mojolearn import _backend
 
@@ -221,18 +223,51 @@ def test_agglo_default_linkage_is_ward_as_scikit_learn():
     assert model.n_boruvka_rounds_ == -1
 
 
+_PREDICTION_DATA_RULE = ("prediction_data=True needs linkage='single' with metric='euclidean' or 'l2', the only "
+                         "settings with a predict rule")
+
+
+@pytest.mark.parametrize("options", [{}, {"linkage": "complete"}, {"linkage": "average"},
+                                     {"linkage": "single", "metric": "cosine"}])
+def test_agglo_prediction_data_without_predict_rule_is_refused_at_fit(options):
+    # Lane AUDIT-WARD (2026-12-06, the orchestrator's decision): prediction_data=True where predict has no rule (the
+    # default linkage 'ward' included) is refused AT FIT, before any row is read, in core's words naming
+    # linkage='single' (cluster/cfb_agglo_run.mojo AGGLO_PREDICTION_DATA_RULE_TEXT); nothing is fitted.
+    model = ml.AgglomerativeClustering(n_clusters=2, prediction_data=True, **options)
+    with pytest.raises(NotImplementedError, match=_PREDICTION_DATA_RULE):
+        model.fit(_x())
+    assert "labels_" not in vars(model)
+    with pytest.raises(NotImplementedError, match=_PREDICTION_DATA_RULE):
+        ml.AgglomerativeClustering(n_clusters=2, prediction_data=True, **options).fit_predict(_x())
+    # the same settings without prediction data fit
+    assert ml.AgglomerativeClustering(n_clusters=2, **options).fit(_x() + 1.0).labels_ is not None
+
+
 def test_agglo_default_linkage_predict_is_refused_in_words():
-    # ward has no predict rule (DEVIATION 2740 is single linkage's): a prediction_data=True fit is accepted and
-    # keeps no rows; predict, on the public path and the internal x_cluster leaf, refuses naming linkage='single'.
+    # ward has no predict rule (DEVIATION 2740 is single linkage's): a default fit keeps no rows; predict, on the
+    # public path (prediction_data set after the fit) and the internal x_cluster leaf, refuses naming linkage='single'.
     from mojolearn import _backend, _hierarchy_impl
 
-    model = ml.AgglomerativeClustering(n_clusters=2, prediction_data=True).fit(_x())
+    model = ml.AgglomerativeClustering(n_clusters=2).fit(_x())
+    model.set_params(prediction_data=True)
     want = "only linkage='single' with metric='euclidean' or 'l2' has a predict rule"
     with pytest.raises(NotImplementedError, match=want):
         model.predict(_x())
     binding = _backend.exact_host_module(_backend.binding("_mojolearn_density", "identical"))
     with pytest.raises(NotImplementedError, match=want):
         _hierarchy_impl._NATIVE(model, "family_xc_agglo_predict", (binding, _x()), _hierarchy_impl._NATIVE_CONTEXT)
+
+
+@pytest.mark.parametrize("options", [{}, {"linkage": "average"}, {"linkage": "single", "compute_distances": True}])
+def test_agglo_tree_route_dense_bound_is_refused_before_allocation(options):
+    # Lane AUDIT-WARD: the tree route (the default ward, every linkage off the single-linkage solver route) keeps the
+    # dense n x n float32 matrix, which its GPU kernels index with a 32-bit int: past 46,340 rows it is refused in
+    # words before anything is allocated, on every column (46,341 x 1 rows are 185 KB; the matrix would be 8.0 GiB).
+    linkage = options.get("linkage", "ward")
+    x = np.zeros((46341, 1), dtype=np.float32)
+    with pytest.raises(ValueError, match=r"n_rows=46341 > 46340; linkage='%s' builds its tree from the dense n x n "
+                                         r"float32 dissimilarity matrix \(8\.0 GiB at this n\)" % linkage):
+        ml.AgglomerativeClustering(n_clusters=2, **options).fit(x)
 
 
 @pytest.mark.parametrize("value", [np.array(7), np.array([7])])

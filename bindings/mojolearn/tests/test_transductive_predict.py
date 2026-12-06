@@ -115,15 +115,20 @@ def arm_agglomerative(rep):
     rep.raises("AGGLOM", ValueError, "features", "a query with the wrong feature count", m.predict, x[:, :1])
     rep.raises("AGGLOM", TypeError, "prediction_data", "prediction_data must be a bool",
                AgglomerativeClustering(prediction_data="yes").fit, x)
-    # The default linkage, 'ward', fits with prediction_data=True but has no predict rule: predict and save refuse
-    # in words naming the supported setting, never a wrong answer (core AGGLO_PREDICT_RULE_TEXT; the save registry's
-    # _PREDICT_RULE_REFUSAL).
-    ward = AgglomerativeClustering(n_clusters=2, prediction_data=True).fit(x)
+    # The default linkage, 'ward', has no predict rule: prediction_data=True with it is refused AT FIT in words naming
+    # the supported setting (core AGGLO_PREDICT_RULE_TEXT's sibling AGGLO_PREDICTION_DATA_RULE_TEXT, lane AUDIT-WARD);
+    # a default fit (no prediction data) saves nothing and its predict, once prediction_data is set, refuses by name,
+    # never a wrong answer (core AGGLO_PREDICT_RULE_TEXT; the save registry's _PREDICT_RULE_REFUSAL).
+    rep.raises("AGGLOM", NotImplementedError, "prediction_data=True needs linkage='single'",
+               "prediction_data=True with the default (ward) linkage refused at fit by name",
+               AgglomerativeClustering(n_clusters=2, prediction_data=True).fit, x)
+    ward = AgglomerativeClustering(n_clusters=2).fit(x)
     rep.check("AGGLOM", ward.linkage == "ward", "the default linkage is 'ward'", ward.linkage)
-    rep.raises("AGGLOM", NotImplementedError, "only linkage='single' with metric='euclidean' or 'l2' has a predict rule",
-               "predict on the default (ward) linkage refused by name", ward.predict, x)
     rep.raises("AGGLOM", NotImplementedError, "only linkage='single'", "save of the default (ward) linkage refused by name",
                ward.save, os.path.join(tempfile.gettempdir(), "never.npz"))
+    ward.set_params(prediction_data=True)
+    rep.raises("AGGLOM", NotImplementedError, "only linkage='single' with metric='euclidean' or 'l2' has a predict rule",
+               "predict on the default (ward) linkage refused by name", ward.predict, x)
     return m, x
 
 

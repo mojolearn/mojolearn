@@ -530,7 +530,7 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var options = slot[].options()
     if not call[].route.has_third:
         raise Error("member ABI: an AgglomerativeClustering member's route holds no x_cluster entry")
-    agglo_check_tree_rows(n)
+    agglo_check_tree_rows(n, options.linkage)  # the dense n x n bound before any allocation (lane AUDIT-WARD)
     agglo_check_precomputed(options.metric, n, d)
     if agglo_checks_zero_rows(options.metric):
         agglo_check_zero_rows(d == 0)
