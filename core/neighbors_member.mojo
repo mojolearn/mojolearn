@@ -454,10 +454,10 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var ivf_key: Int
     var ivf_lists: Int
     var ivf_metric: Int
-    # THE MEMBER FORM's queries (lane M-NBR, C_LIBRARY_PASS3_SPEC.md 9.6): NEW word [6] the algorithm (1: the
+    # THE MEMBER FORM's queries (lane M-NBR, C_LIBRARY_PASS3_SPEC.md 9.6): NEW word [6] the algorithm (-2: the
     # ball cover, NearestNeighbors only) and the ball cover's own metric code (`_rbc_code`, from the brute code at
-    # NEW; -1: a metric the cover refuses), the default radius of the radius kinds (NEW word [1]), the radius
-    # classifier's outlier rule (NEW word [5]: 0 none, 1 'most_frequent'), and the last query's reports
+    # NEW; -1: a metric the cover refuses), the default radius of radius_neighbors and the radius kinds (NEW word
+    # [7]), the radius classifier's outlier rule (NEW word [5]: 0 none, 1 'most_frequent'), and the last query's reports
     # (`used_query_tile_`, `n_candidate_distances_`: -2 not set yet, -1 None), exported as 1 x 1 int64 blocks.
     var rbc: Bool
     var rbc_metric: Int
@@ -592,8 +592,8 @@ def _rbc_code(brute: Int) -> Int:
     """The ball cover's own metric code (neighbors/neighbors_knn_run.mojo `knn_rbc_metric_code`) of a brute-force
     metric code (`knn_metric_code`, the schema's packed word [2]): 'euclidean' / 'l2' is L2SqrtUnexpanded on the
     cover, the L1, Linf and Lp rows are the same codes; -1 for every metric the cover refuses (sqeuclidean, cosine
-    and the brute-only rows: the schema refuses them by name at the call stage, as Python's `kneighbors` does).
-    Once per NEW."""
+    and the brute-only rows: the member refuses them by name at the query, `_rbc_refuse`, where Python's
+    `kneighbors` and `radius_neighbors` resolve the cover's metric). Once per NEW."""
     if brute == KNN_DIST_L2_SQRT_EXPANDED:
         return KNN_DIST_L2_SQRT_UNEXPANDED
     if brute == KNN_DIST_L1 or brute == KNN_DIST_LINF or brute == KNN_DIST_LP:
@@ -657,8 +657,8 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
         slot[].ivf_key = 0
         slot[].ivf_lists = 0
         slot[].ivf_metric = 0
-        # THE MEMBER FORM (lane M-NBR): the algorithm word [6] of a seven-word NEW (`algorithm`, below the
-        # dispatcher's NEW), the ball cover's metric code, the radius kinds' default radius [1] and the radius
+        # THE MEMBER FORM (lane M-NBR): the algorithm of an eight-word NEW (`algorithm`, decoded from word [6] by
+        # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius
         # classifier's outlier rule [5]; the reports unset
         slot[].rbc = algorithm == 1
         # the radius kinds (3, 4, 5) pack the ball cover's own code (their schema's spellings); the k-NN kinds the
@@ -2009,7 +2009,7 @@ def _option(call: _CallPtr, at: Int, default: Float64) -> Float64:
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[at]
 
 
-def _lowest_i32(address: Int, count: Int) -> Int:
+def _lowest_i32(address: Int, count: Int) raises -> Int:
     """The lowest of `count` int32 words (the Python door's one native minimum), split across the host's cores: each
     task its own minimum, merged in task order. 0 words: 0. Once per query, over its ids or its row counts."""
     if count <= 0:
@@ -2916,7 +2916,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS and call[].state == 0:
         # No state (member_outputs): answer from the NEW words, as a state made
         # from them and fitted on `x.cols` features, `y.cols` targets would.
-        # (Lane M-NBR: six words, or the member form's seven.)
+        # (Lane M-NBR: six words, or the member form's eight; the ANN kinds' ten are refused below.)
         if call[].param_count < 6 or not call[].params:
             raise Error("member ABI: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
