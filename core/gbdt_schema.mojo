@@ -62,8 +62,15 @@ The ELEMENTS of a NUMBERS / ARRAY / DICT value are float64 in the ABI (capi/mojo
 Of the element readers only `_constraint_feature` (a constraint's column index: `isinstance(key, Integral)`) tells
 the two apart in Python; cat_features / one_hot_features / sources go through int(), class_weights and the
 monotone signs through float(), where 2 and 2.0 are one value. So the one difference left is a column index given
-as a whole float in a constraint list, which Python refuses and C reads as the index (no element kind exists to
-read it by; an integer list kind in the ABI would close it: SHARED NEED of the audit's RESULT).
+as a whole float in a constraint list, which Python refuses and C reads as the index. An INTEGERS value (C
+MOJOLEARN_VALUE_INTEGERS, ABI 10 decision (c); SchemaValue `exact`) carries its elements as int64: `_items` reads
+them as ints by their kind (exact above 2**53 too) and `_category_map_words` takes HostGBDT's map words from them
+whole (sfix-gbdt). So cat_features / one_hot_features / sources / a constraint's indices / category_map are each
+given exactly as INTEGERS; the float64 forms above stay accepted as before.
+SCHEMA FLAG `hook_default` (core/schema/gbdt.json, on reg_alpha and od_type; read by core/member_schema.mojo `_param`):
+the learner's validator and the fit's refusals run whatever was given, as Python's constructor and fit run
+`_gbdt_store` / `_learner_admit` over every value; without it a rule whose parameters did not include reg_alpha was
+never checked (sfix-gbdt: 17 of the smoke's rule groups).
 
 Cost: a hook runs once per construction and once per fit stage of these estimators (the adapters: once per fit),
 never per row, tree or iteration. The learner's 51 values are matched by name once per hook call (51 x the
@@ -327,9 +334,16 @@ def _whole_value(x: Float64) -> SchemaValue:
 def _items(v: SchemaValue) raises -> List[SchemaValue]:
     """Python's list(v): a vector's elements, an array's rows, a str's characters, a dict's keys."""
     var out = List[SchemaValue]()
+    # an INTEGERS value (C MOJOLEARN_VALUE_INTEGERS, decision (c)): its `exact` int64 elements ARE ints, read as the
+    # ints a Python caller passes, never through their float64 views (sfix-gbdt, the audit's S-G applied on the GBDT
+    # side: an index above 2**53 stays exact, and a constraint's column index is an int by its kind)
+    var exact = len(v.exact) > 0 and len(v.exact) == len(v.numbers)
     if v.kind == SCHEMA_VALUE_NUMBERS or (v.kind == SCHEMA_VALUE_ARRAY and v.cols <= 0):
         for k in range(len(v.numbers)):  # small-loop(the elements of one parameter value)
-            out.append(_whole_value(v.numbers[k]))
+            if exact:
+                out.append(SchemaValue(SCHEMA_VALUE_INT, v.numbers[k], v.exact[k], String("")))
+            else:
+                out.append(_whole_value(v.numbers[k]))
         return out^
     if v.kind == SCHEMA_VALUE_ARRAY:
         var rows = len(v.numbers) // v.cols
@@ -337,7 +351,13 @@ def _items(v: SchemaValue) raises -> List[SchemaValue]:
             var row = List[Float64](capacity=v.cols)
             for c in range(v.cols):  # small-loop(one row's elements)
                 row.append(v.numbers[r * v.cols + c])
-            out.append(SchemaValue(row^))
+            var item = SchemaValue(row^)
+            if exact:
+                # the row keeps its exact elements (an interaction group's column indices)
+                item.exact = List[Int64](capacity=v.cols)
+                for c in range(v.cols):  # small-loop(one row's elements)
+                    item.exact.append(v.exact[r * v.cols + c])
+            out.append(item^)
         return out^
     if v.kind == SCHEMA_VALUE_TEXT:
         var chars = schema_characters(v.text)
@@ -1475,6 +1495,12 @@ def _category_map_words(v: SchemaValue) raises -> List[UInt64]:
         raise Error("TypeError: mojolearn core C API: category_map is the model's int64 words (an array, or their "
             + "text in decimal), got " + schema_text_type(v))
     var out = List[UInt64](capacity=len(v.numbers))
+    if len(v.exact) > 0 and len(v.exact) == len(v.numbers):
+        # an INTEGERS value (C MOJOLEARN_VALUE_INTEGERS): the map's int64 words themselves, never through a float64
+        # (sfix-gbdt; decision (c)): every word exact, above 2**53 too
+        for i in range(len(v.exact)):  # small-loop(the category map's words, once per construction)
+            out.append(bitcast[DType.uint64](v.exact[i]))
+        return out^
     for i in range(len(v.numbers)):  # small-loop(the category map's words, once per construction)
         var x = v.numbers[i]
         if not isfinite(x) or x > 9007199254740992.0 or x < -9007199254740992.0 or x != Float64(Int(x)):
