@@ -1049,7 +1049,10 @@ def check_estimator(e, file_doc):
         problem(where, "params, methods and attributes are lists")
         return
     sig = [x for x in e["signature"] if x != "*"]
-    if (e["signature"].count("*") > 1 or sorted(sig) != sorted(str(q.get("name")) for q in e["params"])
+    # an alias's fixed params stay in its params (their fixed value is the default) and leave its signature (C9;
+    # lane AUDIT-GEN: without them here every alias was refused as naming other parameters than its params)
+    fixed = list(e.get("_alias", {}).get("fixed", {})) if isinstance(e.get("_alias"), dict) else []
+    if (e["signature"].count("*") > 1 or sorted(sig + fixed) != sorted(str(q.get("name")) for q in e["params"])
             or len(set(sig)) != len(sig)):
         problem(where, "signature %s names other parameters than params" % e["signature"])
     pending = "c_pending" in e
