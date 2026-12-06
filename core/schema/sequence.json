@@ -6,7 +6,6 @@
   "estimators": [
     {
       "name": "LSTMRegressor",
-      "c_pending": "NotImplementedError: mojolearn core C API: LSTMRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
       "kind": 0,
       "role": "regressor",
       "python": "bindings/mojolearn/_x_sequence_rnn.py",
@@ -70,7 +69,6 @@
     },
     {
       "name": "LSTMClassifier",
-      "c_pending": "NotImplementedError: mojolearn core C API: LSTMClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
       "kind": 1,
       "role": "classifier",
       "python": "bindings/mojolearn/_x_sequence_rnn.py",
@@ -117,7 +115,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
@@ -136,7 +134,6 @@
     },
     {
       "name": "GRURegressor",
-      "c_pending": "NotImplementedError: mojolearn core C API: GRURegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
       "kind": 0,
       "role": "regressor",
       "python": "bindings/mojolearn/_x_sequence_rnn.py",
@@ -200,7 +197,6 @@
     },
     {
       "name": "GRUClassifier",
-      "c_pending": "NotImplementedError: mojolearn core C API: GRUClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
       "kind": 1,
       "role": "classifier",
       "python": "bindings/mojolearn/_x_sequence_rnn.py",
@@ -247,7 +243,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}
@@ -266,7 +262,6 @@
     },
     {
       "name": "RNNRegressor",
-      "c_pending": "NotImplementedError: mojolearn core C API: RNNRegressor is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
       "kind": 0,
       "role": "regressor",
       "python": "bindings/mojolearn/_x_sequence_rnn.py",
@@ -330,7 +325,6 @@
     },
     {
       "name": "RNNClassifier",
-      "c_pending": "NotImplementedError: mojolearn core C API: RNNClassifier is not served yet (X of rank 3: mojolearn_member_fit and mojolearn_member_call carry no step count, so X reaches the member without its steps)",
       "kind": 1,
       "role": "classifier",
       "python": "bindings/mojolearn/_x_sequence_rnn.py",
@@ -377,7 +371,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,t,f]", "y:labels[n]"], "output": "self", "c_pending": "NotImplementedError: mojolearn core C API: partial_fit of a recurrent classifier is not served yet (the classes every batch is coded against have no C form: a partial fit takes class codes only)"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,t,f]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,t,f]"], "output": "F32[n,c]"},
         {"name": "score", "op": "SCORE", "score": "accuracy", "inputs": ["X:F32[n,t,f]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64"}

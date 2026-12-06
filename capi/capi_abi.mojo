@@ -12,6 +12,18 @@ comptime CAPI_ABI_VERSION = 8
 #:   every other bit refused in words; mojolearn_member_fit's `flags` must be 0 (core sets its own flags; a caller bit
 #:   is refused in words: the orchestrator's decision on the spec's Q18); mojolearn_estimator_param's *reads 10-15;
 #:   new_named refuses a c_pending estimator and an unrouted family first; stages fit_x 4 and call 5.
+#:   Added to 8 before it was ever built or shipped (lane PASS2-WIRE, 2026-12-06; no further bump): the C state
+#:   handle is the core's state-table word (opaque, as before; the route kept with the state, resolved once); the
+#:   `flags` of mojolearn_member_fit and mojolearn_member_call carry the CALLER'S FIELDS: bits 0-15 the operation
+#:   field (fit: 0 FIT or MOJOLEARN_OP_PARTIAL_FIT; call: the query + 1) and bits 16-47 X's STEP COUNT (0: X is a
+#:   matrix; t >= 1: X is rank 3, n x t x f, passed as n rows of t * f columns: MOJOLEARN_INPUT_X3);
+#:   mojolearn_member_call takes the sample weights (weights, weights_len, weights_dtype after y_dtype, as
+#:   mojolearn_member_fit): SCORE's sample_weight.
+#: The caller's fields of a `flags` word (above): the operation / query field and the shift of the step count.
+comptime CAPI_QUERY_MASK = 65535
+comptime CAPI_X_STEPS_SHIFT = 16
+#: The largest step count the field holds (bits 16-47).
+comptime CAPI_X_STEPS_MAX = 4294967295
 #: 7 (2026-12-06, lane CAPI-DEVICES, ONE bump for all of it): ONE LIBRARY PER COLUMN AND MODE (the host
 #:   libmojolearn_core, identical; libmojolearn_core_<target>_<identical|fast> for metal, sm_80, sm_89, gfx942;
 #:   core/member_route_rule.mojo), the route of the library's column (core/member_route_resolve.mojo `member_route`);

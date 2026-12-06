@@ -58,7 +58,8 @@ observations and `x` (series * observations) x n_exog BORROWED in place
 (`_fit_major`); the fitted blocks are the state's, which the door publishes
 as views (params_, x_, x0_).
 
-THE LIFETIME RULE (lane fam2-g): the kind answers MEMBER_BORROWS_FIT, since a
+THE LIFETIME RULE (lane fam2-g; state-exact since lane PASS2-WIRE): a state
+answers MEMBER_BORROWS_FIT while it borrows a block, since a
 series-major FIT borrows `y` (and `x`); EXPORT with MEMBER_EXPORT_OWN copies
 every block the state still borrows into words it owns, once (a caller that
 does not pin the fit's buffers, the C library and the Mojo API through
@@ -752,9 +753,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
 
 
 def _capabilities() -> Int:
-    # MEMBER_BORROWS_FIT: a series-major FIT borrows y and x (THE LIFETIME RULE, module note).
+    # MEMBER_BORROWS_FIT is STATE-EXACT (lane PASS2-WIRE, afam2-g W5): answered only by a state that borrows a block
+    # now (`_forecast_member`), so a meta path that never fits series-major holds no gathered block for it; the
+    # C / Mojo door asks it AFTER the FIT (core/member_host_door.mojo `_fit_steps`).
     return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_MULTI_OUTPUT
-        | MEMBER_CAN_FORECAST | MEMBER_BORROWS_FIT)
+        | MEMBER_CAN_FORECAST)
 
 
 def _new(call: _CallP) raises:
@@ -776,9 +779,12 @@ def _new(call: _CallP) raises:
 def _forecast_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        var mask = _capabilities()
         if call[].state != 0:
-            _ = _lookup(call[].state, False)
-        return _capabilities()
+            var held = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            if held[].series_at != 0 or held[].exog_at != 0 or held[].params_at != 0:
+                mask |= MEMBER_BORROWS_FIT  # this state reads a caller's block now (THE LIFETIME RULE)
+        return mask
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

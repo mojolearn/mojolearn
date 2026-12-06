@@ -38,16 +38,14 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
-    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT,
 )
-
-#: The caller's part of mojolearn_member_call's flags (ABI 8): the query field, k + 1 in the low 16 bits.
-comptime CAPI_QUERY_MASK = 65535
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_host_surface import member_host_defaults, member_host_shape
 from core.member_host_door import (
     member_host_fit, member_host_apply, member_host_fit_named, member_host_new_named, member_host_outputs,
     member_host_release, member_host_labels_restore, member_host_digest, member_host_free, member_host_named_refusal,
+    member_host_partial_fit,
 )
 from capi.capi_named import capi_named_put, capi_named_get, capi_named_drop
 from core.member_route_resolve import (
@@ -66,7 +64,9 @@ from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy,
 )
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, schema_estimator, schema_estimator_name
-from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
+from capi.capi_abi import (
+    CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
+)
 from capi.capi_error import capi_error_set, capi_error_get
 
 
@@ -276,6 +276,18 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         return _arguments("mojolearn_member_fit: " + bad)
     if fit_output != 0 and dst == 0:
         return _arguments("mojolearn_member_fit: fit_output " + String(fit_output) + " needs dst")
+    # ABI 8 (lane PASS2-WIRE): the caller's fields of `flags` and nothing else: bits 0-15 the operation (0 FIT,
+    # MOJOLEARN_OP_PARTIAL_FIT: one more batch over the fitted state), bits 16-47 X's step count (0: a matrix; t: X
+    # of rank 3 as n rows of t * f columns). The core sets MEMBER_X_TESTED, MEMBER_W_TESTED, the fit options and every
+    # family-local bit itself; any other caller bit is refused in words, never silently cleared (spec Q18)
+    var operation = flags & CAPI_QUERY_MASK
+    var steps = flags >> CAPI_X_STEPS_SHIFT
+    if flags < 0 or steps > CAPI_X_STEPS_MAX or (operation != 0 and operation != MEMBER_OP_PARTIAL_FIT):
+        return _arguments("mojolearn_member_fit: flags is 0 or MOJOLEARN_OP_PARTIAL_FIT, plus MOJOLEARN_X_STEPS(t) "
+            + "for X of rank 3 (the core sets a fit's own flags), got " + String(flags))
+    if operation == MEMBER_OP_PARTIAL_FIT and fit_output != 0:
+        return _arguments("mojolearn_member_fit: a partial fit (MOJOLEARN_OP_PARTIAL_FIT) writes no fit_output, got "
+            + String(fit_output))
     try:
         var entry = _entry(family, state)
         ref plan = entry[].plan
@@ -284,34 +296,34 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # x / y as the caller gave them (a dtype word may carry MOJOLEARN_LAYOUT_COLUMN_MAJOR): the core's door
         # casts a float64 / integer / column-major one once, where the Python door admits X (`member_host_cast`)
         call.x = _view(x, rows, cols, x_dtype)
+        call.x.steps = steps  # a rank-3 X's T (the members read cols = T * F); 0: a matrix
         call.y = _view(y, y_rows, y_cols, y_dtype)
         # float32 or float64 weights as the caller holds them (ABI 6: the core casts float64 once)
         call.weights = _view(weights, weights_len, 1, weights_dtype)
         call.classes = classes  # MOJOLEARN_CLASSES_LABELS: y holds numeric labels the core encodes (ABI 6)
-        call.flags = flags
+        call.flags = 0
         call.fit_output = fit_output
         if fit_output != 0:
             call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)  # written in the dtype and layout named (ABI 6)
         var fit = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, "mojolearn_member_fit")
         if fit.refusal.byte_length() > 0:
             return _arguments(fit.refusal)
-        # ABI 8: the caller's flags are none (the core sets MEMBER_X_TESTED, MEMBER_W_TESTED, the fit options and
-        # every family-local bit itself); a caller bit is refused in words, never silently cleared (spec Q18,
-        # the orchestrator's decision)
-        if flags != 0:
-            return _arguments("mojolearn_member_fit: flags must be 0 (the core sets a fit's flags itself), got "
-                + String(flags))
-        call.flags = 0
-        # Admission (the estimator named by the kind's mask), FIT, then THE LIFETIME RULE: the caller's arrays
-        # are borrowed for this call only, so a kind whose fitted state still reads them copies them now. One
-        # copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
+        # Admission (the estimator named by the kind's mask), FIT (or PARTIAL_FIT), then THE LIFETIME RULE: the
+        # caller's arrays are borrowed for this call only, so a kind whose fitted state still reads them copies them
+        # now. One copy of these steps, shared with the Mojo adapter (core/member_host_door.mojo, lane MOJOAPI).
         # A state made BY NAME checks its fit stages here, where the Python fit raises them (one lookup per fit),
         # and its fit keywords (ABI 6).
         var named = capi_named_get(family, made)
-        if len(named) > 0:
-            member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values, fit.keys, fit.values)
-        elif n_keywords > 0:
+        if len(named) == 0 and n_keywords > 0:
             return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
+        if operation == MEMBER_OP_PARTIAL_FIT:
+            if len(named) > 0:
+                member_host_partial_fit(plan, call, named[0].index, named[0].keys, named[0].values, fit.keys,
+                                        fit.values)
+            else:
+                member_host_partial_fit(plan, call, -1, List[String](), List[SchemaValue](), fit.keys, fit.values)
+        elif len(named) > 0:
+            member_host_fit_named(plan, call, named[0].index, named[0].keys, named[0].values, fit.keys, fit.values)
         else:
             member_host_fit(plan, call)
         return CAPI_OK
@@ -321,14 +333,16 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
 
 @export
 def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
-                          y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, dst: Int, dst_rows: Int,
-                          dst_cols: Int, dst_dtype: Int, flags: Int, value: Int) abi("C") -> Int:
+                          y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
+                          weights_dtype: Int, dst: Int, dst_rows: Int, dst_cols: Int, dst_dtype: Int, flags: Int,
+                          value: Int) abi("C") -> Int:
     if (op != MEMBER_OP_PREDICT and op != MEMBER_OP_PREDICT_PROBA and op != MEMBER_OP_DECISION
             and op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM and op != MEMBER_OP_INVERSE_TRANSFORM
             and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES):
         return _arguments("mojolearn_member_call: operation " + String(op)
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD"
-            + " or SCORE_SAMPLES (NEW, FREE, FIT, OUTPUTS and EXPORT have their own functions)")
+            + " or SCORE_SAMPLES (NEW, FREE, FIT, PARTIAL_FIT, OUTPUTS and EXPORT have their own functions:"
+            + " PARTIAL_FIT is mojolearn_member_fit's flags MOJOLEARN_OP_PARTIAL_FIT)")
     if state == 0:
         return _arguments("mojolearn_member_call: state is 0 (make one with mojolearn_member_new)")
     if op == MEMBER_OP_SCORE and value == 0:
@@ -337,25 +351,37 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
     if bad.byte_length() == 0:
         bad = _bad_matrix("y", y, y_rows, y_cols)
     if bad.byte_length() == 0:
+        bad = _bad_matrix("weights", weights, weights_len, 1)
+    if bad.byte_length() == 0 and weights_len > 0 and weights_dtype != MEMBER_F32 and weights_dtype != MEMBER_F64:
+        bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64, got " + String(weights_dtype)
+    if bad.byte_length() == 0 and weights_len > 0 and op != MEMBER_OP_SCORE:
+        bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
+    if bad.byte_length() == 0:
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call: " + bad)
-    # ABI 8: `flags` IS the query field (spec C24): k + 1 for the method's query k (mojolearn_estimator_method's
-    # *query), 0 none; every other bit is refused in words (the core sets the rest; spec Q18)
-    if flags < 0 or flags > CAPI_QUERY_MASK:
+    # ABI 8: the caller's fields of `flags`: bits 0-15 the query field (spec C24: k + 1 for the method's query k,
+    # mojolearn_estimator_method's *query; 0 none), bits 16-47 X's step count (lane PASS2-WIRE: 0 a matrix, t a
+    # rank-3 X); every other bit is refused in words (the core sets the rest; spec Q18)
+    var query = flags & CAPI_QUERY_MASK
+    var steps = flags >> CAPI_X_STEPS_SHIFT
+    if flags < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_call: flags is a method's query + 1 (0 none, at most "
-            + String(CAPI_QUERY_MASK) + "), got " + String(flags))
+            + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
     try:
         var entry = _entry(family, state)
         ref plan = entry[].plan
         var call = MemberCall(plan.route, entry[].state)
         call.x = _view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
+        call.x.steps = steps
         call.y = _view(y, y_rows, y_cols, y_dtype)
+        # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
+        call.weights = _view(weights, weights_len, 1, weights_dtype)
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = 0
-        if flags > 0:
+        if query > 0:
             call.flags = MEMBER_FAMILY_QUERY
-            call.block = flags - 1
+            call.block = query - 1
         member_host_apply(plan, op, call)
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value

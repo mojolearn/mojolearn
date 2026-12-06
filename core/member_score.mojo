@@ -35,7 +35,8 @@ Cost: one program run per score call (the door's own), never per row of a fit. T
 the host's cores themselves.
 """
 from core.gp_native_score import gpr_score_program, gp_r2_value
-from core.arena_prog_run import MetricRoute
+from core.arena_prog_run import MetricRoute, metric_inputs_run
+from core.labels_accuracy_plan import label_accuracy_plan
 from core.metrics_reg_run import reg_metric_options_run, REG_R2, REG_MO_UNIFORM
 from x_metrics.descriptor_host import metrics_program_host_v1
 from metrics.host.r2_entry_host import _r2_value, _r2_weighted_value
@@ -72,6 +73,45 @@ def member_score_accuracy(y_codes: Int, pred_codes: Int, n: Int) raises -> Float
         total += counts[worker]
     _ = counts^
     return Float64(total) / Float64(n)
+
+
+def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int,
+                                   weights: Int) raises -> Float64:
+    """"accuracy" with sample_weight (lane PASS2-WIRE, afam2-g item 5): the door's `family_mcls_accuracy_fraction`
+    weighted program (bindings/mcls_classify_door.mojo `mcls_accuracy_fraction`: `_Sums` and the COUNT tail), here as
+    core/labels_accuracy_plan.mojo builds the same stages for the search scorers' weighted accuracy, on the x_metrics
+    program image's host body. The weighted hit and total are the soft-binary64 sums of the WSUM leaf blocks and
+    their fixed fold over ROWS (x_metrics/cm_epi.mojo `_wsum_leaf`, `_count`): they do not depend on the label set,
+    so codes over the fit's `classes` (a y code outside them, a label the fit did not see, is code `classes`, which
+    no prediction equals: scikit-learn's miss) give the door's bits. `weights`: n float32 words. A zero weight total
+    raises as the door's division does."""
+    if n <= 0:
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
+    var k = classes if classes > 0 else 0
+    var truth = List[Int32](unsafe_uninit_length=n)
+    var dst = _I32P(unsafe_from_address=Int(truth.unsafe_ptr()))
+    var src = _I32P(unsafe_from_address=y_codes)
+    var tasks = (n + _CHUNK - 1) // _CHUNK
+
+    def task(worker: Int) {imm dst, imm src, imm n, imm k}:
+        var begin = worker * _CHUNK
+        var end = min(begin + _CHUNK, n)
+        for r in range(begin, end):
+            var code = Int(src[r])
+            dst[r] = Int32(code) if (code >= 0 and code < k) else Int32(k)
+
+    host_parallelize(task, tasks)
+    var plan = label_accuracy_plan(n, k + 1, True)
+    var addresses: List[Int] = [Int(truth.unsafe_ptr()), pred_codes, weights]
+    var sizes: List[Int] = [n, n, n]
+    var route = MetricRoute(metrics_program_host_v1, False, False)
+    var arena = metric_inputs_run(route, plan.program, addresses, sizes)
+    _ = len(truth)  # read by the run above through its address
+    if arena.i32(plan.result_offset) != 0:
+        raise Error("ZeroDivisionError: float division by zero")
+    var value = arena.f64(plan.result_offset + 8)
+    _ = plan^
+    return value
 
 
 def member_score_r2(y: Int, pred: Int, rows: Int) raises -> Float64:

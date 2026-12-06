@@ -331,7 +331,7 @@ def _method_variant(m, weighted, labels, fit_params):
                 "        self.member.update(%s, %s, %s, %s, %s)" % (op, x_view, y_view, w_view, classes)]
     if form == "scalar":
         return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
-                "        return self.member.score(%s, %s, %s)" % (op, x_view, y_view)]
+                "        return self.member.score(%s, %s, %s, %s)" % (op, x_view, y_view, w_view)]
     if m.get("query") is not None:
         # a QUERY method (C24): the base operation with the method's query word (Member.call), its width from the
         # core's OUTPUTS of that operation

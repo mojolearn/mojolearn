@@ -399,7 +399,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP classes, SEXP fit_out
 /* One operation over a fitted state: a rows x (mojolearn_member_outputs columns) R matrix written by the core, or
  * (SCORE) one double. y only for SCORE: class codes when classes > 0, else doubles (a classifier fitted on numeric
  * labels takes the labels themselves). */
-SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_) {
+SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_, SEXP weights) {
     ml_handle *h = ml_live(state);
     int64_t op = (int64_t)Rf_asInteger(op_);
     /* ABI 8: the method's query (ml_method's 7th word; -1 none) travels as mojolearn_member_call's flags = query + 1 */
@@ -410,8 +410,11 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_) {
     const void *yv = ml_y(y, (int64_t)Rf_asInteger(classes), &ny, &ycols, &y_dtype);
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
+        /* ABI 8 (lane PASS2-WIRE): score's sample_weight (NULL: none), doubles cast once by the core */
+        int64_t nw = 0;
+        const void *w = ml_weights(weights, &nw);
         ML_CHECK("score", mojolearn_member_call(h->family, h->state, op, REAL(X), rows, cols, ML_R_MATRIX, yv, ny, ycols,
-                                                y_dtype, NULL, 0, 0, 0, flags, &value));
+                                                y_dtype, w, nw, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, flags, &value));
         return Rf_ScalarReal(value);
     }
     int64_t out_cols = 0, out_dtype = -1;
@@ -421,7 +424,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP classes, SEXP query_) {
     int64_t dst_dtype = 0;
     SEXP out = ml_result(rows, out_cols, out_dtype, &dst_dtype, &dst);
     ML_CHECK("call", mojolearn_member_call(h->family, h->state, op, REAL(X), rows, cols, ML_R_MATRIX, NULL, 0, 0, 0,
-                                           dst, rows, out_cols, dst_dtype, flags, NULL));
+                                           NULL, 0, 0, dst, rows, out_cols, dst_dtype, flags, NULL));
     UNPROTECT(1);
     return out;
 }

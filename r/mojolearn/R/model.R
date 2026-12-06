@@ -374,7 +374,7 @@ is_live <- function(model) {
 }
 
 # One method over a fitted model (predict, transform, inverse_transform, predict_proba, score).
-.ml_apply <- function(model, method, X, y = NULL) {
+.ml_apply <- function(model, method, X, y = NULL, sample_weight = NULL) {
   state <- .state(model)
   X <- .check_x(X, "newdata")
   m <- .ml_method(model, method)
@@ -386,10 +386,12 @@ is_live <- function(model) {
     } else if (!is.null(y)) {
       y <- .check_vector(y, "y")              # a regressor's targets, or the labels a labelled classifier scores
     }
-    return(.Call(C_ml_call, state, m[[1L]], X, y, classes, m[[7L]]))
+    # ABI 8 (lane PASS2-WIRE): score's sample_weight, handed to the core (the weighted accuracy or R^2)
+    if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
+    return(.Call(C_ml_call, state, m[[1L]], X, y, classes, m[[7L]], sample_weight))
   }
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
-  out <- .Call(C_ml_call, state, m[[1L]], X, NULL, 0L, m[[7L]])
+  out <- .Call(C_ml_call, state, m[[1L]], X, NULL, 0L, m[[7L]], NULL)
   .ml_output(model, method, m[[6L]], out, X)
 }
 
@@ -424,7 +426,9 @@ predict_proba.mojolearn_model <- function(model, X, ...) {
   out
 }
 
-score.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, "score", X, y)
+score.mojolearn_model <- function(model, X, y = NULL, sample_weight = NULL, ...) {
+  .ml_apply(model, "score", X, y, sample_weight)
+}
 
 #' A fitted attribute by its name (as the Python attribute: "coef_", "cluster_centers_", "n_features_in_", ...)
 #'

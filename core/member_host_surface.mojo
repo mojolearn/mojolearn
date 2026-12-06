@@ -227,6 +227,9 @@ def member_host_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMat
         return
     if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_CNN:
         var shape: List[Int] = [x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0]
+        if x.steps > 0 and x.cols > 0 and x.cols % x.steps == 0:
+            # a rank-3 X (ABI 8's step count, lane PASS2-WIRE): the door's (n, T, F) shape in its words
+            shape = [x.rows if x.rows > 0 else 0, x.steps, x.cols // x.steps]
         xseq_run_as_f32_check(shape, 0, "X")
         return
     if x.rows <= 0 or x.cols <= 0:
