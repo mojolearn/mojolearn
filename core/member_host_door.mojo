@@ -503,10 +503,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # params and every cond per fit given keywords); none without keywords (a blank, never read: `keywords` tests)
     var fit_blank = SchemaEstimator(String(""), plan.family, 0, 0)
     var fit_at = SchemaEstimatorPtr(unsafe_from_address=Int(MutPointer(to=fit_blank)))
+    var fit_read = SchemaGiven()
     if keywords:
-        # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above)
+        # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above); the
+        # keywords are read ONCE here (the names check) and every stage and the packing reuse the reading
         fit_at = schema_method_view_ref(named, _fit_method(e, String("partial_fit") if partial else String("fit")))
-        schema_names_check(fit_at[], fit_keys, fit_values)
+        fit_read = schema_given(fit_at[], fit_keys, fit_values)
     ref fit_e = fit_at[]
     if named >= 0 and not call.y.given():
         # A MISSING REQUIRED y (lane P3-W1B, audit-rsce G): the fit method that takes y without the schema's optional
@@ -523,13 +525,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var at = SchemaAt()
     at.input_y = call.y.given()
     var named_read = SchemaGiven()
-    var fit_read = SchemaGiven()
     if named >= 0:
         named_read = schema_given(e, keys, values)  # read once per fit (lane LOOP-SPINE: was per stage)
         schema_check_given(e, named_read, SCHEMA_STAGE_FIT, True, at)
     if keywords:
-        fit_read = schema_given(fit_e, fit_keys, fit_values)
-        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT, True, at)
+        schema_check_given(fit_e, fit_read, SCHEMA_STAGE_FIT, True, at)  # the reading made at the names check
     # a META's nested estimators at each fit stage, after the META's own (lane RECONCILE; one length test otherwise)
     _nested_stage(record, SCHEMA_STAGE_FIT, at)
     # X (and a regressor's y) are cast where the Python door admits them: after the FIT stage (a bad fit-stage
