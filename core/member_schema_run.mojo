@@ -286,6 +286,12 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         return as_labels^
     # the original sources, then C26's modifiers (`as`, `negate`; none: the view as it is, no copy)
     if a.source == SCHEMA_ATTR_BLOCK_ROW:
+        if view.rows == 0:
+            # the member exported an EMPTY block: this fit has no such attribute (LinearDiscriminantAnalysis'
+            # explained_variance_ratio_ under a solver that computes none), which Python answers with AttributeError;
+            # the digest then leaves it out (core/member_digest.mojo `_absent`) instead of refusing (found by the
+            # round-2 smoke, 2026-12-06). One compare per read.
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
         if a.index >= view.rows:
             raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " is row " + String(a.index)
                 + " of a block of " + String(view.rows) + " rows")
