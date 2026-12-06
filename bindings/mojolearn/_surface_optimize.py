@@ -19,7 +19,9 @@ FAMILIES = (
         # lane nf-lpqp (2026-12-01): RECORD OWED (the next release record)
         training_lanes=("fn-optimize-qp", "fn-optimize-lp-pdlp", "fn-optimize-lp-simplex", "fn-optimize-minimize",
                         # lane nf-usermodels (registered by nf-leftovers-2): UserObjective; lane nf-leftovers-2: SLSQP
-                        "usermodel-optimize", "fn-optimize-minimize-slsqp"),
+                        "usermodel-optimize", "fn-optimize-minimize-slsqp",
+                        # lane verify-new-api (c1be72b881, 2026-12-02; declared here by lane tfix3-c): RECORD OWED
+                        "fn-optimize-results-digest"),
         inference_lanes=(),
         forest_kinds=(),
         classes=("optimize.solve_qp", "optimize.linprog", "optimize.minimize", "optimize.UserObjective"),
@@ -50,6 +52,7 @@ TRAINING_LANE_NAMES = {
     "fn-optimize-minimize": "L-BFGS and Nelder-Mead over the built-in objectives, batched",
     "usermodel-optimize": "UserObjective through L-BFGS-B (three starts) and Nelder-Mead",
     "fn-optimize-minimize-slsqp": "SLSQP under linear equality and inequality constraints and bounds, batched",
+    "fn-optimize-results-digest": "digest_ of OptimizeResult, QPResult and QPInfo, stable across reads and equal to mojolearn.digest",
 }
 PUBLIC_PENDING_LANES = {
     "fn-optimize-qp": "no reference",
@@ -58,4 +61,5 @@ PUBLIC_PENDING_LANES = {
     "fn-optimize-minimize": "no reference",
     "usermodel-optimize": "no reference",
     "fn-optimize-minimize-slsqp": "no reference",
+    "fn-optimize-results-digest": "no reference",
 }

@@ -23,6 +23,9 @@ FAMILIES = (
             "fn-seqmc-pf-auxiliary",
             # lane fault-verify (2026-12-02): digest_ and training_digest_ of the three classes; RECORD OWED
             "fn-seqmc-digest",
+            # lane verify-new-api (c1be72b881, 2026-12-02; declared here by lane tfix3-c): UserStateSpace through the
+            # bootstrap and auxiliary filters; RECORD OWED
+            "fn-seqmc-user",
         ),
         inference_lanes=(),
         forest_kinds=(),
@@ -57,8 +60,10 @@ TRAINING_LANE_NAMES = {
     "fn-seqmc-pf-bootstrap": "ParticleFilter (bootstrap): LinearGauss, MVLinearGauss, StochVol, BearingsOnly; systematic and stratified resampling, ESS threshold, a batch of filters",
     "fn-seqmc-digest": "digest_ and training_digest_ of CategoricalHMM, GaussianHMM and ParticleFilter, stable across reads",
     "fn-seqmc-pf-auxiliary": "ParticleFilter (auxiliary): StochVol and MVLinearGauss, systematic and stratified resampling",
+    "fn-seqmc-user": "UserStateSpace (user transition and observation programs): bootstrap and auxiliary filters, a batch of filters, set_params",
 }
 PUBLIC_PENDING_LANES = {
+    "fn-seqmc-user": "no reference",
     "fn-seqmc-hmm-categorical": "no reference",
     "fn-seqmc-hmm-gaussian": "no reference",
     "fn-seqmc-pf-bootstrap": "no reference",
