@@ -863,9 +863,10 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     }
     int64_t out_rows = 0, out_cols = 0, out_dtype = -1;
     /* ABI 9 amended (lane P3-W1B): the call's flags size a query method by its own rule (refused in words when the
-       inputs do not size it), never by its base operation's width */
-    ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, rows, cols, 0, &out_rows, &out_cols,
-                                                 &out_dtype));
+       inputs do not size it), never by its base operation's width. A method without X (a label transformer's
+       transform of y) is sized by y's rows and columns (capi/tests/smoke_p3prep.h: rows 2, targets 1) */
+    ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, xv != NULL ? rows : ny, cols,
+                                                 xv != NULL ? 0 : ycols, &out_rows, &out_cols, &out_dtype));
     if (out_dtype < 0) out_dtype = MOJOLEARN_DTYPE_F32;
     void *dst = NULL;
     int64_t dst_dtype = 0;
@@ -1053,8 +1054,9 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     const int64_t *dshapes[2] = {extents[0], extents[1]};
     if (n_dst > 0) {
         int64_t orows = 0, ocols = 0, odt = -1;
-        ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, rows, cols, ycols, &orows, &ocols,
-                                                     &odt));
+        /* (a method without X is sized by y's rows, as ml_call) */
+        ML_CHECK("outputs", mojolearn_member_outputs(h->family, h->state, op, flags, xv != NULL ? rows : ny, cols,
+                                                     xv != NULL ? 0 : ycols, &orows, &ocols, &odt));
         for (int64_t k = 0; k < n_dst; k++) {
             int64_t dt = (int64_t)INTEGER(dst_dtypes)[k];
             if (dt < 0) dt = odt >= 0 ? odt : MOJOLEARN_DTYPE_F32;

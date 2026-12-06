@@ -59,23 +59,36 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "sce_normalize", "sce_variable_genes", "sce_reduce", "sce_cluster",
                    # lane AUDIT-RFRAMES: the tidymodels engine's fit function, which parsnip calls by name
                    # (mojolearn::mojolearn_parsnip_fit; R/tidymodels.R)
-                   "mojolearn_parsnip_fit"]
+                   "mojolearn_parsnip_fit",
+                   # ABI 10 (lane A3-R): partial_fit, the training digest, what a model runs on, the parameters as the
+                   # core holds them, set_params, model files (R/model.R)
+                   "partial_fit", "training_digest", "numeric_mode_used", "vendor_used", "get_params", "set_params",
+                   "save_model", "load_model", "model_format"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
       ("predict", "mojolearn_model"), ("transform", "mojolearn_model"), ("inverse_transform", "mojolearn_model"),
-      ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("print", "mojolearn_model"),
-      ("print", "mojolearn_saved_state")]
+      ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("partial_fit", "mojolearn_model"),
+      ("print", "mojolearn_model"), ("print", "mojolearn_saved_state")]
 # The methods the runtime (R/model.R) already defines a generic or an S3 method for; every other offered method
 # name gets a generated generic (lane SCHEMA-GEN, spec 3.2 step 5).
 RUNTIME_METHODS = {"fit", "fit_predict", "fit_transform", "predict", "transform", "inverse_transform",
-                   "predict_proba", "score"}
-# R's idiom: a method whose Python name is a base R function keeps R's meaning and is offered under this name.
+                   "predict_proba", "score", "partial_fit"}
+# R's idiom: a method whose Python name is a base R function keeps R's meaning and is offered under this name (and
+# any other base R name of R_BASE_NAMES as name + "_model": `r_method`).
 R_METHOD_NAMES = {"sample": "sample_model", "solve": "solve_model", "search": "search_index"}
+# R's idiom for Python's protocol methods (the manifest's "protocol"; W1C-GEN section 3 (5)): len -> length(x),
+# iter -> as.list(x), getitem -> x[[i]] (R counts from 1: R/model.R `.ml_getitem`), registered for the class only.
+R_PROTOCOL = {"len": "length", "iter": "as.list", "getitem": "[["}
+# The inputs the R runtime passes (lane A3-R): X (none, a matrix, a sparse matrix or a rank-3 array), y (labels,
+# targets or raw), sample_weight, and partial_fit's classes (as its keyword).
+R_INPUTS = {"X", "y", "sample_weight", "classes"}
 # The manifest's "default_number" (C7: a default JSON cannot hold) as R writes it.
 R_NUMBERS = {"inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
 
 def r_method(name):
-    return R_METHOD_NAMES.get(name, name)
+    if name in R_METHOD_NAMES:
+        return R_METHOD_NAMES[name]
+    return name + "_model" if name in R_BASE_NAMES and name not in RUNTIME_METHODS else name
 
 
 def snake(name):
@@ -194,7 +207,9 @@ def constructor(e):
 def method_data(m):
     """A method's data for the runtime: its output form and shape rule, and (the fit method) its keyword params'
     value types (R/model.R `.ml_keywords`)."""
-    text = "%s = list(output = %s, shape = %s" % (m["name"], json.dumps(m["output"]["form"]), literal(m["output"]["shape"]))
+    # a protocol method's Python name (__len__) is no syntactic R name: written quoted
+    name = json.dumps(m["name"]) if m["name"].startswith("_") else m["name"]
+    text = "%s = list(output = %s, shape = %s" % (name, json.dumps(m["output"]["form"]), literal(m["output"]["shape"]))
     if any(i["name"] == "y" and i["shape"].endswith(",t]") for i in m["inputs"]):
         text += ", y_targets = TRUE"  # y may be a matrix, one column per target (R/model.R `.check_targets`)
     # (lane A2-R: no `y_optional` any more: a missing y always reaches the core, which refuses a required one in
@@ -206,21 +221,111 @@ def method_data(m):
     return text + ")"
 
 
+def r_method_reason(m):
+    """Why the R runtime cannot call method `m` (lane A3-R, ABI 10), or None. R serves more than offer.py's shared
+    rule: a method's keywords, several outputs and RESULT outputs (mojolearn_member_call_named: R/model.R
+    `.ml_call_named`), methods without X, a rank-3 X (MOJOLEARN_X_STEPS), sparse X, partial_fit (its classes as the
+    keyword). What stays out: a c_pending method (the C path's words), an input R has no form for (exog, lengths, a
+    scalar), an in-place call other than partial_fit (no R verb returns the model from it), and outputs of rows the
+    core cannot size (mojolearn_member_outputs sizes a method's FIRST output from X's rows: none without X; a second
+    output only when the manifest gives it the first's shape)."""
+    if m.get("c_pending"):
+        return "C path: %s" % m["c_pending"]
+    names = [i["name"] for i in m["inputs"]]
+    if any(i.get("scalar") for i in m["inputs"]):
+        return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
+            i["name"] for i in m["inputs"] if i.get("scalar"))
+    other = [n for n in names if n not in R_INPUTS]
+    if other:
+        return "takes %s: the R runtime has no form for it yet" % ", ".join(other)
+    if "classes" in names and m["op"] != "PARTIAL_FIT":
+        return "takes classes outside partial_fit: the R runtime passes classes as partial_fit's keyword only"
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
+        return "takes X of shape %s: the R runtime passes a matrix or a rank-3 array" % x["shape"]
+    form = m["output"]["form"]
+    outputs = m.get("outputs", [])
+    if form == "self":
+        if m["op"] in ("FIT", "PARTIAL_FIT"):
+            return None
+        return "an in-place call returning the model: R has no verb for it (partial_fit is R's in-place update)"
+    if form in ("result", "scalar"):
+        return None
+    if form != "rows":
+        return "output form %s: the R runtime has no form for it" % form
+    if x is None and "y" not in names:
+        # (a method without X that takes y, a label transformer's transform, is sized by y's rows)
+        return ("outputs of rows without X or y: the core sizes no output of a method without them "
+                "(mojolearn_member_outputs)")
+    if any(o.get("kind") == "data" for o in outputs):
+        return "a data-sized output of rows (%s): no RESULT holds it" % ", ".join(o["name"] for o in outputs)
+    if len(outputs) > 2:
+        return "gives %s: mojolearn_member_call_named writes two outputs at most" % ", ".join(o["name"] for o in outputs)
+    if len(outputs) == 2 and outputs[0].get("shape") != outputs[1].get("shape"):
+        return ("gives %s of different shapes: the core sizes the first output only (mojolearn_member_outputs)"
+                % ", ".join(o["name"] for o in outputs))
+    return None
+
+
+def r_estimator_reason(e):
+    """offer.estimator_reason, with the fit method judged by R's rule (`r_method_reason`): a fit without X (a
+    forecaster, a label transformer) or of a rank-3 X (a sequence model) is offered."""
+    why = offer.estimator_reason(e)
+    if why is None or e.get("c_pending") or e.get("alias_of") or not e.get("routed", True):
+        return why
+    fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
+    if fit is None:
+        return why
+    reason = r_method_reason(fit)
+    return None if reason is None else "fit %s" % reason
+
+
 def r_offered(manifest):
-    """offer.offered, less what R's runtime cannot call yet: a non-fit method that returns the model itself
-    (partial_fit: the runtime has no in-place update call). A fit output of any shape is offered (lane A2-R): the
-    glue asks the core its size on the unfitted state (mojolearn_member_outputs, the two-call protocol), and a member
-    that cannot size it before the fit refuses in its own words."""
-    estimators, left = offer.offered(manifest)
-    for e in estimators:
-        keep = []
-        for m in e["offered_methods"]:
-            if m["output"]["form"] == "self" and m["op"] != "FIT":
-                left.append((e["name"], m["name"], "R runtime: no in-place update call in this pass"))
+    """The estimators and methods the R runtime calls (`r_estimator_reason`, `r_method_reason`), in manifest order,
+    each estimator's dict with `offered_methods`; [(estimator, None or method, reason)] left out. A fit output of any
+    shape is offered (lane A2-R): the glue asks the core its size (mojolearn_member_outputs with
+    MOJOLEARN_SIZE_FIT_OUTPUT), and a member that cannot size it refuses in its own words."""
+    out, left = [], []
+    for e in manifest["estimators"]:
+        reason = r_estimator_reason(e)
+        if reason:
+            left.append((e["name"], None, reason))
+            continue
+        methods = []
+        for m in e["methods"]:
+            why = r_method_reason(m)
+            if why:
+                left.append((e["name"], m["name"], why))
             else:
-                keep.append(m)
-        e["offered_methods"] = keep
-    return estimators, left
+                methods.append(m)
+        out.append(dict(e, offered_methods=methods))
+    return out, left
+
+
+def protocol_methods(e):
+    """[(R generic, Python method, its first keyword or None)] of the estimator's offered protocol methods."""
+    out = []
+    for m in e["offered_methods"]:
+        if m.get("protocol") in R_PROTOCOL:
+            first = m["params"][0]["name"] if m.get("params") else None
+            out.append((R_PROTOCOL[m["protocol"]], m["name"], first))
+    return out
+
+
+def protocol_text(e):
+    """The S3 methods of the estimator's R class for its protocol methods (R/model.R `.ml_apply`, `.ml_getitem`)."""
+    cls = "mojolearn_" + snake(e["name"])
+    out = []
+    for generic, name, first in protocol_methods(e):
+        if generic == "length":
+            out.append("length.%s <- function(x) as.integer(.ml_apply(x, %s, NULL))" % (cls, json.dumps(name)))
+        elif generic == "as.list":
+            out.append("as.list.%s <- function(x, ...) .ml_apply(x, %s, NULL)" % (cls, json.dumps(name)))
+        else:
+            out.append("`[[.%s` <- function(x, i, ...) .ml_getitem(x, %s, %s, i)" % (cls, json.dumps(name),
+                                                                                    json.dumps(first or "ind")))
+        out.append("")
+    return out
 
 
 def extra_methods(estimators):
@@ -228,7 +333,7 @@ def extra_methods(estimators):
     found = {}
     for e in estimators:
         for m in e["offered_methods"]:
-            if m["name"] not in RUNTIME_METHODS and m["name"] not in found:
+            if m["name"] not in RUNTIME_METHODS and m["name"] not in found and m.get("protocol") not in R_PROTOCOL:
                 found[m["name"]] = m
     return found
 
@@ -236,13 +341,14 @@ def extra_methods(estimators):
 def generic_text(name, m):
     """A generated generic and its mojolearn_model method: the fitted model's method by its Python name (the core
     resolves the operation, its query word and its output; R/model.R `.ml_apply`)."""
-    # one formal list for every estimator's method of this name: y is passed where the core's method takes it (a
-    # score-like call) and ignored by .ml_apply for an output of rows
+    # one formal list for every estimator's method of this name: X NULL for a method without X (get_depth, sample),
+    # y where the core's method takes it, the method's keywords by name in `...` (lane A3-R: kneighbors' n_neighbors,
+    # get_feature_names_out's input_features, a splitter's groups), checked by the core in Python's words
     r = r_method(name)
     return ["#' %s of a fitted model (the Python method `%s`)" % (r, name),
             "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
-            "%s.mojolearn_model <- function(model, X, y = NULL, ...) .ml_apply(model, %s, X, y)" % (
-                r, json.dumps(name)), ""]
+            "%s.mojolearn_model <- function(model, X = NULL, y = NULL, ...) .ml_apply(model, %s, X, y, keywords = list(...))"
+            % (r, json.dumps(name)), ""]
 
 
 def estimator_data(e):
@@ -253,8 +359,23 @@ def estimator_data(e):
     served = "devices = c(%s), modes = c(%s)" % (", ".join(json.dumps(d) for d in e["devices"]),
                                                   ", ".join(json.dumps(m) for m in e["modes"]))
     return ("  %s = list(r_class = %s, role = %s, %s,\n    values = c(%s),\n    methods = list(%s),\n"
-            "    attributes = c(%s)%s)" % (e["name"], json.dumps("mojolearn_" + snake(e["name"])),
-                                           json.dumps(e["role"]), served, values, methods, attrs, readings_data(e)))
+            "    attributes = c(%s)%s%s)" % (e["name"], json.dumps("mojolearn_" + snake(e["name"])),
+                                             json.dumps(e["role"]), served, values, methods, attrs, readings_data(e),
+                                             attribute_forms(e)))
+
+
+def attribute_forms(e):
+    """ABI 10 (lane A3-R): the attributes R/model.R `attribute()` reads in another form: `lists` (the manifest's "list":
+    an R list of the items, mojolearn_estimator_attribute_items / _item) and `states` (its "state": fitted estimators,
+    mojolearn_estimator_result, as mojolearn models). Nothing written for an estimator with neither."""
+    lists = [a["name"] for a in e["attributes"] if a.get("list")]
+    states = [a["name"] for a in e["attributes"] if a.get("state")]
+    out = ""
+    if lists:
+        out += ",\n    lists = c(%s)" % ", ".join(json.dumps(n) for n in lists)
+    if states:
+        out += ",\n    states = c(%s)" % ", ".join(json.dumps(n) for n in states)
+    return out
 
 
 def readings_data(e):
@@ -453,6 +574,11 @@ def generated_r(manifest):
     out.append("")
     for name, m in extra_methods(estimators).items():
         out += generic_text(name, m)
+    protocols = [line for e in estimators for line in protocol_text(e)]
+    if protocols:
+        out.append("# ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[), for their classes only")
+        out.append("")
+        out += protocols
     out.append("# ---- R's idiom (tools/ops/adapter_templates/r_template.py FIT_NOW, DISPATCH, ACCESSORS, COEF)")
     out.append("")
     for alias, spec in FIT_NOW.items():
@@ -499,6 +625,9 @@ def namespace(manifest):
     s3 = list(S3) + [(g, "mojolearn_model") for g in ACCESSORS if (g, "mojolearn_model") not in S3]
     s3.append(("coef", "mojolearn_model"))
     s3 += [(g, "mojolearn_model") for g in extra]
+    # the protocol methods, registered for their classes only (R_PROTOCOL; "[[" quoted)
+    s3 += [(json.dumps(g) if g == "[[" else g, "mojolearn_" + snake(e["name"])) for e in estimators
+           for g, _, _ in protocol_methods(e)]
     out += ["S3method(%s, %s)" % (g, c) for g, c in s3]
     return "\n".join(out) + "\n"
 
@@ -595,16 +724,20 @@ def conformance_r(conformance, manifest):
         # one mode rule on every platform (core/member_route_rule.mojo; lane AUDIT-CAPIDEV): only a fast library refuses
         mode = ("list(param = %s, stage = %s, on_fast = %s)" % (
             json.dumps(md["param"]), json.dumps(md["stage"]), json.dumps(md["on_fast"]["text"])) if md else "NULL")
+        # ABI 10 (W1C-GEN section 3 (6)): the case's fit form ("xy"; "y_only": no X, the labels or the series alone;
+        # "label_counts": X a column of ones, each row's label count) and gpu_only (its fit refused on a CPU library)
         cases.append("    list(estimator = %s, fixture = %s, param = %s, value = %s, stage = %s,\n         text = %s,\n"
                      "         construct = %s,\n"
                      "         unknown_keyword = %s, labels = %s, targets = %dL,\n         digest = %s,\n"
+                     "         fit_form = %s, gpu_only = %s,\n"
                      "         device = %s,\n         mode = %s)" % (
             json.dumps(e["name"]), json.dumps(e.get("fixture", "shared")),
             json.dumps(r["param"]) if r else "NULL", shown,
             json.dumps(r["stage"]) if r else "NULL", json.dumps(r["text"]) if r else "NULL",
             construct_r(e.get("construct", [])),
             json.dumps(e["unknown_keyword"]), "TRUE" if e["labels"] else "FALSE", e["targets"],
-            "TRUE" if e.get("digest") else "FALSE", device, mode))
+            "TRUE" if e.get("digest") else "FALSE", json.dumps(e.get("fit_form", "xy")),
+            "TRUE" if e.get("gpu_only") else "FALSE", device, mode))
     out.append(",\n".join(cases))
     out.append("  ))")
     out[header_at:header_at] = ["# LEFT: %s: %s" % (name, why) for name, _, why in refusal_left]
@@ -620,9 +753,11 @@ RUNTIME_DOCS = [
     ("fit", "Fit a model",
      "Fits an unfitted model and returns the fitted one; the model given is unchanged. Further arguments are the "
      "fit method's keywords by name (for a random forest, feature_importances = TRUE).",
-     [("fit", None, "model, ..."), ("fit", "mojolearn_model", "model, X, y = NULL, sample_weight = NULL, ...")],
+     [("fit", None, "model, ..."), ("fit", "mojolearn_model", "model, X = NULL, y = NULL, sample_weight = NULL, ...")],
      [("model", "an unfitted model from one of the estimator functions."),
-      ("X", "a numeric matrix or data frame, one row per sample."),
+      ("X", "a numeric matrix or data frame, one row per sample; a sparse matrix of the Matrix package where the "
+            "estimator takes one; a rows x steps x features array for a sequence model; NULL for an estimator fitted "
+            "on y alone (a forecaster's series, a label transformer's labels)."),
       ("y", "the targets: numbers for a regressor; a factor, character, logical or numeric vector of labels for a "
             "classifier. The labels are encoded by the core: its classes (attribute(model, \"classes_\")) are the "
             "labels sorted as Python sorts them (text by code point, so \"B\" comes before \"a\"; a factor is read "
@@ -651,8 +786,10 @@ RUNTIME_DOCS = [
      "a matrix, one column per class (named by the classes)."),
     ("inverse_transform", "Map transformed data back to the original space",
      "Undoes a fitted transformer's transform.",
-     [("inverse_transform", None, "model, ..."), ("inverse_transform", "mojolearn_model", "model, X, ...")],
-     [("model", "a fitted transformer."), ("X", "transformed data."), ("...", "not used.")],
+     [("inverse_transform", None, "model, ..."),
+      ("inverse_transform", "mojolearn_model", "model, X = NULL, y = NULL, ...")],
+     [("model", "a fitted transformer."), ("X", "transformed data."),
+      ("y", "a label transformer's codes (with X NULL)."), ("...", "the method's keywords, by name.")],
      "a matrix in the original units."),
     ("score", "The estimator's default score on data", "Accuracy for a classifier; R^2 where the estimator serves it.",
      [("score", None, "model, ..."), ("score", "mojolearn_model", "model, X, y = NULL, ...")],
@@ -664,10 +801,52 @@ RUNTIME_DOCS = [
      "a matrix, one row per cluster."),
     ("attribute", "A fitted attribute by its name",
      "The fitted attribute of the Python estimator of the same name (coef_, cluster_centers_, n_features_in_, "
-     "classes_, ...); the core says where it is stored and refuses an unknown name.",
+     "classes_, ...); the core says where it is stored and refuses an unknown name. A list attribute (an MLP's "
+     "coefs_) is an R list; an attribute shaped by a setting has the model's own rank (an R array for rank 3); an "
+     "attribute holding fitted estimators (best_estimator_, estimators_) is a fitted model, or a list of them.",
      [("attribute", None, "model, name")],
      [("model", "a fitted model."), ("name", "the attribute's name, one string.")],
-     "a number, a vector or a matrix."),
+     "a number, a vector, a matrix, an array, a list or a model."),
+    ("partial_fit", "One more batch of training data",
+     "Python's partial_fit: the first call makes the model's state, every later call updates that state in place "
+     "(the model returned and the model given share it). classes: a classifier's labels, on the first call.",
+     [("partial_fit", None, "model, ..."),
+      ("partial_fit", "mojolearn_model", "model, X = NULL, y = NULL, classes = NULL, sample_weight = NULL, ...")],
+     [("model", "a model."), ("X", "the batch, one row per sample."), ("y", "the batch's targets or labels."),
+      ("classes", "every label the model will see (a classifier's first call)."),
+      ("sample_weight", "optional weights, one per row."), ("...", "the method's keywords, by name.")],
+     "the updated model."),
+    ("training_digest", "The training digest of a fitted model",
+     "64 lowercase hex digits over how the model was trained (its iteration counts, losses and convergence records).",
+     [("training_digest", None, "model")], [("model", "a fitted model.")], "one string of 64 hex digits."),
+    ("numeric_mode_used", "The numeric mode a model runs in",
+     "Python's numeric_mode_used(): the mode of the core library the model runs on.",
+     [("numeric_mode_used", None, "model")], [("model", "a model.")], "\"identical\" or \"fast\"."),
+    ("vendor_used", "The vendor a model runs on", "Python's vendor_used(): the vendor of the core library's column.",
+     [("vendor_used", None, "model")], [("model", "a model.")], "\"cpu\", \"metal\", \"cuda\" or \"hip\"."),
+    ("get_params", "The model's parameters as the core holds them",
+     "scikit-learn's get_params(): every parameter, as the model was made or the core's default.",
+     [("get_params", None, "model")], [("model", "a model.")], "a named list."),
+    ("set_params", "A model with some parameters changed",
+     "scikit-learn's set_params(): a new model; a fitted model's copy keeps its fit where the new values allow it "
+     "(else the core refuses in words).",
+     [("set_params", None, "model, ...")], [("model", "a model."), ("...", "the parameters, by name.")],
+     "the new model."),
+    ("save_model", "Save a fitted model as a model file",
+     "The bytes of the file the Python package's save writes: it loads in Python, in every language of the core and "
+     "back with load_model().",
+     [("save_model", None, "model, file = NULL")],
+     [("model", "a fitted model."), ("file", "NULL to return the bytes, or a path to write them to.")],
+     "the bytes (a raw vector), or the path, invisibly."),
+    ("load_model", "Load a model file",
+     "As Python's Class.load(path): a fitted model from a file saved here, by the Python package or by any language "
+     "of the core.",
+     [("load_model", None, "file, estimator")],
+     [("file", "a path, or the file's bytes (a raw vector)."),
+      ("estimator", "the class the file holds: its Python class name, an unfitted model of it or its constructor.")],
+     "the fitted model."),
+    ("model_format", "The format tag of a model file", "The format tag (\"mojolearn-kmeans-1\", ...) without loading it.",
+     [("model_format", None, "file")], [("file", "a path, or the file's bytes.")], "one string."),
     ("is_live", "Is the model's native state usable in this session?",
      "FALSE for an unfitted model and for a model restored with readRDS() or load(): the core's state lives in "
      "this process only.",
@@ -706,10 +885,12 @@ RUNTIME_DOCS = [
     ("mojolearn_model", "Methods of a mojolearn model",
      "predict() (a transformer's predict is its transform), transform(), coef() (as stats::coef of lm) and "
      "print() of any model.",
-     [("predict", "mojolearn_model", "object, newdata, ..."), ("transform", "mojolearn_model", "`_data`, X, ..."),
+     [("predict", "mojolearn_model", "object, newdata, ..."),
+      ("transform", "mojolearn_model", "`_data`, X = NULL, y = NULL, ..."),
       ("coef", "mojolearn_model", "object, ..."), ("print", "mojolearn_model", "x, ...")],
      [("object", "a fitted model."), ("newdata", "the data to predict."), ("_data", "a fitted transformer."),
-      ("X", "the data to transform."), ("x", "a model."), ("...", "not used.")],
+      ("X", "the data to transform."), ("y", "a label transformer's labels (with X NULL)."), ("x", "a model."),
+      ("...", "predict and transform: the method's keywords, by name; coef and print: not used.")],
      "predict: a vector (labels as a factor whose levels are the sorted classes when the fit took text or factor "
      "labels, TRUE / FALSE for logical labels, numbers for numeric labels) or a matrix; "
      "transform: a matrix; coef: a named vector or a matrix; print: the model, invisibly."),
@@ -755,10 +936,24 @@ def man_pages(manifest):
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
                            "output." % (r, name),
-                           [(r, None, "model, ..."), (r, "mojolearn_model", "model, X, y = NULL, ...")],
-                           [("model", "a fitted model."), ("X", "the data, one row per sample."),
-                            ("y", "the true targets or labels, where the method takes them."), ("...", "not used.")],
-                           "a vector, a matrix or one number, as the method's output.")
+                           [(r, None, "model, ..."), (r, "mojolearn_model", "model, X = NULL, y = NULL, ...")],
+                           [("model", "a fitted model (an estimator with no fit: the unfitted one)."),
+                            ("X", "the data, one row per sample (NULL for a method without X)."),
+                            ("y", "the true targets or labels, where the method takes them."),
+                            ("...", "the method's keywords, by name.")],
+                           "a vector, a matrix or one number, as the method's output; several outputs as a named "
+                           "list.")
+    protos = [(g, "mojolearn_" + snake(e["name"]), name, first) for e in estimators
+              for g, name, first in protocol_methods(e)]
+    if protos:
+        formals = {"length": "x", "as.list": "x, ...", "[[": "x, i, ..."}
+        pages["mojolearn_protocols"] = rd_page(
+            "mojolearn_protocols", "Python's protocol methods of some estimators",
+            "length(), as.list() and [[ of an estimator whose Python class has __len__, __iter__ or __getitem__ (a "
+            "ParameterGrid): the core answers them. [[ counts from 1, as R does; a name reads the model's own field.",
+            [(g, cls, formals[g]) for g, cls, _, _ in protos],
+            [("x", "the model."), ("i", "the position, from 1."), ("...", "not used.")],
+            "length: an integer; as.list: the core's outputs by name; [[: the item's outputs by name.")
     for e in estimators:
         name = r_name(e["name"])
         args = [(p["name"], "%s (%s)." % (param_doc(e, p).rstrip("."), default_doc(p))) for p in e["params"]]
@@ -827,6 +1022,9 @@ def r_int_or_double(x):
 def case_array_r(a):
     """A case's array (row-major data, cols 0: a vector) as the R value `.ml_function_array` takes: a vector, or a
     matrix filled by rows (R holds it column-major; the glue passes it with its layout, no copy)."""
+    if a["dtype"] == "TEXT":
+        # ABI 10 (decision (c)): text labels, an R character vector (R/model.R `.ml_function_array`: the TEXT form)
+        return "c(%s)" % ", ".join(json.dumps(x, ensure_ascii=False) for x in a["data"]) if a["data"] else "character(0)"
     whole = a["dtype"] in ("I32", "I64") and all(not isinstance(x, str) and float(x) == int(x) and
                                                  -2147483647 <= int(x) <= 2147483647 for x in a["data"])
     data = "c(%s)" % ", ".join((r_int_or_double(x) if whole else r_double(x)) for x in a["data"])
@@ -882,6 +1080,10 @@ def case_skip_reason(c):
         if why:
             return "R cannot pass %s" % why
     for a in c.get("arrays", []):
+        if a.get("dtype") == "TEXT":
+            if a.get("cols", 0) or not all(isinstance(x, str) for x in a.get("data", [])):
+                return "R cannot pass the array %s: a TEXT array is a vector of texts" % a.get("key")
+            continue
         if a.get("dtype") not in ("F32", "F64", "I32", "I64"):
             return "R cannot pass the array %s of dtype %s" % (a.get("key"), a.get("dtype"))
         if not all(isinstance(x, str) and x in R_SPECIAL or isinstance(x, (int, float)) and not isinstance(x, bool)

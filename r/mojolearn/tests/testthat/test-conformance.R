@@ -22,12 +22,42 @@ case_params <- function(case, extra = list()) {
   params
 }
 
+# The case's fit data as its fit takes it (ABI 10, W1C-GEN section 3 (6); capi/tests/capi_smoke.c case_fit_of):
+# y = the labels (a classifier's, a label transformer's), the targets, or none; X = the fixture's matrix, NULL for a
+# fit without X ("y_only": the labels or the series alone), a column of ones for "label_counts" (each row's label
+# count), or the fixture as rows x steps x 1 for a fit of rank-3 X (MOJOLEARN_INPUT_X3: one feature a step).
+case_xy <- function(case, fx) {
+  inputs <- .Call(mojolearn:::C_ml_method, case$estimator, "fit")[[3L]]
+  bit <- function(name) mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[[name]])
+  y <- if (bit("y_codes")) case_labels(fx) else if (bit("y")) fx$y else NULL
+  X <- case_x(fx)
+  if (identical(case$fit_form, "y_only") || (bit("no_x") && !is.null(y))) X <- NULL
+  if (identical(case$fit_form, "label_counts")) X <- matrix(1, nrow = fx$rows, ncol = 1L)
+  if (!is.null(X) && bit("x3")) X <- array(X, dim = c(nrow(X), ncol(X), 1L))
+  list(X = X, y = y)
+}
+
+# A fit and the warnings it raised (the core's notices, as R/model.R `.ml_warn_notices` raises them), collected
+# instead of left to testthat: a case whose fixture is small for its defaults warns as Python does (Nystroem's
+# n_components > n_samples), and two fits of one case must warn alike.
+fit_noting <- function(model, X, y) {
+  notes <- character(0)
+  fitted <- withCallingHandlers(fit(model, X, y), warning = function(w) {
+    notes <<- c(notes, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  list(model = fitted, notes = notes)
+}
+
+# ABI 10: an estimator whose kernels exist on a GPU column only (the case's gpu_only: IVFIndex) on a CPU library
+on_cpu_only <- function(case) isTRUE(case$gpu_only) && identical(mojolearn_column()$device, "cpu")
+
 test_that("every estimator constructs with its defaults and refuses as the core does", {
   for (case in conformance_cases$cases) {
     fx <- case_fixture(case)
-    X <- case_x(fx)
     est <- case$estimator
     expect_s3_class(mojolearn:::.ml_model(est, case_params(case)), "mojolearn_model")
+    if (on_cpu_only(case)) next  # its own test below
     # a served estimator with no refusal the generic case can state (skip kind no_refusal): its other cases replay
     if (is.null(case$param)) next
     params <- case_params(case, stats::setNames(list(case$value), case$param))
@@ -35,17 +65,37 @@ test_that("every estimator constructs with its defaults and refuses as the core 
       expect_error(mojolearn:::.ml_model(est, params), case$text, fixed = TRUE)
     } else {
       model <- mojolearn:::.ml_model(est, params)
-      inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
-      y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
-        case_labels(fx)
-      } else if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y"]])) {
-        fx$y
-      } else {
-        NULL
-      }
-      expect_error(fit(model, X, y), case$text, fixed = TRUE)
+      d <- case_xy(case, fx)
+      expect_error(fit(model, d$X, d$y), case$text, fixed = TRUE)
     }
   }
+})
+
+test_that("ABI 10: an estimator with GPU kernels only constructs on a CPU library and its fit is refused", {
+  # capi/tests/capi_smoke.c case_gpu_only_here (audit-p3-m-nbr SHARED NEED 3): the fit refused in Python's words
+  cases <- Filter(on_cpu_only, conformance_cases$cases)
+  if (length(cases) == 0L) skip("no gpu_only case, or this library is a GPU column")
+  for (case in cases) {
+    d <- case_xy(case, case_fixture(case))
+    expect_error(fit(mojolearn:::.ml_model(case$estimator, case_params(case)), d$X, d$y), "needs a GPU", fixed = TRUE)
+  }
+})
+
+test_that("ABI 10: the fit forms of the cases (y alone, label counts, rank-3 X) reach the core as their fits take them", {
+  # the deciding replay of case_xy: every such case fits with its construct values (lane A3-R)
+  seen <- 0L
+  for (case in conformance_cases$cases) {
+    if (on_cpu_only(case)) next
+    inputs <- .Call(mojolearn:::C_ml_method, case$estimator, "fit")[[3L]]
+    special <- !identical(case$fit_form, "xy") || mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["x3"]]) ||
+      mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["no_x"]])
+    if (!special) next
+    seen <- seen + 1L
+    d <- case_xy(case, case_fixture(case))
+    expect_s3_class(fit_noting(mojolearn:::.ml_model(case$estimator, case_params(case)), d$X, d$y)$model,
+                    "mojolearn_model")
+  }
+  if (seen == 0L) skip("no case of another fit form in this schema")
 })
 
 test_that("an estimator the C path does not serve yet is refused by name at construction (spec C27, C31)", {
@@ -71,19 +121,14 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
   # every adapter replays these (capi/tests/conformance.json; lane CORE-ADMIT)
   for (case in conformance_cases$cases) {
     fx <- case_fixture(case)
-    X <- case_x(fx)
     est <- case$estimator
-    inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
-    y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
-      case_labels(fx)
-    } else if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y"]])) {
-      fx$y
-    } else {
-      NULL
-    }
+    if (on_cpu_only(case)) next
+    d <- case_xy(case, fx)
+    X <- d$X
+    y <- d$y
     model <- mojolearn:::.ml_model(est, case_params(case))
     expect_error(fit(model, X, y, bogus = TRUE), case$unknown_keyword, fixed = TRUE)
-    if (isTRUE(case$labels)) {
+    if (isTRUE(case$labels) && !is.null(X) && length(dim(X)) == 2L) {
       # numeric labels: the core encodes them, predicts them back as numbers and keeps classes_
       labels <- fx$y_codes * 10
       fitted <- fit(model, X, labels)
@@ -100,7 +145,7 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
                      fixed = TRUE)
       }
     }
-    if (case$targets > 0L) {
+    if (case$targets > 0L && !is.null(X) && length(dim(X)) == 2L) {
       Y <- cbind(fx$y, 2 * fx$y)
       fitted <- fit(model, X, Y)
       p <- predict(fitted, X)
@@ -145,25 +190,29 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
   expect_true(col$numeric_mode %in% c("identical", "fast"))
   for (case in conformance_cases$cases) {
     fx <- case_fixture(case)
-    X <- case_x(fx)
     est <- case$estimator
-    inputs <- .Call(mojolearn:::C_ml_method, est, "fit")[[3L]]
-    y <- if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y_codes"]])) {
-      case_labels(fx)
-    } else if (mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[["y"]])) {
-      fx$y
-    } else {
-      NULL
-    }
+    if (on_cpu_only(case)) next
+    d <- case_xy(case, fx)
+    X <- d$X
+    y <- d$y
     if (isTRUE(case$digest) && identical(col$numeric_mode, "fast")) {
       # a fast library's model has no digest, in digest_'s words (fast promises no identical bits)
-      expect_error(fitted_digest(fit(mojolearn:::.ml_model(est, case_params(case)), X, y)),
+      expect_error(fitted_digest(fit_noting(mojolearn:::.ml_model(est, case_params(case)), X, y)$model),
                    "digest_ exists in identical mode only", fixed = TRUE)
     } else if (isTRUE(case$digest)) {
-      a <- fitted_digest(fit(mojolearn:::.ml_model(est, case_params(case)), X, y))
-      b <- fitted_digest(fit(mojolearn:::.ml_model(est, case_params(case)), X, y))
+      # the fit's warnings (round two: Nystroem's n_components > n_samples on this fixture, the core's notice) are
+      # collected, and the two fits must raise the same ones (lane A3-R: they were testthat WARNs)
+      fa <- fit_noting(mojolearn:::.ml_model(est, case_params(case)), X, y)
+      fb <- fit_noting(mojolearn:::.ml_model(est, case_params(case)), X, y)
+      expect_identical(fa$notes, fb$notes)
+      a <- fitted_digest(fa$model)
+      b <- fitted_digest(fb$model)
       expect_match(a, "^[0-9a-f]{64}$")
       expect_identical(a, b)  # the digest is a function of the fit (one column; the columns: the release's verify)
+      # ABI 10 (lane M-DIGEST): the training digest, of the same form and a function of the fit too
+      ta <- training_digest(fa$model)
+      expect_match(ta, "^[0-9a-f]{64}$")
+      expect_identical(ta, training_digest(fb$model))
     }
     if (!is.null(case$device)) {
       own <- case_params(case, stats::setNames(list(col$device), case$device$param))
