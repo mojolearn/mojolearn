@@ -58,8 +58,10 @@ from core.admitted_values import admitted_values_finite, admitted_weights_word, 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from core.metrics_exp_rank_run import (
-    rank_request_run, RK_PROGRAMS, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG,
+    rank_request_run, RK_PROGRAMS, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG, RK_COVERAGE,
+    RK_LRAP,
 )
+from core.metrics_reg_run import reg_check_weights
 
 comptime METRICS_RANK_ABI = "mojolearn.metrics.ranking.v1"
 comptime METRICS_RANK_OPERATION_COUNT = RK_PROGRAMS
@@ -80,6 +82,19 @@ comptime METRICS_RANK_UNDEFINED = 1
 
 #: The operation list a later tool reads to generate adapters.
 comptime METRICS_RANK_OPERATIONS = "0 brier_score_loss -;1 d2_log_loss_score -;2 d2_brier_score -;3 hinge_loss -;4 dcg_score log_base;5 ndcg_score -;6 coverage_error -;7 label_ranking_average_precision_score -;8 label_ranking_loss -"
+
+
+def _rank_caller(program: Int) -> String:
+    """The public name a ranking metric's refusals carry (bindings/metrics_exp_rank_door.mojo's `caller`)."""
+    if program == RK_DCG:
+        return "dcg_score"
+    if program == RK_NDCG:
+        return "ndcg_score"
+    if program == RK_COVERAGE:
+        return "coverage_error"
+    if program == RK_LRAP:
+        return "label_ranking_average_precision_score"
+    return "label_ranking_loss"
 
 
 def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -105,7 +120,32 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if n < 0 or k < 0 or not a[3] or not a[4]:
             raise Error("RuntimeError: metrics ranking entry: the request layout differs")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
-        if not admitted:
+        # lane P3-F1: an outside caller of the five ranking metrics whose values are not admitted (the C function
+        # call) gets the door's refusals in the door's order and words (bindings/metrics_exp_rank_door.mojo
+        # `_relevance`, `mx_scores`, `_ndcg`, `mx_weights`, `_dcg_base`): y_true finite, y_score finite, ndcg's
+        # document count, the weights, dcg's base. The door (admitted, values admitted) runs none of it.
+        var ranking_outside = (not admitted and program >= RK_DCG
+                               and (flags & METRICS_RANK_FLAG_VALUES_ADMITTED) == 0)
+        if ranking_outside:
+            if q[6] >= 0 or q[7] >= 0 or q[8] >= 0 or (n > 0 and (not a[0] or not a[1])):
+                raise Error("RuntimeError: metrics ranking entry: unadmitted values must be host buffers")
+            var caller = _rank_caller(program)
+            if not admitted_values_finite(a[1], n * k):
+                raise Error("mojolearn " + caller + ": y_true must be finite")
+            if not admitted_values_finite(a[0], n * k):
+                raise Error("mojolearn " + caller + ": y_score must be finite")
+            if program == RK_NDCG and k <= 1:
+                raise Error("Computing NDCG is only meaningful when there is more than 1 document. Got "
+                            + String(k) + " instead.")
+            if a[2] != 0:
+                reg_check_weights(a[2], n, caller)
+            if program == RK_DCG:
+                if not f[0] > 0.0:
+                    raise Error("ValueError: math domain error")
+                if f[0] == 1.0:
+                    raise Error("ZeroDivisionError: float division by zero")
+            flags |= METRICS_RANK_FLAG_VALUES_ADMITTED  # scanned above: not again below
+        elif not admitted:
             # The door's scalar refusals and answers, in its order and words.
             if (program == RK_D2_LOG or program == RK_D2_BRIER) and n < 2:
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = bitcast[DType.float64](

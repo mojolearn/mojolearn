@@ -51,7 +51,7 @@ from core.arena_prog_run import MetricRoute
 from core.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
 from core.linear_score_run import MetricR2Sums
 from core.metrics_reg_run import (
-    reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM,
+    reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM, REG_TWEEDIE, REG_D2_TWEEDIE,
 )
 
 comptime METRICS_REG_ABI = "mojolearn.metrics.regression.v1"
@@ -181,6 +181,13 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 for i in range(q[4]):  # driver-loop: over the shown power's bytes
                     bytes.append(src[i])
                 shown = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+            elif not admitted and (metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE):
+                # An outside caller (the C function call, lane P3-F1) lends no shown text: the Tweedie domain words
+                # print the power as Python's `str(power)`. Lane P3-F1B (F1 DOUBT 5): the C row's `power` union marks
+                # an int given as an int in int 4 (its int form's word; the shown length, unread when address 6 is 0),
+                # so an integer power reads "3" as `str(3)` and a float "3.0" as `str(3.0)`. Only an unadmitted
+                # Tweedie request reaches this; the door's path is unchanged.
+                shown = String(Int(f[0])) if q[4] != 0 else String(f[0])
             var per_output = List[Float64]()
             var value = reg_metric_request_run(route, metric, a[0], a[1], n, d, w, mo, custom^, force_finite,
                 f[0], (flags & METRICS_REG_FLAG_PARAM) != 0, shown, admitted, not admitted, slots, per_output, warn)
@@ -193,6 +200,11 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 if capacity < 1:
                     raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
                 out[0] = value
+                if not admitted and mo == REG_MO_RAW:
+                    # Lane P3-F1B (F1 DOUBT 4): 'raw_values' with fewer than two samples, where the door answers one
+                    # NaN: an outside caller's [d] buffer holds that NaN in every element, never an unwritten word
+                    for i in range(1, min(capacity, d)):  # small-loop(the outputs: the refusal-free NaN answer only)
+                        out[i] = value
         _ = program
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = warn
         return 0
