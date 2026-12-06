@@ -93,11 +93,11 @@ comptime SCHEMA_PACK_MATRIX_WORDS = 9      # words[index] given, index+1 rows, i
 comptime SCHEMA_PACK_AUX = 10              # the array lent as the member's auxiliary buffer `index` (C5)
 comptime SCHEMA_PACK_FIT_OPTION = 11       # option word `index` of every FIT of the state (MEMBER_FIT_OPTIONS; C21)
 comptime SCHEMA_PACK_CALL_OPTION = 12      # option word `index` of every non-fit call of the state (C22)
-# ---- a FUNCTION's request (C_LIBRARY_PASS3_SPEC.md 4.3 "pack": {"int": k} / {"float": k}; lane R1 READER-3,
-# core/function_schema.mojo): int slot k / float slot k of the entry's descriptor request (SchemaPacked.ints /
-# .floats). {"word": k} of a words-layout entry is SCHEMA_PACK_WORD; {"address": k} is an ARRAY's (FunctionArray).
-comptime SCHEMA_PACK_INT = 13
-comptime SCHEMA_PACK_FLOAT = 14
+# ---- a FUNCTION's request (C_LIBRARY_PASS3_SPEC.md 4.3 "pack", 9.5: one function description, lane F0's
+# core/function_call.mojo): the request's int and float spans are ONE word list, so a function param uses the packs
+# above: {"int": k} -> WORD_BITS k, {"float": k} -> WORD ints + k, {"word": k} -> WORD_BITS / WORD (its reading),
+# {"address": k} -> AUX k (tools/ops/gen_function_schema.py `estimator_pack`). No pack of its own (lane RECONCILE
+# deleted R1's SCHEMA_PACK_INT 13 / SCHEMA_PACK_FLOAT 14 and their SchemaPacked.ints / .floats, which F0 never read).
 
 #: CONDITIONS (SchemaCond.op; C10): `param` P's final value (after its fold) tested; ALL / ANY over `children`.
 comptime SCHEMA_COND_IN = 0                # P is a str equal to one of `texts`
