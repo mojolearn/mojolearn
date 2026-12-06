@@ -224,14 +224,20 @@ function _error_kind(text::AbstractString)
 end
 
 # The calling thread's refusal text (the C library keeps it per thread). Called right after the failing call, in the
-# same task with no yield in between, so on the same thread. A collection between the two (the buffer's allocation)
-# may run a model's finalizer, whose free of a handle the runtime owns succeeds, and a success leaves the text as it is.
+# same task with no yield in between, so on the same thread. Finalizers are held off on this task while it is read:
+# the buffer's allocation may collect, and a finalizer's mojolearn_member_free on this thread between the size and
+# the copy would replace the text if it were refused (the failure path only; a success pays nothing).
 function _core_text(what::AbstractString, rc::Int64)
-    len = ccall(_fp_core_last_error[], Int64, (Ptr{UInt8}, Int64), C_NULL, 0)
-    len <= 0 && return "mojolearn core: $what failed (code $rc) with no error text"
-    buf = Vector{UInt8}(undef, len + 1)
-    ccall(_fp_core_last_error[], Int64, (Ptr{UInt8}, Int64), buf, len + 1)
-    return String(resize!(buf, len))
+    GC.enable_finalizers(false)
+    try
+        len = ccall(_fp_core_last_error[], Int64, (Ptr{UInt8}, Int64), C_NULL, 0)
+        len <= 0 && return "mojolearn core: $what failed (code $rc) with no error text"
+        buf = Vector{UInt8}(undef, len + 1)
+        ccall(_fp_core_last_error[], Int64, (Ptr{UInt8}, Int64), buf, len + 1)
+        return String(resize!(buf, len))
+    finally
+        GC.enable_finalizers(true)
+    end
 end
 
 @inline _check(what::AbstractString, rc::Int64) = rc == 0 ? nothing : throw(MojolearnError(_core_text(what, rc)))
