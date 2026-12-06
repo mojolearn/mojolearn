@@ -1,0 +1,221 @@
+{
+  "source": "lane P3-F2b FN-SURVSC (2026-12-06): one inline case per function of core/schema/functions/survival.json and scorecard.json (18). Expectations are the reference's docstring examples or the definition on exact inputs worked by hand (the oracle fixtures of checks/oracle_fixtures/survival and prep hold float64 bit words, larger than a case may carry); refusals are the Python door's words with file:line. The binning matrix of the scorecard cases is a hand-made one-feature fit (core/scorecard_fn_entry.mojo module note): max_n_bins 2, one special code 9, one split at 0, WoE -1 / 1 for the bins, 0.25 special, 0.75 missing, IV 0.5.",
+  "note": "Bool arrays are given as integers (the C surface has no bool dtype). Labels are int64.",
+  "cases": [
+    {
+      "function": "logrank_test",
+      "fixture": "lifelines 0.30.3 statistics.logrank_test docstring example (bindings/mojolearn/_survival.py:280-283: degrees_of_freedom 1); test_statistic the log-rank definition on these exact durations worked by hand: (O_A - E_A)^2 / V with O_A 6, E_A 9.243073593, V 1.733959961 (every event observed, one death per time)",
+      "arrays": [
+        {"key": "durations_A", "dtype": "F64", "rows": 6, "cols": 0, "data": [6, 7, 10, 15, 19, 25]},
+        {"key": "durations_B", "dtype": "F64", "rows": 6, "cols": 0, "data": [1, 3, 4, 5, 8, 9]}
+      ],
+      "expect": [
+        {"name": "degrees_of_freedom", "values": [1], "tolerance": 0},
+        {"name": "n_groups", "values": [2], "tolerance": 0},
+        {"name": "test_statistic", "values": [6.0656108], "tolerance": 0.0001}
+      ]
+    },
+    {
+      "function": "multivariate_logrank_test",
+      "fixture": "lifelines 0.30.3 statistics.multivariate_logrank_test docstring example (bindings/mojolearn/_survival.py:323-326: degrees_of_freedom 2 for three groups)",
+      "arrays": [
+        {"key": "event_durations", "dtype": "F64", "rows": 9, "cols": 0, "data": [3, 5, 7, 2, 8, 9, 4, 6, 10]},
+        {"key": "groups", "dtype": "I64", "rows": 9, "cols": 0, "data": [0, 0, 0, 1, 1, 1, 2, 2, 2]}
+      ],
+      "expect": [
+        {"name": "degrees_of_freedom", "values": [2], "tolerance": 0},
+        {"name": "n_groups", "values": [3], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "concordance_index",
+      "fixture": "lifelines 0.30.3 utils.concordance_index docstring example (bindings/mojolearn/_survival_metrics.py:44-46)",
+      "arrays": [
+        {"key": "event_times", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]},
+        {"key": "predicted_scores", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}
+      ],
+      "expect": [{"name": "cindex", "values": [1.0], "tolerance": 0}]
+    },
+    {
+      "function": "concordance_index_censored",
+      "fixture": "scikit-survival 0.28.0 metrics.concordance_index_censored docstring example (bindings/mojolearn/_survival_metrics.py:73-76: cindex 1.0); the counts by the definition: the comparable pairs (1,2), (1,3), (2,3) are all concordant",
+      "arrays": [
+        {"key": "event_indicator", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 0]},
+        {"key": "event_time", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]},
+        {"key": "estimate", "dtype": "F64", "rows": 3, "cols": 0, "data": [3.0, 2.0, 1.0]}
+      ],
+      "expect": [
+        {"name": "cindex", "values": [1.0], "tolerance": 0},
+        {"name": "concordant", "values": [3], "tolerance": 0},
+        {"name": "discordant", "values": [0], "tolerance": 0},
+        {"name": "tied_risk", "values": [0], "tolerance": 0},
+        {"name": "tied_time", "values": [0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "concordance_index_ipcw",
+      "fixture": "the definition (bindings/mojolearn/_survival_metrics.py:85-89) on exact inputs: a training set without censoring has G = 1, so every weight 1 / G(t_i)^2 is 1 and Uno's C is Harrell's C of the test set: the pairs (1,2), (1,3), (2,3) concordant",
+      "arrays": [
+        {"key": "survival_train", "dtype": "F64", "rows": 2, "cols": 3, "data": [1, 1, 1, 1.0, 2.0, 3.0]},
+        {"key": "survival_test", "dtype": "F64", "rows": 2, "cols": 3, "data": [1, 1, 0, 1.0, 2.0, 3.0]},
+        {"key": "estimate", "dtype": "F64", "rows": 3, "cols": 0, "data": [3.0, 2.0, 1.0]}
+      ],
+      "expect": [
+        {"name": "cindex", "values": [1.0], "tolerance": 0},
+        {"name": "concordant", "values": [3], "tolerance": 0},
+        {"name": "discordant", "values": [0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "cumulative_dynamic_auc",
+      "fixture": "the definition (bindings/mojolearn/_survival_metrics.py:120-123) on exact inputs: at t = 1.5 the one case (time 1) has a higher risk than each control (times 2, 3, 4), G = 1 (no training censoring): AUC 1; one time: mean_auc is that AUC (survival/metrics.mojo mean_auc, scikit-survival's)",
+      "arrays": [
+        {"key": "survival_train", "dtype": "F64", "rows": 2, "cols": 4, "data": [1, 1, 1, 1, 1.0, 2.0, 3.0, 4.0]},
+        {"key": "survival_test", "dtype": "F64", "rows": 2, "cols": 4, "data": [1, 1, 1, 0, 1.0, 2.0, 3.0, 4.0]},
+        {"key": "estimate", "dtype": "F64", "rows": 4, "cols": 0, "data": [4.0, 3.0, 2.0, 1.0]},
+        {"key": "times", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.5]}
+      ],
+      "expect": [
+        {"name": "auc", "values": [1.0], "tolerance": 0},
+        {"name": "mean_auc", "values": [1.0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "brier_score",
+      "fixture": "the definition (scikit-survival metrics.brier_score, bindings/mojolearn/_survival_metrics.py:156) on exact inputs: G = 1, every predicted survival 0.5: the event before 1.5 contributes 0.5^2, each subject past 1.5 (1 - 0.5)^2, the mean 0.25",
+      "arrays": [
+        {"key": "survival_train", "dtype": "F64", "rows": 2, "cols": 4, "data": [1, 1, 1, 1, 1.0, 2.0, 3.0, 4.0]},
+        {"key": "survival_test", "dtype": "F64", "rows": 2, "cols": 4, "data": [1, 1, 1, 0, 1.0, 2.0, 3.0, 4.0]},
+        {"key": "estimate", "dtype": "F64", "rows": 4, "cols": 1, "data": [0.5, 0.5, 0.5, 0.5]},
+        {"key": "times", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.5]}
+      ],
+      "expect": [
+        {"name": "times", "values": [1.5], "tolerance": 0},
+        {"name": "brier_scores", "values": [0.25], "tolerance": 1e-15}
+      ]
+    },
+    {
+      "function": "integrated_brier_score",
+      "fixture": "the definition (bindings/mojolearn/_survival_metrics.py:187-188) on exact inputs: the Brier score is 0.25 at 1.5 and at 2.5 (as brier_score's case), so its trapezoid integral over [1.5, 2.5] divided by the range is 0.25",
+      "arrays": [
+        {"key": "survival_train", "dtype": "F64", "rows": 2, "cols": 4, "data": [1, 1, 1, 1, 1.0, 2.0, 3.0, 4.0]},
+        {"key": "survival_test", "dtype": "F64", "rows": 2, "cols": 4, "data": [1, 1, 1, 0, 1.0, 2.0, 3.0, 4.0]},
+        {"key": "estimate", "dtype": "F64", "rows": 4, "cols": 2, "data": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]},
+        {"key": "times", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.5, 2.5]}
+      ],
+      "expect": [{"name": "score", "values": [0.25], "tolerance": 1e-15}]
+    },
+    {
+      "function": "woe_binning",
+      "fixture": "the door's refusal, bindings/prep_scorecard_native_door.mojo:198-200 (gamma must be 0)",
+      "values": [{"key": "gamma", "kind": "float", "number": 1.0}],
+      "arrays": [
+        {"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]},
+        {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}
+      ],
+      "refusal": "NotImplementedError: woe_binning: gamma (the IV regularization) must be 0"
+    },
+    {
+      "function": "woe_transform",
+      "fixture": "x_prep/scorecard.mojo sc_bin_row / sc_apply_unit on the hand-made binning (source note): -1 below the split is bin 0 (WoE -1), 0.5 bin 1 (WoE 1), 9 the special code and NaN missing take metric_special / metric_missing, default 0 (bindings/mojolearn/_prep_scorecard.py:119)",
+      "arrays": [
+        {"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, 0.5, 9.0, "nan"]},
+        {"key": "binning", "dtype": "F64", "rows": 57, "cols": 1, "data": [20261206, 2, 1, 0, 0, 9, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 1, 0, 0, 0, 0.25, 0, 0, 0, 0.75, 0, 0, 0, 0, 0, 0, 0, 0]}
+      ],
+      "expect": [{"name": "transformed", "values": [-1.0, 1.0, 0.0, 0.0], "tolerance": 0}]
+    },
+    {
+      "function": "select_features_by_iv",
+      "fixture": "x_prep/scorecard.mojo sc_iv_rank_unit on two hand-made features (the source note's binning, IV 0.5 and 0.8): both above min_iv 0.02, highest first (bindings/mojolearn/_prep_scorecard.py:183-184)",
+      "arrays": [
+        {"key": "binning", "dtype": "F64", "rows": 57, "cols": 2, "data": [20261206, 20261206, 2, 2, 1, 1, 0, 0, 0, 0, 9, 9, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0.25, 0.25, 0, 0, 0, 0, 0, 0, 0.75, 0.75, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+      ],
+      "expect": [{"name": "indices", "values": [1, 0], "tolerance": 0}]
+    },
+    {
+      "function": "scorecard_points",
+      "fixture": "x_prep/scorecard.mojo sc_points_scale_unit / _sc_scaled with scaling_method None (optbinning scorecard.py:706, the unscaled coef * WoE): coef 2 times the WoE -1, 1, 0.25, 0.75 of the present rows, the absent others row 0; factor 1, offset 0, the log-odds range [-2, 2]",
+      "values": [{"key": "intercept", "kind": "float", "number": 0.0}],
+      "arrays": [
+        {"key": "binning", "dtype": "F64", "rows": 57, "cols": 1, "data": [20261206, 2, 1, 0, 0, 9, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 1, 0, 0, 0, 0.25, 0, 0, 0, 0.75, 0, 0, 0, 0, 0, 0, 0, 0]},
+        {"key": "coef", "dtype": "F32", "rows": 1, "cols": 0, "data": [2.0]}
+      ],
+      "expect": [
+        {"name": "points", "values": [-2.0, 2.0, 0.5, 1.5, 0.0], "tolerance": 0},
+        {"name": "factor", "values": [1.0], "tolerance": 0},
+        {"name": "offset", "values": [0.0], "tolerance": 0},
+        {"name": "min_log_odds", "values": [-2.0], "tolerance": 0},
+        {"name": "max_log_odds", "values": [2.0], "tolerance": 0},
+        {"name": "intercept_points", "values": [0.0], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "scorecard_score",
+      "fixture": "x_prep/scorecard.mojo sc_score_unit on the hand-made binning and points (row 5 of the points matrix the intercept points 100, the table's rows 10, 20, 30, 40, 0): each row's points plus 100 (bindings/mojolearn/_prep_scorecard.py:259)",
+      "arrays": [
+        {"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, 0.5, 9.0, "nan"]},
+        {"key": "binning", "dtype": "F64", "rows": 57, "cols": 1, "data": [20261206, 2, 1, 0, 0, 9, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 1, 0, 0, 0, 0.25, 0, 0, 0, 0.75, 0, 0, 0, 0, 0, 0, 0, 0]},
+        {"key": "points", "dtype": "F64", "rows": 11, "cols": 1, "data": [20261207, 1, 0, -2, 2, 100, 10, 20, 30, 40, 0]}
+      ],
+      "expect": [{"name": "score", "values": [110.0, 120.0, 130.0, 140.0], "tolerance": 0}]
+    },
+    {
+      "function": "population_stability_index",
+      "fixture": "checks/oracle_fixtures/prep/population_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:297): PSI(x, x) = 0",
+      "values": [{"key": "bins", "kind": "int", "integer": 2}],
+      "arrays": [
+        {"key": "expected", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]},
+        {"key": "actual", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}
+      ],
+      "expect": [{"name": "psi", "values": [0.0], "tolerance": 1e-06}]
+    },
+    {
+      "function": "characteristic_stability_index",
+      "fixture": "checks/oracle_fixtures/prep/characteristic_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:298): CSI(X, X) = 0 for every column",
+      "values": [{"key": "bins", "kind": "int", "integer": 2}],
+      "arrays": [
+        {"key": "expected", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0]},
+        {"key": "actual", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 10.0, 1.0, 11.0, 2.0, 12.0, 3.0, 13.0]}
+      ],
+      "expect": [{"name": "csi", "values": [0.0, 0.0], "tolerance": 1e-06}]
+    },
+    {
+      "function": "ks_2samp",
+      "fixture": "scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (tools/oracle/endpoint_map.tsv:299): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1",
+      "arrays": [
+        {"key": "data1", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]},
+        {"key": "data2", "dtype": "F32", "rows": 3, "cols": 0, "data": [4.0, 5.0, 6.0]}
+      ],
+      "expect": [
+        {"name": "statistic", "values": [1.0], "tolerance": 0},
+        {"name": "pvalue", "values": [0.1], "tolerance": 1e-06},
+        {"name": "statistic_location", "values": [3.0], "tolerance": 0},
+        {"name": "statistic_sign", "values": [1], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "scorecard_ks",
+      "fixture": "the definition (bindings/mojolearn/_prep_scorecard.py:404-408) on separated scores: D = 1 between the two events and the two non-events, ks_2samp's exact two-sided p 2 / C(4, 2) = 1/3",
+      "arrays": [
+        {"key": "y_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]},
+        {"key": "y_score", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.1, 0.2, 0.8, 0.9]}
+      ],
+      "expect": [
+        {"name": "statistic", "values": [1.0], "tolerance": 0},
+        {"name": "pvalue", "values": [0.3333333333333333], "tolerance": 1e-06},
+        {"name": "n_event", "values": [2], "tolerance": 0},
+        {"name": "n_non_event", "values": [2], "tolerance": 0}
+      ]
+    },
+    {
+      "function": "logistic_inference",
+      "fixture": "Python's own TypeError for an unknown keyword (bindings/mojolearn/_prep_scorecard.py:436: the def takes no 'penalty'; core/function_call.mojo function_admit_keys words)",
+      "values": [{"key": "penalty", "kind": "str", "text": "l2"}],
+      "arrays": [
+        {"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]},
+        {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}
+      ],
+      "refusal": "TypeError: logistic_inference() got an unexpected keyword argument 'penalty'"
+    }
+  ]
+}
