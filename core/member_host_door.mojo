@@ -506,6 +506,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             ref m = e.methods[i]
             if (m.op == operation and (partial or m.fit_output == call.fit_output)
                     and (m.inputs & SCHEMA_INPUT_Y) != 0 and (m.inputs & SCHEMA_INPUT_Y_OPTIONAL) == 0):
+                if m.missing_y.byte_length() > 0:
+                    # an inherited fit: Python names its defining class and argument (lane AUDIT-W1B; the schema's
+                    # "fit_missing_y": PoissonRegressor's "_GLMBase.fit()", PLSCanonical's 'Y')
+                    raise Error(m.missing_y)
                 raise Error("TypeError: " + e.name + "." + m.name + "() missing 1 required positional argument: 'y'")
     # what each stage knows of the data (core/member_schema.mojo SchemaAt): y given, then X's shape (fit_x), the
     # class count (fit_data), the fitted rows (the call stage)
@@ -1256,7 +1260,8 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
     P3-W1B, mojolearn_member_outputs). A plain method: `member_host_outputs` (the member's OUTPUTS, which an unfitted
     state answers where the member reads its NEW words: KMeans' fit_transform width) and the call's rows. A QUERY
     method (a state made by name): its schema method's `size_rule`: SCHEMA_SIZE_SCALAR one float64; SCHEMA_SIZE_BASE
-    the base operation's sizing (predict_log_proba as predict_proba); any other is refused in words, never answered
+    the sizing of the method its schema "size_as" names (`size_op`: predict_log_proba as predict_proba; lane
+    AUDIT-W1B); any other is refused in words, never answered
     with the base operation's width (kneighbors' k columns are not predict's). A method without X (its rows come from
     its keywords) is refused in words likewise. Once per sizing call; nothing here runs on a fit or a call."""
     if query >= 0 or (len(record.no_x_ops) > 0 and record.no_x(operation, query)):
@@ -1265,10 +1270,15 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
                 + "name (mojolearn_estimator_new_named)")
         var e = schema_estimator(record.index)
         var rule = -1
+        var sized_as = operation
         var name = String("")
         for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
             if e.methods[i].op == operation and e.methods[i].query == query:
                 rule = e.methods[i].size_rule if query >= 0 else -1
+                if e.methods[i].size_op >= 0:
+                    # lane AUDIT-W1B: the schema's "size_as" (NB / LDA / QDA predict_log_proba, op PREDICT, sized as
+                    # predict_proba: the class count, not predict's one column)
+                    sized_as = e.methods[i].size_op
                 name = e.methods[i].name.copy()
         if name.byte_length() == 0:
             raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
@@ -1280,6 +1290,9 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " is not "
                 + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
                 + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
+        var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets)
+        var as_named: List[Int] = [rows, base_answer[0], base_answer[1]]
+        return as_named^
     var answer = member_host_outputs(plan, record, state, operation, features, targets)
     var sized: List[Int] = [rows, answer[0], answer[1]]
     return sized^

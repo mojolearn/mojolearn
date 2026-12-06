@@ -223,7 +223,11 @@ ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words",
                   "digest",
                   # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 D11): the member reads the C path's aux lending of
                   # its array params packed {"aux": k} (false: such a value is refused at construction, as before)
-                  "aux_lent"}
+                  "aux_lent",
+                  # lane AUDIT-W1B: Python's own TypeError when fit(X) is called without y, for a class whose fit is
+                  # INHERITED (Python names the defining class, `_GLMBase.fit()`, and its argument, `'Y'` for _PLS);
+                  # without it the core says "<Estimator>.fit() missing 1 required positional argument: 'y'"
+                  "fit_missing_y"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
 ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note"}
 PARAM_KEYS = {
@@ -265,7 +269,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "output_key", "note",
                # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.2 LOF: `available_when` (a cond) and the words refusing the method
                # while it does not hold; 2.6: several named outputs, a CSR X)
-               "available_when", "available_text", "outputs"}
+               "available_when", "available_text", "outputs",
+               # lane AUDIT-W1B: a query sized before its call as this other method (query_size_rule)
+               "size_as"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -1336,6 +1342,15 @@ def check_estimator(e, file_doc):
     pending = "c_pending" in e
     if pending:
         check_text(e["c_pending"], where + " c_pending", e)
+    if "fit_missing_y" in e:
+        # lane AUDIT-W1B: only for a fit that takes y without "?" (the core's missing-y refusal), in Python's form
+        fit = next((m for m in e["methods"] if isinstance(m, dict) and m.get("name") == "fit"), None)
+        takes_y = fit is not None and any(isinstance(s, str) and s.startswith("y:") and not s.endswith("?")
+                                          for s in fit.get("inputs", []))
+        if not takes_y or not re.match(r"^TypeError: [\w.]+\.fit\(\) missing 1 required positional argument: '\w+'$",
+                                       str(e["fit_missing_y"])):
+            problem(where, "fit_missing_y is Python's \"TypeError: <Owner>.fit() missing 1 required positional "
+                    "argument: '<y>'\" of a fit method taking y without '?'")
     for j, p in enumerate(e["params"]):
         check_param(e, p, j, "%s param %s" % (where, p.get("name") if isinstance(p, dict) else j),
                     {"method": None, "params": e["params"], "pending": pending})
@@ -3112,7 +3127,16 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_ranks.append(%d)" % (k, rank))
         out.append("    m%d.out_blocks.append(%d)" % (k, block))
     if m.get("query") is not None:
-        out.append("    m%d.size_rule = %d" % (k, query_size_rule(e, m)))
+        rule, size_op = query_size_rule(e, m)
+        out.append("    m%d.size_rule = %d" % (k, rule))
+        if size_op >= 0:
+            out.append("    m%d.size_op = %d" % (k, size_op))  # lane AUDIT-W1B: the op whose OUTPUTS sizes it
+    elif "size_as" in m:
+        raise SchemaError("%s.%s: size_as is for a query method" % (e["name"], m["name"]))
+    if m["name"] == "fit" and e.get("fit_missing_y"):
+        # lane AUDIT-W1B: Python's TypeError for an inherited fit (the estimator's "fit_missing_y")
+        out.append("    m%d.missing_y = %s" % (k, texts.add("SCHEMA_TEXT_%s_FIT_MISSING_Y" % c_name(e["name"]),
+                                                            e["fit_missing_y"])))
     return out
 
 
@@ -3122,23 +3146,37 @@ SHAPE_RE = re.compile(r"\[([^\]]*)\]")
 
 def query_size_rule(e, m):
     """How a QUERY method's output is sized before its call (mojolearn_member_outputs with the query's flags; lane
-    P3-W1B): SIZE_SCALAR for an output with no shape (a score query's float64), SIZE_BASE when its shape is the base
-    method's (the method of the same op with no query: predict_log_proba "[n,c]" as predict_proba "[n,c]"; the member's
-    OUTPUTS of the base op then answers it), else SIZE_UNKNOWN (a symbol the inputs do not give: kneighbors' k,
-    sample's s; the C library refuses to size it in words). Several outputs or a RESULT: SIZE_UNKNOWN."""
+    P3-W1B): (rule, op). SIZE_SCALAR for an output with no shape (a score query's float64); SIZE_BASE with `op` the
+    MEMBER_OP_* word of the method its "size_as" names (a method without a query whose output has the same shape:
+    predict_log_proba as predict_proba; the member's OUTPUTS of that op then answers it); else SIZE_UNKNOWN (a size the
+    inputs do not give: kneighbors' k, sample's s; the C library refuses to size it in words). Several outputs or a
+    RESULT: SIZE_UNKNOWN.
+    lane AUDIT-W1B: "size_as" is DATA, not an inference from the shape text: a shape's letters are not one size per
+    estimator (KNeighborsClassifier's kneighbors "[n,k]" is n_neighbors wide, its predict_proba "[n,k]" n_classes), and
+    the same-op inference it replaces sized none of the eight predict_log_proba queries of op PREDICT (NB, LDA, QDA:
+    their base was predict). The named method's shape must equal the query's (a typo check, not the rule)."""
     output = m.get("output")
     if not isinstance(output, str) or "outputs" in m:
-        return SIZE_UNKNOWN
+        if "size_as" in m:
+            raise SchemaError("%s.%s: size_as is for a query of one output" % (e["name"], m["name"]))
+        return SIZE_UNKNOWN, -1
     shape = SHAPE_RE.search(output)
     if shape is None:
-        return SIZE_SCALAR
-    for b in e.get("methods", []):
-        if b is m or b.get("query") is not None or b.get("op") != m.get("op"):
+        if "size_as" in m:
+            raise SchemaError("%s.%s: size_as on a scalar output" % (e["name"], m["name"]))
+        return SIZE_SCALAR, -1
+    if "size_as" not in m:
+        return SIZE_UNKNOWN, -1
+    for b, words in zip(e.get("methods", []), e.get("_methods", [])):
+        if b is m or b.get("name") != m["size_as"]:
             continue
         base = SHAPE_RE.search(b.get("output") or "") if isinstance(b.get("output"), str) else None
-        if base is not None and base.group(1).replace(" ", "") == shape.group(1).replace(" ", ""):
-            return SIZE_BASE
-    return SIZE_UNKNOWN
+        if (b.get("query") is not None or base is None
+                or base.group(1).replace(" ", "") != shape.group(1).replace(" ", "")):
+            raise SchemaError("%s.%s: size_as %r names a method without a query whose output has the shape [%s]"
+                              % (e["name"], m["name"], m["size_as"], shape.group(1)))
+        return SIZE_BASE, words[0]
+    raise SchemaError("%s.%s: size_as %r is not a method of %s" % (e["name"], m["name"], m["size_as"], e["name"]))
 
 
 def dispatch_lines(finishes, hooks):
@@ -3370,12 +3408,15 @@ def positional_order(m, inputs):
     then y: a fit (fit, fit_predict, fit_transform), partial_fit or score always has y second, and when the schema
     lists no y it is Python's ignored y=None (named here; an adapter passes nothing for it); then partial_fit's
     `classes`; then every other input in the schema's order. A method without X keeps the schema's order. Generated
-    wrappers take their positional arguments in this order."""
+    wrappers take their positional arguments in this order. A QUERY of the SCORE operation is not `score` and takes
+    no ignored y (lane AUDIT-W1B: GaussianMixture.bic(X) and aic(X), bindings/mojolearn/mixture.py:317,332, were given
+    (X, y)); checked against every served method's Python signature in bindings/mojolearn/*.py (lane AUDIT-W1B)."""
     names = [i["name"] for i in inputs]
     if "X" not in names:
         return names
     head = ["X"]
-    if m["op"] in ("FIT", "PARTIAL_FIT", "SCORE") or "y" in names:
+    if (m["op"] in ("FIT", "PARTIAL_FIT") or (m["op"] == "SCORE" and m.get("query") is None)
+            or "y" in names):
         head.append("y")
     if "classes" in names:
         head.append("classes")

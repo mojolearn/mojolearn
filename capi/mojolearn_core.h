@@ -322,7 +322,10 @@ extern "C" {
  * (Python str, R characters and factors, Julia / Go / Rust / C++ strings) travel as a TEXT y: y_dtype
  * MOJOLEARN_DTYPE_TEXT, y_rows values x y_cols 1, ONE buffer holding the values' UTF-8 bytes one after the other, each
  * followed by a NUL byte (the form of a TEXT attribute, so the classes come back in the form they went in; a language
- * holding its strings elsewhere copies them once into this buffer, and a label containing a NUL byte cannot be passed).
+ * holding its strings elsewhere copies them once into this buffer, and a label containing a NUL byte cannot be passed:
+ * the core finds the values by their NULs and takes no byte length, as every `const char *` of this API, so the
+ * adapter refuses such a label in its one packing copy, the one check the core cannot make; R strings cannot hold
+ * one, Rust's CString and Julia's Cstring refuse one, Go and C++ check while they copy).
  * The core sorts them as Python sorts str (by code point; for UTF-8 that is the byte order) with the Python door's
  * encoder, so classes_ and the fitted bits are the Python fit's. Then:
  *   - classes_ is a TEXT attribute: mojolearn_estimator_attribute answers all of it (rows 1, cols its byte count,
@@ -687,9 +690,10 @@ int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
  * `targets` y columns: *out_rows its rows, *out_cols its columns per row, *out_dtype its MOJOLEARN_DTYPE_* (-1: the
  * member does not say; the family's documented dtype holds; a classifier fitted on numeric labels: PREDICT's labels'
  * dtype, float64 or int64; on TEXT labels: int32, the class index). ALLOCATE out_rows x out_cols of that dtype (or
- * another the call converts to, "DTYPES"). CALL with that dst. A QUERY method is sized by its schema rule: the base
- * operation's size when its shape is the base method's (predict_log_proba as predict_proba), one float64 for a score
- * query; a query whose shape names a size the inputs do not give (kneighbors' k, sample's n_samples) and a method
+ * another the call converts to, "DTYPES"). CALL with that dst. A QUERY method is sized by its schema rule: the size of
+ * the method the schema names for it (predict_log_proba and predict_joint_log_proba as predict_proba: the class count),
+ * one float64 for a score query; a query whose shape names a size the inputs do not give (kneighbors' k, sample's
+ * n_samples) and a method
  * without X are REFUSED in words, never answered with the base operation's width. A FIT OUTPUT (fit_transform,
  * fit_predict) is asked of the UNFITTED state with op = the fit's fit_output: the member answers from its constructor
  * words where it can (KMeans' n_clusters), else refuses in its words (c_pending: that member's OUTPUTS reads its
