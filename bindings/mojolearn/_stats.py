@@ -102,7 +102,8 @@ class TtestResult(_TestResult):
     standard_error : float or Array
         Standard error of the estimate (the statistic's denominator).
     estimate : float or Array
-        The difference of the means (two samples), the mean difference (paired) or the mean minus ``popmean``.
+        The difference of the means (two samples), the mean difference (paired) or the sample mean (one
+        sample, as SciPy's ``ttest_1samp``: the statistic is formed from the mean minus ``popmean``).
 
     Methods
     -------
