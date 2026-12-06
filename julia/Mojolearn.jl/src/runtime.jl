@@ -133,6 +133,10 @@ const _COLUMN = Ref((device = :cpu, vendor = :cpu, numeric_mode = :identical))
 # no state yet: a construction, a grid, a function call), once per public call. One model is used from one task at a
 # time (the C library's rule for a state); the runtime adds no lock per model.
 const _SERIAL = ReentrantLock()
+# Set by an atexit hook (__init__): Julia runs its atexit hooks, then every pending finalizer, then the C exit (the
+# libraries' own teardown). A finalizer at exit frees nothing: the process ends and takes the core's table with it, and
+# no C call is made into a runtime that may be shutting down.
+const _EXITING = Ref(false)
 
 const _LIB_NAME = r"^mojolearn_core(_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?$"
 
@@ -334,7 +338,7 @@ end
 # collection (the Julia manual's pattern for finalizers that need a lock).
 function _free!(m::Estimator, wait::Bool)
     h = m.handle
-    (h == 0 || m.session != _SESSION[]) && return nothing
+    (h == 0 || m.session != _SESSION[] || (!wait && _EXITING[])) && return nothing
     if _gil_free(m)
         m.handle = 0
         ccall(_fp_member_free[], Int64, (Int64, Int64), m.family, h)
