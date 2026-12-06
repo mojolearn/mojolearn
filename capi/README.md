@@ -86,6 +86,13 @@ char text[1024]; mojolearn_core_last_error(text, sizeof text);
   - float64 / column-major X: NOT accepted; none of the four members reads them, so the copy stays the
     caller's (one cast-transpose per X). A later step can do that copy in the library in parallel.
 
+- **3** (Andrew: the full R adapter): every estimator the core schema describes is made BY NAME from named
+  parameters: `mojolearn_estimator_count / _name / _describe / _param / _new_named` and `MOJOLEARN_VALUE_*`;
+  `capi/mojolearn_estimators.h` (GENERATED from `core/schema/*.json` by `tools/ops/gen_member_schema.py`) has
+  one `#define` set per estimator (name, family, kind, parameter count) and its parameters, methods and
+  attributes. The defaults and the refusal texts and order are the Python surface's (core/member_schema.mojo).
+  R passes R integers as INT, doubles as FLOAT, logicals as BOOL, strings as TEXT, NULL as NONE.
+
 ## Admission: the Python doors' input checks on the C path
 
 `core/member_host_surface.mojo` `member_host_admit`, called before every fit and data call, with the doors'

@@ -33,6 +33,8 @@
 #             test's closure stages with no adapter module and no Python import; no compile)
 #   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
 #             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
+#   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
+#             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h), or an invalid JSON
 set -u
 
 if [ $# -ne 1 ]; then
@@ -44,7 +46,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(admitted pyfree keys imports status names hand adapter core capi)
+names=(admitted pyfree keys imports status names hand adapter core capi schema)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -58,6 +60,7 @@ script_of() {
         adapter) echo tools/ops/check_python_only_in_adapter.py ;;
         core) echo tools/ops/core_only_build.sh ;;
         capi) echo tools/ops/check_capi_header.py ;;
+        schema) echo tools/ops/gen_member_schema.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -77,6 +80,7 @@ run_one() {
         adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
         core) bash tools/ops/core_only_build.sh --stage-only ;;
         capi) python3 tools/ops/check_capi_header.py ;;
+        schema) python3 tools/ops/gen_member_schema.py --check ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -119,6 +123,7 @@ for name in "${names[@]}"; do
         names) count=$(sed -n 's/.*(not in base: \([0-9][0-9]*\)).*/\1/p' "$log" | tail -n 1) ;;
         hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         adapter) count=$(grep -c '^  ' "$log") ;;
+        schema) count=$(sed -n 's/^gen_member_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
         capi) count=$(sed -n 's/^check_capi_header: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
     esac
     [ -z "$count" ] && count=-

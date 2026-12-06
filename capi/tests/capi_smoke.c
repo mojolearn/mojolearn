@@ -15,7 +15,8 @@
  * Also: KMeans fit_predict (fit_output), fitted shapes, a LinearRegression save (export by index) and restore
  * (import) that predicts the same, and the admission's NaN refusal in the Python door's words.
  * Each family also exercises one refusal (a wrong column count) and checks that the error text arrives;
- * an unrouted family is refused at NEW with its text.
+ * an unrouted family is refused at NEW with its text. named_case makes the six schema estimators BY NAME
+ * (mojolearn_estimator_new_named) and checks one refusal text per estimator against the Python door's words.
  *
  *   bash tools/ops/capi_build.sh && bash tools/ops/capi_smoke.sh      (prints capi_smoke: PASS)
  */
@@ -292,6 +293,162 @@ static void forest_case(void) {
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_FOREST, state));
 }
 
+/* ---- the six estimators BY NAME (the core schema, ABI 3) */
+
+#define EXPECT_TEXT(want)                                                                   \
+    CHECK(strcmp(last_error(), (want)) == 0, "refusal text\n  got:  %s\n  want: %s", last_error(), (want))
+
+static void named_case(void) {
+    int64_t family = -1, state = 0;
+    CHECK(mojolearn_estimator_count() == MOJOLEARN_ESTIMATOR_COUNT, "estimator count %lld",
+          (long long)mojolearn_estimator_count());
+    int64_t fam = -1, kind = -1, np = -1;
+    OK(mojolearn_estimator_describe(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, &fam, &kind, &np));
+    CHECK(fam == MOJOLEARN_FAMILY_FOREST && kind == 1 && np == MOJOLEARN_EST_RANDOMFORESTREGRESSOR_PARAMS,
+          "describe RandomForestRegressor: %lld %lld %lld", (long long)fam, (long long)kind, (long long)np);
+    char pname[64];
+    int64_t reads = -1, dkind = -1;
+    double dnum = 0;
+    OK(mojolearn_estimator_param(MOJOLEARN_EST_KMEANS, 0, pname, sizeof pname, &reads, &dkind, &dnum, NULL, 0));
+    CHECK(strcmp(pname, "init") == 0 && dkind == MOJOLEARN_VALUE_TEXT, "KMeans parameter 0: %s", pname);
+
+    /* StandardScaler: defaults; then with_mean=1 (an int) is refused as the door refuses it */
+    float x[SN * SD], dst[SN * SD];
+    for (int i = 0; i < SN; i++) {
+        x[i * SD] = (float)i * 0.5f;
+        x[i * SD + 1] = (float)((i * 3) % 5) - 2.0f;
+        x[i * SD + 2] = 10.0f + (float)((i % 2) * 4);
+    }
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, &family, &state));
+    CHECK(family == MOJOLEARN_FAMILY_SCALER, "StandardScaler family %lld", (long long)family);
+    OK(mojolearn_member_fit(family, state, x, SN, SD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0,
+                            MOJOLEARN_OP_TRANSFORM, dst, SN, SD, MOJOLEARN_DTYPE_F32));
+    double mean0 = 0;
+    for (int i = 0; i < SN; i++) mean0 += dst[i * SD];
+    CHECK(fabs(mean0) <= 1e-4, "StandardScaler by name: transformed column mean %g", mean0);
+    OK(mojolearn_member_free(family, state));
+    {
+        const char *k[1] = {"with_mean"};
+        int64_t kk[1] = {MOJOLEARN_VALUE_INT};
+        double nn[1] = {1};
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 1, k, kk, nn, NULL, &family, &state),
+                "StandardScaler(with_mean=1)");
+        EXPECT_TEXT("copy, with_mean and with_std must be bools");
+    }
+
+    /* KMeans(n_clusters=2, random_state=7): the two groups; then metric='cosine' */
+    {
+        const char *k[2] = {"n_clusters", "random_state"};
+        int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+        double nn[2] = {2, 7};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 2, k, kk, nn, NULL, &family, &state));
+        enum { rows = 2 * KG };
+        float kx[rows * KD];
+        int32_t labels[rows];
+        for (int g = 0; g < 2; g++)
+            for (int i = 0; i < KG; i++)
+                for (int j = 0; j < KD; j++)
+                    kx[(g * KG + i) * KD + j] = (float)(g * 10) + (float)(((i + j) % 3) - 1) * 0.25f;
+        OK(mojolearn_member_fit(family, state, kx, rows, KD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, 0,
+                                MOJOLEARN_OP_PREDICT, labels, rows, 1, MOJOLEARN_DTYPE_I32));
+        CHECK(labels[0] != labels[KG], "KMeans by name: the groups share label %d", labels[0]);
+        OK(mojolearn_member_free(family, state));
+        const char *bk[1] = {"metric"};
+        int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};
+        double bnn[1] = {0};
+        const char *bt[1] = {"cosine"};
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, bk, bkk, bnn, bt, &family, &state),
+                "KMeans(metric='cosine')");
+        EXPECT_TEXT("mojolearn: metric must be one of ['euclidean', 'l2_expanded', 'l2_sqrt_expanded'], got 'cosine'");
+    }
+
+    /* LinearRegression(fit_intercept=True): the exact system; then an unknown keyword */
+    {
+        enum { n = 6, d = 2 };
+        float lx[n * d] = {0, 0, 1, 0, 0, 1, 1, 1, 2, 1, 1, 3}, ly[n], q[2] = {2, 2}, got[1] = {0};
+        for (int i = 0; i < n; i++) ly[i] = 1.0f + 2.0f * lx[i * d] - 3.0f * lx[i * d + 1];
+        const char *k[1] = {"fit_intercept"};
+        int64_t kk[1] = {MOJOLEARN_VALUE_BOOL};
+        double nn[1] = {1};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 1, k, kk, nn, NULL, &family, &state));
+        OK(mojolearn_member_fit(family, state, lx, n, d, MOJOLEARN_DTYPE_F32, ly, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                0, 0, NULL, 0, 0, 0));
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 1, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, 1,
+                                 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+        CHECK(fabs(got[0] + 1.0) <= 1e-4, "LinearRegression by name predicts %g (expected -1)", got[0]);
+        OK(mojolearn_member_free(family, state));
+        const char *bk[1] = {"alpha"};
+        int64_t bkk[1] = {MOJOLEARN_VALUE_FLOAT};
+        double bnn[1] = {1.0};
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 1, bk, bkk, bnn, NULL, &family, &state),
+                "LinearRegression(alpha=1.0)");
+        EXPECT_TEXT("TypeError: LinearRegression.__init__() got an unexpected keyword argument 'alpha'");
+    }
+
+    /* Ridge(alpha=1.0, fit_intercept=False): coef [7/8, 11/8]; then alpha=-1.0 */
+    {
+        float rx[6] = {1, 0, 0, 1, 1, 1}, ry[3] = {1, 2, 3}, rq[2] = {1, 0}, rgot[1] = {0};
+        const char *k[2] = {"alpha", "fit_intercept"};
+        int64_t kk[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL};
+        double nn[2] = {1.0, 0};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 2, k, kk, nn, NULL, &family, &state));
+        OK(mojolearn_member_fit(family, state, rx, 3, 2, MOJOLEARN_DTYPE_F32, ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                0, 0, NULL, 0, 0, 0));
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, rq, 1, 2, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, rgot, 1,
+                                 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+        CHECK(fabs(rgot[0] - 0.875) <= 1e-5, "Ridge by name predicts %g (expected 0.875)", rgot[0]);
+        OK(mojolearn_member_free(family, state));
+        double bnn[1] = {-1.0};
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 1, k, kk, bnn, NULL, &family, &state), "Ridge(alpha=-1.0)");
+        EXPECT_TEXT("alpha must be non-negative, got -1.0");
+    }
+
+    /* RandomForestClassifier(n_estimators=10) / RandomForestRegressor(n_estimators=10) on x0 */
+    {
+        enum { n = 20, d = 2 };
+        float fx[n * d], fyr[n];
+        int32_t fy[n];
+        for (int i = 0; i < n; i++) {
+            fx[i * d] = (float)i;
+            fx[i * d + 1] = (float)((i * 7) % 5);
+            fy[i] = i >= 10 ? 1 : 0;
+            fyr[i] = (float)i;
+        }
+        float q[4] = {1.0f, 2.0f, 18.0f, 2.0f};
+        const char *k[1] = {"n_estimators"};
+        int64_t kk[1] = {MOJOLEARN_VALUE_INT};
+        double nn[1] = {10};
+        int32_t codes[2] = {-1, -1};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 1, k, kk, nn, NULL, &family, &state));
+        OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fy, n, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 2, 0,
+                                0, NULL, 0, 0, 0));
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, codes, 2,
+                                 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+        CHECK(codes[0] == 0 && codes[1] == 1, "RandomForestClassifier by name predicts %d, %d", codes[0], codes[1]);
+        OK(mojolearn_member_free(family, state));
+        float values[2] = {0, 0};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, k, kk, nn, NULL, &family, &state));
+        OK(mojolearn_member_fit(family, state, fx, n, d, MOJOLEARN_DTYPE_F32, fyr, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
+                                0, NULL, 0, 0, 0));
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, q, 2, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, values, 2,
+                                 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+        CHECK(values[0] < 6.0f && values[1] > 13.0f, "RandomForestRegressor by name predicts %g, %g", values[0], values[1]);
+        OK(mojolearn_member_free(family, state));
+        const char *ck[2] = {"oob_score", "bootstrap"};
+        int64_t ckk[2] = {MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_BOOL};
+        double cnn[2] = {1, 0};
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 2, ck, ckk, cnn, NULL, &family, &state),
+                "RandomForestClassifier(oob_score=True, bootstrap=False)");
+        EXPECT_TEXT("oob_score=True requires bootstrap=True");
+        const char *rk[1] = {"max_samples"};
+        int64_t rkk[1] = {MOJOLEARN_VALUE_FLOAT};
+        double rnn[1] = {1.5};
+        REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTREGRESSOR, 1, rk, rkk, rnn, NULL, &family, &state),
+                "RandomForestRegressor(max_samples=1.5)");
+        EXPECT_TEXT("max_samples=1.5 is outside (0, 1]");
+    }
+}
+
 int main(void) {
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
@@ -304,6 +461,7 @@ int main(void) {
     kmeans_case();
     linear_case();
     forest_case();
+    named_case();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

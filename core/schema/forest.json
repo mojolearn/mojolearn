@@ -1,0 +1,1000 @@
+{
+  "family": "FOREST",
+  "source": "bindings/mojolearn/randomforest.py RandomForestClassifier / RandomForestRegressor.__init__; bindings/trees_public_forest_door.mojo `_rf_derive` (:395: criterion, then min_weight_fraction_leaf, then `_rf_base` :307 in its order, `_max_leaves_slot` :291), `_rf_features` :690 (max_features, read at fit), `_rf_config` :740 (the 16 slots); xtrees/trees_forest_run.mojo:140 `trees_refuse`; core/forest_member_run.mojo (the 13 head words, FM_WORD_SLOTS)",
+  "estimators": [
+    {
+      "name": "RandomForestClassifier",
+      "kind": 0,
+      "words": 13,
+      "slots": {
+        "head": 13,
+        "count": 16,
+        "count_word": 12
+      },
+      "fixed": {
+        "0": 0.0,
+        "1": 0.0,
+        "4": 0.0,
+        "5": 1.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "10": 0.0
+      },
+      "fixed_slots": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "6": 0
+      },
+      "params": [
+        {
+          "name": "criterion",
+          "type": "enum",
+          "default": "gini",
+          "pack": {
+            "word": 2
+          },
+          "spellings": {
+            "gini": 0,
+            "entropy": 1,
+            "log_loss": 1
+          },
+          "refused": {
+            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
+            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
+            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored."
+          },
+          "enum_text": "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+          "kind_texts": [
+            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']",
+            "",
+            "criterion={repr} is not a classifier criterion here; accepted are ['entropy', 'gini', 'log_loss']"
+          ]
+        },
+        {
+          "name": "min_weight_fraction_leaf",
+          "type": "number",
+          "default": 0.0,
+          "pack": {
+            "append_slot": true
+          },
+          "kind_texts": [
+            "",
+            "",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead.",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead.",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          },
+          "max": {
+            "value": 0.5,
+            "inclusive": true,
+            "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          }
+        },
+        {
+          "name": "max_leaf_nodes",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "oob_score",
+          "type": "truthy",
+          "default": false,
+          "pack": {
+            "word": 11
+          },
+          "kind_texts": [
+            "oob_score must be a boolean; callable scoring is not supported",
+            "oob_score must be a boolean; callable scoring is not supported",
+            "",
+            "oob_score must be a boolean; callable scoring is not supported",
+            "oob_score must be a boolean; callable scoring is not supported"
+          ],
+          "requires": {
+            "param": "bootstrap",
+            "text": "oob_score=True requires bootstrap=True"
+          }
+        },
+        {
+          "name": "warm_start",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: warm_start=True is not implemented: there is no incremental fit here, and accepting it would silently refit from scratch. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "ccp_alpha",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": 0.0,
+          "refuse_text": "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "class_weight",
+          "type": "enum",
+          "default": null,
+          "spellings": {},
+          "refused": {
+            "balanced": "NotImplementedError: mojolearn core C API: class_weight='balanced' is not supported yet (the C path takes class codes; weight the rows with sample_weight)"
+          },
+          "enum_text": "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+          "kind_texts": [
+            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+            "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "monotonic_cst",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "n_jobs",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit is one host thread driving the GPU. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "verbose",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": 0,
+          "refuse_text": "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "max_samples",
+          "type": "number",
+          "default": null,
+          "none": 1.0,
+          "pack": {
+            "slot": 12
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            ""
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": false,
+            "text": "max_samples={str} is outside (0, 1]"
+          },
+          "max": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "max_samples={str} is outside (0, 1]"
+          }
+        },
+        {
+          "name": "n_estimators",
+          "type": "number",
+          "truncate": true,
+          "default": 100,
+          "pack": {
+            "slot": 3
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "max_depth",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 2147483647,
+          "pack": {
+            "slot": 4
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ]
+        },
+        {
+          "name": "max_leaves",
+          "type": "max_leaves",
+          "default": -1,
+          "pack": {
+            "slot": 5
+          },
+          "kind_texts": [
+            "",
+            "",
+            "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count",
+            "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count",
+            ""
+          ],
+          "enum_text": "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count",
+          "min": {
+            "value": 0.0,
+            "inclusive": false,
+            "text": "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
+          }
+        },
+        {
+          "name": "max_features",
+          "type": "max_features",
+          "default": "sqrt",
+          "pack": {
+            "word": 3
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "enum_text": "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count",
+          "max": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "max_features={str} is outside (0, 1]"
+          }
+        },
+        {
+          "name": "n_bins",
+          "type": "number",
+          "truncate": true,
+          "default": 128,
+          "pack": {
+            "slot": 7
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "min_samples_leaf",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {
+            "slot": 8
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "min_samples_split",
+          "type": "number",
+          "truncate": true,
+          "default": 2,
+          "pack": {
+            "slot": 9
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "min_impurity_decrease",
+          "type": "number",
+          "default": 0.0,
+          "pack": {
+            "slot": 10
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "bootstrap",
+          "type": "truthy",
+          "default": true,
+          "pack": {
+            "slot": 11
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {
+            "slot": 13
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ]
+        },
+        {
+          "name": "n_streams",
+          "type": "number",
+          "truncate": true,
+          "default": 4,
+          "pack": {
+            "slot": 14
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "max_batch_size",
+          "type": "number",
+          "truncate": true,
+          "default": 4096,
+          "pack": {
+            "slot": 15
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "inference_engine",
+          "type": "enum",
+          "default": "auto",
+          "pack": {
+            "word": 9
+          },
+          "spellings": {
+            "auto": 0
+          },
+          "enum_text": "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+          "kind_texts": [
+            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+            "",
+            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+          ]
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:I32codes[n]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "I32[n]"
+        },
+        {
+          "name": "predict_proba",
+          "op": "PREDICT_PROBA",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n,c]"
+        },
+        {
+          "name": "score",
+          "op": "SCORE",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:I32codes[n]"
+          ],
+          "output": "F64"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64"
+        },
+        {
+          "name": "feature_importances_",
+          "block": "FEATURE_IMPORTANCES",
+          "shape": "[d]",
+          "dtype": "F32"
+        },
+        {
+          "name": "n_classes_",
+          "shape_query": "classes",
+          "shape": "scalar",
+          "dtype": "I64"
+        }
+      ]
+    },
+    {
+      "name": "RandomForestRegressor",
+      "kind": 1,
+      "words": 13,
+      "slots": {
+        "head": 13,
+        "count": 16,
+        "count_word": 12
+      },
+      "fixed": {
+        "0": 1.0,
+        "1": 0.0,
+        "4": 0.0,
+        "5": 1.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "10": 0.0
+      },
+      "fixed_slots": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "6": 0
+      },
+      "params": [
+        {
+          "name": "criterion",
+          "type": "enum",
+          "default": "squared_error",
+          "pack": {
+            "word": 2
+          },
+          "spellings": {
+            "squared_error": 2,
+            "mse": 2,
+            "poisson": 4,
+            "gamma": 5,
+            "inverse_gaussian": 6
+          },
+          "refused": {
+            "absolute_error": "NotImplementedError: criterion='absolute_error' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
+            "mae": "NotImplementedError: criterion='mae' is not implemented: cuML enumerates MAE (algo_helper.h:14) and refuses it (decisiontree.cu:28); the implementation keeps that refuse at ensemble/decisiontree/decisiontree.mojo:286. Refused by name rather than accepted and ignored.",
+            "friedman_mse": "NotImplementedError: criterion='friedman_mse' is not implemented: no cuML counterpart; RegressionObjectiveFunction.GainPerSplit (ensemble/decisiontree/batched_levelalgo/objectives.mojo:1252-1261) has no arm for it. Refused by name rather than accepted and ignored."
+          },
+          "enum_text": "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+          "kind_texts": [
+            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']",
+            "",
+            "criterion={repr} is not a regressor criterion here; accepted are ['gamma', 'inverse_gaussian', 'mse', 'poisson', 'squared_error']"
+          ]
+        },
+        {
+          "name": "min_weight_fraction_leaf",
+          "type": "number",
+          "default": 0.0,
+          "pack": {
+            "append_slot": true
+          },
+          "kind_texts": [
+            "",
+            "",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead.",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead.",
+            "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          },
+          "max": {
+            "value": 0.5,
+            "inclusive": true,
+            "text": "The 'min_weight_fraction_leaf' parameter of {estimator} must be a float in the range [0.0, 0.5]. Got {repr} instead."
+          }
+        },
+        {
+          "name": "max_leaf_nodes",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: max_leaf_nodes is not implemented: sklearn's max_leaf_nodes=k is BEST-FIRST GROWTH to exactly k leaves (tree/_classes.py:446-447 swaps in BestFirstTreeBuilder the moment the value is not None), and ensemble/ has no best-first grower. cuML's nearest knob, max_leaves, is a CAP on a LEVEL-ORDER grower that reorders nothing -- NodeQueue pops from the front of a FIFO and pushes to the back (builder.cuh:70-78, :117) and the budget is spent by whichever nodes that order reaches first (:82-88, :101) -- so the same k gives a DIFFERENT TREE. This surface aliased one onto the other until 2026-09-01 and returned that different tree without saying so. Pass max_leaves= for cuML's cap, which these classes now carry under its own name, or use mojolearn.ExtraTreesClassifier / ExtraTreesRegressor, whose max_leaf_nodes IS sklearn's best-first budget (extratrees/, DEVIATION BLOCKS 466 to 469). Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "oob_score",
+          "type": "truthy",
+          "default": false,
+          "pack": {
+            "word": 11
+          },
+          "kind_texts": [
+            "oob_score must be a boolean; callable scoring is not supported",
+            "oob_score must be a boolean; callable scoring is not supported",
+            "",
+            "oob_score must be a boolean; callable scoring is not supported",
+            "oob_score must be a boolean; callable scoring is not supported"
+          ],
+          "requires": {
+            "param": "bootstrap",
+            "text": "oob_score=True requires bootstrap=True"
+          }
+        },
+        {
+          "name": "warm_start",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": false,
+          "refuse_text": "NotImplementedError: warm_start=True is not implemented: there is no incremental fit here, and accepting it would silently refit from scratch. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "ccp_alpha",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": 0.0,
+          "refuse_text": "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "monotonic_cst",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "n_jobs",
+          "type": "refuse_unless_default",
+          "refuse_if": "not_none",
+          "default": null,
+          "refuse_text": "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit is one host thread driving the GPU. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "verbose",
+          "type": "refuse_unless_default",
+          "refuse_if": "truthy",
+          "default": 0,
+          "refuse_text": "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored.",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "max_samples",
+          "type": "number",
+          "default": null,
+          "none": 1.0,
+          "pack": {
+            "slot": 12
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            ""
+          ],
+          "min": {
+            "value": 0.0,
+            "inclusive": false,
+            "text": "max_samples={str} is outside (0, 1]"
+          },
+          "max": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "max_samples={str} is outside (0, 1]"
+          }
+        },
+        {
+          "name": "n_estimators",
+          "type": "number",
+          "truncate": true,
+          "default": 100,
+          "pack": {
+            "slot": 3
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "max_depth",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 2147483647,
+          "pack": {
+            "slot": 4
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ]
+        },
+        {
+          "name": "max_leaves",
+          "type": "max_leaves",
+          "default": -1,
+          "pack": {
+            "slot": 5
+          },
+          "kind_texts": [
+            "",
+            "",
+            "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count",
+            "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count",
+            ""
+          ],
+          "enum_text": "max_leaves={repr} must be None, -1 (cuML's sentinel for unlimited) or a positive int count",
+          "min": {
+            "value": 0.0,
+            "inclusive": false,
+            "text": "max_leaves={str} is not a leaf cap: cuML accepts -1 (unlimited) or a positive count, and ensemble/decisiontree/decisiontree.mojo:257-258 raises on anything else"
+          }
+        },
+        {
+          "name": "max_features",
+          "type": "max_features",
+          "default": 1.0,
+          "pack": {
+            "word": 3
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "enum_text": "max_features={repr} is not a recognised form; accepted are 'sqrt', 'log2', None, a float fraction or an int count",
+          "max": {
+            "value": 1.0,
+            "inclusive": true,
+            "text": "max_features={str} is outside (0, 1]"
+          }
+        },
+        {
+          "name": "n_bins",
+          "type": "number",
+          "truncate": true,
+          "default": 128,
+          "pack": {
+            "slot": 7
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "min_samples_leaf",
+          "type": "number",
+          "truncate": true,
+          "default": 1,
+          "pack": {
+            "slot": 8
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "min_samples_split",
+          "type": "number",
+          "truncate": true,
+          "default": 2,
+          "pack": {
+            "slot": 9
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "min_impurity_decrease",
+          "type": "number",
+          "default": 0.0,
+          "pack": {
+            "slot": 10
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "bootstrap",
+          "type": "truthy",
+          "default": true,
+          "pack": {
+            "slot": 11
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        },
+        {
+          "name": "random_state",
+          "type": "number",
+          "truncate": true,
+          "default": null,
+          "none": 0,
+          "pack": {
+            "slot": 13
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            ""
+          ]
+        },
+        {
+          "name": "n_streams",
+          "type": "number",
+          "truncate": true,
+          "default": 4,
+          "pack": {
+            "slot": 14
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "max_batch_size",
+          "type": "number",
+          "truncate": true,
+          "default": 4096,
+          "pack": {
+            "slot": 15
+          },
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: invalid literal for int() with base 10: {repr}",
+            "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+          ]
+        },
+        {
+          "name": "inference_engine",
+          "type": "enum",
+          "default": "auto",
+          "pack": {
+            "word": 9
+          },
+          "spellings": {
+            "auto": 0
+          },
+          "enum_text": "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+          "kind_texts": [
+            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')",
+            "",
+            "NotImplementedError: mojolearn core C API: inference_engine={repr} is not supported yet (only 'auto')"
+          ]
+        },
+        {
+          "name": "device",
+          "type": "device",
+          "default": null,
+          "kind_texts": [
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+            "",
+            ""
+          ],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+        }
+      ],
+      "methods": [
+        {
+          "name": "fit",
+          "op": "FIT",
+          "inputs": [
+            "X:F32[n,d]",
+            "y:F32[n]",
+            "sample_weight:F32[n]?"
+          ],
+          "output": "self"
+        },
+        {
+          "name": "predict",
+          "op": "PREDICT",
+          "inputs": [
+            "X:F32[n,d]"
+          ],
+          "output": "F32[n]"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "n_features_in_",
+          "shape_query": "features",
+          "shape": "scalar",
+          "dtype": "I64"
+        },
+        {
+          "name": "feature_importances_",
+          "block": "FEATURE_IMPORTANCES",
+          "shape": "[d]",
+          "dtype": "F32"
+        }
+      ]
+    }
+  ]
+}

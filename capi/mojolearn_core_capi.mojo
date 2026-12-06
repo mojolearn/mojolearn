@@ -36,6 +36,9 @@ from core.member_abi import (
 from core.member_host_surface import member_host_estimator, member_host_admit, member_host_defaults, member_host_shape
 from core.member_route_resolve import member_route_host, member_route_refusal
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from core.member_schema import schema_find, schema_pack
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
+from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, schema_estimator, schema_estimator_name
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.capi_error import capi_error_set, capi_error_get
 
@@ -351,6 +354,136 @@ def mojolearn_member_shape(family: Int, state: Int, features: Int, outputs: Int,
         _put(features, shape[0])
         _put(outputs, shape[1])
         _put(classes, shape[2])
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+# ---- estimators by name (core/member_schema.mojo; ABI 3)
+
+
+def _c_text(address: Int) -> String:
+    """The NUL-terminated UTF-8 text at `address` (a caller's const char*), copied once."""
+    var bytes = List[UInt8]()
+    if address == 0:
+        return String("")
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    var i = 0
+    while src[i] != 0:  # small-loop(the bytes of one parameter name or value, once per construction)
+        bytes.append(src[i])
+        i += 1
+    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    _ = len(bytes)
+    return result
+
+
+def _copy_text(text: String, buf: Int, cap: Int):
+    """At most cap - 1 bytes of `text` and a NUL into `buf` (nothing when buf is 0 or cap <= 0)."""
+    if buf == 0 or cap <= 0:
+        return
+    var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf)
+    var bytes = text.as_bytes()
+    var n = len(bytes) if len(bytes) < cap - 1 else cap - 1
+    for k in range(n):  # small-loop(the bytes of one name, read once)
+        dst[k] = bytes[k]
+    dst[n] = 0
+
+
+def _estimator_index(name: Int) raises -> Int:
+    var text = _c_text(name)
+    var index = schema_find(text)
+    if index < 0:
+        raise Error("ValueError: mojolearn core: no estimator named '" + text + "' (mojolearn_estimator_name lists "
+            + String(SCHEMA_ESTIMATOR_COUNT) + ")")
+    return index
+
+
+@export
+def mojolearn_estimator_count() abi("C") -> Int:
+    return SCHEMA_ESTIMATOR_COUNT
+
+
+@export
+def mojolearn_estimator_name(index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:
+        return _arguments("mojolearn_estimator_name: index " + String(index) + " is not in 0 .. "
+            + String(SCHEMA_ESTIMATOR_COUNT - 1))
+    var name = schema_estimator_name(index)
+    _copy_text(name, buf, cap)
+    if length != 0:
+        _put(length, name.byte_length())
+    return CAPI_OK
+
+
+@export
+def mojolearn_estimator_describe(name: Int, family: Int, kind: Int, n_params: Int) abi("C") -> Int:
+    if family == 0 or kind == 0 or n_params == 0:
+        return _arguments("mojolearn_estimator_describe: family, kind and n_params must not be NULL")
+    try:
+        var e = schema_estimator(_estimator_index(name))
+        _put(family, e.family)
+        _put(kind, e.kind)
+        _put(n_params, len(e.params))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_estimator_param(name: Int, index: Int, name_buf: Int, name_cap: Int, reads: Int, default_kind: Int,
+                              default_number: Int, text_buf: Int, text_cap: Int) abi("C") -> Int:
+    try:
+        var e = schema_estimator(_estimator_index(name))
+        if index < 0 or index >= len(e.params):
+            return _arguments("mojolearn_estimator_param: index " + String(index) + " is not in 0 .. "
+                + String(len(e.params) - 1))
+        _copy_text(e.params[index].name, name_buf, name_cap)
+        if reads != 0:
+            _put(reads, e.params[index].reads)
+        if default_kind != 0:
+            _put(default_kind, e.params[index].default_value.kind)
+        if default_number != 0:
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=default_number)[] = e.params[index].default_value.number
+        _copy_text(e.params[index].default_value.text, text_buf, text_cap)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, texts: Int, family: Int,
+                                  state: Int) abi("C") -> Int:
+    if family == 0 or state == 0:
+        return _arguments("mojolearn_estimator_new_named: family and state must not be NULL")
+    if n < 0 or (n > 0 and (keys == 0 or kinds == 0 or numbers == 0)):
+        return _arguments("mojolearn_estimator_new_named: keys, kinds and numbers must hold n = " + String(n)
+            + " values")
+    try:
+        var index = _estimator_index(name)
+        var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+        var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+        var number_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
+        var named = List[String](capacity=n)
+        var values = List[SchemaValue](capacity=n)
+        for i in range(n):  # small-loop(the caller's named parameters, once per construction)
+            named.append(_c_text(key_words[i]))
+            var kind = Int(kind_words[i])
+            var text = String("")
+            if kind == SCHEMA_VALUE_TEXT:
+                if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] == 0:
+                    return _arguments("mojolearn_estimator_new_named: " + named[i] + " is TEXT with no text")
+                text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+            values.append(SchemaValue(kind, number_words[i], text^))
+        var packed = schema_pack(index, named, values)
+        var e = schema_estimator(index)
+        var plan = _plan(e.family, packed.device)
+        var call = MemberCall(plan.route)
+        call.params = Int(packed.words.unsafe_ptr())
+        call.param_count = len(packed.words)
+        _ = member_call(plan.member, MEMBER_OP_NEW, call)
+        _ = len(packed.words)
+        _put(family, e.family)
+        _put(state, call.state)
         return CAPI_OK
     except error:
         return _refused(String(error))
