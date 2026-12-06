@@ -283,7 +283,9 @@ fi
 # build. Unset, nothing changes. The header of tools/bincache.py has the key.
 BUILD_JOBS="${MOJOLEARN_BUILD_JOBS:-4}"
 # One compiler worker per build unless the caller says otherwise (the
-# bindings/build_*.sh default is 2); see the measurement above.
+# bindings/compile_jobs.sh default, 1 on every platform since 2026-12-06:
+# AGENTS.md "Compiles"); see the measurement above. The units at once stay
+# MOJOLEARN_BUILD_JOBS (default 4: the laptop's limit, tools/mac_slot.py).
 export MOJOLEARN_COMPILE_JOBS="${MOJOLEARN_COMPILE_JOBS:-1}"
 # THE DEFAULT-CLASS ACCELERATOR (lane apple-gha-accel-1, 2026-11-30): metal:1,
 # the value of tools/bincache.py MACOS_RELEASE_COMPILE_ENV (a test holds them

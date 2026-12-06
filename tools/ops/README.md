@@ -50,12 +50,15 @@ Linux GPU planning/builds additionally need one explicit target, for example
 that GPU target and selects the CPU column. Apple uses the existing compiler
 flag classes; it needs no target override. There is no development `fast` lane.
 
-Compiler workers default to eight for Linux AMD, two for Linux NVIDIA/host,
-and one on macOS. `MOJOLEARN_COMPILE_JOBS` overrides all of these;
-`MOJOLEARN_AMD_COMPILE_JOBS` overrides the AMD default when the general override
-is absent. The effective count is part of each cache key. `--jobs` instead
-controls concurrent library compilations; its CPU reservation uses the largest
-compiler worker count among the selected pending groups.
+Compiler workers are ONE per group on every platform and vendor (AGENTS.md
+"Compiles", 2026-12-06: a build at the compiler's default thread count came out
+with wrong constants); the cores are used by compiling that many groups at once.
+`MOJOLEARN_COMPILE_JOBS` overrides the thread count (`auto`: the scheduler splits
+the free cores among the groups it starts, the policy before 2026-12-06);
+`MOJOLEARN_AMD_COMPILE_JOBS` overrides the AMD identical groups alone. The
+effective count is part of each cache key. `--jobs` instead caps concurrent
+library compilations; its CPU reservation uses the largest compiler worker
+count among the selected pending groups.
 
 The orchestrator builds on the Mac through the existing semaphore:
 
