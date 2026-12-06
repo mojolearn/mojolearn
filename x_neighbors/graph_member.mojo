@@ -389,7 +389,7 @@ struct _Graph(Movable):
         return MemberMatrix(self.dense, self.n, self.cols)
 
 
-def _graph(call: _CallPtr, est: String, square: Bool, weighted: Bool, name: String) raises -> _Graph:
+def _graph(call: _CallPtr, est: String, square: Bool, weighted: Bool) raises -> _Graph:
     """The call's graph in the Python door's admission (bindings/neighbors_graph_native_door.mojo `_csr_lists`,
     `_adjacency`; `admit_family` of PhenoGraph's X). A sparse X (MOJOLEARN_LAYOUT_SPARSE, the design's descriptor:
     zero- or one-based, int32 or int64 indices) must be square (a SciPy CSR's stored shape, the door's words, before
@@ -400,8 +400,10 @@ def _graph(call: _CallPtr, est: String, square: Bool, weighted: Bool, name: Stri
     words, core/admitted_convert.mojo), then the door's CSR check of indptr[n] against the stored entry count
     (`xn_graph_csr_check`, graph form: the door runs it for `_csr_graph_of`; for `_csr_of` a SciPy CSR always passes
     it and a C caller's malformed one would read past its indices, so it is refused in the same words). A dense X
-    (already float32 from the host door's cast) is refused empty in `admit_family`'s words (`name`: "adjacency", or
-    PhenoGraph's "X"), then square for an adjacency (`square`), as `_adjacency` refuses it. Once per fit."""
+    (already float32 from the host door's cast) is refused empty in `admit_family`'s words under the name "X" (the
+    lifecycle's dense admission of PageRank / Louvain / Leiden / PAGA, bindings/family_public_lifecycle_pyapi_door.mojo
+    :163, runs before the door's "adjacency" one; PhenoGraph's door admits "X"), then square for an adjacency
+    (`square`), as `_adjacency` refuses it. Once per fit."""
     var g = _Graph()
     var x = call[].x
     if member_csr_given(x):
@@ -422,13 +424,7 @@ def _graph(call: _CallPtr, est: String, square: Bool, weighted: Bool, name: Stri
         g.indices = g.held.words[1]
         g.vals = g.held.words[2]
         return g^
-    if x.rows <= 0 or x.cols <= 0:
-        # `admit_family`'s emptiness refusal (bindings/admitted_family_door.mojo:134-142 `admit_family_refuse_empty`)
-        var shape: List[Int] = [x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0]
-        var text = shape_text(shape)
-        var what = String("feature(s)") if shape[0] != 0 else String("sample(s)")
-        raise Error("mojolearn: " + name + " is empty, shape " + text + ": Found array with 0 " + what + " (shape="
-            + text + ") while a minimum of 1 is required.")
+    _graph_empty_check(x)  # (`_fit` made it already, outside the lifecycle wrapper: one compare)
     if not x.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + est + " member reads X as a dense host float32 matrix or a sparse X "
             + "(MOJOLEARN_LAYOUT_SPARSE: a CSR mojolearn_sparse descriptor)")
@@ -511,7 +507,7 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     graph, then the three vectors in its order, the inner fit, and the refusal of a run that did not converge with
     max_iter's text."""
     ref w = slot[].words
-    var g = _graph(call, "PageRank", True, True, "adjacency")
+    var g = _graph(call, "PageRank", True, True)
     var n = g.n
     var driver = XnDriver(call[].route.entry.call)
     var caps = -1
@@ -550,7 +546,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`Louvain.fit(A)` / `fit_predict(A)`: the door's `_louvain_public_fit` reads after its fit-stage parameters: the
     graph, the inner fit (labels by size when label_order='size')."""
     ref w = slot[].words
-    var g = _graph(call, "Louvain", True, True, "adjacency")
+    var g = _graph(call, "Louvain", True, True)
     var n = g.n
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LOUVAIN), w[3], w[1], w[2], w[4], 1.0 if g.csr else 0.0,
         Float64(g.indptr), Float64(g.indices), Float64(g.vals), Float64(g.nnz), Float64(n)]
@@ -567,7 +563,7 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
     ref w = slot[].words
     var n_iterations = xn_leiden_iterations_check(Int(w[1]))
     var quality = Int(w[2])
-    var g = _graph(call, "Leiden", True, True, "adjacency")
+    var g = _graph(call, "Leiden", True, True)
     var n = g.n
     var use_weights = w[7] != 0.0
     # the door's "weighted" (:2847-2848): use_weights, and a CSR with its values (a NULL-data pattern CSR is Python's
@@ -595,7 +591,7 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
     ref y = call[].y
     if not y.given():
         raise Error("TypeError: PAGA.fit() missing 1 required positional argument: 'y'")
-    var g = _graph(call, "PAGA", True, False, "adjacency")
+    var g = _graph(call, "PAGA", True, False)
     var n = g.n
     # the door's `admit_typed(labels, "<i4", 1, "labels")` (:2971; bindings/admitted_input_unpack.mojo:1203-1238): the
     # rank and emptiness refusals in its words, then int32 as given (borrowed), any other numeric dtype by Array.astype's
@@ -651,7 +647,7 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if leiden:
         xn_leiden_kl_check(Int(w[9]), w[7] != 0.0, w[6], w[11] != 0.0, "resolution_parameter", "PhenoGraph")
         n_iterations = xn_leiden_iterations_check(Int(w[8]))
-    var g = _graph(call, "PhenoGraph", False, False, "X")
+    var g = _graph(call, "PhenoGraph", False, False)
     var n = g.n
     var k = 0
     if not g.csr:
@@ -684,16 +680,75 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: a " + name + " member fits no sample_weight")
     if call[].fit_output != 0 and (call[].fit_output != MEMBER_OP_PREDICT or not graph_kind_labels(kind)):
         member_unsupported(name, call[].fit_output)
-    if kind == GRAPH_KIND_PAGERANK:
-        _pr_fit(slot, call)
-    elif kind == GRAPH_KIND_LOUVAIN:
-        _lv_fit(slot, call)
-    elif kind == GRAPH_KIND_LEIDEN:
-        _ld_fit(slot, call)
-    elif kind == GRAPH_KIND_PAGA:
-        _pa_fit(slot, call)
-    else:
-        _ph_fit(slot, call)
+    if kind == GRAPH_KIND_PHENOGRAPH:
+        _ph_fit(slot, call)  # no lifecycle wrapper on the Python side (bindings/xneighbors_public_door.mojo:3196-3198)
+        return
+    if not member_csr_given(call[].x):
+        _graph_empty_check(call[].x)  # the lifecycle's begin step: outside its refusal wrapper
+    try:
+        if kind == GRAPH_KIND_PAGERANK:
+            _pr_fit(slot, call)
+        elif kind == GRAPH_KIND_LOUVAIN:
+            _lv_fit(slot, call)
+        elif kind == GRAPH_KIND_LEIDEN:
+            _ld_fit(slot, call)
+        else:
+            _pa_fit(slot, call)
+    except error:
+        raise _lifecycle_refusal(error, name, call[].x.rows, call[].x.cols)
+
+
+def _lifecycle_refusal(error: Error, name: String, rows: Int, cols: Int) -> Error:
+    """The Python lifecycle's wording of a fit refusal (bindings/neighbors_public_lifecycle_pyapi_door.mojo:395-430
+    `neighbors_public_refusal`; PageRank, Louvain, Leiden and PAGA run inside it, bindings/
+    family_public_lifecycle_run.mojo:87-105): a device fault stays as it is; any other refusal not of the six
+    excluded classes, on X of one row (one column), reads "ValueError: <Name> cannot be fit on n_samples=1: <text>"
+    ("n_features=1"); else unchanged. Refusal path only: two compares and a few text searches, once per refused fit."""
+    var text = String(error)
+    for fault in ["device_context", "CUDA", "HIP", "hipError", "Metal", "MTL"]:  # small-loop(device errors stay native)
+        if text.find(fault) >= 0:
+            return Error(text)
+    var value_error = (not text.startswith("TypeError:") and not text.startswith("RuntimeError:")
+        and not text.startswith("ImportError:") and not text.startswith("AttributeError:")
+        and not text.startswith("OverflowError:") and not text.startswith("IndexError:"))
+    if rows == 1 and value_error:
+        return Error("ValueError: " + name + " cannot be fit on n_samples=1: " + text)
+    if cols == 1 and value_error:
+        return Error("ValueError: " + name + " cannot be fit on n_features=1: " + text)
+    return Error(text)
+
+
+def graph_member_admit_shape(kind: Int, x: MemberMatrix) raises:
+    """THE X-SHAPE PART of a GRAPH fit, for the host door's `member_host_admit_shape` (core/member_host_surface.mojo;
+    audit-p3-n-graph-RESULT.md SHARED NEED 2) in place of the generic empty-X words: where the Python door admits the
+    graph, before the parameters it reads after it (the FIT_X / FIT_XY stages). A sparse X: square (the stored shape,
+    `_csr_lists`); a dense one: empty in `admit_family`'s words, then square for an adjacency (kinds 0-3). The member
+    repeats both (a caller of raw NEW words skips the door). PageRank / Louvain / Leiden / PAGA refusals here read as
+    the lifecycle words them (`_lifecycle_refusal`). Once per public fit: a few compares."""
+    var sparse = member_csr_given(x)
+    if not sparse:
+        _graph_empty_check(x)  # the lifecycle's own admission: before its wrapper (never reworded)
+    if not sparse and kind == GRAPH_KIND_PHENOGRAPH:
+        return
+    try:
+        xn_graph_square_check(x.rows, x.cols)
+    except error:
+        if kind == GRAPH_KIND_PHENOGRAPH:
+            raise error^
+        raise _lifecycle_refusal(error, graph_kind_name(kind), x.rows, x.cols)
+
+
+def _graph_empty_check(x: MemberMatrix) raises:
+    """A dense X with no row or no column, refused in `admit_family`'s words under the name "X" (bindings/
+    admitted_family_door.mojo:134-142; the lifecycle's admission of PageRank / Louvain / Leiden / PAGA, bindings/
+    family_public_lifecycle_pyapi_door.mojo:163, before the door's own; PhenoGraph's door admits "X"). Outside the
+    lifecycle's refusal wrapper, as the Python begin step is."""
+    if x.rows <= 0 or x.cols <= 0:
+        var shape: List[Int] = [x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0]
+        var text = shape_text(shape)
+        var what = String("feature(s)") if shape[0] != 0 else String("sample(s)")
+        raise Error("mojolearn: X is empty, shape " + text + ": Found array with 0 " + what + " (shape=" + text
+            + ") while a minimum of 1 is required.")
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:

@@ -268,10 +268,11 @@ static void p3g_louvain(void) {
     OK(p3g_new(est, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     REFUSED(p3g_fit(family, state, g.dense, 4, 3, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL), "Louvain on a 4 x 3 X");
     EXPECT_TEXT("the adjacency matrix must be square");
-    /* a dense X of no columns: admit_family's emptiness words (bindings/admitted_family_door.mojo:134-142), before the
-       square test (needs the host door's GRAPH row: audit-p3-n-graph-RESULT.md SHARED NEED 2) */
+    /* a dense X of no columns: admit_family's emptiness words under the name X (the lifecycle's admission,
+       bindings/family_public_lifecycle_pyapi_door.mojo:163, before the door's own; bindings/admitted_family_door.mojo
+       :134-142), before the square test (needs the host door's GRAPH row: audit-p3-n-graph-RESULT.md SHARED NEED 2) */
     REFUSED(p3g_fit(family, state, g.dense, 4, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL), "Louvain on a 4 x 0 X");
-    EXPECT_TEXT("mojolearn: adjacency is empty, shape (4, 0): Found array with 0 feature(s) (shape=(4, 0)) while a "
+    EXPECT_TEXT("mojolearn: X is empty, shape (4, 0): Found array with 0 feature(s) (shape=(4, 0)) while a "
                 "minimum of 1 is required.");
     /* label_order: bindings/neighbors_graph_native_door.mojo:119 -> neighbors/neighbors_graph_run.mojo:451-458 */
     OK(mojolearn_member_free(family, state));
@@ -492,6 +493,15 @@ static void p3g_paga(void) {
     REFUSED(p3g_fit(family, state, g.dense, P3G_N, P3G_N, MOJOLEARN_DTYPE_F32, groups_f, MOJOLEARN_DTYPE_F32, 0, NULL),
             "PAGA with a NaN group");
     EXPECT_TEXT("cannot convert float NaN to integer");
+    /* one node: the door's size check (neighbors/neighbors_graph_run.mojo:469-473) inside the Python lifecycle's
+       wrapper of a one-row fit (bindings/neighbors_public_lifecycle_pyapi_door.mojo:414-416: not one of the six
+       excluded classes, rows 1), so its words carry the wrapper's prefix */
+    const float one_node[1] = {0.0f};
+    const int32_t one_group[1] = {0};
+    REFUSED(p3g_fit(family, state, one_node, 1, 1, MOJOLEARN_DTYPE_F32, one_group, MOJOLEARN_DTYPE_I32, 0, NULL),
+            "PAGA on one node");
+    EXPECT_TEXT("ValueError: PAGA cannot be fit on n_samples=1: ValueError: PAGA needs a graph of at least 2 nodes, "
+                "got 1");
     /* fit without y: Python's argument binding (PAGA.fit(self, A, y)) */
     REFUSED(p3g_fit(family, state, g.dense, P3G_N, P3G_N, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL), "PAGA.fit without y");
     EXPECT_TEXT("TypeError: PAGA.fit() missing 1 required positional argument: 'y'");
