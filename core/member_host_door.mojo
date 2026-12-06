@@ -2074,7 +2074,9 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     if record.name != e.name:
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
     var export = MemberCall(plan.route, state)
-    export.block = a.block + (item * (a.list_step if a.list_step > 0 else 1) if item >= 0 else 0)
+    # the spec block, kept before the member's EXPORT (which may write call.block) for the fitted blocks after it
+    var spec_block = a.block + (item * (a.list_step if a.list_step > 0 else 1) if item >= 0 else 0)
+    export.block = spec_block
     _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
     var view = export.dst
     var count = view.rows * view.cols
@@ -2109,12 +2111,14 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
         try:
             for i in range(a.state_fitted):  # small-loop(the fitted blocks of one nested state)
                 var part = MemberCall(plan.route, state)
-                part.block = export.block + 1 + i
+                part.block = spec_block + 1 + i
                 _ = member_call(plan.member, MEMBER_OP_EXPORT, part)
                 var into = MemberCall(made.plan.route, made.state)
                 into.block = MEMBER_BLOCK_SCALARS if i == 0 else MEMBER_BLOCK_FAMILY + i - 1
                 into.flags = MEMBER_IMPORT_DONE if i == a.state_fitted - 1 else 0
-                into.x = MemberMatrix(part.dst.data, part.dst.rows, part.dst.cols, part.dst.dtype)
+                # the exported view itself (its stride and offset kept: lane AUDIT-W2-CORE; a rebuilt 4-word matrix
+                # dropped them and read a strided block as dense)
+                into.x = part.dst
                 _ = member_call(made.plan.member, MEMBER_OP_IMPORT, into)
             made.record.fitted = True
         except error:
