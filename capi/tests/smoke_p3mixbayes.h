@@ -22,8 +22,12 @@
  * functions); MCMC's case is the properties its Python source states: chain c reads its own stream of the seed, so the
  * draws do not depend on how many chains run (bindings/mojolearn/bayes.py:328-329: 2 chains are the first 2 of 4,
  * bit for bit); the same seed gives the same draws, another seed others; every draw finite; diverging is 0 / 1 per draw;
- * last_state's three items; group_by_chain=True and MCMC.summary refused in their c_pending words; the refusals in the
- * door's words.
+ * last_state's three items; the refusals in the door's words. audit-p3-n-mixbayes (served where the lane refused):
+ * group_by_chain=True's rank-3 shape over the flat words, run(extra_fields=...) and get_extra_fields' fields and order,
+ * MCMC.summary's columns and var_names, a sampler's bad value refused at the run (Python's stage), GEE groups as exact
+ * integers and as TEXT labels (the same bits, groups_ in their dtype), Results.model, conf_int's schema default.
+ * Needs W1C (MOJOLEARN_VALUE_INTEGERS / _TEXTS, mojolearn_estimator_result, mojolearn_result_shape) and the SHARED
+ * NEEDS of audit-p3-n-mixbayes-RESULT.md.
  */
 #ifndef MOJOLEARN_SMOKE_P3MIXBAYES_H
 #define MOJOLEARN_SMOKE_P3MIXBAYES_H
@@ -179,6 +183,20 @@ static int64_t p3mb_query(const char *est, int64_t family, int64_t state, const 
                                        NULL, NULL, query >= 0 ? query + 1 : 0, &value, result);
 }
 
+/* `p3mb_query` with text keywords (a TEXTS value: var_names) */
+static int64_t p3mb_query_t(const char *est, int64_t family, int64_t state, const char *method, int64_t n,
+                            const char *const *keys, const int64_t *kinds, const double *numbers,
+                            const int64_t *integers, const char *const *texts, int64_t *result) {
+    int64_t op = -1, query = -1;
+    OK(mojolearn_estimator_method(est, method, 0, NULL, 0, NULL, &op, NULL, NULL, NULL, NULL, NULL, &query));
+    double value = NAN;
+    *result = 0;
+    return mojolearn_member_call_named(family, state, op, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
+                                       MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, n, keys, kinds, numbers,
+                                       integers, texts, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
+                                       NULL, NULL, query >= 0 ? query + 1 : 0, &value, result);
+}
+
 /* a fit without data (the model's arrays are its constructor's) with keywords */
 static int64_t p3mb_fit(int64_t family, int64_t state, int64_t n, const char *const *keys, const int64_t *kinds,
                         const double *numbers, const int64_t *integers, const char *const *texts) {
@@ -228,6 +246,112 @@ static void p3mb_gee_fit(int64_t family, int64_t state, double ctol) {
     double fnum[2] = {60.0, ctol};
     int64_t fint[2] = {60, 0};
     OK(p3mb_fit(family, state, 2, fk, fkinds, fnum, fint, NULL));
+}
+
+static double ctol_of(const p3mb_case *c) { return c->ctol; }
+
+/* a GEE made BY NAME whose groups (or endog) is given in another value form: `gkind` / `gnumber` / `ginteger` /
+ * `gtext` / `gtuple` the groups value (MOJOLEARN_VALUE_*), `endog_none` endog given as None (audit-p3-n-mixbayes) */
+static int64_t p3mb_gee_with(const p3mb_case *c, int64_t gkind, double gnumber, int64_t ginteger, const char *gtext,
+                             const double *gtuple, int endog_none, int64_t *family, int64_t *state) {
+    const char *keys[5] = {"endog", "exog", "groups", "family", "cov_struct"};
+    int64_t kinds[5] = {endog_none ? MOJOLEARN_VALUE_NONE : MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_ARRAY, gkind,
+                        MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
+    double numbers[5] = {0.0, (double)c->cols, gnumber, 0.0, 0.0};
+    int64_t integers[5] = {endog_none ? 0 : c->rows, c->rows * c->cols, ginteger, 0, 0};
+    const char *texts[5] = {NULL, NULL, gtext, P3MB_FAMILY_NAMES[c->family], P3MB_COV_NAMES[c->cov]};
+    const double *tuples[5] = {endog_none ? NULL : c->in[0], c->in[1], gtuple, NULL, NULL};
+    return mojolearn_estimator_new_with_handles("GEE", 5, keys, kinds, numbers, integers, texts, tuples, NULL, family,
+                                                state);
+}
+
+/* the audit's cases (audit-p3-n-mixbayes), on the first GEE case: groups as exact integers and as TEXT labels fit the
+ * same bits as the float labels and answer groups_ in their own dtype (Python keeps the labels' type: bindings/
+ * mixedmodels_gee_door.mojo:200); ONE str and a scalar refused in the label encoder's words; endog None in
+ * classical_input's words; conf_int without keywords equals alpha=0.05 (the schema's default, S1); Results.model is a
+ * new unfitted state that fits to the same bits (decision (d)). Each fails when the form is wrong. */
+static void p3mb_gee_audit_cases(const p3mb_case *c, int64_t family, int64_t state, double ctol, const double *params,
+                                 int64_t np) {
+    int64_t n = c->rows;
+    int64_t f2 = -1, s2 = 0, rows = 0, cols = 0, dtype = -1;
+    double again[P3MB_MAXP];
+    int64_t na = 0;
+    /* INTEGERS groups: the exact int64 labels */
+    int64_t *ints = (int64_t *)calloc((size_t)n, sizeof(int64_t));
+    for (int64_t i = 0; i < n; i++) ints[i] = (int64_t)c->in[2][i];
+    OK(p3mb_gee_with(c, MOJOLEARN_VALUE_INTEGERS, 0.0, n, NULL, (const double *)(const void *)ints, 0, &f2, &s2));
+    p3mb_gee_fit(f2, s2, ctol);
+    if (p3mb_attr("GEE", s2, "params", again, P3MB_MAXP, &na))
+        CHECK(na == np && memcmp(again, params, (size_t)np * sizeof(double)) == 0,
+              "GEE integer groups fit other bits than the float labels");
+    int64_t g_int[64];
+    OK(mojolearn_estimator_attribute("GEE", s2, "groups_", g_int, (int64_t)sizeof g_int, -1, &rows, &cols, &dtype));
+    CHECK(dtype == MOJOLEARN_DTYPE_I64, "GEE groups_ of integer labels: dtype %lld (Python keeps ints)", (long long)dtype);
+    for (int64_t k = 1; k < rows * cols && dtype == MOJOLEARN_DTYPE_I64; k++)
+        CHECK(g_int[k - 1] < g_int[k], "GEE groups_ not sorted at %lld", (long long)k);
+    OK(mojolearn_member_free(f2, s2));
+    /* TEXTS groups: labels whose code-point order is the numeric order ("g0007" < "g0012"), so the codes and the fit
+     * are the float labels' */
+    char *labels = (char *)calloc((size_t)n * 8 + 1, 1);
+    for (int64_t i = 0; i < n; i++) snprintf(labels + 6 * i, 7, "g%04lld", (long long)ints[i]);
+    OK(p3mb_gee_with(c, MOJOLEARN_VALUE_TEXTS, 0.0, n, labels, NULL, 0, &f2, &s2));
+    p3mb_gee_fit(f2, s2, ctol);
+    if (p3mb_attr("GEE", s2, "params", again, P3MB_MAXP, &na))
+        CHECK(na == np && memcmp(again, params, (size_t)np * sizeof(double)) == 0,
+              "GEE text groups fit other bits than the float labels");
+    char g_text[1024];
+    OK(mojolearn_estimator_attribute("GEE", s2, "groups_", g_text, (int64_t)sizeof g_text, -1, &rows, &cols, &dtype));
+    CHECK(dtype == MOJOLEARN_DTYPE_TEXT && cols > 0 && cols <= (int64_t)sizeof g_text && g_text[0] == 'g'
+              && g_text[cols - 1] == '\0',
+          "GEE groups_ of text labels: dtype %lld, %lld bytes", (long long)dtype, (long long)cols);
+    OK(mojolearn_member_free(f2, s2));
+    free(labels);
+    free(ints);
+    /* ONE str: not a sequence of labels (bindings/classical_labels_door.mojo:470-471) */
+    OK(p3mb_gee_with(c, MOJOLEARN_VALUE_TEXT, 0.0, 0, "abc", NULL, 0, &f2, &s2));
+    REFUSED(p3mb_fit(f2, s2, 0, NULL, NULL, NULL, NULL, NULL), "GEE groups='abc'");
+    EXPECT_TEXT("mojolearn: y must be a sequence of labels");
+    OK(mojolearn_member_free(f2, s2));
+    /* a scalar: `_label_list`'s words with its type (:458) */
+    OK(p3mb_gee_with(c, MOJOLEARN_VALUE_INT, 3.0, 3, NULL, NULL, 0, &f2, &s2));
+    REFUSED(p3mb_fit(f2, s2, 0, NULL, NULL, NULL, NULL, NULL), "GEE groups=3");
+    EXPECT_TEXT("TypeError: mojolearn: y must be a list, tuple, array or native buffer of labels, not int");
+    OK(mojolearn_member_free(f2, s2));
+    /* endog None: classical_input's sequence capture (bindings/sequential_inputs_door.mojo:170-171) */
+    OK(p3mb_gee_with(c, MOJOLEARN_VALUE_ARRAY, 0.0, n, NULL, c->in[2], 1, &f2, &s2));
+    REFUSED(p3mb_fit(f2, s2, 0, NULL, NULL, NULL, NULL, NULL), "GEE endog=None");
+    EXPECT_TEXT("TypeError: inputs must contain numeric scalars");
+    OK(mojolearn_member_free(f2, s2));
+    /* conf_int() without keywords: the schema's alpha 0.05, packed by the host (S1) */
+    int64_t r1 = 0, r2 = 0;
+    double ci_default[2 * P3MB_MAXP], ci_given[2 * P3MB_MAXP];
+    const char *ak[1] = {"alpha"};
+    int64_t akinds[1] = {MOJOLEARN_VALUE_FLOAT};
+    double anum[1] = {0.05};
+    OK(p3mb_query("GEE", family, state, "conf_int", 0, NULL, NULL, NULL, NULL, NULL, &r1));
+    OK(mojolearn_result_get(r1, "conf_int", ci_default, (int64_t)sizeof ci_default, MOJOLEARN_DTYPE_F64, &rows, &cols,
+                            &dtype));
+    OK(p3mb_query("GEE", family, state, "conf_int", 1, ak, akinds, anum, NULL, NULL, &r2));
+    OK(mojolearn_result_get(r2, "conf_int", ci_given, (int64_t)sizeof ci_given, MOJOLEARN_DTYPE_F64, &rows, &cols,
+                            &dtype));
+    CHECK(rows * cols == 2 * np && memcmp(ci_default, ci_given, (size_t)(2 * np) * sizeof(double)) == 0,
+          "GEE conf_int() differs from conf_int(alpha=0.05)");
+    OK(mojolearn_result_free(r1));
+    OK(mojolearn_result_free(r2));
+    /* Results.model: a NEW unfitted state of the same words, which fits to the same bits */
+    int64_t mr = 0, handle = 0, mfam = -1;
+    OK(mojolearn_estimator_result(state, "model", &mr));
+    OK(mojolearn_result_get(mr, "model", &handle, (int64_t)sizeof handle, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
+    OK(mojolearn_result_get(mr, "family", &mfam, (int64_t)sizeof mfam, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype));
+    OK(mojolearn_result_free(mr));
+    CHECK(handle != 0 && handle != state, "GEE.model: handle %lld", (long long)handle);
+    if (handle != 0) {
+        p3mb_gee_fit(mfam, handle, ctol);
+        if (p3mb_attr("GEE", handle, "params", again, P3MB_MAXP, &na))
+            CHECK(na == np && memcmp(again, params, (size_t)np * sizeof(double)) == 0,
+                  "GEE.model fits other bits than the model");
+        OK(mojolearn_member_free(mfam, handle));
+    }
 }
 
 static void p3mb_gee_case(const char *name, int extras) {
@@ -375,9 +499,7 @@ static void p3mb_gee_case(const char *name, int extras) {
         OK(mojolearn_estimator_new_named("Exchangeable", 0, NULL, NULL, NULL, NULL, NULL, NULL, &xf, &xspec));
         REFUSED(p3mb_fit(xf, xspec, 0, NULL, NULL, NULL, NULL, NULL), "fit of a specification");
         OK(mojolearn_member_free(xf, xspec));
-        /* the model object is the state itself in C: refused in its c_pending words */
-        int64_t rr = 0, cc = 0, dd = -1;
-        REFUSED(mojolearn_estimator_attribute("GEE", state, "model", NULL, 0, -1, &rr, &cc, &dd), "GEE.model");
+        p3mb_gee_audit_cases(&c, family, state, ctol_of(&c), params, np);
     }
     OK(mojolearn_member_free(family, state));
     p3mb_free_case(&c);
@@ -583,15 +705,81 @@ static void p3mb_mcmc_case(void) {
     float z[8];
     OK(mojolearn_estimator_attribute_item("MCMC", s4, "last_state", 0, z, (int64_t)sizeof z, -1, &rows, &cols, &dtype));
     CHECK(rows == 4 && cols == 2, "MCMC last_state z: %lld x %lld", (long long)rows, (long long)cols);
-    /* the c_pending words: group_by_chain=True, summary */
+    /* audit-p3-n-mixbayes: served where the lane refused. THE SHAPES (bindings/bayes_mcmc_door.mojo:552-592): flat
+     * x is (chains * draws, 2), diverging (chains * draws,); group_by_chain=True (chains, draws, 2) and (chains,
+     * draws), the same chain-major words */
+    int64_t rank = -1, shape[8] = {0};
+    OK(p3mb_query("MCMC", f4, s4, "get_samples", 0, NULL, NULL, NULL, NULL, NULL, &result));
+    OK(mojolearn_result_shape(result, "x", &rank, shape));
+    CHECK(rank == 2 && shape[0] == 400 && shape[1] == 2, "MCMC flat x: rank %lld (%lld, %lld)", (long long)rank,
+          (long long)shape[0], (long long)shape[1]);
+    float flat[800], grouped[800];
+    OK(mojolearn_result_get(result, "x", flat, (int64_t)sizeof flat, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
+    OK(mojolearn_result_free(result));
     const char *gk[1] = {"group_by_chain"};
     int64_t gkinds[1] = {MOJOLEARN_VALUE_BOOL};
     double gnum[1] = {1.0};
-    REFUSED(p3mb_query("MCMC", f4, s4, "get_samples", 1, gk, gkinds, gnum, NULL, NULL, &result),
-            "get_samples(group_by_chain=True)");
-    CHECK(strstr(last_error(), "is not served yet") != NULL, "group_by_chain words: %s", last_error());
-    REFUSED(p3mb_query("MCMC", f4, s4, "summary", 0, NULL, NULL, NULL, NULL, NULL, &result), "MCMC.summary");
-    CHECK(strstr(last_error(), "is not served yet") != NULL, "summary words: %s", last_error());
+    OK(p3mb_query("MCMC", f4, s4, "get_samples", 1, gk, gkinds, gnum, NULL, NULL, &result));
+    OK(mojolearn_result_shape(result, "x", &rank, shape));
+    CHECK(rank == 3 && shape[0] == 4 && shape[1] == 100 && shape[2] == 2, "MCMC grouped x: rank %lld (%lld, %lld, %lld)",
+          (long long)rank, (long long)shape[0], (long long)shape[1], (long long)shape[2]);
+    OK(mojolearn_result_get(result, "x", grouped, (int64_t)sizeof grouped, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
+    CHECK(memcmp(flat, grouped, sizeof flat) == 0, "MCMC grouped x holds other words than the flat draws");
+    OK(mojolearn_result_free(result));
+    OK(p3mb_query("MCMC", f4, s4, "get_extra_fields", 1, gk, gkinds, gnum, NULL, NULL, &result));
+    OK(mojolearn_result_shape(result, "diverging", &rank, shape));
+    CHECK(rank == 2 && shape[0] == 4 && shape[1] == 100, "MCMC grouped diverging: rank %lld", (long long)rank);
+    OK(mojolearn_result_free(result));
+    OK(p3mb_query("MCMC", f4, s4, "get_extra_fields", 0, NULL, NULL, NULL, NULL, NULL, &result));
+    OK(mojolearn_result_shape(result, "diverging", &rank, shape));
+    CHECK(rank == 1 && shape[0] == 400, "MCMC flat diverging: rank %lld", (long long)rank);
+    OK(mojolearn_result_free(result));
+    /* run(extra_fields=('tree_depth', 'accept_prob')): get_extra_fields answers diverging and these, in the door's
+     * fixed order accept_prob, potential_energy, diverging, num_steps, tree_depth (:578-591) */
+    const char *ek[2] = {"rng_key", "extra_fields"};
+    int64_t ekinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXTS};
+    double enum_[2] = {7.0, 0.0};
+    int64_t eint[2] = {7, 2};
+    static const char fields[] = "tree_depth\0accept_prob";
+    const char *etexts[2] = {NULL, fields};
+    OK(p3mb_fit(f4, s4, 2, ek, ekinds, enum_, eint, etexts));
+    OK(p3mb_query("MCMC", f4, s4, "get_extra_fields", 0, NULL, NULL, NULL, NULL, NULL, &result));
+    OK(mojolearn_result_count(result, &count));
+    CHECK(count == 3, "MCMC get_extra_fields after extra_fields=(2 names): %lld fields", (long long)count);
+    char fname[32];
+    int64_t flen = 0;
+    OK(mojolearn_result_name(result, 0, fname, (int64_t)sizeof fname, &flen));
+    CHECK(strcmp(fname, "accept_prob") == 0, "MCMC get_extra_fields' first field: %s", fname);
+    OK(mojolearn_result_name(result, 2, fname, (int64_t)sizeof fname, &flen));
+    CHECK(strcmp(fname, "tree_depth") == 0, "MCMC get_extra_fields' last field: %s", fname);
+    OK(mojolearn_result_free(result));
+    static const char bogus[] = "bogus";
+    etexts[1] = bogus;
+    eint[1] = 1;
+    REFUSED(p3mb_fit(f4, s4, 2, ek, ekinds, enum_, eint, etexts), "extra_fields=('bogus',)");
+    EXPECT_TEXT("ValueError: MCMC.run: unknown extra field bogus; the fields are accept_prob, potential_energy, "
+                "diverging, num_steps and tree_depth");
+    /* MCMC.summary: the target's one site, seven columns of its two parameters (rank 1), each finite */
+    OK(p3mb_fit(f4, s4, 1, ek, ekinds, enum_, eint, NULL));
+    OK(p3mb_query("MCMC", f4, s4, "summary", 0, NULL, NULL, NULL, NULL, NULL, &result));
+    OK(mojolearn_result_count(result, &count));
+    CHECK(count == 7, "MCMC.summary of one site: %lld fields", (long long)count);
+    double col[2];
+    static const char *const columns[7] = {"x__mean", "x__sd", "x__mcse_mean", "x__mcse_sd", "x__ess_bulk", "x__ess_tail",
+                                           "x__r_hat"};
+    for (int k = 0; k < 7; k++) {
+        OK(mojolearn_result_get(result, columns[k], col, (int64_t)sizeof col, MOJOLEARN_DTYPE_F64, &rows, &cols, &dtype));
+        CHECK(rows * (cols > 0 ? cols : 1) == 2 && isfinite(col[0]) && isfinite(col[1]), "MCMC.summary %s", columns[k]);
+    }
+    OK(mojolearn_result_free(result));
+    const char *vk[1] = {"var_names"};
+    int64_t vkinds[1] = {MOJOLEARN_VALUE_TEXTS};
+    int64_t vint[1] = {1};
+    static const char coef[] = "coef";
+    const char *vtexts[1] = {coef};
+    REFUSED(p3mb_query_t("MCMC", f4, s4, "summary", 1, vk, vkinds, NULL, vint, vtexts, &result),
+            "summary(var_names=['coef'])");
+    EXPECT_TEXT("ValueError: mojolearn.bayes.summary: var_names names coef, which is not in the data");
     /* the door's refusals: rng_key < 0 (bindings/bayes_mcmc_door.mojo:388-389), num_samples < 1 (:331, `_int`) */
     const char *rk[1] = {"rng_key"};
     int64_t rkinds[1] = {MOJOLEARN_VALUE_INT};
@@ -627,15 +815,24 @@ static void p3mb_mcmc_case(void) {
     REFUSED(p3mb_fit(family, state, 0, NULL, NULL, NULL, NULL, NULL), "num_samples=0");
     EXPECT_TEXT("ValueError: MCMC: num_samples must be at least 1, got 0");
     OK(mojolearn_member_free(family, state));
-    /* a sampler's non-positive scale, in the door's words (bindings/bayes_mcmc_door.mojo:128-132, :358) */
+    /* a sampler's non-positive scale, in the door's words (bindings/bayes_mcmc_door.mojo:128-132, :358), AT THE RUN as
+     * in Python (its classes only store their arguments: bindings/mojolearn/bayes.py:195-197; audit-p3-n-mixbayes moved
+     * the check from the construction, SHARED NEED R1-H) */
     const char *bk[2] = {"model", "scale"};
     int64_t bkinds[2] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_FLOAT};
     double bnum[2] = {0.0, -1.0};
     int64_t bint[2] = {model, 0};
     int64_t bf = -1, bad = 0;
-    REFUSED(mojolearn_estimator_new_with_handles("RandomWalkMetropolis", 2, bk, bkinds, bnum, bint, NULL, NULL, NULL,
-                                                 &bf, &bad), "RandomWalkMetropolis(scale=-1.0)");
+    OK(mojolearn_estimator_new_with_handles("RandomWalkMetropolis", 2, bk, bkinds, bnum, bint, NULL, NULL, NULL, &bf,
+                                            &bad));
+    cint[0] = bad;
+    cnum[2] = 10.0;
+    cint[2] = 10;
+    OK(mojolearn_estimator_new_with_handles("MCMC", 3, ck, ckinds, cnum, cint, NULL, NULL, NULL, &family, &state));
+    REFUSED(p3mb_fit(family, state, 0, NULL, NULL, NULL, NULL, NULL), "RandomWalkMetropolis(scale=-1.0) at run");
     EXPECT_TEXT("ValueError: RandomWalkMetropolis: scale must be positive, got -1.0");
+    OK(mojolearn_member_free(family, state));
+    OK(mojolearn_member_free(bf, bad));
     OK(mojolearn_member_free(sf, sampler));
     OK(mojolearn_member_free(mf, model));
 }
