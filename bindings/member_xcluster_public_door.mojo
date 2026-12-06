@@ -323,13 +323,16 @@ def bisect_public_fit(model: PythonObject, binding: PythonObject, source: Python
     var n_init = Int(py=_int(_attr(model, "n_init")))
     cluster_n_init_positive(n_init)
     var random_init = _eq(init, PythonObject("random"))
-    var max_iter = Int(py=_int(_attr(model, "max_iter")))
+    # max_iter is narrowed after tol is read, as `bisect_fit_stage` did (a non-float tol is refused before an
+    # int too large for a machine word; lane TFIX2-NEIGH: wave 4e narrowed it here first)
+    var max_iter_field = _int(_attr(model, "max_iter"))
     var seed = _seed(_attr(model, "random_state"))
     var largest_cluster = _eq(strategy, PythonObject("largest_cluster"))
     var w = PythonObject(None)
     if sample_weight is not None:
         w = _weights(sample_weight, n, context)
     var tolerance = Float64(py=_float(_attr(model, "tol")))
+    var max_iter = Int(py=max_iter_field)
     var pins = PythonObject(None)
     var plan = _xc_public_plan(model, binding, context, _KIND_BISECT, False, pins)
     var words: List[Float64] = [Float64(_KIND_BISECT), Float64(k), 0.0 if random_init else 1.0, Float64(n_init),
@@ -910,9 +913,12 @@ def meanshift_public_fit(model: PythonObject, binding: PythonObject, source: Pyt
                         + String(py=py_call(native_loaded_module("builtins").format, PythonObject(bw),
                                             PythonObject("f"))))
     var cluster_all = _truthy(_attr(model, "cluster_all"))
-    var max_iter = Int(py=_int(_attr(model, "max_iter")))
+    # Both integers narrowed after both are read, as `meanshift_fit_stage` did (lane TFIX2-NEIGH)
+    var max_iter_field = _int(_attr(model, "max_iter"))
     var bin_seeding = _truthy(_attr(model, "bin_seeding"))
-    var min_bin_freq = Int(py=_int(_attr(model, "min_bin_freq")))
+    var min_bin_freq_field = _int(_attr(model, "min_bin_freq"))
+    var max_iter = Int(py=max_iter_field)
+    var min_bin_freq = Int(py=min_bin_freq_field)
     var pins = PythonObject(None)
     var plan = _xc_public_plan(model, binding, context, _KIND_MEANSHIFT, True, pins)
     var words: List[Float64] = [Float64(_KIND_MEANSHIFT), bw, 1.0 if cluster_all else 0.0, Float64(max_iter),

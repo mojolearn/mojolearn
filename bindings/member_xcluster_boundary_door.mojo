@@ -183,14 +183,20 @@ def _minibatch_admit(model: PythonObject, context: PythonObject, mut owner: Memb
         n_init = Int(py=_int(n_init_field))
     cluster_n_init_positive(n_init)
     var mni_field = _attr(model, "max_no_improvement")
-    var mni = -1 if mni_field is None else Int(py=_int(mni_field))
-    var max_iter = Int(py=_int(_attr(model, "max_iter")))
-    var batch_size = Int(py=_int(_attr(model, "batch_size")))
+    var mni_word = PythonObject(-1) if mni_field is None else _int(mni_field)
+    # The integers are narrowed after tol and reassignment_ratio are read, as `minibatch_fit_stage` and the public
+    # door `minibatch_public_fit` do (lane TFIX2-NEIGH).
+    var max_iter_field = _int(_attr(model, "max_iter"))
+    var batch_size_field = _int(_attr(model, "batch_size"))
     var init_size_field = _attr(model, "init_size")
-    var init_size = 0 if init_size_field is None else Int(py=_int(init_size_field))
+    var init_size_word = PythonObject(0) if init_size_field is None else _int(init_size_field)
     var seed = _seed(_attr(model, "random_state"))
     var tolerance = Float64(py=_float(_attr(model, "tol")))
     var ratio = Float64(py=_float(_attr(model, "reassignment_ratio")))
+    var mni = Int(py=mni_word)
+    var max_iter = Int(py=max_iter_field)
+    var batch_size = Int(py=batch_size_field)
+    var init_size = Int(py=init_size_word)
     _variants_route(model, context, owner)
     var words: List[Float64] = [Float64(_KIND_MINIBATCH), Float64(k), 1.0 if init_random else 0.0,
         Float64(n_init), Float64(max_iter), tolerance, bitcast[DType.float64](Int64(seed)), Float64(batch_size),
@@ -217,9 +223,12 @@ def _meanshift_admit(model: PythonObject, context: PythonObject, mut owner: Memb
                         + String(py=py_call(native_loaded_module("builtins").format, PythonObject(bw),
                                             PythonObject("f"))))
     var cluster_all = _truthy(_attr(model, "cluster_all"))
-    var max_iter = Int(py=_int(_attr(model, "max_iter")))
+    # Both integers narrowed after both are read, as `meanshift_fit_stage` did (lane TFIX2-NEIGH)
+    var max_iter_field = _int(_attr(model, "max_iter"))
     var bin_seeding = _truthy(_attr(model, "bin_seeding"))
-    var min_bin_freq = Int(py=_int(_attr(model, "min_bin_freq")))
+    var min_bin_freq_field = _int(_attr(model, "min_bin_freq"))
+    var max_iter = Int(py=max_iter_field)
+    var min_bin_freq = Int(py=min_bin_freq_field)
     _variants_route(model, context, owner, True)
     var words: List[Float64] = [Float64(_KIND_MEANSHIFT), bw, 1.0 if cluster_all else 0.0, Float64(max_iter),
         1.0 if bin_seeding else 0.0, Float64(min_bin_freq)]
@@ -648,10 +657,12 @@ def _bisect_admit(model: PythonObject, context: PythonObject, mut owner: MemberO
     var n_init = Int(py=_int(_attr(model, "n_init")))
     cluster_n_init_positive(n_init)
     var random_init = _eq(init, PythonObject("random"))
-    var max_iter = Int(py=_int(_attr(model, "max_iter")))
+    # max_iter narrowed after tol, as `bisect_fit_stage` did (lane TFIX2-NEIGH)
+    var max_iter_field = _int(_attr(model, "max_iter"))
     var seed = _seed(_attr(model, "random_state"))
     var largest_cluster = _eq(strategy, PythonObject("largest_cluster"))
     var tolerance = Float64(py=_float(_attr(model, "tol")))
+    var max_iter = Int(py=max_iter_field)
     _variants_route(model, context, owner)
     var words: List[Float64] = [Float64(_KIND_BISECT), Float64(k), 0.0 if random_init else 1.0, Float64(n_init),
         Float64(max_iter), tolerance, bitcast[DType.float64](Int64(seed)), 1.0 if largest_cluster else 0.0]
