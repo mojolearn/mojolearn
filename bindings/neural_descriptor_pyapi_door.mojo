@@ -16,6 +16,7 @@ from bindings.py_cpython_table import cpython_table
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit, class_watch_ready
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
+from core.device_work_lock import device_work_take, device_work_give
 from core.entry_table import entry_table_same_call
 from core.image_identity import (
     ImageIdentity, image_identity_read, image_identity_answers,
@@ -623,11 +624,11 @@ def neural_descriptor_matches(provider: PythonObject, canonical: PythonObject) r
 
 def neural_descriptor_execute(
     provider: PythonObject, operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64],
-    release_gil: Bool = True,
+    release_gil: Bool = True, work: Int = 0,
 ) raises -> Int:
     var provider_id = neural_descriptor_provider_id(provider)
     try:
-        return neural_descriptor_execute_id(provider_id, operation, addresses, ints, floats, release_gil)
+        return neural_descriptor_execute_id(provider_id, operation, addresses, ints, floats, release_gil, work)
     finally:
         # The id word does not retain the provider.
         _ = provider
@@ -635,15 +636,23 @@ def neural_descriptor_execute(
 
 def neural_descriptor_execute_id(
     provider_id: Int, operation: Int, addresses: List[Int], ints: List[Int], floats: List[Float64],
-    release_gil: Bool = True,
+    release_gil: Bool = True, work: Int = 0,
 ) raises -> Int:
     """`neural_descriptor_execute` for a caller that unpacked the provider id
-    once (`neural_descriptor_provider_id`) and keeps the provider pinned."""
+    once (`neural_descriptor_provider_id`) and keeps the provider pinned.
+    `work`: the process's device-work word address a caller running GPU work
+    with the GIL released passes (core/device_work_lock.mojo THE RULE), taken
+    after the release and given back before the GIL returns; 0 takes nothing
+    (every other caller, unchanged)."""
     neural_descriptor_record_admit(provider_id, operation)
     var result = 0
     if release_gil:
         with GILReleased(Python()):
-            result = neural_descriptor_record_call(provider_id, operation, addresses, ints, floats)
+            device_work_take(work)
+            try:
+                result = neural_descriptor_record_call(provider_id, operation, addresses, ints, floats)
+            finally:
+                device_work_give(work)
     else:
         # Native resource registry admission/finalization whose ownership
         # requires the admission lock uses this branch; computation keeps True.

@@ -16,6 +16,7 @@ from bindings.family_common_array_pack import _xc_array
 from bindings.x_cluster_out_pyapi_pack import _py_array
 from bindings.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
+from core.device_work_lock import device_work_word_address
 from causal.request import Words
 from causal.native_abi import CAUSAL_NATIVE_ABI, CAUSAL_NATIVE_COUNT, CAUSAL_OP_DEVICE_RUN
 from bindings.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
@@ -152,7 +153,13 @@ def causal_run(image: PythonObject, words: Words) raises:
     integers, which returned its error text."""
     var provider = neural_descriptor_connect_once(image, "x_causal_native_api_v1", String(CAUSAL_NATIVE_ABI),
                                                   CAUSAL_NATIVE_COUNT)
-    _ = neural_descriptor_execute(provider, CAUSAL_OP_DEVICE_RUN, [words.address()], [words.count()], List[Float64]())
+    # THE DEVICE WORK WORD (lane audit-tfix4, 2026-12-06; core/device_work_lock.mojo THE RULE): the GPU image's
+    # request runs on its process DeviceContext with the GIL released; TFIX4 gave the word to the causal doors'
+    # member fits only, so two threads' device requests (or one's request and another's member fit) enqueued at
+    # once. This door is reached only with a GPU image (`causal_image` answers None for the host column): one slot
+    # read per request, the word held inside the release.
+    _ = neural_descriptor_execute(provider, CAUSAL_OP_DEVICE_RUN, [words.address()], [words.count()], List[Float64](),
+                                  True, device_work_word_address())
     _ = words.count()  # the words were read in place by the entry above
 
 
