@@ -73,8 +73,8 @@
     stop(sprintf(paste0(
       "%s(): assay '%s' is a %s of %d genes x %d cells (%.4g values). The package takes dense matrices only, ",
       "and a dense copy would need about %.1f GB, above the limit of %.4g values (options(mojolearn.densify_limit)). ",
-      "Subset the genes first (for example x[rowData(x)$highly_variable, ] after sce_variable_genes()), or make ",
-      "the assay dense yourself (assay(x, \"%s\") <- as.matrix(assay(x, \"%s\"))), or raise the limit with ",
+      "Subset the genes first (x[genes, ], or subset_row = genes in sce_reduce()), or make the assay dense ",
+      "yourself (assay(x, \"%s\") <- as.matrix(assay(x, \"%s\"))), or raise the limit with ",
       "options(mojolearn.densify_limit = %.4g)."),
       fn, assay, paste(class(a), collapse = "/"), nrow(a), ncol(a), n, 2 * 8 * n / 1e9, limit, assay, assay, n),
       call. = FALSE)
@@ -190,8 +190,8 @@ sce_reduce <- function(x, model = pca(n_components = 50L), assay = "logcounts", 
   dimnames(coords) <- list(colnames(x), paste0(spec$prefix, seq_len(ncol(coords))))
   # the loadings, one row per input column (gene, or component of `dimred`) and one column per component
   loadings <- function() {
-    # components_ is components x input columns (one row per component, as in scikit-learn)
-    r <- t(matrix(attribute(fitted, "components_"), nrow = ncol(coords)))
+    # components_ is a components x input columns matrix (one row per component, as in scikit-learn)
+    r <- t(attribute(fitted, "components_"))
     dimnames(r) <- list(colnames(X), colnames(coords))
     r
   }
@@ -229,8 +229,10 @@ sce_normalize <- function(x, assay = "counts", name = "normcounts", log_name = "
   x
 }
 
-# The per-gene statistics of each flavor, as Scanpy names them in adata.var (the Python anndata adapter's names:
-# bindings/mojolearn/adapters/anndata.py, pp.highly_variable_genes), and the attribute that holds each.
+# The rowData columns Scanpy writes for each flavor (adata.var; the Python anndata adapter's names:
+# bindings/mojolearn/adapters/anndata.py, pp.highly_variable_genes), and the core attribute that holds each. This is
+# the framework's column naming only: the core serves each attribute for its flavors and refuses it for the others
+# (core/schema/prep.json "when_word").
 .sce_hvg_stats <- list(
   seurat = c(means = "means_", dispersions = "dispersions_", dispersions_norm = "dispersions_norm_"),
   cell_ranger = c(means = "means_", dispersions = "dispersions_", dispersions_norm = "dispersions_norm_"),
@@ -258,16 +260,14 @@ sce_variable_genes <- function(x, assay = "logcounts", name = "highly_variable",
     y <- cd[[batch]]
   }
   fitted <- fit(model, X, y)
-  # Which genes are kept: the fitted model's transform of one row holding each gene's position 1..d keeps the
-  # positions of the selected genes (positions up to 2^24 are exact in the core's float32). The core's state holds
-  # the mask itself (core/prep_member.mojo PREP_KIND_SC_HVG: highly_variable_ in ANCHOR_KIND) but its C attribute
-  # table does not list it yet (core/schema/prep.json HighlyVariableGenes "attributes"); once it does, this is
-  # attribute(fitted, "highly_variable_") and the probe goes.
-  d <- ncol(X)
-  kept <- predict(fitted, matrix(as.double(seq_len(d)), nrow = 1L))
+  # every value below is the core's fitted attribute, one per gene in the assay's row order (rowData's order);
+  # as.logical() of the core's 0 / 1 mask is the conversion to R's flag column
   rd <- SummarizedExperiment::rowData(x)
-  rd[[name]] <- seq_len(d) %in% as.vector(kept)
+  rd[[name]] <- as.logical(attribute(fitted, "highly_variable_"))
   stats <- .sce_hvg_stats[[model$params$flavor]]
   for (column in names(stats)) rd[[column]] <- as.vector(attribute(fitted, stats[[column]]))
+  # Scanpy's highly_variable_nbatches: only when the core gives it (several batches, or 'seurat_v3')
+  nbatches <- attribute(fitted, "highly_variable_nbatches_")
+  if (length(nbatches) > 0L) rd[["highly_variable_nbatches"]] <- as.vector(nbatches)
   SummarizedExperiment::`rowData<-`(x, value = rd)
 }
