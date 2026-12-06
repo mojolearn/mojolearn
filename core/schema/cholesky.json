@@ -15,7 +15,7 @@
       "fixed": {"0": 0.0},
       "route_words": {"1": "the route's profile word", "2": "the route's profile word", "3": "jitter=None: the profile's fixed ridge (FILE FIX none_from_route profile_jitter; pass 2's route row writes it only when jitter is None)"},
       "params": [
-        {"name": "jitter", "type": "number", "default": null, "pack": {"word": 3}, "note": "None: the route's profile ridge (route_words 3, C20).",
+        {"name": "jitter", "type": "number", "default": null, "none": "nan", "pack": {"word": 3}, "note": "None: the route's profile ridge (route_words 3, C20): None packs NaN (\"none\", lane fam2-e: 0.0 is a jitter of its own, so None needs a word no number packs), which core/member_route_rows_fam2e.mojo `fam2e_route_words` replaces with the table's ridge.",
          "kind_texts": ["", "", "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None", "TypeError: mojolearn Cholesky: jitter must be a float, 0.0 or None", ""],
          "stage": "construct", "value": "float|None", "doc": "Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none."},
         {"name": "numeric_mode", "type": "mode", "default": null,
