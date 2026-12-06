@@ -137,13 +137,10 @@ test_that("the ABI 7 cases: the library's column, device and numeric_mode by its
     if (!is.null(case$mode)) {
       other <- if (identical(col$numeric_mode, "fast")) "identical" else "fast"
       params <- stats::setNames(list(other), case$mode$param)
-      macos <- identical(Sys.info()[["sysname"]], "Darwin")
       if (identical(col$numeric_mode, "fast")) {
         expect_error(fit(mojolearn:::.ml_model(est, params), X, y), case$mode$on_fast, fixed = TRUE)
-      } else if (macos) {
-        expect_error(fit(mojolearn:::.ml_model(est, params), X, y), case$mode$on_identical_macos, fixed = TRUE)
       } else {
-        # off macOS an identical library answers `fast` with the identical kernels: the fit runs
+        # an identical library answers `fast` with its identical kernels, on every platform: the fit runs
         expect_s3_class(fit(mojolearn:::.ml_model(est, params), X, y), "mojolearn_model")
       }
     }

@@ -248,9 +248,9 @@ def conformance_r(conformance):
             json.dumps(dev["param"]), json.dumps(dev["stage"]), json.dumps(dev["on_cpu"]["text"]),
             json.dumps(dev["on_gpu"]["text"])) if dev else "NULL")
         md = e.get("mode")
-        mode = ("list(param = %s, stage = %s, on_fast = %s, on_identical_macos = %s)" % (
-            json.dumps(md["param"]), json.dumps(md["stage"]), json.dumps(md["on_fast"]["text"]),
-            json.dumps(md["on_identical_macos"]["text"])) if md else "NULL")
+        # one mode rule on every platform (core/member_route_rule.mojo; lane AUDIT-CAPIDEV): only a fast library refuses
+        mode = ("list(param = %s, stage = %s, on_fast = %s)" % (
+            json.dumps(md["param"]), json.dumps(md["stage"]), json.dumps(md["on_fast"]["text"])) if md else "NULL")
         cases.append("    list(estimator = %s, param = %s, value = %s, stage = %s,\n         text = %s,\n"
                      "         unknown_keyword = %s, labels = %s, targets = %dL,\n         digest = %s,\n"
                      "         device = %s,\n         mode = %s)" % (

@@ -26,7 +26,7 @@
  * the float32 ones, a multi-target Ridge (predict width, intercept_ per target), the KMeans check order, an exact
  * max_features count.
  * devices_case / column_conformance_case (ABI 7, lane CAPI-DEVICES): the loaded library's column (mojolearn_core_column), the
- * device and numeric-mode rule (the other column refused in words; fast on an identical library answered off macOS),
+ * device and numeric-mode rule (the other column refused in words; fast on an identical library answered, on every platform),
  * the devices / modes of mojolearn_member_capabilities, the fitted digest (64 hex digits, two equal fits one digest,
  * printed per estimator for a cross-column comparison; its refusals). Every member is made with MOJOLEARN_DEVICE_DEFAULT,
  * so the smoke linked against a GPU library runs every case on that GPU (tools/ops/capi_smoke.sh --target --mode).
@@ -1166,11 +1166,9 @@ static void column_conformance_case(void) {
         if (k->mode_param) {
             const char *keys[1] = {k->mode_param};
             const char *other[1] = {column_mode == MOJOLEARN_MODE_FAST ? "identical" : "fast"};
-            const char *want = column_mode == MOJOLEARN_MODE_FAST ? k->mode_on_fast : k->mode_on_identical_macos;
+            /* one rule on every platform: a fast library refuses 'identical'; an identical library answers 'fast' */
+            const char *want = k->mode_on_fast;
             int refused = column_mode == MOJOLEARN_MODE_FAST;
-#ifdef __APPLE__
-            refused = 1;
-#endif
             OK(mojolearn_estimator_new_named(k->estimator, 1, keys, kinds, numbers, integers, other, NULL, &family, &state));
             int64_t inputs = 0;
             OK(mojolearn_estimator_method(k->estimator, "fit", 0, NULL, 0, NULL, NULL, NULL, &inputs, NULL, NULL, NULL));
@@ -1251,18 +1249,13 @@ static void devices_case(void) {
     int64_t state = 0;
     double none[1] = {0.0};
     REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_SCALER, none, 1, other, &state), "NEW on the other column");
-    /* the mode rule: identical asked of a fast library is refused; fast asked of an identical one runs (its
-     * identical kernels answer it) off macOS and is refused on macOS */
+    /* the mode rule, one on every platform: identical asked of a fast library is refused; fast asked of an
+     * identical one runs (its identical kernels answer it) */
     if (column_mode == MOJOLEARN_MODE_FAST) {
         REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_IDENTICAL),
                 "identical on a fast library");
     } else {
-#ifdef __APPLE__
-        REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_FAST),
-                "fast on an identical library (macOS)");
-#else
         OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_FAST));
-#endif
     }
     /* capabilities: the devices and modes this library serves a routed family on, none for an unrouted one */
     int64_t mask = 0, devices = -1, modes = -1;

@@ -72,9 +72,9 @@
  * mojolearn_member_new (and a schema estimator's `device` parameter) is MOJOLEARN_DEVICE_DEFAULT (None: the
  * library's column), or the library's own device; another column's device is refused in words naming the library
  * that serves it (no CPU substitute for a missing GPU kernel). The numeric mode is the library's: `numeric_mode`
- * None or the library's own runs; `fast` asked of an identical library is answered by the identical kernels off
- * macOS (the Python selector's answer when no fast set is installed), refused on macOS naming the fast library;
- * `identical` asked of a fast library is refused naming the identical one. An adapter that wants both modes, or
+ * None or the library's own runs; `fast` asked of an identical library is answered by its identical kernels, on
+ * every platform (the Python selector's answer where the loaded set has no fast binaries: a column's fast kernels are
+ * its other library); `identical` asked of a fast library is refused naming the identical one. An adapter that wants both modes, or
  * the CPU beside a GPU, loads both libraries (they share the core's named process slots: core/shared_slot.mojo).
  * On a GPU column the member's device kernels upload the caller's host buffers ONCE per call (inside the call,
  * as under the Python door) on the library's process-lifetime device context (created at the first GPU member,
@@ -356,7 +356,7 @@ int64_t mojolearn_member_free(int64_t family, int64_t state);
 
 /* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. ABI 7: *devices
  * (bits 1 << MOJOLEARN_DEVICE_*) and *modes (bits 1 << MOJOLEARN_MODE_*) this library serves the family on (0 and 0
- * for a family it does not route; `modes` holds FAST on an identical library off macOS, where the identical kernels
+ * for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
  * answer it). Any pointer may be NULL (not all three). */
 int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices,
                                       int64_t *modes);

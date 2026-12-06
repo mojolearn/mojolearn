@@ -15,16 +15,19 @@ directory, `-D MOJOLEARN_NUMERIC_IDENTICAL=1` for identical and none for fast, o
 A library serves its own column only: the device of every call is the library's (a state is used with the library
 that made it). `device=None` (MEMBER_ROUTE_DEVICE_DEFAULT) is the library's column, as None is the installation's
 device in Python. The numeric mode is the library's: `-1` (None) is it, the library's own word is it, and `fast`
-asked of an IDENTICAL library is answered by the identical kernels off macOS, exactly as the Python selector
-answers a per-estimator `fast` when no fast set is installed (bindings/mojolearn/_backend.py `fast_answer`,
-core/mode_answer.mojo); on macOS that answer is not made (Apple has its own fast set, or refuses), so it is refused
-here naming the fast library. `identical` asked of a FAST library is refused naming the identical one.
+asked of an IDENTICAL library is answered by its identical kernels, on EVERY platform (ONE RULE; lane
+AUDIT-CAPIDEV): `fast` is `identical` with named relaxations switched on, so the identical kernels are a valid
+answer, and the product gives exactly this answer where the loaded set has no fast binaries
+(bindings/mojolearn/_backend.py `fast_answer`, core/mode_answer.mojo). A loaded C library is such a set: a column's
+fast kernels are its other library, which an adapter loads by name. (The Python selector skips the answer on macOS
+only because every Apple wheel carries its fast set beside the identical one. Before this rule an identical C library
+refused `fast` on macOS, and the CPU column, which has no fast library on any platform, refused it naming one that
+does not exist.) `identical` asked of a FAST library is refused naming the identical one.
 
 Cost: every decision here is a compile-time constant or one compare; nothing is looked up, allocated or built on
 the success path (the refusal texts are built only when a request is refused).
 """
 from std.sys.compile import is_defined
-from std.sys.info import CompilationTarget
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 from core.device_route import (
     DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL, DEVICE_GPU_ABSENT_TEXT, VENDOR_CPU, VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP,
@@ -47,9 +50,6 @@ comptime MEMBER_ROUTE_MODE = Int(GLOBAL_NUMERIC_MODE)
 #: A request's `device=None` / `numeric_mode=None`: the library's own.
 comptime MEMBER_ROUTE_DEVICE_DEFAULT = DEVICE_INSTALL
 comptime MEMBER_ROUTE_MODE_DEFAULT = -1
-#: Whether `fast` asked of an identical library is answered by the identical kernels (off macOS, as the Python
-#: selector's `fast_answer`), else refused.
-comptime MEMBER_ROUTE_FAST_ANSWERED = not CompilationTarget.is_macos()
 
 # THE REFUSAL TEXTS (tools/ops/gen_member_schema.py reads these one-line constants for the conformance cases: one
 # source; keep each on one line).
@@ -57,8 +57,6 @@ comptime MEMBER_ROUTE_FAST_ANSWERED = not CompilationTarget.is_macos()
 comptime MEMBER_ROUTE_CPU_ELSEWHERE_TEXT: StaticString = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
 #: numeric_mode='identical' asked of a fast library.
 comptime MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT: StaticString = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-#: numeric_mode='fast' asked of an identical library where the identical kernels do not answer it (macOS).
-comptime MEMBER_ROUTE_FAST_ELSEWHERE_TEXT: StaticString = "ValueError: this library has no fast kernels; load the fast library of this column (libmojolearn_core_<target>_fast) or use numeric_mode='identical'"
 #: A GPU library built with no accelerator target.
 comptime MEMBER_ROUTE_NO_TARGET_TEXT: StaticString = "RuntimeError: this core library was built for the GPU column with no accelerator target; rebuild it with tools/ops/capi_build.sh --target <metal | sm_80 | sm_89 | gfx942>"
 
@@ -87,13 +85,11 @@ def member_route_device_refusal(device: Int) -> String:
 
 def member_route_mode_refusal(mode: Int) -> String:
     """The refusal of a request's numeric mode on this library, "" when it runs (module note: None and the
-    library's own mode; `fast` on an identical library off macOS is answered by the identical kernels)."""
+    library's own mode; `fast` on an identical library is answered by its identical kernels, on every platform)."""
     if mode == MEMBER_ROUTE_MODE_DEFAULT or mode == MEMBER_ROUTE_MODE:
         return String("")
     if mode == 0:
-        comptime if MEMBER_ROUTE_FAST_ANSWERED:
-            return String("")
-        return String(MEMBER_ROUTE_FAST_ELSEWHERE_TEXT)
+        return String("")  # an identical library answers `fast` with its identical kernels (module note)
     if mode == 1:
         return String(MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT)
     return "ValueError: numeric_mode must be fast, identical or None, got mode code " + String(mode)
@@ -116,8 +112,8 @@ def member_route_devices_mask() -> Int:
 
 def member_route_modes_mask() -> Int:
     """The numeric modes a request may name on this library, as bits 1 << mode (1 identical, 0 fast): its own, and
-    `fast` on an identical library where the identical kernels answer it (module note)."""
+    `fast` on an identical library, which its identical kernels answer (module note)."""
     var mask = 1 << MEMBER_ROUTE_MODE
-    comptime if MEMBER_ROUTE_MODE == 1 and MEMBER_ROUTE_FAST_ANSWERED:
+    comptime if MEMBER_ROUTE_MODE == 1:
         mask |= 1
     return mask

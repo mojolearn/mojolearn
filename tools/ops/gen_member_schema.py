@@ -842,9 +842,9 @@ def column_cases(e):
     "device": the `device` parameter's case: on the CPU column `device='gpu'` is refused with `on_cpu`'s text, on a
       GPU column `device='cpu'` with `on_gpu`'s, at the parameter's stage; None and the column's own device construct;
     "mode": the `numeric_mode` parameter's case (an estimator that has one): on a FAST library
-      numeric_mode='identical' is refused with `on_fast`'s text; on an IDENTICAL library numeric_mode='fast' is
-      answered by the identical kernels (the fit runs) off macOS and refused with `on_identical_macos`'s text on
-      macOS; at the parameter's stage."""
+      numeric_mode='identical' is refused with `on_fast`'s text, at the parameter's stage; on an IDENTICAL library
+      numeric_mode='fast' is answered by the identical kernels (the fit runs), on every platform (one rule,
+      core/member_route_rule.mojo; lane AUDIT-CAPIDEV)."""
     out = {"digest": True}
     device = next((p for p in e["params"] if p["type"] == "device"), None)
     if device is not None:
@@ -855,9 +855,7 @@ def column_cases(e):
     if mode is not None:
         out["mode"] = {"param": mode["name"], "stage": mode["stage"],
                        "on_fast": {"value": "identical",
-                                   "text": core_text(ROUTE_RULE, "MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT")},
-                       "on_identical_macos": {"value": "fast",
-                                              "text": core_text(ROUTE_RULE, "MEMBER_ROUTE_FAST_ELSEWHERE_TEXT")}}
+                                   "text": core_text(ROUTE_RULE, "MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT")}}
     return out
 
 
@@ -901,9 +899,8 @@ def conformance_c_text(estimators, digest):
            "    const char *device_on_cpu;",
            "    const char *device_on_gpu;",
            "    const char *mode_param;    /* ABI 7: the numeric_mode parameter (NULL: none), its stage, the refusal */",
-           "    int64_t mode_stage;        /*   of 'identical' on a fast library and of 'fast' on an identical one on */",
-           "    const char *mode_on_fast;  /*   macOS (off macOS an identical library answers 'fast': the fit runs) */",
-           "    const char *mode_on_identical_macos;",
+           "    int64_t mode_stage;        /*   of 'identical' on a fast library (an identical library answers 'fast' */",
+           "    const char *mode_on_fast;  /*   with its identical kernels: the fit runs, on every platform) */",
            "} mojolearn_conformance_case;", "",
            "#define MOJOLEARN_CONFORMANCE_HASH %dLL" % digest,
            "#define MOJOLEARN_CONFORMANCE_ROWS %d" % fx["rows"],
@@ -924,15 +921,14 @@ def conformance_c_text(estimators, digest):
         col = column_cases(e)
         dev = col.get("device")
         mode = col.get("mode")
-        out.append("    {%s, %s, %d, %r, %d, %s, %d, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %d, %s, %s}," % (
+        out.append("    {%s, %s, %d, %r, %d, %s, %d, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %d, %s}," % (
             c_string(e["name"]), c_string(r["param"]), k, number, integer,
             c_string(v) if k == 3 else "0", stages[r["stage"]], c_string(r["text"]), c_string(a["unknown_keyword"]),
             1 if a["labels"] else 0, a["targets"], 1 if col["digest"] else 0,
             c_string(dev["param"]) if dev else "0", stages[dev["stage"]] if dev else 0,
             c_string(dev["on_cpu"]["text"]) if dev else "0", c_string(dev["on_gpu"]["text"]) if dev else "0",
             c_string(mode["param"]) if mode else "0", stages[mode["stage"]] if mode else 0,
-            c_string(mode["on_fast"]["text"]) if mode else "0",
-            c_string(mode["on_identical_macos"]["text"]) if mode else "0"))
+            c_string(mode["on_fast"]["text"]) if mode else "0"))
     out += ["};", "#define MOJOLEARN_CONFORMANCE_COUNT %d" % len(estimators), "",
             "#endif /* MOJOLEARN_CONFORMANCE_H */"]
     return "\n".join(out) + "\n"
