@@ -127,7 +127,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
         table = mo_str_uniform and q[FI_FORM] != 0 and column
     else:
         table = not weighted and mo_str_uniform and column
-    var out = FnOut()
+    var res =FnOut()
     var name = String("score") if op == FN_R2 else String("loss")
     if table:
         _table_side(a, q, True, op != FN_R2)
@@ -149,7 +149,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
             else:
                 var a3: Array[Int, 3] = [a[FA_TRUE], a[FA_PRED], Int(value.unsafe_ptr())]
                 _ = entry_ref_call(entry, MR_R2, a3, p, fl)
-            out.f64(name, value[0])
+            res.f64(name, value[0])
         else:
             var table_op = MR_MSE if op == FN_MSE else (MR_MAE if op == FN_MAE else MR_RMSE)
             var handle = metrics_regression_load_run(entry, table_op, a[FA_TRUE], a[FA_PRED], n)
@@ -162,9 +162,9 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
                 raise error^
             if handle != 0:
                 metrics_regression_free_run(entry, handle)
-            out.f64(name, got)
+            res.f64(name, got)
         _ = value
-        return out.mint()
+        return res.mint()
     # the program route: `_reg_new`'s checks in its words, then the regression entry (unadmitted: every value
     # refusal of the door runs there, in its words)
     _options_side(q, True, caller)
@@ -193,11 +193,11 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     if warn != 0:
         # `_reg_metric_finite` / `_reg_metric`: fewer than two samples: the warning and a float NaN (even with
         # 'raw_values', bindings/metrics_reg_door.mojo:385-389)
-        out.notice(FN_NOTICE_UNDEFINED_METRIC, "R^2 score is not well-defined with less than two samples.")
-        out.f64(name, _NAN)
+        res.notice(FN_NOTICE_UNDEFINED_METRIC, "R^2 score is not well-defined with less than two samples.")
+        res.f64(name, _NAN)
     elif raw:
-        out.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
+        res.copy_in(name, MEMBER_F64, Int(values.unsafe_ptr()), d)
     else:
-        out.f64(name, values[0])
+        res.f64(name, values[0])
     _ = len(values)
-    return out.mint()
+    return res.mint()

@@ -225,7 +225,7 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     if n <= 0:
         raise Error("mojolearn metrics: an empty curve has no thresholds")
     var flags = fn_mapped(lab.codes, fn_flag_table(lab.classes, pos))
-    var out = FnOut()
+    var res =FnOut()
     var counts: Array[Int, 2] = [0, 0]
     var totals: Array[Float64, 2] = [0.0, 0.0]
     var outs: Array[Int, 6] = [a[FA_OUT0], a[FA_OUT1], a[FA_OUT2], 0, 0, 0]
@@ -233,9 +233,9 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
     var totals_at = a[FA_OUT3]
     if not det:
         # roc_curve's rows: the RESULT's own buffers at the bound n + 1, cut to the curve's length (no copy)
-        outs[0] = out.vector("fpr", MEMBER_F64, n + 1)
-        outs[1] = out.vector("tpr", MEMBER_F64, n + 1)
-        outs[2] = out.vector("thresholds", MEMBER_F64, n + 1)
+        outs[0] = res.vector("fpr", MEMBER_F64, n + 1)
+        outs[1] = res.vector("tpr", MEMBER_F64, n + 1)
+        outs[2] = res.vector("thresholds", MEMBER_F64, n + 1)
         count_at = Int(counts.unsafe_ptr())
         totals_at = Int(totals.unsafe_ptr())
     elif q[FI_CAP0] < n + 1 or q[FI_CAP1] < n + 1 or q[FI_CAP2] < n + 1:
@@ -258,24 +258,24 @@ def _curve(det: Bool, a: FnWords, q: FnWords) raises -> Int:
             raise Error("ZeroDivisionError: float division by zero")
         return 0
     if t[0] <= 0:
-        out.notice(FN_NOTICE_UNDEFINED_METRIC, "No negative samples in y_true, false positive value should be "
+        res.notice(FN_NOTICE_UNDEFINED_METRIC, "No negative samples in y_true, false positive value should be "
                    + "meaningless")
     if t[1] <= 0:
-        out.notice(FN_NOTICE_UNDEFINED_METRIC, "No positive samples in y_true, true positive value should be "
+        res.notice(FN_NOTICE_UNDEFINED_METRIC, "No positive samples in y_true, true positive value should be "
                    + "meaningless")
     var m = 0 if word == CV_RESULT_ZERO_CLASS else counts[0]
     _ = totals
     if word == CV_RESULT_ZERO_CLASS:
         # Python's None: the RESULT keeps no curve (its notices stay)
         var kept = FnOut()
-        swap(kept.texts, out.texts)
-        swap(kept.categories, out.categories)
-        kept.count = out.count
+        swap(kept.texts, res.texts)
+        swap(kept.categories, res.categories)
+        kept.count = res.count
         return kept.mint()
-    out.cut("fpr", m)
-    out.cut("tpr", m)
-    out.cut("thresholds", m)
-    return out.mint()
+    res.cut("fpr", m)
+    res.cut("tpr", m)
+    res.cut("thresholds", m)
+    return res.mint()
 
 
 def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

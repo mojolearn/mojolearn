@@ -32,10 +32,10 @@ def fn_py_len(s: String) -> Int:
 def fn_rjust(s: String, width: Int) -> String:
     """`format(s, '>{width}')`."""
     var pad = width - fn_py_len(s)
-    var out = String("")
+    var res =String("")
     for _ in range(pad):  # small-loop(the padding of one report cell)
-        out += " "
-    return out + s
+        res +=" "
+    return res + s
 
 
 def _digits_of(x: Float64, mut digits: List[Int]) -> Int:
@@ -140,15 +140,15 @@ def _limbs_text(limbs: List[UInt64]) -> String:
     var top = len(limbs) - 1
     while top > 0 and limbs[top] == 0:  # small-loop(the zero top limbs)
         top -= 1
-    var out = String(Int(limbs[top]))
+    var res =String(Int(limbs[top]))
     var k = top - 1
     while k >= 0:  # small-loop(the lower limbs, nine digits each)
         var part = String(Int(limbs[k]))
         for _ in range(9 - part.byte_length()):  # small-loop(a limb's leading zeros)
-            out += "0"
-        out += part
+            res +="0"
+        res +=part
         k -= 1
-    return out
+    return res
 
 
 def fn_py_fixed(x: Float64, d: Int) -> String:
@@ -225,13 +225,13 @@ def fn_py_fixed(x: Float64, d: Int) -> String:
             if carry:
                 kept.insert(0, 1)
                 int_len += 1
-    var out = String("-") if negative else String("")
+    var res =String("-") if negative else String("")
     for k in range(int_len):  # small-loop(the integer digits)
-        out += String(kept[k])
+        res +=String(kept[k])
     if d > 0:
-        out += "."
+        res +="."
         for k in range(int_len, len(kept)):  # small-loop(the fraction digits)
-            out += String(kept[k])
+            res +=String(kept[k])
         for _ in range(zeros):  # small-loop(the fraction's trailing zeros)
-            out += "0"
-    return out
+            res +="0"
+    return res

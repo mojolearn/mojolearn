@@ -312,20 +312,20 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var name = FnClasses(True)
         name.append_text(a[FA_POS_TEXT], q[FI_POS_LENGTH])
         code = contingency_dtype_code(name.item_text(0, False))
-    var out = FnOut()
+    var res =FnOut()
     if has_eps or code < 0:
         # the counts (int64), or counts + eps (float64), written in place by the program (the door's own array)
-        var dst = out.matrix("matrix", MEMBER_F64 if has_eps else MEMBER_I64, ka, kb)
+        var dst = res.matrix("matrix", MEMBER_F64 if has_eps else MEMBER_I64, ka, kb)
         _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[FF_PARAM], 0, 0, dst)
-        return out.mint()
+        return res.mint()
     var counts = List[Int64](length=max(cells, 1), fill=Int64(0))
     _cluster_run(a, q, CLU_CONTINGENCY, ca, cb, has_eps, f[FF_PARAM], 0, 0, Int(counts.unsafe_ptr()))
     var dtype = MEMBER_I32 if code == 0 else (MEMBER_F64 if code == 1 else MEMBER_F32)
-    var dst = out.matrix("matrix", dtype, ka, kb)
+    var dst = res.matrix("matrix", dtype, ka, kb)
     mexp_cast_i64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr())), cells,
                   dst, code)
     _ = len(counts)
-    return out.mint()
+    return res.mint()
 
 
 def _pair_confusion(a: FnWords, q: FnWords) raises -> Int:
@@ -333,10 +333,10 @@ def _pair_confusion(a: FnWords, q: FnWords) raises -> Int:
     var ca = _empty_lab()
     var cb = _empty_lab()
     _clusterings(a, q, "pair_confusion_matrix", ca, cb)
-    var out = FnOut()
-    var dst = out.matrix("matrix", MEMBER_I64, 2, 2)
+    var res =FnOut()
+    var dst = res.matrix("matrix", MEMBER_I64, 2, 2)
     _cluster_run(a, q, CLU_PAIR, ca, cb, False, 0.0, 0, 0, dst)
-    return out.mint()
+    return res.mint()
 
 
 def _mutual(a: FnWords, q: FnWords, ami: Bool) raises -> Int:

@@ -292,7 +292,7 @@ struct FnPair(Movable):
 
 def fn_union(a: FnClasses, b: FnClasses, mut a_map: List[Int32], mut b_map: List[Int32]) -> FnClasses:
     """`sorted(set(a) | set(b))` of two sorted class lists (a merge, classes long) and each list's index table."""
-    var out = FnClasses(a.text)
+    var res =FnClasses(a.text)
     a_map = List[Int32](capacity=max(a.count(), 1))
     b_map = List[Int32](capacity=max(b.count(), 1))
     var i = 0
@@ -305,19 +305,19 @@ def fn_union(a: FnClasses, b: FnClasses, mut a_map: List[Int32], mut b_map: List
             c = -1
         else:
             c = a.cmp(i, b, j)
-        var at = Int32(out.count())
+        var at = Int32(res.count())
         if c <= 0:
-            out.append_from(a, i)
+            res.append_from(a, i)
             a_map.append(at)
             i += 1
             if c == 0:
                 b_map.append(at)
                 j += 1
         else:
-            out.append_from(b, j)
+            res.append_from(b, j)
             b_map.append(at)
             j += 1
-    return out^
+    return res^
 
 
 def fn_pair(true_at: Int, true_dtype: Int, n: Int, pred_at: Int, pred_dtype: Int, n_pred: Int, w: Int,
@@ -419,10 +419,10 @@ def _sorted_index(c: FnClasses) -> List[Int]:
 def fn_sorted(c: FnClasses) -> FnClasses:
     """`sorted(c)` (labels long: a merge sort of indices, then one copy)."""
     var idx = _sorted_index(c)
-    var out = FnClasses(c.text)
+    var res =FnClasses(c.text)
     for q in range(c.count()):  # small-loop(the labels in sorted order)
-        out.append_from(c, idx[q])
-    return out^
+        res.append_from(c, idx[q])
+    return res^
 
 
 def fn_is_sorted(c: FnClasses) -> Bool:

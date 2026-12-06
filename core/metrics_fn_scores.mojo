@@ -194,9 +194,9 @@ def _two_d(q: FnWords) -> Bool:
     return q[FI_PRED_RANK] == 2
 
 
-def _put_score(mut out: FnOut, value: Float64):
+def _put_score(mut res: FnOut, value: Float64):
     """A float answer (Python's float, whatever `average`)."""
-    out.f64("score", value)
+    res.f64("score", value)
 
 
 def _zero_division_word(word: Int) raises:
@@ -228,10 +228,10 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
         raise error^
     cluster_free_run(entry, handle)
     _ = len(flags)  # read through its address above
-    var out = FnOut()
-    out.f64("score", Float64(result[0]))
+    var res =FnOut()
+    res.f64("score", Float64(result[0]))
     _ = result
-    return out.mint()
+    return res.mint()
 
 
 def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
@@ -254,7 +254,7 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var multiclass = lab.classes.count() > 2 or (_two_d(q) and k > 2)
     if has_fpr and not (max_fpr > 0 and max_fpr <= 1):
         raise Error("Expected max_fpr in range (0, 1], got: " + _fpr_text(f))
-    var out = FnOut()
+    var res =FnOut()
     # another average (not None and none of the spellings) is marked in FF_ZD_NUMBER by the schema
     var avg_other = f[FF_ZD_NUMBER] != 0.0
     if not multiclass:
@@ -262,9 +262,9 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         if avg_other:
             raise Error("average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
         if lab.classes.count() != 2:
-            out.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
-            _put_score(out, _NAN)
-            return out.mint()
+            res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
+            _put_score(res, _NAN)
+            return res.mint()
         _scores(a, q, "roc_auc_score", "y_score", 1)
         var w = _weights(a, n, "roc_auc_score")
         var pos = FnClasses(lab.classes.text)
@@ -283,11 +283,11 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         _ = len(flags)  # copied into the program's arena above
         var got = mc_fold_auc_value(arena, got_off, partial, mf)
         if not got.defined:
-            out.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
-            _put_score(out, _NAN)
-            return out.mint()
-        _put_score(out, got.value)
-        return out.mint()
+            res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
+            _put_score(res, _NAN)
+            return res.mint()
+        _put_score(res, got.value)
+        return res.mint()
     if has_fpr and max_fpr != 1:
         raise Error("Partial AUC computation not available in multiclass setting, 'max_fpr' must be "
                     + "set to `None`, received `max_fpr=" + _fpr_text(f) + "` instead")
@@ -330,9 +330,9 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         if got.status == ROC_OVO_LABEL:
             raise Error("mojolearn roc_auc_score: a y_true label is not among the classes")
         for _ in range(got.undefined):  # small-loop(the one-class pair directions: one warning each)
-            out.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
-        _put_score(out, got.value)
-        return out.mint()
+            res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
+        _put_score(res, got.value)
+        return res.mint()
     var w = _weights(a, n, "roc_auc_score")
     var codes = fn_mapped(lab.codes, fn_index_in(classes, lab.classes))
     if avg == FN_AVG_MICRO:
@@ -342,11 +342,11 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         if not got.rows_ok:
             raise Error(_ROWS_MSG)
         if not got.auc.defined:
-            out.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
-            _put_score(out, _NAN)
-            return out.mint()
-        _put_score(out, got.auc.value)
-        return out.mint()
+            res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
+            _put_score(res, _NAN)
+            return res.mint()
+        _put_score(res, got.auc.value)
+        return res.mint()
     var plan = MetricProgramPlan()
     var slots = mc_roc_ovr_stages(plan, n, k, w != 0, avg != FN_AVG_NONE, avg == FN_AVG_WEIGHTED)
     var addresses: List[Int] = [a[FA_PRED], Int(codes.unsafe_ptr())]
@@ -360,12 +360,12 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         raise Error(_ROWS_MSG)
     for c in range(k):  # small-loop(the classes: one warning each without both labels)
         if arena.i32(slots.fl + c) == 1:
-            out.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
+            res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
     if avg == FN_AVG_NONE:
-        out.copy_in("score", MEMBER_F64, arena.base() + 4 * slots.sc, k)
+        res.copy_in("score", MEMBER_F64, arena.base() + 4 * slots.sc, k)
     else:
-        _put_score(out, arena.f64(slots.res))
-    return out.mint()
+        _put_score(res, arena.f64(slots.res))
+    return res.mint()
 
 
 # ---- precision_recall_curve (bindings/mcls_ranking_door.mojo:507-655)
@@ -388,11 +388,11 @@ def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop:
     var thr = plan.scratch(n)
     plan.stage_op("bin_curve", 1, [s_off, 1, p_off, w_off, n, order, fps, tps, thr, cnt, MC_NONE, 0, 0, 0])
     var head = plan.want(plan.alloc(6), 6, -1, 1)
-    var out = plan.alloc(6 * (n + 1))
+    var res =plan.alloc(6 * (n + 1))
     for b in range(3):  # driver-loop: over the three output arrays
-        _ = plan.want(out + 2 * b * (n + 1), 2 * (n + 1), head, 2)
-    plan.stage_op("curve_out", 1, [_CO_PR, n, fps, tps, thr, cnt, 1 if drop else 0, out, head])
-    return (head, out)
+        _ = plan.want(res + 2 * b * (n + 1), 2 * (n + 1), head, 2)
+    plan.stage_op("curve_out", 1, [_CO_PR, n, fps, tps, thr, cnt, 1 if drop else 0, res, head])
+    return (head, res)
 
 
 def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
@@ -402,7 +402,7 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     var n = q[FI_N]
     var caller = String("precision_recall_curve")
     var drop = q[FI_FORM] != 0
-    var out = FnOut()
+    var res =FnOut()
     if drop or a[FA_WEIGHTS] != 0:
         # `_pr_options`: `mc_targets`, the multiclass and pos_label rules, `_scores(ndim 1)`, the weights
         var lab = _targets(a, q, caller)
@@ -437,14 +437,14 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         if status == _CO_EMPTY:
             raise Error("mojolearn metrics: an empty curve has no thresholds")
         if arena.f64(head + 4) == 0:
-            out.notice(FN_NOTICE_USER, "No positive class found in y_true, recall is set to one for all thresholds.")
+            res.notice(FN_NOTICE_USER, "No positive class found in y_true, recall is set to one for all thresholds.")
         if status == _CO_ZERO_CLASS:
-            return out.mint()
+            return res.mint()
         var rows: List[Int] = [m, m, m - 1]
         var names: List[String] = ["precision", "recall", "thresholds"]
         for b in range(3):  # small-loop(3: the three curves): fixed
-            out.copy_in(names[b], MEMBER_F64, arena.base() + 4 * (outs + 2 * b * (n + 1)), rows[b])
-        return out.mint()
+            res.copy_in(names[b], MEMBER_F64, arena.base() + 4 * (outs + 2 * b * (n + 1)), rows[b])
+        return res.mint()
     # the default route (`_pr_curve`): `_binary_labels`, `_binary_scores`, the cluster table's CLUSTER_OP_PR_CURVE
     var lab = _binary_labels(a, q)
     _binary_scores(a, q, n)
@@ -475,14 +475,14 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     if not (1 <= size and size <= n):
         raise Error("RuntimeError: precision_recall_curve returned an invalid threshold count")
     if lab.classes.find(positive, 0) < 0 or positive.text != lab.classes.text:
-        out.notice(FN_NOTICE_USER, "No positive class found in y_true; recall is set to one for all thresholds.")
-    out.copy_in("precision", MEMBER_F32, Int(precision.unsafe_ptr()), size + 1)
-    out.copy_in("recall", MEMBER_F32, Int(recall.unsafe_ptr()), size + 1)
-    out.copy_in("thresholds", MEMBER_F32, Int(thresholds.unsafe_ptr()), size)
+        res.notice(FN_NOTICE_USER, "No positive class found in y_true; recall is set to one for all thresholds.")
+    res.copy_in("precision", MEMBER_F32, Int(precision.unsafe_ptr()), size + 1)
+    res.copy_in("recall", MEMBER_F32, Int(recall.unsafe_ptr()), size + 1)
+    res.copy_in("thresholds", MEMBER_F32, Int(thresholds.unsafe_ptr()), size)
     _ = len(precision)  # read through its address above
     _ = len(recall)
     _ = len(thresholds)
-    return out.mint()
+    return res.mint()
 
 
 # ---- average_precision_score (bindings/metrics_exp_curve_door.mojo:337-422)
@@ -498,7 +498,7 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var lab = _targets(a, q, caller)
     var route = fn_route(a, q)
     var score: Array[Float64, 1] = [0.0]
-    var out = FnOut()
+    var res =FnOut()
     # the float form of pos_label (FF_PARAM2 2.0): integral -> that int; else no label equals it
     var float_pos = f[FF_PARAM2] == 2.0
     var pos_value = f[FF_PARAM]
@@ -536,9 +536,9 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                                      Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0)
         _ = len(flags)  # read through its address above
         _zero_division_word(word)
-        _put_score(out, score[0])
+        _put_score(res, score[0])
         _ = score
-        return out.mint()
+        return res.mint()
     # `mx_eq(pos_label, 1)`: True == 1 and 1.0 == 1; a str never equals 1
     var is_one = (not float_pos and a[FA_POS_TEXT] == 0 and q[FI_POS] == 1) or (float_pos and pos_value == 1.0)
     if not is_one:
@@ -562,15 +562,15 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
                                  2 if avg == FN_AVG_WEIGHTED else 1, 0, False, Float32(0.0), List[Int](),
                                  Int(score.unsafe_ptr()), 0)
     else:
-        var per_class = out.vector("score", MEMBER_F64, k)
+        var per_class = res.vector("score", MEMBER_F64, k)
         word = curve_request_run(route, CV_AP_OVR, a[FA_PRED], Int(codes.unsafe_ptr()), w, n, k, 0, 0, False,
                                  Float32(0.0), List[Int](), Int(score.unsafe_ptr()), per_class)
     _ = len(codes)  # read through its address above
     _zero_division_word(word)
     if avg != FN_AVG_NONE:
-        _put_score(out, score[0])
+        _put_score(res, score[0])
     _ = score
-    return out.mint()
+    return res.mint()
 
 
 # ---- top_k_accuracy_score (bindings/metrics_exp_curve_door.mojo:428-478)
@@ -606,9 +606,9 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
     if nc != n_score:
         raise Error("Number of classes in 'y_true' (" + String(nc) + ") not equal to the number of "
                     + "classes in 'y_score' (" + String(n_score) + ").")
-    var out = FnOut()
+    var res =FnOut()
     if k >= nc:
-        out.notice(FN_NOTICE_UNDEFINED_METRIC, "'k' (" + String(k) + ") greater than or equal to 'n_classes' ("
+        res.notice(FN_NOTICE_UNDEFINED_METRIC, "'k' (" + String(k) + ") greater than or equal to 'n_classes' ("
                    + String(nc) + ") will result in a perfect score and is therefore meaningless.")
     var w = _weights(a, n, caller)
     var codes = _codes(lab, classes, True)
@@ -622,9 +622,9 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
                                  Int(score.unsafe_ptr()), 0)
     _ = len(codes)  # read through its address above
     _zero_division_word(word)
-    out.f64("score", score[0])
+    res.f64("score", score[0])
     _ = score
-    return out.mint()
+    return res.mint()
 
 
 # ---- brier_score_loss, d2_brier_score, d2_log_loss_score (bindings/metrics_exp_rank_door.mojo:160-250)
@@ -701,19 +701,19 @@ def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
     var k = 0
     var binary = _proba(a, q, caller, codes, k)
     var n = q[FI_N]
-    var out = FnOut()
+    var res =FnOut()
     if n < 2:
-        out.notice(FN_NOTICE_UNDEFINED_METRIC, "D^2 score is not well-defined with less than two samples.")
-        out.f64("score", _NAN)
-        return out.mint()
+        res.notice(FN_NOTICE_UNDEFINED_METRIC, "D^2 score is not well-defined with less than two samples.")
+        res.f64("score", _NAN)
+        return res.mint()
     var w = _weights(a, n, caller)
     var score: Array[Float64, 1] = [0.0]
     rank_request_run(fn_route(a, q), RK_D2_LOG if logloss else RK_D2_BRIER, a[FA_PRED], Int(codes.unsafe_ptr()), w,
                      n, k, 1 if binary else 0, 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
     _ = len(codes)  # read through its address above
-    out.f64("score", score[0])
+    res.f64("score", score[0])
     _ = score
-    return out.mint()
+    return res.mint()
 
 
 # ---- hinge_loss (bindings/metrics_exp_rank_door.mojo:253-292)
