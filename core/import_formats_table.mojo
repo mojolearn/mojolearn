@@ -244,6 +244,8 @@ def import_onnx_subset(row: Int) -> String:
         return String("inputs that broadcast; floating-point values")
     if row == 18:
         return String("inference: the input passes through; the mask output unused")
+    if row == 19:
+        return String("one or more operands; the equation in NumPy's grammar: letters a-z and A-Z, at most one '...' per term (its axes broadcast, aligned at the right), a letter repeated within a term for a diagonal, an explicit '->' output or the implicit one (the '...' axes, then the letters used once, in ASCII order); the operands are contracted left to right")
     if row == 20:
         return String("any alpha")
     if row == 21:
@@ -393,7 +395,7 @@ def import_onnx_subset(row: Int) -> String:
 
 def import_onnx_listed(row: Int) -> Bool:
     """True when mojolearn.importers.supported_ops() lists the row."""
-    if row == 11 or row == 19:
+    if row == 11:
         return False
     return True
 
@@ -1386,6 +1388,7 @@ comptime IMPORT_FORMATS_MANIFEST = (
     "  {\"op\": \"CumSum\", \"subset\": \"a static axis; exclusive and reverse\"},\n"
     "  {\"op\": \"Div\", \"subset\": \"inputs that broadcast; floating-point values\"},\n"
     "  {\"op\": \"Dropout\", \"subset\": \"inference: the input passes through; the mask output unused\"},\n"
+    "  {\"op\": \"Einsum\", \"subset\": \"one or more operands; the equation in NumPy's grammar: letters a-z and A-Z, at most one '...' per term (its axes broadcast, aligned at the right), a letter repeated within a term for a diagonal, an explicit '->' output or the implicit one (the '...' axes, then the letters used once, in ASCII order); the operands are contracted left to right\"},\n"
     "  {\"op\": \"Elu\", \"subset\": \"any alpha\"},\n"
     "  {\"op\": \"Equal\", \"subset\": \"inputs that broadcast\"},\n"
     "  {\"op\": \"Erf\", \"subset\": \"any input\"},\n"

@@ -31,6 +31,7 @@ shown. `mojolearn.importers.supported_ops()` returns the same table. A model tha
 | `CumSum` | a static axis; exclusive and reverse |
 | `Div` | inputs that broadcast; floating-point values |
 | `Dropout` | inference: the input passes through; the mask output unused |
+| `Einsum` | one or more operands; the equation in NumPy's grammar: letters a-z and A-Z, at most one '...' per term (its axes broadcast, aligned at the right), a letter repeated within a term for a diagonal, an explicit '->' output or the implicit one (the '...' axes, then the letters used once, in ASCII order); the operands are contracted left to right |
 | `Elu` | any alpha |
 | `Equal` | inputs that broadcast |
 | `Erf` | any input |

@@ -21,7 +21,7 @@
   {"op": "CumSum", "subset": "a static axis; exclusive and reverse"},
   {"op": "Div", "subset": "inputs that broadcast; floating-point values"},
   {"op": "Dropout", "subset": "inference: the input passes through; the mask output unused"},
-  {"op": "Einsum", "listed": false, "note": "lowered since f6d5d439e6 (autograd/import_lower.mojo:1922, autograd/import_einsum.mojo), never added to supported_ops' table: whether to list it, and its subset words, is Andrew's call (lane FORMATS RESULT)"},
+  {"op": "Einsum", "subset": "one or more operands; the equation in NumPy's grammar: letters a-z and A-Z, at most one '...' per term (its axes broadcast, aligned at the right), a letter repeated within a term for a diagonal, an explicit '->' output or the implicit one (the '...' axes, then the letters used once, in ASCII order); the operands are contracted left to right"},
   {"op": "Elu", "subset": "any alpha"},
   {"op": "Equal", "subset": "inputs that broadcast"},
   {"op": "Erf", "subset": "any input"},

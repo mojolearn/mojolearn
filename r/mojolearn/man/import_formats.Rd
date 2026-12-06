@@ -24,6 +24,7 @@ An ONNX model imports when every node uses one of these operations, within the s
 \item{\code{CumSum}}{a static axis; exclusive and reverse}
 \item{\code{Div}}{inputs that broadcast; floating-point values}
 \item{\code{Dropout}}{inference: the input passes through; the mask output unused}
+\item{\code{Einsum}}{one or more operands; the equation in NumPy's grammar: letters a-z and A-Z, at most one '...' per term (its axes broadcast, aligned at the right), a letter repeated within a term for a diagonal, an explicit '->' output or the implicit one (the '...' axes, then the letters used once, in ASCII order); the operands are contracted left to right}
 \item{\code{Elu}}{any alpha}
 \item{\code{Equal}}{inputs that broadcast}
 \item{\code{Erf}}{any input}
