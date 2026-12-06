@@ -102,12 +102,13 @@ struct none_t {
 };
 inline constexpr none_t none{0};
 
-/// 'drop' and 'passthrough' in a list of estimators (a pipeline's or a column transformer's steps).
+/// 'drop' and 'passthrough' in a list of estimators (a pipeline's or a column transformer's steps), named
+/// drop_step / passthrough_step so that an estimator parameter called `drop` (OneHotEncoder) keeps its own name.
 struct Special {
     std::int64_t word;
 };
-inline constexpr Special drop{MOJOLEARN_HANDLE_DROP};
-inline constexpr Special passthrough{MOJOLEARN_HANDLE_PASSTHROUGH};
+inline constexpr Special drop_step{MOJOLEARN_HANDLE_DROP};
+inline constexpr Special passthrough_step{MOJOLEARN_HANDLE_PASSTHROUGH};
 
 /// A refusal: what() is the core's full text ("ValueError: n_clusters must be ..."), kind() its Python class word
 /// ("ValueError"; empty when the text has none), code() the C return (1: the core refused; 2: the library refused the

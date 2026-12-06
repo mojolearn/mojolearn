@@ -221,7 +221,7 @@ void values() {
     mojolearn::KMeans km;
     const Value nested(km);
     CHECK(nested.kind() == MOJOLEARN_VALUE_ESTIMATOR && nested.integer() == km.handle());
-    const Value list = Value::estimators({{"a", km}, {"b", mojolearn::drop}});
+    const Value list = Value::estimators({{"a", km}, {"b", mojolearn::drop_step}});
     CHECK(list.kind() == MOJOLEARN_VALUE_ESTIMATOR_LIST && list.integer() == 2);
     CHECK(list.handles().size() == 2 && list.handles()[0] == km.handle() &&
           list.handles()[1] == MOJOLEARN_HANDLE_DROP);

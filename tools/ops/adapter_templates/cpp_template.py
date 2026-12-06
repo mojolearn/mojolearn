@@ -74,7 +74,7 @@ MACRO_NAMES = {
     "signbit", "fpclassify", "unix", "linux", "major", "minor", "makedev"}
 # The runtime's names in namespace mojolearn (cpp/include/mojolearn/mojolearn.hpp), and its two inner namespaces
 RUNTIME_NAMES = {
-    "Layout", "none_t", "none", "Special", "drop", "passthrough", "Error", "Matrix", "MatrixView", "Model", "Keywords",
+    "Layout", "none_t", "none", "Special", "drop_step", "passthrough_step", "Error", "Matrix", "MatrixView", "Model", "Keywords",
     "Input", "Output", "Nested", "Value", "GridDict", "Grid", "Warning", "WarningHandler", "set_warning_handler",
     "Estimator", "Column", "column", "AnyArray", "Outputs", "detail", "generated"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
