@@ -376,6 +376,35 @@ static void smoke_new_csp(void) {
               ev[0], ev[1]);
         OK(mojolearn_member_free(family, state));
     }
+    /* ---- Xdawn(nfilter=1) (audit-new-csp; pyriemann.spatialfilters.Xdawn), classes 3 and 7 above: Cx = scm of all
+     * epochs = (2 * 4 diag(4, 1) + 2 * 4 diag(1, 9)) / 16 = diag(2.5, 5); class 3's scm(P) = diag(4, 1): eigh
+     * eigenvalues 1.6 (e0) and 0.2; class 7's diag(1, 9): 0.4 and 1.8 (e1). The largest of each, unit norm:
+     * filters_ = [e0; e1] (signs the solver's), evokeds_ = [+-[2,-2,2,-2]; +-[3,-3,3,-3]], and transform(epoch 0) =
+     * [+-ch0; +-ch1] = [+-[2,-2,2,-2]; +-[1,1,-1,-1]] */
+    {
+        int64_t family = -1;
+        const char *keys[1] = {"nfilter"};
+        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
+        double numbers[1] = {1};
+        int64_t integers[1] = {1};
+        int64_t state = csp_new("Xdawn", 1, keys, kinds, numbers, integers, NULL, &family);
+        csp_fit(family, state, 4);
+        float filt[4], evo[8];
+        csp_attr("Xdawn", state, "filters_", filt, sizeof filt, 2, 2);
+        CHECK(csp_close(filt[0], 1.0, 1e-5) && fabs(filt[1]) <= 1e-6 && fabs(filt[2]) <= 1e-6
+                  && csp_close(filt[3], 1.0, 1e-5),
+              "Xdawn filters_ [%g %g; %g %g], want [1 0; 0 1] up to sign", filt[0], filt[1], filt[2], filt[3]);
+        csp_attr("Xdawn", state, "evokeds_", evo, sizeof evo, 2, 4);
+        CHECK(csp_close(evo[0], 2.0, 1e-5) && csp_close(evo[4], 3.0, 1e-5),
+              "Xdawn evokeds_ [%g .. | %g ..], want [2 .. | 3 ..] up to sign", evo[0], evo[4]);
+        float proj[8];
+        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, CSP_X, 1, CSP_C * CSP_T, MOJOLEARN_DTYPE_F32,
+                                 NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, proj, 1, 8,
+                                 MOJOLEARN_DTYPE_F32, MOJOLEARN_X_STEPS(CSP_C), NULL));
+        CHECK(csp_close(proj[0], 2.0, 1e-5) && csp_close(proj[4], 1.0, 1e-5),
+              "Xdawn transform [%g .. | %g ..], want [2 .. | 1 ..] up to sign", proj[0], proj[4]);
+        OK(mojolearn_member_free(family, state));
+    }
     /* ---- one refusal, MNE's words (mne/decoding/csp.py CSP.__init__: `if not isinstance(n_components, int):
      * raise ValueError("n_components must be an integer.")`), at construction as MNE raises it */
     {

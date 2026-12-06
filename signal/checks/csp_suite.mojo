@@ -44,7 +44,7 @@ from std.math import sqrt, log, exp
 from checks.native_tests.testsuite_cases import require
 from signal.csp import (
     CspRequest, CspFitted, CspTransform, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_ORDER_ALTERNATE, CSP_INTO_POWER,
-    CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_ESTIMATE, CSP_REG_FIXED, CSP_REG_LEDOIT_WOLF, CSP_REG_OAS, CSP_REG_SHRUNK,
+    CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_ESTIMATE, CSP_KIND_XDAWN, CSP_REG_FIXED, CSP_REG_LEDOIT_WOLF, CSP_REG_OAS, CSP_REG_SHRUNK,
 )
 from signal.host.csp_host import csp_fit_host, csp_transform_host
 
@@ -405,7 +405,54 @@ def check_reduced_shrinkage() raises:
         _ = c^
 
 
+def check_xdawn() raises:
+    """AUDIT (audit-new-csp): pyriemann's Xdawn on diagonal data, derived by hand. Class 0: two epochs ch0 =
+    [2,-2,2,-2], ch1 = +-[1,1,-1,-1] (mean P_0 = (ch0, 0), scm(P_0) = diag(4, 0)); class 1: ch0 = +-[1,1,-1,-1], ch1 =
+    [3,-3,3,-3] (P_1 = (0, ch1), diag(0, 9)); every cross product 0, so Cx = (2 diag(16, 4) + 2 diag(4, 36)) / 16 =
+    diag(2.5, 5). eigh(C_0, Cx) has eigenvalues 1.6 (e0) and 0 (e1); eigh(C_1, Cx) 1.8 (e1) and 0 (e0); unit-norm
+    filters: with nfilter = 1, filters_ = [e0', e1'] (signs the eigensolver's), patterns_ = pinv(V') = the same,
+    evokeds_ = [+-[2,-2,2,-2], +-[3,-3,3,-3]]."""
+    var c = CspCase()
+    var a0: List[Float32] = [2.0, -2.0, 2.0, -2.0]
+    var p1: List[Float32] = [1.0, 1.0, -1.0, -1.0]
+    var m1: List[Float32] = [-1.0, -1.0, 1.0, 1.0]
+    var b1: List[Float32] = [3.0, -3.0, 3.0, -3.0]
+    _push(c.x, a0)
+    _push(c.x, p1)
+    c.codes.append(Int32(0))
+    _push(c.x, a0)
+    _push(c.x, m1)
+    c.codes.append(Int32(0))
+    _push(c.x, p1)
+    _push(c.x, b1)
+    c.codes.append(Int32(1))
+    _push(c.x, m1)
+    _push(c.x, b1)
+    c.codes.append(Int32(1))
+    c.req.kind = CSP_KIND_XDAWN
+    c.req.n_components = 1
+    c.req.n = 4
+    c.req.c = 2
+    c.req.t = 4
+    c.req.classes = 2
+    c.bind()
+    var fit = csp_fit_host(c.req)
+    var f = fit.filters.copy()
+    var p = fit.patterns.copy()
+    var e = fit.evokeds.copy()
+    require(fit.k == 2 and len(f) == 4 and len(e) == 8, "Xdawn: 2 classes x 1 filter of 2 channels, 4 times")
+    require(_near(f[0], 1.0, 1e-5) and abs(f[1]) <= 1e-6 and abs(f[2]) <= 1e-6 and _near(f[3], 1.0, 1e-5),
+            "Xdawn filters_ " + String(f[0]) + " " + String(f[1]) + " " + String(f[2]) + " " + String(f[3]))
+    require(_near(p[0], 1.0, 1e-5) and abs(p[1]) <= 1e-5 and abs(p[2]) <= 1e-5 and _near(p[3], 1.0, 1e-5),
+            "Xdawn patterns_ " + String(p[0]) + " " + String(p[3]))
+    for s in range(4):
+        require(_near(e[s], Float64(a0[s]), 1e-5) and _near(e[4 + s], Float64(b1[s]), 1e-5), "Xdawn evokeds_ at "
+                + String(s))
+    _ = c^
+
+
 def run_checks() raises:
+    check_xdawn()
     check_two_classes()
     check_sources()
     check_three_classes()

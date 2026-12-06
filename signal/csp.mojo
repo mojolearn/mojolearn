@@ -70,7 +70,10 @@ from covariance.body import lw_lambda, oas_lambda, shrunk_value
 
 comptime CSP_KIND_CSP = 0
 comptime CSP_KIND_SPOC = 1
-comptime CSP_KINDS = 2
+#: pyriemann.spatialfilters.Xdawn (audit-new-csp: Rivet et al. 2009's xDAWN; MNE's array form `_XdawnTransformer` is
+#: private, pyriemann's is the public array estimator): `xdawn_fit_on`
+comptime CSP_KIND_XDAWN = 2
+comptime CSP_KINDS = 3
 
 #: NEW words: [0] kind, [1] n_components, [2] reg code, [3] reg value, [4] log (-1 None, 0 False, 1 True),
 #: [5] cov_est, [6] transform_into, [7] norm_trace, [8] rank (CSP_RANK_*, or the rank >= 1), [9] component_order
@@ -592,6 +595,20 @@ def csp_basis_project_cell(x: FP, codes: CspCodes, f: FP, w: Int, c: Int, t: Int
     return y
 
 
+@always_inline
+def csp_class_mean_cell(x: FP, codes: CspCodes, f: FP, w: Int, n: Int, c: Int, t: Int, counts: Int) -> Float32:
+    """Word w = (k c + a) t + s of the class means: sum over class k's epochs (ascending) of x[e, a, s], divided by
+    the class's epoch count (np.mean(X[y == k], axis=0): the sum then the division)."""
+    var ct = c * t
+    var k = w // ct
+    var r = w - k * ct
+    var s = Float32(0)
+    for e in range(n):  # the epochs, ascending
+        if Int(codes.unsafe_load(e)) == k:
+            s = add(s, x.unsafe_load(e * ct + r))
+    return div(s, f.unsafe_load(counts + k))
+
+
 # ---------------------------------------------------------------- the data rank (float64 words)
 
 #: rank None: the data's rank is the number of pivots of the float64 Gram G = sum_s x_s x_s' (every sample's float32
@@ -750,8 +767,14 @@ trait CspColumn(Movable):
         """A few arena words back (a decision on the model's structure: eigenvalues for the order, the rank)."""
         ...
 
-    def gram(mut self, n: Int, c: Int, t: Int, dst: Int) raises:
-        """dst[e, i, j] = G_e[i, j], one unit per (epoch, i, j) (`csp_gram_cell`)."""
+    def gram(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
+        """dst[e, i, j] = G_e[i, j], one unit per (epoch, i, j) (`csp_gram_cell`); the epochs are X (src < 0) or
+        the arena's n x c x t words at src (Xdawn's class means)."""
+        ...
+
+    def class_mean(mut self, n: Int, c: Int, t: Int, kk: Int, counts: Int, dst: Int) raises:
+        """dst[k, a, s] = the mean over class k's epochs of x[e, a, s] (epochs ascending, then / counts[k]), one unit
+        per (class, channel, time) (`csp_class_mean_cell`; Xdawn's prototype responses)."""
         ...
 
     def fourth(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
@@ -953,6 +976,8 @@ struct CspFitted(Copyable, Movable):
     var mean: List[Float32]
     var std: List[Float32]
     var eigenvalues: List[Float32]
+    #: Xdawn's evokeds_ (K nfilter x T: each class's prototype response through its filters); empty otherwise
+    var evokeds: List[Float32]
     var channels: Int
     var rank: Int
     var classes: Int
@@ -964,6 +989,7 @@ struct CspFitted(Copyable, Movable):
         self.mean = List[Float32]()
         self.std = List[Float32]()
         self.eigenvalues = List[Float32]()
+        self.evokeds = List[Float32]()
         self.channels = 0
         self.rank = 0
         self.classes = 0
@@ -984,6 +1010,8 @@ struct _Arena(Movable):
 
 
 def csp_estimator_name(kind: Int) -> String:
+    if kind == CSP_KIND_XDAWN:
+        return String("Xdawn")
     return String("SPoC") if kind == CSP_KIND_SPOC else String("CSP")
 
 
@@ -1071,9 +1099,109 @@ def csp_check_fit(req: CspRequest) raises:
 # ---------------------------------------------------------------- the drivers (one per operation, every column)
 
 
+def xdawn_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
+    """pyriemann.spatialfilters.Xdawn(nfilter, classes=None, estimator='scm', baseline_cov=None).fit(X, y) on column
+    `col` (audit-new-csp), the same generalized eigen-decomposition as CSP's two-class case:
+      Cx    = scm of the epochs concatenated in time: sum_e X_e X_e' / (N T)  (every epoch's Gram, one launch)
+      P_k   = np.mean(X[y == k], axis=0)                                     (the class means, one launch)
+      C_k   = scm(P_k) = P_k P_k' / T
+      eigh(C_k, Cx) (Cholesky of Cx once, then per class L^-1 C_k L^-T, Jacobi, L^-T back), the eigenvectors in
+            DEScending eigenvalue order, each column divided by its 2-norm (V_k)
+      A_k   = pinv(V_k') = Cx V_k diag(1 / (v_j' Cx v_j)) (V_k' Cx V_k is diagonal: the B-orthogonality of the
+            generalized eigenvectors, so its inverse is the pseudo-inverse of the square V_k')
+      filters_ = [V_k[:, :nfilter]' for k], patterns_ = [A_k[:, :nfilter]' for k], evokeds_ = [V_k[:, :nf]' P_k]
+    transform is filters_ @ X (the 'csp_space' projection with the K nfilter rows). The driver loops over the classes
+    (the model's structure); every stage is a launch."""
+    var n = req.n
+    var c = req.c
+    var t = req.t
+    var kk = req.classes
+    var cc = c * c
+    if n < 1:
+        raise Error("ValueError: Xdawn: X and y must have the same length.")
+    if kk < 1:
+        raise Error("ValueError: Xdawn: y holds no class")
+    var nfl = min(req.n_components, c)
+    var A = _Arena()
+    var ones = A.take(n)
+    var counts = A.take(kk)
+    var g = A.take(n * cc)
+    var cx = A.take(cc)
+    var pm = A.take(kk * c * t)
+    var cp = A.take(kk * cc)
+    var lf = A.take(cc)
+    var s1 = A.take(cc)
+    var s2 = A.take(cc)
+    var ew = A.take(c)
+    var ev = A.take(cc)
+    var vs = A.take(cc)
+    var perm = A.take(c)
+    var nq = A.take(c)
+    var vn = A.take(cc)
+    var w = A.take(cc)
+    var q = A.take(c)
+    var at = A.take(cc)
+    var filt = A.take(kk * nfl * c)
+    var pat = A.take(kk * nfl * c)
+    var evo = A.take(kk * nfl * t)
+    col.begin(A.top)
+    col.put(ones, List[Float32](length=n, fill=Float32(1)))
+    col.fold(ones, 1, n, kk, True, -1, -1, Float32(1), counts)
+    # Cx: every epoch's Gram, summed (epochs ascending), over N T
+    col.gram(n, c, t, -1, g)
+    col.fold(g, cc, n, 1, False, -1, -1, Float32(n * t), cx)
+    # the prototype responses and their scm
+    col.class_mean(n, c, t, kk, counts, pm)
+    col.gram(kk, c, t, pm, cp)
+    col.scale_rows(kk, cc, cp, -1, 0, Float32(t), cp)
+    var info = col.chol(c, cx, lf)
+    if info != 0:
+        raise Error("numpy.linalg.LinAlgError: The leading minor of order " + String(info) + " of B is not positive "
+                    + "definite. The factorization of B could not be completed and no eigenvalues or eigenvectors "
+                    + "were computed.")
+    # the descending order of the eigh's ascending columns (a plan list)
+    var desc = List[Float32](capacity=c)
+    for i in range(c):  # driver-loop: the permutation's words
+        desc.append(Float32(c - 1 - i))
+    col.put(perm, desc)
+    for k in range(kk):  # driver-loop: over the classes (each its own generalized eigenproblem)
+        col.copy2d(1, c, c, cp + k * cc, 0, c, 1, s1)
+        col.trsm(c, c, lf, s1, False)
+        col.copy2d(1, c, c, s1, 0, 1, c, s2)
+        col.trsm(c, c, lf, s2, False)
+        col.copy2d(1, c, c, s2, 0, 1, c, s1)
+        col.combine(cc, s2, Float32(0.5), s1, Float32(0.5), s1)
+        if col.eigh(1, c, s1, ew, ev) != 0:
+            raise Error("numpy.linalg.LinAlgError: Eigenvalues did not converge")
+        col.trsm(c, c, lf, ev, True)                                  # U = L^-T Y (columns, ascending)
+        col.copy2d(1, c, c, ev, 0, 1, c, vs)                          # U' (rows = eigenvectors, ascending)
+        col.gather_rows(c, c, vs, perm, s2)                           # descending: rows = V' before the norms
+        col.copy2d(1, c, c, s2, 0, 1, c, vs)                          # back to columns (c x c, column j = v_j)
+        col.col_dot(1, c, c, vs, 0, vs, 0, nq)                        # ||v_j||^2
+        col.col_rscale(c, c, vs, nq, vn)                              # V: unit columns
+        col.matmul(1, c, c, c, cx, 0, c, 1, vn, 0, c, 1, w, 0)        # Cx V
+        col.col_dot(1, c, c, vn, 0, w, 0, q)                          # q_j = v_j' Cx v_j
+        col.copy2d(1, c, c, w, 0, 1, c, at)                           # (Cx V)' : row j = A's column j times q_j
+        col.scale_rows(c, c, at, q, 0, Float32(1), at)                # A' = rows divided by q_j
+        col.copy2d(1, nfl, c, vn, 0, 1, c, filt + k * nfl * c)        # V[:, :nfilter]'
+        col.copy2d(1, nfl, c, at, 0, c, 1, pat + k * nfl * c)         # A[:, :nfilter]'
+        col.matmul(1, nfl, t, c, filt + k * nfl * c, 0, c, 1, pm + k * c * t, 0, t, 1, evo + k * nfl * t, 0)
+    var fit = CspFitted()
+    fit.channels = c
+    fit.rank = nfl
+    fit.classes = kk
+    fit.k = kk * nfl
+    fit.filters = col.fetch(filt, kk * nfl * c)
+    fit.patterns = col.fetch(pat, kk * nfl * c)
+    fit.evokeds = col.fetch(evo, kk * nfl * t)
+    return fit^
+
+
 def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
     """The fit (module note) on column `col`. Every stage is a launch of `col`; the driver's own loops are over the
     model's structure (classes, folds, filters), never over rows."""
+    if req.kind == CSP_KIND_XDAWN:
+        return xdawn_fit_on(col, req)
     csp_check_fit(req)
     var n = req.n
     var c = req.c
@@ -1165,7 +1293,7 @@ def csp_fit_on[B: CspColumn](mut col: B, req: CspRequest) raises -> CspFitted:
             gw.append(csp_shrunk_grid(gi))
         col.put(grid, gw)
     # ---- 1. every epoch's Gram, one launch
-    col.gram(n, c, t, g)
+    col.gram(n, c, t, -1, g)
     # ---- the class sizes (CSP) and the sample counts of the estimates
     if not spoc:
         col.fold(ones, 1, n, kk, True, -1, -1, Float32(1), counts)
@@ -1526,7 +1654,7 @@ def csp_covariances_on[B: CspColumn](mut col: B, n: Int, c: Int, t: Int, estimat
     col.begin(A.top)
     if estimator != COVS_SCM:
         col.center(n, c, t)
-    col.gram(n, c, t, g)
+    col.gram(n, c, t, -1, g)
     var divisor = Float32(t - 1) if estimator == COVS_COV else Float32(t)
     col.scale_rows(n, cc, g, -1, 0, divisor, g)
     if estimator == COVS_LWF or estimator == COVS_OAS:

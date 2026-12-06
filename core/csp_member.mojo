@@ -28,6 +28,9 @@ Fitted-state blocks (EXPORT / IMPORT), by index:
   3 `CSP_BLOCK_MEAN`        float32 1 x k   mean_
   4 `CSP_BLOCK_STD`         float32 1 x k   std_
   5 `CSP_BLOCK_EIGENVALUES` float32 1 x r   the ordered eigenvalues (two classes, SPoC; empty for more classes)
+  6 `CSP_BLOCK_EVOKEDS`     float32 k x T   Xdawn's evokeds_ (empty for CSP / SPoC; audit-new-csp)
+Xdawn (kind 2, pyriemann.spatialfilters.Xdawn; audit-new-csp): filters_ / patterns_ are K nfilter x C (every class's
+filters in class order), k = K nfilter, transform is the projection (transform word fixed 'csp_space').
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (the Covariance member's store). Serial by
 nature here: the store's bookkeeping; the fit and transform are the family's and run on the route's column.
@@ -49,7 +52,7 @@ from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from signal.csp import (
     CspRequest, CspFitted, CspTransform, csp_estimator_name, csp_inverse_host,
-    CSP_PARAM_WORDS, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_KINDS, CSP_W_KIND, CSP_W_NCOMP, CSP_W_REG, CSP_W_REG_VALUE,
+    CSP_PARAM_WORDS, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_KIND_XDAWN, CSP_KINDS, CSP_W_KIND, CSP_W_NCOMP, CSP_W_REG, CSP_W_REG_VALUE,
     CSP_W_LOG, CSP_W_COV_EST, CSP_W_TRANSFORM, CSP_W_NORM_TRACE, CSP_W_RANK, CSP_W_ORDER, CSP_REGS, CSP_REG_FIXED,
     CSP_INTO_POWER, CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_FULL, CSP_SCALARS,
 )
@@ -61,8 +64,9 @@ comptime CSP_BLOCK_PATTERNS = MEMBER_BLOCK_FAMILY + 1
 comptime CSP_BLOCK_MEAN = MEMBER_BLOCK_FAMILY + 2
 comptime CSP_BLOCK_STD = MEMBER_BLOCK_FAMILY + 3
 comptime CSP_BLOCK_EIGENVALUES = MEMBER_BLOCK_FAMILY + 4
+comptime CSP_BLOCK_EVOKEDS = MEMBER_BLOCK_FAMILY + 5
 #: the family blocks (the scalars block is index 0 before them)
-comptime CSP_BLOCKS = 5
+comptime CSP_BLOCKS = 6
 
 #: the signal family's process context (signal/device/sig_device.mojo `_SIG_DEVCTX_SLOT`, the same name): one context
 #: for every signal entry of a process
@@ -86,8 +90,10 @@ struct CspMemberSlot(Copyable, Movable, Defaultable):
     var mean: List[Float32]
     var std: List[Float32]
     var eigenvalues: List[Float32]
+    var evokeds: List[Float32]
 
     def __init__(out self):
+        self.evokeds = List[Float32]()
         self.generation = 0
         self.live = False
         self.words = List[Float64]()
@@ -122,6 +128,7 @@ struct CspMemberSlot(Copyable, Movable, Defaultable):
         self.mean = List[Float32]()
         self.std = List[Float32]()
         self.eigenvalues = List[Float32]()
+        self.evokeds = List[Float32]()
 
 
 struct CspMemberStore(Defaultable, Movable):
@@ -314,6 +321,7 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     slot[].mean = fitted.mean^
     slot[].std = fitted.std^
     slot[].eigenvalues = fitted.eigenvalues^
+    slot[].evokeds = fitted.evokeds^
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _run_transform[DEVICE](slot, call, n, c, t, call[].dst)
@@ -331,6 +339,9 @@ def _inverse(slot: _Slot, call: _Call) raises:
     """MNE CSP.inverse_transform: X (n x n_components) times patterns_[:n_components]' -> n x C x n_components
     (the dst's n x (C k), row-major)."""
     var estimator = csp_estimator_name(slot[].kind())
+    if slot[].kind() == CSP_KIND_XDAWN:
+        # pyriemann's Xdawn has no inverse_transform (Python's AttributeError words)
+        raise Error("AttributeError: 'Xdawn' object has no attribute 'inverse_transform'")
     if not slot[].fitted:
         _not_fitted(estimator)
     if slot[].into() != CSP_INTO_POWER:
@@ -386,6 +397,11 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = MemberMatrix(Int(slot[].eigenvalues.unsafe_ptr()), 1, len(slot[].eigenvalues))
         else:
             call[].dst = MemberMatrix(0, 0, 0)
+    elif block == CSP_BLOCK_EVOKEDS:
+        if len(slot[].evokeds) > 0 and k > 0:
+            call[].dst = MemberMatrix(Int(slot[].evokeds.unsafe_ptr()), k, len(slot[].evokeds) // k)
+        else:
+            call[].dst = MemberMatrix(0, 0, 0)
     else:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
@@ -413,7 +429,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var given = _F64P(unsafe_from_address=call[].x.data)
         for i in range(CSP_SCALARS):  # small-loop(the four scalars)
             slot[].scalars[i] = given[i]
-    elif block >= CSP_BLOCK_FILTERS and block <= CSP_BLOCK_EIGENVALUES:
+    elif block >= CSP_BLOCK_FILTERS and block <= CSP_BLOCK_EVOKEDS:
         if size > 0 and not call[].x.dense_host(MEMBER_F32):
             raise Error("TypeError: a " + estimator + " member reads a fitted block as a dense host float32 view")
         var words = _copy_words(call[].x.data, size)
@@ -425,8 +441,10 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].mean = words^
         elif block == CSP_BLOCK_STD:
             slot[].std = words^
-        else:
+        elif block == CSP_BLOCK_EIGENVALUES:
             slot[].eigenvalues = words^
+        else:
+            slot[].evokeds = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -434,8 +452,12 @@ def _import(slot: _Slot, call: _Call) raises:
     var c = slot[].channels()
     var r = slot[].rank()
     var k = slot[].k()
-    if (c < 1 or r < 1 or k < 1 or len(slot[].filters) != r * c or len(slot[].patterns) != r * c
-            or len(slot[].mean) != k or len(slot[].std) != k):
+    # Xdawn (audit-new-csp): k = K nfilter filter rows, no mean_ / std_
+    var xdawn = slot[].kind() == CSP_KIND_XDAWN
+    var rows = k if xdawn else r
+    var stats = 0 if xdawn else k
+    if (c < 1 or r < 1 or k < 1 or len(slot[].filters) != rows * c or len(slot[].patterns) != rows * c
+            or len(slot[].mean) != stats or len(slot[].std) != stats):
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars, filters, patterns, mean and std "
                     + "blocks, of the fitted sizes")
     slot[].fitted = True
@@ -464,6 +486,8 @@ def _outputs(call: _Call) raises:
         kind = Int(p[CSP_W_KIND])
         ncomp = Int(p[CSP_W_NCOMP])
         into = Int(p[CSP_W_TRANSFORM])
+    if k < 0 and kind == CSP_KIND_XDAWN:
+        raise Error("member ABI: an Xdawn transform has classes x nfilter rows, known after the fit: ask a fitted state")
     if k < 0:
         k = min(ncomp, c) if c > 0 else ncomp
     if asked == MEMBER_OP_TRANSFORM:

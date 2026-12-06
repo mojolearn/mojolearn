@@ -20,7 +20,7 @@ from signal.csp import (
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
-    csp_gram64_cell, csp_fold64_cell, csp_rank64_serial, csp_basis_cell, csp_basis_project_cell,
+    csp_gram64_cell, csp_fold64_cell, csp_rank64_serial, csp_basis_cell, csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
 from signal.design_words import DW
@@ -82,9 +82,21 @@ struct CspHost(CspColumn):
             unsafe_memcpy(dest=out.unsafe_ptr(), src=self._f() + src, count=count)
         return out^
 
-    def gram(mut self, n: Int, c: Int, t: Int, dst: Int) raises:
+    def class_mean(mut self, n: Int, c: Int, t: Int, kk: Int, counts: Int, dst: Int) raises:
         var f = self._f()
         var x = self._xp()
+        var codes = self._codes()
+        var cells = kk * c * t
+
+        def task(q: Int) {imm f, imm x, imm codes, imm n, imm c, imm t, imm counts, imm dst, imm cells}:
+            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, cells)):  # the task's words
+                f[dst + w] = csp_class_mean_cell(x, codes, f, w, n, c, t, counts)
+
+        host_parallelize(task, _tasks(cells))
+
+    def gram(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
+        var f = self._f()
+        var x = self._xp() if src < 0 else f + src
         var units = n * c * c
 
         def task(k: Int) {imm f, imm x, imm c, imm t, imm dst, imm units}:

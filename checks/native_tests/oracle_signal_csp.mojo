@@ -15,11 +15,11 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
-from signal.csp import CspRequest, CspTransform, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_INTO_SPACE
+from signal.csp import CspRequest, CspTransform, CSP_KIND_CSP, CSP_KIND_SPOC, CSP_KIND_XDAWN, CSP_INTO_SPACE
 from signal.host.csp_host import csp_fit_host, csp_transform_host
 
-#: one file per estimator (CSP, SPoC)
-comptime CSP_ORACLE_FILES = 2
+#: one file per estimator (CSP, SPoC, Xdawn: audit-new-csp)
+comptime CSP_ORACLE_FILES = 3
 
 
 def _canonical(mut f: List[Float32], mut p: List[Float32], rows: Int, cols: Int):
@@ -35,7 +35,74 @@ def _canonical(mut f: List[Float32], mut p: List[Float32], rows: Int, cols: Int)
                 p[j * cols + a] = -p[j * cols + a]
 
 
+def _run_xdawn(c: OracleCase) raises:
+    """AUDIT (audit-new-csp): pyriemann's Xdawn: words N, C, T, K, NFILTER; inputs X and the class codes; outputs
+    filters_, patterns_, evokeds_ (each row in the generator's canonical sign: the filter row's largest-magnitude
+    entry positive, its pattern and evoked rows flipped with it) and transform(X) flattened."""
+    var results = List[List[Float64]]()
+    try:
+        var req = CspRequest()
+        req.kind = CSP_KIND_XDAWN
+        req.n = c.word("N", 0)
+        req.c = c.word("C", 0)
+        req.t = c.word("T", 0)
+        req.classes = c.word("K", 0)
+        req.n_components = c.word("NFILTER", 4)
+        req.transform_into = CSP_INTO_SPACE
+        var x = c.ins[0].words.copy()
+        var second = c.ins[1].words.copy()
+        var codes = List[Int32](capacity=len(second))
+        for i in range(len(second)):  # driver-loop: the fixture's class codes
+            codes.append(Int32(Int(second[i])))
+        req.x = Int(x.unsafe_ptr())
+        req.codes = Int(codes.unsafe_ptr())
+        var fit = csp_fit_host(req)
+        var f = fit.filters.copy()
+        var p = fit.patterns.copy()
+        var ev = fit.evokeds.copy()
+        for j in range(fit.k):  # small-loop(the filter rows): the canonical sign, evokeds flipped with the filter
+            var k = 0
+            for a in range(1, req.c):  # small-loop(the channels)
+                if abs(f[j * req.c + a]) > abs(f[j * req.c + k]):
+                    k = a
+            if f[j * req.c + k] < Float32(0):
+                for a in range(req.c):  # small-loop(the channels)
+                    f[j * req.c + a] = -f[j * req.c + a]
+                    p[j * req.c + a] = -p[j * req.c + a]
+                for s in range(req.t):  # small-loop(the times)
+                    ev[j * req.t + s] = -ev[j * req.t + s]
+        var words = req.n * fit.k * req.t
+        var feats = List[Float32](length=max(words, 1), fill=Float32(0))
+        var tr = CspTransform()
+        tr.n = req.n
+        tr.c = req.c
+        tr.t = req.t
+        tr.k = fit.k
+        tr.into = CSP_INTO_SPACE
+        tr.dst = Int(feats.unsafe_ptr())
+        csp_transform_host(tr, req.x, f, fit.mean, fit.std)
+        results.append(widen(f))
+        results.append(widen(p))
+        results.append(widen(ev))
+        var used = List[Float32](length=words, fill=Float32(0))
+        for i in range(words):  # driver-loop: the transform's cells (a copy for the comparison)
+            used[i] = feats[i]
+        results.append(widen(used))
+        _ = x^
+        _ = second^
+        _ = codes^
+    except e:
+        oracle_refused(c, String(e))
+        return
+    oracle_answered(c)
+    for o in range(min(len(c.outs), len(results))):  # small-loop(the case's output slots)
+        oracle_check_out(c, o, results[o])
+
+
 def _run_case(c: OracleCase) raises:
+    if c.op == "XDAWN":
+        _run_xdawn(c)
+        return
     var results = List[List[Float64]]()
     try:
         var req = CspRequest()

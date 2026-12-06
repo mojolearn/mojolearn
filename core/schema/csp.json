@@ -2,7 +2,7 @@
   "family": "SIGNAL_SPATIAL",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "MNE 1.8 mne/decoding/csp.py: CSP.__init__(n_components=4, reg=None, log=None, cov_est='concat', transform_into='average_power', norm_trace=False, cov_method_params=None, rank=None, component_order='mutual_info') with its construction refusals (n_components, cov_est, transform_into, log, norm_trace, component_order, in that order), fit (_check_Xy, the class count, component_order='alternate' with two classes only), transform, fit_transform, inverse_transform; SPoC.__init__(n_components=4, reg=None, log=None, transform_into='average_power', cov_method_params=None, rank=None) (cov_est 'epoch', no norm_trace or component_order) and SPoC.fit (a continuous target). reg is mne.cov._regularized_covariance's (None / 'empirical', a float in [0, 1] or 'shrinkage' (0.1), 'ledoit_wolf', 'oas', 'shrunk'); rank is mne.rank.compute_rank's (None, 'info', 'full', a dict). New in Mojolearn (lane new-csp, 2026-12-06): core/csp_member.mojo (NEW words: [0] kind, [1] n_components, [2] reg code, [3] reg value, [4] log (-1 None, 0, 1), [5] cov_est, [6] transform_into, [7] norm_trace, [8] rank (-1 None, -2 'full' / 'info', or the rank), [9] component_order), signal/csp.mojo (the fit and transform).",
+  "source": "pyriemann.spatialfilters.Xdawn(nfilter=4, classes=None, estimator='scm', baseline_cov=None) (kind 2, audit-new-csp: xDAWN, Rivet et al. 2009; MNE's array form _XdawnTransformer is private). MNE 1.8 mne/decoding/csp.py: CSP.__init__(n_components=4, reg=None, log=None, cov_est='concat', transform_into='average_power', norm_trace=False, cov_method_params=None, rank=None, component_order='mutual_info') with its construction refusals (n_components, cov_est, transform_into, log, norm_trace, component_order, in that order), fit (_check_Xy, the class count, component_order='alternate' with two classes only), transform, fit_transform, inverse_transform; SPoC.__init__(n_components=4, reg=None, log=None, transform_into='average_power', cov_method_params=None, rank=None) (cov_est 'epoch', no norm_trace or component_order) and SPoC.fit (a continuous target). reg is mne.cov._regularized_covariance's (None / 'empirical', a float in [0, 1] or 'shrinkage' (0.1), 'ledoit_wolf', 'oas', 'shrunk'); rank is mne.rank.compute_rank's (None, 'info', 'full', a dict). New in Mojolearn (lane new-csp, 2026-12-06): core/csp_member.mojo (NEW words: [0] kind, [1] n_components, [2] reg code, [3] reg value, [4] log (-1 None, 0, 1), [5] cov_est, [6] transform_into, [7] norm_trace, [8] rank (-1 None, -2 'full' / 'info', or the rank), [9] component_order), signal/csp.mojo (the fit and transform).",
   "estimators": [
     {
       "name": "CSP",
@@ -169,6 +169,62 @@
         {"name": "mean_", "block": "FAMILY+2", "shape": "[k]", "dtype": "F32", "doc": "The mean of the training epochs' band power per component."},
         {"name": "std_", "block": "FAMILY+3", "shape": "[k]", "dtype": "F32", "doc": "The standard deviation of the training epochs' band power per component."},
         {"name": "eigenvalues_", "block": "FAMILY+4", "shape": "[r]", "dtype": "F32", "doc": "The generalized eigenvalues of the filters (the covariance of each filter's power with the target), in their order. A Mojolearn addition."}
+      ]
+    },
+    {
+      "name": "Xdawn",
+      "kind": 2,
+      "role": "transformer",
+      "python": "",
+      "doc": "xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs).",
+      "signature": ["nfilter", "classes", "estimator", "baseline_cov", "numeric_mode", "device"],
+      "words": 10,
+      "fixed": {"0": 2.0, "3": 0.0, "4": -1.0, "5": 0.0, "6": 1.0, "7": 0.0, "8": -2.0, "9": 0.0},
+      "params": [
+        {"name": "nfilter", "type": "number", "default": 4, "pack": {"word": 1}, "integral_only": true,
+         "min": {"value": 1, "inclusive": true, "text": "ValueError: Xdawn: nfilter must be a positive integer, got {repr}"},
+         "kind_texts": ["", "TypeError: slice indices must be integers or None or have an __index__ method", "", "TypeError: slice indices must be integers or None or have an __index__ method", ""],
+         "stage": "construct", "value": "int", "doc": "The number of filters per class (at most the channel count)."},
+        {"name": "classes", "type": "ignored", "default": null,
+         "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: Xdawn classes (a subset of the labels) is not served; pass classes=None (every class of y)",
+         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "list|None", "doc": "The classes to filter; only None (every class) through C."},
+        {"name": "estimator", "type": "enum", "default": "scm", "pack": {"word": 2}, "spellings": {"scm": 0},
+         "refused": {"cov": "NotImplementedError: Xdawn: estimator='cov' is not served yet; use 'scm'",
+                     "lwf": "NotImplementedError: Xdawn: estimator='lwf' is not served yet; use 'scm'",
+                     "oas": "NotImplementedError: Xdawn: estimator='oas' is not served yet; use 'scm'",
+                     "corr": "NotImplementedError: Xdawn: estimator='corr' is not served yet; use 'scm'",
+                     "mcd": "NotImplementedError: Xdawn: estimator='mcd' is not served yet; use 'scm'",
+                     "hub": "NotImplementedError: Xdawn: estimator='hub' is not served yet; use 'scm'",
+                     "sch": "NotImplementedError: Xdawn: estimator='sch' is not served yet; use 'scm'",
+                     "stu": "NotImplementedError: Xdawn: estimator='stu' is not served yet; use 'scm'",
+                     "tyl": "NotImplementedError: Xdawn: estimator='tyl' is not served yet; use 'scm'"},
+         "enum_text": "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl",
+         "kind_texts": ["ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl", "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl", "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl", "", "ValueError: Unknown function name None. Must be one of corr cov hub lwf mcd oas sch scm stu tyl"],
+         "stage": "fit", "value": "str", "doc": "The covariance estimator: 'scm' (X X' / times, not centred) through C."},
+        {"name": "baseline_cov", "type": "ignored", "default": null,
+         "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: Xdawn baseline_cov (a channels x channels matrix) is not served yet; pass baseline_cov=None (the data's own covariance)",
+         "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "array|None", "doc": "The baseline covariance; only None (the covariance of all the epochs) through C."},
+        {"name": "numeric_mode", "type": "mode", "default": null,
+         "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+         "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+         "stage": "fit", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
+        {"name": "device", "type": "device", "default": null,
+         "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+         "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,c,t]", "y:labels[n]"], "output": "self",
+         "note": "X is epochs x channels x times (rank 3: MOJOLEARN_X_STEPS(c)); y the class labels."},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,c,t]"], "output": "F32[n,q]",
+         "note": "q = classes x nfilter x times (pyriemann's (epochs, classes x nfilter, times), row-major)."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,c,t]", "y:labels[n]"], "output": "F32[n,q]"}
+      ],
+      "attributes": [
+        {"name": "filters_", "block": "FAMILY", "shape": "[k,c]", "dtype": "F32", "doc": "The spatial filters, one per row: every class's nfilter filters, classes in label order."},
+        {"name": "patterns_", "block": "FAMILY+1", "shape": "[k,c]", "dtype": "F32", "doc": "The spatial patterns (pinv of each class's filters), one per row."},
+        {"name": "evokeds_", "block": "FAMILY+5", "shape": "[k,t]", "dtype": "F32", "doc": "Each class's average evoked response through its filters, one per row."},
+        {"name": "classes_", "labels": true, "shape": "[m]", "dtype": "labels", "doc": "The class labels, sorted."}
       ]
     }
   ],

@@ -39,7 +39,7 @@ from signal.csp import (
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
     csp_shrink_apply_cell, csp_cv_train_cell, csp_trace_norm_matrix, csp_col_dot_cell, csp_gather_cell,
     csp_gram64_cell, csp_fold64_cell, csp_piv_tol, csp_piv_pick, csp_piv_update, csp_basis_cell,
-    csp_basis_project_cell,
+    csp_basis_project_cell, csp_class_mean_cell,
     CSP_PHAM_EPS, CSP_PHAM_SWEEPS,
 )
 from signal.design_words import DW
@@ -210,6 +210,13 @@ def csp_rank64_kernel(a: DW, used: CspCodes, piv: CspCodes, ranks: CspCodes, c_i
         for w in range(tid, cc, nt):  # the trailing words
             csp_piv_update(au, uu, c, p, w)
         barrier()
+
+
+def csp_class_mean_kernel(x: FP, codes: CspCodes, f: FP, cells: Int32, n: Int32, c: Int32, t: Int32, counts: Int32,
+                          dst: Int32):
+    var w = _tid()
+    if w < Int(cells):
+        f[Int(dst) + w] = csp_class_mean_cell(x, codes, f, w, Int(n), Int(c), Int(t), Int(counts))
 
 
 def csp_basis_kernel(f: FP, cells: Int32, c: Int32, d: Int32, v: Int32, rk: Int32, dst: Int32):
@@ -388,9 +395,16 @@ struct CspDevice(CspColumn):
             _ = part^
         return out^
 
-    def gram(mut self, n: Int, c: Int, t: Int, dst: Int) raises:
-        self.ctx.enqueue_function[csp_gram_kernel](self._xp(), self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
+    def gram(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
+        var x = self._xp() if src < 0 else self._f() + src
+        self.ctx.enqueue_function[csp_gram_kernel](x, self._f(), Int32(n), Int32(c), Int32(t), Int32(dst),
                                                    grid_dim=_grid(n * c * c), block_dim=_TPB)
+
+    def class_mean(mut self, n: Int, c: Int, t: Int, kk: Int, counts: Int, dst: Int) raises:
+        var cells = kk * c * t
+        self.ctx.enqueue_function[csp_class_mean_kernel](self._xp(), self._cp(), self._f(), Int32(cells), Int32(n),
+                                                         Int32(c), Int32(t), Int32(counts), Int32(dst),
+                                                         grid_dim=_grid(cells), block_dim=_TPB)
 
     def fourth(mut self, n: Int, c: Int, t: Int, src: Int, dst: Int) raises:
         var x = self._xp() if src < 0 else self._f() + src

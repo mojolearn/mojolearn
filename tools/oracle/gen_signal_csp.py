@@ -240,7 +240,47 @@ def gen_spoc():
     return fix
 
 
-BUILDERS = [gen_csp, gen_spoc]
+def gen_xdawn():
+    """AUDIT (audit-new-csp): pyriemann.spatialfilters.Xdawn (the public array xDAWN). Rows in the canonical sign
+    of `canonical`, the evoked rows flipped with their filter rows."""
+    from pyriemann.spatialfilters import Xdawn
+    import pyriemann
+    fix = Fixture(FAMILY, "mojolearn.signal.Xdawn", f"pyriemann {pyriemann.__version__} "
+                  "pyriemann.spatialfilters.Xdawn(nfilter).fit(X, y); filters_, patterns_, evokeds_, transform(X)",
+                  "mojolearn.signal.Xdawn(...).fit(X, y)", REGEN)
+    r = rng("xdawn")
+    c, t, n = 5, 64, 24
+    template = np.sin(np.linspace(0, 3 * np.pi, t))
+    mixing = r.normal(size=(c, c)) + 2.0 * np.eye(c)
+    for name, k, nfilter in (("two_classes", 2, 2), ("three_classes", 3, 4)):
+        xs, ys = [], []
+        for e in range(n):
+            cls = e % k
+            s = r.normal(size=(c, t))
+            s[cls] += 3.0 * template * (cls + 1)
+            xs.append(mixing @ s)
+            ys.append(cls)
+        x = f32(np.array(xs))
+        y = np.array(ys)
+        est = Xdawn(nfilter=nfilter).fit(np.asarray(x, dtype=np.float64), y)
+        f = np.array(est.filters_, dtype=np.float64)
+        p = np.array(est.patterns_, dtype=np.float64)
+        ev = np.array(est.evokeds_, dtype=np.float64)
+        for j in range(f.shape[0]):
+            m = int(np.argmax(np.abs(f[j])))
+            if f[j, m] < 0:
+                f[j], p[j], ev[j] = -f[j], -p[j], -ev[j]
+        feats = np.einsum("kc,nct->nkt", f, np.asarray(x, dtype=np.float64))
+        cs = fix.case(name).op("XDAWN")
+        cs.word("N", n).word("C", c).word("T", t).word("K", k).word("NFILTER", nfilter)
+        cs.input(x, 1).input(np.asarray(y, dtype=np.float32), 1)
+        cs.output(f, 1, 2e-3, 2e-4).output(p, 1, 2e-3, 2e-4).output(ev, 1, 2e-3, 2e-4)
+        cs.output(feats.ravel(), 1, 2e-3, 2e-4)
+        cs.why("pyriemann in float64 (scipy eigh(C, Cx)), Mojolearn in float32 (Cholesky + Jacobi): float32 rounding")
+    return fix
+
+
+BUILDERS = [gen_csp, gen_spoc, gen_xdawn]
 
 
 def build(unit):
